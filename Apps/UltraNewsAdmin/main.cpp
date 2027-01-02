@@ -7,7 +7,6 @@
 // An operator signs in with their account at the UltraStore portal; the
 // session is kept in this application's data folder, the user's alone.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/NewsAdminWindow.h"
 

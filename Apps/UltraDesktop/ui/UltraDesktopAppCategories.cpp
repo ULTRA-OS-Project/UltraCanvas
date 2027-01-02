@@ -1,11 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
 // Where an application goes in the Apps window. See the header.
-// Version: 0.3.0 - the suite has 21 applications (UltraMail, ChatCube, UltraViewer,
-//                  UltraAuthenticator, UltraNotifications, UltraPassword, SmartHome Center,
-//                  UltraTexter, UltraAccount, UltraFeedback, UltraCanvasDemo); Recent leaves
-//                  the suite's applications out while the suite's group is shown
-// Version: 0.2.0 - the Pinned and ULTRA OS app suite groups
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppCategories.h"
@@ -516,11 +510,10 @@ AppPlace PlaceApplication(const UCDesktopEntry& entry) {
     return place;
 }
 
-bool MatchesAppFilter(const UCDesktopEntry& entry, const std::string& lowerFilter) {
-    if (lowerFilter.empty()) return true;
-    return Lower(entry.name).find(lowerFilter) != std::string::npos ||
-           Lower(entry.genericName).find(lowerFilter) != std::string::npos ||
-           Lower(entry.comment).find(lowerFilter) != std::string::npos;
+bool MatchesAppFilter(const UCDesktopEntry& entry, const std::string& filter) {
+    return UltraLocalisation::ContainsText(entry.name, filter) ||
+           UltraLocalisation::ContainsText(entry.genericName, filter) ||
+           UltraLocalisation::ContainsText(entry.comment, filter);
 }
 
 std::string AppFolderOf(const UCDesktopEntry& entry) {

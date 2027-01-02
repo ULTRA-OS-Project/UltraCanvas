@@ -20,6 +20,7 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasDrawnMarks](../../UltraCanvas/UltraCanvasDrawnMarks.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasThemeShapeProposal](../../UltraCanvas/UltraCanvasThemeShapeProposal.md)
 
 ## Creating it
 

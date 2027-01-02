@@ -18,7 +18,6 @@
 // year must not lock a calendar period whose return has not been filed yet.
 // So no report derives a tax period from a fiscal period, or the reverse -
 // both come from the Belegdatum, independently.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

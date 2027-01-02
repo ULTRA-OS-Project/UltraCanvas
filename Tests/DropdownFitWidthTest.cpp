@@ -10,10 +10,6 @@
 //
 // Usage: DropdownFitWidthTest
 // Exit code is the number of failed checks.
-// Version: 1.2.0 - a button narrower than its text
-// Version: 1.1.0 - an item's picture from memory in a wide box (DropdownItem::picture, iconWidth)
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDropdown.h"

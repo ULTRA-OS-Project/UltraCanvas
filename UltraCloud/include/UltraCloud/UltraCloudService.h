@@ -1,11 +1,6 @@
 // UltraCloud/include/UltraCloud/UltraCloudService.h
 // The app-facing facade: accounts + secrets + providers behind one object.
 // "Share this file through my default cloud account" is one call.
-// Version: 0.8.0 - GetUsage: how much an account holds and how much it may
-// Version: 0.7.0 - uploads to FTP / SFTP by way of a part name; what an
-//                  unfinished one left is removed by the next call
-// Version: 0.6.0 - TransfersInProgress: the uploads and downloads under way
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -104,11 +99,26 @@ public:
     // before calling.
     Result Download(const std::string& accountId, const std::string& remotePath,
                     const std::string& localPath);
+    // A stored file for somebody without an account, by a word one application
+    // passes to another (IHandOverProvider). Unsupported when the provider has
+    // none.
+    Result HandOver(const std::string& accountId, const std::string& remotePath, std::string& word);
+    // A pass, signed by the account's service, saying that it pays for a plan
+    // and vouches for `subject` (IPlanPassProvider; ChatCube shows it to its
+    // relay). NotInPlan when the account pays for nothing now, Unsupported
+    // when the provider signs none.
+    Result GetPlanPass(const std::string& accountId, const std::string& subject, std::string& pass);
+    Result TakeBack(const std::string& accountId, const std::string& remotePath);
+    // The other side: no account is needed, so no service either.
+    static Result FetchHandedOver(const std::string& providerId, const std::string& word,
+                                  int64_t expectedBytes, const std::string& localPath);
     Result CreateShareLink(const std::string& accountId, const std::string& remotePath,
                            const ShareLinkOptions& options, ShareLink& out);
 
     // Upload `localPath` into `remoteFolder` (empty = the account's remoteFolder,
-    // created if missing) and return a share link for it.
+    // created if missing) and return a share link for it. Unsupported, with
+    // nothing uploaded, for a provider without share links
+    // (ProviderCapabilities::shareLinks).
     Result UploadAndShare(const std::string& accountId, const std::string& localPath,
                           const std::string& remoteFolder, const ShareLinkOptions& options,
                           ShareLink& out, std::string* remotePathOut = nullptr);
@@ -177,7 +187,10 @@ private:
                               ICloudProvider& provider, const std::string& localPath,
                               const std::string& remoteFolder, const ShareLinkOptions& options,
                               ShareLink& out, std::string* remotePathOut);
-    // Renews the access token and stores it, saying so in the log.
+    // Renews the access token and stores it, saying so in the log. One thread
+    // at a time: many services change the refresh token with every renewal,
+    // and one that is shown an old one once more takes it for stolen and ends
+    // the sign-in. A thread that waited here takes the token the other got.
     Result RenewToken(const std::string& accountId, const Account& account,
                       Credentials& credentials, ICloudProvider& provider,
                       const std::string& why);
@@ -189,6 +202,7 @@ private:
     AccountStore& accounts_;
     ISecretStore& secrets_;
 
+    std::mutex renewalMutex_;
     mutable std::mutex transfersMutex_;
     std::map<uint64_t, Transfer> transfers_;   // by start order
     uint64_t nextTransferId_ = 0;

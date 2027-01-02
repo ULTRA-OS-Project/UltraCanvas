@@ -23,14 +23,6 @@
 // detail pane, and the caller picks the size. RenderVectorPreviewPixmap()
 // below is the drawing half, shared by every caller that wants an image.
 //
-// Version: 1.4.0 - pages: ImportPages, PagedSaveExtensions and SavePages, and
-//                 ImportVectorPages / ExportVectorPages for a drawing with pages
-// Version: 1.3.0 - ImportExtensions: formats opened for editing but never
-//                 previewed as drawings (PDF, which has viewers of its own)
-// Version: 1.2.0 - LoadFromMemory: a drawing from bytes, for an SVG that arrived
-//                 without a file (UCImage::LoadFromMemory)
-// Version: 1.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 

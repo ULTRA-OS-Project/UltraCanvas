@@ -1,12 +1,4 @@
 // Apps/UltraSocial/ui/UltraSocialComposeView.cpp
-// Version: 0.4.0 - a dark look: the counters, the status pills, the media
-//                  chips and every text take their colours from the look in
-//                  force, and again when it changes
-// Version: 0.3.0 - a gear in the toolbar opens Settings, as on the start page
-// Version: 0.2.0 - UltraMail's look: toolbar, cards, network avatars, a
-//                  flex layout that follows the window
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialComposeView.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -18,6 +10,7 @@
 #include "UltraCanvasChip.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasThemeFollow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -87,7 +80,11 @@ std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float gap,
 std::shared_ptr<UltraCanvasContainer> MakeCardHeader(
         const std::string& id, const std::string& heading,
         std::shared_ptr<UltraCanvasLabel>* outNote = nullptr) {
-    auto header = MakeRow(id, Theme::kInnerGap, 20.0f);
+    // At least 20 px: the heading of a script with tall marks (Thai) needs more.
+    auto header = MakeRow(id, Theme::kInnerGap);
+    CSSLayout::BoxConstraints limits;
+    limits.minHeight = CSSLayout::Dimension::Px(20.0f);
+    header->boxConstraints = limits;
     header->AddChild(Theme::MakeHeading(id + "Title", heading));
     header->AddStretchSpacer(1);
     if (outNote) {
@@ -169,9 +166,9 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildToolbar() {
                                       Theme::TextPrimary, FontWeight::Bold));
     toolbar->AddStretchSpacer(1);
 
-    auto addAccount = Theme::MakeButton("svAddAccount", "Add account", false,
+    auto addAccount = Theme::MakeButton("svAddAccount", Tr("Add account"), false,
                                         "user-plus.svg", 96.0f);
-    addAccount->SetTooltip("Connect another social account");
+    addAccount->SetTooltip(Tr("Connect another social account"));
     addAccount->onClick = [this]() { if (onAddAccount) onAddAccount(); };
     toolbar->AddChild(addAccount);
 
@@ -180,7 +177,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildToolbar() {
     auto settings = Theme::MakeButton("svSettings", "", false, "settings.svg",
                                       Theme::kToolbarHeight, Theme::kToolbarHeight);
     settings->SetIconSpacing(0);
-    settings->SetTooltip("Settings - servers and app registrations used to sign in");
+    settings->SetTooltip(Tr("Settings - servers and app registrations used to sign in"));
     settings->onClick = [this]() { if (onOpenSettings) onOpenSettings(); };
     toolbar->AddChild(settings);
     return toolbar;
@@ -192,7 +189,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildComposeCard() {
     Fill(card);
     Theme::NoScrollbars(card);
 
-    card->AddChild(MakeCardHeader("svComposeHead", "New post", &length_));
+    card->AddChild(MakeCardHeader("svComposeHead", Tr("New post"), &length_));
 
     text_ = std::make_shared<UltraCanvasTextArea>("svText", 0, 0, 0, 0);
     text_->SetEditingMode(TextAreaEditingMode::PlainText);
@@ -200,8 +197,8 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildComposeCard() {
     text_->SetHighlightCurrentLine(false);
     text_->SetShowLineNumbers(false);
     Theme::StyleTextArea(text_);
-    text_->SetPlaceholder("What's happening? Write it once - UltraSocial fits it "
-                          "to every network you post to.");
+    text_->SetPlaceholder(Tr("What's happening? Write it once - UltraSocial fits it "
+                             "to every network you post to."));
     text_->SetOnTextChanged([this](const std::string&) { UpdateCounters(); });
     Fill(text_);
     CSSLayout::BoxConstraints textLimits;
@@ -219,8 +216,8 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildComposeCard() {
 
     // [Add image…] [chip] [chip] …
     auto media = MakeRow("svMedia", Theme::kInnerGap, 28.0f);
-    auto addMedia = Theme::MakeButton("svAddMedia", "Add image…", false, "image.svg", 96.0f);
-    addMedia->SetTooltip("Attach a picture (PNG, JPEG, GIF or WebP)");
+    auto addMedia = Theme::MakeButton("svAddMedia", Tr("Add image…"), false, "image.svg", 96.0f);
+    addMedia->SetTooltip(Tr("Attach a picture, a drawing or a 3D model"));
     addMedia->onClick = [this]() { if (onAddMedia) onAddMedia(); };
     media->AddChild(addMedia);
     mediaRow_ = MakeRow("svMediaChips", Theme::kInnerGap, 28.0f);
@@ -233,13 +230,13 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildComposeCard() {
     // .................................. [Post later…] [Post]
     auto actions = MakeRow("svActions", Theme::kInnerGap + 2.0f, kActionHeight + 2.0f);
     actions->AddStretchSpacer(1);
-    postLaterButton_ = Theme::MakeButton("svPostLater", "Post later…", false,
+    postLaterButton_ = Theme::MakeButton("svPostLater", Tr("Post later…"), false,
                                          "clock-five.svg", 110.0f, kActionHeight);
-    postLaterButton_->SetTooltip("Queue this post for a date and time");
+    postLaterButton_->SetTooltip(Tr("Queue this post for a date and time"));
     postLaterButton_->onClick = [this]() { if (onPostLater) onPostLater(); };
     actions->AddChild(postLaterButton_);
-    postButton_ = Theme::MakeButton("svPost", "Post", true, "send.svg", 100.0f, kActionHeight);
-    postButton_->SetTooltip("Post now to every account ticked under \"Post to\"");
+    postButton_ = Theme::MakeButton("svPost", Tr("Post"), true, "send.svg", 100.0f, kActionHeight);
+    postButton_->SetTooltip(TrF("Post now to every account ticked under \"{0}\"", Tr("Post to")));
     postButton_->onClick = [this]() { if (onPost) onPost(); };
     actions->AddChild(postButton_);
     card->AddChild(actions);
@@ -253,9 +250,9 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildTargetsCard() {
     Fill(card);
     Theme::NoScrollbars(card);
 
-    card->AddChild(MakeCardHeader("svTargetsHead", "Post to"));
+    card->AddChild(MakeCardHeader("svTargetsHead", Tr("Post to")));
     targetsHint_ = Theme::MakeWrapped("svTargetsHint",
-        "Tick the accounts this post goes to. Each counter is that network's limit.",
+        Tr("Tick the accounts this post goes to. Each counter is that network's limit."),
         Theme::kSizeSecondary, Theme::TextSecondary);
     targetsHint_->layoutItem.SetFlexShrink(0);
     card->AddChild(targetsHint_);
@@ -275,7 +272,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildScheduledCard() {
     card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     Theme::NoScrollbars(card);
 
-    card->AddChild(MakeCardHeader("svScheduledHead", "Scheduled", &scheduledCount_));
+    card->AddChild(MakeCardHeader("svScheduledHead", Tr("Scheduled"), &scheduledCount_));
 
     scheduled_ = CreateContainer("svScheduled", 0, 0, 0, 0);
     scheduled_->layout.SetFlexColumn()
@@ -294,7 +291,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildHistoryCard() {
     card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     Theme::NoScrollbars(card);
 
-    card->AddChild(MakeCardHeader("svHistoryHead", "Recent posts"));
+    card->AddChild(MakeCardHeader("svHistoryHead", Tr("Recent posts")));
     history_ = CreateContainer("svHistory", 0, 0, 0, 0);
     history_->layout.SetFlexColumn()
                     .SetFlexGap(2)
@@ -313,11 +310,11 @@ void ComposeView::SetScheduled(const std::vector<ScheduledItem>& items) {
     if (!scheduled_) return;
     scheduled_->ClearChildren();
     if (scheduledCount_)
-        scheduledCount_->SetText(items.empty() ? "" : std::to_string(items.size()) + " queued");
+        scheduledCount_->SetText(items.empty() ? "" : TrF("{0} queued", items.size()));
 
     if (items.empty()) {
         scheduled_->AddChild(Theme::MakeWrapped("svNoScheduled",
-            "Nothing queued. \"Post later…\" puts a post here until its time comes.",
+            TrF("Nothing queued. \"{0}\" puts a post here until its time comes.", Tr("Post later…")),
             Theme::kSizeSecondary, Theme::TextMuted));
         return;
     }
@@ -340,16 +337,16 @@ void ComposeView::SetScheduled(const std::vector<ScheduledItem>& items) {
         row->AddChild(who);
 
         if (item.attempts > 0) {
-            auto retry = MakePill(id + "Retry", "retry " + std::to_string(item.attempts),
+            auto retry = MakePill(id + "Retry", TrF("retry {0}", item.attempts),
                                   Color(255, 237, 213), Color(194, 65, 12));
             retry->SetTooltip(item.lastError.empty()
-                                  ? std::string("The last attempt failed; UltraSocial tries again later.")
-                                  : "Last attempt: " + item.lastError);
+                                  ? Tr("The last attempt failed; UltraSocial tries again later.")
+                                  : TrF("Last attempt: {0}", item.lastError));
             row->AddChild(retry);
         }
 
-        auto cancel = Theme::MakeButton(id + "Cancel", "Cancel", false, "", 0.0f, 22.0f);
-        cancel->SetTooltip("Remove this post from the queue");
+        auto cancel = Theme::MakeButton(id + "Cancel", Tr("Cancel"), false, "", 0.0f, 22.0f);
+        cancel->SetTooltip(Tr("Remove this post from the queue"));
         const int64_t entryId = item.id;
         cancel->onClick = [this, entryId]() {
             if (onCancelScheduled) onCancelScheduled(entryId);
@@ -366,7 +363,7 @@ void ComposeView::SetAccounts(const std::vector<Account>& accounts) {
 
     if (accounts.empty()) {
         targets_->AddChild(Theme::MakeWrapped("svNoAccounts",
-            "No accounts yet - use \"Add account\" to connect one.",
+            TrF("No accounts yet - use \"{0}\" to connect one.", Tr("Add account")),
             Theme::kSizeBody, Theme::TextMuted));
         UpdateCounters();
         return;
@@ -384,7 +381,7 @@ void ComposeView::SetAccounts(const std::vector<Account>& accounts) {
         // [avatar] [x] handle ............ [12 / 500]
         const std::string id = "svTarget" + std::to_string(index++);
         auto line = MakeRow(id + "Row", 8.0f, 32.0f);
-        line->SetTooltip(Theme::NetworkDisplayName(account.network) +
+        line->SetTooltip(NetworkDisplayName(account.network) +
                          (account.server.empty() ? "" : " - " + account.server));
         line->AddChild(Theme::MakeNetworkAvatar(id + "Avatar", account.network));
 
@@ -399,8 +396,8 @@ void ComposeView::SetAccounts(const std::vector<Account>& accounts) {
 
         row.counter = CreateBadge(id + "Count", 0, 0, "0");
         row.counter->layoutItem.SetFlexShrink(0);
-        row.counter->SetTooltip(Theme::NetworkDisplayName(account.network) +
-                                ": characters used / allowed");
+        row.counter->SetTooltip(TrF("{0}: characters used / allowed",
+                                    NetworkDisplayName(account.network)));
         line->AddChild(row.counter);
 
         targets_->AddChild(line);
@@ -472,7 +469,7 @@ std::vector<std::string> ComposeView::SelectedAccountIds() const {
 void ComposeView::SetBusy(bool busy) {
     if (!postButton_) return;
     postButton_->SetDisabled(busy);
-    postButton_->SetText(busy ? "Posting…" : "Post");
+    postButton_->SetText(busy ? Tr("Posting…") : Tr("Post"));
     if (postLaterButton_) postLaterButton_->SetDisabled(busy);
 }
 
@@ -482,8 +479,8 @@ void ComposeView::SetHistory(const std::vector<HistoryItem>& items) {
 
     if (items.empty()) {
         history_->AddChild(Theme::MakeWrapped("svNoHistory",
-            "No posts yet. Each post appears here, one row per account, with a "
-            "link to it.", Theme::kSizeSecondary, Theme::TextMuted));
+            Tr("No posts yet. Each post appears here, one row per account, with a "
+               "link to it."), Theme::kSizeSecondary, Theme::TextMuted));
         return;
     }
 
@@ -495,9 +492,9 @@ void ComposeView::SetHistory(const std::vector<HistoryItem>& items) {
         // [Posted] [avatar] handle  excerpt ................ when [Open]
         auto row = MakeRow(id, 8.0f, 30.0f);
         row->AddChild(item.succeeded
-                          ? MakePill(id + "State", "Posted", Color(220, 252, 231),
+                          ? MakePill(id + "State", Tr("Posted"), Color(220, 252, 231),
                                      Color(21, 128, 61))
-                          : MakePill(id + "State", "Failed", Color(254, 226, 226),
+                          : MakePill(id + "State", Tr("Failed"), Color(254, 226, 226),
                                      Color(185, 28, 28)));
         row->AddChild(Theme::MakeNetworkAvatar(id + "Avatar", item.network, kRowAvatar));
         auto handle = Theme::MakeText(id + "Handle", item.handle, Theme::kSizeBody,
@@ -519,7 +516,7 @@ void ComposeView::SetHistory(const std::vector<HistoryItem>& items) {
         row->AddChild(when);
 
         if (!item.url.empty()) {
-            auto open = Theme::MakeButton(id + "Open", "Open", false, "", 0.0f, 22.0f);
+            auto open = Theme::MakeButton(id + "Open", Tr("Open"), false, "", 0.0f, 22.0f);
             open->SetTooltip(item.url);
             const std::string url = item.url;
             open->onClick = [this, url]() { if (onOpenUrl) onOpenUrl(url); };
@@ -542,8 +539,7 @@ void ComposeView::UpdateCounters() {
     const bool hasMedia = !draft.media.empty();
 
     if (length_) {
-        length_->SetText(length == 0 ? "" : length == 1 ? "1 character"
-                                                        : std::to_string(length) + " characters");
+        length_->SetText(length == 0 ? "" : TrN("{n} character", "{n} characters", length));
     }
 
     std::string warningText;

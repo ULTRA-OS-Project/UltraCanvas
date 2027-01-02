@@ -10,8 +10,6 @@ of it however many bytes carry it.
 It is a rule for a password being chosen - sign-up, a reset, a change,
 createsuperuser - and never for one being typed to sign in: an account
 whose password is older than the rule keeps it.
-
-Version: 0.3.0
 """
 
 from __future__ import annotations

@@ -1,8 +1,6 @@
 // UltraAI/adapters/llamacpp/include/UltraAILlamaTextLLM.h
 // Local llama.cpp ITextLLM adapter: in-process GGUF inference, no network,
 // no credentials. Registered as provider "llama-cpp".
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

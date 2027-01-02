@@ -31,22 +31,22 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.3.0 - thumbnails on demand
-// Version: 1.2.0 - section headers, the fast-scroll handle, hold and drag to select
-// Version: 1.1.0 - the pinch
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasAlbum.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasPictureDecodeQueue.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -82,6 +82,7 @@ namespace {
 // The timers (a fling runs on one), which Run() would fire.
 class TestApplication : public UltraCanvasApplication {
 public:
+    using UltraCanvasApplicationBase::ProcessPostedTasks;
     using UltraCanvasApplicationBase::ProcessTimers;
 };
 
@@ -460,6 +461,49 @@ int main() {
         TEST("after a pinch one finger scrolls again", scrollY() != rest);
     }
 
+    // ===== The grid's width, and one whole picture in a row =====
+    {
+        window->RemoveChild(grid);
+        window->RemoveChild(strip);
+        auto wide = MakeAlbum("wide", 20, 20, AlbumLayout::UniformGrid);
+        int hit = -1;
+        wide->onItemClicked = [&hit](size_t i) { hit = static_cast<int>(i); };
+        AlbumConfig cfg = wide->GetConfig();
+        cfg.outerPadding = 0;
+        cfg.gap = 2;
+        cfg.itemsPerRow = 7;              // 300 - 6 * 2 leaves 288: 41 each, and one over
+        cfg.pinchItemsPerRow = true;
+        cfg.pinchMinItemsPerRow = 1;
+        wide->SetConfig(cfg);
+        window->AddChild(wide);
+        h.Frame();
+        auto tapped = [&](Point2Di at) { hit = -1; h.Tap(at); return hit; };
+        TEST("seven columns reach the right edge", tapped(Point2Di(20 + 299, 20 + 10)) == 6);
+        TEST("and begin at the left one", tapped(Point2Di(20, 20 + 10)) == 0);
+
+        h.Pinch(Point2Di(20 + 150, 20 + 30), 40, 280);
+        TEST("a pinch far apart goes down to one in a row", wide->GetConfig().itemsPerRow == 1);
+        while (wide->GetScrollPosition().y > 0 && wide->ScrollByTouch(0, 200)) {}
+        TEST("back at the top", wide->GetScrollPosition().y == 0);
+        // The bar's room beside the pictures: a 2:1 one is half as high as
+        // what is left of the 300, a square one as high.
+        const int high = (300 - wide->GetConfig().scrollbarStyle.Gutter()) / 2;
+        for (size_t i = 0; i < 2; ++i) wide->GetItem(i)->aspectRatio = i == 0 ? 2.0 : 1.0;
+        cfg = wide->GetConfig();
+        cfg.wholeAtOnePerRow = true;
+        wide->SetConfig(cfg);
+        h.Frame();
+        TEST("one in a row is as tall as its picture", tapped(Point2Di(170, 20 + high - 1)) == 0 && tapped(Point2Di(170, 20 + high + 3)) == 1);
+        wide->GetItem(0)->aspectRatio = 0.2;     // a very tall one
+        wide->SetConfig(cfg);
+        h.Frame();
+        TEST("and never taller than the view", tapped(Point2Di(170, 20 + 298)) == 0);
+        window->RemoveChild(wide);
+        window->AddChild(grid);
+        window->AddChild(strip);
+        h.Frame();
+    }
+
     // ===== Sections: a header over each group =====
     {
         window->RemoveChild(grid);
@@ -680,6 +724,131 @@ int main() {
              lazy->GetItems()[0].thumbnailPath == picture &&
                  std::find(asked.begin(), asked.end(), size_t(0)) == asked.end());
         window->RemoveChild(lazy);
+    }
+
+    // ===== PICTURES DECODED IN THE BACKGROUND =====
+    {
+        namespace fs = std::filesystem;
+        const fs::path folder = fs::temp_directory_path() /
+            PathFromUtf8("album-decode-ภาพ-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(folder);
+        // 90 x 60: red at the left, green in the middle, blue at the right.
+        const auto write = [&folder](const std::string& name, bool swapped = false) {
+            const std::string path = PathToUtf8(folder / PathFromUtf8(name));
+            std::ofstream out(PathFromUtf8(path), std::ios::binary);
+            out << "P6\n90 60\n255\n";
+            for (int y = 0; y < 60; ++y)
+                for (int x = 0; x < 90; ++x) {
+                    char rgb[3] = {0, 0, 0};
+                    rgb[swapped ? 2 - x / 30 : x / 30] = char(255);
+                    out.write(rgb, 3);
+                }
+            return path;
+        };
+        const auto until = [&](const std::function<bool()>& done) {
+            for (int i = 0; i < 500 && !done(); ++i) {
+                app.ProcessPostedTasks();
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            app.ProcessPostedTasks();
+            return done();
+        };
+        using Queue = UltraCanvasPictureDecodeQueue;
+        const std::string three = write("three ü.ppm");
+        const auto pixel = [](const Queue::Picture& p, int x, int y) {
+            return p.pixmap->GetPixelData()[y * p.pixmap->GetRawWidth() + x] & 0x00FFFFFFu;
+        };
+        {
+            int told = 0;
+            Queue queue([&told] { ++told; });
+            Queue::Request square;
+            square.path = three;
+            square.width = square.height = 30;
+            Queue::Picture picture;
+            TEST("nothing is there before it is wanted", !queue.Find(square, picture));
+            queue.Want({square});
+            TEST("a wanted picture comes, and is told", until([&] { return told > 0; }) && queue.Find(square, picture));
+            TEST("in exactly the size it is drawn in", picture.exact && picture.pixmap &&
+                 picture.pixmap->GetRawWidth() == 30 && picture.pixmap->GetRawHeight() == 30);
+            TEST("covering its box from the middle", pixel(picture, 15, 15) == 0x00FF00u);
+            Queue::Request right = square;
+            right.zoom = 2.0f;
+            right.focusX = 1.0f;
+            TEST("another cut finds this one in its place", queue.Find(right, picture) && !picture.exact);
+            Queue::Request whole = square;
+            whole.fit = ImageFitMode::Contain;
+            Queue::Request missing = square;
+            missing.path = PathToUtf8(folder / "gone.ppm");
+            queue.Want({right, whole, missing});
+            until([&] { return queue.Waiting() == 0; });
+            TEST("cut around the point it is told", queue.Find(right, picture) && picture.exact &&
+                 pixel(picture, 15, 15) == 0x0000FFu);
+            TEST("shown whole it keeps its shape", queue.Find(whole, picture) && picture.exact &&
+                 picture.pixmap->GetRawWidth() == 30 && picture.pixmap->GetRawHeight() == 20);
+            TEST("a file that cannot be read is known as such", queue.Find(missing, picture) && !picture.pixmap);
+            TEST("what is held is counted", queue.BytesHeld() == (30 * 30 + 30 * 30 + 30 * 20) * 4);
+            queue.SetBudget(30 * 30 * 4 * 2);
+            TEST("over the budget the one not drawn for longest goes",
+                 queue.BytesHeld() <= 30 * 30 * 4 * 2 && (!queue.Find(square, picture) || !picture.exact));
+            queue.Forget(three);
+            TEST("a file written anew is forgotten", !queue.Find(whole, picture) && queue.BytesHeld() == 0);
+        }
+        {
+            // Gone while it decodes: no call, no crash.
+            Queue queue([] {});
+            std::vector<Queue::Request> many;
+            for (int i = 1; i <= 40; ++i) {
+                Queue::Request r;
+                r.path = three;
+                r.width = r.height = 100 + i;
+                many.push_back(r);
+            }
+            queue.Want(many);
+        }
+        app.ProcessPostedTasks();
+
+        auto album = MakeAlbum("background", 420, 20, AlbumLayout::UniformGrid);
+        AlbumConfig background = album->GetConfig();
+        background.decodeInBackground = true;
+        album->SetConfig(background);
+        std::vector<AlbumItem> items = album->GetItems();
+        for (size_t i = 0; i < items.size(); ++i) items[i].thumbnailPath = write(std::to_string(i) + ".ppm");
+        items[1].thumbnailPath = PathToUtf8(folder / "gone.ppm");
+        album->SetItems(items);
+        std::vector<size_t> again;
+        album->onThumbnailNeeded = [&again](size_t index) { again.push_back(index); };
+        window->AddChild(album);
+        h.Frame();
+        const auto drawnNow = [&] {
+            h.Frame();
+            return album->GetDrawnImageCount();
+        };
+        TEST("the first paint waits for no picture", again.empty());
+        TEST("they appear as they are ready", until([&] { return drawnNow() >= 9; }));
+        TEST("one whose file cannot be read is asked for again",
+             until([&] { h.Frame(); return !again.empty(); }) && again.front() == 1);
+        // The next rows are decoded before the finger gets there.
+        until([&] { h.Frame(); return album->GetPicturesWaiting() == 0; });
+        h.Drag(Point2Di(420 + 150, 20 + 200), Point2Di(420 + 150, 20 + 90), 10, 2, 120);
+        h.Frame();
+        TEST("a scroll finds the next ones decoded", album->GetPicturesWaiting() <= 3 && album->GetDrawnImageCount() >= 9);
+        // Saved over while it is shown: read again. (Longer, so that its
+        // stamp differs within the same tick of the clock too.)
+        {
+            std::ofstream out(PathFromUtf8(items[3].thumbnailPath), std::ios::binary | std::ios::app);
+            out << ' ';
+        }
+        bool readAgain = false;
+        until([&] {
+            h.Frame();
+            readAgain = readAgain || album->GetPicturesWaiting() > 0;
+            return readAgain;
+        });
+        TEST("a picture saved over is read again", readAgain);
+        window->RemoveChild(album);
+        album.reset();
+        std::error_code ec;
+        fs::remove_all(folder, ec);
     }
 
     std::cerr << "========================================" << std::endl;

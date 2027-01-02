@@ -34,8 +34,6 @@
 // UltraCanvasFbxConverter.h. What this layer guarantees is that either
 // encoding, at either generation, arrives as the same `Node` tree.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

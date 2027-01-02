@@ -11,9 +11,6 @@
 // checked in CI by SmartHomeCenterCliTest through the same functions
 // (ui/SmartHomeCenterCli.h). Otherwise it opens the window. One window per
 // user: a second start brings the first one forward.
-// Version: 0.3.0 - its words through Tr: the usage text and the messages a person reads (option
-//                  names, page names and the log lines for developers stay as they are)
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/SmartHomeCenterCli.h"

@@ -3,7 +3,6 @@
 // message with an attachment, parse it back through MimeCodec (extracting the
 // display body + attachment bytes), and materialise the attachment to a cache
 // file with a sanitised name.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

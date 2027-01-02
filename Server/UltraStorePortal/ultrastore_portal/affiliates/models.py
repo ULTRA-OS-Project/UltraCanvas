@@ -1,20 +1,6 @@
 """UltraAffiliates, phase 1 of Docs/Research/UltraAffiliatesDesignProposal.md:
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
-
-Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
-                  Sanction.settled_*); the self-billed credit note of a payout
-                  (AffiliatePayout.document_*); paying through Skrill
-                  (AffiliateProfile.skrill_email, AffiliatePayout.skrill_email);
-                  the merchant's report (AffiliateReport); the risk score the
-                  daily maintenance writes (AffiliateProfile.risk_*)
-Version: 0.12.0 - phase 3, the money: Holdback; a payout is made for what is
-                  due up to a day and marked paid afterwards (state, until);
-                  a commission's approved_on, the line a reversal takes back
-                  and what of it the holdback covered
-Version: 0.11.0 - phase 2: Binding, OrderVisit; an Attribution's and a
-                  Commission's basis may be the bound customer
-Version: 0.10.0
 """
 
 from __future__ import annotations
@@ -27,9 +13,10 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.utils import timezone
 
+from ..billing import parcels
 from ..billing.models import Order, Payment
 from ..store import constants
-from ..store.models import App, Publisher
+from ..store.models import App, PaidTo, Publisher
 
 HANDLE_VALIDATOR = RegexValidator(r"^[A-Za-z0-9._]{3,32}$", "3 to 32 letters, digits, dots or underscores.")
 
@@ -38,7 +25,7 @@ def _token() -> str:
     return secrets.token_urlsafe(18)
 
 
-class AffiliateProfile(models.Model):
+class AffiliateProfile(PaidTo):
     """A person as an affiliate: one profile per account, and per person."""
 
     APPLIED, ACTIVE, PAUSED, BLOCKED, BANNED, CLOSED = "applied", "active", "paused", "blocked", "banned", "closed"
@@ -319,6 +306,12 @@ class Commission(models.Model):
         return format((self.base_percent + self.boost_percent).normalize(), "f")
 
     @property
+    def awaits_delivery(self) -> bool:
+        """Pending on hardware that is not there yet: the days until it is
+        approved have not begun."""
+        return self.state == self.PENDING and bool(parcels.waits_for(self.order))
+
+    @property
     def held(self) -> Decimal:
         """What of an approved line was put into the holdback."""
         row = getattr(self, "holdback", None) if self.state == self.APPROVED else None
@@ -359,6 +352,22 @@ class Holdback(models.Model):
     @property
     def left(self) -> Decimal:
         return self.amount - self.taken
+
+
+class TextSent(models.Model):
+    """A text handed to the gateway: for whom, to which number, when. What
+    the limits count by (services.send_phone_code) - every text is the
+    operator's money, and a store that texts on request is paid for by its
+    operator to whoever asks often enough. The number is kept as a keyed
+    digest, never as itself; a row goes after a month."""
+
+    affiliate = models.ForeignKey(AffiliateProfile, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    number_digest = models.CharField(max_length=64, db_index=True)
+    sent = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-id"]
+        verbose_name_plural = "texts sent"
 
 
 class Sanction(models.Model):

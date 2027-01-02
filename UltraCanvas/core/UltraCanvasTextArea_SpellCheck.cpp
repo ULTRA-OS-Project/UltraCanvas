@@ -1,14 +1,5 @@
 // core/UltraCanvasTextArea_SpellCheck.cpp
 // Spell check integration and character-range geometry for UltraCanvasTextArea
-// Version: 1.4.0 - the words of the user's replacement list (FindWordToCorrect)
-// Version: 1.3.0 - the word just typed is corrected (RequestAutoCorrection); the suggestions
-//                  and the context menu opened by a key (OpenSpellSuggestions,
-//                  OpenContextMenuAtCaret); a correction keeps the caret and the view
-// Version: 1.2.0 - marks are moved across an edit instead of dropped (no more
-//                  flicker below the caret); stale results are discarded by job
-//                  id; onSpellLanguageSuggested relays automatic detection
-// Version: 1.1.1
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 //
 // Split out of UltraCanvasTextArea.cpp for the same reason as the _Markdown and
@@ -525,11 +516,11 @@ bool UltraCanvasTextArea::ShowSpellSuggestionMenu(const UCEvent& event) {
     std::weak_ptr<UltraCanvasTextArea> weakSelf =
         std::static_pointer_cast<UltraCanvasTextArea>(shared_from_this());
 
-    for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+    for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(
              error,
-             [weakSelf, error](const std::string& replacement) {
+             [weakSelf](const SpellError& replaced, const std::string& replacement) {
                  if (auto self = weakSelf.lock()) {
-                     self->ApplySpellSuggestion(error, replacement);
+                     self->ApplySpellSuggestion(replaced, replacement);
                  }
              },
              [weakSelf]() {

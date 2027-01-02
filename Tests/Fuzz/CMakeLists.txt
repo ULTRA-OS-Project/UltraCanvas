@@ -1,8 +1,8 @@
 # Tests/Fuzz/CMakeLists.txt
 # Fuzzing the HTMLReader's parser and CSS, the drawing readers - Adobe
 # Illustrator, DXF, DWG, CorelDRAW, EMF, WMF, OpenDocument Drawing, Xara and
-# EPS - the icon, QOI and zip package readers, and VirtualFS's archive reader
-# and stream decompressors (Tests/Fuzz/README.md).
+# EPS - the Word, icon, QOI and zip package readers, and VirtualFS's archive
+# reader and stream decompressors (Tests/Fuzz/README.md).
 #
 # Two ways to build it:
 #   - from Tests/CMakeLists.txt (BUILD_TESTS): the smoke runs, registered in
@@ -14,7 +14,8 @@
 #     (the CI workflow html-fuzz.yml does this). The HTML, QOI and zip
 #     targets need nothing but the compiler; AI, DXF, DWG, EMF and WMF also
 #     need cairo and zlib (libcairo2-dev, zlib1g-dev) and are left out
-#     without them; the archive and decompressor targets need libarchive
+#     without them, Word needs tinyxml2 (libtinyxml2-dev); the archive and
+#     decompressor targets need libarchive
 #     and zlib (libarchive-dev). CorelDRAW, OpenDocument Drawing, Xara, EPS and the icons
 #     are read through plug-ins and the core library, so they have no build
 #     of their own.
@@ -22,17 +23,6 @@
 # and UndefinedBehaviorSanitizer, compiled from the sources again so the
 # reader itself is instrumented for coverage. The targets of the readers in
 # the plug-ins and the core library are in ReaderFuzzers.cmake.
-# Version: 1.4.0 - the CorelDRAW, OpenDocument Drawing, Xara, EPS and icon
-#                  targets are ReaderFuzzers.cmake's (they were registered
-#                  here too)
-# Version: 1.3.0 - archives (VirtualFS over libarchive) and the stream
-#                  decompressors; EMF+ records on their own
-# Version: 1.2.0 - EMF, WMF, QOI and zip packages (smoke runs and libFuzzer
-#                  targets)
-# Version: 1.1.0 - the drawing readers: AI, DXF, DWG (smoke runs and libFuzzer
-#                  targets)
-# Version: 1.0.0
-# Last Modified: 2026-12-06
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -160,7 +150,7 @@ endif()
 # name: target stem; source: the LLVMFuzzerTestOneInput file; corpus: the
 # seed directory and dictionary under Tests/Fuzz; runs and max_len: the smoke
 # run's mutations and the longest input it makes. Further arguments are more
-# seeds - sample drawings under media/vector, too large to keep twice.
+# seeds - sample drawings under media/, too large to keep twice.
 function(ultracanvas_add_reader_fuzz_target name source corpus runs max_len)
     if(TARGET UltraCanvasVectorPlugin)
         add_executable(${name}FuzzSmoke ${FUZZ_DIR}/${source} ${FUZZ_DIR}/FuzzSmokeMain.cpp)
@@ -208,10 +198,10 @@ endfunction()
 
 set(FUZZ_SAMPLES_DIR "${FUZZ_REPO_ROOT}/media/vector")
 ultracanvas_add_reader_fuzz_target(AiReader AiReaderFuzz.cpp ai 1500 131072
-    ${FUZZ_SAMPLES_DIR}/AI/mandalorian-star-wars.ai)
+    ${FUZZ_SAMPLES_DIR}/AI/lighthouse.ai)
 ultracanvas_add_reader_fuzz_target(DxfReader DxfReaderFuzz.cpp dxf 1500 65536)
-ultracanvas_add_reader_fuzz_target(DwgReader DwgReaderFuzz.cpp dwg 1500 262144
-    ${FUZZ_SAMPLES_DIR}/DWG/Audi-Q5-DWGFree.com_.dwg)
+ultracanvas_add_reader_fuzz_target(DwgReader DwgReaderFuzz.cpp dwg 1500 1048576
+    ${FUZZ_REPO_ROOT}/media/3D/DWG/bagno_3d_1.dwg)
 
 ultracanvas_add_reader_fuzz_target(EmfReader EmfReaderFuzz.cpp emf 3000 65536)
 ultracanvas_add_reader_fuzz_target(WmfReader WmfReaderFuzz.cpp wmf 3000 65536)
@@ -265,6 +255,112 @@ target_include_directories(ZipPackageFuzzSmoke PRIVATE ${FUZZ_REPO_ROOT}/UltraCa
 if(TARGET ZipPackageFuzzer)
     target_include_directories(ZipPackageFuzzer PRIVATE ${FUZZ_REPO_ROOT}/UltraCanvas/third_party/miniz)
 endif()
+
+# ===== WORD DOCUMENTS =====
+# .docx and the .doc of Word 97-2003, read by Plugins/Documents/Word. In the
+# main build the smoke runs link the library, which has the readers. On its
+# own this project compiles them and what they stand on: the document model
+# (and the HTML importer it names), the zip and compound-file containers,
+# tinyxml2 - and, because one class opens every word-processing format and
+# reads and writes, OpenDocument text, LaTeX, encryption and the writers'
+# picture copy, whose stand-in without the image pipeline will do.
+# UltraCrypt is compiled without libsodium: no password is given here, so
+# nothing is ever decrypted; what is read of an encrypted document is its
+# description.
+set(FUZZ_WORD_DIR "${FUZZ_REPO_ROOT}/UltraCanvas/Plugins/Documents/Word")
+set(WORD_READER_FUZZ_SOURCES
+    ${FUZZ_WORD_DIR}/UltraCanvasWordDocumentIO.cpp
+    ${FUZZ_WORD_DIR}/UltraCanvasDocxFormat.cpp
+    ${FUZZ_WORD_DIR}/UltraCanvasDocLegacyFormat.cpp
+    ${FUZZ_WORD_DIR}/UltraCanvasOfficeArt.cpp
+    ${FUZZ_WORD_DIR}/UltraCanvasMathToLatex.cpp
+    ${FUZZ_WORD_DIR}/UltraCanvasSymbolFonts.cpp
+    ${FUZZ_WORD_DIR}/UltraCanvasOdtFormat.cpp
+    ${FUZZ_REPO_ROOT}/UltraCanvas/Plugins/Documents/LaTeX/UltraCanvasLaTeXDocumentReader.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasRichDocument.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasDrawingML.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasOdfChart.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasCompoundFile.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasZipPackage.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasOfficeEncryption.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasOdfEncryption.cpp
+    ${FUZZ_CORE_DIR}/UltraCrypt/UltraCryptCore.cpp
+    ${FUZZ_CORE_DIR}/UltraCrypt/UltraCryptAes.cpp
+    ${FUZZ_CORE_DIR}/UltraCrypt/UltraCryptArgon2.cpp
+    ${FUZZ_CORE_DIR}/UltraCanvasBase32.cpp
+    ${FUZZ_CORE_DIR}/HTMLReader/HTMLRichDocumentImporter.cpp
+    ${HTMLREADER_CORE_SOURCES}
+    ${FUZZ_DIR}/../OfficeSvgPngCopyStandIn.cpp
+    ${FUZZ_REPO_ROOT}/UltraCanvas/third_party/miniz/miniz.c
+)
+set(WORD_READER_FUZZ_DEPS_FOUND FALSE)
+if(PkgConfig_FOUND)
+    pkg_check_modules(FUZZ_TINYXML2 QUIET tinyxml2)
+    if(FUZZ_TINYXML2_FOUND)
+        set(WORD_READER_FUZZ_DEPS_FOUND TRUE)
+    endif()
+endif()
+
+# What a library compiled from WORD_READER_FUZZ_SOURCES needs, and hands on.
+function(ultracanvas_fuzz_use_word_sources target)
+    target_include_directories(${target} PUBLIC ${FUZZ_INCLUDE_DIR})
+    target_include_directories(${target} PRIVATE
+        ${FUZZ_WORD_DIR} ${FUZZ_REPO_ROOT}/UltraCanvas/third_party/miniz ${FUZZ_TINYXML2_INCLUDE_DIRS})
+    target_link_directories(${target} PUBLIC ${FUZZ_TINYXML2_LIBRARY_DIRS})
+    target_link_libraries(${target} PUBLIC ${FUZZ_TINYXML2_LIBRARIES})
+    target_compile_features(${target} PUBLIC cxx_std_20)
+endfunction()
+
+if(NOT TARGET UltraCanvas AND WORD_READER_FUZZ_DEPS_FOUND)
+    add_library(WordReaderFuzzCore STATIC ${WORD_READER_FUZZ_SOURCES})
+    ultracanvas_fuzz_use_word_sources(WordReaderFuzzCore)
+endif()
+
+function(ultracanvas_add_word_fuzz_target name source corpus runs max_len)
+    if(TARGET UltraCanvas)
+        set(FUZZ_WORD_LIBRARY UltraCanvas)
+    elseif(TARGET WordReaderFuzzCore)
+        set(FUZZ_WORD_LIBRARY WordReaderFuzzCore)
+    else()
+        message(STATUS "    ${name}FuzzSmoke skipped (needs the library, or tinyxml2)")
+        return()
+    endif()
+    add_executable(${name}FuzzSmoke ${FUZZ_DIR}/${source} ${FUZZ_DIR}/FuzzSmokeMain.cpp)
+    target_include_directories(${name}FuzzSmoke PRIVATE ${FUZZ_INCLUDE_DIR})
+    target_link_libraries(${name}FuzzSmoke PRIVATE ${FUZZ_WORD_LIBRARY})
+    target_compile_features(${name}FuzzSmoke PRIVATE cxx_std_20)
+    set_target_properties(${name}FuzzSmoke PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ${name}FuzzSmoke
+             COMMAND ${name}FuzzSmoke -runs=${runs} -seed=7 -max_len=${max_len}
+                     -dict=${FUZZ_DIR}/${corpus}.dict ${FUZZ_DIR}/corpus/${corpus}
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(${name}FuzzSmoke PROPERTIES TIMEOUT 600)
+    message(STATUS "    Test registered: ${name}FuzzSmoke")
+
+    if(ULTRACANVAS_BUILD_FUZZERS AND WORD_READER_FUZZ_DEPS_FOUND)
+        if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            message(FATAL_ERROR "ULTRACANVAS_BUILD_FUZZERS needs clang (libFuzzer)")
+        endif()
+        # The readers once, instrumented, for both targets.
+        if(NOT TARGET WordReaderFuzzInstrumented)
+            add_library(WordReaderFuzzInstrumented STATIC ${WORD_READER_FUZZ_SOURCES})
+            ultracanvas_fuzz_use_word_sources(WordReaderFuzzInstrumented)
+            target_compile_options(WordReaderFuzzInstrumented PRIVATE
+                -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined
+                -fno-sanitize-recover=undefined)
+        endif()
+        add_executable(${name}Fuzzer ${FUZZ_DIR}/${source})
+        target_link_libraries(${name}Fuzzer PRIVATE WordReaderFuzzInstrumented)
+        target_compile_options(${name}Fuzzer PRIVATE
+            -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer-no-link,address,undefined
+            -fno-sanitize-recover=undefined)
+        target_link_options(${name}Fuzzer PRIVATE -fsanitize=fuzzer,address,undefined)
+        set_target_properties(${name}Fuzzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+endfunction()
+
+ultracanvas_add_word_fuzz_target(DocxReader DocxReaderFuzz.cpp docx 1500 65536)
+ultracanvas_add_word_fuzz_target(DocReader DocReaderFuzz.cpp doc 1500 65536)
 
 # ===== ARCHIVES AND COMPRESSED STREAMS =====
 # VirtualFS's archive reader and the stream decompressors of VirtualFS and its

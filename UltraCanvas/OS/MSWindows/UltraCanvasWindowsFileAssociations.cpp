@@ -39,8 +39,6 @@
 // core calls this backend from both the UI thread and its prewarm worker.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
-// Version: 1.3.2
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 // SHAssocEnumHandlers / IAssocHandler are Vista+ and SetThreadErrorMode is
@@ -60,6 +58,7 @@
 #endif
 
 #include "UltraCanvasFileAssociationsBackend.h"
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasUtils.h"   // Utf8ToWide, WideToUtf8, LaunchDetachedProcess
 #include "UltraCanvasWindowsIcons.h"
 
@@ -533,11 +532,28 @@ namespace {
         info.lpFile = nativeFile.c_str();
         info.lpDirectory = directory.empty() ? nullptr : directory.c_str();
         info.nShow = SW_SHOWNORMAL;
+        // The monitor it is opened from: one of our programs reads it from
+        // its environment, which the shell takes from this process at the
+        // moment of the call (UltraCanvasLaunchScreen.h); another program's
+        // window goes to the monitor named here unless it chooses its own.
+        LaunchScreen screen;
+        if (CurrentLaunchScreen(screen)) {
+            info.fMask |= SEE_MASK_HMONITOR;
+            info.hMonitor = MonitorFromPoint(POINT{screen.x + screen.width / 2, screen.y + screen.height / 2},
+                                             MONITOR_DEFAULTTONEAREST);
+        }
+        const auto variables = LaunchScreenEnvironment();
+        for (const auto& variable : variables) {
+            SetEnvironmentVariableW(Utf8ToWide(variable.first).c_str(), Utf8ToWide(variable.second).c_str());
+        }
         SetLastError(ERROR_SUCCESS);
         ShellExecuteOutcome outcome;
         outcome.ok = ShellExecuteExW(&info) != FALSE;
         outcome.code = reinterpret_cast<INT_PTR>(info.hInstApp);
         if (!outcome.ok) outcome.lastError = GetLastError();
+        for (const auto& variable : variables) {
+            SetEnvironmentVariableW(Utf8ToWide(variable.first).c_str(), nullptr);
+        }
         return outcome;
     }
 
@@ -576,6 +592,19 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
                     ShellExecuteFailureText(opened) + ".";
     }
     return allOk;
+}
+
+bool ShowInFolder(const std::string& path, std::string& outError) {
+    ComScope com;
+    QuietLoaderScope quietLoader;
+    // With no children named, the item itself is the one selected in its
+    // folder. An Explorer window already on that folder comes forward.
+    PIDLIST_ABSOLUTE item = nullptr;
+    HRESULT hr = SHParseDisplayName(NativeShellPath(path).c_str(), nullptr, &item, 0, nullptr);
+    if (SUCCEEDED(hr) && item) hr = SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
+    if (item) ILFree(item);
+    if (SUCCEEDED(hr)) return true;
+    return LaunchDefault({ PathToUtf8(PathFromUtf8(path).parent_path()) }, outError);
 }
 
 namespace {

@@ -1,18 +1,5 @@
 // Plugins/Documents/UltraCanvasPDFView.cpp
 // UI element rendering a PDF document via the IPDFDocument backend.
-// Version: 1.12.0 - the wheel zooms by the travel the event measured (UCEvent::wheelNotches:
-//                   Windows, macOS), by its timing where the platform gives none
-// Version: 1.11.0 - Ctrl+wheel zooms whatever the plain wheel does; where the plain wheel
-//                   zooms (WheelAction::Zoom), Shift+wheel scrolls; a touchpad's stream of
-//                   wheel events zooms by a third of a notch each (UltraCanvasWheelZoomStep);
-//                   zoom steps that arrive between two frames add up (GetPendingZoom); the
-//                   page is drawn on whole pixels (it was blurred at every other zoom step)
-// Version: 1.10.0 - LoadFromPath records why it failed (GetLastOpenError) and does not
-//                   retry a password refusal as a stream
-// Version: 1.9.1 - a press of a button other than left or right leaves the
-//                  focus where it is and goes on to the elements around
-// Version: 1.9.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/UltraCanvasPDFView.h"
@@ -1328,6 +1315,37 @@ void UltraCanvasPDFView::EnsureThumbVisible(int page) {
     thumbScroll_ = std::clamp(thumbScroll_, 0, maxScroll);
 }
 
+void UltraCanvasPDFView::ZoomByWheel(const UCEvent& event) {
+    // A notch of a wheel is one step; a touchpad's stream of events is a
+    // share of one each - the travel the event measured, or its timing's
+    // share (UltraCanvasWheelZoomStep).
+    const float step = static_cast<float>(wheelZoomStep_.Factor(kWheelZoomStep, event));
+    SetZoomAt(UltraCanvasWheelZoomStep::ZoomsIn(event) ? GetPendingZoom() * step
+                                                       : GetPendingZoom() / step,
+              event.pointer);
+}
+
+bool UltraCanvasPDFView::OnWheelTravel(const UCEvent& event) {
+    // The same rules as the MouseWheel case in OnEvent. The zoom takes the
+    // travel as it comes. The strip and the page scroll by the notch - a
+    // page turns at its edge, which a touchpad's every small move must not
+    // do - so they count the travel into whole steps.
+    const bool inThumbs = ThumbStripVisible() &&
+                          event.pointer.x < EffectiveThumbStripWidth();
+    const bool zooming = !inThumbs && (event.ctrl || event.meta ||
+            (wheelAction_ == WheelAction::Zoom && !event.shift));
+    if (zooming) {
+        ZoomByWheel(event);
+        return true;
+    }
+    const int steps = wheelScrollSteps_.Add(event);
+    if (steps != 0) {
+        if (inThumbs) ScrollThumbsBy(-40 * steps);
+        else ScrollBy(0, -40 * steps);
+    }
+    return true;
+}
+
 bool UltraCanvasPDFView::OnEvent(const UCEvent& event) {
     switch (event.type) {
         case UCEventType::MouseWheel: {
@@ -1346,14 +1364,7 @@ bool UltraCanvasPDFView::OnEvent(const UCEvent& event) {
             const bool zooming = event.ctrl || event.meta ||
                     (wheelAction_ == WheelAction::Zoom && !event.shift);
             if (zooming) {
-                // A notch of a wheel is one step; a touchpad's stream of
-                // events is a share of one each - the travel the event
-                // measured, or its timing's share (UltraCanvasWheelZoomStep).
-                const float step = static_cast<float>(
-                        wheelZoomStep_.Factor(kWheelZoomStep, event));
-                SetZoomAt(UltraCanvasWheelZoomStep::ZoomsIn(event) ? GetPendingZoom() * step
-                                                                   : GetPendingZoom() / step,
-                          event.pointer);
+                ZoomByWheel(event);
             } else {
                 ScrollBy(0, event.wheelDelta > 0 ? -40 : 40);
             }

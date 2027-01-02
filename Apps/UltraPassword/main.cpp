@@ -7,11 +7,6 @@
 // There is no "skip" and no "remember me": a vault that opens without the
 // password opens for anyone holding the file.
 //
-// Version: 0.2.1 - the default vault folder comes from core/VaultLocation.h
-//                  (Application Support on macOS, moved there once)
-// Version: 0.2.0 - one UltraPassword per user: a second start brings the
-//                  first one's window forward instead of opening another copy
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "core/VaultLocation.h"   // DefaultVaultPath
 #include "ui/PasswordApp.h"
@@ -124,6 +119,7 @@ int main(int argc, char* argv[]) {
             return EXIT_FAILURE;
         }
         window->Show();
+        instance.SetScriptable(false);   // secrets are on screen here: no script of another application gets in
         instance.ListenRaise();   // a later start brings this window forward
         app.Run();
         instance.Close();         // no request reaches the window once it starts to go

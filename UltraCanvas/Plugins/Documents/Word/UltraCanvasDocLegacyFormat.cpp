@@ -18,23 +18,6 @@
 // column widths and cell alignment, hyperlinks and embedded PNG/JPEG
 // pictures. There is deliberately no .doc writer — save as .docx or .odt.
 // Specification: [MS-DOC] Word (.doc) Binary File Format.
-// Version: 2.9.2 - a freeform whose vertices make no outline drawn as its type (else a rectangle),
-//                 not as nothing
-// Version: 2.9.1 - the OfficeArt records (properties, BStore, BLIPs, freeforms) read through
-//                 UltraCanvasOfficeArt.h, shared with the .ppt reader
-// Version: 2.9.0 - footnotes and endnotes: their references (PlcffndRef / PlcfendRef) and words
-// Version: 2.8.0 - UCRichDocument::breakAfterSlash is false for Word's documents
-// Version: 2.7.0 - the sections after the first: their header, footer and margins; shapes' shadows
-// Version: 2.6.0 - paragraph spacing in cells; text unkerned
-// Version: 2.5.0 - documents of several sections (page size), row heights, merged cells, a cell's empty
-//                 paragraphs, character styles (sprmCIstd), letter spacing, negative float offsets
-// Version: 2.4.0 - EMF and WMF pictures (their compressed BLIPs inflated), pictures and fills
-// Version: 2.3.0 - Pattern fills (their 1-bit bitmaps), texture and picture fills
-// Version: 2.2.0 - Gradient (shade) fills
-// Version: 2.1.0 - Drawn shapes and groups: lines, rectangles, ellipses, Word 97's other
-//                 shape types, freeforms, groups with pictures and words
-// Version: 2.0.1
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -57,17 +40,37 @@ namespace UltraCanvas {
 
 namespace {
 
+// Little-endian reads that answer 0 past the end. Every offset and length in
+// these streams is what the file says, so nothing below indexes a stream
+// directly: a damaged one reads zeros, never other memory.
+uint8_t ReadU8(const std::vector<uint8_t>& data, size_t offset) {
+    return offset < data.size() ? data[offset] : uint8_t(0);
+}
+
 uint16_t ReadU16(const std::vector<uint8_t>& data, size_t offset) {
-    if (offset + 2 > data.size()) return 0;
+    if (offset > data.size() || data.size() - offset < 2) return 0;
     return static_cast<uint16_t>(data[offset] | (data[offset + 1] << 8));
 }
 
 uint32_t ReadU32(const std::vector<uint8_t>& data, size_t offset) {
-    if (offset + 4 > data.size()) return 0;
+    if (offset > data.size() || data.size() - offset < 4) return 0;
     return static_cast<uint32_t>(data[offset]) | (static_cast<uint32_t>(data[offset + 1]) << 8)
          | (static_cast<uint32_t>(data[offset + 2]) << 16)
          | (static_cast<uint32_t>(data[offset + 3]) << 24);
 }
+
+// ===== LIMITS =====
+// What a few damaged or crafted bytes can ask for over and over: a story named
+// by every note, a shape that is its own group's member many times, styles
+// based on one another without end. Each limit is far beyond what Word writes;
+// past it, the rest is left out instead of filling the memory or the day.
+constexpr int kMaxStyleDepth = 64;             // styles based on one another
+constexpr size_t kMaxStyleProperties = 4096;   // bytes of one style's property list
+constexpr size_t kMaxNumberText = 255;         // characters of a list level's number text
+constexpr size_t kMaxFieldDepth = 64;          // fields inside one another
+constexpr size_t kMaxRepeats = 16;             // how often, on the average, a story or a shape is used
+constexpr size_t kMaxTextRepeats = 4;          // and a byte of the text by the pieces
+constexpr int kMaxFailedPictures = 256;        // records that look like a metafile and are none
 
 // ===== TEXT DECODING =====
 
@@ -204,17 +207,17 @@ void ForEachSprm(const std::vector<uint8_t>& data, size_t begin, size_t end, Vis
                     // A 16-bit length, counting itself minus one.
                     if (pos + 2 > end) return;
                     sprm.operandSize = ReadU16(data, pos) + 1;
-                } else if (sprm.code == kSprmPChgTabs && pos < end && data[pos] == 255) {
+                } else if (sprm.code == kSprmPChgTabs && pos < end && ReadU8(data, pos) == 255) {
                     // Oversized tab-change list: deletions (4 bytes each) then
                     // additions (3 bytes each), each with its own count.
                     if (pos + 2 > end) return;
-                    size_t deletions = data[pos + 1];
+                    size_t deletions = ReadU8(data, pos + 1);
                     size_t addAt = pos + 2 + deletions * 4;
                     if (addAt >= end) return;
-                    sprm.operandSize = 2 + deletions * 4 + 1 + static_cast<size_t>(data[addAt]) * 3;
+                    sprm.operandSize = 2 + deletions * 4 + 1 + static_cast<size_t>(ReadU8(data, addAt)) * 3;
                 } else {
                     if (pos >= end) return;
-                    sprm.operandSize = static_cast<size_t>(data[pos]) + 1;
+                    sprm.operandSize = static_cast<size_t>(ReadU8(data, pos)) + 1;
                 }
                 break;
         }
@@ -311,7 +314,7 @@ RichBorderStyle BrcStyle(uint8_t type) {
 RichBorder ReadBrc80(const std::vector<uint8_t>& data, size_t at) {
     RichBorder border;
     if (ReadU32(data, at) == 0xFFFFFFFFu) return border;
-    const uint8_t width = data[at], type = data[at + 1], ico = data[at + 2];
+    const uint8_t width = ReadU8(data, at), type = ReadU8(data, at + 1), ico = ReadU8(data, at + 2);
     if (type == 0 || type == 0xFF) return border;
     border.widthPt = std::max(0.25f, static_cast<float>(width) / 8.0f);
     border.style = BrcStyle(type);
@@ -322,16 +325,16 @@ RichBorder ReadBrc80(const std::vector<uint8_t>& data, size_t at) {
 // Brc (8 bytes): COLORREF, width in eighths of a point, line type, flags.
 RichBorder ReadBrc(const std::vector<uint8_t>& data, size_t at) {
     RichBorder border;
-    const uint8_t width = data[at + 4], type = data[at + 5];
+    const uint8_t width = ReadU8(data, at + 4), type = ReadU8(data, at + 5);
     if (type == 0 || type == 0xFF) return border;
     border.widthPt = std::max(0.25f, static_cast<float>(width) / 8.0f);
     border.style = BrcStyle(type);
-    if (data[at + 3] != 0xFF) {                       // 0xFF000000 = automatic
+    if (ReadU8(data, at + 3) != 0xFF) {                       // 0xFF000000 = automatic
         static const char* digits = "0123456789ABCDEF";
         border.color = "#";
         for (int i = 0; i < 3; ++i) {
-            border.color.push_back(digits[data[at + i] >> 4]);
-            border.color.push_back(digits[data[at + i] & 15]);
+            border.color.push_back(digits[ReadU8(data, at + i) >> 4]);
+            border.color.push_back(digits[ReadU8(data, at + i) & 15]);
         }
     }
     return border;
@@ -342,12 +345,12 @@ RichBorder ReadBrc(const std::vector<uint8_t>& data, size_t at) {
 bool Brc80IsZero(const std::vector<uint8_t>& data, size_t at) { return ReadU32(data, at) == 0; }
 
 std::string ColorRef(const std::vector<uint8_t>& data, size_t at) {
-    if (at + 4 > data.size() || data[at + 3] == 0xFF) return "";      // automatic
+    if (at + 4 > data.size() || ReadU8(data, at + 3) == 0xFF) return "";      // automatic
     static const char* digits = "0123456789ABCDEF";
     std::string color = "#";
     for (int i = 0; i < 3; ++i) {
-        color.push_back(digits[data[at + i] >> 4]);
-        color.push_back(digits[data[at + i] & 15]);
+        color.push_back(digits[ReadU8(data, at + i) >> 4]);
+        color.push_back(digits[ReadU8(data, at + i) & 15]);
     }
     return color;
 }
@@ -372,7 +375,7 @@ void ApplyTabChanges(const std::vector<uint8_t>& data, size_t operand, size_t si
     const size_t end = operand + size;
     size_t at = operand + 1;                 // skips the length byte
     if (at >= end) return;
-    const size_t deletions = data[at++];
+    const size_t deletions = ReadU8(data, at++);
     std::vector<int> deleted, tolerance;
     for (size_t i = 0; i < deletions && at + 2 <= end; ++i, at += 2) deleted.push_back(ReadI16(data, at));
     if (withTolerance) {
@@ -387,12 +390,12 @@ void ApplyTabChanges(const std::vector<uint8_t>& data, size_t operand, size_t si
                          props.tabs.end());
     }
     if (at >= end) return;
-    const size_t additions = data[at++];
+    const size_t additions = ReadU8(data, at++);
     const size_t kinds = at + additions * 2;
     for (size_t i = 0; i < additions && kinds + i < end; ++i) {
         DocParaProps::Tab tab;
         tab.position = ReadI16(data, at + i * 2);
-        tab.kind = data[kinds + i] & 0x07;
+        tab.kind = ReadU8(data, kinds + i) & 0x07;
         if (tab.kind == 4) continue;         // a bar tab draws a line; it is not a stop
         props.tabs.erase(std::remove_if(props.tabs.begin(), props.tabs.end(),
                                         [&](const DocParaProps::Tab& t) { return t.position == tab.position; }),
@@ -431,7 +434,7 @@ bool Toggle(uint8_t operand, bool styleValue) {
 void ApplyCharSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
                     const DocCharProps& style, DocCharProps& props) {
     ForEachSprm(data, begin, end, [&](const Sprm& sprm) {
-        uint8_t b = data[sprm.operand];
+        uint8_t b = ReadU8(data, sprm.operand);
         switch (sprm.code) {
             case kSprmCFBold: props.bold = Toggle(b, style.bold); break;
             case kSprmCFItalic: props.italic = Toggle(b, style.italic); break;
@@ -448,8 +451,8 @@ void ApplyCharSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
             case kSprmCRgFtc0: props.fontIndex = ReadU16(data, sprm.operand); break;
             case kSprmCIco: props.color = IcoColor(b); break;
             case kSprmCCv: {
-                uint8_t r = data[sprm.operand], g = data[sprm.operand + 1],
-                        bl = data[sprm.operand + 2], flags = data[sprm.operand + 3];
+                uint8_t r = ReadU8(data, sprm.operand), g = ReadU8(data, sprm.operand + 1),
+                        bl = ReadU8(data, sprm.operand + 2), flags = ReadU8(data, sprm.operand + 3);
                 props.color = (flags == 0xFF) ? "" : HexColor(r, g, bl);   // 0xFF = automatic
                 break;
             }
@@ -475,7 +478,7 @@ void ApplyCharSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
 void ApplyParaSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
                     DocParaProps& props) {
     ForEachSprm(data, begin, end, [&](const Sprm& sprm) {
-        uint8_t b = data[sprm.operand];
+        uint8_t b = ReadU8(data, sprm.operand);
         switch (sprm.code) {
             case kSprmPJc80:
             case kSprmPJc: props.jc = b; break;
@@ -530,7 +533,7 @@ void ApplyParaSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
                 size_t at = sprm.operand + 2;
                 if (at >= data.size()) break;
                 const size_t end = sprm.operand + sprm.operandSize;
-                int columns = data[at];
+                int columns = ReadU8(data, at);
                 props.cellEdges.clear();
                 for (int i = 0; i <= columns; ++i) {
                     size_t edge = at + 1 + static_cast<size_t>(i) * 2;
@@ -575,8 +578,8 @@ void ApplyParaSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
                 // cb | itcFirst | itcLim | sides (1 top, 2 left, 4 bottom, 8 right) | Brc
                 const size_t size = sprm.code == kSprmTSetBrc ? 8 : 4;
                 if (sprm.operandSize < 4 + size) break;
-                const size_t first = data[sprm.operand + 1], limit = data[sprm.operand + 2];
-                const uint8_t sides = data[sprm.operand + 3];
+                const size_t first = ReadU8(data, sprm.operand + 1), limit = ReadU8(data, sprm.operand + 2);
+                const uint8_t sides = ReadU8(data, sprm.operand + 3);
                 const size_t brc = sprm.operand + 4;
                 const RichBorder border = size == 8 ? ReadBrc(data, brc) : ReadBrc80(data, brc);
                 for (size_t i = first; i < limit && i < props.cellFormats.size(); ++i) {
@@ -594,8 +597,8 @@ void ApplyParaSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
             case kSprmTVertAlign: {
                 // cb | itcFirst | itcLim | vertAlign
                 if (sprm.operandSize < 4) break;
-                const size_t first = data[sprm.operand + 1], limit = data[sprm.operand + 2];
-                const uint8_t vertical = data[sprm.operand + 3];
+                const size_t first = ReadU8(data, sprm.operand + 1), limit = ReadU8(data, sprm.operand + 2);
+                const uint8_t vertical = ReadU8(data, sprm.operand + 3);
                 for (size_t i = first; i < limit && i < props.cellFormats.size(); ++i) {
                     props.cellFormats[i].verticalAlign = vertical == 1 ? RichVerticalAlign::Middle
                                                        : vertical == 2 ? RichVerticalAlign::Bottom
@@ -608,9 +611,9 @@ void ApplyParaSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
                 // cb | itcFirst | itcLim | sides (1 top, 2 left, 4 bottom, 8
                 // right) | ftsWidth (3 = twips) | wWidth
                 if (sprm.operandSize < 7) break;
-                const size_t first = data[sprm.operand + 1], limit = data[sprm.operand + 2];
-                const uint8_t sides = data[sprm.operand + 3];
-                if (data[sprm.operand + 4] != 3) break;
+                const size_t first = ReadU8(data, sprm.operand + 1), limit = ReadU8(data, sprm.operand + 2);
+                const uint8_t sides = ReadU8(data, sprm.operand + 3);
+                if (ReadU8(data, sprm.operand + 4) != 3) break;
                 const float points = static_cast<float>(ReadU16(data, sprm.operand + 5)) / 20.0f;
                 auto apply = [&](float padding[4]) {
                     for (int side = 0; side < 4; ++side) {
@@ -641,12 +644,12 @@ void ApplyParaSprms(const std::vector<uint8_t>& data, size_t begin, size_t end,
                 const size_t count = (sprm.operandSize - 1) / 10;
                 for (size_t i = 0; i < count && i < props.cellFormats.size(); ++i) {
                     const size_t back = sprm.operand + 1 + i * 10 + 4;
-                    if (data[back + 3] == 0xFF) continue;        // automatic = none
+                    if (ReadU8(data, back + 3) == 0xFF) continue;        // automatic = none
                     static const char* digits = "0123456789ABCDEF";
                     std::string color = "#";
                     for (int k = 0; k < 3; ++k) {
-                        color.push_back(digits[data[back + k] >> 4]);
-                        color.push_back(digits[data[back + k] & 15]);
+                        color.push_back(digits[ReadU8(data, back + k) >> 4]);
+                        color.push_back(digits[ReadU8(data, back + k) & 15]);
                     }
                     props.cellFormats[i].background = color;
                 }
@@ -712,7 +715,7 @@ public:
             for (size_t u = 0; u < cupx && at + 2 <= stdAt + cbStd; ++u) {
                 const size_t cbUpx = ReadU16(table, at);
                 const size_t upx = at + 2;
-                const size_t upxEnd = std::min(upx + cbUpx, stdAt + cbStd);
+                const size_t upxEnd = std::min(upx + std::min(cbUpx, kMaxStyleProperties), stdAt + cbStd);
                 const bool isPapx = style.kind == 1 && u == 0;
                 const bool isChpx = (style.kind == 1 && u == 1) || (style.kind == 2 && u == 0);
                 if (isPapx && cbUpx >= 2) {
@@ -785,16 +788,16 @@ private:
     std::vector<DocStyle> styles_;
     int defaultFont_ = -1;
 
-    void Resolve(DocStyle& style) {
+    void Resolve(DocStyle& style, int depth = 0) {
         if (style.resolved || style.resolving) return;
         style.resolving = true;
         DocCharProps chp;
         chp.fontIndex = defaultFont_;
         DocParaProps pap;
-        if (style.base != 0x0FFF && style.base < static_cast<int>(styles_.size())
+        if (style.base != 0x0FFF && style.base < static_cast<int>(styles_.size()) && depth < kMaxStyleDepth
             && styles_[static_cast<size_t>(style.base)].defined) {
             DocStyle& base = styles_[static_cast<size_t>(style.base)];
-            Resolve(base);
+            Resolve(base, depth + 1);
             chp = base.chp;
             pap = base.pap;
         }
@@ -856,17 +859,17 @@ public:
                 if (lstf + 28 > table.size()) break;
                 DocList list;
                 list.lsid = static_cast<int32_t>(ReadU32(table, lstf));
-                const bool simple = (table[lstf + 26] & 1) != 0;
+                const bool simple = (ReadU8(table, lstf + 26) & 1) != 0;
                 const int levelCount = simple ? 1 : 9;
                 for (int l = 0; l < levelCount; ++l) {
                     if (lvl + 28 > table.size()) break;
                     DocListLevel level;
                     level.startAt = std::max(1, static_cast<int>(ReadU32(table, lvl)));
-                    const uint8_t nfc = table[lvl + 4];
+                    const uint8_t nfc = ReadU8(table, lvl + 4);
                     level.ordered = nfc != 23 && nfc != 0xFF;   // 23 bullet, 255 none
                     level.format = NumberFormatFromNfc(nfc);
-                    const size_t chpx = table[lvl + 24];
-                    const size_t papx = table[lvl + 25];
+                    const size_t chpx = ReadU8(table, lvl + 24);
+                    const size_t papx = ReadU8(table, lvl + 25);
                     // The bullet's font, from the level's character properties.
                     const size_t chpxAt = lvl + 28 + papx;
                     ForEachSprm(table, chpxAt, chpxAt + chpx, [&](const Sprm& sprm) {
@@ -877,7 +880,7 @@ public:
                     // Number text: characters 0..8 stand for level 1..9's
                     // number, everything else is literal.
                     std::string spelled;
-                    for (size_t c = 0; c < textLength && text + 4 + c * 2 <= table.size(); ++c) {
+                    for (size_t c = 0; c < std::min(textLength, kMaxNumberText) && text + 4 + c * 2 <= table.size(); ++c) {
                         const uint16_t ch = ReadU16(table, text + 2 + c * 2);
                         if (ch < 9) spelled += "%" + std::to_string(ch + 1);
                         else AppendUtf8(spelled, ch);
@@ -899,7 +902,7 @@ public:
                 Override entry;
                 entry.lsid = static_cast<int32_t>(ReadU32(table, lfo));
                 overrides_.push_back(entry);
-                overrideCounts.push_back(table[lfo + 12]);
+                overrideCounts.push_back(ReadU8(table, lfo + 12));
             }
             // LFOData: per override, a cp and clfolvl LFOLVLs that may
             // restart a level at a given number.
@@ -918,8 +921,8 @@ public:
                     }
                     if (flags & 0x20) {      // fFormatting: a whole LVL follows
                         if (at + 28 > table.size()) return;
-                        const size_t chpx = table[at + 24];
-                        const size_t papx = table[at + 25];
+                        const size_t chpx = ReadU8(table, at + 24);
+                        const size_t papx = ReadU8(table, at + 25);
                         const size_t text = at + 28 + papx + chpx;
                         at = text + 2 + static_cast<size_t>(ReadU16(table, text)) * 2;
                     }
@@ -974,25 +977,26 @@ std::vector<FkpRange> LoadFkps(const std::vector<uint8_t>& word, const std::vect
     if (lcb < 8 || static_cast<size_t>(fc) + lcb > table.size()) return ranges;
     const size_t count = (lcb - 4) / 8;
     const size_t pnArray = fc + (count + 1) * 4;
-    for (size_t i = 0; i < count; ++i) {
+    // Each entry names a page of its own, so there are no more than fit in the stream.
+    for (size_t i = 0; i < std::min(count, word.size() / 512); ++i) {
         const size_t page = static_cast<size_t>(ReadU32(table, pnArray + i * 4) & 0x3FFFFF) * 512;
         if (page + 512 > word.size()) continue;
-        const size_t runs = word[page + 511];
+        const size_t runs = ReadU8(word, page + 511);
         for (size_t r = 0; r < runs; ++r) {
             FkpRange range;
             range.fcStart = ReadU32(word, page + r * 4);
             range.fcEnd = ReadU32(word, page + (r + 1) * 4);
             const size_t rgb = page + (runs + 1) * 4;
             if (paragraphs) {
-                const size_t offset = static_cast<size_t>(word[rgb + r * 13]) * 2;
+                const size_t offset = static_cast<size_t>(ReadU8(word, rgb + r * 13)) * 2;
                 if (offset != 0 && offset < 511) {
                     size_t at = page + offset;
-                    size_t size = word[at];
+                    size_t size = ReadU8(word, at);
                     if (size != 0) {
                         size = size * 2 - 1;
                         at += 1;
                     } else {
-                        size = static_cast<size_t>(word[at + 1]) * 2;
+                        size = static_cast<size_t>(ReadU8(word, at + 1)) * 2;
                         at += 2;
                     }
                     if (size >= 2 && at + size <= page + 512) {
@@ -1002,10 +1006,10 @@ std::vector<FkpRange> LoadFkps(const std::vector<uint8_t>& word, const std::vect
                     }
                 }
             } else {
-                const size_t offset = static_cast<size_t>(word[rgb + r]) * 2;
+                const size_t offset = static_cast<size_t>(ReadU8(word, rgb + r)) * 2;
                 if (offset != 0 && offset < 511) {
                     const size_t at = page + offset;
-                    const size_t size = word[at];
+                    const size_t size = ReadU8(word, at);
                     if (at + 1 + size <= page + 512) {
                         range.grpprl = at + 1;
                         range.grpprlEnd = at + 1 + size;
@@ -1041,7 +1045,7 @@ std::vector<std::string> LoadFontNames(const std::vector<uint8_t>& table, uint32
         pos = fc + 8;
     }
     for (size_t i = 0; i < count && i < 4096 && pos < end; ++i) {
-        const size_t size = table[pos];
+        const size_t size = ReadU8(table, pos);
         const size_t ffn = pos + 1;
         pos = ffn + size;
         std::string name;
@@ -1073,13 +1077,17 @@ bool IsMonospaceFont(const std::string& family) {
 using OfficeArt::ReadBlipRecord;
 using OfficeArt::ReadPatternBlip;
 
+// `bytesLeft` and `failuresLeft` are the document's: the bytes still looked
+// through, and the metafile records still tried that turn out to be none. Each
+// picture has bytes of its own, so only a damaged file runs out of either.
 bool ExtractPicture(const std::vector<uint8_t>& data, int32_t location, std::vector<uint8_t>& image,
-                    std::string& mimeType, float& widthPt, float& heightPt) {
+                    std::string& mimeType, float& widthPt, float& heightPt, size_t& bytesLeft, int& failuresLeft) {
     if (location < 0 || static_cast<size_t>(location) + 0x44 > data.size()) return false;
     const size_t pic = static_cast<size_t>(location);
     const size_t total = ReadU32(data, pic);
     const size_t headerSize = ReadU16(data, pic + 4);
-    if (total < headerSize || pic + total > data.size()) return false;
+    if (total < headerSize || total > data.size() - pic || total > bytesLeft) return false;
+    bytesLeft -= total;
     // Display size: dxaGoal/dyaGoal (twips) scaled by mx/my (per mille).
     const float goalX = ReadI16(data, pic + 0x1C), goalY = ReadI16(data, pic + 0x1E);
     const float scaleX = ReadU16(data, pic + 0x20), scaleY = ReadU16(data, pic + 0x22);
@@ -1091,6 +1099,10 @@ bool ExtractPicture(const std::vector<uint8_t>& data, int32_t location, std::vec
     const size_t end = pic + total;
     for (size_t at = pic + headerSize; at + 8 <= end; ++at) {
         if (ReadBlipRecord(data, at, end, image, mimeType)) return true;
+        // A metafile's bytes are inflated before it is known not to be one.
+        OfficeArt::RecordHeader record;
+        if (OfficeArt::ReadRecordHeader(data, at, end, record) && record.version == 0
+            && (record.type == 0xF01A || record.type == 0xF01B) && failuresLeft-- <= 0) return false;
     }
     return false;
 }
@@ -1135,6 +1147,7 @@ public:
         if (!ReadPieces(ccpText + ccpFtn + ccpHdd + ccpAtn + ccpEdn + ccpTxbx + ccpHdrTxbx, allChars, error)) {
             return false;
         }
+        storyCharsLeft_ = kMaxRepeats * allChars.size();
         textBoxStoryStart_ = static_cast<size_t>(ccpText) + ccpFtn + ccpHdd + ccpAtn + ccpEdn;
         headerTextBoxStoryStart_ = textBoxStoryStart_ + ccpTxbx;
         std::vector<DocChar> chars(allChars.begin(),
@@ -1153,6 +1166,8 @@ public:
         }
 
         LoadOfficeArt();
+        shapesLeft_ = kMaxRepeats * shapes_.size();
+        pictureBytesLeft_ = kMaxRepeats * data_.size();
         LoadShapeAnchors(40, anchors_);            // PlcSpaMom: the main text's shapes
         LoadShapeAnchors(41, headerAnchors_);      // PlcSpaHdr: the headers' and footers'
         // Footnotes and endnotes: where the body refers to each...
@@ -1206,7 +1221,7 @@ public:
                         case 0x9024: bottom = std::abs(value); break;                  // sprmSDyaBottom
                         case 0xB017: headerTop = value; break;                         // sprmSDyaHdrTop
                         case 0xB018: footerBottom = value; break;                      // sprmSDyaHdrBottom
-                        case 0x300A: doc_.firstPageDiffers = word_[sprm.operand] != 0; break;   // sprmSFTitlePage
+                        case 0x300A: doc_.firstPageDiffers = ReadU8(word_, sprm.operand) != 0; break;   // sprmSFTitlePage
                         default: break;
                     }
                 });
@@ -1241,6 +1256,19 @@ public:
         return std::min<size_t>(count, 65536);
     }
 
+    // The characters [begin, end) of the story that starts at `storyStart` -
+    // none when the text has no such characters, or when a damaged file has
+    // had the same ones read too often already: every note, section and text
+    // box may name the whole of its story.
+    std::vector<DocChar> StoryText(const std::vector<DocChar>& allChars, size_t storyStart, size_t begin, size_t end) {
+        if (end <= begin || storyStart > allChars.size() || end > allChars.size() - storyStart) return {};
+        if (end - begin > storyCharsLeft_) return {};
+        storyCharsLeft_ -= end - begin;
+        const auto story = allChars.begin() + static_cast<std::ptrdiff_t>(storyStart);
+        return std::vector<DocChar>(story + static_cast<std::ptrdiff_t>(begin), story + static_cast<std::ptrdiff_t>(end));
+    }
+    size_t storyCharsLeft_ = 0;
+
     // PlcffndTxt / PlcfendTxt: where each note's words begin in its story
     // (the CPs of n notes, and the story's end). Each is read with the
     // body's machinery into its note; the mark it begins with is the view's.
@@ -1252,9 +1280,8 @@ public:
         for (size_t i = 0; i < count && i + 1 < entries && firstNote + i < doc_.notes.size(); i++) {
             const size_t begin = ReadU32(table_, fc + i * 4);
             const size_t end = std::min<size_t>(ReadU32(table_, fc + (i + 1) * 4), ccp);
-            if (end <= begin || storyStart + end > allChars.size()) continue;
-            std::vector<DocChar> text(allChars.begin() + static_cast<std::ptrdiff_t>(storyStart + begin),
-                                      allChars.begin() + static_cast<std::ptrdiff_t>(storyStart + end));
+            const std::vector<DocChar> text = StoryText(allChars, storyStart, begin, end);
+            if (text.empty()) continue;
             std::vector<RichDocBlock> body = std::move(doc_.blocks);
             doc_.blocks.clear();
             BuildBlocks(text);
@@ -1286,9 +1313,8 @@ public:
         auto story = [&](size_t index, std::vector<RichDocBlock>& out) {
             const size_t begin = ReadU32(table_, fc + index * 4);
             const size_t end = ReadU32(table_, fc + (index + 1) * 4);
-            if (end <= begin || storyStart + end > allChars.size()) return;
-            std::vector<DocChar> text(allChars.begin() + static_cast<std::ptrdiff_t>(storyStart + begin),
-                                      allChars.begin() + static_cast<std::ptrdiff_t>(storyStart + end));
+            const std::vector<DocChar> text = StoryText(allChars, storyStart, begin, end);
+            if (text.empty()) return;
             // The stories are read with the body's machinery, into their own list.
             std::vector<RichDocBlock> body = std::move(doc_.blocks);
             doc_.blocks.clear();
@@ -1328,8 +1354,8 @@ public:
                 case 0x9024: pages.bottom = std::abs(value); break;               // sprmSDyaBottom
                 case 0xB017: pages.headerTop = value; break;                      // sprmSDyaHdrTop
                 case 0xB018: pages.footerBottom = value; break;                   // sprmSDyaHdrBottom
-                case 0x300A: pages.titlePage = word_[sprm.operand] != 0; break;   // sprmSFTitlePage
-                case 0x3009: pages.newPage = word_[sprm.operand] != 0; break;     // sprmSBkc: 0 = continuous
+                case 0x300A: pages.titlePage = ReadU8(word_, sprm.operand) != 0; break;   // sprmSFTitlePage
+                case 0x3009: pages.newPage = ReadU8(word_, sprm.operand) != 0; break;     // sprmSBkc: 0 = continuous
                 default: break;
             }
         });
@@ -1355,9 +1381,8 @@ public:
             if (index >= storyCount) return false;
             const size_t begin = ReadU32(table_, fcHdd + index * 4);
             const size_t end = ReadU32(table_, fcHdd + (index + 1) * 4);
-            if (end <= begin || storyStart + end > allChars.size()) return false;
-            std::vector<DocChar> text(allChars.begin() + static_cast<std::ptrdiff_t>(storyStart + begin),
-                                      allChars.begin() + static_cast<std::ptrdiff_t>(storyStart + end));
+            const std::vector<DocChar> text = StoryText(allChars, storyStart, begin, end);
+            if (text.empty()) return false;
             std::vector<RichDocBlock> body = std::move(doc_.blocks);
             doc_.blocks.clear();
             activeAnchors_ = &headerAnchors_;
@@ -1377,6 +1402,7 @@ public:
         story(11, firstNow.footer);
         bool ownFurniture = false;
         const size_t seds = fc + 4 * (sections + 1);
+        size_t lastSectionBlock = 0, furnitureLeft = WordFormatInternal::kMaxFurnitureBytes;
         for (uint32_t k = 1; k < sections; ++k) {
             const size_t startCp = ReadU32(table_, fc + 4 * k);
             const SectionPages pages = ReadSectionPages(ReadU32(table_, seds + 12 * k + 2));
@@ -1385,18 +1411,21 @@ public:
             ownFurniture = story(base + 3, pagesNow.footer) || ownFurniture;
             ownFurniture = story(base + 4, firstNow.header) || ownFurniture;
             ownFurniture = story(base + 5, firstNow.footer) || ownFurniture;
-            // The block its first paragraph became.
-            size_t blockIndex = doc_.blocks.size();
-            for (const auto& [cp, block] : paragraphStarts_) {
-                if (cp >= startCp) { blockIndex = block; break; }
-            }
-            if (blockIndex == 0 || blockIndex >= doc_.blocks.size()) continue;
+            // The block its first paragraph became. Sections follow one another.
+            const auto start = std::lower_bound(paragraphStarts_.begin(), paragraphStarts_.end(), startCp,
+                                                [](const std::pair<size_t, size_t>& paragraph, size_t cp) { return paragraph.first < cp; });
+            const size_t blockIndex = start != paragraphStarts_.end() ? start->second : doc_.blocks.size();
+            if (blockIndex == 0 || blockIndex < lastSectionBlock || blockIndex >= doc_.blocks.size()) continue;
+            lastSectionBlock = blockIndex;
             RichDocBlock& block = doc_.blocks[blockIndex];
             if (!block.sectionStart) block.section = doc_.SectionFor(static_cast<int>(blockIndex) - 1);
             block.sectionStart = true;
             block.section.newPage = pages.newPage;
             block.section.furniture = -1;
-            if (ownFurniture || pages.titlePage) {
+            const size_t size = ownFurniture || pages.titlePage ? WordFormatInternal::ApproximateSize(pagesNow)
+                + (pages.titlePage ? WordFormatInternal::ApproximateSize(firstNow) : 0) : 0;
+            if ((ownFurniture || pages.titlePage) && size <= furnitureLeft) {
+                furnitureLeft -= size;
                 RichSectionFurniture own;
                 own.pages = pagesNow;
                 own.firstPageDiffers = pages.titlePage;
@@ -1457,6 +1486,7 @@ private:
         return RichTextRun::Field::Plain;
     }
     std::vector<Field> fields_;
+    size_t fieldsTooDeep_ = 0;    // open fields past kMaxFieldDepth, which are not in fields_
 
     // The table being assembled.
     bool tableOpen_ = false;
@@ -1501,7 +1531,9 @@ private:
     };
     std::map<uint32_t, OfficeArtShape> shapes_;  // by spid
     using BlipRef = OfficeArt::BlipRef;
+    size_t shapesLeft_ = 0;                      // how many more are built (kMaxRepeats)
     std::vector<BlipRef> blips_;                 // the BStore, in order
+    std::map<uint32_t, int> blipMedia_;          // by pib: the picture in the document's media, -1 for none
     struct Anchor {
         uint32_t spid = 0;
         int32_t left = 0, top = 0, right = 0, bottom = 0;   // twips
@@ -1650,12 +1682,12 @@ private:
         if (found == activeAnchors_->end()) return;
         for (const Anchor& anchor : found->second) {
             auto shapeIt = shapes_.find(anchor.spid);
-            if (shapeIt == shapes_.end()) continue;
+            if (shapeIt == shapes_.end() || shapesLeft_ == 0) continue;
             const OfficeArtShape& shape = shapeIt->second;
             RichTextRun run;
             run.text = RichTextRun::kObjectReplacement;
-            run.imageWidthPt = static_cast<float>(anchor.right - anchor.left) / 20.0f;
-            run.imageHeightPt = static_cast<float>(anchor.bottom - anchor.top) / 20.0f;
+            run.imageWidthPt = static_cast<float>(static_cast<double>(anchor.right) - anchor.left) / 20.0f;
+            run.imageHeightPt = static_cast<float>(static_cast<double>(anchor.bottom) - anchor.top) / 20.0f;
             PlaceShape(anchor, shape, run);
             const bool plainTextBox = !(shape.flags & 0x1) && shape.textId > 0 && (shape.type == 202 || shape.type == 1)
                                    && std::fmod(shape.rotation, 360.0) == 0.0;
@@ -1698,16 +1730,9 @@ private:
                 pendingTextBoxes_.push_back({run.frameIndex, (shape.textId >> 16) - 1,
                                              activeAnchors_ == &headerAnchors_});
                 doc_.frames.push_back(std::move(frame));
-            } else if (shape.pib > 0 && shape.pib <= blips_.size() && blips_[shape.pib - 1].stream) {
-                const BlipRef& blip = blips_[shape.pib - 1];
-                std::vector<uint8_t> bytes;
-                std::string mimeType;
-                if (!ReadBlipRecord(*blip.stream, blip.at, blip.end, bytes, mimeType)) continue;
-                const std::string name = "image" + std::to_string(doc_.media.size() + 1)
-                                       + UCRichDocument::FileExtensionForMimeType(mimeType);
-                run.mediaIndex = doc_.AddMedia(name, mimeType, std::move(bytes));
             } else {
-                continue;                           // a drawn shape: not shown
+                run.mediaIndex = MediaOfBlip(shape.pib);
+                if (run.mediaIndex < 0) continue;   // a drawn shape: not shown
             }
             run.lineBreakBefore = lineBreak;
             lineBreak = false;
@@ -1781,9 +1806,31 @@ private:
         }
     }
 
+    // The BStore's picture `pib` (1-based) in the document's media, read the
+    // first time a shape has it; -1 when there is none, or none that can be read.
+    int MediaOfBlip(uint32_t pib) {
+        if (pib == 0 || pib > blips_.size() || !blips_[pib - 1].stream) return -1;
+        const auto known = blipMedia_.find(pib);
+        if (known != blipMedia_.end()) return known->second;
+        const BlipRef& blip = blips_[pib - 1];
+        std::vector<uint8_t> bytes;
+        std::string mimeType;
+        int index = -1;
+        if (ReadBlipRecord(*blip.stream, blip.at, blip.end, bytes, mimeType)) index = AddPicture(std::move(bytes), mimeType);
+        blipMedia_[pib] = index;
+        return index;
+    }
+
+    int AddPicture(std::vector<uint8_t> bytes, const std::string& mimeType) {
+        const std::string name = "image" + std::to_string(doc_.media.size() + 1)
+                               + UCRichDocument::FileExtensionForMimeType(mimeType);
+        return doc_.AddMedia(name, mimeType, std::move(bytes));
+    }
+
     // An OfficeArt shape as a RichShape in the box (x, y, w, h) points, its
     // members (a group's) mapped from the group's coordinate space.
     RichShape BuildShape(const OfficeArtShape& source, float x, float y, float w, float h, int depth) {
+        if (shapesLeft_ > 0) --shapesLeft_;
         RichShape shape;
         RotatedBox(source.rotation, x, y, w, h);
         shape.xPt = x;
@@ -1796,34 +1843,29 @@ private:
         if (source.flags & 0x1) {
             shape.kind = RichShape::Kind::Group;
             if (depth > 16) return shape;
-            const double spanX = std::max<int32_t>(1, source.group[2] - source.group[0]);
-            const double spanY = std::max<int32_t>(1, source.group[3] - source.group[1]);
+            const double groupLeft = source.group[0], groupTop = source.group[1];
+            const double spanX = std::max(1.0, source.group[2] - groupLeft);
+            const double spanY = std::max(1.0, source.group[3] - groupTop);
             // Members are placed in the group's upright box.
             for (uint32_t spid : source.members) {
                 auto found = shapes_.find(spid);
                 if (found == shapes_.end() || !found->second.hasChildAnchor) continue;
+                // A shape is the member of one group; a damaged file's may be
+                // that of many, and those groups members of many again.
+                if (shapesLeft_ == 0) break;
                 const OfficeArtShape& member = found->second;
-                const float mx = static_cast<float>((member.child[0] - source.group[0]) / spanX * w);
-                const float my = static_cast<float>((member.child[1] - source.group[1]) / spanY * h);
-                const float mw = static_cast<float>((member.child[2] - member.child[0]) / spanX * w);
-                const float mh = static_cast<float>((member.child[3] - member.child[1]) / spanY * h);
+                const float mx = static_cast<float>((member.child[0] - groupLeft) / spanX * w);
+                const float my = static_cast<float>((member.child[1] - groupTop) / spanY * h);
+                const float mw = static_cast<float>((static_cast<double>(member.child[2]) - member.child[0]) / spanX * w);
+                const float mh = static_cast<float>((static_cast<double>(member.child[3]) - member.child[1]) / spanY * h);
                 RichShape child = BuildShape(member, mx, my, mw, mh, depth + 1);
                 if (child.kind == RichShape::Kind::Group && child.children.empty()) continue;
                 shape.children.push_back(std::move(child));
             }
             return shape;
         }
-        if (source.pib > 0 && source.pib <= blips_.size() && blips_[source.pib - 1].stream) {
-            // A picture in a group.
-            const BlipRef& blip = blips_[source.pib - 1];
-            std::vector<uint8_t> bytes;
-            std::string mimeType;
-            if (ReadBlipRecord(*blip.stream, blip.at, blip.end, bytes, mimeType)) {
-                const std::string name = "image" + std::to_string(doc_.media.size() + 1)
-                                       + UCRichDocument::FileExtensionForMimeType(mimeType);
-                shape.mediaIndex = doc_.AddMedia(name, mimeType, std::move(bytes));
-            }
-        }
+        const int picture = MediaOfBlip(source.pib);             // a picture in a group
+        if (picture >= 0) shape.mediaIndex = picture;
         // An outline its vertices cannot make (OfficeArt::FreeformPath: none)
         // is its type's, else a rectangle.
         if (!source.vertices.empty()) ReadFreeform(source, shape);
@@ -1848,13 +1890,10 @@ private:
                     shape.fillPattern = tile;
                     shape.patternBackColor = (source.fillBackColor >> 24) == 0 ? ColorRefHex(source.fillBackColor) : "#FFFFFF";
                 }
-            } else if ((source.fillType == 2 || source.fillType == 3) && fillBlip) {
-                std::vector<uint8_t> bytes;
-                std::string mimeType;
-                if (ReadBlipRecord(*fillBlip->stream, fillBlip->at, fillBlip->end, bytes, mimeType)) {
-                    const std::string name = "image" + std::to_string(doc_.media.size() + 1)
-                                           + UCRichDocument::FileExtensionForMimeType(mimeType);
-                    shape.fillMediaIndex = doc_.AddMedia(name, mimeType, std::move(bytes));
+            } else if (source.fillType == 2 || source.fillType == 3) {
+                const int fillPicture = MediaOfBlip(source.fillBlip);
+                if (fillPicture >= 0) {
+                    shape.fillMediaIndex = fillPicture;
                     shape.fillPictureTiled = source.fillType == 2;
                 }
             }
@@ -1917,11 +1956,10 @@ private:
             const size_t count = (lcb - 4) / 26;
             const size_t storyStart = pending.header ? headerTextBoxStoryStart_ : textBoxStoryStart_;
             if (pending.story < 0 || static_cast<size_t>(pending.story) >= count) continue;
-            const size_t begin = storyStart + ReadU32(table_, fc + static_cast<size_t>(pending.story) * 4);
-            const size_t end = storyStart + ReadU32(table_, fc + (static_cast<size_t>(pending.story) + 1) * 4);
-            if (end <= begin || end > allChars.size()) continue;
-            std::vector<DocChar> text(allChars.begin() + static_cast<std::ptrdiff_t>(begin),
-                                      allChars.begin() + static_cast<std::ptrdiff_t>(end));
+            const size_t begin = ReadU32(table_, fc + static_cast<size_t>(pending.story) * 4);
+            const size_t end = ReadU32(table_, fc + (static_cast<size_t>(pending.story) + 1) * 4);
+            const std::vector<DocChar> text = StoryText(allChars, storyStart, begin, end);
+            if (text.empty()) continue;
             std::vector<RichDocBlock> body = std::move(doc_.blocks);
             doc_.blocks.clear();
             BuildBlocks(text);
@@ -1951,7 +1989,7 @@ private:
         const size_t clxEnd = static_cast<size_t>(fcClx) + lcbClx;
         size_t plcPcdStart = 0, plcPcdSize = 0;
         while (pos < clxEnd) {
-            uint8_t clxt = table_[pos];
+            uint8_t clxt = ReadU8(table_, pos);
             if (clxt == 0x01) {
                 pos += 3 + ReadU16(table_, pos + 1);
             } else if (clxt == 0x02) {
@@ -1970,6 +2008,9 @@ private:
         const size_t pieceCount = (plcPcdSize - 4) / 12;
         const size_t cpArray = plcPcdStart;
         const size_t pcdArray = plcPcdStart + (pieceCount + 1) * 4;
+        // A character is at least a byte of the stream, and pieces seldom share
+        // theirs, so a count far past the stream is not one to make room for.
+        ccpText = static_cast<uint32_t>(std::min<size_t>(ccpText, kMaxTextRepeats * word_.size()));
         chars.reserve(ccpText);
         uint32_t emitted = 0;
         for (size_t i = 0; i < pieceCount && emitted < ccpText; ++i) {
@@ -1985,7 +2026,7 @@ private:
                 if (compressed) {
                     dc.fc = offset + c;
                     if (dc.fc >= word_.size()) break;
-                    dc.ch = Cp1252ToUnicode(word_[dc.fc]);
+                    dc.ch = Cp1252ToUnicode(ReadU8(word_, dc.fc));
                     if (dc.ch == 0) dc.ch = 0xFFFD;
                 } else {
                     dc.fc = offset + c * 2;
@@ -2010,8 +2051,10 @@ private:
     }
 
     DocCharProps CharProps(uint32_t fc, const DocCharProps& paragraphStyle) {
+        return CharProps(FindFkpRange(chpx_, fc), paragraphStyle);
+    }
+    DocCharProps CharProps(const FkpRange* range, const DocCharProps& paragraphStyle) {
         DocCharProps props = paragraphStyle;
-        const FkpRange* range = FindFkpRange(chpx_, fc);
         if (range && range->grpprlEnd > range->grpprl) {
             // The run's character style first (a "P" in the brand's colour),
             // then what the run states itself.
@@ -2111,7 +2154,7 @@ private:
             else if (target.empty()) target = token;
         }
         if (!anchor.empty()) target += "#" + anchor;
-        return target;
+        return WordFormatInternal::SharedText(target);
     }
 
     void BuildBlocks(const std::vector<DocChar>& chars) {
@@ -2150,19 +2193,36 @@ private:
 
         std::vector<RichTextRun> runs;
         bool lineBreak = false;
+        // The characters of one run of the file share their properties.
+        const FkpRange* propsRange = nullptr;
+        bool propsKnown = false;
+        DocCharProps props;
         for (size_t i = begin; i < end; ++i) {
             const uint32_t ch = chars[i].ch;
-            DocCharProps props = CharProps(chars[i].fc, styleChars);
-            if (ch == 0x13) { fields_.push_back(Field{}); continue; }
+            const FkpRange* range = FindFkpRange(chpx_, chars[i].fc);
+            if (!propsKnown || range != propsRange) {
+                props = CharProps(range, styleChars);
+                propsRange = range;
+                propsKnown = true;
+            }
+            if (ch == 0x13) {
+                if (fields_.size() < kMaxFieldDepth) fields_.push_back(Field{});
+                else ++fieldsTooDeep_;
+                continue;
+            }
             if (ch == 0x14) {
-                if (!fields_.empty()) {
+                if (!fields_.empty() && fieldsTooDeep_ == 0) {
                     fields_.back().inResult = true;
                     fields_.back().link = HyperlinkTarget(fields_.back().instruction);
                     fields_.back().pageField = PageFieldFor(fields_.back().instruction);
                 }
                 continue;
             }
-            if (ch == 0x15) { if (!fields_.empty()) fields_.pop_back(); continue; }
+            if (ch == 0x15) {
+                if (fieldsTooDeep_ > 0) --fieldsTooDeep_;
+                else if (!fields_.empty()) fields_.pop_back();
+                continue;
+            }
             if (InFieldInstruction()) {
                 if (!fields_.empty() && ch >= 0x20) AppendUtf8(fields_.back().instruction, ch);
                 continue;
@@ -2381,19 +2441,32 @@ private:
         return true;
     }
 
+    // The inline pictures of the Data stream read so far, by where they are.
+    struct DataPicture { int mediaIndex = -1; float widthPt = 0.0f, heightPt = 0.0f; };
+    std::map<int32_t, DataPicture> dataPictures_;
+    size_t pictureBytesLeft_ = 0;
+    int failedPicturesLeft_ = kMaxFailedPictures;
+
     void AppendPicture(std::vector<RichTextRun>& runs, const DocCharProps& props, bool lineBreak) {
         if (props.ole || props.picLocation < 0) return;
-        std::vector<uint8_t> bytes;
-        std::string mimeType;
-        float widthPt = 0, heightPt = 0;
-        if (!ExtractPicture(data_, props.picLocation, bytes, mimeType, widthPt, heightPt)) return;
-        const std::string name = "image" + std::to_string(doc_.media.size() + 1)
-                               + UCRichDocument::FileExtensionForMimeType(mimeType);
+        auto known = dataPictures_.find(props.picLocation);
+        if (known == dataPictures_.end()) {
+            DataPicture picture;
+            std::vector<uint8_t> bytes;
+            std::string mimeType;
+            if (ExtractPicture(data_, props.picLocation, bytes, mimeType, picture.widthPt, picture.heightPt,
+                               pictureBytesLeft_, failedPicturesLeft_)) {
+                picture.mediaIndex = AddPicture(std::move(bytes), mimeType);
+            }
+            known = dataPictures_.emplace(props.picLocation, picture).first;
+        }
+        const DataPicture& picture = known->second;
+        if (picture.mediaIndex < 0) return;
         RichTextRun run;
         run.text = RichTextRun::kObjectReplacement;
-        run.mediaIndex = doc_.AddMedia(name, mimeType, std::move(bytes));
-        run.imageWidthPt = widthPt > 0 ? widthPt : 0;
-        run.imageHeightPt = heightPt > 0 ? heightPt : 0;
+        run.mediaIndex = picture.mediaIndex;
+        run.imageWidthPt = picture.widthPt > 0 ? picture.widthPt : 0;
+        run.imageHeightPt = picture.heightPt > 0 ? picture.heightPt : 0;
         run.lineBreakBefore = lineBreak;
         runs.push_back(std::move(run));
     }

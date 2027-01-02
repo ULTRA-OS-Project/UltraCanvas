@@ -6,7 +6,7 @@
 // applications in it, and to the right of that its applications as tiles -
 // the icon, the name under it. The icon stands on a plate (a light rounded
 // square, white in the light look) where the person chose that
-// (DesktopSettings::appsIconPlate, UOS-Settings > Launcher > Display); it
+// (DesktopSettings::appsIconPlate, UOS-Settings > Apps > Apps window); it
 // stands alone to begin with.
 // A category with more applications than the desktop's threshold
 // (DesktopSettings::appsSplitAbove, 8 by default) is split into its
@@ -39,39 +39,6 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
-// Version: 0.10.1 - Open(over): on the desktop's monitor - the new window was measured and
-//                   centred on whichever monitor the platform first put it on
-// Version: 0.10.0 - the display switch as icons, the cards first and the
-//                   default; a settings button (Hooks::openSettings); the
-//                   cards' style and heading size (Hooks::cardStyle,
-//                   Hooks::headingSize, SetCardLook); applications dropped on
-//                   the window are added (Hooks::added, AddFiles), Remove from
-//                   Apps window (Hooks::hidden, RemoveApp, the Delete key),
-//                   Properties with how an application starts (Hooks::
-//                   startOptions, ShowProperties)
-// Version: 0.9.0 - one grid of columns for every tile (a sub-category takes
-//                  its tiles' columns; the group boxes share them across the
-//                  window); the icon's plate is a choice (Hooks::iconPlate,
-//                  off to begin with); SetOptions
-// Version: 0.8.1 - in front and active when it opens, and when it is asked
-//                  for again while open (it came up behind the desktop on
-//                  Windows, and a minimised one stayed minimised)
-// Version: 0.8.0 - the tree beside a list is back, as a third display
-// Version: 0.7.0 - a second display: group boxes (Pinned, Recently used apps,
-//                  the ULTRA OS app suite, the categories in pairs), and the
-//                  switch between it and the cards; the suite's group
-// Version: 0.6.0 - a card per category (bar, name, count, tiles on plates), the
-//                  window as high as the cards need; the tree-and-list view
-//                  and the view switch are gone
-// Version: 0.5.0 - the colours from the theme in force (UltraCanvasTheme), and
-//                  again when it changes while the window is open (ApplyLook)
-// Version: 0.4.0 - an application dragged onto another category (or moved by
-//                  its menu) stays there; a big Start-menu folder is a category
-// Version: 0.3.0 - categories and sub-categories, Recent, the tiles and the
-//                  tree-and-list views, read off the UI thread after the
-//                  window is open; names wrap on the tiles
-// Version: 0.2.0 - pin to the taskbar
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -144,7 +111,7 @@ public:
         std::string cardStyle = "classic";
         int headingSize = 13;
         // The settings button at the head's right end: the launcher's page
-        // of the system settings (UOS-Settings > Launcher > Display). Unset,
+        // of the system settings (UOS-Settings > Apps > Apps window). Unset,
         // the window has no settings button.
         std::function<void()> openSettings;
         // Applications removed from the window (DesktopSettings::hiddenApps,
@@ -193,12 +160,16 @@ public:
 
     // On the monitor of `over` (the desktop's window)
     void Open(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
-    void Raise();
+    // To the front, and onto the monitor of `over` when it is on another.
+    void Raise(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
+    void Close();
     // Open while its window is: a window destroyed without its close
     // (the system took it down) opens anew rather than being raised.
     bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }
+    // Open, and the window the keyboard types into.
+    bool IsFocused() const { return IsOpen() && window_->IsWindowFocused(); }
 
-    // What UOS-Settings changed while the desktop runs (Launcher > Display):
+    // What UOS-Settings changed while the desktop runs (Apps > Apps window):
     // the display, when a category is split, how many applications Recent
     // shows and whether the icons stand on a plate. Kept for the next
     // opening, and an open window is built again with them - nothing is

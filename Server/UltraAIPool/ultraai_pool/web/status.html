@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultra AI Pool</title>
+<link rel="stylesheet" href="/static/pool.css">
+<script type="module" src="/static/status.js"></script>
+</head>
+<body>
+<header>
+  <span class="name">Ultra AI Pool</span>
+  <a href="/chat" data-t="open_chat">Ask a question</a>
+  <a href="#lend" data-t="lend">Lend a computer</a>
+  <a href="#apply" data-t="apply">For universities and schools</a>
+  <select id="language" aria-label="Language"></select>
+</header>
+<main>
+  <h1 data-t="title">Free AI for universities and schools, from computers people lend</h1>
+  <p class="soft" data-t="intro"></p>
+
+  <section>
+    <h2 data-t="connected_now">Connected now</h2>
+    <p class="soft small" id="asof"></p>
+    <div class="tiles" id="tiles"></div>
+    <div class="charts" id="charts"></div>
+    <details id="graph-table"><summary data-t="as_table">Show as a table</summary><div class="scroll"></div></details>
+  </section>
+
+  <section>
+    <h2 data-t="where">Where it comes from and where it goes</h2>
+    <p class="soft small" data-t="where_note"></p>
+    <div class="map" id="map"></div>
+    <div class="legend" id="legend"></div>
+    <details id="map-table"><summary data-t="as_table">Show as a table</summary><div class="scroll"></div></details>
+  </section>
+
+  <section>
+    <h2 data-t="models">Models offered</h2>
+    <div class="scroll" id="models"></div>
+  </section>
+
+  <section id="lend">
+    <h2 data-t="lend">Lend a computer</h2>
+    <p data-t="lend_text"></p>
+    <p><strong class="key" id="address"></strong></p>
+    <p class="soft small" data-t="lend_note"></p>
+  </section>
+
+  <section id="apply">
+    <h2 data-t="apply">For universities and schools</h2>
+    <p data-t="apply_text"></p>
+    <form id="application">
+      <div class="fields">
+        <label><span data-t="f_name">Name</span><input name="name" required maxlength="120"></label>
+        <label><span data-t="f_kind">Kind</span><select name="kind"><option value="university" data-t="university">University</option><option value="school" data-t="school">School</option></select></label>
+        <label><span data-t="f_country">Country</span><input name="country" maxlength="80" autocomplete="country-name"></label>
+        <label><span data-t="f_place">Town</span><input name="place" maxlength="80"></label>
+        <label class="wide"><span data-t="f_contact">Who to write to (e-mail)</span><input name="contact" required maxlength="200" autocomplete="email"></label>
+        <label class="wide"><span data-t="f_note">What it is for, how many people, which languages</span><textarea name="note" maxlength="1000"></textarea></label>
+      </div>
+      <p class="row"><button type="button" id="pick" data-t="pick">Mark the place on the map</button><span class="soft small" id="picked"></span></p>
+      <p class="row"><button class="main" data-t="send">Send</button><span id="sent" role="status"></span></p>
+    </form>
+  </section>
+</main>
+<footer><span data-t="footer"></span> <a href="/manage" data-t="manage">Management</a></footer>
+</body>
+</html>

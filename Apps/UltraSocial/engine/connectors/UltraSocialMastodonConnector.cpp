@@ -1,11 +1,11 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialMastodonConnector.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialMastodonConnector.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetOAuth2.h>
 #include <UltraNet/UltraNetSocket.h>
@@ -19,6 +19,8 @@ using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::Tr;
 
 namespace UltraSocial {
 
@@ -87,7 +89,7 @@ UltraNetResult MastodonConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.server.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidUrl,
-                                     "a Mastodon server URL is required");
+                                     Tr("Mastodon needs the address of your instance."));
     }
     const std::string server = NormalizeServer(input.server);
 
@@ -104,8 +106,8 @@ UltraNetResult MastodonConnector::Authenticate(const AuthInput& input,
         int port = FindFreeLoopbackPort();
         if (port == 0) {
             return UltraNetResult::Error(UltraNetResultCode::ConnectionRefused,
-                                         "no free loopback port for the "
-                                         "OAuth redirect");
+                                         Tr("There is no free port on this computer for the "
+                                            "answer of the browser."));
         }
         const std::string redirectUri =
             "http://127.0.0.1:" + std::to_string(port) + "/callback";
@@ -123,8 +125,7 @@ UltraNetResult MastodonConnector::Authenticate(const AuthInput& input,
         const std::string clientId     = registration["client_id"].GetString();
         const std::string clientSecret = registration["client_secret"].GetString();
         if (clientId.empty()) {
-            return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                "app registration returned no client_id");
+            return UnexpectedAnswer(SocialNetwork::Mastodon, "app registration returned no client_id");
         }
 
         UltraNetOAuth2Config oauth;
@@ -139,7 +140,7 @@ UltraNetResult MastodonConnector::Authenticate(const AuthInput& input,
         UltraNetOAuth2Token token;
         auto flow = UltraNet_OAuth2AuthorizeInteractive(oauth, input.onOpenUrl,
                                                         token);
-        if (!flow) return flow;
+        if (!flow) return SignInFailed(flow);
         accessToken = token.accessToken;
         credentials.Set("client_id", clientId);
         credentials.Set("client_secret", clientSecret);
@@ -150,8 +151,7 @@ UltraNetResult MastodonConnector::Authenticate(const AuthInput& input,
     if (!verify) return verify;
     const std::string username = user["username"].GetString();
     if (username.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-            "verify_credentials returned no username");
+        return UnexpectedAnswer(SocialNetwork::Mastodon, "verify_credentials returned no username");
     }
 
     const std::string host = HostOf(server);
@@ -181,8 +181,7 @@ UltraNetResult MastodonConnector::PublishPost(const Account& account,
         credentials["server"].GetString(account.server);
     const std::string token = credentials["access_token"].GetString();
     if (server.empty() || token.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored access token");
+        return NoStoredSignIn();
     }
 
     // Media first: upload, then (on 202 Accepted) poll until processed.
@@ -209,8 +208,7 @@ UltraNetResult MastodonConnector::PublishPost(const Account& account,
         if (!up) return up;
         const std::string mediaId = uploaded["id"].GetString();
         if (mediaId.empty()) {
-            return UltraNetResult::Error(UltraNetResultCode::HttpError,
-                                         "media upload returned no id");
+            return UnexpectedAnswer(SocialNetwork::Mastodon, "media upload returned no id");
         }
         // 202 = still processing; the status endpoint 422s until it's done.
         for (int attempt = 0; status == 202 && attempt < 20; ++attempt) {

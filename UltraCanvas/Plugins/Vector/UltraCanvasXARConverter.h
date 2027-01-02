@@ -1,8 +1,5 @@
 // UltraCanvas/include/Plugins/Vector/UltraCanvasXARConverter.h
 // XAR (Xara) Vector Format Converter - Specification-Compliant Implementation
-// Version: 2.1.0 - ImportPages / ExportPages: one page per spread
-// Version: 2.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 

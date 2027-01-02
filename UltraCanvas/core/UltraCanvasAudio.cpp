@@ -1,8 +1,6 @@
 // core/UltraCanvasAudio.cpp
 // UCAudio resource implementation. Decode/encode is delegated to the active
 // IAudioBackend (miniaudio when ULTRACANVAS_ENABLE_AUDIO=ON; null otherwise).
-// Version: 0.2.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"
@@ -88,6 +86,12 @@ std::shared_ptr<UCAudio> UCAudio::LoadFromMemory(const uint8_t* data, size_t siz
     if (!backend) return std::make_shared<UCAudio>();
     auto audio = backend->DecodeMemory(data, size);
     return audio ? audio : std::make_shared<UCAudio>();
+}
+
+std::unique_ptr<UCAudioStreamDecoder> UCAudioStreamDecoder::Open(ReadBytes read, int sampleRate, int channels) {
+    auto* backend = GetAudioBackend();
+    if (!backend || !read || sampleRate <= 0 || channels <= 0) return nullptr;
+    return backend->OpenStreamDecoder(std::move(read), sampleRate, channels);
 }
 
 std::shared_ptr<UCAudio> UCAudio::FromRawPCM(const void* samples, size_t bytes,

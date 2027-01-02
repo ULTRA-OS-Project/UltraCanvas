@@ -21,8 +21,6 @@
 // latches such a matrix as a permanent error and then draws nothing at all.
 //
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-09-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

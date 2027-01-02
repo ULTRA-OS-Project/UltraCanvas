@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasButtonExamples.cpp
 // Comprehensive button component demonstration
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  section, buttons in wrapping rows, the status line sized to its text
-// Version: 2.0.2 - the split buttons' arrows and the File menu: icons instead of glyphs
-// Version: 2.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

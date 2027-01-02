@@ -12,18 +12,11 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, each case is also written there as a
 // PNG for a person to look at.
 //
-// Version: 1.2.0 - Phase 3: the zoom (corners, ticks, points outside it, the
-//   clip), drag-to-zoom and the double-click reset, a click on a region on
-//   release, density bins and contours
-// Version: 1.1.0 - Phase 2: regions named inside themselves and hit where
-//   drawn, region clicks, paths, bubbles, the curve in the legend, the reading
-//   guide
-// Version: 1.0.0
-// Last Modified: 2026-11-05
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -481,6 +474,8 @@ void TestDensity() {
 } // namespace
 
 int main() {
+    // English numbers, whatever machine the test runs on.
+    UltraCanvas::UltraLocalisation::OverrideSystemFormats(UltraCanvas::UltraLocalisation::LanguageFormats("en"));
     std::cout << "====================================\n";
     std::cout << "  Ternary Chart Render Test\n";
     std::cout << "====================================\n";

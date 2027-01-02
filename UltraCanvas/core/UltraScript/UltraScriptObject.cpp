@@ -1,11 +1,10 @@
 // core/UltraScript/UltraScriptObject.cpp
 // UltraScript classes, the environment and the dictionary: see
 // UltraScriptObject.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptObject.h"
+#include "UltraScriptReading.h"
 #include "UltraCanvasTextUtils.h"
 
 #include <algorithm>
@@ -42,11 +41,47 @@ bool UltraScriptTypeRef::Accept(const UltraScriptValue& value, UltraScriptValue&
     UltraScriptValue converted;
     if (!UltraScriptConvert(value, type, converted)) return false;
     if (!className.empty()) {
-        if (type == UltraScriptType::Object && converted.TypeName() != className) return false;
+        const auto fits = [this](const UltraScriptValue& v) {
+            return v.IsObject() && v.TypeName() == className && v.ObjectValue()->GetScriptOrigin() == origin;
+        };
+        if (type == UltraScriptType::Object && !fits(converted)) return false;
         if (type == UltraScriptType::List)
-            for (const auto& item : converted.ListValue()->items) if (item.TypeName() != className) return false;
+            for (const auto& item : converted.ListValue()->items) if (!fits(item)) return false;
     }
     out = std::move(converted);
+    return true;
+}
+
+std::string UltraScriptDescribe(const UltraScriptValue& value) {
+    if (value.IsObject() && value.ObjectValue()->GetScriptOrigin()) return value.ToText() + " of another application";
+    if (value.IsNull() || value.IsObject()) return value.ToText();
+    std::string text = value.ToText();
+    if (UltraScriptTextLength(text) > 40) text = UltraScriptTextPart(text, 0, 40) + "...";
+    return value.IsList() ? "the list " + text : value.IsString() ? "the text \"" + text + "\"" : value.TypeName() + " " + text;
+}
+
+bool UltraScriptAcceptArguments(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber,
+                                std::vector<UltraScriptValue>& arguments, std::string& error) {
+    const size_t required = static_cast<size_t>(std::count_if(parameters.begin(), parameters.end(), [](const auto& p) { return !p.optional; }));
+    if (arguments.size() < required || (!anyNumber && arguments.size() > parameters.size())) {
+        std::string need;
+        if (parameters.empty()) need = "takes no values";
+        else if (required == parameters.size() && !anyNumber) need = "takes " + std::to_string(required) + (required == 1 ? " value" : " values");
+        else if (arguments.size() < required) need = "takes at least " + std::to_string(required) + (required == 1 ? " value" : " values");
+        else need = "takes at most " + std::to_string(parameters.size()) + (parameters.size() == 1 ? " value" : " values");
+        error = UltraScriptSignature(name, parameters, anyNumber) + " " + need + ", not " + std::to_string(arguments.size());
+        return false;
+    }
+    for (size_t i = 0; i < arguments.size(); ++i) {
+        const UltraScriptParameter& p = parameters[std::min(i, parameters.size() - 1)];
+        if (p.optional && arguments[i].IsNull()) continue;
+        UltraScriptValue converted;
+        if (!p.type.Accept(arguments[i], converted)) {
+            error = p.name + " of " + UltraScriptSignature(name, parameters, anyNumber) + " must be " + p.type.Describe() + ", not " + UltraScriptDescribe(arguments[i]);
+            return false;
+        }
+        arguments[i] = std::move(converted);
+    }
     return true;
 }
 
@@ -140,6 +175,39 @@ namespace {
         return result.type == UltraScriptType::Void ? std::string() : " -> " + result.Describe();
     }
 
+    // lineWidth: line width.
+    std::string SpokenName(const std::string& name) {
+        std::string out;
+        for (const auto& w : UltraScriptReading::SplitWords(name)) out += (out.empty() ? "" : " ") + w;
+        return out;
+    }
+
+    // How a command is said in a sentence, as UltraScriptWriter writes it:
+    // move ... by dx, dy; make circle at centerX, centerY, radius.
+    std::string SentenceOf(const UltraScriptCommand& c) {
+        const auto words = UltraScriptReading::SplitWords(c.name);
+        const auto values = [&c](size_t from) {
+            std::string out;
+            for (size_t i = from; i < c.parameters.size(); ++i)
+                out += (i > from ? ", " : "") + (c.parameters[i].optional ? "[" + c.parameters[i].name + "]" : c.parameters[i].name);
+            return out;
+        };
+        const std::string word = c.word.empty() ? std::string() : " " + c.word + " ";
+        if (c.makes) {
+            const size_t first = !c.parameters.empty() && (c.word.empty() || c.parameters.front().type.type == UltraScriptType::String) ? 1 : 0;
+            return "make " + SpokenName(c.name) + (first ? " " + c.parameters.front().name : std::string()) + (c.parameters.size() > first ? word + values(first) : std::string());
+        }
+        if (c.parameters.empty()) {
+            if (words.size() == 2 && words[0] == "to") return (words[1] == "back" ? "send ... to " : "bring ... to ") + words[1];
+            if (words.size() == 3 && words[1] == "to") return words[0] + " ... to " + words[2];
+            return SpokenName(c.name) + (words.size() == 1 ? " ..." : " of ...");
+        }
+        if (!c.word.empty() && words.size() == 1) return c.name + " ..." + word + values(0);
+        if (words.size() > 1 && words[1] == "to") return words[0] + " ... to " + values(0);
+        if (words.size() == 1 && c.parameters.size() == 1) return c.name + " " + values(0) + " of ...";
+        return c.name + "(" + values(0) + ") of ...";
+    }
+
     void AddFunctionsText(std::string& out, const std::vector<UltraScriptFunction>& functions, size_t from, size_t to) {
         for (size_t i = from; i < to; ++i) {
             const auto& f = functions[i];
@@ -184,7 +252,8 @@ std::string UltraScriptEnvironment::DictionaryXml(const std::string& application
     return out + "    </suite>\n</dictionary>\n";
 }
 
-std::string UltraScriptEnvironment::DictionaryText() const {
+std::string UltraScriptEnvironment::DictionaryText(UltraScriptSyntax syntax) const {
+    const bool english = syntax != UltraScriptSyntax::Modern;
     std::string out;
     if (!globals.empty()) {
         out += "NAMES\n";
@@ -196,9 +265,9 @@ std::string UltraScriptEnvironment::DictionaryText() const {
         std::transform(title.begin(), title.end(), title.begin(), [](char ch) { return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - 32) : ch; });
         out += title + "\n    " + c->Description() + "\n\n";
         for (const auto& p : c->Properties())
-            out += "    " + p.name + ": " + p.type.Describe() + (p.set ? "" : ", read only") + "\n        " + p.description + "\n";
+            out += "    " + (english ? SpokenName(p.name) : p.name) + ": " + p.type.Describe() + (p.set ? "" : ", read only") + "\n        " + p.description + "\n";
         for (const auto& command : c->Commands())
-            out += "    " + UltraScriptSignature(command.name, command.parameters) + ResultText(command.result) + "\n        " + command.description + "\n";
+            out += "    " + (english ? SentenceOf(command) : UltraScriptSignature(command.name, command.parameters)) + ResultText(command.result) + "\n        " + command.description + "\n";
         out += "\n";
     }
     if (functions.size() > librarySize) {

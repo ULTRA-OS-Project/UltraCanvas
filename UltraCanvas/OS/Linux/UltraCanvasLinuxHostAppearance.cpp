@@ -8,8 +8,8 @@
 //                modern desktop gives, GNOME, KDE and a compositor with darkman
 //                alike - asked only inside a desktop session, with a 1 s limit
 //   GSettings    org.gnome.desktop.interface color-scheme, gtk-theme,
-//                accent-color, text-scaling-factor, enable-animations and
-//                org.gnome.desktop.a11y.interface high-contrast, inside a
+//                accent-color, text-scaling-factor, enable-animations,
+//                overlay-scrolling and org.gnome.desktop.a11y.interface high-contrast, inside a
 //                desktop session (UltraCanvasLinuxDesktop.h says why)
 //   XSETTINGS    the X11 backend's fetch of the manager's property
 //   kdeglobals   ~/.config/kdeglobals, always
@@ -19,8 +19,6 @@
 // XSETTINGS' PropertyNotify (X11) and the config folders' watch
 // (UltraCanvasLinuxHostAppearanceWatch.h), which covers dconf's file for
 // GSettings and the portal on GNOME, kdeglobals on KDE and settings.ini.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxHostAppearance.h"
 #include "UltraCanvasLinuxDesktop.h"
@@ -98,6 +96,7 @@ HostAppearanceLinux::Sources LinuxHostAppearance::ReadSources(const XSettingsFet
         sources.gsAccentColor = GSettingsOptionalString(kInterfaceSchema, "accent-color");
         sources.gsTextScale = LinuxDesktop::GSettingsDouble(kInterfaceSchema, "text-scaling-factor");
         sources.gsEnableAnimations = LinuxDesktop::GSettingsBoolean(kInterfaceSchema, "enable-animations");
+        sources.gsOverlayScrolling = LinuxDesktop::GSettingsBoolean(kInterfaceSchema, "overlay-scrolling");
         sources.gsHighContrast = LinuxDesktop::GSettingsBoolean(kA11ySchema, "high-contrast");
     }
 

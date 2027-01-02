@@ -1,6 +1,6 @@
 // Apps/UltraMail/engine/UltraMailFeedPublisher.h
 // Publishes newly fetched mail to the desktop feed over UltraMessage
-// (Masterfile_modules.md §13, topic `mail.message`), so the message centre
+// (Masterfile_modules.md §12, topic `mail.message`), so the message centre
 // lists it next to chat and notifications. Headless: the sync worker calls
 // Publish() for every envelope it stores; the publisher decides what
 // qualifies (unread, recent) and rate-limits an initial sync so a mailbox's
@@ -9,8 +9,6 @@
 // broker hands to the desktop's notification server, with the click on it
 // reported back. Without the UltraMessage module in the build
 // (ULTRAMAIL_HAVE_ULTRAMESSAGE unset) it compiles to a no-op.
-// Version: 0.2.0 - Notify: the new-mail notification on screen, and its click
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

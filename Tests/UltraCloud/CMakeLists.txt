@@ -16,11 +16,14 @@ add_executable(UltraCloudTests
     test_dropbox.cpp
     test_onedrive.cpp
     test_googledrive.cpp
+    test_localised.cpp
     test_log.cpp
     test_uploads.cpp
     test_downloads.cpp
     test_file_dates.cpp
-    test_usage.cpp)
+    test_usage.cpp
+    test_ultraos.cpp
+    test_r2.cpp)
 
 target_compile_features(UltraCloudTests PRIVATE cxx_std_20)
 target_link_libraries(UltraCloudTests PRIVATE UltraCloud)

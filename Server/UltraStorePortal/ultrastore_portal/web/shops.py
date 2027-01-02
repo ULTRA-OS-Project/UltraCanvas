@@ -4,8 +4,6 @@ tiers and the quote request, the watch page, the album, the book), a
 seller's page (the store, the supplier, the channel, the artist, the
 author), the basket and the checkout of several sellers at once, and what a
 buyer does on a paid order: the download, the review, the return.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -215,9 +213,12 @@ def product(request, shop: str, app_id: str):
 
 def _owned(request, product: Product) -> bool:
     """Whether this visitor paid for the product: a paid order of it in the
-    session, or on the account."""
+    session, or on the account. Of goods and of a trade offer one buys
+    another as often as one likes."""
     if product.app.is_free:
         return True
+    if product.kind in ("goods", "offer"):
+        return False
     ids = list(request.session.get("orders", {}).keys())
     query = Q(public_id__in=ids)
     if request.user.is_authenticated:
@@ -253,7 +254,7 @@ def play(request, shop: str, app_id: str, pk: int = 0):
 
 def seller(request, shop: str, slug: str):
     shop_or_404(shop)
-    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED)
+    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED, advertiser_only=False)
     products = live(shop).filter(app__publisher=publisher)
     sort = request.GET.get("sort", "new")
     kind = request.GET.get("kind", "")
@@ -353,10 +354,12 @@ def checkout(request):
         if too_many(request, "checkout", 30, 3600):
             form.add_error(None, "Too many orders from this address. Try again later.")
         else:
+            from .affiliates import last_click, ref_for
             from .promote import clicked_token   # the advertisement a line's product was last reached through, for its order
             tokens = {line.product.app.app_id: clicked_token(request, line.product.app) for group in groups for line in group["lines"]}
+            refs = {line.product.app.app_id: ref_for(request, line.product.app) for group in groups for line in group["lines"]}
             try:
-                made = services.start_checkout(request, found, language=request.LANGUAGE_CODE if hasattr(request, "LANGUAGE_CODE") else "",
+                made = services.start_checkout(request, found, refs=refs, via=last_click(request), language=request.LANGUAGE_CODE if hasattr(request, "LANGUAGE_CODE") else "",
                                                promote={k: v for k, v in tokens.items() if v}, **form.cleaned_data)
             except services.ShopError as refused:
                 form.add_error(None, refused.description)

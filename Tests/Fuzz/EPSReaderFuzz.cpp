@@ -12,8 +12,6 @@
 // (FuzzSmokeMain.cpp) in the main build, and with ULTRACANVAS_BUILD_FUZZERS a
 // libFuzzer binary whose reader sources are compiled again with the
 // sanitizers; see Tests/Fuzz/README.md.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSPlugin.h"

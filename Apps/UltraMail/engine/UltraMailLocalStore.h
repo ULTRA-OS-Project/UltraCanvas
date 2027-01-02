@@ -3,35 +3,6 @@
 // UltraDatabase module (a SQLite connection). Message bodies live as .eml
 // files on disk; this class owns the fast, queryable metadata — including the
 // "needs answer" state and the per-account rollups behind the account bar.
-// Version: 0.15.1 - Open repairs an INBOX folder row without the inbox role
-//                   (RepairInboxRole)
-// Version: 0.15.0 - schema 13: the account's mail security defaults (SetAccountSecurity)
-// Version: 0.14.0 - Open takes the key mail.db is encrypted with
-// Version: 0.13.0 - schema 12: the protocol of the incoming server (IMAP or JMAP)
-// Version: 0.12.2 - MarkSenderVerdictsStale (a sender trusted or blocked)
-// Version: 0.12.1 - MarkVerdictsStale (the scam warnings changed)
-// Version: 0.12.0 - schema 11: the codes of a verdict's findings
-//                   (MessageSecurity::findings, HasFinding)
-// Version: 0.11.0 - schema 10: the verified sender domain with each verdict
-//                   (MessageSecurity::verifiedDomain / verifiedBy);
-//                   ListStaleVerdicts (verdicts of older rules, to re-scan)
-// Version: 0.10.0 - schema 9: the folder's hierarchy separator; RemoveFolder;
-//                   UpsertFolder keeps the stored UIDVALIDITY / UIDNEXT
-// Version: 0.9.0 - the written-to rule counts "Name <address>" recipients and is
-//                  worked out once per change of the Sent mail (it was an
-//                  EXISTS over every Sent message for each message counted:
-//                  half a second per count on a large mailbox)
-// Version: 0.8.0 - ListUids / ListBlankUids (the sync's repair of mail it
-//                  missed), ClearAccountMail (another server's mail)
-// Version: 0.7.0 - WeighSentRecipients: how often - and how lately - each address
-//                  was written to
-// Version: 0.6.0 - NeedsAnswerRules: which unanswered mail counts as waiting for
-//                  a reply (its age, a sender written to), applied when counted
-// Version: 0.5.0 - schema 8: the account's signature (SetAccountSignature)
-// Version: 0.4.0 - schema 4: message_security, the per-message verdict of the
-//                  content scan (its own table, so an envelope upsert cannot
-//                  reset a scan that has already run)
-// Last Modified: 2026-09-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -42,6 +13,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -84,6 +56,11 @@ struct MessageSecurity {
     std::string findings;
 
     bool Scanned() const { return level != ThreatLevel::Unscanned; }
+    // The same as far as the message list shows it: the badge and its tooltip.
+    bool SameVerdict(const MessageSecurity& o) const {
+        return level == o.level && score == o.score && bulk == o.bulk && reason == o.reason &&
+               verifiedDomain == o.verifiedDomain && verifiedBy == o.verifiedBy && findings == o.findings;
+    }
     bool HasFinding(const std::string& code) const { return HasFindingCode(findings, code); }
 };
 
@@ -100,8 +77,8 @@ public:
     const std::string& Connection() const { return connection_; }
 
     // ---- Accounts ----------------------------------------------------------
-    // Everything but the signature: re-adding an address, or saving its
-    // servers, keeps the signature it has.
+    // Everything but the signature, the mail security and the folders to
+    // download: re-adding an address, or saving its servers, keeps those.
     UltraDbResult UpsertAccount(const Account& account);
     UltraDbResult ListAccounts(std::vector<Account>& out) const;
     // Replaces the account's signature. Succeeds without effect for an
@@ -112,7 +89,26 @@ public:
     // Succeeds without effect for an unknown account id.
     UltraDbResult SetAccountSecurity(const std::string& accountId,
                                      const AccountSecurity& security);
+    // Which of the account's folders are downloaded without being opened.
+    // Succeeds without effect for an unknown account id.
+    UltraDbResult SetAccountFolderDownload(const std::string& accountId, FolderDownload choice);
+    // The account with its folders, messages and verdicts - and remembers it as
+    // removed (UltraMailAccountRemoval.h). Adding it again forgets that.
     UltraDbResult RemoveAccount(const std::string& accountId);
+    // The accounts removed, and not added again since, of which something may
+    // still be on this computer.
+    UltraDbResult ListRemovedAccounts(std::vector<std::string>& out) const;
+    UltraDbResult ForgetRemovedAccount(const std::string& accountId);
+    // Versions before schema 15 did not remember whom they removed, and left
+    // things behind. True for a database that comes from one, until what they
+    // left has been looked for (FinishAccountRemovals) - never for a new one:
+    // there, an account that is missing says nothing about a removal.
+    bool HasUnknownRemovals() const;
+    // Remembers those found as removed. `complete`: every place was looked in,
+    // so the question is answered.
+    UltraDbResult NoteUnknownRemovals(const std::set<std::string>& accountIds, bool complete);
+    // Adds every account id that folders, messages or verdicts are filed under.
+    UltraDbResult AddMailOwners(std::set<std::string>& accountIds) const;
 
     // ---- Folders -----------------------------------------------------------
     // Insert a folder, or update its role, selectable flag and separator. An

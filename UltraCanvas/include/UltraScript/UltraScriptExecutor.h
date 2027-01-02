@@ -13,8 +13,6 @@
 //
 // It runs on the calling thread and returns when the script has ended, which
 // the limits see to: a script that would run for ever is stopped.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

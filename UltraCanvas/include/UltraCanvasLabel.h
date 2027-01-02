@@ -4,38 +4,6 @@
 // MeasureOwnContent (constraint-aware content sizing) and ComputeIntrinsicSizes
 // (constraint-free max/min-content) so the engine can place the label
 // without the widget mutating finalBounds itself.
-// Version: 2.20.0 - LabelStyle::insertHyphens / SetInsertHyphens: false, and a word broken across lines
-//                  gets no hyphen the text does not have (a file name under a picture)
-// Version: 2.19.0 - a one-character text, centred both ways, is centred on its ink (a "+", an "x")
-// Version: 2.18.0 - one string is the identifier, as on every element: UltraCanvasLabel(identifier),
-//                  CreateLabel(identifier). It was the text; ("", text) is a label with text and no name
-// Version: 2.17.0 - a font size or family set by hand (SetFontSize, SetFont) survives ApplyTheme: the
-//                  colours follow the theme, the label keeps its size
-// Version: 2.16.0 - FromTheme sets the body size, a heading the heading size; the SetStyle rule and
-//                  the constructor tail of an element that follows by default
-// Version: 2.15.0 - GetNaturalTextWidth: the width the text takes, for placing
-//                  something right after it
-// Version: 2.14.0 - the layout is an UltraCanvasTextLayoutCache: rebuilt when its inputs change, not reset by every setter
-// Version: 2.13.0 - LabelVariant (Body, Muted, Faint, Heading): FromTheme maps the theme's
-//                  ink onto a label's part; SetThemeVariant on the element
-// Version: 2.12.0 - LabelStyle::FromTheme, ApplyTheme
-// Version: 2.11.0 - LabelTextLink::quiet: a link with no tooltip or hover report
-// Version: 2.10.0 - LabelTextBox / SetTextBoxes: backgrounds and borders around
-//                  byte ranges of the text (CSS inline boxes), a piece per line
-// Version: 2.9.0 - selectable text: SetSelectable / SetTextSelection, a drag
-//                 selects, a double-click a word, a triple-click all of it,
-//                 Ctrl+C copies (UltraCanvasTextSelection.h)
-// Version: 2.8.0 - a label to screen readers, named by its text
-// Version: 2.6.0 - onLinkHovered: the link under the pointer (a status line shows
-//                 where it goes)
-// Version: 2.5.0 - NaturalTextWidth: the width the text fits on its lines at
-// Version: 2.4.0 - LabelStyle::lineHeightPx (CSS line-height)
-// Version: 2.3.0 - an inline image's border per side (LabelInlineImageBorder)
-// Version: 2.2.0 - an inline image has a frame: margin, border, padding,
-//                 background, rounded corners (LabelInlineImageFrame)
-// Version: 2.1.0 - an inline image has a fit mode and position (object-fit /
-//                 object-position)
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -43,6 +11,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextLayoutCache.h"
 #include "UltraCanvasEvent.h"
+#include <array>
 #include <chrono>
 #include <string>
 #include <functional>
@@ -79,6 +48,11 @@ namespace UltraCanvas {
         // at the break; false leaves the text as written - a file name, a
         // code, an address.
         bool insertHyphens = true;
+        // A single line (WrapNone) too wide for its box is drawn smaller, down
+        // to this size, and cut with an ellipsis only if it does not fit then
+        // either; 0: it is cut at its full size. The label asks for the room
+        // of its full size all the same.
+        float minFontSize = 0.f;
         // Height of each line in px (CSS line-height), the text centred in it;
         // 0: the font's own. A line holding a taller inline image still grows
         // to hold it.
@@ -213,6 +187,9 @@ namespace UltraCanvas {
         // A size / family set by SetFontSize or SetFont: ApplyTheme keeps them
         bool fontSizeByHand = false;
         bool fontFamilyByHand = false;
+        // The size the text is drawn at where the full one is too wide
+        // (style.minFontSize); 0: the style's.
+        float fittedFontSize = 0.f;
         std::vector<LabelTextLink> textLinks;
         int hoveredLink = -1;
         bool showLinkTooltips = false;
@@ -239,6 +216,21 @@ namespace UltraCanvas {
         // (UltraCanvasTextLayoutCache); the inline images are not in the key,
         // and their setter resets it.
         UltraCanvasTextLayoutCache textLayout;
+        // What `textLayout` measured, kept until it is rebuilt. A layout pass
+        // asks a label for its size many times over - a table cell for its
+        // narrowest, its natural and its final width, and again for every
+        // flex box and scrollbar pass around it - and each answer shapes the
+        // text anew: Pango drops its lines when the width changes.
+        struct TextMeasures {
+            float naturalWidth = -1.f;      // -1: not measured yet, here and below
+            float naturalHeight = -1.f;
+            float narrowestWidth = -1.f;    // the widest run that cannot break
+            struct Wrapped { float width = -1.f; float height = 0.f; };
+            std::array<Wrapped, 4> wrapped; // the last widths asked for
+            size_t nextWrapped = 0;
+        };
+        TextMeasures measured;
+        unsigned long textMeasurements = 0;
         // A one-character text centred on its ink (DrawTextCentredOnInk).
         UltraCanvasTextLayoutCache inkLayout;
         bool isMarkup = false;
@@ -379,6 +371,12 @@ namespace UltraCanvas {
         void SetWrap(TextWrap wrap);
         // false: no hyphen where a word is broken across lines (LabelStyle::insertHyphens)
         void SetInsertHyphens(bool insert);
+        // Draws a single line too wide for its box smaller, down to `fontSize`,
+        // before cutting it; 0: never smaller (LabelStyle::minFontSize)
+        void SetMinFontSize(float fontSize);
+        // The size the text was last drawn at: the style's, or a smaller one
+        // down to minFontSize.
+        float GetShownFontSize() const { return fittedFontSize > 0.f ? fittedFontSize : style.fontStyle.fontSize; }
         void SetTextIsMarkup(bool markup);
 
         // ===== ENGINE-DRIVEN LAYOUT =====
@@ -403,6 +401,14 @@ namespace UltraCanvas {
         // left-aligned label. 0 for empty text, and before the label can reach
         // a render context (not yet in a window).
         float GetNaturalTextWidth();
+        // How often the text was measured, for a test: a second layout pass
+        // over an unchanged label measures nothing.
+        unsigned long GetTextMeasurementCount() const { return textMeasurements; }
+
+        // A size set by hand (SetSize, SetWidth, SetBounds) re-wraps and
+        // re-fits the text as one the engine gives does.
+        using UltraCanvasUIElement::SetBounds;
+        void SetBounds(const Rect2Df& b) override;
 
         // Re-sync the cached text layout when the engine re-arranges us to a
         // new size (e.g. a window resize growing a grid/flex cell); otherwise
@@ -474,11 +480,19 @@ namespace UltraCanvas {
         bool EnsureTextLayout(IRenderContext* ctx = nullptr);
 
     private:
+        // Works out fittedFontSize for a content box `width` wide.
+        void FitFontSize(IRenderContext* ctx, float width);
+
         // The display size of an inline image on a line `inlineFitWidth` wide.
         Size2Df InlineImageSize(const LabelInlineImage& image) const;
         void RenderTextBoxes(IRenderContext* ctx);
         // Natural (max-content) text width that keeps the natural line breaks.
         float NaturalTextWidth();
+        // The three sizes a layout asks for, each measured once per text
+        // layout (`measured`). EnsureTextLayout first.
+        Size2Df NaturalTextSize();
+        float NarrowestTextWidth();
+        float WrappedTextHeight(float width);
         // The margin box an inline image reserves on its line, label-local.
         Rect2Df InlineImageMarginRect(size_t index);
         // Size the images for a line `width` wide (-1: unbounded); drops the

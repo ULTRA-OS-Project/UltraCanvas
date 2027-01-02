@@ -1,9 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasBlockDiagram.h
 // Interactive block diagram component with 3D isometric rendering
-// Version: 2.4.0 - the connection-style enum is BlockConnectionStyle: as
-//                  ConnectionStyle it clashed with UltraCanvasConnectionRenderer.h's struct
-// Version: 2.3.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 //
 // Changelog 2.3.0:

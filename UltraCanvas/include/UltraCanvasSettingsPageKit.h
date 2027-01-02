@@ -26,13 +26,6 @@
 //   shell->resets["look/colours"] = PageReset{"Restore defaults", 170, [&]() { settings.dark = false; }};
 //   shell->Finish("look/colours");
 //
-// Version: 1.3.0 - a settings window follows a theme change while it is open: every element the kit
-//                  builds takes its roles again (FollowKitLook, for an application's own controls)
-// Version: 1.2.0 - the colours and sizes are the theme's roles and text roles, read as functions
-//                  (TextColor(), TextFontSize() ...): a settings window is dark on a dark desktop
-// Version: 1.1.0 - ShowSaveSettingsDialog: a file type's settings in the window's type size
-// Version: 1.0.0
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -139,6 +132,11 @@ void AddNote(PageParts& parts, const std::string& id, const std::string& text);
 // A caption inside the body, introducing a second group of controls.
 void AddBodyCaption(PageParts& parts, const std::string& id, const std::string& text);
 
+// A group of settings that belong together: a box with rounded corners and a
+// thin frame, its controls below each other. Under a heading of its own when
+// the page has several.
+std::shared_ptr<UltraCanvasContainer> MakeCard(const std::string& id);
+
 // ===== CONTROLS =====
 // A file of the framework's icon set, media/icons/<fileName>.
 std::string IconPath(const std::string& fileName);
@@ -235,8 +233,11 @@ public:
     // when the window could not be made.
     bool Create(UltraCanvasWindowBase* parent, const std::string& title,
                 const SettingsWindowOptions& options = SettingsWindowOptions());
-    // A top-level section of the tree, and a node under any node.
-    void AddSection(const std::string& id, const std::string& text);
+    // A top-level section of the tree, and a node under any node. `iconFile`:
+    // a coloured picture before the name, a file of media/icons/
+    // ("settings/desktop.svg"), as high as the row allows (SetRowHeight on
+    // `tree`, before the sections are added).
+    void AddSection(const std::string& id, const std::string& text, const std::string& iconFile = "");
     void AddTreeNode(const std::string& parentId, const std::string& id, const std::string& text);
     // A page under its node id (the tree node of the same id shows it).
     void AddPage(const std::string& pageId, const std::shared_ptr<UltraCanvasContainer>& page);

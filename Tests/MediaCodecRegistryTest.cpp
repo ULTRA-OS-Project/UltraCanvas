@@ -5,10 +5,9 @@
 // ones, and that a codec registered by an application is reached by
 // classification, by the inventory and by UCAudio's load/save paths - and
 // that a video converter (convertVideo) joins an entry the way an encoder does.
+// And that only a question about audio asks the system's decoder: on Linux
+// that starts GStreamer, which takes seconds the first time on a computer.
 // Exits non-zero on any failure.
-// Version: 1.1.0 - a video converter merged onto a decode-only entry
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaCodecRegistry.h"
@@ -22,6 +21,10 @@
 #include <string>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
+
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <dlfcn.h>
+#endif
 
 using namespace UltraCanvas;
 
@@ -60,6 +63,44 @@ void WriteFile(const std::string& path, const std::vector<uint8_t>& bytes) {
 
 // ===== CASES =====
 
+// Runs first: once anything has asked, GStreamer stays started.
+void TestOnlyAudioQuestionsAskTheSystem() {
+#if defined(__linux__) && !defined(__ANDROID__) && defined(ULTRACANVAS_ENABLE_AUDIO)
+    // The core links GStreamer, this test does not: null in a build without it.
+    using IsInitialized = int (*)();
+    const auto started = reinterpret_cast<IsInitialized>(dlsym(RTLD_DEFAULT, "gst_is_initialized"));
+    if (!started) return;
+    std::printf("Who asks the system's decoder\n");
+    Check(!UltraCanvasSupportedFormats::GetByCategory(MediaFormatCategory::Bitmap).empty() && !started(),
+          "listing the picture formats does not start GStreamer");
+    Check(UltraCanvasSupportedFormats::FindByExtension("svg").has_value() && !started(),
+          "... nor does looking up a drawing");
+    Check(!GetRegisteredMediaCodecs(MediaCodecKind::Video).empty() && !started(),
+          "... nor the video types");
+    Check(IsMediaFileOfKind(MediaCodecKind::Audio, "/tmp/track.m4a") && !started(),
+          "... nor telling that an .m4a is audio");
+    const auto others = UltraCanvasSupportedFormats::GetAllButAudio();
+    Check(!others.empty() && !started() &&
+              std::none_of(others.begin(), others.end(), [](const MediaFormatInfo& f) {
+                  return f.category == MediaFormatCategory::Audio;
+              }),
+          "... nor listing everything but audio");
+    const auto known = GetKnownMediaCodecs(MediaCodecKind::Audio);
+    Check(!started() && std::any_of(known.begin(), known.end(), [](const MediaCodecRegistration& c) {
+              return c.extension == "m4a" && !c.description.empty();
+          }),
+          "... nor the audio types by name, .m4a among them");
+    Check(CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/song.wav") && !started(),
+          "... nor whether a .wav plays, which is read here");
+    const bool plays = CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/film.mka");
+    Check(started() != 0, "whether an .mka plays is asked of GStreamer");
+    Check(others.size() + UltraCanvasSupportedFormats::GetByCategory(MediaFormatCategory::Audio).size() ==
+              UltraCanvasSupportedFormats::GetAll().size(),
+          "the inventory is the audio formats and the others");
+    Check(plays == InventoryHas(MediaFormatCategory::Audio, "mka"), "... and the inventory says the same");
+#endif
+}
+
 void TestBuiltinsAreRegistered() {
     std::printf("Built-in codecs\n");
     const auto audio = GetRegisteredMediaCodecs(MediaCodecKind::Audio);
@@ -78,6 +119,9 @@ void TestBuiltinsAreRegistered() {
     Check(IsMediaFileOfKind(MediaCodecKind::Audio, "/tmp/book.m4b"),
           "the m4b alias resolves to the same entry");
     Check(!CanEncodeMediaExtension(MediaCodecKind::Audio, "m4a"), "m4a does not encode");
+    Check(CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/loop.aiff") &&
+              CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/loop.aif"),
+          "aiff decodes on every platform");
 #else
     Check(audio.empty(), "no audio backend, so no audio codecs are registered");
     Check(!IsMediaFileOfKind(MediaCodecKind::Audio, "/tmp/song.wav"),
@@ -376,6 +420,7 @@ void TestExtensionEdgeCases() {
 
 int main() {
     std::printf("=== media codec registry test ===\n");
+    TestOnlyAudioQuestionsAskTheSystem();
     TestBuiltinsAreRegistered();
     TestInventoryOnlyAdvertisesWhatDecodes();
     TestTypeScriptIsNotVideo();

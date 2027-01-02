@@ -1,23 +1,5 @@
 // core/UltraCanvasSpreadsheetSheet.cpp
 // Spreadsheet worksheet implementation (non-inline members)
-// Version: 1.8.0 - checked against LibreOffice and Excel: Sort moves references with their formulas; filters and
-//                  conditional formats compare numbers as formulas do; AutoFill without rounding noise, uneven
-//                  series along their trend, months by the calendar; A:C and 1:3 in moved and copied formulas;
-//                  a sheet called Q1 is not taken for a cell; filters above / below the average and by
-//                  the largest or smallest numbers (they left every row)
-// Version: 1.7.1 - CheckSheetName's messages through Tr
-// Version: 1.7.0 - pivot tables: cloned with the sheet
-// Version: 1.6.0 - conditional formats evaluated for drawing (GetConditionalFormatting: formula rules,
-//                  colour scales, data bars, top / average / duplicates); Custom validation rules and
-//                  lists taken from cells
-// Version: 1.5.0 - charts: cloned with the sheet, moved with inserted / deleted rows and columns
-// Version: 1.4.0 - PasteCells pastes formulas with their references moved from where they were copied; a values paste of a formula cell is its result
-// Version: 1.3.0 - inserting / deleting rows and columns rewrites the formulas' references
-// Version: 1.2.0 - GetEffectiveValidation, DataValidationListItems
-// Version: 1.1.0 - data validation: one checker (CheckDataValidation) for range and cell rules; text is
-//                  not a number, unreadable bounds fail, Date/Time bounds as YYYY-MM-DD / HH:MM
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetSheet.h"
@@ -101,9 +83,23 @@ void SpreadsheetSheet::AutoFitUnsizedColumns(const CellTextMeasureFn& measure) {
         widest = std::max(widest, width);
     }
 
+    // A picture moves with its cells but keeps its size - Excel's "move but
+    // don't size with cells", which its files say with editAs="oneCell" -
+    // so columns fitted under it do not squash it.
+    std::vector<Rect2Di> pictureBoxes;
+    if (!widestByColumn.empty())
+        for (const SpreadsheetPicture& picture : pictures_) pictureBoxes.push_back(SpreadsheetChartBox(*this, picture.anchor));
+
     for (const auto& [col, widest] : widestByColumn) {
         if (widest <= 0) continue;
         SetColumnWidth(col, SpreadsheetClampAutoFitWidth(widest), /*explicitWidth*/ false);
+    }
+
+    for (size_t i = 0; i < pictureBoxes.size() && i < pictures_.size(); ++i) {
+        const Rect2Di now = SpreadsheetChartBox(*this, pictures_[i].anchor);
+        if (now.width == pictureBoxes[i].width && now.height == pictureBoxes[i].height) continue;
+        pictures_[i].anchor =
+            SpreadsheetChartAnchorForBox(*this, Rect2Di(now.x, now.y, pictureBoxes[i].width, pictureBoxes[i].height));
     }
 }
 
@@ -2421,6 +2417,7 @@ std::unique_ptr<SpreadsheetSheet> SpreadsheetSheet::Clone(const std::string& new
     clone->scrollCol_ = scrollCol_;
     clone->zoomLevel_ = zoomLevel_;
     clone->charts_ = charts_;
+    clone->pictures_ = pictures_;
     clone->pivots_ = pivots_;
 
     if (autoFilter_) {
@@ -2439,6 +2436,9 @@ void SpreadsheetSheet::ShiftCellReferences(int startRow, int startCol, int rowDe
     // The charts standing on the sheet move with the cells under them.
     if (colDelta != 0) MoveSpreadsheetChartAnchors(charts_, true, colDelta < 0 ? startCol + colDelta : startCol, colDelta);
     if (rowDelta != 0) MoveSpreadsheetChartAnchors(charts_, false, rowDelta < 0 ? startRow + rowDelta : startRow, rowDelta);
+    // ...and so do its pictures.
+    if (colDelta != 0) MoveSpreadsheetPictureAnchors(pictures_, true, colDelta < 0 ? startCol + colDelta : startCol, colDelta);
+    if (rowDelta != 0) MoveSpreadsheetPictureAnchors(pictures_, false, rowDelta < 0 ? startRow + rowDelta : startRow, rowDelta);
 
     // Adjust references stored in named ranges, merges, validations,
     // conditional formats and the print area when rows/columns shift.

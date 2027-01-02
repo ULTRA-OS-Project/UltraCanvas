@@ -1,0 +1,53 @@
+{% extends "operator/base.html" %}
+{% load portal_pictures %}
+{% block title %}Review {{ app.name }} - Operator{% endblock %}
+{% block content %}
+<div class="page-head">
+  {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+  <div><h1>{{ app.name }}</h1><span class="text-secondary">{{ product.kind_name }} for the {{ product.shop_name|lower }}, by <a href="{% url 'operator:publisher' app.publisher.slug %}">{{ app.publisher.name }}</a></span></div>
+  {% if app.suspended %}<span class="badge bg-danger-subtle text-danger-emphasis">Suspended</span>{% elif product.waiting %}<span class="badge bg-warning-subtle text-warning-emphasis">Waits for a look</span>{% elif product.live %}<span class="badge bg-success-subtle text-success-emphasis">In the shop</span>{% else %}<span class="badge">Not in the shop</span>{% endif %}
+</div>
+<div class="panels">
+{% if problems %}<div class="alert alert-warning"><b>It lacks:</b> {{ problems|join:", " }}.</div>{% endif %}
+<div class="card"><div class="card-body">
+  <h2>What a buyer would see</h2>
+  <p><b>{{ app.name }}</b> - {{ app.summary }}</p>
+  <div class="thumbs mb-3" data-zoom-group>{% if app.icon %}<a {% zoom app.icon_picture %}>{% picture app.icon_picture strip=130 alt="Cover" n=0 %}</a>{% endif %}{% for image in product.images.all %}<a {% zoom image.picture %}>{% picture image.picture strip=130 alt="Picture" n=forloop.counter %}</a>{% endfor %}</div>
+  <div class="prose">{{ app.description|linebreaks }}</div>
+  <dl class="facts">
+    <dt>Price</dt><dd>{{ app.price_label }}{% if product.price_tiers %}; from a quantity: {{ product.price_tiers }}{% endif %}</dd>
+    <dt>In</dt><dd>{{ product.genre_name|default:"-" }}</dd>
+    <dt>By</dt><dd>{{ product.creator|default:"-" }}</dd>
+    <dt>Search words</dt><dd>{{ app.tags|default:"-" }}</dd>
+    <dt>Age</dt><dd>{{ app.get_age_rating_display }}{% if product.explicit %}, marked explicit{% endif %}</dd>
+    {% if product.kind == "goods" %}<dt>Condition</dt><dd>{{ product.condition_name }}, {{ product.stock }} in stock</dd><dt>Delivery</dt><dd>{{ product.delivery_label }}; returns within {{ product.returns_days }} days</dd>{% endif %}
+    {% if product.kind == "offer" %}<dt>Trade terms</dt><dd>At least {{ product.min_order }} {{ product.unit_name }}, {{ product.lead_time_days }} days, made in {{ product.origin_country|default:"-" }}</dd>{% endif %}
+    {% if product.file %}<dt>The file</dt><dd><a href="{{ product.file.url }}" target="_blank" rel="noopener">Open what the buyer gets</a></dd>{% endif %}
+    {% if product.sample %}<dt>The sample</dt><dd><a href="{{ product.sample.url }}" target="_blank" rel="noopener">Open the sample</a></dd>{% endif %}
+    {% if product.has_tracks %}<dt>{% if product.kind == "podcast" %}Episodes{% else %}Tracks{% endif %}</dt><dd>{% for track in product.tracks.all %}<div>{{ track.position }}. {% if track.file %}<a href="{{ track.file.url }}" target="_blank" rel="noopener">{{ track.title }}</a>{% else %}{{ track.title }}{% endif %}</div>{% endfor %}</dd>{% endif %}
+    {% if product.licence_name %}<dt>Licence</dt><dd>{{ product.licence_name }}</dd>{% endif %}
+  </dl>
+</div></div>
+<div class="card form-wide"><div class="card-body">
+  <h2>Decision</h2>
+  {% if product.waiting %}
+  {% if may.review_decide %}<form method="post">
+    {% csrf_token %}<input type="hidden" name="version" value="{{ product.version }}">
+    <div class="mb-3"><label class="form-label" for="message">Message to the merchant</label><textarea class="form-control" id="message" name="message" rows="4"></textarea>
+      <div class="form-text">Mailed to the merchant. Needed to ask for a change.</div></div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button class="btn btn-primary" name="action" value="release">Release it into the shop</button>
+      <button class="btn btn-soft-primary" name="action" value="change">Ask for a change</button>
+    </div>
+    <p class="small text-secondary mt-3 mb-0">Once released, its merchant changes the listing and takes it down alone, as with an app's listing. What should not be sold here at all is suspended under <a href="{% url 'operator:apps' %}">Apps</a>.</p>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+  {% elif product.review_message %}<p>A change was asked for{% if product.reviewed_by %} by {{ product.reviewed_by }}{% endif %}: {{ product.review_message|linebreaksbr }}</p>
+  {% elif product.confirmed_at %}<p class="mb-0">Released {{ product.confirmed_at|date:"j M Y, H:i" }}{% if product.reviewed_by %} by {{ product.reviewed_by }}{% endif %}.</p>
+  {% else %}<p class="text-secondary mb-0">Its merchant has not sent it.</p>{% endif %}
+</div></div>
+{% if others %}<div class="card"><div class="card-body">
+  <h2>Other products of this merchant</h2>
+  <div class="table-responsive"><table class="table align-middle"><tbody>{% for other in others %}<tr><td><a href="{% url 'operator:product' other.app.app_id %}">{{ other.app.name }}</a></td><td>{{ other.kind_name }}</td><td class="text-secondary">{% if other.app.suspended %}Suspended{% elif other.live %}In the shop{% elif other.waiting %}Waits{% else %}Not in the shop{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</div></div>{% endif %}
+</div>
+{% endblock %}

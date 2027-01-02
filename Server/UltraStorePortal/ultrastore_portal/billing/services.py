@@ -30,23 +30,6 @@ Who the provider is, this module does not know: it asks and is told
 through providers/ - Stripe, Skrill, and "test", which a developer's
 machine and the tests use. What one tells arrives as a Report, whose
 signature the provider's module has checked, and `apply` does the rest.
-
-Version: 0.13.0 - any provider (providers/) in Skrill's place; a refund of
-                  everything ends the subscription's recurring payment, a
-                  provider's own refund and a dispute are taken in, and
-                  money paid twice goes back
-Version: 0.12.0 - an order at a price the caller names (open_order): the
-                  store's own cloud storage (storage/)
-Version: 0.11.0 - an order knows its buyer's account, and the last
-                  affiliate's link the buyer followed (`via`)
-Version: 0.10.0 - an order may carry an affiliate's link (`ref`); every
-                  payment is told to the affiliate programme (_record)
-Version: 0.9.0 - an order keeps the buyer's country; a payment carries its
-                 tax and gets its invoice or credit note (tax.py)
-Version: 0.7.0 - every payment is written with its split (split.py): the
-                 store's fee and the publisher's share; a refund and a
-                 chargeback give the fee back in proportion
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -64,6 +47,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -140,6 +124,13 @@ def licence_key() -> LicenceKey:
 
 
 # --------------------------------------------------------------------- money
+
+def bought_by(user):
+    """What an account bought: the orders it made, and those made signed out
+    with its own proven address."""
+    return Order.objects.filter(Q(buyer=user) | Q(buyer__isnull=True, payer_email__iexact=user.email), paid_at__isnull=False) \
+        .select_related("app__publisher").order_by("-pk")
+
 
 def money(value) -> str:
     return f"{Decimal(value):.2f}"

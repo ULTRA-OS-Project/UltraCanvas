@@ -18,15 +18,11 @@
 // folders costs one listing per folder, as it would on a disk. A call that
 // fails on an id the cache handed it - the file was deleted on the phone -
 // forgets the device's ids and resolves the path afresh, once.
-// Version: 1.2.0 - mass-storage drives (a USB disk, a stick) are left out: they
-//                  are drives with a letter, and were listed twice
-// Version: 1.1.0 - Space: the storages' capacity and free space
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"
 #include "UltraCanvasUtils.h"   // Utf8ToWide, WideToUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <condition_variable>
@@ -431,7 +427,7 @@ namespace UltraCanvas {
                 HRESULT hr = CoCreateInstance(CLSID_PortableDeviceValues, nullptr,
                                               CLSCTX_INPROC_SERVER, IID_IPortableDeviceValues,
                                               client.OutVoid());
-                if (FAILED(hr)) { error = "cannot reach Windows Portable Devices: " + Describe(hr); return nullptr; }
+                if (FAILED(hr)) { error = TrF("cannot reach Windows Portable Devices: {0}", Describe(hr)); return nullptr; }
                 client->SetStringValue(WPD_CLIENT_NAME, L"UltraCanvas");
                 client->SetUnsignedIntegerValue(WPD_CLIENT_MAJOR_VERSION, 1);
                 client->SetUnsignedIntegerValue(WPD_CLIENT_MINOR_VERSION, 0);
@@ -446,17 +442,17 @@ namespace UltraCanvas {
                 // thread only, but nothing then ties it to an apartment.
                 hr = CoCreateInstance(CLSID_PortableDeviceFTM, nullptr, CLSCTX_INPROC_SERVER,
                                       IID_IPortableDevice, d.device.OutVoid());
-                if (FAILED(hr)) { error = "cannot reach Windows Portable Devices: " + Describe(hr); return nullptr; }
+                if (FAILED(hr)) { error = TrF("cannot reach Windows Portable Devices: {0}", Describe(hr)); return nullptr; }
                 hr = d.device->Open(id.c_str(), client.Get());
                 if (hr == E_ACCESSDENIED) {
                     // A device that only lets us read is still worth browsing.
                     client->SetUnsignedIntegerValue(WPD_CLIENT_DESIRED_ACCESS, GENERIC_READ);
                     hr = d.device->Open(id.c_str(), client.Get());
                 }
-                if (FAILED(hr)) { error = "the device could not be opened: " + Describe(hr); return nullptr; }
+                if (FAILED(hr)) { error = TrF("the device could not be opened: {0}", Describe(hr)); return nullptr; }
                 hr = d.device->Content(d.content.Out());
                 if (SUCCEEDED(hr)) hr = d.content->Properties(d.properties.Out());
-                if (FAILED(hr)) { error = "the device could not be read: " + Describe(hr); return nullptr; }
+                if (FAILED(hr)) { error = TrF("the device could not be read: {0}", Describe(hr)); return nullptr; }
                 d.ids["/"] = WPD_DEVICE_OBJECT_ID;
                 return &(open[id] = std::move(d));
             }
@@ -572,7 +568,7 @@ namespace UltraCanvas {
                         std::vector<Child> children;
                         HRESULT hr = S_OK;
                         if (!Children(d, current, at, children, hr)) {
-                            error = "cannot read " + at + " on the device: " + Describe(hr);
+                            error = TrF("cannot read {0} on the device: {1}", at, Describe(hr));
                             return false;
                         }
                         known = d.ids.find(next);
@@ -588,7 +584,7 @@ namespace UltraCanvas {
                             }
                         }
                         if (known == d.ids.end()) {
-                            error = "\"" + name + "\" is not on the device (in " + at + ")";
+                            error = TrF("\"{0}\" is not on the device (in {1})", name, at);
                             return false;
                         }
                     }
@@ -606,7 +602,7 @@ namespace UltraCanvas {
             // device has gone away, drops the handle so the next call reopens.
             bool WithObject(const std::string& deviceId, const std::string& path, std::string& error,
                             const std::function<HRESULT(Device&, const std::wstring&)>& work,
-                            const char* doing) {
+                            const std::function<std::string(const std::string& why)>& failed) {
                 const std::wstring wid = Utf8ToWide(deviceId);
                 for (int attempt = 0; attempt < 2; ++attempt) {
                     Device* d = Open(wid, error);
@@ -625,7 +621,7 @@ namespace UltraCanvas {
                         d->ids["/"] = WPD_DEVICE_OBJECT_ID;
                         continue;
                     }
-                    if (error.empty()) error = std::string("cannot ") + doing + ": " + Describe(hr);
+                    if (error.empty()) error = failed(Describe(hr));
                     return false;
                 }
                 return false;
@@ -659,14 +655,14 @@ namespace UltraCanvas {
                             HRESULT hr = S_OK;
                             Children(d, id, path, children, hr);
                             return hr;
-                        }, "list the folder");
+                        }, [](const std::string& why) { return TrF("cannot list the folder: {0}", why); });
                 if (!ok) return false;
                 if (path == "/" && children.empty()) {
                     // What a locked phone, or one left on "charging only"
                     // after it was plugged in, looks like: the device is there
                     // and offers nothing. Saying so beats an empty folder.
-                    error = "The device shows no storage. Unlock it and allow access to its "
-                            "files (on Android: the USB notification, \"File transfer\").";
+                    error = Tr("The device shows no storage. Unlock it and allow access to its "
+                               "files (on Android: the USB notification, \"File transfer\").");
                     return false;
                 }
                 for (const Child& c : children) {
@@ -705,7 +701,7 @@ namespace UltraCanvas {
 
                             FILE* file = _wfopen(target.c_str(), L"wb");
                             if (!file) {
-                                error = "cannot write " + localFile;
+                                error = TrF("cannot write {0}", localFile);
                                 return E_FAIL;
                             }
                             std::vector<char> buffer(chunk);
@@ -716,7 +712,7 @@ namespace UltraCanvas {
                                 if (FAILED(hr)) break;
                                 if (got == 0) { hr = S_OK; break; }
                                 if (std::fwrite(buffer.data(), 1, got, file) != got) {
-                                    error = "cannot write " + localFile + " (is the disk full?)";
+                                    error = TrF("cannot write {0} (is the disk full?)", localFile);
                                     hr = E_FAIL;
                                     break;
                                 }
@@ -731,7 +727,7 @@ namespace UltraCanvas {
                             std::fclose(file);
                             if (FAILED(hr)) _wremove(target.c_str());
                             return hr;
-                        }, "copy the file off the device");
+                        }, [](const std::string& why) { return TrF("cannot copy the file off the device: {0}", why); });
                 if (!ok && cancelled) error = "cancelled";
                 return ok;
             }
@@ -769,11 +765,11 @@ namespace UltraCanvas {
                           std::string& error) {
                 const std::wstring source = Utf8ToWide(localFile);
                 FILE* file = _wfopen(source.c_str(), L"rb");
-                if (!file) { error = "cannot read " + localFile; return false; }
+                if (!file) { error = TrF("cannot read {0}", localFile); return false; }
                 _fseeki64(file, 0, SEEK_END);
                 const long long length = _ftelli64(file);
                 _fseeki64(file, 0, SEEK_SET);
-                if (length < 0) { std::fclose(file); error = "cannot read " + localFile; return false; }
+                if (length < 0) { std::fclose(file); error = TrF("cannot read {0}", localFile); return false; }
 
                 const std::string parentPath = ParentOf(path);
                 const std::wstring name = Utf8ToWide(NameOf(path));
@@ -827,7 +823,7 @@ namespace UltraCanvas {
                             hr = stream->Commit(STGC_DEFAULT);
                             ForgetTree(d, path);
                             return hr;
-                        }, "copy the file onto the device");
+                        }, [](const std::string& why) { return TrF("cannot copy the file onto the device: {0}", why); });
                 std::fclose(file);
                 if (!ok && cancelled) error = "cancelled";
                 return ok;
@@ -853,7 +849,7 @@ namespace UltraCanvas {
                             hr = d.content->CreateObjectWithPropertiesOnly(values.Get(), &created.p);
                             if (SUCCEEDED(hr) && created.p) d.ids[path] = created.Text();
                             return hr;
-                        }, "create the folder");
+                        }, [](const std::string& why) { return TrF("cannot create the folder: {0}", why); });
             }
 
             bool DoDelete(const std::string& deviceId, const std::string& path, std::string& error) {
@@ -862,7 +858,7 @@ namespace UltraCanvas {
                             const HRESULT hr = DeleteById(d, id);
                             if (SUCCEEDED(hr)) ForgetTree(d, path);
                             return hr;
-                        }, "delete it");
+                        }, [](const std::string& why) { return TrF("cannot delete it: {0}", why); });
             }
 
             bool DoRename(const std::string& deviceId, const std::string& path,
@@ -899,7 +895,7 @@ namespace UltraCanvas {
                             }
                             ForgetTree(d, path);
                             return S_OK;
-                        }, "rename it");
+                        }, [](const std::string& why) { return TrF("cannot rename it: {0}", why); });
             }
 
             // The storages' capacity and free space, added up. Read straight
@@ -953,10 +949,10 @@ namespace UltraCanvas {
                                 if (hr != S_OK || fetched == 0) break;
                             }
                             return S_OK;
-                        }, "read the device's free space");
+                        }, [](const std::string& why) { return TrF("cannot read the device's free space: {0}", why); });
                 if (!ok) return false;
                 if (storages == 0) {
-                    error = "the device shows no storage";
+                    error = Tr("the device shows no storage");
                     return false;
                 }
                 return true;

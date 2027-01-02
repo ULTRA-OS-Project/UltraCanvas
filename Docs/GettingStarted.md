@@ -140,6 +140,8 @@ when you do not need it, and `Docs/Dependencies.md` says which library each
 feature pulls in. If you would rather not build the framework at all, the SDK
 ([`UltraCanvasSDK.md`](UltraCanvasSDK.md)) is the framework already built for
 each of these platforms; the compiler and the libraries above are still needed.
+On Linux the SDK is for Ubuntu 22.04 alone (and what is built on it, such as
+Linux Mint 21): on any other release, Ubuntu 24.04 included, build the framework.
 
 ## Step 2 — Clone and build the whole tree once
 
@@ -267,7 +269,8 @@ target_link_libraries(MyApp PRIVATE UltraCanvas::UltraCanvas)
 
 The package carries the whole element catalogue, FileLoader, JSON, and
 UltraDatabase and UltraNet when the installed build enabled them, plus
-`UltraCanvas::UltraCrypt` and `UltraCanvas::UltraVault` as separate targets.
+`UltraCanvas::UltraCrypt`, `UltraCanvas::UltraVault` and `UltraCanvas::AudioFX`
+as separate targets.
 The file-format plug-ins the build produced (CDR, XAR, EPS, the vector and
 3D-model converters, OCR, Vectorizer) are imported as
 `UltraCanvas::UltraCanvas<Name>Plugin` and listed in
@@ -464,6 +467,7 @@ the assistant to use it, and tell the assistant to do the same.
 | Encryption, sealed envelopes, secure buffers | UltraCrypt | `UltraCrypt` | `Docs/Modules/UltraCrypt/` |
 | Secrets and API keys | UltraVault | with UltraCrypt | `Docs/Modules/UltraVault/` |
 | Virtual filesystem, archives, compression | VirtualFS | `VirtualFS::VirtualFS` | `Docs/Modules/VirtualFS/` |
+| Effects on sound: limiter, gate, loudness, equalisers, filters, noise reduction, echo, reverb, speed, time stretch | AudioFX | in the core | `Docs/Modules/AudioFX/` |
 | Video probe, trim, effects, export | VideoFX | `VideoFX::VideoFX` | `Docs/Modules/VideoFX/` |
 | Notifications and the message centre | UltraMessage | `UltraMessage`, `UltraMessageCenter` | `Docs/Modules/UltraMessage/` |
 | JSON | UltraCanvasJSON (core) | core | `Docs/UltraCanvas/UltraCanvasJSON.md` |
@@ -561,7 +565,10 @@ How you drive the assistant matters as much as what it knows.
 
 `./package-linux.sh` builds a portable tree with every application and a
 shared `lib/` holding the dependent `.so` files, paid for once; `appimage/`
-builds a single-application AppImage.
+builds a single-application AppImage. In the unpacked tree, `./add-to-menu.sh`
+puts the applications into the desktop's menu and `./add-to-menu.sh --remove`
+takes them out. An application needs a desktop entry for that
+(`Apps/<App>/<App>.desktop`); the packager refuses one without.
 
 </details>
 
@@ -625,12 +632,21 @@ from the same folder (`Windows/Installer/UltraCanvasSetup.nsi`, through
 `scripts/build-windows-installer.sh`; first `pacman -S mingw-w64-clang-x86_64-nsis`
 in CLANG64, or NSIS for Windows, which CLANGARM64 has to use, as it has no NSIS
 package). CI builds the installer on both Windows rows, installs and
-uninstalls it once, and uploads it as an artifact. It installs for
+uninstalls it once, and uploads it as an artifact; a release build of `main`
+puts it on the version's
+[release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases),
+where no sign-in is needed. It installs for
 the current account without administrator rights, into
 `%LOCALAPPDATA%\Programs\UltraCanvas`. Every GUI program gets a Start-menu
-entry, and the suite gets an *Apps & features* entry. The finish page offers
-UltraDesktop as the Windows desktop. The uninstaller gives the Windows desktop
-back first, then removes exactly the files it installed.
+entry, and the suite gets an *Apps & features* entry. A page asks which of
+its three layouts UltraDesktop starts with (`/LAYOUT=bars`, `dock` or `panel`
+for a silent run, `/S`), and the finish page offers UltraDesktop as the
+Windows desktop. The installer of one processor refuses the other
+(`Windows/Installer/UltraCanvasCheckMachine.nsh`, exit code 216): both start
+on every Windows, and the arm64 one used to put programs on Intel and AMD
+computers that Windows then refused with *This app can't run on your PC*.
+The uninstaller gives the Windows desktop back first, then removes exactly
+the files it installed.
 `--no-sign` skips Authenticode signing when no certificate is present;
 `SignUltraDemo.ps1` and `SignUltraTexter.ps1` are the signing scripts the
 release uses. They read the certificate's password from
@@ -664,7 +680,8 @@ folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
 `scripts/build-windows-installer.sh --app <App>`), beside the store archive.
 `<version>` is the application's own, from its changelog. It installs for the
 current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
-entry and an *Apps & features* entry of its own, named and iconed after the
+entry and an *Apps & features* entry of its own, refuses the wrong processor
+as the suite's does, is named and iconed after the
 app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,

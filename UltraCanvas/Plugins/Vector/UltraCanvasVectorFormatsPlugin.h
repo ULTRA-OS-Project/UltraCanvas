@@ -19,8 +19,6 @@
 // "save as" offers.
 // (*) DWG needs GNU LibreDWG's command-line tools - see
 // UltraCanvasCADConverters.h.
-// Version: 1.2.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -5,14 +5,12 @@
 // to Mail.app, Linux uses xdg-email, which forwards to the desktop's default
 // mail client. An iOS app starts no other program, so there it says it
 // cannot share by e-mail.
-// Version: 1.1.0 - iOS: no e-mail program to start (Mail.app is macOS only here)
-// Version: 1.0.0
-// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 
 #include "UltraFilerShare.h"
 
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 #include <system_error>
@@ -107,8 +105,7 @@ namespace {
 
         const pid_t pid = ::fork();
         if (pid < 0) {
-            outError = std::string("Could not start the e-mail program: ") +
-                       std::strerror(errno);
+            outError = TrF("Could not start the e-mail program: {0}", std::strerror(errno));
             return false;
         }
         if (pid == 0) {
@@ -143,23 +140,23 @@ bool ShareByEmail(const std::vector<std::string>& paths, std::string& outError) 
         if (fs::is_regular_file(UltraCanvas::PathFromUtf8(p), ec) && !ec) files.push_back(p);
     }
     if (files.empty()) {
-        outError = "There are no files to share - folders cannot be sent "
-                   "as e-mail attachments.";
+        outError = Tr("There are no files to share - folders cannot be sent "
+                      "as e-mail attachments.");
         return false;
     }
 
 #if defined(_WIN32) || defined(_WIN64)
     HMODULE mapi = LoadLibraryW(L"mapi32.dll");
     if (!mapi) {
-        outError = "No MAPI e-mail client is installed on this system.";
+        outError = Tr("No MAPI e-mail client is installed on this system.");
         return false;
     }
     auto sendMail = reinterpret_cast<MAPISendMailWFn>(
             GetProcAddress(mapi, "MAPISendMailW"));
     if (!sendMail) {
         FreeLibrary(mapi);
-        outError = "The installed MAPI e-mail client does not support "
-                   "Unicode mail (MAPISendMailW).";
+        outError = Tr("The installed MAPI e-mail client does not support "
+                      "Unicode mail (MAPISendMailW).");
         return false;
     }
 
@@ -186,13 +183,12 @@ bool ShareByEmail(const std::vector<std::string>& paths, std::string& outError) 
 
     // The user closing the compose window unsent is not an error.
     if (rc == 0 || rc == kMapiUserAbort) return true;
-    outError = "The e-mail client could not be opened (MAPI error " +
-               std::to_string(rc) + ").";
+    outError = TrF("The e-mail client could not be opened (MAPI error {0}).", rc);
     return false;
 
 #elif defined(ULTRACANVAS_IOS)
     // No fork/exec in an iOS app's sandbox, and no Mail.app to hand files to.
-    outError = "An iOS app cannot hand files to an e-mail program.";
+    outError = Tr("An iOS app cannot hand files to an e-mail program.");
     return false;
 
 #elif defined(__APPLE__)
@@ -204,8 +200,8 @@ bool ShareByEmail(const std::vector<std::string>& paths, std::string& outError) 
 #else
     // xdg-email forwards to the desktop's configured mail client.
     if (!IsExecutable("xdg-email")) {
-        outError = "xdg-email was not found - install xdg-utils (or a desktop "
-                   "environment) to share files by e-mail.";
+        outError = Tr("xdg-email was not found - install xdg-utils (or a desktop "
+                      "environment) to share files by e-mail.");
         return false;
     }
     std::vector<std::string> argv = {"xdg-email"};

@@ -16,7 +16,6 @@
 // Options everywhere: --bus <path>  --journal <path>  --app <id>  --no-broker
 // (fail when no broker runs instead of hosting one).
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraMessage/UltraMessage.h>
@@ -93,6 +92,7 @@ void Usage() {
         "  endpoints\n"
         "  info\n"
         "  adapters [enable <name> | disable <name>]\n"
+        "  permissions [revoke <caller> <target>]   which application may drive which\n"
         "  mark-read <id>...  |  dismiss <id>...  |  delete <id>...\n"
         "  export <path> [--topic <pattern>]\n"
         "options: --bus <path> --journal <path> --app <id> --no-broker\n",
@@ -305,6 +305,21 @@ int main(int argc, char** argv) {
                     std::printf("%s: %s%s%s\n", args.positional[1].c_str(), UltraMsg_AdapterStatusName(state.status),
                                 state.message.empty() ? "" : " - ", state.message.c_str());
             }
+        } else {
+            Usage();
+            rc = 2;
+        }
+    } else if (cmd == "permissions") {
+        if (args.positional.empty()) {
+            std::vector<UltraMsgPermission> permissions;
+            UltraMsgResult r = UltraMsg_ListPermissions(endpoint, permissions);
+            if (!r) rc = Fail(r, "permissions");
+            else if (permissions.empty()) std::printf("no application may drive another\n");
+            for (const auto& p : permissions)
+                std::printf("%s -> %s  (%s)\n", p.caller.c_str(), p.target.c_str(), p.callerProgram.c_str());
+        } else if (args.positional[0] == "revoke" && args.positional.size() == 3) {
+            UltraMsgResult r = UltraMsg_RevokePermission(endpoint, args.positional[1], args.positional[2]);
+            if (!r) rc = Fail(r, "permissions");
         } else {
             Usage();
             rc = 2;

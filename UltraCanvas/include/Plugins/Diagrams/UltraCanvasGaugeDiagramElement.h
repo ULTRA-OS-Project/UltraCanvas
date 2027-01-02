@@ -1,13 +1,5 @@
 // Plugins/Gauges/UltraCanvasGaugeDiagramElement.h
 // Comprehensive gauge element supporting analog, digital, progress, and specialized gauge modes
-// Version: 2.7.0 - follows the theme: in a dark one its neutral greys and the default text,
-//                  background, track and clock colours take the dark look
-//                  (UltraCanvasTheme::ForDarkLook); a colour set by hand is kept
-// Version: 2.6.0 - LinearBar's track takes SetTrackColor too
-// Version: 2.5.0 - SetRingCompact / SetRingValueText: CircularRing as a small inline marker
-// Version: 2.4.0 - SetClockHandColor / SetClockTickColor: an analog clock on a dark face
-// Version: 2.3.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 // V2.3.0 changelog: the six linear (bar) modes fit the box they are given.
 //   One layout for all of them: the full card (title, bar, value line) where
@@ -32,6 +24,7 @@
 //   limit) and SetWarningColor.
 #pragma once
 
+#include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasCommonTypes.h"
@@ -54,7 +47,7 @@ enum class GaugeMode {
     Semicircular,       // 180-degree arc gauge with needle (e.g., temperature, sales)
     Quadrant,           // 90-degree arc gauge
     Compass,            // 360-degree compass with cardinal directions
-    AnalogClock,        // Analog clock with hour/minute/second hands
+    AnalogClock,        // A clock that keeps time: hands or figures, in one of GaugeClockDesign
     Stopwatch,          // Stopwatch with main display and optional sub-dial
 
     // ===== PROGRESS / BAR GAUGES =====
@@ -319,6 +312,30 @@ public:
     void SetClockTickColor(const Color& c);
     const Color& GetClockTickColor() const { return clockTickColor; }
 
+    // ===== CLOCK (AnalogClock) =====
+    // What the clock looks like - UltraCanvasGaugeClockDesigns.h lists the
+    // designs and names them for a menu. Classic, the default, is the dial
+    // this mode always had, with its card layout (room for a title and a
+    // value line). Every other design fills the element, under the title if
+    // there is one. Minimal, Rings, Digital and Figures take the clock's
+    // colours (hands, ticks, background, the track colour, the gauge colour
+    // for the seconds); the rest have their own.
+    void SetClockDesign(GaugeClockDesign design);
+    GaugeClockDesign GetClockDesign() const { return clockDesign; }
+    // Whether the seconds show, in the Digital mode's clock too (on by default;
+    // Roman never has them).
+    void SetClockSeconds(bool show);
+    bool GetClockSeconds() const { return clockSeconds; }
+    // 12 or 24 hours, for the designs that write the time in figures: as the
+    // region writes a time by default. The Digital mode's clock counts 24
+    // unless this says Twelve.
+    void SetClockHours(GaugeClockHours hours);
+    GaugeClockHours GetClockHours() const { return clockHours; }
+    // Classic as a small clock in a bar or a row: the dial fills the element,
+    // with no title and no padding. The other designs do so anyway.
+    void SetClockCompact(bool compact);
+    bool GetClockCompact() const { return clockCompact; }
+
     // ===== RANGES & THRESHOLDS =====
     void AddRange(const GaugeRangeSegment& range);
     void ClearRanges();
@@ -487,6 +504,11 @@ private:
     int minorTickCount = 4;
     int segmentCount = 10;
     uint32_t clockTimerId = 0;
+    GaugeClockDesign clockDesign = GaugeClockDesign::Classic;
+    GaugeClockHours clockHours = GaugeClockHours::AsRegion;
+    bool clockSeconds = true;
+    bool clockCompact = false;
+    long long clockDrawnAt = -1;   // the second (or the minute) the clock last showed
     bool stopwatchRunning = false;
     float stopwatchAccumulated = 0.0f;
     uint32_t stopwatchTimerId = 0;
@@ -537,6 +559,7 @@ private:
     void RenderQuadrant(IRenderContext* ctx, const Point2Df& center, float radius);
     void RenderCompass(IRenderContext* ctx, const Point2Df& center, float radius);
     void RenderAnalogClock(IRenderContext* ctx, const Point2Df& center, float radius);
+    void RenderClockDesign(IRenderContext* ctx);
     void RenderStopwatch(IRenderContext* ctx, const Point2Df& center, float radius);
     void RenderLinearBar(IRenderContext* ctx);
     void RenderLinearLED(IRenderContext* ctx);
@@ -601,7 +624,7 @@ private:
 
     std::string FormatValue(double val) const;
 
-    // Starts/stops the 1-second redraw timer needed by live displays
+    // Starts/stops the timer that keeps the live displays going
     // (AnalogClock, and Digital when in clock mode) based on current state.
     void UpdateClockTimer();
     // Starts/stops the blink timer for the LinearBar low-level warning based

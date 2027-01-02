@@ -1,6 +1,6 @@
 // Apps/UltraStoreAdmin/core/Uploader.h
 // The publish folder onto the host: what changed since the last upload to
-// that server, the packages and the media first, the signature, and
+// that server, the packages and the media first, the pages, the signature, and
 // catalog.json last - so a store fetching in between sees the old catalog
 // whole or the new one whole, never a new catalog whose packages are not
 // there yet. The transport is an interface: UltraNet's SFTP / FTPS / FTP
@@ -8,7 +8,6 @@
 // in the tests. What each server already has is kept per target URL in the
 // store folder (upload-state.json: file -> SHA-256), written after every
 // file, so an upload that broke off goes on from where it stopped.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

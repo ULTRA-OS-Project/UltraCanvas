@@ -5,8 +5,10 @@ subscription, and an account that leaves."""
 from __future__ import annotations
 
 import datetime as dt
+import importlib
 from decimal import Decimal
 
+from django.apps import apps
 from django.core import mail
 from django.test import override_settings
 from django.utils import timezone
@@ -28,23 +30,28 @@ from .test_billing import SKRILL
 from .test_portal import PASSWORD, ROOT, PortalCase, User
 
 GB = 1024 ** 3
+# A storage behind the amounts; nothing here asks it for anything (test_storage_files.py does).
+CONNECTED = dict(STORAGE_ENDPOINT="http://127.0.0.1:9", STORAGE_BUCKET="files", STORAGE_ACCESS_KEY_ID="key", STORAGE_SECRET_ACCESS_KEY="secret")
 
 
 class StorageCase(PortalCase):
     provider = dict(PAYMENT_PROVIDER="test", RESTRICTED_SECRET="link-secret")
+    storage = CONNECTED
 
     def setUp(self):
         super().setUp()
-        override = override_settings(**self.provider)
+        override = override_settings(**self.provider, **self.storage)
         override.enable()
         self.addCleanup(override.disable)
         self.carl = User.objects.create_user("carl@example.org", PASSWORD, name="Carl", email_verified=True)
+        StoragePlan.objects.all().delete()   # the first offers (FirstOffersTests): a test names its own
 
-    def offer(self, gigabytes=100, monthly="1.99", yearly="19.90", active=True) -> StoragePlan:
-        return services.save_plan(str(gigabytes), monthly, yearly, active, self.operator)
+    def offer(self, gigabytes=100, monthly="1.99", yearly="19.90", active=True, title="") -> StoragePlan:
+        """The one offer of this size, made or changed."""
+        return services.save_plan(str(gigabytes), title, monthly, yearly, active, self.operator, plan=StoragePlan.objects.filter(gigabytes=gigabytes).first())
 
-    def token(self, user) -> dict:
-        grant = Grant.objects.create(user=user, client=Client.objects.get(client_id="ultraaccount"), scope="openid", auth_time=timezone.now())
+    def token(self, user, scope="openid") -> dict:
+        grant = Grant.objects.create(user=user, client=Client.objects.get(client_id="ultraaccount"), scope=scope, auth_time=timezone.now())
         return {"Authorization": "Bearer " + provider.issue_tokens(grant)["access_token"]}
 
     def mine(self, user=None) -> dict:
@@ -69,15 +76,28 @@ class StorageCase(PortalCase):
 
 class VariableTests(StorageCase):
     def test_nothing_is_offered_until_the_operator_offers_it(self):
-        self.assertEqual(self.client.get("/storage/").status_code, 404)
-        self.assertEqual(self.client.get("/v1/storage/plans").json(), {"free_bytes": 5 * GB, "currency": "EUR", "url": ROOT + "/storage/", "plans": []})
-        self.sign_in("carl@example.org")
-        self.assertNotContains(self.client.get("/account/"), "Cloud storage")
+        self.assertContains(self.client.get("/storage/"), "<b>5 GB</b> free")
+        self.assertEqual(self.client.get("/v1/storage/plans").json(), {"free_bytes": 5 * GB, "currency": "EUR", "url": ROOT + "/storage/", "connected": True, "plans": [],
+                                                                           "chatcube": {"free_file_bytes": 0, "paid_file_bytes": 2 * GB}})
         self.assertFalse(App.objects.filter(kind=constants.STORAGE).exists())
+
+    def test_without_a_storage_there_is_nothing_to_sell(self):
+        plan = self.offer()
+        with override_settings(STORAGE_SECRET_ACCESS_KEY=""):
+            plans = self.client.get("/v1/storage/plans").json()
+            self.assertEqual((plans["connected"], plans["plans"], services.offers()), (False, [], []))
+            with self.assertRaisesMessage(services.Refused, "not offered"):
+                services.buy(self.carl, plan, "monthly")
+            self.sign_in("carl@example.org")
+            self.assertEqual([self.client.get(path).status_code for path in ("/storage/", "/storage/100/monthly/")], [404, 404])
+            self.assertNotContains(self.client.get("/account/"), "Cloud storage")
+            self.sign_in("operator@example.org")
+            self.assertContains(self.client.get("/operator/storage/"), "Missing: ULTRASTORE_PORTAL_STORAGE_SECRET_ACCESS_KEY.")
+        self.assertEqual(services.offers(), [plan])
 
     def test_the_operator_sets_the_free_amount_and_the_offers(self):
         self.sign_in("operator@example.org")
-        self.assertContains(self.client.get("/operator/storage/"), "None yet")
+        self.assertContains(self.client.get("/operator/storage/"), "None: nobody can buy more")
         self.post("/operator/storage/", {"action": "settings", "free_gb": "2,5", "currency": "chf"})
         self.post("/operator/storage/", {"action": "plan", "gigabytes": "100", "monthly": "1,99", "yearly": "19.90", "active": "on"})
         self.post("/operator/storage/", {"action": "plan", "gigabytes": "2048", "monthly": "", "yearly": "89", "active": "on"})
@@ -96,9 +116,9 @@ class VariableTests(StorageCase):
         self.assertNotContains(shown, "/storage/2048/monthly/")
         self.assertEqual({e.action for e in AuditEntry.objects.filter(target_kind="storage", actor=self.operator)}, {"storage.setting", "storage.plan"})
 
-        # Another price for the same size is the same offer; without the tick it is not offered.
+        # Another price for it; without the tick it is not offered.
         self.sign_in("operator@example.org")
-        self.post("/operator/storage/", {"action": "plan", "gigabytes": "100", "monthly": "2.49", "yearly": ""})
+        self.post("/operator/storage/", {"action": "plan", "plan": StoragePlan.objects.get(gigabytes=100).pk, "gigabytes": "100", "monthly": "2.49", "yearly": ""})
         self.assertEqual([p["name"] for p in self.client.get("/v1/storage/plans").json()["plans"]], ["2 TB"])
         plan = StoragePlan.objects.get(gigabytes=100)
         self.assertEqual((plan.monthly, plan.yearly, plan.active), (Decimal("2.49"), None, False))
@@ -136,10 +156,61 @@ class VariableTests(StorageCase):
         self.assertEqual([size_text(n) for n in (Decimal("0.5"), 5, 100, 1000, 1024, 1536, 2048)], ["0.5 GB", "5 GB", "100 GB", "1000 GB", "1 TB", "1536 GB", "2 TB"])
 
 
+class FirstOffersTests(PortalCase):
+    """What the portal comes with (migrations/0006_first_offers.py)."""
+
+    def test_the_offers_a_new_portal_has(self):
+        with override_settings(PAYMENT_PROVIDER="test", RESTRICTED_SECRET="link-secret", **CONNECTED):
+            plans = self.client.get("/v1/storage/plans").json()
+            page = self.client.get("/storage/")
+        self.assertEqual((plans["free_bytes"], plans["currency"]), (5 * GB, "EUR"))
+        self.assertEqual([(p["name"], p["bytes"], p["monthly"], "yearly" in p) for p in plans["plans"]], [
+            ("Mini, 20 GB", 20 * GB, "0.99", False), ("Basic, 100 GB", 100 * GB, "2.49", False), ("Plus, 500 GB", 500 * GB, "9.99", False),
+            ("Premium, 1 TB", 1024 * GB, "19.99", False), ("Business, 2 TB", 2048 * GB, "35.99", False),
+            ("Business Pro, 10 TB", 10240 * GB, "179.99", False)])
+        self.assertContains(page, "<b>Business Pro</b>")
+        self.assertContains(page, "179.99 EUR")
+        self.assertContains(page, "<b>Free</b>")
+        self.assertNotContains(page, "By the year")   # nothing is sold by it
+
+    def test_an_offer_the_operator_has_already_stays(self):
+        seed = importlib.import_module("ultrastore_portal.storage.migrations.0006_first_offers").seed
+        StoragePlan.objects.exclude(gigabytes=100).delete()
+        StoragePlan.objects.update(title="Mine", monthly=Decimal("4.44"), active=False)
+        seed(apps, None)
+        self.assertEqual(StoragePlan.objects.count(), 6)
+        plan = StoragePlan.objects.get(gigabytes=100)
+        self.assertEqual((plan.title, plan.monthly, plan.active), ("Mine", Decimal("4.44"), False))
+
+
+class NameTests(StorageCase):
+    def test_an_offer_s_name(self):
+        self.sign_in("operator@example.org")
+        self.post("/operator/storage/", {"action": "plan", "gigabytes": "100", "title": " Basic  one ", "monthly": "2.49", "yearly": "24.90", "active": "on"})
+        self.assertContains(self.client.get("/operator/storage/"), 'value="Basic one"')
+        self.assertContains(self.client.post("/operator/storage/", {"action": "plan", "gigabytes": "200", "title": "x" * 41, "monthly": "2.49", "active": "on"}, follow=True),
+                            "at most 40 characters")
+        self.sign_in("carl@example.org")
+        shown = self.client.get("/storage/")
+        self.assertContains(shown, "<b>Basic one</b>")
+        self.assertContains(shown, "By the year")
+        self.assertContains(self.client.get("/storage/100/monthly/"), "Cloud storage: Basic one, 100 GB")
+
+    def test_what_was_bought_keeps_its_name(self):
+        self.offer(title="Basic")
+        order = self.bought()
+        self.assertEqual(order.app_name, "Cloud storage Basic, 100 GB")
+        self.offer(title="Other")
+        self.sign_in("carl@example.org")
+        self.assertContains(self.client.get("/storage/"), "<b>Basic, 100 GB</b>")
+        self.sign_in("operator@example.org")
+        self.assertContains(self.client.get(f"/operator/storage/accounts/{self.carl.pk}/"), "Basic, 100 GB")
+
+
 class BuyingTests(StorageCase):
     def test_bought_by_the_month_from_the_page(self):
         self.offer()
-        self.assertEqual(self.mine(), {"limit_bytes": 5 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "paid": []})
+        self.assertEqual(self.mine(), {"limit_bytes": 5 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True, "chatcube": {"file_bytes": 0}, "paid": []})
         self.assertIn("signin", self.client.get("/storage/100/monthly/")["Location"])   # an account it is for
         self.sign_in("carl@example.org")
         self.assertContains(self.client.get("/storage/100/monthly/"), "1.99 EUR now and every month")
@@ -151,7 +222,7 @@ class BuyingTests(StorageCase):
         self.assertContains(self.client.get(f"/pay/{order.public_id}/"), "Cloud storage 100 GB")
         self.post(f"/pay/{order.public_id}/test/", {"outcome": "paid"})
         until = billing.add_cycle(timezone.localdate(), "month")
-        self.assertEqual(self.mine(), {"limit_bytes": 100 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/",
+        self.assertEqual(self.mine(), {"limit_bytes": 100 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True, "chatcube": {"file_bytes": 2 * GB},
                                        "paid": [{"gigabytes": 100, "bytes": 100 * GB, "cycle": "month", "paid_until": until.isoformat(), "renews": True}]})
         # The order's page, the mail and the storage page speak of storage, not of an app to install.
         page = self.client.get(f"/pay/{order.public_id}/return/", follow=True)
@@ -189,7 +260,7 @@ class BuyingTests(StorageCase):
         self.on_day(order.valid_until)
         self.assertEqual(len(services.purchases(self.carl)), 1)
         self.on_day(order.valid_until + dt.timedelta(days=1))
-        self.assertEqual(services.limit_gigabytes(services.purchases(self.carl)), 5)
+        self.assertEqual(services.limit_gigabytes(self.carl, services.purchases(self.carl)), 5)
 
     def test_one_that_ran_out_without_a_word_gives_nothing_and_can_be_cancelled(self):
         self.offer()
@@ -253,7 +324,8 @@ class BuyingTests(StorageCase):
     def test_a_token_is_asked_for(self):
         for headers in ({}, {"Authorization": "Bearer nonsense"}):
             answer = self.client.get("/v1/storage", headers=headers)
-            self.assertEqual((answer.status_code, answer["Cache-Control"]), (401, "no-store"))
+            self.assertEqual(answer.status_code, 401)
+            self.assertIn("no-store", answer["Cache-Control"])
             self.assertIn("invalid_token", answer["WWW-Authenticate"])
 
 

@@ -1,5 +1,4 @@
 // core/SmartHomePresenceHook.h
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 //
 // Where a phone says who is home: a small HTTP listener on the home network.

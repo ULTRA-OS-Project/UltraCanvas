@@ -7,96 +7,6 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
-// Version: 1.32.0 - the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems,
-//                   BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list
-// Version: 1.31.0 - words corrected as they are typed (RequestAutoCorrection, ApplyAutoCorrection); the context
-//                   menu from the keyboard (OpenSpellSuggestions, OpenContextMenuAtCaret); a chosen correction
-//                   leaves the caret and the view; tracked deletions are blank to the spell checker
-// Version: 1.30.0 - tables: the lines between columns dragged with the pointer (MoveColumnLine,
-//                   FinishColumnDrag); the view's own grid drawn as one continuous grid, and every line of a
-//                   table once, over the fills (DrawTableLines): of two cells' lines on one edge the wider;
-//                   SetCellBorders and the other calls of RichTableScope, ApplyTableDesign
-// Version: 1.29.0 - Paste takes pictures: a clipboard image with no text beside it and picture files copied in a
-//                   file manager (GetClipboardPictures); a drop and InsertImageFromFile / InsertInlineImageFromFile
-//                   take every picture type this build reads, stored as PNG where the document formats do not
-//                   carry it (LoadOfficePicture), and refuse a file that is no picture; a drop holding no
-//                   picture is left to the host
-// Version: 1.28.0 - a selected chart: GetSelectedChartFrame, GetSelectedChart, SelectChart, SetSelectedChart (its
-//                   engine chart made again), RemoveSelectedChart; InsertChart selects the new chart on request;
-//                   an undo or redo makes the charts anew (a chart's data may have changed)
-// Version: 1.27.0 - a notBold run (a regular word in a heading) is drawn regular
-// Version: 1.26.1 - a space hidden at a line's end is out of the line's set height: a line of "exactly" or
-//                   "at least" no longer grows by it, nor jumps as the caret comes to its end or leaves it
-// Version: 1.26.0 - a paragraph marked right-to-left is laid out right to left whatever its first letter (its
-//                   base direction): its mixed text ordered so, its tab stops from the right, Left and Right
-//                   off its ends
-// Version: 1.25.3 - a right-to-left paragraph's tab stops are measured from the column's right edge
-// Version: 1.25.2 - a right-to-left paragraph's indents are the mirror image: its left indent on the right,
-//                   its right indent on the left, a hanging first line reaching out to the right
-// Version: 1.25.1 - the caret where the layout puts it, to the fraction of a pixel (ITextLayout::GetCursorRect):
-//                   a paragraph's second line in DejaVu Serif showed its caret 0.6 px above the line
-// Version: 1.25.0 - GetEffectiveParagraphFormat, GetEffectiveTableProperties, lists and cell shading; a paragraph
-//                   stating no spacing has its style's; a cell's fill on the view's grid too
-// Version: 1.24.1 - a Windows metafile picture of its own size is laid out (and tiled in a fill) at that
-//                   size, not at the twice as large pixels it is drawn in (PictureOwnSizePx)
-// Version: 1.24.0 - GetImageDisplaySize, GetImageNaturalSize: a picture's size through the layout's own
-//                   resolution (PictureLayoutSize), its own pixels where it states 0
-// Version: 1.23.0 - the font report names every family the document uses (FontReport::namedFamilies)
-// Version: 1.22.0 - FromTheme: the page the lighter of well and panel, the desk a shade darker
-// Version: 1.21.0 - a paragraph's last line is as tall as its others: a line spacing factor times its fonts'
-//                   height, line gap included (SpacedLayoutHeight) - a one-line paragraph in Palatino at
-//                   Word's single spacing was 1.0 em tall instead of 1.2, at 1.15 1.0 instead of 1.38;
-//                   a picture paragraph (Image block) fills its frame and keeps its paragraph's indent
-// Version: 1.20.0 - document observers; GoToPosition, GoToRange; heading sections moved and promoted
-// Version: 1.19.0 - SetPageSetup, SetParagraphFormat, Get/SetTableProperties, Get/SetSelectedImageWrap,
-//                   InsertNote with its text, GoToPreviousChange, GoToNextComment / GoToPreviousComment /
-//                   GoToComment; an undo or redo that changes the page lays the document out again
-// Version: 1.18.0 - InsertChart; Paste takes a chart copied from a spreadsheet (the office clipboard)
-// Version: 1.17.0 - a document's stated colours follow a dark page (DocumentColor, AdaptDocumentColorToPage)
-// Version: 1.16.0 - a frame's chart (RichTextFrame::chart) is drawn by the chart engine (UltraCanvasRichDocumentChart.h)
-// Version: 1.15.1 - a document's own bullet is drawn in the text's colour, half as large again
-// Version: 1.15.0 - a heading in its style's size and font; the first paragraph's space above; a hanging first
-//                   line left of the column; a paragraph whose float does not fit its page moves on
-// Version: 1.14.2 - a line without words has its paragraph's set line height (a cell's, a body paragraph's)
-// Version: 1.14.1 - a cell's runs with a line multiple of their own (RichTextRun::lineSpacing)
-// Version: 1.14.0 - columns that give way to their content; a table nested in a cell edited in place; spaces a
-//                   line ends with take no room; no break after a slash where the document says so
-// Version: 1.13.0 - column breaks; tables nested in cells; a cell's line heights; empty first and last lines of
-//                   a cell; turned pictures and drawings in a line; pictures stretched to their size; white
-//                   paper for print and export
-// Version: 1.12.0 - in a table cell: a picture or drawing behind or in front of the text floats from the
-//                   cell (turned when it says so), a frame or drawing stands in the line; a box in a
-//                   line makes its line as tall as it is where lines keep their fonts' gap
-// Version: 1.11.0 - document text layouts (glyphs not rounded to pixels), the font's line gap, kerning by the
-//                   document, an empty line of a set height (paragraph spacing in a cell)
-// Version: 1.10.0 - a section's own header, footer and page margins (RichSectionSetup::furniture):
-//                   laid out page by page, and edited where they are shown
-// Version: 1.9.4 - a table row is as tall as its document says (RichTableRow::heightPt); a picture placed
-//                  from the page keeps its width; floats are cut at the edges of their page; an offset
-//                  may put a float in a margin
-// Version: 1.9.3 - the font report reads the text in text frames too, and the whole document
-//                  while a header, a note or a frame is edited
-// Version: 1.9.2 - the font report leaves out a family an installed font stands in for by name
-//                  (FontFamilySubstitute: Helvetica drawn in Arial)
-// Version: 1.9.1 - a picture anchored in a text frame stays in the line while the frame's words
-//                  are edited (it vanished: no pass places a float there), and a frame anchored
-//                  in it keeps its words before their paragraph (they were hidden) - those in its
-//                  drawing's shapes too (LayoutAnchoredFrameWords)
-// Version: 1.9.0 - a text frame's words edited in place (EditFrame); EMF and WMF pictures and
-//                  fills drawn through the vector readers (LoadDocumentPicture)
-// Version: 1.8.0 - pattern and picture fills; a header's or footer's floats are placed, picked up,
-//                  moved and resized while it is edited (they used to vanish)
-// Version: 1.7.0 - floating frames and drawings are selected, moved by dragging (their new
-//                  offsets kept) and resized - a drawing's shapes scale with it; gradient fills
-// Version: 1.6.0 - drawn shapes in frames (RichTextFrame::shapes): lines, rectangles,
-//                  ellipses, outlines and groups, filled, outlined, dashed, with arrowheads,
-//                  turned and mirrored; a group member's words in its box
-// Version: 1.5.0 - a run's own letter spacing (RichTextRun::letterSpacingPt), over the tracking
-// Version: 1.4.0 - RichTextEditStyle::letterSpacing: extra room between every two letters
-// Version: 1.3.0 - the font report and its notice: the fonts the document needs that the
-//                  computer lacks, each a link to its download page
-// Version: 1.2.1 - list bullets "•" "◦" "▪" are drawn as shapes
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEdit.h"
@@ -639,45 +549,6 @@ void UltraCanvasRichTextEdit::Clear() {
     SetDocument(std::make_shared<UCRichDocument>());
 }
 
-// A colour a document states, as it reads on `page` with the view's `ink`.
-// Documents are written for white paper: on a light page the colour is the
-// document's; on a dark one its lightness is turned over and fitted between
-// the page's and the ink's - black text becomes the ink, a white fill the
-// page, a pale grey cell a dark grey one - and its hue is kept, as word
-// processors' dark modes do.
-Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink) {
-    auto lightness = [](const Color& c) {
-        return (std::max({c.r, c.g, c.b}) + std::min({c.r, c.g, c.b})) / 510.0;
-    };
-    const double pageL = lightness(page), inkL = lightness(ink);
-    if (pageL >= 0.5 || inkL <= pageL || color.a == 0) return color;
-    const double r = color.r / 255.0, g = color.g / 255.0, b = color.b / 255.0;
-    const double high = std::max({r, g, b}), low = std::min({r, g, b});
-    const double l = (high + low) * 0.5, spread = high - low;
-    double hue = 0.0, saturation = 0.0;
-    if (spread > 1e-9) {
-        saturation = spread / (1.0 - std::abs(2.0 * l - 1.0));
-        if (high == r) hue = std::fmod((g - b) / spread + 6.0, 6.0);
-        else if (high == g) hue = (b - r) / spread + 2.0;
-        else hue = (r - g) / spread + 4.0;
-    }
-    const double turned = pageL + (1.0 - l) * (inkL - pageL);
-    const double chroma = (1.0 - std::abs(2.0 * turned - 1.0)) * std::min(1.0, saturation);
-    const double second = chroma * (1.0 - std::abs(std::fmod(hue, 2.0) - 1.0));
-    const double base = turned - chroma * 0.5;
-    double rr = 0.0, gg = 0.0, bb = 0.0;
-    switch (static_cast<int>(hue) % 6) {
-        case 0: rr = chroma; gg = second; break;
-        case 1: rr = second; gg = chroma; break;
-        case 2: gg = chroma; bb = second; break;
-        case 3: gg = second; bb = chroma; break;
-        case 4: rr = second; bb = chroma; break;
-        default: rr = chroma; bb = second; break;
-    }
-    auto channel = [&](double v) { return static_cast<uint8_t>(std::lround(std::clamp(v + base, 0.0, 1.0) * 255.0)); };
-    return Color(channel(rr), channel(gg), channel(bb), color.a);
-}
-
 // A colour the document states ("#RRGGBB"), as this view shows it: the
 // document's own on a light page, fitted to a dark one.
 Color UltraCanvasRichTextEdit::DocumentColor(const std::string& hex, const Color& fallback) const {
@@ -743,7 +614,7 @@ void UltraCanvasRichTextEdit::RecalculateVisibleArea() {
         if (onZoomChanged) onZoomChanged(zoom);
     }
     Rect2Df bounds = TextBounds();
-    const float bar = style.scrollbarWidth;
+    const float bar = static_cast<float>(style.scrollbarStyle.Gutter());
     float availableHeight = bounds.height - 2 * style.padding;
     const float vertical = (contentHeight * zoom > availableHeight) ? bar : 0.0f;
     const float pane = commentPaneShown ? style.commentPaneWidth : 0.0f;
@@ -801,7 +672,7 @@ float UltraCanvasRichTextEdit::FitZoom() const {
     // Room for the vertical scrollbar is always kept, so the fit does not
     // change as the scrollbar comes and goes.
     const float pane = commentPaneShown ? style.commentPaneWidth : 0.0f;
-    const float width = bounds.width - 2 * style.padding - style.scrollbarWidth - pane;
+    const float width = bounds.width - 2 * style.padding - style.scrollbarStyle.Gutter() - pane;
     const float height = bounds.height - 2 * style.padding;
     if (width <= 1.0f || height <= 1.0f) return 0.0f;
     const RichPageSetup page = EffectivePageSetup();
@@ -3893,8 +3764,7 @@ void UltraCanvasRichTextEdit::Render(IRenderContext* ctx, const Rect2Df& dirtyRe
     }
 
     if (commentPaneShown) RenderCommentPane(ctx);
-    DrawScrollbar(ctx);
-    DrawHorizontalScrollbar(ctx);
+    DrawScrollbars(ctx);
     if (fontNoticeHeight > 0.0f) RenderFontNotice(ctx);
 }
 
@@ -4151,7 +4021,8 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
     if (bl.checkbox) {
         const Rect2Df box = CheckboxRect(block, bl);
         const Rect2Dd rect(originX + box.x, originY + box.y, box.width, box.height);
-        ctx->DrawFilledRectangle(rect, style.backgroundColor, 1.0f, style.listMarkerColor, 2.0f);
+        ctx->DrawFilledRectangle(rect, style.backgroundColor, 1.0f, style.listMarkerColor,
+                                 ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
         if (bl.checked) {
             // A tick: down to the lower third, then up to the far corner.
             ctx->PushState();
@@ -4325,44 +4196,41 @@ void UltraCanvasRichTextEdit::DrawSelectionForNonTextBlock(IRenderContext* ctx, 
                              wash, 0.0f, Colors::Transparent);
 }
 
-void UltraCanvasRichTextEdit::DrawScrollbar(IRenderContext* ctx) {
-    if (contentHeight <= visibleArea.height) {
-        thumbRect = Rect2Df(0, 0, 0, 0);
-        return;
-    }
-    Rect2Df bounds = TextBounds();
-    float trackX = bounds.x + bounds.width - style.scrollbarWidth;
-    Rect2Dd track(trackX, bounds.y, style.scrollbarWidth, bounds.height);
-    ctx->DrawFilledRectangle(track, Color(245, 245, 245), 0.0f, Colors::Transparent);
-
-    float ratio = visibleArea.height / contentHeight;
-    float thumbHeight = std::max(24.0f, bounds.height * ratio);
-    float maxScroll = contentHeight - visibleArea.height;
-    float travel = bounds.height - thumbHeight;
-    float thumbY = bounds.y + (maxScroll > 0 ? (scrollOffset / maxScroll) * travel : 0.0f);
-
-    thumbRect = Rect2Df(trackX + 2.0f, thumbY, style.scrollbarWidth - 4.0f, thumbHeight);
-    ctx->DrawFilledRectangle(Rect2Dd(thumbRect.x, thumbRect.y, thumbRect.width, thumbRect.height),
-                             Color(180, 180, 180), 0.0f, Colors::Transparent, 3.0f);
+void UltraCanvasRichTextEdit::LayoutScrollbars() {
+    const Rect2Df bounds = TextBounds();
+    const ScrollbarStyle& bar = style.scrollbarStyle;
+    const bool vertical = contentHeight > visibleArea.height;
+    const bool horizontal = needsHorizontalScrollbar && MaxHorizontalScroll() > 0.0f;
+    if (!vertical) verticalBar.Hide();
+    else verticalBar.Layout(bar, ScrollbarPainter::Strip(bounds, bar, false, horizontal), false,
+                            visibleArea.height, contentHeight, scrollOffset);
+    if (!horizontal) horizontalBar.Hide();
+    else horizontalBar.Layout(bar, ScrollbarPainter::Strip(bounds, bar, true, vertical), true,
+                              visibleArea.width, ContentWidth(), hScrollOffset);
 }
 
-void UltraCanvasRichTextEdit::DrawHorizontalScrollbar(IRenderContext* ctx) {
-    if (!needsHorizontalScrollbar || MaxHorizontalScroll() <= 0.0f) {
-        hThumbRect = Rect2Df(0, 0, 0, 0);
-        return;
+void UltraCanvasRichTextEdit::DrawScrollbars(IRenderContext* ctx) {
+    LayoutScrollbars();
+    verticalBar.Draw(ctx, style.scrollbarStyle, *this);
+    horizontalBar.Draw(ctx, style.scrollbarStyle, *this);
+}
+
+bool UltraCanvasRichTextEdit::PressScrollbars(const UCEvent& event) {
+    LayoutScrollbars();
+    for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar}) {
+        const ScrollbarPart part = bar->Press(event.pointer);
+        if (part == ScrollbarPart::Outside) continue;
+        if (part == ScrollbarPart::Thumb) {
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+        } else {
+            const float page = static_cast<float>(part == ScrollbarPart::TrackBefore ? -bar->Page() : bar->Page());
+            if (bar == &verticalBar) SetScrollOffset(scrollOffset + page);
+            else SetHorizontalScrollOffset(hScrollOffset + page);
+        }
+        RequestRedraw();
+        return true;
     }
-    Rect2Df bounds = TextBounds();
-    const float bar = style.scrollbarWidth;
-    const float trackWidth = bounds.width - (thumbRect.width > 0 ? bar : 0.0f);
-    const float trackY = bounds.y + bounds.height - bar;
-    ctx->DrawFilledRectangle(Rect2Dd(bounds.x, trackY, trackWidth, bar), Color(245, 245, 245), 0.0f, Colors::Transparent);
-    const float ratio = visibleArea.width / ContentWidth();
-    const float thumbWidth = std::max(24.0f, trackWidth * ratio);
-    const float travel = trackWidth - thumbWidth;
-    const float thumbX = bounds.x + (MaxHorizontalScroll() > 0 ? hScrollOffset / MaxHorizontalScroll() * travel : 0.0f);
-    hThumbRect = Rect2Df(thumbX, trackY + 2.0f, thumbWidth, bar - 4.0f);
-    ctx->DrawFilledRectangle(Rect2Dd(hThumbRect.x, hThumbRect.y, hThumbRect.width, hThumbRect.height),
-                             Color(180, 180, 180), 0.0f, Colors::Transparent, 3.0f);
+    return false;
 }
 
 void UltraCanvasRichTextEdit::UpdateCaret() {
@@ -5452,6 +5320,20 @@ bool UltraCanvasRichTextEdit::ApplySpellSuggestion(const SpellError& error,
 
 // ----- Correcting the word just typed -----
 
+// Words, all of it: no code or formula, no field, nothing struck out.
+bool UltraCanvasRichTextEdit::IsProse(int blockIndex, size_t fromByte, size_t toByte) const {
+    const RichDocBlock& block = editor.GetBlock(blockIndex);
+    if (block.type == RichBlockType::CodeBlock || block.type == RichBlockType::MathBlock) return false;
+    size_t at = 0;
+    for (const RichTextRun& run : block.runs) {
+        const size_t from = at + (run.lineBreakBefore ? 1 : 0);
+        at = from + run.text.size();
+        if (from >= toByte || at <= fromByte) continue;
+        if (run.code || run.math || run.field != RichTextRun::Field::Plain || run.IsDeleted()) return false;
+    }
+    return true;
+}
+
 void UltraCanvasRichTextEdit::RequestAutoCorrection() {
     if (!spellCheckEnabled || !autoCorrectEnabled || readOnly || editor.HasSelection()) return;
     UltraCanvasSpellChecker& service = UltraCanvasSpellChecker::Instance();
@@ -5469,15 +5351,7 @@ void UltraCanvasRichTextEdit::RequestAutoCorrection() {
     SpellCheckText::WordSpan word;
     if (!service.FindWordToCorrect(blockText, completedAt, word)) return;
 
-    const RichBlockType type = editor.GetBlock(block).type;
-    if (type == RichBlockType::CodeBlock || type == RichBlockType::MathBlock) return;
-    size_t at = 0;
-    for (const RichTextRun& run : editor.GetBlock(block).runs) {
-        const size_t from = at + (run.lineBreakBefore ? 1 : 0);
-        at = from + run.text.size();
-        const bool inWord = from < word.startByte + word.byteLength && at > word.startByte;
-        if (inWord && (run.code || run.math || run.field != RichTextRun::Field::Plain)) return;
-    }
+    if (!IsProse(block, word.startByte, word.startByte + word.byteLength)) return;
 
     if (spellContextId == 0) spellContextId = reinterpret_cast<uint64_t>(this);
     std::vector<int> starts;
@@ -5516,6 +5390,9 @@ void UltraCanvasRichTextEdit::ApplyAutoCorrection(const SpellAutoCorrection& cor
     const RichDocPosition start = SpellBytePosition(starts, word.startByte);
     const RichDocPosition end = SpellBytePosition(starts, word.startByte + word.byteLength);
     if (start.blockIndex != end.blockIndex) return;
+    // Two words, where the space between them was in the wrong place: only one
+    // of them has been looked at.
+    if (!IsProse(start.blockIndex, static_cast<size_t>(start.byteOffset), static_cast<size_t>(end.byteOffset))) return;
 
     // The apostrophe the document would have got, had it been typed.
     std::string replacement = correction.correction;
@@ -5625,10 +5502,10 @@ std::vector<MenuItemData> UltraCanvasRichTextEdit::BuildSpellSuggestionItems(con
     auto withSelf = [weakSelf](const std::function<void(UltraCanvasRichTextEdit&)>& act) {
         if (auto self = std::static_pointer_cast<UltraCanvasRichTextEdit>(weakSelf.lock())) act(*self);
     };
-    return UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+    return UltraCanvasSpellChecker::BuildCorrectionMenuItems(
         error,
-        [withSelf, error](const std::string& replacement) {
-            withSelf([&](UltraCanvasRichTextEdit& self) { self.ApplySpellSuggestion(error, replacement); });
+        [withSelf](const SpellError& replaced, const std::string& replacement) {
+            withSelf([&](UltraCanvasRichTextEdit& self) { self.ApplySpellSuggestion(replaced, replacement); });
         },
         [withSelf]() { withSelf([](UltraCanvasRichTextEdit& self) { self.RunSpellCheck(); }); });
 }
@@ -5798,6 +5675,11 @@ bool UltraCanvasRichTextEdit::OnEvent(const UCEvent& event) {
         case UCEventType::MouseDown:        return HandleMouseDown(event);
         case UCEventType::MouseUp:          return HandleMouseUp(event);
         case UCEventType::MouseMove:        return HandleMouseMove(event);
+        case UCEventType::MouseLeave: {
+            const bool leftVertical = verticalBar.PointerLeft();
+            if (horizontalBar.PointerLeft() || leftVertical) RequestRedraw();
+            return false;
+        }
         case UCEventType::MouseDoubleClick: return HandleDoubleClick(event);
         case UCEventType::MouseWheel:       return HandleMouseWheel(event);
         case UCEventType::KeyDown:
@@ -5958,18 +5840,7 @@ bool UltraCanvasRichTextEdit::HandleMouseDown(const UCEvent& event) {
         return false;
     }
 
-    if (hThumbRect.width > 0 && hThumbRect.Contains(event.pointer)) {
-        draggingHThumb = true;
-        hThumbGrabOffset = static_cast<float>(event.pointer.x) - hThumbRect.x;
-        UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-        return true;
-    }
-    if (thumbRect.width > 0 && thumbRect.Contains(event.pointer)) {
-        draggingThumb = true;
-        thumbGrabOffset = static_cast<float>(event.pointerGlobal.y) - GetYInWindow() - thumbRect.y;
-        UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-        return true;
-    }
+    if (PressScrollbars(event)) return true;
     if (!IsFocused()) SetFocus(true);
 
     if (!readOnly && HasSelectedImage()) {
@@ -6113,35 +5984,33 @@ bool UltraCanvasRichTextEdit::HandleMouseUp(const UCEvent& event) {
         }
         return true;
     }
-    if (draggingThumb || selecting || draggingHThumb) {
-        draggingHThumb = false;
-        draggingThumb = false;
+    if (selecting || verticalBar.IsHeld() || horizontalBar.IsHeld()) {
+        verticalBar.Release();
+        horizontalBar.Release();
+        RequestRedraw();
         selecting = false;
-        UltraCanvasApplication::GetInstance()->ReleaseMouse();
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
         return true;
     }
     return false;
 }
 
 bool UltraCanvasRichTextEdit::HandleMouseMove(const UCEvent& event) {
-    if (draggingThumb) {
-        Rect2Df bounds = TextBounds();
-        float thumbHeight = std::max(24.0f, thumbRect.height);
-        float travel = std::max(1.0f, bounds.height - thumbHeight);
-        float maxScroll = std::max(0.0f, contentHeight - visibleArea.height);
-        float thumbY = static_cast<float>(event.pointerGlobal.y) - GetYInWindow()
-                     - thumbGrabOffset - bounds.y;
-        thumbY = std::max(0.0f, std::min(thumbY, travel));
-        SetScrollOffset((thumbY / travel) * maxScroll);
+    if (verticalBar.IsHeld()) {
+        SetScrollOffset(static_cast<float>(verticalBar.OffsetAt(event.pointer)));
         return true;
     }
-    if (draggingHThumb) {
-        Rect2Df bounds = TextBounds();
-        const float trackWidth = bounds.width - (thumbRect.width > 0 ? style.scrollbarWidth : 0.0f);
-        const float travel = std::max(1.0f, trackWidth - hThumbRect.width);
-        const float thumbX = std::clamp(static_cast<float>(event.pointer.x) - hThumbGrabOffset - bounds.x, 0.0f, travel);
-        SetHorizontalScrollOffset(thumbX / travel * MaxHorizontalScroll());
+    if (horizontalBar.IsHeld()) {
+        SetHorizontalScrollOffset(static_cast<float>(horizontalBar.OffsetAt(event.pointer)));
         return true;
+    }
+    if (!selecting && !dragArmed && resizeHandle < 0 && !columnDrag) {
+        const bool overVertical = verticalBar.PointAt(event.pointer);
+        if (horizontalBar.PointAt(event.pointer) || overVertical) RequestRedraw();
+        const bool overBar = verticalBar.Contains(event.pointer) || horizontalBar.Contains(event.pointer);
+        if (overBar != scrollbarHover) SetMouseCursor(overBar ? UCMouseCursor::Arrow : UCMouseCursor::Text);
+        scrollbarHover = overBar;
+        if (overBar) return true;
     }
     if (resizeHandle >= 0) {
         resizePreview = ResizedImageRect(ToDocument(event.pointer));
@@ -6221,6 +6090,7 @@ bool UltraCanvasRichTextEdit::HandleMouseMove(const UCEvent& event) {
 bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
     if (!Contains(event.pointer)) return false;
     if (FontNoticeContains(event.pointer)) return true;
+    if (PressScrollbars(event)) return true;   // the second of two quick presses
     if (commentPaneShown && static_cast<float>(event.pointer.x) >= CommentPaneLeft()) {
         const int index = CommentBoxAt(event.pointer);
         if (index >= 0 && onCommentActivated) onCommentActivated(index);
@@ -6239,6 +6109,12 @@ bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
         if (!furnitureEdit) {
             RichDocPosition object;
             Rect2Df rect;
+            // A chart has no words: it is selected, and the host opens its data.
+            if (ImageAtPoint(ToDocument(event.pointer), object, rect) && editor.GetChart(editor.GetFrameIndexAt(object))) {
+                SelectImage(object);
+                if (onChartActivated) onChartActivated(editor.GetFrameIndexAt(object));
+                return true;
+            }
             if (ImageAtPoint(ToDocument(event.pointer), object, rect)) {
                 const PlacedFloat* placed = PlacedFloatAt(object);
                 if (placed && placed->frameIndex >= 0 && EditFrame(placed->frameIndex)) {
@@ -6250,7 +6126,7 @@ bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
             // ...and so does a table nested in a cell, or a frame standing
             // in a line.
             const int inLine = InlineFrameAt(ToDocument(event.pointer));
-            if (inLine >= 0 && EditFrame(inLine)) {
+            if (inLine >= 0 && !editor.GetChart(inLine) && EditFrame(inLine)) {
                 editor.SetCaret(PositionFromPoint(ToDocument(event.pointer)), false);
                 AfterSelectionChange();
                 return true;
@@ -6543,7 +6419,9 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
             break;
     }
 
-    if (!handled && !event.ctrl && !event.alt && !event.text.empty()) {
+    // With Super held the key is a shortcut too (Super+Space: the next
+    // keyboard layout).
+    if (!handled && !event.ctrl && !event.alt && !event.meta && !event.text.empty()) {
         editor.TypeText(event.text);
         handled = true;
         // At a block's start the text became something else ("- ", a list).
@@ -8673,6 +8551,7 @@ RichTextEditStyle RichTextEditStyle::FromTheme(const UltraCanvasTheme& theme, co
     s.tableGuideColor = r.line;
     s.imagePlaceholderColor = r.inkFaint;
     s.borderColor = r.lineStrong;
+    s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
     // Page view: the paper is the lighter of the well and the panel (white in
     // the light theme, as on paper), the desk a shade darker than the panel so
     // the page stands out on it - in the light theme a mid-light grey, in a

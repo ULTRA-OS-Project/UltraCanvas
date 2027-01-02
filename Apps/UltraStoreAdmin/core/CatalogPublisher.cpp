@@ -1,13 +1,4 @@
 // Apps/UltraStoreAdmin/core/CatalogPublisher.cpp
-// Version: 0.6.1 - web.navigation
-// Version: 0.6.0 - the mark for the pages under go/
-// Version: 0.5.0 - a restricted package on an app with a trial
-// Version: 0.4.2 - account_url from the settings
-// Version: 0.4.1 - market_url from the settings
-// Version: 0.4.0 - payment_url and licence_key from the settings
-// Version: 0.3.0 - the codes, their landing pages
-// Version: 0.2.0 - trusted_keys from the active keys
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CatalogPublisher.h"
 
@@ -138,7 +129,6 @@ Result<Catalog> BuildCatalog(const AdminDatabase& db, const PublishOptions& opti
     catalog.paymentUrl = TrimSlash(db.Setting("payment.url"));
     catalog.licenceKey = db.Setting("payment.licence_key");
     catalog.marketUrl = TrimSlash(db.Setting("market.url"));   // where the store's app page reports a problem
-    catalog.accountUrl = TrimSlash(db.Setting("account.url")); // where the store signs in (the earlier Server/UltraStoreAccount, removed 2026-12)
     if (!catalog.paymentUrl.empty() && catalog.licenceKey.empty()) warn.push_back("payment.url is set but payment.licence_key is not: the store cannot verify the licences");
     // Every active key may sign the next catalog (schema 2's trusted_keys):
     // a new key is announced by the first publish after it is made and
@@ -425,6 +415,7 @@ Result<PublishReport> Publish(AdminDatabase& db, int64_t keyId, const std::strin
         web.storeDownloadUrl = db.Setting("web.store_download_url");
         web.contactUrl = storeContact;
         if (db.Setting("web.navigation") == "swap") web.navigation = "swap";
+        web.market = {"reviews"};   // the portal of this release takes them
         const auto site = WriteWebSite(catalog, options.outDirUtf8, web);
         if (!site) return R::Failure(site.error.code, site.error.message, site.error.detail);
         report.webPages = site.Value().pages;

@@ -30,7 +30,8 @@ runs unchanged.
   is `libMobilePC.so`, packaged with
   `scripts/android-package-apk.sh --manifest Apps/MobilePC/android/AndroidManifest.xml --assets Apps/MobilePC/android/assets.txt --icon media/appicon/MobilePC.png`.
   CI builds it for `arm64-v8a` and `x86_64` (`android-build.yml`, artifact
-  `MobilePC-<abi>`) and runs it on an emulator with a simulated second display.
+  `MobilePC-<abi>`), attaches the phone's to each GitHub release as
+  `MobilePC-Android-arm64.apk`, and runs it on an emulator with a simulated second display.
 
 ## Contents
 

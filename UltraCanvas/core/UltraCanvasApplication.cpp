@@ -1,83 +1,5 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
-// Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
-// Version: 1.28.4 - a second finger landing ends the first one's press without a click: a pinch that
-//                  began on a button pressed it (EndTouchPressForGesture)
-// Version: 1.28.3 - the export previews still being made are waited for before the image library shuts
-//                  down (UltraCanvasExportPreview::FinishBackgroundWork)
-// Version: 1.28.2 - a hold goes to the element that was pressed, moved with it: the keyboard its press
-//                  raised moves a field at the bottom of a phone's screen away from the finger
-// Version: 1.28.1 - a finger's press starts no hover tooltip: a tap left the element's tooltip up on a
-//                  phone, with no mouse to move away
-// Version: 1.28.0 - press and hold: a finger resting on one spot for half a second sends the element
-//                  under it a right press (its context menu); when one takes it, the finger's press
-//                  is ended unclicked and the rest of its gesture goes nowhere (TouchHoldFired)
-// Version: 1.27.0 - finger-drag scrolling: HandleTouchScroll turns a finger's press that drags
-//                  over a scroll view into scrolling (ScrollByTouch) and flings it on when let go
-// Version: 1.26.3 - Escape closes one popup per press (UltraCanvasWindowBase::HandlePopupEscapeKey):
-//                  the release no longer closes the popup under it (a submenu's parent menu)
-// Version: 1.26.2 - GetInstalledFontFamilies moved to UltraCanvasInstalledFonts.cpp, on the catalogue's
-//                  enumeration (the names alone; the hidden families left out)
-// Version: 1.26.1 - the destructor waits for the ImageMagick warm-up (FinishImageMagickWarmUp):
-//                  a program done before it was left it running into exit
-// Version: 1.26.0 - the pointer leaving a window, or the window losing the focus, takes its
-//                  tooltip away (one waiting is not shown) and leaves the element it hovered
-// Version: 1.25.0 - the font aliases carry the families with stand-ins (GetFontFamilySubstitutes):
-//                  Helvetica is drawn in Arial on Windows, as Windows maps it itself
-// Version: 1.24.0 - the font aliases append "sans-serif" to a request without a generic family
-//                  (fontconfig's 49-sansserif.conf), so an unknown family falls to the sans font
-// Version: 1.23.0 - a key pressed with the focus on a popup's own window goes to the window the popup belongs
-//                  to: Escape closes the menu, the arrow keys and Enter work in it
-// Version: 1.23.0 - the application's own look: Appearance.<App>.conf over the host, GetAppLook /
-//                  SetAppLook, the file watched as Appearance.conf is
-// Version: 1.22.0 - ApplyThemePolicy logs a theme set after Initialize (a provider, a host change)
-// Version: 1.21.0 - Appearance.conf over the host on every read; the settings watcher re-reads it on a change
-// Version: 1.20.0 - under a policy the elements follow the theme by default (SetFollowThemeByDefault)
-// Version: 1.19.0 - the pointer over a popup's own window is the pointer over the window the
-//                  popup belongs to, at the popup's place in it; a popup's window is no
-//                  application window either
-// Version: 1.18.1 - a closing window takes its tooltip and the tooltip's own window with it;
-//                  the tooltip's window (WindowType::Tooltip) is no application window
-// Version: 1.18.0 - the theme policy: FromHost at start and on every host change, a provider for
-//                  an Own application, a window's ground from the policy's theme
-// Version: 1.17.0 - GetHostAppearance / RefreshHostAppearance / the handlers; the system fonts
-//                  served from the host appearance; the start-up report names the host's look
-// Version: 1.16.0 - SetSystemFontStyle / SetDefaultMonospacedFontStyle pin the system fonts
-// Version: 1.15.0 - Initialize loads the translation catalogues (UltraLocalisation)
-// Version: 1.14.0 - RunAfterMainLoop() at the end of Run()
-// Version: 1.13.1 - the generated fonts.conf (Windows, Android) scales bitmap fonts to the
-//                  size asked for, as fontconfig's 10-scale-bitmap-fonts.conf does: the
-//                  bundled Noto Color Emoji (109 px bitmaps) was drawn eight times too big;
-//                  GenerateBitmapScalingConfig hands the rules to a config made another way
-// Version: 1.14.0 - DestroyWindows(), called by every platform application's destructor
-// Version: 1.13.0 - CloseAllWindows(), and ULTRACANVAS_CLOSE_AFTER_MS closes every window after that long
-// Version: 1.12.0 - GenerateFontAliasConfig: the generic family aliases alone, for a
-//                  config the generated fonts.conf did not make (Windows' inline one)
-// Version: 1.11.1 - the generated fonts.conf aliases "emoji" (Pango's family for an emoji
-//                  run) to the platform's colour emoji fonts, so an emoji no longer
-//                  goes to whichever font fontconfig happens to rank first
-// Version: 1.11.0 - ClosingEndsApplication
-// Version: 1.10.2 - ToFontconfigPath turns '\' into '/' only on Windows: elsewhere it is
-//                   part of a folder's name
-// Version: 1.10.1 - two -Wswitch / -Wtautological warnings in DispatchEvent fixed (the
-//                   key-state bound is checked on the key code as an int, against
-//                   KeyStateCount, as IsKeyPressed now does too)
-// Version: 1.10.0 - a key delivered to a window a modal blocks goes to the modal, not dropped
-// Version: 1.9.0 - Initialize installs the theme change handler: every window re-styles, the tooltips too
-// Version: 1.8.0 - when the system fonts arrive after the start, or a font file is
-//                  registered, every window is drawn again, not only laid out:
-//                  boxes drawn for characters the start's fonts lacked stayed
-//                  on screen. Windows: PANGOCAIRO_BACKEND=fc, so every thread's
-//                  Pango font map reads fontconfig, not only the main thread's
-// Version: 1.7.1 - an element is kept alive while it handles an event, so a
-//                  handler that rebuilds the tree around it cannot free it mid-event
-// Version: 1.7.0 - a mouse press the element under the pointer does not take
-//                  climbs to the elements around it (DispatchPressToAncestors)
-// Version: 1.6.0 - Windows: the system fonts are scanned on a thread; the start uses
-//                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
-//                  Initialize() times each of its steps (GetStartupTimings)
-// Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -99,6 +21,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasEmojiSettings.h"
 #include "UltraCanvasFontCoverage.h"     // GetFontFamilySubstitutes
@@ -118,7 +41,9 @@
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
+#include "../libspecific/Cairo/TextEngineLock.h"
 #include <condition_variable>
+#include <iterator>
 #include <mutex>
 #include <thread>
 
@@ -231,6 +156,39 @@ namespace UltraCanvas {
                              "non-std exception" << std::endl;
             }
         }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    namespace {
+        // Not a member: Android's activity has the first files before
+        // android_main() has made the application.
+        std::mutex g_openFilesMutex;
+        std::vector<std::string> g_openFiles;
+    }
+
+    void UltraCanvasApplicationBase::SetOpenFilesHandler(OpenFilesHandler handler) {
+        openFilesHandler_ = std::move(handler);
+        if (openFilesHandler_) PostToUIThread([this]() { HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::DeliverOpenFiles(std::vector<std::string> paths) {
+        if (paths.empty()) return;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            g_openFiles.insert(g_openFiles.end(), std::make_move_iterator(paths.begin()),
+                               std::make_move_iterator(paths.end()));
+        }
+        if (auto* app = GetCurrent()) app->PostToUIThread([app]() { app->HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::HandOverOpenFiles() {
+        if (!openFilesHandler_) return;
+        std::vector<std::string> paths;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            paths.swap(g_openFiles);
+        }
+        if (!paths.empty()) openFilesHandler_(paths);
     }
 
     // ===== FILE-DESCRIPTOR WATCHES =====
@@ -693,7 +651,7 @@ namespace UltraCanvas {
 #endif // !__APPLE__ || ULTRACANVAS_IOS
 
     namespace {
-        // GetFontSetGeneration's count; 1 for the fonts of the start.
+        // GetFontSetGeneration's count; the fonts of the start are the second set.
         std::atomic<unsigned long> fontSetGeneration{1};
     }
 
@@ -840,11 +798,16 @@ namespace UltraCanvas {
             // one gets them too.
             ApplyEmojiSettings();
 #if defined(ULTRACANVAS_HAS_PANGOFT2)
-            PangoFontMap* fontMap = pango_cairo_font_map_get_default();
-            if (fontMap && PANGO_IS_FC_FONT_MAP(fontMap)) {
-                pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(fontMap), FcConfigGetCurrent());
-            } else {
-                RefreshFontConfiguration();
+            {
+                // The map lets go of the fonts it had. Held no longer than
+                // that: the windows below may wait for a worker.
+                TextEngineLock textEngine;
+                PangoFontMap* fontMap = pango_cairo_font_map_get_default();
+                if (fontMap && PANGO_IS_FC_FONT_MAP(fontMap)) {
+                    pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(fontMap), FcConfigGetCurrent());
+                } else {
+                    RefreshFontConfiguration();
+                }
             }
 #else
             RefreshFontConfiguration();
@@ -1089,6 +1052,9 @@ namespace UltraCanvas {
 
     void RefreshFontConfiguration() {
         ++fontSetGeneration;
+        // No thread lays out text in the set while it is rebuilt, and the map
+        // lets go of the fonts it had.
+        TextEngineLock textEngine;
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
         // FcConfigAppFontAddFile only records the file; the FontSet FcMatch
         // (and therefore Pango) searches is materialised by FcConfigBuildFonts.
@@ -1421,6 +1387,23 @@ namespace UltraCanvas {
 
     bool UltraCanvasApplicationBase::Initialize(const std::string& app) {
         appName = app;
+        TextEngineLock::ThisThreadGoesFirst();   // the windows' text before the workers'
+
+        // Read now, so no program started from here inherits it.
+        LaunchScreen startedOn;
+        if (GetStartScreen(startedOn)) {
+            debugOutput << "UltraCanvas: started from the monitor " << LaunchScreenToText(startedOn) << std::endl;
+        }
+        // What this application starts opens on the monitor the person is
+        // working on in it; a desktop sets a provider of its own.
+        if (!HasLaunchScreenProvider()) {
+            SetLaunchScreenProvider([](LaunchScreen& screen) {
+                UltraCanvasWindowBase* active = UltraCanvasWindowBase::FindActiveWindow();
+                if (!active || !active->IsCreated()) return false;
+                active->GetScreenBounds(screen.x, screen.y, screen.width, screen.height);
+                return screen.IsValid();
+            });
+        }
 
         // A theme change reaches every element of every window (the ones
         // that follow the theme re-style themselves) and the tooltips
@@ -1434,9 +1417,14 @@ namespace UltraCanvas {
                     // so a dark theme is not a dark panel on a light window.
                     if (ThemeIsFromPolicy() && UsesDefaultBackground(*window)) window->SetBackgroundColor(theme.roles.ground);
                     window->OnThemeChanged(theme);
+                    // Another width of the scrollbars is another width of
+                    // everything beside them, whoever styled it.
+                    if (!(theme.shape == laidOutShape_)) window->InvalidateSubtree();
                     window->RequestRedraw();
                 }
+                laidOutShape_ = theme.shape;
             });
+            laidOutShape_ = UltraCanvasTheme::Current().shape;
         }
 
         // Each step's time, for GetStartupTimings(): a slow start is usually
@@ -1493,6 +1481,7 @@ namespace UltraCanvas {
             // detection runs, so platform Detect*FontStyleNative() can return
             // the just-registered families.
             LoadBundledFontsNative();
+            ++fontSetGeneration;   // what was measured before the start knew other fonts
             // The host's look, read once the bundled fonts are registered (a
             // platform's font detector may answer one of them), reported.
             debugOutput << "UltraCanvas: host appearance " << HostAppearanceReport(GetHostAppearance()) << std::endl;
@@ -1606,6 +1595,11 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasApplicationBase::DestroyWindows() {
+        // The settings folder's watch ends here too, for an application that
+        // never ran its main loop (whose end stops it): a change reported on
+        // the watch's thread wakes the event loop, which is the platform
+        // part's and is gone when ~UltraCanvasApplicationBase runs.
+        StopSettingsWatcher();
         // Take the list away first: a window's destructor unregisters itself,
         // and it must not touch a vector that is already being emptied.
         std::vector<std::shared_ptr<UltraCanvasWindowBase>> open;
@@ -1798,6 +1792,21 @@ namespace UltraCanvas {
         debugOutput << "UltraCanvas: window found and unregistered successfully" << std::endl;
     }
 
+    void UltraCanvasApplicationBase::RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered) {
+        if (UltraCanvasTheme::Current().shape.scrollbar.alwaysShown) return;
+        auto isIn = [](const CSSLayout::Element* element, const UltraCanvasUIElement* view) {
+            while (element && element != view) element = element->Parent();
+            return element != nullptr;
+        };
+        // What the pointer is over in both cases keeps its bars as they are.
+        for (auto [from, other] : {std::pair{left, entered}, std::pair{entered, left}}) {
+            for (UltraCanvasUIElement* view = from; view && !isIn(other, view);
+                 view = dynamic_cast<UltraCanvasUIElement*>(view->Parent())) {
+                view->RequestRedraw();
+            }
+        }
+    }
+
     void UltraCanvasApplicationBase::CleanupElementReferences(UltraCanvasUIElement* elem) {
         // Called from ~UltraCanvasUIElement
 
@@ -1858,6 +1867,13 @@ namespace UltraCanvas {
     bool UltraCanvasApplicationBase::HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow) {
         auto* modalWindow = GetCurrentModalWindow();
         if (!modalWindow) return false;
+        // The modal window's own title bar, where that is a window of its
+        // own (an embedded window manager's), is part of it: a press there
+        // closes or moves the dialog. It was swallowed like a press on any
+        // other window, so a modal dialog could be neither closed by its
+        // close button nor moved.
+        const bool toModal = targetWindow == modalWindow ||
+                             (targetWindow && WindowDecoratedBy(targetWindow) == modalWindow);
 
         switch (event.type) {
             case UCEventType::MouseDown:
@@ -1867,7 +1883,7 @@ namespace UltraCanvas {
                 // application instead of the click being swallowed silently
                 // (the modal can be buried when the WM restacks windows, e.g.
                 // after its transient parent went away).
-                if (targetWindow != modalWindow) {
+                if (!toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -1877,7 +1893,7 @@ namespace UltraCanvas {
             case UCEventType::MouseWheel:
             case UCEventType::MouseEnter:
             case UCEventType::MouseLeave:
-                if (targetWindow != modalWindow) return true;
+                if (!toModal) return true;
                 break;
             case UCEventType::KeyDown:
             case UCEventType::KeyUp:
@@ -1894,7 +1910,7 @@ namespace UltraCanvas {
                 }
                 break;
             case UCEventType::WindowFocus:
-                if (targetWindow && targetWindow != modalWindow) {
+                if (targetWindow && !toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -2179,6 +2195,21 @@ namespace UltraCanvas {
             }
         }
 
+        // A sideways wheel that measured its travel (UCEvent::wheelNotches):
+        // every element counts it in steps, so it goes on as whole steps,
+        // each time the travel adds up to one. Before this, each of a
+        // touchpad's small moves counted as a full step.
+        if (event.type == UCEventType::MouseWheelHorizontal && event.wheelNotches != 0.0f) {
+            const int steps = wheelStepsHorizontal.Add(event);
+            if (steps == 0) return;
+            UCEvent stepped = event;
+            stepped.wheelDelta = steps;
+            stepped.wheelNotches = 0.0f;
+            stepped.wheelTouchpad = false;
+            DispatchEvent(stepped);
+            return;
+        }
+
         // Update modifier states and key pressed status
         if (event.type == UCEventType::KeyDown || event.type == UCEventType::KeyUp) {
             shiftHeld = event.shift;
@@ -2250,6 +2281,7 @@ namespace UltraCanvas {
                 hoveredElement && hoveredElement->GetWindow() == targetWindow) {
                 UltraCanvasUIElement* left = hoveredElement;
                 hoveredElement = nullptr;
+                RedrawPointedViews(left, nullptr);
                 if (left->IsVisible()) {
                     UCEvent leaveEvent = event;
                     leaveEvent.pointer = { -1, -1 };
@@ -2440,6 +2472,15 @@ namespace UltraCanvas {
                 goto finish;
             }
 
+            // The wheel measured its travel: the elements that take travel
+            // get it as it is, the others whole steps (DispatchMeasuredWheel).
+            if (event.type == UCEventType::MouseWheel && event.wheelNotches != 0.0f) {
+                const int steps = wheelStepsVertical.Add(event);
+                DispatchMeasuredWheel(elementUnderPointer ? elementUnderPointer
+                                                          : static_cast<UltraCanvasUIElement*>(targetWindow),
+                                      event, steps);
+                goto finish;
+            }
             if (event.type == UCEventType::MouseWheel && elementUnderPointer) {
                 HandleEventWithBubbling(elementUnderPointer, event);
                 goto finish;
@@ -2463,6 +2504,8 @@ namespace UltraCanvas {
                 if (event.type == UCEventType::MouseDown) {
                     UltraCanvasTooltipManager::HideTooltipImmediately();
                 }
+                // Before the leave: what answers it may destroy the element.
+                if (hoveredElement != elementUnderPointer) RedrawPointedViews(hoveredElement, elementUnderPointer);
                 if (hoveredElement && hoveredElement != elementUnderPointer) {
                     if (hoveredElement->GetWindow() == targetWindow && hoveredElement->IsVisible()) {
                         UCEvent leaveEvent = event;
@@ -2588,6 +2631,76 @@ namespace UltraCanvas {
         return false;
     }
 
+
+    // ===== MEASURED WHEEL TRAVEL =====
+    // A wheel event with its travel measured can be a small fraction of a
+    // notch, dozens a second from a touchpad. Two kinds of element are under
+    // the pointer: those that move by an amount and want exactly that (a
+    // scroll view, a zoom), and those that count steps - a spinner, a date
+    // picker, a diagram that zooms by the notch, every element written
+    // before the travel was measured. The first take the event through
+    // OnWheelTravel. The second get a MouseWheel event through OnEvent only
+    // when `steps`, the whole steps the travel has completed, is not 0, with
+    // those steps in wheelDelta and no fraction.
+    //
+    // Both climb from the element under the pointer to the window, as a
+    // wheel event always has, and stop at the first element that takes
+    // either. One more rule keeps a step-counting element and the scroll
+    // view around it from both answering the same swipe: once an element has
+    // taken a step event, the elements around it are no longer offered the
+    // travel in between - they get the steps it leaves, as before.
+    bool UltraCanvasApplicationBase::DispatchMeasuredWheel(UltraCanvasUIElement* elem, const UCEvent& event,
+                                                           int steps) {
+        if (!elem) return false;
+        // The chain is taken first: a handler can rebuild the tree under the
+        // pointer, and an element removed by one is skipped, not called.
+        struct Link {
+            UltraCanvasUIElement* element;
+            decltype(elem->weak_from_this()) alive;
+            bool shared;      // held by a shared_ptr, so `alive` can say it is gone
+            bool Gone() const { return shared && alive.expired(); }
+        };
+        std::vector<Link> chain;
+        for (UltraCanvasUIElement* up = elem; up; up = up->GetParentContainer()) {
+            auto alive = up->weak_from_this();
+            const bool shared = !alive.expired();
+            chain.push_back({up, std::move(alive), shared});
+        }
+
+        UCEvent stepped = event;
+        stepped.wheelDelta = steps;
+        stepped.wheelNotches = 0.0f;
+        stepped.wheelTouchpad = false;
+
+        bool offerTravel = true;
+        for (const Link& link : chain) {
+            if (link.Gone()) continue;
+            if (offerTravel && DispatchWheelTravelToElement(link.element, event)) return true;
+            if (link.Gone()) continue;
+            if (steps != 0 && DispatchEventToElement(link.element, stepped)) {
+                if (!link.Gone()) link.element->NoteWheelStepsTaken();
+                return true;
+            }
+            if (link.Gone()) continue;
+            if (link.element->HasTakenWheelSteps()) offerTravel = false;
+        }
+        return false;
+    }
+
+    bool UltraCanvasApplicationBase::DispatchWheelTravelToElement(UltraCanvasUIElement* elem, UCEvent event) {
+        event.targetElement = elem;
+        auto window = elem->GetWindow();
+        if (!window) return false;
+        event.pointer = elem->MapToLocal(event.pointerWindow, nullptr);
+        currentEvent = event;
+        // As in DispatchEventToElement: the element outlives its handler,
+        // and the window's event filters see the event first - one that
+        // notes the user's activity must not miss a scroll that an element
+        // takes as travel, for which no step event follows.
+        const auto keepAlive = elem->weak_from_this().lock();
+        if (window->HandleEventFilters(event)) return true;
+        return elem->OnWheelTravel(event);
+    }
 
     void UltraCanvasApplicationBase::FocusNextElement() {
         if (auto fw = focusedWindow.lock()) {
@@ -2853,6 +2966,7 @@ namespace UltraCanvas {
         if (hoveredElement) {
             UltraCanvasUIElement* left = hoveredElement;
             hoveredElement = nullptr;
+            RedrawPointedViews(left, nullptr);
             if (left->IsVisible()) {
                 UCEvent leave = release;
                 leave.type = UCEventType::MouseLeave;

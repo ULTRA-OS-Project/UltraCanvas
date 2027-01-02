@@ -2,11 +2,6 @@
 // Interactive showcase for the layout engine's label placement solver
 // (core/UltraCanvasLabelPlacement.cpp): labels around rectangles and circles,
 // with lines acting as keep-out obstacles.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tab is a
-//                  scrolling column of cards, the scene beside a control column
-//                  that wraps under it, every text sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

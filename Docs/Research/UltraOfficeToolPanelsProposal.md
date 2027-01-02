@@ -155,6 +155,7 @@ the column, opened.
 | Insert | chart (gallery), pivot table, picture, link, comment | always |
 | Page | print area, landscape, fit to width, gridlines, headings | always |
 | *Chart* | type, title, legend, properties, delete | a chart selected |
+| *Picture* | delete | a picture selected |
 | *Pivot* | the pivot field list (`UltraCanvasSpreadsheetPivotPanel`) moves into a panel here | a pivot cell active |
 
 ### 3.3 Presentations
@@ -226,14 +227,18 @@ the column, opened.
 **Left to do** after phases 3 to 5 - each a row of the table or a small
 change, none a change of design:
 
-- A sheet's picture insert: the sheet holds charts but no pictures - a
-  picture object in the sheet model, its drawing, and its reading and
-  writing in .xlsx and .ods come first, framework work before a panel row.
 - The panels' layout under a layout audit with pseudo-localised texts:
   UltraOffice has no `--audit-layout` of its own (the demo's audits its
   pages only), so the panels were checked by hand in German and Finnish
   and in the dark look (2026-11-27); an audit mode for an application's
   window is a framework change of its own.
+
+Done on 2026-12-28: a sheet's **picture insert** - pictures in the sheet
+model (`SpreadsheetPicture`, `UltraCanvasSpreadsheetPicture.h`), drawn,
+selected, moved, resized and deleted on the grid as its charts are, printed,
+and read and written in .xlsx and .ods -, Insert's *Picture* (`sheet-picture`)
+and *Delete picture* (`sheet-picture-delete`) in a Picture panel shown while
+a picture is selected.
 
 Done on 2026-12-05: the document table's **border style** (solid, dashed,
 dotted, double: `RichTableProperties::borderStyle`, the Table properties

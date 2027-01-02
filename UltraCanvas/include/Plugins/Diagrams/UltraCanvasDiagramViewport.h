@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasDiagramViewport.h
 // Shared pan/zoom/minimap/controls viewport for canvas-style diagram elements
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.0.0 (initial):

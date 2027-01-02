@@ -95,6 +95,7 @@
   "Curve": "Curva",
   "Curve: drag or click to bend it (Enter keeps it straight)": "Curva: arraste ou clique para a curvar (Enter mantém-na reta)",
   "Curve: drag or click to bend the far half (Enter keeps it as it is)": "Curva: arraste ou clique para curvar a metade mais distante (Enter mantém-na como está)",
+  "Default colours": "Cores predefinidas",
   "Desaturate": "Dessaturar",
   "Despeckle": "Remover manchas",
   "Difference": "Diferença",
@@ -144,7 +145,6 @@
   "Fit to window (Ctrl+0)": "Ajustar à janela (Ctrl+0)",
   "Flow": "Fluxo",
   "From Layer Alpha": "A partir do alfa da camada",
-  "Gamma": "Gama",
   "Gamma...": "Gama...",
   "Gaussian Blur...": "Desfoque gaussiano...",
   "Grow by (pixels):": "Expandir em (píxeis):",
@@ -329,8 +329,10 @@
   "Spacing": "Espaçamento",
   "Square": "Quadrado",
   "Static toolbar - always the group's main tool": "Barra de ferramentas estática - sempre a ferramenta principal do grupo",
+  "Strength %": "Intensidade %",
   "Stylize": "Estilizar",
   "Subtract": "Subtrair",
+  "Swap colours": "Trocar as cores",
   "Text Alignment": "Alinhamento do texto",
   "Text Bold": "Negrito do texto",
   "Text Colour": "Cor do texto",
@@ -365,6 +367,7 @@
   "This image is password-protected: saved as an UltraCanvas layered image (.ucd), it is encrypted with its password. Change the password, or remove the protection.": "Esta imagem está protegida por palavra-passe: guardada como imagem com camadas UltraCanvas (.ucd), é encriptada com a sua palavra-passe. Altere a palavra-passe ou remova a proteção.",
   "Threshold": "Limiar",
   "Threshold...": "Limiar...",
+  "Tint": "Coloração",
   "Tolerance": "Tolerância",
   "Tool Options": "Opções da ferramenta",
   "Tool palette": "Paleta de ferramentas",
@@ -373,7 +376,6 @@
   "Top right": "Superior direito",
   "Transparency %": "Transparência %",
   "Type a password.": "Escreva uma palavra-passe.",
-  "Type the password.": "Escreva a palavra-passe.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "A escrever um novo texto: Escape, Ctrl+Enter ou um clique fora termina; Ctrl+Z anula a escrita",
   "UltraFeedback could not be started.": "Não foi possível iniciar o UltraFeedback.",
   "UltraPaint - Fatal Error": "UltraPaint - Erro fatal",
@@ -385,14 +387,11 @@
   "Unknown exception occurred": "Ocorreu uma exceção desconhecida",
   "Unsharp Mask...": "Máscara de nitidez...",
   "Untitled {0}": "Sem título {0}",
-  "Vector drawing": "Desenho vetorial",
   "Vector drawing, {0} at its natural size": "Desenho vetorial, {0} no tamanho natural",
   "Width:": "Largura:",
   "Window size:": "Tamanho da janela:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Com a barra de ferramentas estática, o botão fica realçado enquanto qualquer ferramenta do grupo está em uso, e a barra assinala qual.",
   "Without a selection the whole layer moves": "Sem seleção, move-se a camada inteira",
-  "Zoom in (+)": "Ampliar (+)",
-  "Zoom out (-)": "Reduzir (-)",
   "{0}  [locked]": "{0}  [bloqueada]",
   "{0} and one more file": "{0} e mais 1 ficheiro",
   "{0} and {n} more file": {
@@ -401,9 +400,5 @@
   },
   "{0} could not be applied": "Não foi possível aplicar {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} camada",
-    "other": "{n} camadas"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

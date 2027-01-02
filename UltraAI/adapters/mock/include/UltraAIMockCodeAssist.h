@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/include/UltraAIMockCodeAssist.h
-// Version: 0.1.0
 #pragma once
 
 #include "UltraAICodeAssist.h"

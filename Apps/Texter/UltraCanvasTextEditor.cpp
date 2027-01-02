@@ -1,58 +1,5 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
-// Version: 2.17.0 - View > Tab List Order: the tab bar's drop-down list with the tab used last
-//                   first (the default), in the bar's order or alphabetical; kept in config.ini.
-//                   It and Dark Mode: Document Background reach every open window at once
-//                   (onSharedSettingsChanged, ApplySharedSettings)
-// Version: 2.16.1 - a window after the first (New Window) opens over the editor it came from, on
-//                   its monitor
-// Version: 2.16.0 - LineCountOf (a host asks whether a file it handed over was read)
-// Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
-//                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
-// Version: 2.15.0 - the theme is this program's own choice: View > Theme (System, Light, Dark) and Toggle Theme set the
-//                  application's look (SetAppLook) instead of writing Appearance.conf, which changed every application
-// Version: 2.14.1 - Go to Line brings the status bar's Line / Col up to date
-// Version: 2.14.0 - View > Navigator (F5): the document navigator at the left of a word-processing tab
-// Version: 2.13.0 - a document saved as .odp / .otp / .fodp is laid out as a deck too
-// Version: 2.12.0 - a document saved as .pptx is laid out as a deck (a slide per first-level heading);
-//                   the deck a tab was opened from is not written over with its outline
-// Version: 2.11.0 - a password-protected document or deck (.docx, .odt, .pptx, .odp) asks for its
-//                   password - the framework's prompt, asked again after a wrong one - and opens;
-//                   saved again as .docx it keeps the password, and an .odt with one is not saved
-//                   unprotected
-// Version: 2.10.1 - a password-protected .odt says so instead of opening as a hex dump
-// Version: 2.10.0 - a PowerPoint deck (.pptx and kin) or an OpenDocument presentation (.odp,
-//                   .otp, .fodp) opens as the outline of its slides, as the Open dialog's
-//                   "Documents" promised, not as a hex dump; saving one back to a deck type
-//                   is refused rather than writing plain text over the deck
-// Version: 2.10.0 - the setting for correcting misspelled words while typing ("spellAutoCorrect")
-// Version: 2.9.0 - closing with unsaved files lists them (name, folder) in the question, as the file
-//                  display lists the files of a delete; saving them shows each file's tab before its
-//                  Save dialog (painted before the dialog opens), and a save that fails shows its tab
-//                  before saying so; closing one tab with unsaved changes shows that tab before asking
-//                  (the close stays in progress until the question is answered)
-// Version: 2.8.0 - a window started dark has dark chrome (the theme was only laid over it on a change);
-//                  View > Dark Mode: Document Background (dark / light grey / white text tabs under a dark look)
-// Version: 2.7.0 - the status bar shows which dictionary the active document is spell checked against; a click opens the Spelling menu
-// Version: 2.6.0 - the look is the framework theme's: taken at construction and on every theme change; ToggleTheme writes
-//                  Appearance.conf's look (or flips the Light / Dark policy of a --dark run); darkTheme no longer saved
-// Version: 2.5.1 - a failed save says why in a whole translated sentence (SaveFailureReason no longer puts an English phrase into "The file {0}.")
-// Version: 2.5.0 - every text a person reads goes through Tr / TrF / TrN (the menus,
-//                  the toolbars' tooltips, the dialogs, the status line, the About box);
-//                  Help > Translate UltraTexter... opens the localisation editor
-// Version: 2.4.1 - HasOpenFile / FindDocumentIndexByPath: the already-open check
-//                  of OpenFile, also asked across windows for a file a second
-//                  start hands over
-// Version: 2.4.0 - Word documents are read and written through FileLoader
-//                  (LoadTextDocument, SaveTextDocument), and the dialogs offer its
-//                  text document and picture types
-// Version: 2.3.6 - the autosave folder comes from the framework's data folder rule
-//                  (UltraCanvasDataFolder), every variable read as UTF-8
-// Version: 2.3.5 - the Recent files menu opens anchored to its toolbar button
-// Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
-//                  and shortcut colours
-// Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -80,6 +27,7 @@
 #include "UltraCanvasRichTextPrint.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasUtils.h"
@@ -1420,7 +1368,6 @@ namespace {
                 "SpellLanguageButton", -1, statusBarHeight - 4, Tr("Spelling: off"));
         spellLanguageButton->SetFontSize(10);
         spellLanguageButton->SetPadding(0, 6);
-        spellLanguageButton->SetCornerRadius(2);
         spellLanguageButton->SetAcceptsFocus(false);
         spellLanguageButton->SetTooltip(Tr("Spell Check Language"));
         spellLanguageButton->SetOnClick([this]() { ShowSpellLanguageMenu(); });
@@ -3442,50 +3389,48 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         switch (command) {
             case FormatCommand::Bold:
                 if (rich) rich->ToggleBold();
-                else InsertMarkdownSnippet("**", "**", Tr("bold text"));
+                else ToggleMarkdownInline(MarkdownInlineFormat::Bold, Tr("bold text"));
                 break;
             case FormatCommand::Italic:
                 if (rich) rich->ToggleItalic();
-                else InsertMarkdownSnippet("*", "*", Tr("emphasized text"));
+                else ToggleMarkdownInline(MarkdownInlineFormat::Italic, Tr("emphasized text"));
                 break;
             case FormatCommand::Superscript:
                 if (rich) rich->ToggleSuperscript();
-                else InsertMarkdownSnippet("^", "^", "sup");
+                else ToggleMarkdownInline(MarkdownInlineFormat::Superscript, "sup");
                 break;
             case FormatCommand::Subscript:
                 if (rich) rich->ToggleSubscript();
-                else InsertMarkdownSnippet("~", "~", "sub");
+                else ToggleMarkdownInline(MarkdownInlineFormat::Subscript, "sub");
                 break;
             case FormatCommand::BulletList:
                 if (rich) rich->ToggleBulletList();
-                else InsertMarkdownLinePrefix("- ", Tr("list item"));
+                else ToggleMarkdownLine(MarkdownLineFormat::BulletList, Tr("list item"));
                 break;
             case FormatCommand::NumberedList:
                 if (rich) rich->ToggleNumberedList();
-                else InsertMarkdownLinePrefix("1. ", Tr("list item"));
+                else ToggleMarkdownLine(MarkdownLineFormat::NumberedList, Tr("list item"));
                 break;
             case FormatCommand::Checklist:
                 if (rich) rich->ToggleCheckList();
-                else InsertMarkdownLinePrefix("- [ ] ", Tr("list item"));
+                else ToggleMarkdownLine(MarkdownLineFormat::Checklist, Tr("list item"));
                 break;
             case FormatCommand::Quote:
                 if (rich) rich->ToggleBlockQuote();
-                else InsertMarkdownLinePrefix("> ", "quote");
+                else ToggleMarkdownLine(MarkdownLineFormat::Quote, "quote");
                 break;
             case FormatCommand::CodeBlock:
                 if (rich) rich->ToggleCodeBlock();
-                else InsertMarkdownSnippet("```\n", "\n```", "code");
+                else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
+                    doc->textArea->ToggleMarkdownCodeBlock("code");
+                }
                 break;
             case FormatCommand::Table:
                 // The Markdown tab writes a pipe table; a word-processing tab
                 // gets a real one, sized the same 2x2 so the button means the
                 // same thing in both. The caret lands in its first cell.
                 if (rich) rich->InsertTable(2, 2, /*headerRow=*/true);
-                else {
-                    InsertMarkdownSnippet(
-                        "| ", " | Column 2 |\n|----------|----------|\n|          |          |",
-                        Tr("Column 1"));
-                }
+                else InsertMarkdownTable();
                 break;
             case FormatCommand::Link:
                 if (rich) {
@@ -3498,7 +3443,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                         },
                         GetWindow());
                 } else {
-                    InsertMarkdownSnippet("[", "](http://example.com/)", Tr("Link title"));
+                    InsertMarkdownLink();
                 }
                 break;
             case FormatCommand::Image:
@@ -3507,26 +3452,32 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     opts.title = Tr("Insert Image");
                     opts.initialDirectory = lastOpenedDirectory;
                     opts.parentWindow = GetWindow();
-                    // Every picture type this build reads (FileLoader's
-                    // list), and SVG, which the image reader draws too
-                    UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Images"), {MediaFormatCategory::Bitmap});
-                    if (!opts.filters.empty()) opts.filters.back().extensions.push_back("svg");
+                    // FileLoader's list: pictures, drawings, 3D models
+                    UltraCanvasFileLoader::AddPictureLoadTypes(opts);
                     opts.AddFilter(Tr("All Files"), "*");
                     UltraCanvasFileLoader::OpenFileDialog(
                         opts,
                         [this](DialogResult result, const std::string& path) {
-                            if (result != DialogResult::OK || path.empty()) return;
                             auto* edit = GetActiveRichEdit();
+                            if (result != DialogResult::OK || path.empty() || !edit) return;
                             // The bytes are copied into the document's media
-                            // store, so the picture survives the save.
-                            if (edit && !edit->InsertImageFromFile(path)) {
-                                UltraCanvasDialogManager::ShowError(
-                                    Tr("Could not read the image file."),
-                                    Tr("Insert Image"), nullptr, this);
-                            }
+                            // store, so the picture survives the save. Into
+                            // the document it was chosen for, whichever tab
+                            // is in front once a large 3D model is drawn.
+                            LoadOfficePictureInBackground(path, OfficePictureUse::Document,
+                                [this, edit, alive = edit->weak_from_this()](bool read, OfficePicture& picture) {
+                                    if (alive.expired()) return;
+                                    if (read) {
+                                        edit->InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+                                    } else {
+                                        UltraCanvasDialogManager::ShowError(
+                                            Tr("Could not read the image file."),
+                                            Tr("Insert Image"), nullptr, this);
+                                    }
+                                });
                         });
-                } else {
-                    InsertMarkdownSnippet("![", "](image path)", Tr("Image title"));
+                } else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
+                    doc->textArea->InsertTextAroundSelection("![", "](image path)", Tr("Image title"));
                 }
                 break;
             case FormatCommand::Heading1:
@@ -3542,7 +3493,9 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     rich->SetHeadingLevel(
                         rich->GetCurrentHeadingLevel() == level ? 0 : level);
                 } else {
-                    InsertMarkdownLinePrefix(std::string(level, '#') + " ", Tr("Heading"));
+                    ToggleMarkdownLine(static_cast<MarkdownLineFormat>(
+                                           static_cast<int>(MarkdownLineFormat::Heading1) + level - 1),
+                                       Tr("Heading"));
                 }
                 break;
             }
@@ -3551,316 +3504,55 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         UpdateMarkdownToolbarState();
     }
 
-    void UltraCanvasTextEditor::InsertMarkdownSnippet(
-            const std::string& prefix, const std::string& suffix,
-            const std::string& sampleText) {
+    void UltraCanvasTextEditor::ToggleMarkdownInline(MarkdownInlineFormat format,
+                                                     const std::string& sampleText) {
         auto doc = GetActiveDocument();
         if (!doc || !doc->textArea) return;
-
-        if (doc->textArea->HasSelection()) {
-            std::string selectedText = doc->textArea->GetSelectedText();
-
-            // --- LINE-PREFIX MODE (suffix empty): list, quote, heading ---
-            if (suffix.empty()) {
-                // Split selection into lines
-                std::vector<std::string> selLines;
-                std::istringstream stream(selectedText);
-                std::string line;
-                while (std::getline(stream, line)) {
-                    selLines.push_back(line);
-                }
-
-                // Detect: are ALL selected lines already prefixed?
-                bool allHavePrefix = !selLines.empty();
-                // For heading format-switch: detect if all lines have a DIFFERENT heading level
-                bool allHaveDifferentHeading = false;
-                std::string existingHeadingPrefix;
-
-                for (const auto& sl : selLines) {
-                    // Strip leading whitespace for prefix comparison
-                    int ws = 0;
-                    while (ws < static_cast<int>(sl.size()) &&
-                           (sl[ws] == ' ' || sl[ws] == '\t')) ws++;
-                    std::string trimmedLine = sl.substr(ws);
-
-                    if (trimmedLine.rfind(prefix, 0) != 0) {
-                        allHavePrefix = false;
-                    }
-                }
-
-                // Check for heading format-switch: prefix starts with '#'
-                if (!allHavePrefix && !prefix.empty() && prefix[0] == '#') {
-                    allHaveDifferentHeading = true;
-                    for (const auto& sl : selLines) {
-                        int ws = 0;
-                        while (ws < static_cast<int>(sl.size()) &&
-                               (sl[ws] == ' ' || sl[ws] == '\t')) ws++;
-                        std::string trimmedLine = sl.substr(ws);
-                        if (!trimmedLine.empty() && trimmedLine[0] == '#') {
-                            // Has some heading — record it for stripping
-                            int hEnd = 0;
-                            while (hEnd < static_cast<int>(trimmedLine.size()) &&
-                                   trimmedLine[hEnd] == '#') hEnd++;
-                            if (hEnd < static_cast<int>(trimmedLine.size()) &&
-                                trimmedLine[hEnd] == ' ') {
-                                // It's a valid heading — will be replaced
-                            } else {
-                                allHaveDifferentHeading = false;
-                            }
-                        } else {
-                            allHaveDifferentHeading = false;
-                        }
-                    }
-                }
-
-                // Check for list format-switch: switching between "- ", "1. ", "- [ ] "
-                bool listFormatSwitch = false;
-                std::string existingListPrefix;
-                if (!allHavePrefix && !prefix.empty() &&
-                    (prefix == "- " || prefix == "1. " || prefix == "- [ ] " ||
-                     prefix == "* " || prefix == "+ ")) {
-                    listFormatSwitch = true;
-                    for (const auto& sl : selLines) {
-                        int ws = 0;
-                        while (ws < static_cast<int>(sl.size()) &&
-                               (sl[ws] == ' ' || sl[ws] == '\t')) ws++;
-                        std::string trimmedLine = sl.substr(ws);
-                        bool hasListPrefix =
-                                (trimmedLine.rfind("- [ ] ", 0) == 0) ||
-                                (trimmedLine.rfind("- [x] ", 0) == 0) ||
-                                (trimmedLine.rfind("- [X] ", 0) == 0) ||
-                                (trimmedLine.rfind("- ", 0) == 0) ||
-                                (trimmedLine.rfind("* ", 0) == 0) ||
-                                (trimmedLine.rfind("+ ", 0) == 0);
-                        // Check ordered list
-                        if (!hasListPrefix) {
-                            int p = 0;
-                            while (p < static_cast<int>(trimmedLine.size()) &&
-                                   std::isdigit(static_cast<unsigned char>(trimmedLine[p]))) p++;
-                            if (p > 0 && p < static_cast<int>(trimmedLine.size()) &&
-                                (trimmedLine[p] == '.' || trimmedLine[p] == ')') &&
-                                p + 1 < static_cast<int>(trimmedLine.size()) &&
-                                trimmedLine[p + 1] == ' ') {
-                                hasListPrefix = true;
-                            }
-                        }
-                        if (!hasListPrefix) {
-                            listFormatSwitch = false;
-                            break;
-                        }
-                    }
-                }
-
-                doc->textArea->DeleteSelection();
-
-                if (allHavePrefix) {
-                    // TOGGLE OFF: remove the prefix from each line
-                    std::string result;
-                    for (size_t i = 0; i < selLines.size(); i++) {
-                        if (i > 0) result += '\n';
-                        int ws = 0;
-                        while (ws < static_cast<int>(selLines[i].size()) &&
-                               (selLines[i][ws] == ' ' || selLines[i][ws] == '\t')) ws++;
-                        std::string leading = selLines[i].substr(0, ws);
-                        std::string trimmedLine = selLines[i].substr(ws);
-                        if (trimmedLine.rfind(prefix, 0) == 0) {
-                            result += leading + trimmedLine.substr(prefix.size());
-                        } else {
-                            result += selLines[i];
-                        }
-                    }
-                    doc->textArea->InsertText(result);
-                } else if (allHaveDifferentHeading) {
-                    // FORMAT SWITCH: replace existing heading prefix with new one
-                    std::string result;
-                    for (size_t i = 0; i < selLines.size(); i++) {
-                        if (i > 0) result += '\n';
-                        int ws = 0;
-                        while (ws < static_cast<int>(selLines[i].size()) &&
-                               (selLines[i][ws] == ' ' || selLines[i][ws] == '\t')) ws++;
-                        std::string leading = selLines[i].substr(0, ws);
-                        std::string trimmedLine = selLines[i].substr(ws);
-                        // Strip existing heading
-                        int hEnd = 0;
-                        while (hEnd < static_cast<int>(trimmedLine.size()) &&
-                               trimmedLine[hEnd] == '#') hEnd++;
-                        if (hEnd < static_cast<int>(trimmedLine.size()) &&
-                            trimmedLine[hEnd] == ' ') {
-                            result += leading + prefix + trimmedLine.substr(hEnd + 1);
-                        } else {
-                            result += leading + prefix + trimmedLine;
-                        }
-                    }
-                    doc->textArea->InsertText(result);
-                } else if (listFormatSwitch) {
-                    // FORMAT SWITCH: replace existing list prefix with new one
-                    std::string result;
-                    int orderedNumber = 1;
-                    for (size_t i = 0; i < selLines.size(); i++) {
-                        if (i > 0) result += '\n';
-                        int ws = 0;
-                        while (ws < static_cast<int>(selLines[i].size()) &&
-                               (selLines[i][ws] == ' ' || selLines[i][ws] == '\t')) ws++;
-                        std::string leading = selLines[i].substr(0, ws);
-                        std::string trimmedLine = selLines[i].substr(ws);
-                        // Strip existing list prefix
-                        std::string content = trimmedLine;
-                        if (trimmedLine.rfind("- [ ] ", 0) == 0 ||
-                            trimmedLine.rfind("- [x] ", 0) == 0 ||
-                            trimmedLine.rfind("- [X] ", 0) == 0) {
-                            content = trimmedLine.substr(6);
-                        } else if (trimmedLine.rfind("- ", 0) == 0 ||
-                                   trimmedLine.rfind("* ", 0) == 0 ||
-                                   trimmedLine.rfind("+ ", 0) == 0) {
-                            content = trimmedLine.substr(2);
-                        } else {
-                            // Ordered list
-                            int p = 0;
-                            while (p < static_cast<int>(trimmedLine.size()) &&
-                                   std::isdigit(static_cast<unsigned char>(trimmedLine[p]))) p++;
-                            if (p > 0 && p + 1 < static_cast<int>(trimmedLine.size()) &&
-                                (trimmedLine[p] == '.' || trimmedLine[p] == ')') &&
-                                trimmedLine[p + 1] == ' ') {
-                                content = trimmedLine.substr(p + 2);
-                            }
-                        }
-                        // Apply new prefix
-                        if (prefix == "1. ") {
-                            result += leading + std::to_string(orderedNumber++) + ". " + content;
-                        } else {
-                            result += leading + prefix + content;
-                        }
-                    }
-                    doc->textArea->InsertText(result);
-                } else {
-                    // APPLY: prepend prefix to each line (multi-line or single)
-                    if (selLines.size() > 1) {
-                        std::string result;
-                        int orderedNumber = 1;
-                        for (size_t i = 0; i < selLines.size(); i++) {
-                            if (i > 0) result += '\n';
-                            if (prefix == "1. ") {
-                                result += std::to_string(orderedNumber++) + ". " + selLines[i];
-                            } else {
-                                result += prefix + selLines[i];
-                            }
-                        }
-                        doc->textArea->InsertText(result);
-                    } else {
-                        doc->textArea->InsertText(prefix + selectedText);
-                    }
-                }
-            } else {
-                // --- WRAP-STYLE MODE (suffix non-empty): bold, italic, code, etc. ---
-
-                // Check for toggle-off: does selected text start with prefix and end with suffix?
-                bool isAlreadyWrapped = false;
-                if (selectedText.size() >= prefix.size() + suffix.size()) {
-                    isAlreadyWrapped =
-                            (selectedText.rfind(prefix, 0) == 0) &&
-                            (selectedText.compare(selectedText.size() - suffix.size(),
-                                                  suffix.size(), suffix) == 0);
-                }
-
-                // Also check context: is the text AROUND the selection wrapped?
-                // (e.g. user selects "bold" inside "**bold**")
-                bool contextWrapped = false;
-                if (!isAlreadyWrapped) {
-                    auto selStart = doc->textArea->GetSelectionStart();
-                    auto selEnd = doc->textArea->GetSelectionEnd();
-                    if (selStart.lineIndex > selEnd.lineIndex ||
-                        (selStart.lineIndex == selEnd.lineIndex &&
-                         selStart.columnIndex > selEnd.columnIndex)) {
-                        std::swap(selStart, selEnd);
-                    }
-                    // Only check single-line context wrapping
-                    if (selStart.lineIndex == selEnd.lineIndex) {
-                        std::string lineContent = doc->textArea->GetLine(selStart.lineIndex);
-                        int prefixLen = static_cast<int>(prefix.size());
-                        int suffixLen = static_cast<int>(suffix.size());
-                        int beforeStart = selStart.columnIndex - prefixLen;
-                        int afterEnd = selEnd.columnIndex;
-                        if (beforeStart >= 0 &&
-                            afterEnd + suffixLen <= doc->textArea->GetLineVisibleLength(selStart.lineIndex)) {
-                            std::string before = doc->textArea->GetLine(selStart.lineIndex);
-                            // Extract surrounding markers using utf8_substr if available
-                            // For simplicity, check byte-level on the raw line
-                            std::string rawLine = doc->textArea->GetLine(selStart.lineIndex);
-                            // We need to compare codepoint positions, so expand selection
-                            // to include prefix before and suffix after
-                            LineColumnIndex expandedStart = {selStart.lineIndex,
-                                                             selStart.columnIndex - prefixLen};
-                            LineColumnIndex expandedEnd = {selEnd.lineIndex,
-                                                           selEnd.columnIndex + suffixLen};
-                            doc->textArea->SetSelection(expandedStart, expandedEnd);
-                            std::string expandedText = doc->textArea->GetSelectedText();
-                            if (expandedText.rfind(prefix, 0) == 0 &&
-                                expandedText.compare(expandedText.size() - suffix.size(),
-                                                     suffix.size(), suffix) == 0) {
-                                contextWrapped = true;
-                                // Selection is now expanded — delete and insert stripped content
-                                doc->textArea->DeleteSelection();
-                                doc->textArea->InsertText(selectedText);
-                                UpdateMarkdownToolbarState();
-                                return;
-                            } else {
-                                // Restore original selection
-                                doc->textArea->SetSelection(selStart, selEnd);
-                            }
-                        }
-                    }
-                }
-
-                doc->textArea->DeleteSelection();
-                if (isAlreadyWrapped) {
-                    // TOGGLE OFF: strip prefix and suffix
-                    std::string stripped = selectedText.substr(
-                            prefix.size(),
-                            selectedText.size() - prefix.size() - suffix.size());
-                    doc->textArea->InsertText(stripped);
-                } else {
-                    // APPLY: wrap with prefix and suffix
-                    doc->textArea->InsertText(prefix + selectedText + suffix);
-                }
-            }
-        } else {
-            // No selection: insert snippet with sample text
-            doc->textArea->InsertText(prefix + sampleText + suffix);
-
-            // For wrap-style snippets, select the sample text for easy replacement
-            if (!suffix.empty()) {
-                auto cursorPos = doc->textArea->GetCursorPosition();
-                LineColumnIndex selStart = cursorPos;
-                selStart.columnIndex -= static_cast<int>(suffix.size() + sampleText.size());
-                LineColumnIndex selEnd = cursorPos;
-                selEnd.columnIndex -= static_cast<int>(suffix.size());
-                doc->textArea->SetSelection(selStart, selEnd);
-            }
-        }
-        UpdateMarkdownToolbarState();
+        doc->textArea->ToggleMarkdownInlineFormat(format, sampleText);
     }
 
-    void UltraCanvasTextEditor::InsertMarkdownLinePrefix(
-            const std::string& prefix, const std::string& sampleText) {
+    void UltraCanvasTextEditor::InsertMarkdownLink() {
         auto doc = GetActiveDocument();
         if (!doc || !doc->textArea) return;
+        const std::string address = "http://example.com/";
+        const std::string sample = Tr("Link title");
+        doc->textArea->InsertTextAroundSelection("[", "](" + address + ")", sample, /*wordAtCaret=*/true);
+        // The title stands already: the address is what is left to type.
+        if (doc->textArea->GetSelectedText() == sample) return;
+        LineColumnIndex start = doc->textArea->GetSelectionEnd();
+        start.columnIndex += 2;   // "]("
+        const LineColumnIndex end = {start.lineIndex, start.columnIndex + static_cast<int>(address.size())};
+        doc->textArea->SetSelection(start, end);
+        doc->textArea->SetCursorPosition(end);
+    }
 
-        if (doc->textArea->HasSelection()) {
-            // Per-line prefix: each selected line becomes its own list item /
-            // quote / heading. Selection bounds are adjusted inside the TextArea.
-            doc->textArea->ApplyMarkdownLinePrefix(prefix);
-        } else {
-            // No selection: insert sample with the prefix and select the sample.
-            auto cursorPos = doc->textArea->GetCursorPosition();
-            doc->textArea->InsertText(prefix + sampleText);
-
-            auto selStart = cursorPos;
-            auto selEnd   = cursorPos;
-            selStart.columnIndex += static_cast<int>(prefix.size());
-            selEnd.columnIndex   += static_cast<int>(prefix.size() + sampleText.size());
-            doc->textArea->SetSelection(selStart, selEnd);
-            doc->textArea->SetCursorPosition(selStart);
+    void UltraCanvasTextEditor::InsertMarkdownTable() {
+        auto doc = GetActiveDocument();
+        if (!doc || !doc->textArea) return;
+        auto& area = *doc->textArea;
+        // A table has lines of its own: below the caret's line when there is
+        // text on it, with an empty line on either side.
+        area.ClearSelection();
+        int line = area.GetCursorPosition().lineIndex;
+        std::string before = "| ", after = " | Column 2 |\n|----------|----------|\n|          |          |";
+        const auto hasText = [&](int i) {
+            return i < area.GetLineCount() && area.GetLine(i).find_first_not_of(" \t") != std::string::npos;
+        };
+        if (hasText(line)) {
+            before = "\n\n" + before;
+            // The line's own end: MoveCursorToLineEnd stops at a wrapped row's.
+            while (line + 1 < area.GetLineCount() && !area.LineHasNewline(line)) ++line;   // stored in pieces
+            area.SetCursorPosition({line, area.GetLineVisibleLength(line)});
         }
+        if (hasText(line + 1)) after += "\n";
+        area.InsertTextAroundSelection(before, after, Tr("Column 1"));
+    }
+
+    void UltraCanvasTextEditor::ToggleMarkdownLine(MarkdownLineFormat format,
+                                                   const std::string& sampleText) {
+        auto doc = GetActiveDocument();
+        if (!doc || !doc->textArea) return;
+        doc->textArea->ToggleMarkdownLineFormat(format, sampleText);
     }
 
 // ===== MENU HANDLERS =====
@@ -4871,7 +4563,6 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             TextAreaStyle& style = textArea.GetStyle();
             style.currentLineColor = Color(210, 210, 210, 255);
             style.lineNumbersBackgroundColor = Color(212, 212, 212, 255);
-            style.scrollbarTrackColor = Color(212, 212, 212, 255);
             textArea.RequestRedraw();
             return;
         }
@@ -5242,6 +4933,7 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         // Selection changed callback
         doc->textArea->onSelectionChanged = [this]() {
             UpdateStatusBar();
+            UpdateMarkdownToolbarState();
         };
 
         // Right-click context menu. The text area calls this before its own
@@ -6674,146 +6366,29 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         auto doc = GetActiveDocument();
         if (!doc || !doc->textArea) return;
 
-        int lineIdx = doc->textArea->GetCursorPosition().lineIndex;
-        if (lineIdx < 0 || lineIdx >= doc->textArea->GetLineCount()) return;
+        // Pressed when the selected text, or the text the caret stands in, has
+        // the format, which is when a click takes it away again.
+        auto hasInline = [&](MarkdownInlineFormat format) {
+            return doc->textArea->HasMarkdownInlineFormat(format);
+        };
+        setChecked("md-bold", hasInline(MarkdownInlineFormat::Bold));
+        setChecked("md-italic", hasInline(MarkdownInlineFormat::Italic));
+        setChecked("md-superscript", hasInline(MarkdownInlineFormat::Superscript));
+        setChecked("md-subscript", hasInline(MarkdownInlineFormat::Subscript));
 
-        std::string rawLine = doc->textArea->GetLine(lineIdx);
-
-        // Strip leading whitespace
-        int pos = 0;
-        while (pos < static_cast<int>(rawLine.size()) &&
-               (rawLine[pos] == ' ' || rawLine[pos] == '\t')) pos++;
-        std::string trimmed = rawLine.substr(pos);
-
-        // Detect line-level formatting
-        bool isUnorderedList = false;
-        bool isOrderedList = false;
-        bool isChecklist = false;
-        bool isBlockquote = false;
-        bool isH1 = false, isH2 = false, isH3 = false, isH4 = false, isH5 = false;
-
-        // Blockquote
-        if (!trimmed.empty() && trimmed[0] == '>') {
-            isBlockquote = true;
-        }
-            // Checklist: "- [ ] " or "- [x] " or "- [X] "
-        else if (trimmed.size() >= 6 &&
-                 (trimmed[0] == '-' || trimmed[0] == '*' || trimmed[0] == '+') &&
-                 trimmed[1] == ' ' && trimmed[2] == '[' &&
-                 (trimmed[3] == ' ' || trimmed[3] == 'x' || trimmed[3] == 'X') &&
-                 trimmed[4] == ']' && trimmed[5] == ' ') {
-            isChecklist = true;
-        }
-            // Unordered list
-        else if (trimmed.size() >= 2 &&
-                 (trimmed[0] == '-' || trimmed[0] == '*' || trimmed[0] == '+') &&
-                 trimmed[1] == ' ') {
-            isUnorderedList = true;
-        }
-            // Ordered list
-        else {
-            int p = 0;
-            while (p < static_cast<int>(trimmed.size()) &&
-                   std::isdigit(static_cast<unsigned char>(trimmed[p]))) p++;
-            if (p > 0 && p < static_cast<int>(trimmed.size()) &&
-                (trimmed[p] == '.' || trimmed[p] == ')') &&
-                p + 1 < static_cast<int>(trimmed.size()) && trimmed[p + 1] == ' ') {
-                isOrderedList = true;
-            }
-        }
-
-        // Heading detection
-        if (!trimmed.empty() && trimmed[0] == '#') {
-            int level = 0;
-            while (level < static_cast<int>(trimmed.size()) && trimmed[level] == '#') level++;
-            if (level <= 5 && level < static_cast<int>(trimmed.size()) && trimmed[level] == ' ') {
-                switch (level) {
-                    case 1: isH1 = true; break;
-                    case 2: isH2 = true; break;
-                    case 3: isH3 = true; break;
-                    case 4: isH4 = true; break;
-                    case 5: isH5 = true; break;
-                }
-            }
-        }
-
-        // Detect inline formatting around cursor (single-line check)
-        // Check if cursor is inside **bold**, *italic*, ~~strike~~, ^sup^, ~sub~
-        bool isBold = false, isItalic = false, isSuperscript = false, isSubscript = false;
-        {
-            int col = doc->textArea->GetCursorPosition().columnIndex;
-            // Simple heuristic: scan from line start for paired markers
-            // that enclose the cursor column
-            auto checkWrap = [&](const std::string& marker, int& mPos, bool& flag) {
-                mPos = 0;
-                std::string content = rawLine;
-                size_t searchFrom = 0;
-                while (true) {
-                    size_t openPos = content.find(marker, searchFrom);
-                    if (openPos == std::string::npos) break;
-                    size_t closePos = content.find(marker, openPos + marker.size());
-                    if (closePos == std::string::npos) break;
-                    // Convert byte positions to approximate codepoint positions
-                    // (for ASCII markers this is 1:1)
-                    int openCol = static_cast<int>(openPos);
-                    int closeCol = static_cast<int>(closePos + marker.size());
-                    if (col > openCol && col < closeCol) {
-                        flag = true;
-                        return;
-                    }
-                    searchFrom = closePos + marker.size();
-                }
-            };
-            int dummy = 0;
-            checkWrap("**", dummy, isBold);
-            if (!isBold) checkWrap("__", dummy, isBold);
-            // Only check single * if not already bold
-            if (!isBold) {
-                // Check *italic* but skip **bold**
-                size_t searchFrom = 0;
-                while (true) {
-                    size_t p = rawLine.find('*', searchFrom);
-                    if (p == std::string::npos) break;
-                    // Skip ** pairs
-                    if (p + 1 < rawLine.size() && rawLine[p + 1] == '*') {
-                        // Find closing **
-                        size_t cl = rawLine.find("**", p + 2);
-                        searchFrom = (cl != std::string::npos) ? cl + 2 : p + 2;
-                        continue;
-                    }
-                    // Single * — find closing
-                    size_t cl = rawLine.find('*', p + 1);
-                    if (cl == std::string::npos) break;
-                    if (cl + 1 < rawLine.size() && rawLine[cl + 1] == '*') {
-                        searchFrom = cl + 1;
-                        continue;
-                    }
-                    if (col > static_cast<int>(p) && col < static_cast<int>(cl + 1)) {
-                        isItalic = true;
-                        break;
-                    }
-                    searchFrom = cl + 1;
-                }
-            }
-            checkWrap("^", dummy, isSuperscript);
-            checkWrap("~", dummy, isSubscript);
-        }
-
-        // Update toolbar button states
-        setChecked("md-bold", isBold);
-        setChecked("md-italic", isItalic);
-        setChecked("md-superscript", isSuperscript);
-        setChecked("md-subscript", isSubscript);
-        setChecked("md-ul", isUnorderedList);
-        setChecked("md-ol", isOrderedList);
-        setChecked("md-checklist", isChecklist);
-        setChecked("md-quote", isBlockquote);
-
-        // Update heading sub-toolbar
-        setHeadingChecked("md-h1", isH1);
-        setHeadingChecked("md-h2", isH2);
-        setHeadingChecked("md-h3", isH3);
-        setHeadingChecked("md-h4", isH4);
-        setHeadingChecked("md-h5", isH5);
+        // Lists, quote and headings: pressed when all the selected lines are
+        // one, which is when a click takes it away again.
+        auto hasFormat = [&](MarkdownLineFormat format) {
+            return doc->textArea->HasMarkdownLineFormat(format);
+        };
+        setChecked("md-ul", hasFormat(MarkdownLineFormat::BulletList));
+        setChecked("md-ol", hasFormat(MarkdownLineFormat::NumberedList));
+        setChecked("md-checklist", hasFormat(MarkdownLineFormat::Checklist));
+        setChecked("md-quote", hasFormat(MarkdownLineFormat::Quote));
+        setHeadingChecked("md-h1", hasFormat(MarkdownLineFormat::Heading1));
+        setHeadingChecked("md-h2", hasFormat(MarkdownLineFormat::Heading2));
+        setHeadingChecked("md-h3", hasFormat(MarkdownLineFormat::Heading3));
+        setHeadingChecked("md-h4", hasFormat(MarkdownLineFormat::Heading4));
+        setHeadingChecked("md-h5", hasFormat(MarkdownLineFormat::Heading5));
     }
 } // namespace UltraCanvas

@@ -27,16 +27,6 @@
 // view tab (kViewGroupTab) and in no panel (ToolPanel::ViewGroup): it stays
 // at the right end of the one top toolbar in both layouts.
 //
-// Version: 0.4.0 - ToolKind::TableSize: a button that opens the grid a new table's size is picked on
-//                  (UltraCanvasTableSizePicker), on the bars and in the panels alike; ToolWriter::TableSize
-// Version: 0.3.1 - ToolContext::ChartSelected: a document's chart too
-// Version: 0.3.0 - ToolValue::describe: a value a number does not say (a line height in points); getters
-//                  give the value in effect (a paragraph's style's, the view's), none only for several
-// Version: 0.2.0 - the panels built from the table (UltraOfficePanels.h): ToolEntry::panelElement (an
-//                  element a panel shows across its width, the pivot field list), ToolWriter::Custom,
-//                  ToolTable::onSynced (the bars' getters read again: the panels follow)
-// Version: 0.1.0 - the tool table, the toolbars built from it, the tools grouped by panel
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -78,7 +68,7 @@ enum class ToolKind {
 enum class ToolPanel {
     // documents
     Clipboard, Style, Font, Paragraph, Lists, Insert, Page, Review, Table, Picture, Chart,
-    // spreadsheets (and Clipboard, Insert, Page, Chart)
+    // spreadsheets (and Clipboard, Insert, Page, Chart, Picture)
     Cell, Alignment, Number, Data, Pivot,
     // presentations (and Clipboard, Insert, Picture, Table, Chart)
     Slide, Text, Arrange, Shape, Transitions, Show,
@@ -91,7 +81,7 @@ enum class ToolPanel {
 enum class ToolContext {
     AlwaysShown,       // not "Always": X11 defines that
     InTable,           // a document's caret in a table
-    PictureSelected,   // a picture selected (a document's, a slide's)
+    PictureSelected,   // a picture selected (a document's, a sheet's, a slide's)
     ChartSelected,     // a chart selected (a document's, a sheet's, a slide's)
     ShapeSelected,     // one or more shapes of a slide selected
     TextSelected,      // a slide's text being edited, or a shape with text selected

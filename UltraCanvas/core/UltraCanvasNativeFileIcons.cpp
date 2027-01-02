@@ -7,8 +7,6 @@
 // does on Windows, and their icons are in them. Windows itself uses the
 // shell instead (OS/MSWindows/UltraCanvasWindowsFileIcons.cpp), which also
 // covers the file types only a registry association can answer for.
-// Version: 1.2.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasNativeFileIcons.h"
 #include "UltraCanvasDesktopEntry.h"

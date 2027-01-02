@@ -1,34 +1,4 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
-// Version: 0.7.0 - a dark look: the window, the panes, the stepper, the dialogs and the Tools step's rows
-//                  take the look in force (UltraCanvasStartTheme.h) and follow a change of it
-// Version: 0.6.0 - a Theme button in the header: System, Light or Dark for UltraCanvasStart alone
-// Version: 0.5.0 - the Framework step's "Newest SDK" row: the server's pub/LATEST
-//                  against the SDK in use, Download <version> for a newer one,
-//                  the matching UltraCanvasStart linked; Move a project...
-//                  points an existing project at the SDK in the prefix field
-// Version: 0.4.6 - Download fetches the SDK from start.ultraos.eu into a chosen
-//                  folder, checks it against SHA256SUMS and unpacks it there;
-//                  the download page row is the archive's address
-// Version: 0.4.5 - the install and build output reach the console in batches,
-//                  one UI update per 100 ms drain, not one per line
-// Version: 0.4.4 - Windows without MSYS2: Install sets it up with winget, updates
-//                  it and installs the missing with its pacman, then finds it
-//                  again; any stage of the stepper can be clicked; the install
-//                  and build output as it comes
-// Version: 0.4.3 - the Tools step: a missing row's switch can be flipped,
-//                  off leaves that package out of the install
-// Version: 0.4.2 - the SDK from the UltraOS download page: Download page opens it in
-//                  the browser, Unpack... unpacks the archive the user fetched
-// Version: 0.4.1 - None (a local IDE or compiler) first among the AI assistants,
-//                  in red; it turns the instruction file and the cloud option off
-// Version: 0.4.0 - step 6, Build: the skeleton compiled from the window (StartBuild),
-//                  the first prompt and the report after it
-// Version: 0.3.1 - the Tools step: a row per check with a switch for whether
-//                  it is there, and what Install will do above them
-// Version: 0.3.0 - the stepper: five steps, Back / Next, the Guide and the
-//                  Report as dialogs (the workflow proposal, implemented)
-// Version: 0.2.0 - UltraMail's look: theme header, cards, Markdown views
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasStartWindow.h"
 
@@ -614,9 +584,6 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildToolsStep() {
     ContainerStyle listStyle = checksList_->GetContainerStyle();
     listStyle.autoShowScrollbars = true;
     listStyle.autoShowHorizontalScrollbar = false;
-    listStyle.scrollbarStyle.trackSize = Theme::kScrollbarWidth;
-    listStyle.scrollbarStyle.thumbCornerRadius = Theme::kScrollbarWidth / 2;
-    listStyle.scrollbarStyle.trackCornerRadius = Theme::kScrollbarWidth / 2;
     checksList_->SetContainerStyle(listStyle);
     checksList_->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     Theme::Grow(checksList_);
@@ -648,6 +615,8 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildFrameworkStep
     frameworkBadge_->SetVariant(BadgeVariant::Neutral);
     wayRow->AddChild(frameworkBadge_);
     card->AddChild(wayRow);
+    sdkWarning_ = Theme::MakeHint("ucsSdkWarning", SdkSystemWarning(profile_), 34, Theme::WarnText);
+    card->AddChild(sdkWarning_);
 
     // ----- the SDK -----
     Theme::AddKeyValue(card, "ucsFwVersion", "UltraCanvas", version +
@@ -677,7 +646,8 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildFrameworkStep
         // Secondary: the step's one accent button stays Download.
         updateDownloadButton_ = Theme::MakeButton("ucsFwUpdateDownload", "Download", false, 150);
         updateDownloadButton_->onClick = [this]() {
-            if (update_.ok && !update_.latest.empty()) DownloadSdkArchive(update_.latest);
+            const std::string version = SdkVersionToOffer(update_, InstalledSdkVersion());
+            if (!version.empty()) DownloadSdkArchive(version);
         };
         updateDownloadButton_->SetVisible(false);
         row->AddChild(updateDownloadButton_);
@@ -1152,6 +1122,22 @@ std::string Megabytes(int64_t bytes) {
 
 void UltraCanvasStartWindow::DownloadSdkArchive(const std::string& version) {
     if (working_) return;
+    if (SdkFitsSystem(profile_)) {
+        FetchSdkArchive(version);
+        return;
+    }
+    UltraCanvasDialogManager::ShowConfirmation(
+        SdkSystemWarning(profile_) + "\n\nDownload it anyway?",
+        "The SDK is not made for this system",
+        [this, version](bool confirmed) {
+            if (confirmed) FetchSdkArchive(version);
+            else SetStatus("The SDK was not downloaded. Choose \"A clone, built from source\" to go on.");
+        },
+        window_.get());
+}
+
+void UltraCanvasStartWindow::FetchSdkArchive(const std::string& version) {
+    if (working_) return;
     const std::string archiveName = SdkArchiveName(profile_.platform, version, profile_.architecture);
     if (!SdkDownloadAvailable()) {
         OpenURL(SdkDownloadUrl(profile_.platform, version, profile_.architecture));
@@ -1292,7 +1278,7 @@ std::string UltraCanvasStartWindow::InstalledSdkVersion() const {
 
 void UltraCanvasStartWindow::RefreshUpdateRow() {
     if (!updateText_) return;
-    bool offer = false;
+    std::string offered;   // the version to download; empty: none
     std::string text;
     if (updateChecking_) {
         text = "asking " + SdkLatestUrl() + "...";
@@ -1308,18 +1294,22 @@ void UltraCanvasStartWindow::RefreshUpdateRow() {
         const bool newer = CompareVersions(update_.latest, installed) > 0;
         if (!newer) {
             text = update_.latest + " - the SDK in use (" + installed + ") is the newest";
-        } else if (!update_.archiveListed) {
-            text = update_.latest + " is out, without " + update_.archive + " yet";
         } else {
-            text = update_.latest + " is newer than " + installed;
-            offer = true;
+            offered = SdkVersionToOffer(update_, installed);
+            if (offered.empty()) {
+                text = update_.latest + " is out, without " + update_.archive + " yet";
+            } else {
+                text = offered + " is newer than " + installed;
+                if (offered != update_.latest) text += "; " + update_.latest + " has no SDK for this machine yet";
+            }
         }
     }
+    const bool offer = !offered.empty();
     updateText_->SetText(text);
     if (updateDownloadButton_) {
         updateDownloadButton_->SetVisible(offer);
         if (offer) {
-            updateDownloadButton_->SetText("Download " + update_.latest);
+            updateDownloadButton_->SetText("Download " + offered);
             Theme::FitToLabel(updateDownloadButton_, 150);
             updateDownloadButton_->SetDisabled(working_);
         }
@@ -1327,8 +1317,8 @@ void UltraCanvasStartWindow::RefreshUpdateRow() {
     if (updateStartRow_) {
         updateStartRow_->SetVisible(offer);
         if (offer && updateStartLink_) {
-            const std::string url = StartAppDownloadUrl(profile_.platform, update_.latest, profile_.architecture);
-            const std::string label = StartAppArchiveName(profile_.platform, update_.latest, profile_.architecture) +
+            const std::string url = StartAppDownloadUrl(profile_.platform, offered, profile_.architecture);
+            const std::string label = StartAppArchiveName(profile_.platform, offered, profile_.architecture) +
                                       " - its checks know what the new SDK needs";
             updateStartLink_->SetText("<u>" + Theme::EscapeMarkup(label) + "</u>");
             LabelTextLink link;
@@ -1687,12 +1677,17 @@ void UltraCanvasStartWindow::RefreshFrameworkStep() {
     const bool sdk = !wayPicker_ || wayPicker_->GetSelectedIndex() == 0;
     const std::string prefix = sdkPrefixInput_ ? sdkPrefixInput_->GetText() : "";
     if (sdkRow_) sdkRow_->SetVisible(sdk);
+    const bool sdkFits = SdkFitsSystem(profile_);
+    if (sdkWarning_) sdkWarning_->SetVisible(sdk && !sdkFits);
     if (moveProjectButton_) moveProjectButton_->SetDisabled(working_ || prefix.empty());
     RefreshUpdateRow();
     if (frameworkBadge_) {
         if (!sdk) {
             frameworkBadge_->SetText("clone and build");
             frameworkBadge_->SetVariant(BadgeVariant::Info);
+        } else if (!sdkFits) {
+            frameworkBadge_->SetText("made for Ubuntu " + std::string(kSdkUbuntuVersion));
+            frameworkBadge_->SetVariant(BadgeVariant::Warning);
         } else if (prefix.empty()) {
             frameworkBadge_->SetText("no SDK yet");
             frameworkBadge_->SetVariant(BadgeVariant::Warning);
@@ -1714,7 +1709,8 @@ void UltraCanvasStartWindow::RefreshFrameworkStep() {
                     "(from the address above, or from the GitHub release).\n";
             text += "3. Or unpack it yourself and use **Find...** to point at the folder.\n";
             text += "4. The prefix goes into the project's `CMakePresets.json` as `CMAKE_PREFIX_PATH`.\n";
-            text += "5. **Newest SDK** asks " + SdkLatestUrl() + " for the newest release. When it is newer "
+            text += "5. **Newest SDK** asks " + SdkLatestUrl() + " for the newest release (or, while that "
+                    "has no SDK for this machine, the newest one that has). When it is newer "
                     "than the SDK in use, **Download** it, then **Move a project...** points an existing "
                     "project at it. The UltraCanvasStart of that release is linked too: its Tools step "
                     "knows what the newer SDK needs.\n";

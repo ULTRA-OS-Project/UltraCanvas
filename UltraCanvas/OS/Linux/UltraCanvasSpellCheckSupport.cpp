@@ -1,7 +1,5 @@
 // OS/Linux/UltraCanvasSpellCheckSupport.cpp
 // Linux native spell check backend built on enchant-2
-// Version: 1.0.1
-// Last Modified: 2026-08-24
 // Author: UltraCanvas Framework
 //
 // enchant-2 is the same broker GTK, LibreOffice and Firefox use on Linux, so

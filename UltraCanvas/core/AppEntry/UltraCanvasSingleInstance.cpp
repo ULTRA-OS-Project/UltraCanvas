@@ -7,31 +7,6 @@
 // hand-off needs UltraMessage, a separate module the core does not link, and
 // the function defines ULTRACANVAS_SINGLE_INSTANCE_HAVE_ULTRAMESSAGE where
 // the build has it.
-// Version: 1.8.0 - a newer build takes over from an older copy (TakeOverOlderCopies): it
-//                  asks the copy to give way on `<appId>.yield`, and ends one built
-//                  before there was a take-over when the application allows it
-// Version: 1.7.0 - HandOffMessage: what a start says on the terminal about the running
-//                  copy, in the person's language
-// Version: 1.6.0 - the "already running" alert says why the running copy was not brought
-//                  forward - the bus's own reason, or that the copy did not answer - and
-//                  its texts go through Tr
-// Version: 1.5.0 - BringToFront brings the window to the virtual desktop in view
-//                  (MoveToCurrentDesktop), also behind an open dialog
-// Version: 1.4.0 - a listening copy that lost the bus (the process hosting
-//                  the broker ended) is on it again within a second, hosting
-//                  it when nobody does - the endpoint reconnects by itself
-//                  (UltraMsgConnectOptions::autoReconnect) and the watch
-//                  joins a copy that never got on; it stayed deaf until it
-//                  was restarted, and every later start said "already
-//                  running" - a pinned UltraSnip preloaded by the desktop, say
-// Version: 1.3.0 - a start that cannot hand over retries the lock while it
-//                  waits: a copy whose window has closed but whose process is
-//                  still ending no longer makes it say "already running"
-// Version: 1.2.0 - the answer goes out from the bus thread, so a busy window
-//                  no longer makes the other start wait and give up
-// Version: 1.1.0 - MakeOpenRequest / RequestPaths / ListenOpen
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSingleInstance.h"
@@ -120,6 +95,17 @@ namespace UltraCanvas {
         // outlasts a copy that never finishes ending, and then starts.
         constexpr int kStartingGraceMs = 15000;
         constexpr int kRetryPauseMs = 250;
+        // The monitor a start was made on, beside what the application asks for.
+        constexpr const char* kLaunchScreenKey = "launchScreen";
+
+        struct RequestedScreenScope {
+            explicit RequestedScreenScope(const LaunchScreen* screen) {
+                UltraCanvasWindowBase::SetRequestedScreen(screen);
+            }
+            ~RequestedScreenScope() { UltraCanvasWindowBase::SetRequestedScreen(nullptr); }
+            RequestedScreenScope(const RequestedScreenScope&) = delete;
+            RequestedScreenScope& operator=(const RequestedScreenScope&) = delete;
+        };
 
         // Each application's endpoint has an app id of its own, ".instance"
         // after the application's, so an endpoint the application keeps for
@@ -213,7 +199,10 @@ namespace UltraCanvas {
 
     UltraCanvasSingleInstance::Start UltraCanvasSingleInstance::HandOff(const JSONValue& request,
                                                                         const std::string& lockPath) {
-        const JSONValue body = request.IsObject() ? request : JSONValue::MakeObject();
+        JSONValue body = request.IsObject() ? request : JSONValue::MakeObject();
+        // Where this start was made, for the window that comes forward.
+        LaunchScreen startedOn;
+        if (GetStartScreen(startedOn)) body.Set(kLaunchScreenKey, JSONValue(LaunchScreenToText(startedOn)));
         HandOffFailure& failure = LastHandOffFailure();
         failure = HandOffFailure();
         std::string busError;
@@ -334,12 +323,27 @@ namespace UltraCanvas {
                 app->PostToUIThread([run, live, name, body = message.body]() {
                     if (!live->load()) return;   // Close() came first
                     debugOutput << name << ": another start asked for the window" << std::endl;
+                    // While the request is carried out: the window it shows
+                    // opens on the monitor the start was made on.
+                    LaunchScreen startedOn;
+                    const bool known = LaunchScreenFromText(body.Get(kLaunchScreenKey).GetString(), startedOn);
+                    const RequestedScreenScope there(known ? &startedOn : nullptr);
                     if (*run) (*run)(body);
                 });
             },
             options);
         if (subscription == UltraMsgInvalidHandle) return false;
         subscription_ = subscription;
+        if (scriptable_ && !scripts_) {
+            UltraCanvasScriptBridgeOptions scripts;
+            scripts.endpoint = endpoint;
+            scripts.appId = appId_;
+            scripts.name = displayName_;
+            scripts.activate = [] { BringToFront(); };
+            if (open_) scripts.open = [open = open_](const std::vector<std::string>& paths) { (*open)(paths); };
+            scripts_ = UltraCanvasScriptBridge::Start(std::move(scripts));
+            if (scripts_) UltraScriptApplications::SetTransport(scripts_);
+        }
         return true;
     }
 
@@ -392,6 +396,12 @@ namespace UltraCanvas {
         watchWake_.notify_all();
         if (watch_.joinable()) watch_.join();
         std::lock_guard<std::mutex> bus(busMutex_);
+        const auto scripts = std::move(scripts_);            // gone after the endpoint: one of its threads may wait on it
+        scripts_.reset();
+        if (scripts) {
+            UltraScriptApplications::SetTransport(nullptr);
+            scripts->Stop();
+        }
         if (subscription_ != 0) UltraMsg_Unsubscribe(subscription_);
         subscription_ = 0;
         if (yieldSubscription_ != 0) UltraMsg_Unsubscribe(yieldSubscription_);
@@ -478,13 +488,14 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasSingleInstance::ListenOpen(OpenHandler openPaths) {
-        Listen([openPaths = std::move(openPaths)](const JSONValue& request) {
+        open_ = openPaths ? std::make_shared<OpenHandler>(std::move(openPaths)) : nullptr;
+        Listen([open = open_](const JSONValue& request) {
             const std::vector<std::string> paths = RequestPaths(request);
-            if (paths.empty() || !openPaths) {
+            if (paths.empty() || !open) {
                 BringToFront();
                 return;
             }
-            openPaths(paths);
+            (*open)(paths);
         });
     }
 
@@ -540,6 +551,7 @@ namespace UltraCanvas {
         // window follows a dialog that does not name it as its parent.
         if (!dialogs.empty()) {
             if (main) main->MoveToCurrentDesktop();
+            if (main) main->FollowRequestedScreen(false);
             dialogs.back()->RaiseAndFocus();
             return;
         }

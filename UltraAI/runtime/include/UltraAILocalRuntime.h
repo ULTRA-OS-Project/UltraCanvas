@@ -45,18 +45,11 @@
 //
 // Nothing here draws. The framework's "Get a local model" dialog and the
 // dashboard's Local models and Model topics pages are built on top of it.
-// Version: 0.5.0 - catalogue sources (LocalAI galleries), Hugging Face
-//                  search, the accelerator per engine, no default gallery
-//                  address, installed models a catalogue no longer lists
-// Version: 0.4.0 - speech models (whisper-server); ListModels leaves out
-//                  models whose engine has no build for this platform
-// Version: 0.3.0 - signed galleries: trustedKeys, keys.json pinned on first
-//                  use, every refreshed document checked (RefreshGallery)
-// Version: 0.2.0 - topics: the server's topics.json, the user's model per
-//                  topic, new models (ListTopics, ModelForTopic,
-//                  TopicPreferences, NewModels, ApplyTopicUpdates)
-// Version: 0.1.0
-// Last Modified: 2026-11-15
+// Lending: what is asked inside an OwnUse::LentScope (UltraAIOwnUse.h) is
+// asked for somebody else - an Ultra AI Pool. An engine started for that is
+// marked in the shared record and gives way: Ensure() for the owner of this
+// computer ends such engines of other models first and takes over one of the
+// same model, and a start under way for others is given up.
 // Author: UltraAI Module
 #pragma once
 
@@ -79,7 +72,7 @@ enum class DownloadPolicy { Never, Ask, Automatic };
 
 // How a model suits this computer (LocalRuntime::Fit).
 enum class ModelFit {
-    Recommended,   // fits the GPU's dedicated memory: full offload
+    Recommended,   // fits the memory the GPU can use: full offload
     RunsOnCpu,     // fits system memory; runs on the CPU (or partly offloaded)
     TooLarge,      // does not fit; refused by Ensure
     Unknown        // no requirements on record (a user-supplied file)
@@ -100,9 +93,21 @@ struct HardwareProfile {
         std::string vendor;             // "NVIDIA", "AMD", "Intel", "Apple"
         std::string model;
         uint64_t    videoMemoryBytes = 0;   // dedicated
+        uint64_t    sharedMemoryBytes = 0;  // system memory an integrated GPU may borrow; 0 for a card
         bool        discrete = false;
+
+        // What a model can be loaded into: the larger of the two. Not their
+        // sum - the dedicated part of an integrated GPU is a small slice of
+        // the same memory.
+        uint64_t UsableMemoryBytes() const {
+            return videoMemoryBytes > sharedMemoryBytes ? videoMemoryBytes : sharedMemoryBytes;
+        }
     };
     std::vector<Gpu> gpus;
+
+    // The neural processors found ("Intel(R) AI Boost"), by name. No engine
+    // of the runtime uses one yet; the list says what is there.
+    std::vector<std::string> npus;
 
     // The accelerators this machine can use, in preference order, derived
     // from the GPUs: "metal" on macOS, "vulkan" where a GPU is present on
@@ -111,7 +116,8 @@ struct HardwareProfile {
     // offered; they are never chosen automatically.
     std::vector<std::string> accelerators;
 
-    // The largest dedicated GPU memory among the GPUs; 0 without one.
+    // The most memory one of the GPUs can use (Gpu::UsableMemoryBytes); 0
+    // without a GPU.
     uint64_t LargestGpuMemoryBytes() const;
 
     // This platform's id, from compile-time macros.
@@ -127,7 +133,7 @@ struct HardwareProfile {
 
 // One downloadable engine build.
 struct EngineBundleInfo {
-    std::string engineId;               // "llama-server", "whisper-server", ...
+    std::string engineId;               // "llama-server", "whisper-server", "sd-server", ...
     std::string version;
     std::string platform;               // "linux-x64", ...
     std::string accelerator;            // "cpu", "vulkan", "metal", "cuda12", "rocm"
@@ -162,6 +168,9 @@ struct LocalModelFile {
     // A vision projector, handed to the engine beside the model (--mmproj).
     // A file whose name starts with "mmproj" is one without saying so.
     bool        projector = false;
+    // What a file beside the model itself is for, of a picture model that
+    // comes in parts: "textencoder" or "vae". "" = the model itself.
+    std::string role;
 };
 
 // Where a model came from: the curated catalogue, a file the user has, a
@@ -184,6 +193,7 @@ struct LocalModelInfo {
     std::string homepage;               // a page about the model (its repository), when the source names one
     std::vector<LocalModelFile> files;
     uint64_t    sizeBytes = 0;          // sum of the files
+    uint64_t    sharedBytes = 0;        // of these: files an installed model already brought, not downloaded again (0 once installed)
     uint64_t    memoryBytes = 0;        // what it needs in system memory; 0 = unknown
     uint64_t    gpuMemoryBytes = 0;     // what full GPU offload needs; 0 = unknown
     int32_t     contextWindow = 0;
@@ -231,6 +241,7 @@ struct RunningEngineInfo {
     int64_t     startedUnix = 0;
     int64_t     lastUsedUnix = 0;
     bool        ownedByThisProcess = false;
+    bool        lent = false;           // started for others, not used by the owner since
 };
 
 // A place the list of models is downloaded from (RefreshCatalogueSources).
@@ -516,17 +527,25 @@ public:
     // "needs-install" when a download is needed and not allowed (the
     // framework dialog's cue), "too-large" when the model does not fit,
     // ProviderError when the engine would not start (the log's last lines
-    // in the message), NetworkError when a download failed.
+    // in the message), NetworkError when a download failed; Cancelled with
+    // providerCode "own-use" when it was asked for others and the owner
+    // uses AI.
     Error Ensure(const std::string& modelId, EngineEndpoint& outEndpoint,
                  bool allowDownload = false);
     // Record that an endpoint was used, so the idle sweep leaves it alone.
     void Touch(const EngineEndpoint& endpoint);
+    // Whether the engine behind an endpoint is still there: an idle sweep,
+    // or the owner's request for another model, may have ended it.
+    bool Runs(const EngineEndpoint& endpoint) const;
 
     // ----- Lifecycle -----
 
     // Stop engines nobody used for the idle time, and forget records whose
     // process is gone. Ensure() runs it too.
     void StopIdle();
+    // Stop the engines that only others used (see "Lending" above), but for
+    // the one serving `exceptModelId`: their memory is the owner's again.
+    void StopLent(const std::string& exceptModelId = "");
     // Stop every engine in the shared record.
     void StopAll();
     // Stop the engine serving one model, if any.

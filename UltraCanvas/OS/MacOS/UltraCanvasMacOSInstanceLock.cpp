@@ -6,8 +6,6 @@
 // outlives the process that took it. The file keeps the holder's process id,
 // for a person looking at it; nothing reads it back. The same code serves
 // OS/Linux and OS/MacOS, which are separate platform folders.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInstanceLock.h"

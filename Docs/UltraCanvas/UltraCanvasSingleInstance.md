@@ -77,6 +77,11 @@ when nobody else does. Without that, a copy that outlived the bus's host
 answered nothing for the rest of its life, and every later start ended in
 "already running".
 
+The request also carries **the monitor the start was made on**, where that is
+known (`UltraCanvasLaunchScreen.h`). While the handler runs, a hidden window it
+shows opens there, and with `LaunchScreen::moveOpenWindow` - a desktop's click
+- an open window it raises moves there. The application does nothing for it.
+
 The running copy **answers from the bus thread at once** and only then queues
 the request for its UI thread. A window that is busy - a native dialog that
 holds the event loop, a long load - therefore never makes the other start wait
@@ -148,18 +153,41 @@ not saved, so the flag is for an application that holds nothing of its own.
 | `SetOnYield(onYield)` | What this copy does on its UI thread when a newer start takes over; by default `RequestExit()`. It must end the process: the newer start waits fifteen seconds for the lock. |
 | `TookOver()` | True when `Claim()` answered `First` because an older copy gave way or was ended. |
 | `CompareVersions(a, b)` | Negative when `a` is older than `b`, 0 when the same, positive when newer - part by part as numbers (`"0.1.10"` after `"0.1.9"`; a missing part is 0, letters after a part's digits are ignored). |
+| `SetScriptable(scriptable)` | Before `Listen()`: whether UltraScripts of other applications may control this one, once its user has allowed it (see *Scripts*); on by default. |
 | `Close()` | Stops listening. The lock stays until the object goes, so no second copy slips in while this one shuts down. |
 | `BringToFront()` | Restores and raises the first window that is not a dialog, or the open dialog, which keeps what is typed in it. A window on another virtual desktop (workspace) is brought to the one in view, where the start that asked for it was made - with its window, when a dialog is what comes forward (`UltraCanvasWindowBase::MoveToCurrentDesktop`, which `RaiseAndFocus` calls; X11 - elsewhere the system decides whether the window comes over or the desktop changes). |
 | `RunAlreadyRunningAlert(app, displayName)` | *"<displayName> is already running."*, then runs the event loop until it is dismissed. Returns `EXIT_SUCCESS`. When this process's `Claim()` answered `AlreadyRunning`, the alert also says why the running copy's window did not come by itself: the bus's own reason when the bus could not be joined ("It could not be asked to come forward: ..." - a bus folder that is not this user's alone, a path too long for a socket), or "It did not answer when asked to come forward." when the copy is on the bus and silent. All of it in the application's language (`Tr`, the standard set): `Claim()` loads the language before it asks the bus, since the bus words its reason when it refuses. |
 | `HandOffMessage(displayName, note)` | The one line a start says on the terminal about the copy already running, without the line end, in the person's language: `HandOffNote::Running` ("... is already running."), `BroughtForward` ("...: brought it forward.", the default), `RequestTaken` ("...: handed the request to it.") or `OpeningHere` ("... but did not answer: opening a window here."). For the applications that are started from a terminal or by the desktop with `--background`; it loads the language itself when the start has no application yet. |
+
+## Scripts
+
+While it listens, an application can be controlled by the scripts of others,
+and its own scripts can control others:
+
+```js
+const viewer = application("UltraViewer");
+viewer.open("/home/me/photo.jpg");
+viewer.window().choose("View", "Zoom In");
+```
+
+`UltraCanvasScriptBridge` (`UltraCanvasScriptBridge.h`) does that on the same
+endpoint; `Listen()` starts it, `Close()` ends it. The application asks its
+user once for each application that wants to control it. Its windows, buttons
+and menus are what a script finds; for `ListenOpen` applications also
+`open(path)`. What else an application offers it says with
+`UltraScriptApplications::SetVisitor` - see
+[UltraScript](../Modules/UltraScript/README.md#other-applications).
+
+An application whose windows show secrets keeps scripts out with
+`SetScriptable(false)`: UltraPassword and UltraAuthenticator do.
 
 ## Why it is compiled into the application
 
 The hand-off needs UltraMessage, a separate module the core library does not
 link. `ultracanvas_single_instance(<target>)`
 (`cmake/UltraCanvasSingleInstance.cmake`) therefore compiles
-`core/AppEntry/UltraCanvasSingleInstance.cpp` into the executable and links
-UltraMessage where the build has it. Without UltraMessage the lock still stops
+`core/AppEntry/UltraCanvasSingleInstance.cpp`, and `UltraCanvasScriptBridge.cpp`
+with it, into the executable and links UltraMessage where the build has it. Without UltraMessage the lock still stops
 a second copy, and `Claim()` answers `AlreadyRunning` rather than `HandedOff`.
 
 ## Who uses it

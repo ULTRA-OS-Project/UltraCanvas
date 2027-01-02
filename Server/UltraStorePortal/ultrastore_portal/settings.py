@@ -1,30 +1,11 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
-
-Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
-Version: 0.22.0 - the app storage (cloud storage; its settings are the operator's, in the database)
-Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
-Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
-Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
-                  FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR)
-Version: 0.16.0 - recovery keys (ESCROW_KEY, RECOVERY_CODE_MINUTES, RECOVERY_CODES_PER_DAY)
-Version: 0.12.0 - the affiliates' holdback and payout minimum (AFFILIATE_HOLDBACK_..., _PAYOUT_MINIMUM)
-Version: 0.11.0 - the binding's win-back (AFFILIATE_WINBACK_MONTHS, _WINBACK_DAYS)
-Version: 0.10.0 - affiliates (AFFILIATES, AFFILIATE_..., TEXT_GATEWAY_...)
-Version: 0.9.0 - tax and payouts (SELLER_..., INVOICE_PREFIX, PAYOUT_HOLD_DAYS, PAYOUT_MINIMUM)
-Version: 0.8.0 - leaving an account (ACCOUNT_CLOSED_DAYS, ACCOUNT_DELETION_GRACE_DAYS)
-Version: 0.7.0 - the store's fee (STORE_FEE_PERCENT)
-Version: 0.5.0 - advertising (PROMOTE, PROMOTE_TOPUPS, PROMOTE_CURRENCY)
-Version: 0.4.0 - the account's own address (ACCOUNT_URL) and the OpenID
-                 Connect provider's settings (OIDC_...)
-Version: 0.3.0 - the portal_ui template library, messages as Bootstrap alerts;
-                 a password is 8 to 64 characters
-Version: 0.1.0
 """
 
 from __future__ import annotations
 
 import os
+import re
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -148,6 +129,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.feedback",
     "ultrastore_portal.news",
     "ultrastore_portal.storage",
+    "ultrastore_portal.reviews",
 ]
 
 MIDDLEWARE = [
@@ -178,7 +160,11 @@ TEMPLATES = [
                 "ultrastore_portal.web.context.portal",
             ],
             # {% load portal_ui %}: a form's field drawn with Bootstrap's classes (web/ui.py).
-            "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures"},
+            "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures",
+                          # {% load portal_take_part %}: the invitations to publish and to advertise (web/take_part.py).
+                          "portal_take_part": "ultrastore_portal.web.take_part",
+                          # {% load portal_seo %}: a page's one address, and what stays out of an index (web/seo.py).
+                          "portal_seo": "ultrastore_portal.web.seo"},
         },
     },
 ]
@@ -248,6 +234,36 @@ RECOVERY_CODE_MINUTES = int(env("RECOVERY_CODE_MINUTES", "10"))
 RECOVERY_CODES_PER_DAY = int(env("RECOVERY_CODES_PER_DAY", "5"))
 if RECOVERY_CODE_MINUTES < 1 or RECOVERY_CODES_PER_DAY < 1:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_RECOVERY_CODE_MINUTES and ULTRASTORE_PORTAL_RECOVERY_CODES_PER_DAY are at least 1")
+# UltraShield at the account's doors (accounts/shield.py): making an account,
+# the confirmation link again, a new password. So many mails to one address in
+# a day; so many requests free for one network in an hour, then a puzzle
+# ("auto"; "always": every request; "off": none) that starts at
+# ACCOUNT_PUZZLE_BITS and gets a bit harder each time the network's requests
+# double; and no more than ACCOUNT_REQUESTS_MOST_PER_HOUR for one network.
+ACCOUNT_PUZZLE = env("ACCOUNT_PUZZLE", "auto").strip().lower()
+ACCOUNT_MAILS_PER_ADDRESS_PER_DAY = int(env("ACCOUNT_MAILS_PER_ADDRESS_PER_DAY", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL", "300"))
+ACCOUNT_REQUESTS_MOST_PER_HOUR = int(env("ACCOUNT_REQUESTS_MOST_PER_HOUR", "60"))
+ACCOUNT_PUZZLE_BITS = int(env("ACCOUNT_PUZZLE_BITS", "18"))
+ACCOUNT_PUZZLE_MAX_BITS = int(env("ACCOUNT_PUZZLE_MAX_BITS", "24"))
+# Signing in (accounts/shield.py): tries in a quarter of an hour for one network
+# at one account; wrong passwords an account may have had in an hour, from
+# anywhere, before every further try costs the puzzle; the same for one
+# network, whichever accounts; and where that network is refused for the hour.
+SIGNIN_TRIES = int(env("SIGNIN_TRIES", "10"))
+SIGNIN_FREE_FAILURES = int(env("SIGNIN_FREE_FAILURES", "5"))
+SIGNIN_NETWORK_FREE_FAILURES = int(env("SIGNIN_NETWORK_FREE_FAILURES", "20"))
+SIGNIN_NETWORK_MOST_FAILURES = int(env("SIGNIN_NETWORK_MOST_FAILURES", "200"))
+if SIGNIN_TRIES < 1 or SIGNIN_FREE_FAILURES < 1 or SIGNIN_NETWORK_FREE_FAILURES < 1 or SIGNIN_NETWORK_MOST_FAILURES < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SIGNIN_TRIES, _SIGNIN_FREE_FAILURES, _SIGNIN_NETWORK_FREE_FAILURES and "
+                               "_SIGNIN_NETWORK_MOST_FAILURES are at least 1")
+if ACCOUNT_PUZZLE not in ("auto", "always", "off"):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_PUZZLE is auto, always or off")
+if (ACCOUNT_MAILS_PER_ADDRESS_PER_DAY < 1 or ACCOUNT_REQUESTS_MOST_PER_HOUR < 1 or ACCOUNT_REQUESTS_FREE_PER_HOUR < 0
+        or not 1 <= ACCOUNT_PUZZLE_BITS <= ACCOUNT_PUZZLE_MAX_BITS <= 32):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_MAILS_PER_ADDRESS_PER_DAY and _ACCOUNT_REQUESTS_MOST_PER_HOUR are at least 1, "
+                               "_ACCOUNT_PUZZLE_BITS from 1 to _ACCOUNT_PUZZLE_MAX_BITS, which is 32 at most")
 
 LANGUAGE_CODE = "en"
 TIME_ZONE = "UTC"
@@ -352,6 +368,25 @@ LICENCE_SEED = env("LICENCE_SEED")
 GRACE_DAYS = int(env("GRACE_DAYS", "7"))
 RESTRICTED_SECRET = env("RESTRICTED_SECRET") or ("development-only-link-secret" if (DEBUG or RUNNING_TESTS) else "")
 RESTRICTED_TTL = int(env("RESTRICTED_TTL", "600"))
+# The object storage the accounts' files are kept in (storage/objects.py):
+# a bucket behind the S3 API. For Cloudflare R2 the endpoint is
+# https://<account id>.eu.r2.cloudflarestorage.com for a bucket that is held
+# in the European Union (without ".eu" for one that is not), the region is
+# "auto", and the key is an R2 API token for this one bucket with the right
+# to read and write objects. Until the four are set there is no cloud
+# storage, and none is offered.
+STORAGE_ENDPOINT = env("STORAGE_ENDPOINT").rstrip("/")
+STORAGE_BUCKET = env("STORAGE_BUCKET")
+STORAGE_REGION = env("STORAGE_REGION", "auto")
+STORAGE_ACCESS_KEY_ID = env("STORAGE_ACCESS_KEY_ID")
+STORAGE_SECRET_ACCESS_KEY = env("STORAGE_SECRET_ACCESS_KEY")
+if STORAGE_ENDPOINT:
+    _storage = urlsplit(STORAGE_ENDPOINT)
+    if _storage.path or _storage.query or not _storage.netloc or "@" in _storage.netloc:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT is an address alone (https://<account id>.eu.r2.cloudflarestorage.com), "
+                                   "without the bucket: that is ULTRASTORE_PORTAL_STORAGE_BUCKET")
+    if _storage.scheme != "https" and not (_storage.scheme == "http" and _storage.hostname == "127.0.0.1" and (DEBUG or RUNNING_TESTS)):
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT begins with https://")
 # The store's fee: the percentage of what a buyer pays that the store keeps;
 # the rest is the publisher's share (billing/split.py). Written on each
 # payment when the money moves, so changing it here changes later sales only.
@@ -382,6 +417,24 @@ except InvalidOperation as error:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYOUT_MINIMUM is an amount, such as 25.00") from error
 if PAYOUT_HOLD_DAYS < 0 or not PAYOUT_MINIMUM.is_finite() or PAYOUT_MINIMUM < Decimal("0.01"):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYOUT_HOLD_DAYS is zero or more, ULTRASTORE_PORTAL_PAYOUT_MINIMUM at least 0.01")
+# Of the marketplace's goods these days, and an affiliate's until a commission
+# is approved, count from the delivery (billing/parcels.py). A parcel its
+# seller never marks delivered counts as delivered this many days after it was
+# sent. One that is not marked sent earns nobody anything yet.
+DELIVERY_ASSUMED_DAYS = int(env("DELIVERY_ASSUMED_DAYS", "30"))
+if DELIVERY_ASSUMED_DAYS < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS is zero or more")
+# A seller is reminded of a parcel that is not marked sent this many days after
+# it was paid, and every week from then on (shops/selling.py). 0: never.
+SHIP_REMINDER_DAYS = int(env("SHIP_REMINDER_DAYS", "3"))
+if SHIP_REMINDER_DAYS < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SHIP_REMINDER_DAYS is zero or more")
+# Whoever is paid - a publisher, an affiliate - and changes where the money
+# goes gets no payout for this many days (billing/paid_to.py): the time to
+# notice that it was somebody else. 0: payouts do not wait.
+PAYOUT_DETAILS_HOLD_DAYS = int(env("PAYOUT_DETAILS_HOLD_DAYS", "7"))
+if not 0 <= PAYOUT_DETAILS_HOLD_DAYS <= 60:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS is from 0 to 60")
 # Where a visitor without the native store gets it (the app page's link): a
 # path under the root as well.
 STORE_DOWNLOAD_URL = _under_root("STORE_DOWNLOAD_PATH")
@@ -399,6 +452,9 @@ PROMOTE_CURRENCY = (env("PROMOTE_CURRENCY") or "EUR").upper()
 # mail to the log, which is what a developer's machine wants.
 DEFAULT_FROM_EMAIL = env("MAIL_FROM", "UltraStore <noreply@localhost>")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# Where a person writes who does not agree with something, or has a question:
+# named where the portal tells them of a decision about their account.
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", "support@ultraos.eu") or "support@ultraos.eu"
 _smtp = env("SMTP_URL")
 if _smtp:
     _mail = urlsplit(_smtp)
@@ -431,14 +487,27 @@ LOGGING = {
 # The base commission in percent of the net price, out of the store's fee;
 # the superaffiliate's share of an affiliate's commission; the days a link
 # counts; the days a commission waits before it is approved. A text message
-# (the code that proves an affiliate's phone number) is one POST to the
-# gateway; without one the operator confirms the number at the review.
+# (the code that proves an affiliate's phone number) goes through BudgetSMS
+# (affiliates/texts.py); without its account the operator confirms the
+# number at the review.
 AFFILIATES = env("AFFILIATES", "0") == "1"
 try:
     AFFILIATE_BASE_PERCENT = Decimal(env("AFFILIATE_BASE_PERCENT", "5"))
     AFFILIATE_SUPER_PERCENT = Decimal(env("AFFILIATE_SUPER_PERCENT", "10"))
 except InvalidOperation as error:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_BASE_PERCENT and _SUPER_PERCENT are numbers of percent") from error
+# The project's own products earn an affiliate more, on every sale: the
+# publishers they are sold by, and the percent of the net price in all for
+# their software and for their hardware (the marketplace's goods). The base is
+# part of it; the rest comes out of that publisher's proceeds, as a boost does.
+AFFILIATE_OWN_PUBLISHERS = [slug.strip() for slug in env("AFFILIATE_OWN_PUBLISHERS", "ultra-os-project").split(",") if slug.strip()]
+try:
+    AFFILIATE_OWN_SOFTWARE_PERCENT = Decimal(env("AFFILIATE_OWN_SOFTWARE_PERCENT", "30"))
+    AFFILIATE_OWN_HARDWARE_PERCENT = Decimal(env("AFFILIATE_OWN_HARDWARE_PERCENT", "10"))
+except InvalidOperation as error:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_OWN_SOFTWARE_PERCENT and _OWN_HARDWARE_PERCENT are numbers of percent") from error
+if not all(0 <= percent <= 50 for percent in (AFFILIATE_OWN_SOFTWARE_PERCENT, AFFILIATE_OWN_HARDWARE_PERCENT)):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_OWN_SOFTWARE_PERCENT and _OWN_HARDWARE_PERCENT are from 0 to 50")
 AFFILIATE_LINK_DAYS = int(env("AFFILIATE_LINK_DAYS", "90"))
 AFFILIATE_APPROVAL_DAYS = int(env("AFFILIATE_APPROVAL_DAYS", "30"))
 # The binding (phase 2): a customer who has paid for nothing for more than
@@ -464,10 +533,25 @@ if not 0 <= AFFILIATE_BASE_PERCENT <= STORE_FEE_PERCENT:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_BASE_PERCENT comes out of the store's fee: from 0 to ULTRASTORE_PORTAL_STORE_FEE_PERCENT")
 if not 0 <= AFFILIATE_SUPER_PERCENT <= 50 or AFFILIATE_LINK_DAYS < 1 or AFFILIATE_APPROVAL_DAYS < 0:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_SUPER_PERCENT is from 0 to 50, _LINK_DAYS at least 1, _APPROVAL_DAYS zero or more")
-TEXT_GATEWAY_URL = env("TEXT_GATEWAY_URL")
-TEXT_GATEWAY_TOKEN = env("TEXT_GATEWAY_TOKEN")
-if TEXT_GATEWAY_URL and not TEXT_GATEWAY_URL.startswith("https://"):
-    raise ImproperlyConfigured("ULTRASTORE_PORTAL_TEXT_GATEWAY_URL is an https address")
+BUDGETSMS_USERNAME = env("BUDGETSMS_USERNAME")
+BUDGETSMS_USERID = env("BUDGETSMS_USERID")
+BUDGETSMS_HANDLE = env("BUDGETSMS_HANDLE")
+BUDGETSMS_FROM = env("BUDGETSMS_FROM") or "UltraStore"
+# Every text is the operator's money (affiliates/services.py, _count_text):
+# so many to one number in a day whoever asks, so many for one affiliate in
+# thirty days, and all of 24 hours together - past which the store sends none
+# and tells TEXTS_ALERT_EMAIL, once a day. TEXTS_PER_DAY is the bill's upper
+# bound; 0 sends none.
+AFFILIATE_TEXTS_PER_NUMBER_PER_DAY = int(env("AFFILIATE_TEXTS_PER_NUMBER_PER_DAY", "3"))
+AFFILIATE_TEXTS_PER_MONTH = int(env("AFFILIATE_TEXTS_PER_MONTH", "10"))
+TEXTS_PER_DAY = int(env("TEXTS_PER_DAY", "100"))
+TEXTS_ALERT_EMAIL = env("TEXTS_ALERT_EMAIL")
+if AFFILIATE_TEXTS_PER_NUMBER_PER_DAY < 1 or AFFILIATE_TEXTS_PER_MONTH < 1 or TEXTS_PER_DAY < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_TEXTS_PER_NUMBER_PER_DAY and _AFFILIATE_TEXTS_PER_MONTH are at least 1, _TEXTS_PER_DAY zero or more")
+if any((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)) and not all((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_USERNAME, _USERID and _HANDLE belong together: set all three, or none")
+if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_FROM is up to 11 letters and digits, or up to 16 digits")
 
 # The team's applications (accounts/operators.py): how long an operator's
 # sign-in at one of them lasts.

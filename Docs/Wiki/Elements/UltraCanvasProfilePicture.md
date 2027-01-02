@@ -87,7 +87,7 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `ChoosePicture` | `void ChoosePicture()` | The file dialog, then the crop dialog; the picture chosen replaces this one and onPictureChanged reports it. Cancel at either step changes nothing. |
-| `PlacePicture` | `void PlacePicture(const std::string& sourcePath)` | The crop dialog for a picture already chosen (a file dropped, a photo taken), then as ChoosePicture. |
+| `PlacePicture` | `void PlacePicture(const std::string& sourcePath)` | The crop dialog for a picture already chosen (a file dropped, a photo taken), then as ChoosePicture. A file that is no bitmap - a drawing, a layered image, a 3D model - is drawn on white first, on a worker thread, into a file of the output folder that goes with the dialog. |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `PictureRect` | `Rect2Df PictureRect() const` | The circle: the element's largest centred square. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |

@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasRequirementDiagramExamples.cpp
 // Demo examples for UltraCanvasRequirementDiagram — SysML requirement diagram
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs fill
-//                  the page area beside the status card, every text sized to fit,
-//                  buttons as wide as their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // The four tabs reproduce the four reference images from

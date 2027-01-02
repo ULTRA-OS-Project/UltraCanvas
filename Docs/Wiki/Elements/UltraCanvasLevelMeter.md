@@ -73,7 +73,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `textColor` | `Color textColor = Color(40, 40, 40)` |  |
 | `iconColor` | `Color iconColor = Color(60, 60, 60)` |  |
 | `disabledColor` | `Color disabledColor = Color(180, 180, 180)` |  |
-| `cornerRadius` | `int cornerRadius = 4` |  |
+| `cornerRadius` | `int cornerRadius = static_cast<int>(ThemeRadius::Control)` | or a number of pixels |
 | `buttonSize` | `int buttonSize = 36` |  |
 | `meterHeight` | `int meterHeight = 10` |  |
 | `showDeviceSelect` | `bool showDeviceSelect = true` |  |

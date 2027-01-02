@@ -1,9 +1,5 @@
 // VirtualFS/core/VirtualFSManager.cpp
 // Core manager implementation for VirtualFS
-// Version: 1.2.0 - CreateArchive: the progress total leaves out what
-//                  options.archiveWrite.excludePatterns exclude
-// Version: 1.1.0
-// Last Modified: 2026-10-30
 // Author: ULTRA OS Framework
 
 #include "VirtualFSManager.h"

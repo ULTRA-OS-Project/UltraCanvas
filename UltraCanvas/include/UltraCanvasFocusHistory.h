@@ -1,8 +1,6 @@
 // include/UltraCanvasFocusHistory.h
 // MRU (most-recently-used) list of weak references, used by the application
 // to remember window focus order for the "jump to last window" feature.
-// Version: 1.0.0
-// Last Modified: 2026-07-11
 // Author: UltraCanvas Framework
 #pragma once
 

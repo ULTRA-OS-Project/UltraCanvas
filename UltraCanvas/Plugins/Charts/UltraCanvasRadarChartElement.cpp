@@ -1,10 +1,9 @@
 // Plugins/Charts/UltraCanvasRadarChartElement.cpp
 // Comprehensive radar chart implementation with multi-axis visualization
-// Version: 2.2.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasRadarChartElement.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasLabelPlacement.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasApplication.h"
@@ -449,9 +448,7 @@ namespace UltraCanvas {
             Point2Df polar = ValueToPolarCoordinate(axisIndex, value);
             Point2Df screenPos = PolarToScreen(polar.x, polar.y);
 
-            std::ostringstream oss;
-            oss << std::fixed << std::setprecision(1) << value;
-            std::string valueText = oss.str();
+            const std::string valueText = ChartNumber(value, 1);
 
             Size2Di textSize = ctx->GetTextLineDimensions(valueText);
 
@@ -577,7 +574,7 @@ namespace UltraCanvas {
 
         std::ostringstream tooltip;
         tooltip << currentSeries.name << "\n";
-        tooltip << axis.name << ": " << std::fixed << std::setprecision(2) << currentSeries.values[axisIndex];
+        tooltip << axis.name << ": " << ChartNumber(currentSeries.values[axisIndex], 2);
 
         Point2Df windowMousePos = MapFromLocal(Point2Df(mousePos.x, mousePos.y), nullptr);
         UltraCanvasTooltipManager::UpdateAndShowTooltip(

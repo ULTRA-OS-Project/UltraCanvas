@@ -1,0 +1,53 @@
+{% extends "operator/base.html" %}
+{% block title %}{{ account.email }} - Cloud storage - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ account.email }}</h1>{% if decided.stopped %}<span class="badge bg-danger-subtle text-danger-emphasis">Stopped</span>{% endif %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage_accounts' %}">All accounts</a></div>
+<div class="panels">
+<div class="card"><div class="card-body">
+  <h2>What it keeps</h2>
+  <dl class="facts">
+    <dt>Keeps</dt><dd>{{ usage.used|filesizeformat }}{% if percent is not None %}, {{ percent }} % of what it may{% endif %}, in {{ kept }} file{{ kept|pluralize }}{% if usage.used > usage.limit %} <span class="badge bg-warning-subtle text-warning-emphasis">Over the limit</span>{% endif %}</dd>
+    <dt>May keep</dt><dd>{{ limit }}</dd>
+    <dt>Without paying</dt><dd>{% if decided.amount is not None %}{{ decided.gigabytes|floatformat:"-2" }} GB, an amount of its own{% if decided.until %} until {{ decided.until|date:"j F Y" }}{% endif %} (everybody has {{ free }}){% else %}{{ free }}, as everybody{% endif %}</dd>
+    <dt>Pays for</dt><dd>{% for purchase in purchases %}<a href="{% url 'operator:order' purchase.order_id %}">{{ purchase.name }}</a> until {{ purchase.order.paid_until|date:"j F Y" }}{% if purchase.renews %}, renewed{% endif %}{% if not forloop.last %}<br>{% endif %}{% empty %}nothing{% endfor %}</dd>
+    {% if decided.stopped %}<dt>Stopped</dt><dd>since {{ decided.stopped|date:"j F Y, H:i" }}: {{ decided.because }}</dd>{% endif %}
+  </dl>
+  {% if usage.used > usage.limit %}<p class="small text-secondary mb-0">Nothing is deleted. New files are refused until there is room for them.</p>{% endif %}
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>An amount for this account</h2>
+  <p class="text-secondary">In the place of the {{ free }} everybody has, more or less. What the account pays for stands beside it: the larger one counts.</p>
+  {% if may.money_manage %}
+  <form method="post" class="row g-2 align-items-end">
+    {% csrf_token %}<input type="hidden" name="action" value="amount">
+    <div class="col-md-2"><label class="form-label" for="gigabytes">GB in all</label><input class="form-control" id="gigabytes" name="gigabytes" value="{% if decided.gigabytes is not None %}{{ decided.gigabytes|floatformat:"-2u" }}{% endif %}" inputmode="decimal" required></div>
+    <div class="col-md-3"><label class="form-label" for="until">Last day</label><input class="form-control" type="date" id="until" name="until" value="{{ decided.until|date:'Y-m-d' }}" aria-describedby="until-help"></div>
+    <div class="col-md-5"><label class="form-label" for="amount-why">Why</label><input class="form-control" id="amount-why" name="why" maxlength="200" required></div>
+    <div class="col-md-2"><button class="btn btn-primary">Set it</button></div>
+    <div class="form-text" id="until-help">Without a last day it is for good. The reason stands in the audit log; the person does not read it.</div>
+  </form>
+  {% if decided.gigabytes is not None %}<form method="post" class="d-flex flex-wrap gap-2 mt-3">
+    {% csrf_token %}<input type="hidden" name="action" value="no_amount">
+    <input class="form-control" style="flex: 1 1 16rem" name="why" maxlength="200" placeholder="Why" aria-label="Why the amount is taken back" required><button class="btn btn-outline-secondary">Take the amount back</button>
+  </form>{% endif %}
+  {% else %}{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>{% if decided.stopped %}Let it store again{% else %}Stop new files{% endif %}</h2>
+  <p class="text-secondary">{% if decided.stopped %}The account can store new files again, and is told so.{% else %}The account stores nothing new and buys no storage until you allow it again. What it keeps stays, and can be fetched, moved and deleted. The person is mailed the reason, and reads it on their storage page.{% if purchases %} <b>What it pays for goes on:</b> a refund or the end of the subscription is made on the order.{% endif %}{% endif %}</p>
+  {% if may.reports_handle %}<form method="post" class="d-flex flex-wrap gap-2">
+    {% csrf_token %}<input type="hidden" name="action" value="{% if decided.stopped %}allow{% else %}stop{% endif %}">
+    <input class="form-control" style="flex: 1 1 16rem" name="why" maxlength="200" placeholder="{% if decided.stopped %}Why, for the audit log{% else %}Why - the person reads it{% endif %}" aria-label="Why" required>{% if decided.stopped %}<button class="btn btn-primary">Allow new files</button>{% else %}<button class="btn btn-soft-danger">Stop new files</button>{% endif %}
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+
+{% if history %}<div class="card"><div class="card-body">
+  <h2>History</h2>
+  <div class="table-responsive"><table class="table align-middle"><tbody>
+  {% for entry in history %}<tr><td class="text-secondary text-nowrap">{{ entry.created|date:"j M Y, H:i" }}</td><td>{{ entry.actor_name }}</td><td class="font-monospace text-nowrap">{{ entry.action }}</td><td>{% if entry.detail.gigabytes %}{{ entry.detail.gigabytes }} GB{% if entry.detail.until %} until {{ entry.detail.until }}{% endif %}: {% endif %}{{ entry.detail.message }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>{% endif %}
+</div>
+{% endblock %}

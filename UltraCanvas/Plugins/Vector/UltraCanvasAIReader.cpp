@@ -40,10 +40,6 @@
 // bottom-left origin with y running up. Both map to the document's y-down
 // page; ArtIsYDown() picks between them from %AI3_Cropmarks, which states
 // the convention, or from the art's own extent when the file declares none.
-// Version: 1.0.1 - a private data index or an object number of more digits than an
-//                  int holds no longer overflows it
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"

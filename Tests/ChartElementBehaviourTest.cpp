@@ -37,16 +37,9 @@
 //
 // Pictures are drawn into an offscreen surface and read back pixel by pixel;
 // plot areas and ranges are read through a probe subclass.
-// Version: 1.7.0 - a minimum value span
-// Version: 1.6.0 - the empty-state icon
-// Version: 1.5.0 - the empty-state message
-// Version: 1.4.0 - whole-step ticks; bars from zero with a zero value; value range; horizontal bars
-// Version: 1.3.0 - a framework invalidation of any of eleven charts reaches the parent
-// Version: 1.2.0 - a press is taken only when it starts a pan; bad CSV rows are skipped
-// Version: 1.1.0 - the hover ring in DataLabel mode
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
+#include "Plugins/Charts/UltraCanvasChartLegend.h"
 #include "Plugins/Charts/UltraCanvasChordChart.h"
 #include "Plugins/Charts/UltraCanvasCircularProgressChart.h"
 #include "Plugins/Charts/UltraCanvasPolarChart.h"
@@ -65,6 +58,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -174,6 +168,8 @@ public:
     }
 
     void HoverPoint(size_t index) { this->hoveredPointIndex = index; }
+
+    std::string Label(double value) { return this->FormatAxisLabel(value); }
 
     double DataXAt(double screenX) {
         this->UpdateRenderingCache();
@@ -570,6 +566,23 @@ void TestInvalidationReachesParent() {
 
 } // namespace
 
+// Ticks, value labels and legends in the person's regional format.
+void TestNumbersInTheRegionalFormat() {
+    std::cout << "15. numbers with the person's decimal mark\n";
+    Probe<UltraCanvasBarChartElement> chart("numbers", 0, 0, 400, 300);
+    const ChartAxisTicks fine = ComputeChartAxisTicks(0.0, 1.0, 4);
+    Check(chart.Label(1500.0) == "1.5K" && chart.Label(1000.0) == "1K" && chart.Label(12.5) == "12.5" && chart.Label(-0.001) == "0",
+          "English: a point, no trailing zeros, no minus zero");
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("de"));
+    Check(chart.Label(1500.0) == "1,5K" && chart.Label(1000.0) == "1K" && chart.Label(12.5) == "12,5" && chart.Label(100.0) == "100",
+          "German: a comma, and the zeros of 100 stay");
+    Check(fine.Format(0.75) == "0,75", "the ticks too");
+    Check(FormatLegendInterval(0.5, 1.5, false, LegendIntervalFormat::Brackets, 1) == "[0,5; 1,5]",
+          "an interval keeps its two numbers apart");
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("en"));
+    Check(FormatLegendInterval(0.5, 1.5, false, LegendIntervalFormat::Brackets, 1) == "[0.5, 1.5]", "and in English as before");
+}
+
 void TestAxisTicksAndBars() {
     std::cout << "12. whole-step ticks, the bar axis, value range, horizontal bars\n";
 
@@ -747,6 +760,8 @@ void TestMinimumValueSpan() {
 }
 
 int main() {
+    // English numbers, whatever machine the test runs on.
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("en"));
     UCImage::InitializeImageSubsysterm("ChartElementBehaviourTest");   // the empty-state icon
     fs::path dir = fs::temp_directory_path() / "uc_chart_element_test";
     fs::create_directories(dir);
@@ -758,6 +773,7 @@ int main() {
     TestBarsFromZero();
     TestBackgroundIsTheElements();
     TestWaterfall(dir);
+    TestNumbersInTheRegionalFormat();
     TestPopulationPyramidRows();
     TestHoverRingOnThePoint();
     TestInvalidationReachesParent();

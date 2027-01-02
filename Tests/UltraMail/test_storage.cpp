@@ -5,7 +5,6 @@
 // foreign one refused - an earlier version's plain files converted, and the
 // mailbox database turned into an encrypted one in place and opened with its
 // key.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 
@@ -15,10 +14,12 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
 
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraMail;
@@ -144,7 +145,8 @@ TEST(storage_body_files_and_the_conversion_of_plain_ones) {
     // A new message is written sealed, through a .part file that is gone after.
     REQUIRE(WriteBodyFile(PathToUtf8(inbox / "4.eml"), kMessage));
     REQUIRE(IsSealedBody(Bytes(inbox / "4.eml")));
-    REQUIRE(!fs::exists(inbox / "4.eml.part"));
+    for (const auto& entry : fs::directory_iterator(inbox))
+        REQUIRE(entry.path().extension() != ".part");
     REQUIRE(ReadBodyFile(PathToUtf8(inbox / "4.eml"), raw) && raw == kMessage);
 
     // Another mailbox's key does not open them.
@@ -153,6 +155,36 @@ TEST(storage_body_files_and_the_conversion_of_plain_ones) {
     REQUIRE(!ReadBodyFile(PathToUtf8(inbox / "4.eml"), raw, &error));
     REQUIRE(!error.empty());
     SetBodyKey(nullptr);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}
+
+TEST(storage_two_writers_of_one_message_leave_it_whole) {
+    // The download of a folder's history and the reader opening a message
+    // store the same file at once. Through one and the same temporary file
+    // they mixed their bytes, or took it from under each other.
+    const fs::path dir = Fresh("writers");
+    fs::create_directories(dir);
+    const std::string path = PathToUtf8(dir / "7.eml");
+    const std::string first(400000, 'a'), second(300000, 'b');
+    std::atomic<int> failed{0};
+    auto write = [&](const std::string& raw) {
+        for (int i = 0; i < 60; ++i) if (!WriteBodyFile(path, raw)) ++failed;
+    };
+    std::thread a(write, first), b(write, second);
+    int torn = 0;
+    for (int i = 0; i < 100; ++i) {
+        std::string raw;
+        if (ReadBodyFile(path, raw) && raw != first && raw != second) ++torn;
+    }
+    a.join();
+    b.join();
+    REQUIRE_EQ(torn, 0);
+#ifndef _WIN32   // Windows moves nothing onto a file that is being read
+    REQUIRE_EQ(failed.load(), 0);
+#endif
+    std::string last;
+    REQUIRE(ReadBodyFile(path, last) && (last == first || last == second));
     std::error_code ec;
     fs::remove_all(dir, ec);
 }

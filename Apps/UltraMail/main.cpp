@@ -4,21 +4,6 @@
 // page, or the account bar + mail view once an account exists) and runs the
 // main loop. One UltraMail per user: a second start brings the running one
 // forward and quits (UltraCanvasSingleInstance.h).
-// Version: 0.10.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation)
-// Version: 0.9.0 - --minimized: started in the background, the window minimized
-//                  (UltraDesktop's "start with the desktop")
-// Version: 0.8.0 - the vault opens before the mailbox, and a Primary Password is asked
-//                  for first; the data folder made owner-only before anything is written
-// Version: 0.7.1 - the data folder is Application Support on macOS (UltraMailPaths.h),
-//                  and a folder left in ~/.local/share there is moved into place once
-// Version: 0.7.0 - one UltraMail per user: a second start brings the first
-//                  one's window forward instead of opening another copy
-// Version: 0.6.2 - WinMain: Windows Release builds have no console window
-// Version: 0.6.1 - says whether the system fonts were ready at the start
-// Version: 0.6.0 - the timing trace: each step of the start, with its time, on
-//                  the console and in trace.log (UltraMailTrace.h)
-// Version: 0.5.2 - the data folder's location is read as UTF-8
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraMailApp.h"
 #include "ui/UltraMailSettingsDialog.h"
@@ -26,6 +11,7 @@
 #include "ui/UltraMailPassphraseDialog.h"
 
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasConfig.h"
@@ -34,6 +20,7 @@
 #include "UltraMailPaths.h"        // DefaultDataDir / AdoptLegacyDataDir
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -113,6 +100,7 @@ int main(int argc, char** argv) {
     // The lock sits in the data folder: one UltraMail per mailbox.
     using UltraCanvas::UltraCanvasSingleInstance;
     using UltraCanvas::Tr;
+    using UltraCanvas::TrF;
     UltraCanvasSingleInstance instance("org.ultraos.ultramail", "UltraMail");
     const UltraCanvasSingleInstance::Start start =
         instance.Claim(UltraCanvas::JSONValue::MakeObject(), UserDataDir());
@@ -190,7 +178,7 @@ int main(int argc, char** argv) {
             opts.details  = (storeError.empty()
                                 ? Tr("The data folder could not be opened.")
                                 : storeError)
-                            + "\n\nData folder: " + UserDataDir();
+                            + "\n\n" + TrF("Data folder: {0}", UserDataDir());
             opts.onResult = [&app](UltraCanvas::DialogResult) { app.Exit(); };
             UltraCanvas::UltraCanvasAlert::Show(opts);
             exitCode = EXIT_FAILURE;
@@ -241,7 +229,7 @@ int main(int argc, char** argv) {
                     const UltraMail::VaultStatus status = mail.UnlockVault(passphrase);
                     if (status == UltraMail::VaultStatus::WrongPassphrase) {
                         Trace::Line("Startup: a wrong Primary Password; asking again");
-                        (*ask)("That is not the Primary Password.");
+                        (*ask)(Tr("That is not the Primary Password."));
                         return;
                     }
                     *ask = nullptr;
@@ -267,6 +255,17 @@ int main(int argc, char** argv) {
     // The settings window's widgets go while the application is still alive,
     // not at static destruction after main() returns.
     UltraMail::SettingsDialog::Shutdown();
+    // Mail still being fetched or sent uses the stores and the plug-ins, which
+    // go when main() returns; pulled away under it, UltraMail ended in a crash.
+    // What is nearly done finishes. A server that is slow to answer is not
+    // waited for: the process ends as it is, which the databases (their
+    // journal) and the message files (written beside, then renamed) allow for.
+    mail.StopDownloads();
+    if (!UltraMail::WaitForWorkers(std::chrono::milliseconds(1500))) {
+        Trace::Line("Closed with " + std::to_string(UltraMail::WorkersRunning()) +
+                    " task(s) still waiting for a server");
+        std::_Exit(exitCode);
+    }
     return exitCode;
 }
 

@@ -1,10 +1,9 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineMekkoChart.cpp
 // Mekko (Marimekko / mosaic) chart on the chart engine.
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineMekkoChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -157,16 +156,12 @@ double UltraCanvasEngineMekkoChart::ColumnTotal(size_t column) const {
 
 std::string UltraCanvasEngineMekkoChart::FormatValue(double value) const {
     if (valueFormatter) return valueFormatter(value);
-    std::ostringstream out;
     const bool whole = std::abs(value - std::round(value)) < 1e-9;
-    out << std::fixed << std::setprecision(whole ? 0 : 1) << value;
-    return valuePrefix + out.str() + valueSuffix;
+    return valuePrefix + ChartNumber(value, whole ? 0 : 1) + valueSuffix;
 }
 
 std::string UltraCanvasEngineMekkoChart::FormatPercent(double percent) {
-    std::ostringstream out;
-    out << std::fixed << std::setprecision(percent < 10.0 ? 1 : 0) << percent << "%";
-    return out.str();
+    return ChartNumber(percent, percent < 10.0 ? 1 : 0) + "%";
 }
 
 std::string UltraCanvasEngineMekkoChart::SegmentText(const Segment& segment) const {

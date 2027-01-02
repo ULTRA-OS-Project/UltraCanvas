@@ -1,14 +1,12 @@
 // OS/Linux/UltraCanvasLinuxKeys.cpp
 // The X keysym to UCKeys table. See the header.
-// Version: 1.1.0 - the context-menu key (XK_Menu)
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxKeys.h"
 
 #include <X11/keysym.h>
 
+#include <algorithm>
 #include <cctype>
 
 namespace UltraCanvas {
@@ -60,6 +58,8 @@ namespace UltraCanvas {
             case XK_Super_L: return UCKeys::LeftMeta;
             case XK_Super_R: return UCKeys::RightMeta;
             case XK_Menu: return UCKeys::Menu;
+            case XK_Print: return UCKeys::PrintScreen;
+            case XK_Pause: return UCKeys::Pause;
 
                 // Number row (main row 0-9)
             case XK_0: return UCKeys::Key0;
@@ -143,6 +143,39 @@ namespace UltraCanvas {
                 }
                 return UCKeys::Unknown;
         }
+    }
+
+    std::string KeysymNameFor(const std::string& key) {
+        struct Name { const char* key; const char* keysym; };
+        static constexpr Name kNames[] = {
+            {"space", "space"},         {"enter", "Return"},        {"return", "Return"},
+            {"tab", "Tab"},             {"esc", "Escape"},          {"escape", "Escape"},
+            {"backspace", "BackSpace"}, {"del", "Delete"},          {"delete", "Delete"},
+            {"ins", "Insert"},          {"insert", "Insert"},       {"home", "Home"},
+            {"end", "End"},             {"pageup", "Prior"},        {"prior", "Prior"},
+            {"pagedown", "Next"},       {"next", "Next"},           {"left", "Left"},
+            {"right", "Right"},         {"up", "Up"},               {"down", "Down"},
+            {"print", "Print"},         {"printscreen", "Print"},   {"pause", "Pause"},
+            {"!", "exclam"},       {"\"", "quotedbl"},   {"#", "numbersign"},  {"$", "dollar"},
+            {"%", "percent"},      {"&", "ampersand"},   {"'", "apostrophe"},  {"(", "parenleft"},
+            {")", "parenright"},   {"*", "asterisk"},    {"+", "plus"},        {",", "comma"},
+            {"-", "minus"},        {".", "period"},      {"/", "slash"},       {":", "colon"},
+            {";", "semicolon"},    {"<", "less"},        {"=", "equal"},       {">", "greater"},
+            {"?", "question"},     {"@", "at"},          {"[", "bracketleft"}, {"\\", "backslash"},
+            {"]", "bracketright"}, {"^", "asciicircum"}, {"_", "underscore"},  {"`", "grave"},
+            {"{", "braceleft"},    {"|", "bar"},         {"}", "braceright"},  {"~", "asciitilde"},
+        };
+        std::string lower = key;
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lower.empty()) return "";
+        for (const Name& name : kNames) {
+            if (lower == name.key) return name.keysym;
+        }
+        if (lower.size() == 1) return lower;   // a letter or a digit
+        const bool function = lower[0] == 'f' && lower.size() <= 3 &&
+                              std::all_of(lower.begin() + 1, lower.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+        return function ? "F" + lower.substr(1) : key;
     }
 
 } // namespace UltraCanvas

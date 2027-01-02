@@ -13,71 +13,76 @@
 // A reader skips a field tag it does not know and a record kind it does not
 // know, so a later version can add both without this one refusing the file.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PasswordVault.h"
 
+#include "UltraLocalisation/UltraLocalisation.h"
+
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <functional>
 
+using UltraCanvas::Tr;
+using UltraCanvas::TrC;
+using UltraCanvas::UltraLocalisation;
+
 namespace UltraPassword {
 
 // ===== SIGN-IN METHODS =====
-namespace {
-
-const std::vector<SignInMethodInfo>& MethodTable() {
-    static const std::vector<SignInMethodInfo> table = {
-        {SignInMethod::Password, "Password only", "Password",
-         "Only a password protects this account. Anyone who phishes, guesses or "
-         "finds it in a breach is in - turn on two-factor sign-in or a passkey "
-         "if the site offers one.",
-         SecurityLevel::Weak, true},
-        {SignInMethod::PasswordAuthenticatorApp, "Password + authenticator app", "2FA app",
-         "A password plus a six-digit code from an authenticator app (TOTP). "
-         "A leaked password alone is not enough, but a fake login page can still "
-         "ask for the code.",
-         SecurityLevel::Good, true},
-        {SignInMethod::PasswordSms, "Password + SMS code", "2FA SMS",
-         "A password plus a code sent by text message or call. Better than a "
-         "password alone, but SIM swapping and phishing can intercept the code.",
-         SecurityLevel::Fair, true},
-        {SignInMethod::PasswordHardwareKey, "Password + security key", "Security key",
-         "A password plus a FIDO2 / U2F hardware key. The key checks the site's "
-         "address, so a phishing page cannot use it.",
-         SecurityLevel::VeryStrong, true},
-        {SignInMethod::Passkey, "Passkey", "Passkey",
-         "A passkey (WebAuthn): no shared secret leaves your device, and it only "
-         "works on the real site, so it cannot be phished or reused.",
-         SecurityLevel::VeryStrong, false},
-        {SignInMethod::PasskeyPasswordFallback, "Passkey + password fallback", "Passkey + pw",
-         "A passkey, but the site still accepts the password too - the account is "
-         "only as strong as that password. Remove it at the site if you can.",
-         SecurityLevel::Strong, true},
-        {SignInMethod::SingleSignOn, "Single sign-on", "SSO",
-         "Signs in through another account (Google, Apple, Microsoft, ...). "
-         "This account is exactly as safe as that one.",
-         SecurityLevel::Good, false},
-        {SignInMethod::EmailLink, "E-mail link or code", "E-mail link",
-         "No password: the site e-mails a link or code each time. Whoever can "
-         "read your mailbox can sign in.",
-         SecurityLevel::Fair, false},
-        {SignInMethod::PasswordEmailCode, "Password + e-mail code", "2FA e-mail",
-         "A password plus a code sent by e-mail. Stops a leaked password alone, "
-         "but not someone who also controls your mailbox.",
-         SecurityLevel::Fair, true},
-    };
-    return table;
-}
-
-} // namespace
-
-const SignInMethodInfo& GetSignInMethodInfo(SignInMethod method) {
-    for (const auto& info : MethodTable())
-        if (info.method == method) return info;
-    return MethodTable().front();
+// Made on every call, so its texts are in the language of the moment: a table
+// kept from the first call would keep the language of the first call too.
+SignInMethodInfo GetSignInMethodInfo(SignInMethod method) {
+    switch (method) {
+        case SignInMethod::Password: break;
+        case SignInMethod::PasswordAuthenticatorApp:
+            return {method, Tr("Password + authenticator app"), Tr("2FA app"),
+                    Tr("A password plus a six-digit code from an authenticator app (TOTP). "
+                       "A leaked password alone is not enough, but a fake login page can still "
+                       "ask for the code."),
+                    SecurityLevel::Good, true};
+        case SignInMethod::PasswordSms:
+            return {method, Tr("Password + SMS code"), Tr("2FA SMS"),
+                    Tr("A password plus a code sent by text message or call. Better than a "
+                       "password alone, but SIM swapping and phishing can intercept the code."),
+                    SecurityLevel::Fair, true};
+        case SignInMethod::PasswordHardwareKey:
+            return {method, Tr("Password + security key"), Tr("Security key"),
+                    Tr("A password plus a FIDO2 / U2F hardware key. The key checks the site's "
+                       "address, so a phishing page cannot use it."),
+                    SecurityLevel::VeryStrong, true};
+        case SignInMethod::Passkey:
+            return {method, Tr("Passkey"), Tr("Passkey"),
+                    Tr("A passkey (WebAuthn): no shared secret leaves your device, and it only "
+                       "works on the real site, so it cannot be phished or reused."),
+                    SecurityLevel::VeryStrong, false};
+        case SignInMethod::PasskeyPasswordFallback:
+            return {method, Tr("Passkey + password fallback"), Tr("Passkey + password"),
+                    Tr("A passkey, but the site still accepts the password too - the account is "
+                       "only as strong as that password. Remove it at the site if you can."),
+                    SecurityLevel::Strong, true};
+        case SignInMethod::SingleSignOn:
+            return {method, Tr("Single sign-on"), "SSO",
+                    Tr("Signs in through another account (Google, Apple, Microsoft, ...). "
+                       "This account is exactly as safe as that one."),
+                    SecurityLevel::Good, false};
+        case SignInMethod::EmailLink:
+            return {method, Tr("E-mail link or code"), Tr("E-mail link"),
+                    Tr("No password: the site e-mails a link or code each time. Whoever can "
+                       "read your mailbox can sign in."),
+                    SecurityLevel::Fair, false};
+        case SignInMethod::PasswordEmailCode:
+            return {method, Tr("Password + e-mail code"), Tr("2FA e-mail"),
+                    Tr("A password plus a code sent by e-mail. Stops a leaked password alone, "
+                       "but not someone who also controls your mailbox."),
+                    SecurityLevel::Fair, true};
+    }
+    // Password, and a method this build does not know.
+    return {SignInMethod::Password, Tr("Password only"), Tr("Password"),
+            Tr("Only a password protects this account. Anyone who phishes, guesses or "
+               "finds it in a breach is in - turn on two-factor sign-in or a passkey "
+               "if the site offers one."),
+            SecurityLevel::Weak, true};
 }
 
 const std::vector<SignInMethod>& AllSignInMethods() {
@@ -96,15 +101,16 @@ const std::vector<SignInMethod>& AllSignInMethods() {
     return order;
 }
 
-const char* SecurityLevelName(SecurityLevel level) {
+std::string SecurityLevelName(SecurityLevel level) {
+    // The words the strength meter uses, so the two agree.
     switch (level) {
-        case SecurityLevel::Weak:       return "Weak";
-        case SecurityLevel::Fair:       return "Fair";
-        case SecurityLevel::Good:       return "Good";
-        case SecurityLevel::Strong:     return "Strong";
-        case SecurityLevel::VeryStrong: return "Very strong";
+        case SecurityLevel::Weak:       return TrC("password strength", "Weak");
+        case SecurityLevel::Fair:       return TrC("password strength", "Fair");
+        case SecurityLevel::Good:       return TrC("password strength", "Good");
+        case SecurityLevel::Strong:     return TrC("password strength", "Strong");
+        case SecurityLevel::VeryStrong: return TrC("password strength", "Very Strong");
     }
-    return "Unknown";
+    return {};
 }
 
 // ===== HELPERS =====
@@ -132,14 +138,8 @@ int64_t NowSeconds() {
 
 namespace {
 
-std::string Lower(const std::string& s) {
-    std::string out = s;
-    for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return out;
-}
-
-bool Contains(const std::string& haystack, const std::string& lowerNeedle) {
-    return Lower(haystack).find(lowerNeedle) != std::string::npos;
+bool ByTitle(const PasswordEntry* a, const PasswordEntry* b) {
+    return UltraLocalisation::CompareText(a->title, b->title) < 0;
 }
 
 } // namespace
@@ -254,7 +254,7 @@ std::vector<const PasswordGroup*> PasswordVault::ChildGroups(const std::string& 
     for (const auto& g : groups_)
         if (g.parentId == parentId) out.push_back(&g);
     std::sort(out.begin(), out.end(), [](const PasswordGroup* a, const PasswordGroup* b) {
-        return Lower(a->name) < Lower(b->name);
+        return UltraLocalisation::CompareText(a->name, b->name) < 0;
     });
     return out;
 }
@@ -329,26 +329,21 @@ std::vector<const PasswordEntry*> PasswordVault::EntriesIn(const std::string& gr
     std::vector<const PasswordEntry*> out;
     for (const auto& e : entries_)
         if (e.groupId == groupId) out.push_back(&e);
-    std::sort(out.begin(), out.end(), [](const PasswordEntry* a, const PasswordEntry* b) {
-        return Lower(a->title) < Lower(b->title);
-    });
+    std::sort(out.begin(), out.end(), ByTitle);
     return out;
 }
 
 std::vector<const PasswordEntry*> PasswordVault::Search(const std::string& text) const {
     std::vector<const PasswordEntry*> out;
-    const std::string needle = Lower(text);
-    if (needle.empty()) return out;
+    if (text.empty()) return out;
     for (const auto& e : entries_) {
-        if (Contains(e.title, needle) || Contains(e.url, needle) ||
-            Contains(e.username, needle) || Contains(e.notes, needle) ||
-            Contains(e.ssoProvider, needle)) {
+        if (UltraLocalisation::ContainsText(e.title, text) || UltraLocalisation::ContainsText(e.url, text) ||
+            UltraLocalisation::ContainsText(e.username, text) || UltraLocalisation::ContainsText(e.notes, text) ||
+            UltraLocalisation::ContainsText(e.ssoProvider, text)) {
             out.push_back(&e);
         }
     }
-    std::sort(out.begin(), out.end(), [](const PasswordEntry* a, const PasswordEntry* b) {
-        return Lower(a->title) < Lower(b->title);
-    });
+    std::sort(out.begin(), out.end(), ByTitle);
     return out;
 }
 

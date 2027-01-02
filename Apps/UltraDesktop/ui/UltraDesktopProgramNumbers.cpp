@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopProgramNumbers.cpp
 // A program's number on its taskbar button. See the header.
-// Version: 0.2.0 - NoticeIsProgramNumber by the notice's kind
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDesktopProgramNumbers.h"
 #include "UltraCanvasPathUtf8.h"

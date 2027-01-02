@@ -14,6 +14,9 @@
 ;
 ;   - For this account only: %LOCALAPPDATA%\Programs\<Name>, no
 ;     administrator rights, no UAC prompt.
+;   - A computer whose processor cannot run the programs - the arm64 setup on
+;     an Intel or AMD one - is refused before anything is installed, with the
+;     download it needs named (UltraCanvasCheckMachine.nsh).
 ;   - Start menu: one entry, the application under its name.
 ;   - Apps & features: an entry of its own - the application's own version,
 ;     its icon, its size and its uninstaller - apart from the suite's.
@@ -54,13 +57,6 @@
 ;   UC_REMOVE       the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE      the licence text shown before installing
 ;   UC_ICON         optional: the installer's icon (.ico)
-; Version: 0.2.0 - every program running from the folder is closed before
-;                  the files are replaced or removed - those with a window
-;                  named first (OK / Cancel), the background ones ended -
-;                  instead of only Retry / Cancel until it was closed by hand
-;                  (UltraCanvasClosePrograms.nsh, shared with the suite's)
-; Version: 0.1.0
-; Last Modified: 2026-12-19
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true
@@ -131,6 +127,14 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 !insertmacro MUI_UNPAGE_INSTFILES
 
 !insertmacro MUI_LANGUAGE "English"
+
+; ===== START =====
+!define UC_SETUP_NAME "${UC_PRODUCT}"
+!include "${__FILEDIR__}\UltraCanvasCheckMachine.nsh"
+
+Function .onInit
+  Call CheckMachine
+FunctionEnd
 
 ; ===== INSTALL =====
 Section "${UC_PRODUCT}"

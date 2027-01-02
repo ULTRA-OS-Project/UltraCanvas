@@ -1,30 +1,4 @@
 // Apps/UltraMail/ui/UltraMailServerSettingsDialog.cpp
-// Version: 0.10.0 - the colours follow a change of the look
-// Version: 0.9.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.8.4 - an editable password row on the setup and server-re-entry
-//                  pages (AccountFields::askPassword), prefilled with the typed
-//                  password, so a failed sign-in can be fixed in place
-// Version: 0.10.0 - the Security row in place of the S/MIME row (the security dialog)
-// Version: 0.9.0 - the S/MIME row: the certificate, Import... (a .p12 file) and Remove
-// Version: 0.8.3 - a header (icon tile, title, the intro); Save, Details, Delete account, Edit signature and the
-//                  browser sign-in carry icons
-// Version: 0.8.2 - switching a password account between IMAP and JMAP asks
-//                  for the password again: a warning on the switch, and Save /
-//                  "Save anyway" wait for it
-// Version: 0.8.1 - the outgoing server is optional for a JMAP account (it
-//                  sends through JMAP); the port's security nudge leaves a
-//                  disabled security dropdown alone
-// Version: 0.8.0 - the Protocol row: the incoming server is IMAP or JMAP; the
-//                  incoming rows, the port, the security and the sign-in
-//                  choices follow the choice
-// Version: 0.7.0 - a server name that cannot be one (an @, a scheme, a port
-//                  after a colon, ...) is reported on Save, before the sign-in
-// Version: 0.6.0 - the Signature row: the account's signature in a few words and
-//                  "Edit signature…" (UltraMailSignatureDialog)
-// Version: 0.5.0 - the app-wide view options (preview pane, sender icons) moved to
-//                  the Settings window (UltraMailSettingsDialog)
-// Version: 0.4.0 - an authentication method per server (Automatic, normal or
-//                  encrypted password, OAuth2, Kerberos, NTLM, none for SMTP)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailServerSettingsDialog.h"
 
@@ -43,6 +17,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 
@@ -52,6 +27,7 @@ namespace UltraMail {
 
 namespace {
 constexpr float kLabelWidth  = 100.0f;
+constexpr float kPadding     = 20.0f;
 constexpr float kPortWidth   = 54.0f;
 constexpr float kSecWidth    = 104.0f;
 
@@ -73,16 +49,18 @@ MailSecurity SecurityAt(int index) {
 // The authentication methods in dropdown order. "No authentication" is only
 // offered for the outgoing server: an SMTP relay may trust the network, but an
 // IMAP mailbox always needs a sign-in.
-struct AuthChoice { UltraNetMailAuth auth; const char* label; };
-constexpr AuthChoice kAuthChoices[] = {
-    { UltraNetMailAuth::Any,               "Automatic" },
-    { UltraNetMailAuth::Password,          "Normal password" },
-    { UltraNetMailAuth::EncryptedPassword, "Encrypted password" },
-    { UltraNetMailAuth::OAuth2,            "OAuth2" },
-    { UltraNetMailAuth::Kerberos,          "Kerberos / GSSAPI" },
-    { UltraNetMailAuth::NTLM,              "NTLM" },
-    { UltraNetMailAuth::NoAuth,              "No authentication" },
-};
+struct AuthChoice { UltraNetMailAuth auth; std::string label; };
+std::vector<AuthChoice> AuthChoices() {
+    return {
+        { UltraNetMailAuth::Any,               Tr("Automatic") },
+        { UltraNetMailAuth::Password,          Tr("Normal password") },
+        { UltraNetMailAuth::EncryptedPassword, Tr("Encrypted password") },
+        { UltraNetMailAuth::OAuth2,            "OAuth2" },
+        { UltraNetMailAuth::Kerberos,          "Kerberos / GSSAPI" },
+        { UltraNetMailAuth::NTLM,              "NTLM" },
+        { UltraNetMailAuth::NoAuth,            Tr("No authentication") },
+    };
+}
 
 // Whether a sign-in method is offered for a server of `protocol`. JMAP signs
 // in over HTTPS with a password (Basic) or an OAuth2 token (Bearer): the
@@ -102,7 +80,7 @@ void FillAuthChoices(UltraCanvasDropdown& dd, MailProtocol protocol, bool offerN
                      UltraNetMailAuth current) {
     dd.ClearItems();
     int selected = 0;
-    for (const AuthChoice& c : kAuthChoices) {
+    for (const AuthChoice& c : AuthChoices()) {
         if (!OffersAuth(c.auth, protocol, offerNone)) continue;
         if (c.auth == current) selected = dd.GetItemCount();
         dd.AddItem(c.label, ToString(c.auth));
@@ -143,9 +121,9 @@ std::string NoteFor(MailProtocol protocol) {
                   "Cyrus and Apache James: the mail host). Mail is read and sent "
                   "through it: the outgoing (SMTP) server is optional - leave it "
                   "empty to send through JMAP.");
-    return "Ports are usually 993 (IMAP, SSL/TLS) or 143 (STARTTLS), and 465 (SMTP, "
-           "SSL/TLS) or 587 (STARTTLS). Most providers list them under \"mail program "
-           "settings\" or \"IMAP/SMTP\" in their help.";
+    return Tr("Ports are usually 993 (IMAP, SSL/TLS) or 143 (STARTTLS), and 465 (SMTP, "
+              "SSL/TLS) or 587 (STARTTLS). Most providers list them under \"mail program "
+              "settings\" or \"IMAP/SMTP\" in their help.");
 }
 
 std::string Trim(const std::string& s) {
@@ -170,8 +148,8 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
                                 std::function<void(const Result&)> onSave,
                                 Verifier verify, const AccountFields& account) {
     DialogConfig config;
-    config.title      = account.edit ? ("Settings for " + email)
-                                      : ("Server settings for " + email);
+    config.title      = account.edit ? TrF("Settings for {0}", email)
+                                      : TrF("Server settings for {0}", email);
     config.width      = 520;
     // The account settings page carries a display-name row and up to two
     // credential rows (a password field and/or a "Sign in with …" button) on
@@ -189,7 +167,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     dialog->layout.SetFlexColumn()
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    dialog->SetPadding(20);
+    dialog->SetPadding(kPadding);
     Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("srvForm", 0, 0, 0, 0);
@@ -203,6 +181,9 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     header->SetMargin(0, 0, 4, 0);
     content->AddChild(header);
 
+    // Every row's caption: one column, as wide as its widest word.
+    auto captions = std::make_shared<Theme::Captions>();
+
     // Display-name row (account settings page only), above the servers.
     std::shared_ptr<UltraCanvasTextInput> nameInput;
     if (account.edit) {
@@ -210,10 +191,10 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         row->layout.SetFlexRow()
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        auto label = Theme::MakeLine("srvNameLbl", "Display name", Theme::kControlHeight,
+        auto label = Theme::MakeLine("srvNameLbl", Tr("Display name"), Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions->push_back(label);
         nameInput = CreateTextInput("srvName", 0, 0, 0, Theme::kControlHeight);
         nameInput->SetPlaceholder(EmailLocalPart(email));
         nameInput->SetText(account.displayName);
@@ -232,9 +213,9 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     protocolRow->layout.SetFlexRow()
                        .SetFlexGap(Theme::kInnerGap)
                        .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    auto protocolLabel = Theme::MakeLine("srvProtocolLbl", "Protocol", Theme::kControlHeight,
+    auto protocolLabel = Theme::MakeLine("srvProtocolLbl", Tr("Protocol"), Theme::kControlHeight,
                                          Theme::SizeBody(), Theme::TextSecondary);
-    protocolLabel->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
+    captions->push_back(protocolLabel);
     protocolRow->AddChild(protocolLabel);
     auto protocol = CreateDropdown("srvProtocol", 0, 0, 0, Theme::kControlHeight);
     for (const ProtocolChoice& c : kProtocolChoices)
@@ -252,7 +233,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         std::shared_ptr<UltraCanvasTextInput> host, port;
         std::shared_ptr<UltraCanvasDropdown>  security;
     };
-    auto addServerRow = [&content](const std::string& id, const std::string& caption,
+    auto addServerRow = [&content, captions](const std::string& id, const std::string& caption,
                                    const MailServerSettings& s) {
         auto row = CreateContainer(id + "Row", 0, 0, 0, Theme::kControlHeight);
         row->layout.SetFlexRow()
@@ -261,7 +242,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         ServerRow r;
         r.label = Theme::MakeLine(id + "Lbl", caption, Theme::kControlHeight,
                                   Theme::SizeBody(), Theme::TextSecondary);
-        r.label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
+        captions->push_back(r.label);
         row->AddChild(r.label);
 
         r.host = CreateTextInput(id + "Host", 0, 0, 0, Theme::kControlHeight);
@@ -308,13 +289,13 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     };
 
     const MailProtocol startProtocol = prefill.imap.protocol;
-    ServerRow imap = addServerRow("srvImap", "Incoming (" + ProtocolName(startProtocol) + ")",
+    ServerRow imap = addServerRow("srvImap", TrF("Incoming ({0})", ProtocolName(startProtocol)),
                                   prefill.imap);
-    ServerRow smtp = addServerRow("srvSmtp", "Outgoing (SMTP)", prefill.smtp);
+    ServerRow smtp = addServerRow("srvSmtp", Tr("Outgoing (SMTP)"), prefill.smtp);
     // What an empty outgoing server means: for JMAP, sending through it.
     auto smtpPlaceholder = [smtpHost = smtp.host.get()](MailProtocol p) {
         smtpHost->SetPlaceholder(p == MailProtocol::Jmap
-                                     ? "Optional: empty sends through JMAP"
+                                     ? Tr("Optional: empty sends through JMAP")
                                      : "mail.example.com");
     };
     smtpPlaceholder(startProtocol);
@@ -332,7 +313,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         std::shared_ptr<UltraCanvasLabel>    label;
         std::shared_ptr<UltraCanvasDropdown> method;
     };
-    auto addAuthRow = [&content](const std::string& id, const std::string& caption,
+    auto addAuthRow = [&content, captions](const std::string& id, const std::string& caption,
                                  MailProtocol forProtocol, UltraNetMailAuth current,
                                  bool offerNone) {
         auto row = CreateContainer(id + "Row", 0, 0, 0, Theme::kControlHeight);
@@ -342,7 +323,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         AuthRow r;
         r.label = Theme::MakeLine(id + "Lbl", caption, Theme::kControlHeight,
                                   Theme::SizeBody(), Theme::TextSecondary);
-        r.label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
+        captions->push_back(r.label);
         row->AddChild(r.label);
         r.method = CreateDropdown(id, 0, 0, 0, Theme::kControlHeight);
         Theme::StyleDropdown(r.method);
@@ -363,9 +344,9 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     userRow->layout.SetFlexRow()
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    auto userLabel = Theme::MakeLine("srvUserLbl", "Username", Theme::kControlHeight,
+    auto userLabel = Theme::MakeLine("srvUserLbl", Tr("Username"), Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-    userLabel->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
+    captions->push_back(userLabel);
     userRow->AddChild(userLabel);
     auto user = CreateTextInput("srvUser", 0, 0, 0, Theme::kControlHeight);
     user->SetPlaceholder(email);
@@ -380,15 +361,15 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // Gmail takes an app password OR "Sign in with Google", so a password row
     // and an OAuth-button row can appear together. The OAuth button's action is
     // wired below, once collect/result exist.
-    auto credRow = [&content](const std::string& id, const std::string& caption) {
+    auto credRow = [&content, captions](const std::string& id, const std::string& caption) {
         auto row = CreateContainer(id, 0, 0, 0, Theme::kControlHeight);
         row->layout.SetFlexRow()
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Lbl", caption, Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions->push_back(label);
         content->AddChild(row);
         row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         return row;
@@ -403,18 +384,18 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // that already has one stored says "leave blank to keep", a brand-new one
     // says "Password".
     if (account.acceptsPassword && (account.edit || account.askPassword)) {
-        auto row = credRow("srvPassRow", "Password");
+        auto row = credRow("srvPassRow", Tr("Password"));
         passInput = CreatePasswordInput("srvPass", 0, 0, 0, Theme::kControlHeight);
         passInput->SetPlaceholder(account.edit || account.keepExisting
-                                      ? "Leave blank to keep the current password"
-                                      : "Password");
+                                      ? Tr("Leave blank to keep the current password")
+                                      : Tr("Password"));
         if (!account.initialPassword.empty()) passInput->SetText(account.initialPassword);
         Theme::StyleInput(passInput);
         row->AddChild(passInput);
         passInput->layoutItem.SetFlexGrow(1);
     }
     if (account.edit && account.canOAuth) {
-        auto row = credRow("srvOAuthRow", "Sign-in");
+        auto row = credRow("srvOAuthRow", Tr("Sign-in"));
         const std::string prov = account.providerName.empty() ? Tr("the provider")
                                                               : account.providerName;
         oauthBtn = CreateButton("srvReauth", 0, 0, 0, Theme::kControlHeight,
@@ -429,7 +410,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // and the button to the editor. The editor saves by itself, so the row
     // keeps the latest signature for the next time it is opened.
     if (account.edit && account.onSaveSignature) {
-        auto row = credRow("srvSigRow", "Signature");
+        auto row = credRow("srvSigRow", Tr("Signature"));
         auto current = std::make_shared<Signature>(account.signature);
         auto summary = Theme::MakeLine("srvSigSummary", DescribeSignature(*current),
                                        Theme::kControlHeight, Theme::SizeBody(),
@@ -459,7 +440,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // Security row (account settings only): how the account signs and
     // encrypts, and the button to the security dialog, which saves by itself.
     if (account.edit && account.onEditSecurity) {
-        auto row = credRow("srvSecRow", "Security");
+        auto row = credRow("srvSecRow", Tr("Security"));
         auto summary = Theme::MakeLine("srvSecSummary", account.securitySummary, Theme::kControlHeight,
                                        Theme::SizeBody(), Theme::TextPrimary);
         summary->SetTooltip(account.securitySummary);
@@ -481,6 +462,22 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
             });
         };
         row->AddChild(editBtn);
+    }
+
+    // Folders row (account settings only): the answer to the question asked
+    // when the account was added, to change it. Saved with the page.
+    std::shared_ptr<UltraCanvasCheckbox> foldersBox;
+    if (account.edit) {
+        auto row = credRow("srvFoldersRow", Tr("Folders"));
+        foldersBox = std::make_shared<UltraCanvasCheckbox>(
+            "srvAllFolders", 0, 0, 90.0f, Theme::kControlHeight,
+            Tr("Download all folders in the background"));
+        foldersBox->SetFontSize(Theme::SizeBody());
+        foldersBox->SetChecked(account.downloadAllFolders);
+        foldersBox->SetTooltip(Tr("A folder's messages then open at once and can be read offline. "
+                                  "Otherwise they are fetched when you open the folder."));
+        row->AddChild(foldersBox);
+        foldersBox->layoutItem.SetFlexGrow(1);
     }
 
     auto note = Theme::MakeLine("srvNote", NoteFor(startProtocol), 0, Theme::SizeBody(),
@@ -515,13 +512,11 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     auto showPasswordNeeded = [passInput, status, passwordWarning, savedProtocol](
             MailProtocol chosen, bool needed) {
         if (needed) {
-            passInput->SetPlaceholder("Required: the password for the " + ProtocolName(chosen)
-                                      + " server");
-            *passwordWarning = "The protocol changes from " + ProtocolName(savedProtocol)
-                + " to " + ProtocolName(chosen) + ": enter the password again. The "
-                "stored password is not used for the new protocol (a JMAP server often "
-                "wants its own app password or API token), so without it the account "
-                "cannot connect.";
+            passInput->SetPlaceholder(TrF("Required: the password for the {0} server", ProtocolName(chosen)));
+            *passwordWarning = TrF("The protocol changes from {0} to {1}: enter the password again. The "
+                                   "stored password is not used for the new protocol (a JMAP server often "
+                                   "wants its own app password or API token), so without it the account "
+                                   "cannot connect.", ProtocolName(savedProtocol), ProtocolName(chosen));
             Theme::SetInk(status, Theme::WaitingText);
             status->SetText(*passwordWarning);
         } else if (passInput) {
@@ -537,14 +532,15 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // unusual port stays), the security is fixed to HTTPS for JMAP, and the
     // sign-in methods are the ones the protocol has. Siblings, not the
     // dropdown itself, are captured - no cycle.
-    protocol->onSelectionChanged = [imap, imapAuth, note, smtpPlaceholder, needsPassword,
+    protocol->onSelectionChanged = [captions, imap, imapAuth, note, smtpPlaceholder, needsPassword,
                                     showPasswordNeeded](int index, const DropdownItem&) {
         const MailProtocol chosen = ProtocolAt(index);
         smtpPlaceholder(chosen);
         const MailProtocol other  = chosen == MailProtocol::Jmap ? MailProtocol::Imap
                                                                  : MailProtocol::Jmap;
-        imap.label->SetText("Incoming (" + ProtocolName(chosen) + ")");
-        imapAuth.label->SetText("Sign-in (" + ProtocolName(chosen) + ")");
+        imap.label->SetText(TrF("Incoming ({0})", ProtocolName(chosen)));
+        imapAuth.label->SetText(TrF("Sign-in ({0})", ProtocolName(chosen)));
+        Theme::FitCaptions(*captions, kLabelWidth);
         const int port = ParsePort(imap.port->GetText());
         const bool usual = port == 0
             || port == DefaultPort(other, MailSecurity::SslTls)
@@ -569,6 +565,12 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     status->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     dialog->AddChild(content);
+    const float captionWidth = Theme::FitCaptions(*captions, kLabelWidth);
+    float width = static_cast<float>(config.width);
+    if (foldersBox)
+        width = std::max(width, 2 * kPadding + captionWidth + Theme::kInnerGap + Theme::NaturalWidth(*foldersBox) + 2.0f);
+    const float more = Theme::FitDialogHeader(header, width - 2 * kPadding);
+    dialog->SetWindowSize(static_cast<int>(std::ceil(width)), config.height + static_cast<int>(std::ceil(more)));
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW =====
@@ -609,7 +611,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
     // something is missing. Fills the servers plus, on the settings page, the
     // edited display name and any typed new password.
     auto collect = [protocol, imap, smtp, imapAuth, smtpAuth, user, status, email, nameInput,
-                    passInput, prefill](Result& out) {
+                    passInput, foldersBox, prefill](Result& out) {
         DiscoveryResult& r = out.settings;
         r = DiscoveryResult{};
         r.imap.protocol = ProtocolAt(protocol->GetSelectedIndex());
@@ -634,19 +636,20 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         r.displayName = prefill.displayName;
         out.displayName = nameInput ? Trim(nameInput->GetText()) : std::string();
         out.newPassword = passInput ? passInput->GetText() : std::string();  // not trimmed
+        out.downloadAllFolders = foldersBox && foldersBox->IsChecked();
 
         // A name that cannot be a server is reported here, before a sign-in
         // spends its ten-second timeout on it.
-        auto badHost = [status](const char* field, const std::string& host) {
+        auto badHost = [status](const std::string& field, const std::string& host) {
             const std::string problem = ServerNameProblem(host);
             if (problem.empty()) return false;
             Theme::SetInk(status, Theme::WaitingText);
-            status->SetText(std::string(field) + " \"" + host + "\": " + problem);
+            status->SetText(field + " \"" + host + "\": " + problem);
             return true;
         };
-        const std::string incoming = "Incoming (" + ProtocolName(r.imap.protocol) + ") server";
-        if (r.imap.host.empty())      { status->SetText("Enter the incoming (" + ProtocolName(r.imap.protocol) + ") server."); return false; }
-        if (badHost(incoming.c_str(), r.imap.host)) return false;
+        const std::string incoming = TrF("Incoming ({0}) server", ProtocolName(r.imap.protocol));
+        if (r.imap.host.empty())      { status->SetText(TrF("Enter the incoming ({0}) server.", ProtocolName(r.imap.protocol))); return false; }
+        if (badHost(incoming, r.imap.host)) return false;
         if (r.imap.port == 0)         { status->SetText(Tr("The incoming port must be a number from 1 to 65535.")); return false; }
         // A JMAP account sends through its JMAP server unless an outgoing
         // server is given; everything else needs one.
@@ -654,7 +657,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
             r.smtp = MailServerSettings{};
         } else {
             if (r.smtp.host.empty())      { status->SetText(Tr("Enter the outgoing (SMTP) server.")); return false; }
-            if (badHost("Outgoing (SMTP) server", r.smtp.host)) return false;
+            if (badHost(Tr("Outgoing (SMTP) server"), r.smtp.host)) return false;
             if (r.smtp.port == 0)         { status->SetText(Tr("The outgoing port must be a number from 1 to 65535.")); return false; }
         }
         r.found  = true;
@@ -741,7 +744,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
             return;
         }
         Theme::SetInk(status, Theme::TextSecondary);
-        status->SetText("Checking the sign-in at " + r.settings.imap.host + "…");
+        status->SetText(TrF("Checking the sign-in at {0}…", r.settings.imap.host));
         save->SetDisabled(true);
         anyway->SetVisible(false);
         details->SetVisible(false);
@@ -756,8 +759,8 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
             save->SetDisabled(false);
             Theme::SetInk(status, Theme::WaitingText);
             const std::string detail = DetailLine(outcome);
-            status->SetText("The sign-in at " + r.settings.imap.host + " did not succeed: "
-                            + FriendlyMessage(outcome)
+            status->SetText(TrF("The sign-in at {0} did not succeed: {1}", r.settings.imap.host,
+                                FriendlyMessage(outcome))
                             + (detail.empty() ? "" : " (" + detail + ")"));
             anyway->SetVisible(true);
             *diagnostics = outcome.diagnostics;

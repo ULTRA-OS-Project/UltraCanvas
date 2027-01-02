@@ -37,10 +37,10 @@ class Settings:
     # could hammer (starting a sign-in, exchanging a token). nginx limits
     # too; this one holds when the service runs without it.
     rate_limit_per_minute: int = 60
-    # nginx terminates TLS in front of the service and passes the client's
-    # address in X-Forwarded-For; the rate limiter reads it only when told to,
-    # since the header is forgeable from a client that reaches the service
-    # directly.
+    # nginx terminates TLS in front of the service and appends the client's
+    # address to X-Forwarded-For; the rate limiter reads that last address,
+    # and only when told to, since the whole header is forgeable from a client
+    # that reaches the service directly.
     trust_proxy: bool = True
     # Timeout for one call to a provider's token endpoint (seconds).
     provider_timeout: float = 20.0

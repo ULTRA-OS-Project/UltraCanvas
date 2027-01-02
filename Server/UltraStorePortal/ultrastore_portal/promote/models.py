@@ -4,7 +4,15 @@ them (Docs/Research/UltraAdsDesignProposal.md, phases 1 and 2).
     Placement   a named position on a page that may hold advertisements:
                 which shop, which page, how many, the least a click costs
     Campaign    a publisher promotes one listing: where (the placements it
-                ticked), how much a day, how long
+                ticked), how much a day, how long. Its app is the listing;
+                a campaign without one is a direct ad's
+    DirectAd    an advertisement of its own - a picture, a headline, a line
+                of text and where it leads, a website or a page in a shop -
+                for somebody who need not list anything here. The operator
+                confirms each before it is shown (direct.py)
+    CampaignReview the operator's look at a product's advertisement: a
+                product of the shops is its merchant's to change at any
+                time, so its ad is looked at too (listing_ads.py)
     Balance     what a publisher has paid in and not yet spent
     LedgerEntry what went into a balance: a top-up, a voucher, a credit
     TopUp       a payment into a balance, at the payment provider
@@ -22,43 +30,60 @@ them (Docs/Research/UltraAdsDesignProposal.md, phases 1 and 2).
 
 There is no record of who saw or clicked what: an advertisement is chosen
 from what is on the page (decide.py), and counted as a number.
-
-Version: 0.6.0 - Keyword, PlacementBid, TermCount, PolicyVersion,
-                 PolicyAcceptance; Campaign.ended_at
-Version: 0.5.0
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
+import secrets
 import uuid
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
+from ..store import pictures
 from ..store.models import App, Publisher
 
 AREAS = [("store", "App store"), ("games", "Games shop"), ("market", "Marketplace"), ("trade", "B2B trade"),
          ("video", "Video"), ("music", "Music and podcasts"), ("books", "Books and audiobooks")]
 AREA_NAMES = dict(AREAS)
 HOME_AREA = "store"   # the app store: what "this shop" means for an app on the Promote page
+GAMES_AREA, GAMES_CATEGORY = "games", "games"   # the games shop, and the app category it is made of
+
+# Placements the design names and no page asks for: the games shop has no
+# search of its own, and suppliers are not searched. Opening one would sell
+# a place nobody sees, so it stays closed until a page carries it.
+WITHOUT_A_PAGE = frozenset({"games-search", "trade-suppliers"})
 
 
 def area_of(app) -> str:
-    """The shop a listing is sold in, and so the only area its
-    advertisements appear in: an app's the app store, a product's its shop
-    (shops/). An advertisement never leaves its shop."""
+    """The shop a listing is sold in: an app's the app store, a product's
+    its shop (shops/)."""
     from ..store import constants
     return constants.SHOP_OF_KIND.get(app.kind, HOME_AREA)
 
 
-def genre_of(app) -> str:
-    """What stands for the category on a listing: an app's category, a
-    product's department, category, topic or genre."""
+def areas_of(app) -> tuple[str, ...]:
+    """The areas a listing's advertisements appear in: its own shop, and
+    no other. A game is on two sets of shelves, the app store's and the
+    games shop's, and so in both."""
+    area = area_of(app)
+    return (area, GAMES_AREA) if area == HOME_AREA and app.category == GAMES_CATEGORY else (area,)
+
+
+def genre_of(app, area: str = "") -> str:
+    """What stands for the category on a listing: an app's category (in
+    the games shop, a game's genre), a product's department, category,
+    topic or genre."""
     if app.kind in ("app", "runtime", "library"):
-        return app.category
+        return app.game_genre if area == GAMES_AREA else app.category
     product = getattr(app, "product", None)
     return product.genre if product is not None else ""
 
@@ -93,13 +118,18 @@ class Placement(models.Model):
     def is_open(self) -> bool:
         return self.state == self.OPEN
 
+    @property
+    def has_page(self) -> bool:
+        return self.key not in WITHOUT_A_PAGE
+
 
 class Campaign(models.Model):
     ACTIVE, PAUSED, ENDED = "active", "paused", "ended"
     STATES = [(ACTIVE, "Running"), (PAUSED, "Paused"), (ENDED, "Ended")]
 
     publisher = models.ForeignKey(Publisher, on_delete=models.CASCADE, related_name="campaigns")
-    app = models.ForeignKey(App, on_delete=models.CASCADE, related_name="campaigns")
+    app = models.ForeignKey(App, null=True, blank=True, on_delete=models.CASCADE, related_name="campaigns",
+                            help_text="The listing it promotes. Empty: a direct ad's campaign.")
     name = models.CharField(max_length=80)
     placements = models.ManyToManyField(Placement, related_name="campaigns")
     daily_budget = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("1.00"))])
@@ -122,7 +152,34 @@ class Campaign(models.Model):
         ordering = ["-id"]
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.app.app_id})"
+        return f"{self.name} ({self.what})"
+
+    @property
+    def is_direct(self) -> bool:
+        return self.app_id is None
+
+    @property
+    def of_a_product(self) -> bool:
+        """Whether it promotes a product of the shops, which the operator
+        looks at first (listing_ads.py)."""
+        from ..store import constants
+        return self.app_id is not None and self.app.kind in constants.PRODUCTS
+
+    @property
+    def look(self) -> "CampaignReview | None":
+        """The operator's look at a product's advertisement."""
+        return getattr(self, "review", None) if self.of_a_product else None
+
+    @property
+    def title(self) -> str:
+        """What is advertised, as a person reads it."""
+        return self.direct.headline if self.is_direct else self.app.name
+
+    @property
+    def what(self) -> str:
+        """What is advertised, as the audit log and a report name it: the
+        listing's id, a direct ad's website."""
+        return self.direct.domain if self.is_direct else self.app.app_id
 
     def standing(self, balance: Decimal | None = None) -> tuple[str, str]:
         """(a word, a sentence): whether the campaign is being shown right
@@ -130,12 +187,28 @@ class Campaign(models.Model):
         today = timezone.localdate()
         if self.stopped:
             return "stopped", f"Stopped by the store: {self.stop_reason}"
+        if self.is_direct and self.direct.state == DirectAd.REFUSED:
+            return "refused", f"Not accepted: {self.direct.message}"
+        review = self.look
+        if review is not None and review.state == DirectAd.REFUSED:
+            return "refused", f"Not accepted: {review.message}"
         if self.state == self.ENDED or (self.ends and self.ends < today):
             return "ended", "Ended."
         if self.state == self.PAUSED:
             return "paused", "Paused."
-        if not self.app.is_public or self.app.visibility != "listed":
+        if self.is_direct:
+            if self.direct.state == DirectAd.CHANGE:
+                return "change asked", f"The store asks for a change: {self.direct.message}"
+            if self.direct.state != DirectAd.CONFIRMED:
+                return "waiting", "The store looks at it before it appears."
+            if not self.publisher.may_advertise:
+                return "waiting", "This advertiser's account is not in good standing."
+        elif not self.app.is_public or self.app.visibility != "listed":
             return "waiting", "The listing is not public in the store."
+        if review is not None and review.state == DirectAd.CHANGE:
+            return "change asked", f"The store asks for a change: {review.message}"
+        if self.of_a_product and (review is None or not review.confirmed):
+            return "waiting", "The store looks at it before it appears."
         if self.starts > today:
             return "waiting", f"Starts on {self.starts:%Y-%m-%d}."
         if self.total_budget is not None and self.spent >= self.total_budget:
@@ -143,6 +216,146 @@ class Campaign(models.Model):
         if balance is not None and balance <= 0:
             return "waiting", "The balance is empty: it runs again as soon as there is one."
         return "running", "Running."
+
+
+def direct_picture_path(ad: "DirectAd", file_name: str) -> str:
+    return f"direct/{ad.campaign_id}/{secrets.token_hex(8)}.{file_name.rsplit('.', 1)[-1].lower()}"
+
+
+class DirectAd(models.Model):
+    """What a campaign shows that promotes no listing: the advertiser's own
+    picture, words and address. It is shown once the operator confirmed it,
+    and what was confirmed is what is shown: a changed picture, text or
+    address waits for the operator again."""
+
+    WAITING, CONFIRMED, CHANGE, REFUSED = "waiting", "confirmed", "change", "refused"
+    STATES = [(WAITING, "Waits for the store"), (CONFIRMED, "Confirmed"), (CHANGE, "A change is asked for"), (REFUSED, "Not accepted")]
+    HEADLINE, TEXT = 50, 80      # the most characters: two lines of a card on a phone
+    WIDTH, HEIGHT = 1200, 440    # the picture's least size, and its shape
+
+    campaign = models.OneToOneField(Campaign, on_delete=models.CASCADE, related_name="direct")
+    headline = models.CharField(max_length=HEADLINE)
+    text = models.CharField(max_length=TEXT)
+    link = models.URLField("where it leads", max_length=500)
+    image = models.ImageField("picture", upload_to=direct_picture_path)
+    variants = models.JSONField(default=dict, blank=True, editable=False)   # store/pictures.py
+    # The lists it is at the top of, by shop: {"market": ["home", "garden"]}.
+    # A shop not named here: all of its lists.
+    lists = models.JSONField(default=dict, blank=True)
+    state = models.CharField(max_length=10, choices=STATES, default=WAITING, db_index=True)
+    # The shops the operator saw it in when confirming it: one more is a change.
+    shops_confirmed = models.JSONField(default=list, blank=True, editable=False)
+    message = models.TextField(blank=True, help_text="What the advertiser reads: what to change, or why it was refused.")
+    sent_at = models.DateTimeField(default=timezone.now)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["sent_at", "id"]
+        verbose_name = "direct ad"
+
+    def __str__(self) -> str:
+        return f"{self.headline} ({self.domain})"
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        pictures.prepare(self, "image", "variants", pictures.PICTURE)
+
+    @property
+    def picture(self) -> pictures.Picture:
+        return pictures.Picture(self.image, self.variants)
+
+    @property
+    def domain(self) -> str:
+        """Where it leads, as its card says: the host as a browser asks for
+        it, so that a letter that only looks like another is not hidden."""
+        host = (urlsplit(self.link).hostname or "").rstrip(".")
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError:
+            pass
+        return host.removeprefix("www.")
+
+    @property
+    def confirmed(self) -> bool:
+        return self.state == self.CONFIRMED
+
+    @property
+    def may_open(self) -> bool:
+        """Whether a click still leads anywhere: a link handed out before
+        the advertisement was changed, stopped or refused does not open
+        what nobody confirmed."""
+        return self.confirmed and not self.campaign.stopped and self.campaign.publisher.may_advertise
+
+    @property
+    def shops(self) -> list[str]:
+        """The areas it is ticked for, in the shops' order."""
+        ticked = {placement.area for placement in self.campaign.placements.all()}
+        return [area for area, _ in AREAS if area in ticked]
+
+    @property
+    def shop_names(self) -> list[str]:
+        return [AREA_NAMES[area] for area in self.shops]
+
+    def in_list(self, area: str, category: str) -> bool:
+        chosen = self.lists.get(area) or []
+        return not chosen or category in chosen
+
+    @property
+    def version(self) -> str:
+        """Names what the operator is looking at: a decision on another
+        version of it than the one that was on the page is refused."""
+        seen = json.dumps([self.headline, self.text, self.link, self.image.name, self.shops, self.lists], sort_keys=True)
+        return hashlib.sha256(seen.encode()).hexdigest()[:16]
+
+
+@receiver(post_delete, sender=DirectAd)
+def direct_ad_files_removed(sender, instance: DirectAd, **kwargs) -> None:
+    pictures.remove_files(instance.variants)
+    if instance.image:
+        instance.image.delete(save=False)
+
+
+def card_of(app) -> str:
+    """Names what a product's card in an advertisement says and shows,
+    without its price."""
+    product = getattr(app, "product", None)
+    seen = json.dumps([app.name, app.summary, app.icon.name if app.icon else "", product.creator if product is not None else ""])
+    return hashlib.sha256(seen.encode()).hexdigest()[:16]
+
+
+class CampaignReview(models.Model):
+    """The operator's look at a product's advertisement (listing_ads.py):
+    a campaign for an app has none."""
+
+    WAITING, CONFIRMED, CHANGE, REFUSED = DirectAd.WAITING, DirectAd.CONFIRMED, DirectAd.CHANGE, DirectAd.REFUSED
+
+    campaign = models.OneToOneField(Campaign, on_delete=models.CASCADE, related_name="review")
+    state = models.CharField(max_length=10, choices=DirectAd.STATES, default=DirectAd.WAITING, db_index=True)
+    card = models.CharField(max_length=16, blank=True, editable=False, help_text="The card that was looked at (card_of).")
+    message = models.TextField(blank=True, help_text="What the merchant reads: what to change, or why it was refused.")
+    sent_at = models.DateTimeField(default=timezone.now)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["sent_at", "id"]
+        verbose_name = "product ad"
+
+    def __str__(self) -> str:
+        return f"{self.campaign.app} ({self.get_state_display()})"
+
+    @property
+    def headline(self) -> str:
+        return self.campaign.app.name
+
+    @property
+    def confirmed(self) -> bool:
+        return self.state == self.CONFIRMED and self.card == card_of(self.campaign.app)
+
+    @property
+    def version(self) -> str:
+        return card_of(self.campaign.app)
 
 
 class Balance(models.Model):

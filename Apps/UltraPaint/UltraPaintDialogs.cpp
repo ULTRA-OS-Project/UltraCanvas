@@ -1,17 +1,6 @@
 // Apps/UltraPaint/UltraPaintDialogs.cpp
 // New Image, Scale Image / Canvas Size, Layer Properties, Import, Colour to
 // Alpha and Password Protection windows.
-// Version: 1.8.0 - the Colour to Alpha window is gone (the Adjust panel)
-// Version: 1.7.1 - the image picker keeps its rows of tiles together at the top when the window is
-//                  taller than they are
-// Version: 1.7.0 - every text in the person's language (Tr); Colour to Alpha's buttons size to their text
-// Version: 1.6.0 - Scale Image: Resampling (Lanczos 3 ... Nearest) and Sharpen after scaling
-// Version: 1.5.0 - "Open in new tab" in place of "Open new window"
-// Version: 1.4.0 - Password Protection: the password a *.ucd is saved with
-// Version: 1.3.0 - the Text window is gone: text is typed on the canvas
-// Version: 1.2.1 - Colour to Alpha: the picker in the framework's light style, as the panel's
-// Version: 1.2.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraPaintDialogs.h"
@@ -62,6 +51,28 @@ void SizeButtonToText(const std::shared_ptr<UltraCanvasButton>& button) {
     button->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 }
 
+void AnswerKeys(UltraCanvasWindow* win, const std::function<void()>& onEnter, const std::function<void()>& onEscape) {
+    // A filter, before the element with the keyboard: a spinner takes every
+    // Enter for itself, so the window would never see one.
+    win->InstallEventFilter("up-answer-keys", [win, onEnter, onEscape](const UCEvent& e) -> bool {
+        if (e.ctrl || e.alt || e.meta) return false;
+        const bool enter = e.virtualKey == UCKeys::Return || e.virtualKey == UCKeys::NumPadEnter;
+        if (!enter && e.virtualKey != UCKeys::Escape) return false;
+        if (win->GetActivePopupElement()) return false;   // an open list's keys
+        UltraCanvasUIElement* focused = win->GetFocusedElement();
+        auto* spinner = dynamic_cast<UltraCanvasSpinner*>(focused);
+        if (enter) {
+            if (!onEnter || dynamic_cast<UltraCanvasButton*>(focused)) return false;
+            if (spinner && spinner->IsEditing()) spinner->OnEvent(e);   // takes the number typed
+            onEnter();
+            return true;
+        }
+        if (spinner && spinner->IsEditing()) return false;   // drops the number typed
+        if (onEscape) onEscape(); else win->Close();
+        return true;
+    }, { UCEventType::KeyDown });
+}
+
 std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanvasWindow* win,
                                                 const std::function<void()>& onOk, const std::string& okLabel) {
     auto row = std::make_shared<UltraCanvasContainer>(id, 0, 0, 0, 34);
@@ -73,11 +84,13 @@ std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanv
     SizeButtonToText(cancel);
     row->AddChild(cancel);
     auto ok = std::make_shared<UltraCanvasButton>(id + "-ok", 0, 0, 84, 28, okLabel.empty() ? Tr("OK") : okLabel);
-    ok->onClick = [win, onOk]() { if (onOk) onOk(); win->Close(); };
+    const auto accept = [win, onOk]() { if (onOk) onOk(); win->Close(); };
+    ok->onClick = accept;
     // The action the dialog exists for reads as the default.
     ok->SetStyle(ButtonStyles::PrimaryStyle());
     SizeButtonToText(ok);
     row->AddChild(ok);
+    AnswerKeys(win, accept);
     return row;
 }
 
@@ -386,8 +399,6 @@ UltraPaintPasswordDialog::UltraPaintPasswordDialog(bool protectedNow, bool hideP
                                                            Tr("Hide the preview too (no thumbnail in file managers)"));
     hidePreviewBox->SetChecked(hidePreview);
     FormWideRow(form, hidePreviewBox);
-    // Enter in the second field is OK.
-    confirmInput->onEnterPressed = [this](const std::string&) { Accept(); return true; };
 
     message = CreateLabel("upw-message", 0, 0, 0, 20, "");
     UltraCanvasThemeFollow::Style(message, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
@@ -428,6 +439,7 @@ UltraPaintPasswordDialog::UltraPaintPasswordDialog(bool protectedNow, bool hideP
     SizeButtonToText(ok);
     row->AddChild(ok);
     AddChild(row);
+    AnswerKeys(this, [this]() { Accept(); });
 }
 
 void UltraPaintPasswordDialog::Accept() {
@@ -567,6 +579,10 @@ UltraPaintImportDialog::UltraPaintImportDialog(const UltraPaintImportRequest& re
         addButton("upi-open", Tr("Open"), 96, UltraPaintImportResult::Action::Open);
     }
     AddChild(row);
+    // Enter is the button that reads as the default.
+    const auto answer = req.offerMerge ? UltraPaintImportResult::Action::NewTab : UltraPaintImportResult::Action::Open;
+    AnswerKeys(this, [this, answer]() { Finish(answer); },
+               [this]() { Finish(UltraPaintImportResult::Action::Cancel); });
 }
 
 void UltraPaintImportDialog::SyncFromWidth() {
@@ -659,6 +675,7 @@ UltraPaintImagePickerDialog::UltraPaintImagePickerDialog(const std::string& titl
     SizeButtonToText(cancel);
     row->AddChild(cancel);
     AddChild(row);
+    AnswerKeys(this, nullptr);   // no default answer: Enter is the picture's that has the keyboard
 }
 
 } // namespace UltraCanvas

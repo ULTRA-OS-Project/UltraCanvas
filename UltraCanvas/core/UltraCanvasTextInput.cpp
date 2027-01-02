@@ -1,66 +1,12 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
-// Version: 1.16.0 - GetTextPositionBounds
-// Version: 1.15.0 - SetCompletionHint, SetTextMarks, onRightClick
-// Version: 1.14.0 - a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a
-//                  click; a finger's press on the selection keeps it, its tremor selects nothing
-// Version: 1.13.0 - IAccessibleText (AccessibleText): the text, caret, selection and character
-//                  boxes in characters; AnnounceAccessibility from UpdateScrollOffset tells the
-//                  bridges of a text change, then of the caret or selection moving
-// Version: 1.12.0 - the text and the placeholder are shaped once and kept
-// Version: 1.11.1 - OnEvent's switch says the events it ignores (default; -Wswitch)
-// Version: 1.11.0 - SetClearButtonText: a clear button with a word on it;
-//                  SetInputType(Search) shows the clear button
-// Version: 1.10.0 - TextInputStyle::FromTheme
-// Version: 1.9.0
-// Last Modified: 2026-12-23
-// V1.9.0: An input method's composition is drawn in the line at the caret,
-//   underlined, with the caret inside it; the scroll keeps that caret in view.
-//   Composing over a selection replaces the selection; committed text, an
-//   empty composition or losing the focus ends it. The composition never
-//   enters the text, the change callbacks or the undo stack.
-// V1.8.1: The caret and the selection cover the glyphs' last row. The line
-//   box was GetTextLineHeight("H") tall - whole pixels, the fraction cut off -
-//   so it ended up to a pixel above the descenders and the bottoms of
-//   parentheses; it is the font's line height in fractional pixels now
-//   (GetLineBoxHeight), and the caret covers every pixel row the box touches.
-// V1.8.0: A double-click selects the word under the pointer (all of a password
-//   field) and is taken, as a release over the field is: neither climbs to the
-//   elements around the input.
-// V1.7.0: The field describes itself to screen readers: its placeholder names
-//   it, its text is its value (never in password mode) and can be replaced.
-// V1.6.0: One key press is one undo step: typed characters, Space, typing over
-//   a selection, Backspace/Delete on a selection and a paste each saved two or
-//   three states, and a key press the length limit refused saved one with no
-//   change. Losing the focus validates (validateOnBlur was never read), so a
-//   required field tabbed through shows its error. SetInputType replaces the
-//   rules the previous type added instead of stacking them; SetFormatter fills
-//   an empty placeholder and keeps one the caller set (it did the reverse).
-//   A new input type also drops the formatter (and its placeholder) the old
-//   one chose. Backspace/Delete of one character validate like every other
-//   edit and report the change once; on a selection they reported it twice,
-//   and at the start or end of the field they reported a change that was
-//   not one. Email, Phone, Numeric, Range and Pattern accept an empty field.
-// V1.5.1: SetFontSize / SetStyle re-clamp the scroll, invalidate the layout
-//   and redraw (FontChanged), as the Label and Button font setters do.
-// V1.5.0: Every byte offset the field keeps is now a character boundary. Caret
-//   movement, Backspace and Delete step a whole character, hit testing snaps to
-//   one, the password mask draws one '*' per character, the length limit counts
-//   characters, and text arriving from outside is repaired to valid UTF-8 -
-//   typing "Fröhling" used to leave half an "ö" in the buffer, which the text
-//   renderer rejects as invalid UTF-8.
-// V1.4.0: Password fields gained an optional in-field reveal ("eye") button that
-//   flips the mask off, plus SetPasswordRevealed() so an external
-//   "Show password" control can drive the same state.
-// V1.3.3: Typed UTF-8 input is inserted instead of dropped — the printable
-//   filter on event.text kept only ASCII 32..126, so any multi-byte character
-//   (umlauts, accents, CJK, ...) typed into a text field vanished.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasEditMenu.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasUtilsUtf8.h"
@@ -109,6 +55,7 @@ namespace UltraCanvas {
     }
 
     UltraCanvasTextInput::~UltraCanvasTextInput() {
+        DropSpelling();
         UltraCanvasCaret::GetInstance().Hide(this);
     }
 
@@ -181,11 +128,25 @@ namespace UltraCanvas {
                     Point2Di(static_cast<int>(local.x), static_cast<int>(local.y))));
         }
         AccessibleTextAttributes GetAttributesAt(int offset, int& runStart, int& runEnd) const override {
-            (void)offset;
-            // One font and colour for the whole line.
+            // One font and colour for the whole line; a misspelled word is a run of its own.
+            AccessibleTextAttributes attributes;
             runStart = 0;
             runEnd = GetCharacterCount();
-            return AccessibleTextAttributes();
+            input.MoveSpellErrors();
+            for (const SpellError& error : input.GetSpellErrors()) {
+                const int from = CharacterAt(error.startByte), to = CharacterAt(error.startByte + error.byteLength);
+                if (to <= offset) {
+                    runStart = std::max(runStart, to);
+                } else if (from > offset) {
+                    runEnd = std::min(runEnd, from);
+                } else {
+                    attributes.misspelled = true;
+                    runStart = from;
+                    runEnd = to;
+                    break;
+                }
+            }
+            return attributes;
         }
 
     private:
@@ -327,6 +288,7 @@ namespace UltraCanvas {
         passwordMode = (type == TextInputType::Password);
         if (!passwordMode) passwordRevealed = false;
         if (passwordMode) ClearComposition();   // a password field does not compose in place
+        if (!HoldsWords()) DropSpelling();
 
         // The rules the previous type brought go: switching Email -> Text must
         // not leave the email check behind, and setting a type twice must not
@@ -533,6 +495,9 @@ namespace UltraCanvas {
 
         // Restore previous state
         const auto& state = undoStack.back();
+        // A correction taken back: the word was meant as it was typed.
+        redoStack.back().autoCorrected = state.autoCorrected;
+        if (!state.autoCorrected.empty()) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(state.autoCorrected);
         text = state.text;
         caretPosition = state.caretPosition;
         selectionStart = state.selectionStart;
@@ -557,6 +522,8 @@ namespace UltraCanvas {
 
         // Restore next state
         const auto& state = redoStack.back();
+        undoStack.back().autoCorrected = state.autoCorrected;
+        if (!state.autoCorrected.empty()) UltraCanvasSpellChecker::Instance().RejectAutoCorrection(state.autoCorrected, false);
         text = state.text;
         caretPosition = state.caretPosition;
         selectionStart = state.selectionStart;
@@ -594,15 +561,18 @@ namespace UltraCanvas {
         Rect2Di bounds = GetLocalBounds();
 
         // Draw background and frame. The frame shows the state: the lighter
-        // disabled border, the focus colour while the field has the keyboard
-        // (as the dropdown, spinner, pickers and chip do - it used to stay
-        // in the normal colour, so a focused field looked like any other),
-        // else the normal border. Validation draws its own coloured border
-        // over this one (RenderValidationFeedback).
-        const Color frameColor = IsDisabled() ? style.disabledBorderColor
-                               : IsFocused()  ? style.focusBorderColor
-                                              : style.borderColor;
-        ctx->DrawFilledRectangle(bounds, backgroundColor, style.borderWidth, frameColor);
+        // disabled border, the focus line while the field has the keyboard,
+        // else the normal border. A field without a border has none to show
+        // the focus with: the element it sits in draws it. Validation draws
+        // its own coloured border over this one (RenderValidationFeedback).
+        ControlFrame frame;
+        frame.face = backgroundColor;
+        frame.border = IsDisabled() ? style.disabledBorderColor : style.borderColor;
+        frame.borderWidth = static_cast<float>(style.borderWidth);
+        frame.radius = static_cast<float>(style.borderRadius);
+        frame.focused = IsFocused() && !IsDisabled() && style.borderWidth > 0;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, bounds, frame);
 
         // Get text area (excluding padding)
         Rect2Dd textArea = GetTextArea();
@@ -625,6 +595,7 @@ namespace UltraCanvas {
             RenderPlaceholder(textArea, ctx);
         }
         RenderCompletionHint(textArea, ctx);
+        RefreshSpelling();
         RenderTextMarks(textArea, ctx);
         ctx->PopState();
 
@@ -1030,18 +1001,18 @@ namespace UltraCanvas {
 
     void UltraCanvasTextInput::RenderTextMarks(const Rect2Dd &area, IRenderContext* ctx) {
         // While composing the painted text is not the one the marks are for.
-        if (textMarks.empty() || IsMasked() || !preeditText.empty()) return;
+        const std::vector<SpellError>& errors = GetSpellErrors();
+        if ((textMarks.empty() && errors.empty()) || IsMasked() || !preeditText.empty()) return;
         const std::string painted = GetRenderText();
         const Rect2Dd line = GetTextLineBox(area, ctx);   // sets the font it measures with
         SpellCheckStyle markStyle = UltraCanvasSpellChecker::Instance().GetStyle();
-        for (const TextInputMark& mark : textMarks) {
-            const size_t from = ToRenderOffset(mark.startByte);
-            const size_t to = ToRenderOffset(mark.startByte + mark.byteLength);
-            if (to <= from || to > painted.size()) continue;
+        const auto draw = [&](size_t startByte, size_t byteLength, SpellErrorKind kind) {
+            const size_t from = ToRenderOffset(startByte);
+            const size_t to = ToRenderOffset(startByte + byteLength);
+            if (to <= from || to > painted.size()) return;
             const double left = area.x - scrollOffset + ctx->GetTextLineWidth(painted.substr(0, from));
             const double right = area.x - scrollOffset + ctx->GetTextLineWidth(painted.substr(0, to));
-            if (right < area.x || left > area.x + area.width) continue;
-            markStyle.markColor = mark.color;
+            if (right < area.x || left > area.x + area.width) return;
             // The mark hangs below the word; a field as low as a cell keeps it
             // inside, or the clip would cut it off.
             const double room = markStyle.verticalOffset + markStyle.waveAmplitude + markStyle.strokeWidth;
@@ -1049,7 +1020,12 @@ namespace UltraCanvas {
             SpellCheckRendering::DrawSpellErrorMark(
                 ctx, Rect2Df(static_cast<float>(left), static_cast<float>(line.y),
                              static_cast<float>(right - left), static_cast<float>(bottom - line.y)),
-                markStyle);
+                markStyle, kind);
+        };
+        for (const SpellError& error : errors) draw(error.startByte, error.byteLength, error.kind);
+        for (const TextInputMark& mark : textMarks) {
+            markStyle.markColor = mark.color;
+            draw(mark.startByte, mark.byteLength, SpellErrorKind::Misspelled);
         }
     }
 
@@ -1166,10 +1142,11 @@ namespace UltraCanvas {
                 return;
         }
 
-        // Draw validation border
-        ctx->SetStrokePaint(feedbackColor);
-        ctx->SetStrokeWidth(2.0f);
-        ctx->DrawRectangle(bounds);
+        // The validation border, as wide as the focus line and along the
+        // same corners. A valid field in the border's own colour has nothing
+        // to say: the focus line under it would be painted over.
+        if (lastValidationResult.state != ValidationState::Valid || (!IsFocused() && feedbackColor != style.borderColor))
+            DrawFocusLine(ctx, bounds, feedbackColor, static_cast<float>(style.borderRadius));
 
         // Draw validation icon (simplified) — element-local coordinates (the ctx is
         // already translated to our origin, so use bounds, not finalBounds.x/y).
@@ -1339,7 +1316,8 @@ namespace UltraCanvas {
         return FromRenderOffset(boundaries[left]);
     }
 
-    // A right-click, or a finger that rested on the field: the edit menu.
+    // A right-click, or a finger that rested on the field: the edit menu, with
+    // what a misspelled word there was meant to be above it.
     // On the selected text it acts on the selection; elsewhere the caret goes
     // there first, so Paste lands where the press was.
     bool UltraCanvasTextInput::HandleEditMenuPress(const UCEvent &event) {
@@ -1355,14 +1333,18 @@ namespace UltraCanvas {
         if (!hasSelection || position < from || position > to) SetCaretPosition(position);
         fingerOnSelection = false;   // the release that ends the press is no tap
         RequestRedraw();
-        return ShowEditMenu(*this, event, editMenu);
+        if (const SpellError* error = GetSpellErrorAtPosition(event.pointer.x, event.pointer.y)) {
+            if (ShowSpellingMenu(SpellError(*error), event)) return true;
+        }
+        return editContextMenu && ShowEditMenu(*this, event, editMenu);
     }
 
     bool UltraCanvasTextInput::HandleMouseDown(const UCEvent &event) {
         if (!Contains(event.pointer)) return false;
         if (event.button == UCMouseButton::Right && onRightClick && onRightClick(event)) return true;
 
-        if (editContextMenu && event.button == UCMouseButton::Right) return HandleEditMenuPress(event);
+        if (event.button == UCMouseButton::Right &&
+            (editContextMenu || GetSpellErrorAtPosition(event.pointer.x, event.pointer.y))) return HandleEditMenuPress(event);
 
         // Check the password reveal button first - it overlaps no text area
         if (IsPasswordToggleVisible()) {
@@ -1579,13 +1561,20 @@ namespace UltraCanvas {
         // ===== Everything below mutates text: editable inputs only. =====
         if (readOnly) return false;
 
+        // F7, or what the user has set for it: what was meant by a misspelled word.
+        if (IsSpellChecked() && UltraCanvasSpellChecker::Instance().IsSuggestionShortcut(event) &&
+            OpenSpellSuggestions()) return true;
+
         // Handle printable characters from KeyDown events
-        // UCEvent already has 'character' and 'text' fields populated by X11
-        if (event.character != 0 && event.character >= 32 && event.character < 127) {
+        // UCEvent already has 'character' and 'text' fields populated by X11 -
+        // with Super, Ctrl or Alt held as well, where the key is a shortcut.
+        const bool types = event.MayTypeText();
+        if (types && event.character != 0 && event.character >= 32 && event.character < 127) {
             // One key press, one undo step: InsertText() replaces the
             // selection and saves the state itself, so nothing is saved here.
             std::string charStr(1, event.character);
             InsertText(charStr);
+            CorrectCompletedWord();
             return true;
         }
 
@@ -1684,13 +1673,15 @@ namespace UltraCanvas {
                 break;
 
             case UCKeys::Space:
+                if (!types) break;
                 // A regular character: InsertText() saves the one undo step.
                 InsertText(" ");
+                CorrectCompletedWord();
                 return true;
 
             default:
                 // Check if it's a printable character using event.text field
-                if (!event.text.empty()) {
+                if (types && !event.text.empty()) {
                     // Strip ASCII control characters; keep everything else,
                     // including multi-byte UTF-8 sequences (bytes >= 128).
                     std::string filteredText;
@@ -1703,6 +1694,7 @@ namespace UltraCanvas {
 
                     if (!filteredText.empty()) {
                         InsertText(filteredText);   // one undo step
+                        CorrectCompletedWord();
                         return true;
                     }
                 }

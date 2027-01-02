@@ -9,14 +9,6 @@ X-Requested-With: XMLHttpRequest). Such a request is answered with JSON:
 draw again, {"ok": false, "error" | "errors": {field: [...]}} what was wrong.
 The same address sent by a browser without the script answers with a
 redirect and a message, as every other form here does.
-
-Version: 0.9.0 - Sales shows the tax and the payouts; a payout's statement;
-                 the owner says where the share is paid
-Version: 0.7.0 - Sales shows each payment's split and the publisher's share
-Version: 0.3.0 - pictures uploaded where they are chosen and packages added,
-                 edited and removed without leaving the page; no release
-                 before the listing has what a review needs
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -31,11 +23,11 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from ..billing import payouts, split, tax
+from ..billing import parcels, payouts, split, tax
 from ..billing.models import Payment, Payout
 from ..store.models import PublisherMember
 from ..store import constants, services
-from ..store.models import App, Package, Release, Screenshot, TermsVersion
+from ..store.models import App, Package, Publisher, Release, Screenshot, TermsVersion
 from ..store.packages import store_upload
 from .forms import (AppCreateForm, AppListingForm, IconForm, PackageEditForm, PackageForm, PublisherApplyForm, PublisherProfileForm,
                     ReleaseForm, ScreenshotForm)
@@ -72,6 +64,8 @@ def home(request):
     if membership is None:
         return redirect("console:apply")
     publisher = membership.publisher
+    if publisher.advertiser_only and publisher.state == Publisher.APPROVED and settings.PROMOTE:
+        return redirect("promote:home")   # an advertiser without a shop: its advertisements are what it has here
     if not publisher.approved:
         return render(request, "console/standing.html", {"publisher": publisher})
     if membership.role not in membership.APPS:   # Marketing, Billing, Analyst: advertising is what they are here for
@@ -94,9 +88,11 @@ def home(request):
 
 @login_required
 def apply(request):
-    if services.publisher_of(request.user):
+    known = services.publisher_of(request.user)
+    if known and not (known.advertiser_only and known.state == Publisher.APPROVED):
         return redirect("console:home")
-    form = PublisherApplyForm(request.POST or None, initial={"support_email": request.user.email})
+    # An advertiser that wants to publish as well applies with the account it has.
+    form = PublisherApplyForm(request.POST or None, instance=known, initial=None if known else {"support_email": request.user.email})
     if request.method == "POST" and form.is_valid():
         try:
             services.apply_for_publisher(request.user, form.save(commit=False))
@@ -105,19 +101,20 @@ def apply(request):
         else:
             messages.success(request, "Your application is with the store's operator. We mail you the decision.")
             return redirect("console:home")
-    return render(request, "console/apply.html", {"form": form, "terms": TermsVersion.current()})
+    return render(request, "console/apply.html", {"form": form, "terms": TermsVersion.current(), "known": known})
 
 
 @publisher_required
 def publisher_profile(request):
     form = PublisherProfileForm(request.POST or None, instance=request.publisher, owner=request.publisher_role == PublisherMember.OWNER)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        form.save(by=request.user)
         services.audit(request.user, "publisher.edit", "publisher", request.publisher.slug, fields=form.changed_data)
         services.republish(request.user)
         messages.success(request, "Saved.")
         return redirect("console:publisher")
-    return render(request, "console/publisher.html", {"form": form, "publisher": request.publisher, "terms_due": request.publisher.terms_due()})
+    return render(request, "console/publisher.html", {"form": form, "publisher": request.publisher, "terms_due": request.publisher.terms_due(),
+                                                       "details_hold_days": settings.PAYOUT_DETAILS_HOLD_DAYS})
 
 
 @publisher_required
@@ -125,7 +122,7 @@ def sales(request):
     """What the publisher's apps sold: every payment and every reversal
     with its split, and per currency what buyers paid, the store's fee and
     the publisher's share (billing/split.py)."""
-    payments = (Payment.objects.filter(order__app__publisher=request.publisher).select_related("order__app").order_by("-at", "-id"))
+    payments = (Payment.objects.filter(order__app__publisher=request.publisher).select_related("order__app", "order__delivery").order_by("-at", "-id"))
     totals: dict[str, dict] = {}
     for payment in payments:
         row = totals.setdefault(payment.currency, {"currency": payment.currency, "sold": 0, "reversed": 0, "net": 0, "sales": 0, "fee": 0, "share": 0})
@@ -143,7 +140,8 @@ def sales(request):
         "payments": payments[:500], "totals": list(totals.values()), "fee_percent": split.percent_text(split.fee_percent()),
         "taxed": tax.configured() or any(row["vat"] for row in totals.values()), "owed": payouts.owed(request.publisher),
         "payouts": Payout.objects.filter(publisher=request.publisher)[:60], "hold_days": settings.PAYOUT_HOLD_DAYS,
-        "payout_details": request.publisher.payout_details})
+        "sells_goods": any(parcels.is_goods(payment.order) for payment in payments),
+        "payout_details": request.publisher.payout_details, "payouts_from": request.publisher.payouts_from})
 
 
 @publisher_required
@@ -163,7 +161,8 @@ def accept_terms(request):
 
 @publisher_required
 def app_new(request):
-    form = AppCreateForm(request.POST or None)
+    category = request.GET.get("category", "")   # the games shop's "Publish a game" (web/take_part.py)
+    form = AppCreateForm(request.POST or None, initial={"category": category} if category in constants.CATEGORY_NAMES else None)
     if request.method == "POST" and form.is_valid():
         app = form.save(commit=False)
         app.publisher = request.publisher

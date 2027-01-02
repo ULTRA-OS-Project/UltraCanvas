@@ -34,7 +34,8 @@ one copy per user does on a desktop.
    the single-instance lock, signal handlers or `app.Run()` - with its program
    name in `programs`, and what its `main()` does after `app.Run()` in
    `ShutdownHostedApps`.
-3. Its catalogue set in `main.cpp`'s `AddSet` list, if it has one.
+3. Its catalogue set in `main.cpp`'s `AddSet` list, if it has one, and in
+   `ADDED_SETS["MobilePC"]` in `scripts/locale_bundle.py`, which packages it.
 4. A row in `Docs/MobilePC/README.md`.
 
 ## Checking it
@@ -45,6 +46,8 @@ one copy per user does on a desktop.
   sysroot, checks its entry points, packages `MobilePC-<abi>.apk`, and runs
   `scripts/android-mobilepc-smoke.sh` on an emulator with a simulated second
   display: the desktop must appear there; every application must start on it with something the APK
-  carries - UltraPaint a JPEG, UltraFiler a folder, ArtCreator an SVG, UltraViewer a PNG, Texter a
+  carries - UltraPaint a JPEG, UltraFiler a folder, ArtCreator an SVG, UltraViewer a PNG and an `.m4a`, Texter a
   JSON file - and report having read it (size, entries, shapes, size, lines); and the
-  desktop must come back to the phone when the display goes.
+  desktop must come back to the phone when the display goes. There a finger presses a
+  window's title-bar buttons - maximize twice, minimize, then close on the window that has
+  the focus - and each must do what it says.

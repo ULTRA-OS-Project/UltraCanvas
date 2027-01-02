@@ -1,34 +1,17 @@
 // Apps/UltraMail/ui/UltraMailPreferences.cpp
-// Version: 0.21.0 - spell_auto_correct
-// Version: 0.20.0 - spell_check, spell_language, spell_auto_language (the compose window)
-// Version: 0.19.0 - warn_stranger_replies
-// Version: 0.18.0 - warn_counterfeits, warn_seo_offers
-// Version: 0.17.0 - strip_* (Settings > Display > Email warnings)
-// Version: 0.16.0 - send_notification (popup / status-bar)
-// Version: 0.15.0 - attachments (bottom / right)
-// Version: 0.14.0 - warn_loan_offers
-// Version: 0.13.0 - switch_on_quiet_sec (alerts wait after the computer was switched on)
-// Version: 0.12.0 - folder_tree_content (current / all), account_order
-// Version: 0.11.0 - trusted_senders, blocked_senders
-// Version: 0.10.0 - warn_* (Settings > Spam/scam warnings)
-// Version: 0.9.0 - notify_new_mail (a notification on screen when new mail arrives)
-// Version: 0.8.0 - fetch_site_icons (website icons of other senders)
-// Version: 0.7.0 - check_mail_every_sec (how often new mail is checked)
-// Version: 0.6.0 - list_sort (the message list's order)
-// Version: 0.5.0 - needs_answer_max_age_days, needs_answer_only_written_to
-// Version: 0.4.0 - link_display (status-bar / tooltip)
-// Version: 0.3.0 - folder_tree_width_mode (auto / fixed) and folder_tree_width (px)
-// Version: 0.2.0 - remote_images, trusted_image_domains, message_view,
-//                  message_text_size
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPreferences.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <string>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrN;
 
 namespace UltraMail {
 
@@ -311,10 +294,13 @@ int Preferences::NearestCheckMailChoice(int seconds) {
 }
 
 std::string Preferences::CheckMailLabel(int seconds) {
-    if (seconds < 60) return std::to_string(seconds) + " seconds";
-    const int minutes = seconds / 60;
-    if (seconds % 60 == 0) return minutes == 1 ? "1 minute" : std::to_string(minutes) + " minutes";
-    return std::to_string(seconds) + " seconds";
+    if (seconds >= 60 && seconds % 60 == 0) return TrN("{n} minute", "{n} minutes", seconds / 60);
+    return TrN("{n} second", "{n} seconds", seconds);
+}
+
+std::string Preferences::CheckMailEveryLabel(int seconds) {
+    if (seconds >= 60 && seconds % 60 == 0) return TrN("Every {n} minute", "Every {n} minutes", seconds / 60);
+    return TrN("Every {n} second", "Every {n} seconds", seconds);
 }
 
 const std::vector<int>& Preferences::SwitchOnQuietChoices() {
@@ -336,7 +322,7 @@ int Preferences::NearestSwitchOnQuietChoice(int seconds) {
 }
 
 std::string Preferences::SwitchOnQuietLabel(int seconds) {
-    return seconds <= 0 ? std::string("Off") : CheckMailLabel(seconds);
+    return seconds <= 0 ? Tr("Off") : CheckMailLabel(seconds);
 }
 
 std::string Preferences::NormalizeDomain(const std::string& text) {

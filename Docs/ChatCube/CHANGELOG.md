@@ -1,3 +1,849 @@
+#### 2027-01-02 *0.1.109*
+- **Copy in the bar over a message copies it at once.** It started the
+  choosing of several messages, so one message took a second click. Several are
+  chosen from the message's menu alone: right click, *Copy text*, then a click
+  on each of the others. The switch for the bar's Copy in *Settings > Handling >
+  Copy messages* is gone; the one for the menu stays.
+
+#### 2027-01-02 *0.1.108*
+- **Your spelling is checked while you write, and corrected if you like.**
+  A misspelled word in the message field is underlined; a right click on it, or
+  F7, offers what was meant. Two controls are new at the right end of the
+  status line:
+  - *Auto-correct* corrects a word as soon as it is typed. It is off until you
+    tick it; Ctrl+Z takes a correction back.
+  - Beside it stands the language. *Auto: Deutsch (Germany)* is the one ChatCube found you
+    writing in, and it changes by itself after about four words in another. A
+    click opens the list to choose one that stays, or *Detect Language
+    Automatically* again. *Check spelling* there switches it all off.
+  - Code, addresses, @names, #tags and a command such as `/join` are left alone.
+  - The languages are the dictionaries the computer has. On a phone the
+    keyboard checks and corrects, as before.
+
+#### 2027-01-02 *0.1.107*
+- **A lost connection is explained in the system's language** when the cloud
+  storage cannot be reached, no longer in the network library's English.
+
+#### 2027-01-01 *0.1.106*
+- **The rows of an opened list grow with the text.** The lists of the profile
+  and of the main window had 28 px whatever the text size; they take the row
+  height of every other application's now. The lists, menus and dialogs follow
+  the person's *Corners* (UOS-Settings > Appearance > Look); the chats keep
+  their own.
+- **A newly linked device gets your earlier chats whole.** While a device
+  copied them from another of yours, a chat could stop part of the way: the
+  device had its last messages, the older ones were missing, and it said that
+  everything was there. Two things did that, and both are put right:
+  - The device could ask for the same part of a chat twice, when something
+    else kept it busy just as the first was being saved. It took the second
+    for the end of the chat.
+  - *The last 30 days*, and then *Everything* before the first answer was
+    there: the newest chat could be taken for complete with what it had of
+    the last 30 days.
+
+#### 2027-01-01 *0.1.105*
+- **Your earlier chats are given to another of your devices only by your
+  word.** A linked device could fetch all your chats from any of your other
+  devices whenever it asked - also one that had come into someone else's
+  hands and was not yet logged out. Now:
+  - What was written since a device was linked is given to it as before: it
+    was sent to that device anyway.
+  - What was written before is given without a question only by your main
+    device, in the first quarter of an hour after it linked that device -
+    when you stood at both and compared the number.
+  - Later, or when another of your devices is the one that is asked, that
+    device asks you first: *Let "Laptop" copy your earlier chats?*, with how
+    far back it asks. *Allow* lets it copy them, from then on without another
+    question; *Don't allow* tells it no. Enter says no. The same is in
+    *Settings > Networks > Devices*, under *Manage* beside the device that
+    asks.
+  - The device that asked says that it waits for your answer on the other
+    device, and that it was not allowed when you said no.
+  - A device you log out loses what it was allowed: let back in, it asks
+    again.
+  A ChatCube from before this version that asks is given the chats once you
+  allowed it, without being able to say that it waits.
+
+#### 2027-01-01 *0.1.104*
+- **The profile picture can be any picture, drawing or 3D model**: an SVG or
+  CorelDRAW logo, a PDF's first page, an STL model ... besides the photo types. It
+  is drawn first and then placed in the circle as a photo is. On a phone: photos,
+  SVG, PDF and STL.
+
+#### 2027-01-01 *0.1.103*
+- **The call bar fits a narrow window.** With long words (Greek, Russian) or a
+  long name *Hang up* was pushed out of the window. The buttons now give up
+  their words when there is no room - *Hang up*, *Accept* and *Decline* last -
+  and are icons whose tooltips say them; the name is shortened. The microphone
+  and camera icons show how it stands: crossed out is off.
+- An ID chats once its e-mail address is confirmed (relay 1.20.0). Until the link in the e-mail was opened,
+  ChatCube says so over the chats, with *Send again* and *Edit profile*, and nothing is written, called, added or
+  joined on its own network; the other messengers work, and what others send arrives. It goes on by itself the
+  moment the link is opened. The same holds after the address was changed, and for IDs from before that never
+  confirmed theirs. A relay that cannot send e-mail asks for none; `CHATCUBE_RELAY_REQUIRE_EMAIL=0` switches it off.
+- *Recover my ChatCube ID* sends its e-mail also when the ID's address was never confirmed; confirming the recovery
+  confirms the address. An ID without recovery gets an e-mail that says so, with the link that confirms the
+  address. An ID that did confirm the address always comes before one that did not.
+- Saving the profile on a linked device no longer takes the ID's e-mail address and phone number away, and a device
+  that was off while the address was changed on another one no longer puts the old address back at its next sign-in.
+- A picture or file opened in the very moment the last of it arrived now opens. ChatCube had it, and waited for it for
+  good, or read it empty while it was being written a second time.
+- **Recovering or linking your ChatCube ID no longer takes the other
+  messengers away.** *Recover my ChatCube ID* and *Link this device* took the
+  whole window, and while the e-mailed link was waited for there was no way
+  back to the chats. Both now open in a window of their own beside the chats,
+  which stay in use, and *Cancel*, Escape or the window's x ends it at every
+  step.
+- **A recovery by the phone number goes on with its window closed.** It takes
+  a day, so *Close and keep waiting* takes you back to your other messengers;
+  the notice over them says when the ID arrives, and opens the window again.
+  It goes on after a restart too, also on a computer that is none of the ID's
+  devices. *Cancel the recovery* is new: until now the computer that asked
+  could not change its mind, and the ID came to it a day later all the same.
+- **A computer without a ChatCube ID keeps its other messengers.** When the ID
+  was removed from this computer - on the main device, say - ChatCube showed
+  its first page alone: Telegram, Matrix and the others were out of reach
+  until there was an ID again, and did not even sign in at the next start.
+  Their chats now stay, under a notice with the ways to have an ID here again.
+- Somebody who accepts your request while your ChatCube is still reading its contacts is shown as online right away, and
+  your messages go to them directly. Until now they could look as if nothing were known about them until they went and
+  came back.
+- **A phone number is confirmed only with a paid ULTRA OS Cloud plan.** The
+  SMS with the code is paid for by whoever runs the relay, and until now any
+  ChatCube ID could ask for five an hour - and an ID costs nothing to make:
+  forty new IDs from one network address had the relay send 200 SMS to one
+  number in under three seconds. That is how "SMS pumping" takes a service's
+  money (the number belongs to whoever asks, and its carrier shares what the
+  SMS cost). Now:
+  - The relay (1.19.0) texts a code only for an ID whose owner pays for a
+    plan. It knows no accounts, so the store's portal says it: a signed pass
+    for one ChatCube ID, which ChatCube fetches with your ULTRA OS Cloud
+    sign-in (*Settings > Networks > Cloud storage*) and shows the relay each
+    time *Edit profile* opens. The pass says that the account pays and until
+    when - not who you are.
+  - Under the phone number, Edit profile says what is missing: sign in to
+    your cloud account, or *See the plans* when it has none. A number typed
+    before the plan was known gets its code as soon as it is.
+  - One account stands for one ChatCube ID at a time. A plan that ends takes
+    nothing away: a confirmed number stays confirmed.
+  - Few SMS whatever happens: three codes a day to one number, ten in thirty
+    days for one account, and a daily total for the whole relay
+    (`CHATCUBE_RELAY_SMS_PER_DAY`, 200) past which it sends none and e-mails
+    its operator.
+  - **Updating a relay:** set `CHATCUBE_RELAY_PLAN_ISSUER` to the store's
+    account address, or a relay that texted codes texts none afterwards.
+    Numbers confirmed before stay confirmed.
+- **Your ID back by your phone number.** If you cannot read your ID's e-mail
+  address any more, *Recover my ChatCube ID* takes its confirmed phone number
+  instead, and the relay texts the link. A number can come into other hands
+  (a SIM swap, a number given to the next customer), so confirming that link
+  does not hand the ID over at once: the relay waits a day. Meanwhile every
+  device signed in to the ID asks *Stop the recovery?* and the ID's e-mail
+  address gets a link that stops it. The computer that asked says when the ID
+  arrives and signs in by itself then - also when ChatCube was closed in
+  between. Two such links a day and five a month are texted to one number.
+- The button under the recovery form reads *Send me a link*: the link comes by
+  e-mail or by SMS, whichever you typed.
+- **Relay 1.19.1: an ID with a paid plan can be deleted.** *Delete my ID*, in
+  ChatCube and on the relay's page, failed for an ID whose phone number a paid
+  plan had confirmed: the relay kept the plan and refused to delete its owner.
+  The plan goes with the ID now.
+- The relay can keep its data on a PostgreSQL server (relay 1.21.0): `deploy/to-postgres.sh` installs it, carries
+  everything over with each row compared, and goes back to the file by itself when a step fails. Nobody has to sign in
+  again. The file (SQLite) stays the default for a small network.
+- The relay answers from an index wherever it read a whole table before - finding an ID by its phone number, signing
+  out, deleting an ID, tidying up -, so it stays quick with millions of IDs. An update waits for a large database to be
+  brought along instead of going back after 30 seconds.
+- ChatCube relay: `deploy/moderate.sh`, which reads the reports, looks for the relay in the same folders as
+  `deploy/update.sh` - it looked in `/opt` and `/etc`, where the live server has neither. `update.sh` changes
+  nothing when it does not find the database: it installed the new version without a copy of it, and said it
+  had backed it up. Its header and the relay's README name the folders it really uses.
+- **Making IDs by the thousand costs something now (UltraShield).** A
+  ChatCube ID is a key, and a relay made one for every request: whoever
+  wanted a hundred thousand had them for the asking. The relay (1.19.0) now
+  gives a network its first three IDs of an hour as before, and makes the
+  next only for a computer that solves a puzzle first - computing, a third of
+  a second at the start and double with each doubling of the IDs that network
+  asked for, sixty an hour at most. ChatCube solves it by itself while the
+  sign-in page connects; there is nothing to look at and nothing to type. It
+  is a price, not proof of a person: a computer solves it, a larger one
+  faster.
+  - **Updating a relay:** a ChatCube from before this cannot solve the puzzle
+    and says so in the relay's words. Where many people make their IDs from
+    one address with older ChatCubes, set `CHATCUBE_RELAY_REGISTER_PUZZLE=off`
+    until they have updated.
+- The relay keeps at most 50,000 sign-in challenges waiting for their answer
+  (the oldest goes), and its nginx configuration limits what nobody has to
+  sign in for to two requests a second from one address.
+
+#### 2026-12-31 *0.1.102*
+- **Translate has Japanese and Chinese**, simplified and traditional: 30
+  languages in all. Each is downloaded only when you ask for it, 91 to 106 MB,
+  in *Settings > Handling > Translation*.
+  - ChatCube tells the three apart by the characters a message is written with.
+  - A long language name takes two lines there instead of being cut off.
+
+#### 2026-12-31 *0.1.101*
+- **Translate has 21 more languages.** Arabic, Catalan, Czech, Danish, Dutch,
+  Finnish, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Korean,
+  Norwegian, Polish, Romanian, Swedish, Thai, Turkish, Ukrainian and
+  Vietnamese join German, English, French, Portuguese, Russian and Spanish, 27
+  in all. Each is downloaded only when you ask for it, 36 to 65 MB for most and
+  122 MB for Korean, in *Settings > Handling > Translation*.
+  - The languages are listed by name in your own language's order.
+  - ChatCube tells which of them a message is in, also from what else the same
+    person wrote; *It is written in* corrects it.
+- **Arabic and Hebrew messages stay inside their bubble.** A short one began to
+  the right of it, outside.
+- **Translate is in a message's menu from the start.** It was hidden until it was
+  turned on in *Settings > Handling > Translation*, so few could find it. While it is
+  off, *Translate* now opens that page, where *Translate messages* or the
+  download of a language turns it on.
+  Once it is on, messages already in your language have no *Translate*, as before.
+- **English is in the list of languages there**, as *Loaded*: it comes with every other
+  language, so there is nothing to download. The others say *Loaded* or *Not loaded*
+  too.
+
+#### 2026-12-31 *0.1.100*
+- The scrollbars follow the width chosen in UOS-Settings.
+
+#### 2026-12-31 *0.1.99*
+- **Making a ChatCube ID shows the terms, and the house rules to tick one by
+  one.** Two new steps after the name: the terms of service and the privacy
+  declaration, to read in English or German and accept; and *Our house rules* -
+  no sexual abuse of children, no violence, no racism, no drugs or weapons, no
+  terrorism, no harassment, nothing intimate without consent, no fraud - each a
+  card with one sentence that says what it means. Continue waits for all eight.
+  The relay keeps which version was accepted, and when. Both texts are in
+  *Settings > Extras > About* too. The texts are drafts (0.2): once version 1.0 is
+  in a release, whoever has an ID already is asked as well.
+- **Report… for ChatCube's own chats.** In a chat's menu, a message's menu, a
+  request from somebody new, and beside a public group: what is wrong, a few
+  words, and the text of the message - never a picture or a file. It goes to the
+  people who run the relay; the person is not told.
+- **Delete my ID**, in *Settings > Extras*: the ID, its name, addresses, contacts
+  and everything waiting for it are deleted at the relay, and the key and the
+  chats on all the owner's devices. Without the application, the relay's page
+  `/delete-id` does it by a link sent to the ID's e-mail address.
+- **Relay 1.18.0**: takes reports and e-mails the operator that one came in
+  (`CHATCUBE_RELAY_REPORTS_TO`); `deploy/moderate.sh` lists and decides them, and
+  blocks an ID or closes a group with a reason its owner is told
+  (`CHATCUBE_RELAY_SUPPORT_ADDRESS` is where to object); deletes an ID; keeps the
+  terms accepted. ChatCube needs it for all of these - with an older relay the
+  menus have no *Report…*, and *Delete my ID* says that the relay cannot do it.
+- **Terms of service and a privacy declaration, in English and German, as drafts
+  for legal review.** `Docs/Legal/Terms/ChatCube.md` and
+  `Docs/Legal/Privacy/ChatCube.md`, each with a `.de.md` beside it. They cover the
+  application and the relay ULTRA OS runs. The free storage and the paid storage
+  plans have a section without prices: it links to the store, and
+  `storage-plans.js` fills the published page with the plans the store sells at that
+  moment. `Docs/Legal/Terms/README.md` lists the open questions and what the
+  program needs before the terms can take effect.
+
+#### 2026-12-30 *0.1.98*
+- **A headset unplugged during a call is said at once.** The sound just
+  stopped, and nothing in ChatCube told that nobody heard you any more. Two to
+  three seconds after a microphone or speaker went silent a red strip under
+  the call bar says so - *No microphone: you are not heard* - with *Look for
+  devices again* beside it, which opens the headset again once it is plugged
+  in, or the system's own devices. The strip goes when the sound is back. A
+  microphone or speaker that would not open at the start of a call is said
+  there too, where a long name no longer cuts it off. While another window is
+  in front, ChatCube's button in the taskbar asks for attention.
+
+#### 2026-12-30 *0.1.97*
+- **Another edition of ChatCube can add to the + menu and to a message's
+  menu.** `ChatCubeExtension.h`: a feature in a source file of its own adds
+  the entries. ChatCube itself has none and is unchanged.
+
+#### 2026-12-30 *0.1.96*
+- **Two people who add each other at the same moment can write to each other**: one of
+  them could be left with the other as a request that was never answered - "Accept the
+  request before you write" - or could send text but no files until the next start.
+- **ChatCube closes safely while a message is coming in**: over a direct connection the
+  message could still be worked on when everything it needs was gone already, which could
+  crash the program.
+
+#### 2026-12-29 *0.1.95*
+- **A call finds the device you chose when its ID changed.** The system can
+  give a microphone, speaker or camera another ID - plugged into another
+  socket, or after a restart. Settings found it again by its name, but only
+  when its *Devices* page was opened; until then calls and the ring used the
+  system's default instead. Calls, the ring and the other sounds, and the
+  *Test* page now look for it by its name themselves.
+- **A device that will not open during a call is said.** Choosing another
+  microphone, speaker or camera during a call could end in silence without a
+  word. The *Devices* page and the status line now say which device could not
+  be opened, and whether the call uses the system's choice or goes on with
+  the one before; the call bar's *No microphone: you are not heard* comes and
+  goes with it.
+- **A call that began without a microphone can be given one.** When no
+  microphone, speaker or camera opened at the start of a call, choosing a
+  working one in Settings did nothing until the next call. It is used at once
+  now, and *Look for devices again* tries once more what is missing - also a
+  headset that was unplugged during the call and is back.
+
+#### 2026-12-29 *0.1.94*
+- **The search over the chats and the one in the Forward window ignore capitals in
+  every script, and accents may be left out**: "über" found no "Übersetzer"; now
+  "uber" does too.
+
+#### 2026-12-29 *0.1.93*
+- **Four places where ChatCube's threads could get in each other's way are
+  closed.** Nobody reported a crash from any of them; they were found with a
+  checker, and each was a fault that could have shown up, rarely.
+  - Signing in wrote your ChatCube ID's key while the thread that delivers
+    messages was looking at it.
+  - Leaving the local network, when you sign out or close ChatCube, could
+    finish just before a connection's thread had said its last word.
+  - Changing your name in the profile, while a message was being written or
+    shown with it.
+  - Signing out just as the connection to the relay was starting.
+
+#### 2026-12-29 *0.1.92*
+- **Fixed: a chat you were reading jumped to its newest message while your
+  earlier chats were being copied to this device.** A linked device that
+  copies your chats from another of your devices gets them a page at a time,
+  and with every page the chat that was open was shown anew from its end:
+  whoever had scrolled up lost their place, and the earlier messages they
+  had scrolled to were gone from the list. The chat now stays where you are
+  reading - at its end if you were there - and what was copied is above it
+  when you scroll up, also when you had reached its first message before
+  more of it came. The same holds for what a device that was away for long
+  fetches from your other devices.
+- **Fixed (Greek): "Could not fetch the video: ..." read wrongly.** The
+  sentence put "the video" or "the file" in the genitive after an article of
+  its own; it now reads like the other lines about a file that could not be
+  fetched.
+
+#### 2026-12-29 *0.1.91*
+- **Calls: choose the microphone, the speaker and the camera.** Settings has
+  a new section, *Calls and sounds*. Its *Devices* page lists the
+  microphones, speakers and cameras the computer has and lets you choose the
+  one a call uses - with a fourth choice for where the ring and ChatCube's
+  other sounds play, so a call can run in the headset while the ring comes
+  from the loudspeakers. *The system's choice* follows the computer, as
+  before. A change applies at once, in a call that is going on too. A device
+  that is unplugged stays chosen: the system's own is used until it is back.
+  (Until now every call used the system's default devices, whatever else was
+  connected: the framework's sound layer opened no other - see the framework
+  changelog.)
+- **Try the devices before a call.** The *Test* page records five seconds
+  from the microphone and plays them back on the speaker, with a bar that
+  shows how loud the microphone is while you speak; it says when the
+  microphone heard nothing, and when a device will not open. *Test the
+  speaker* plays the ring on the speaker chosen for calls, and *Show the
+  camera's picture* shows what the camera sees.
+- **A call rings.** Someone calling now rings, again and again until you
+  answer or decline or they give up, and when you call someone you hear the
+  calling tone until they answer. A call that ended, a message that came
+  and a message you sent have their sound too. The *Sounds* page sets each
+  of the five: ChatCube's own sound, no sound, or a sound file of yours
+  (*Play* lets you hear it). The sounds are ChatCube's own, made by the
+  program; a file of yours that cannot be played gives way to them, so a
+  ring is never silent because a file was moved. *Play a sound* under
+  Messages > New messages is the same setting as the Sounds page's *A
+  message came*.
+- **A call comes to the front.** When someone calls, ChatCube's window
+  comes out of the taskbar and in front of the other windows, and - while
+  ChatCube was not in front - a notification on the desktop says who is
+  calling, with *Accept* and *Decline* on it. Where the system lets no
+  window come forward by itself, the taskbar button flashes instead. Both
+  can be turned off on the *Incoming calls* page. A call you missed leaves a
+  notification, as a message does. On a phone ChatCube rings and shows the
+  call while it is open; ringing while it is closed or in the background
+  needs push notifications, which ChatCube does not have yet
+  (`Apps/ChatCube/android/README.md`, `Apps/ChatCube/ios/README.md`).
+- **The Mac App Store bundle answers App Store Connect's export questions.**
+  Its Info.plist has `ITSAppUsesNonExemptEncryption` set to `true`: ChatCube
+  encrypts with standard algorithms of its own (TLS, its end-to-end
+  encryption, Matrix's Olm and Megolm, Telegram's MTProto). This is a
+  declaration only; ChatCube keeps its encryption. Once App Store Connect
+  has approved the encryption documents (the French declaration, where
+  ChatCube is sold in France), the `ITSEncryptionExportComplianceCode` it
+  issues goes into the bundle as well, and builds are no longer asked. See
+  `Apps/ChatCube/macos/README.md`, *Export compliance*.
+
+#### 2026-12-29 *0.1.90*
+- **Up in the empty message field edits your last message.** It is scrolled into
+  sight and its words are in the field, as after *Edit* in its menu: Enter keeps
+  the change, Escape gives it up. With something written, Up moves the caret as
+  before.
+- **A message can be edited while it is still being sent.** *Edit* was greyed out
+  until the messenger had the message - minutes, with a large picture or file.
+  It now works from the moment the message shows: the new words go along with
+  the file when the messenger has not taken the old ones yet, and follow as an
+  edit when it has. In every messenger but IRC, which has no editing.
+- **The caption of a picture or a video can be edited**, and taken away, before
+  and after it was sent (XMPP: until it was sent; Signal: while the file is on
+  this computer). A file sent with words from another program can have those
+  changed too.
+- **A change the messenger refuses is taken back.** The bubble shows the words
+  the others have again, and the status line says why; until now it went on
+  showing words nobody had received.
+
+#### 2026-12-28 *0.1.89*
+- **Fixed: a computer that was told to use *Recover my ChatCube ID* had no
+  such button.** When your ChatCube ID is on two computers and the other one
+  is its main device, this one cannot sign in: it showed your chats, sent
+  nothing, and named a button that only the first page of a computer without
+  an ID has. The notice over the chats now has two:
+  - *Link this device* - both computers work, each with a key of its own;
+  - *Recover my ChatCube ID* - this computer becomes the main device, by the
+    link that is e-mailed to your ID's confirmed address; the other one is
+    told that it is none any more, and can be linked again. Recovery need not
+    have been turned on for it: this computer still has your ID's key (your
+    relay has to be 1.17.0 or later). If your ID had another main device
+    before, it works once none of your devices was connected for seven days.
+  - Either way your chats, your password and what you wrote meanwhile stay
+    on this computer; the messages that waited go out once it is connected.
+- *Settings > Networks > Devices* on such a computer says the same, where it
+  used to show the computer as the main device.
+- A relay that has a trouble of its own while a computer signs in is no
+  longer reported as "your main device is another computer".
+
+#### 2026-12-28 *0.1.88*
+- **Share screen: each screen by its picture and its name.** The menu shows a
+  laptop or a monitor with its number and says *Screen 2 - DELL U2720Q, 27″,
+  3840 × 2160* in place of the number and the resolution alone.
+
+#### 2026-12-28 *0.1.87*
+- **ChatCube for Android can be downloaded from the GitHub releases**, without
+  signing in, and a newer version installs over the old one and keeps its
+  data. A test build installed before has to be uninstalled once, which removes its chats from the phone.
+- **Android: the System look follows the phone's dark mode**, and the texts that
+  take the theme's size follow the text size set in the phone's settings.
+
+#### 2026-12-28 *0.1.86*
+- **Logging a lost device out says when its e-mail could not be sent.** *Log out
+  now* and *Ask to be let back in* (*Settings > Networks > Devices*) said that a
+  link was e-mailed before the relay had tried: with a mail server that was down
+  or refused it, the owner of a stolen device waited for a link that never came.
+  The relay now waits for its mail server's answer (1.16.1: 503 `not_sent`), and
+  ChatCube says that nothing was logged out - and, for a linked device, that the
+  main device can remove it without an e-mail. In all languages.
+  - An older ChatCube shows the relay's own words, in English. A mail server that
+    takes longer than 20 seconds is not waited for, as with the links that
+    confirm an address.
+
+#### 2026-12-28 *0.1.85*
+- **The code that confirms a phone number can come through BudgetSMS** (relay
+  1.16.0). Whoever runs a relay sets `CHATCUBE_RELAY_SMS=budgetsms` and the
+  account's `CHATCUBE_RELAY_BUDGETSMS_USERNAME`, `_USERID` and `_HANDLE`;
+  `_FROM` is the sender the SMS shows (`ChatCube`). Twilio and the webhook
+  stay. BudgetSMS' answer is read, not only its HTTP status, so an SMS it
+  refused is logged with the reason, and the id of one it took is logged too.
+  - The relay's own lines below a warning now reach its log; they were written
+    nowhere.
+- **An e-mail or an SMS that could not be sent is said.** ChatCube waited for a
+  confirmation link or a code that never came. The relay now waits for its mail
+  server's and its SMS gateway's answer, and *Edit profile* says under the
+  address or the number that nothing could be sent, with *Send again* in place
+  of *Check* or the field for the code; saving a change and *Send again* say it
+  too, and the status line does after signing in. In all languages.
+  - Relay 1.16.0: `email_link_failed` and `phone_code_failed` in the profile
+    (database versions 14 and 15), and 503 `not_sent` from `verify/resend`. An
+    older ChatCube shows the latter's text; with an older relay, ChatCube is as
+    it was. A mail server that takes longer than 20 seconds is not waited for:
+    how it ended shows the next time the profile is read.
+  - An address a mail server refused is no longer in the relay's log in full.
+
+#### 2026-12-28 *0.1.84*
+- **Fixed:** a message written in the moment a logged-out device was let back
+  in could miss that device for good - whoever wrote it had not heard yet
+  that the device was back, and made no copy for it. ChatCube now keeps such
+  a copy and asks the relay: a device that is back gets the message, or the
+  file, all the same. What is written while a device really is logged out
+  still does not reach it, then or later. Works with the relay as it is.
+- **Fixed:** a direct connection between two devices sometimes did not open
+  although both were there, and was then left alone for a minute - most often
+  with a device that had just been linked or had just come online. ChatCube
+  waited for an answer to an offer that had never arrived, and turned down
+  the other device's own. Messages went through the relay meanwhile, so none
+  was lost. The connection now opens as soon as both devices are there, also
+  when both begin one at the same moment. With a ChatCube from before this on
+  the other side it can still happen.
+- **Files over 64 MB come with your earlier chats.** A device you link later,
+  and copy your chats to, fetches such a file from the cloud storage it was sent
+  through when you open it - your other devices can be switched off. For that,
+  ChatCube keeps the file's key with the message, in its encrypted record, and
+  forgets it when the message or the chat is deleted. A file that is not in the
+  storage any more opens on the device that has it.
+- **Files up to 2 GB, through your ULTRA OS Cloud.** ChatCube Direct sent
+  files up to 64 MB. A larger one now goes through the cloud storage of your
+  ULTRA OS account, when its plan has that: ChatCube encrypts it on your
+  computer with a key of its own, stores it there, and sends the key in the
+  encrypted message. Neither the storage nor ULTRA OS can open it or see its
+  name, and whoever receives it needs no account.
+- **Settings > Networks > Cloud storage** signs in, shows how much is used and
+  how much of that by ChatCube, and lets you switch it off or have ChatCube
+  delete what it stored after 30 days, 90 days, half a year or a year. Deleting
+  a message for everyone deletes its file there at once.
+- **A file that is too large says so before it is sent**, with what it needs -
+  signing in, a larger plan, more room - and the way there. It stays beside the
+  message field meanwhile.
+- **A transfer that breaks off goes on by itself**, also after ChatCube was
+  closed: a download where it was, an upload from its beginning. On a phone
+  large files can be fetched, not sent yet.
+- **Fixed:** a message written in the moment somebody linked a new device
+  could miss that device for good - whoever wrote it had not heard of the
+  device yet, and nobody sent it there later. The new device now gets such a
+  message, file, change or deletion all the same, from others and from its
+  owner's other devices. What was sent before it was linked still does not
+  reach it. Works with the relay as it is.
+- **Fixed:** a message that was waiting for a main device which its owner
+  replaced meanwhile could stay undelivered; it now goes to the new one.
+- **Fixed:** deleting a chat now also removes the copies of your messages
+  that ChatCube keeps until the other side has confirmed them.
+
+#### 2026-12-27 *0.1.83*
+- **Several devices: your earlier chats come along.** A device you link
+  asks *Copy your chats to this device?* - everything, the last 30 days, or
+  not now. One of your other devices then sends them over a direct link
+  between the two; nothing of it passes the relay. The newest messages come
+  first, chat by chat, and stand where they belong, above what the device
+  received since. ChatCube has to be running on both devices while it
+  copies; after a break it goes on by itself, from another of your devices
+  when the first is not there, and says so when none is (*Open ChatCube on
+  another of your devices to bring your earlier messages here*). Start,
+  widen or stop it later under Settings > Networks > Devices, in this
+  device's *Manage* menu. Previews of pictures come with the messages; a
+  file, picture, video or voice message itself is fetched from the other
+  device when you open it, and ChatCube says when it is on a device that
+  is not running. A device that was switched off for longer than the relay
+  keeps messages (30 days) asks your other devices for what it missed, by
+  itself. A device you logged out is sent nothing. Between two devices that
+  are not on one network this needs ChatCube relay 1.15.
+- **Several devices: getting ready for the history to come along.** Every
+  message now has a place in its chat - the order it arrived in - kept in
+  ChatCube's record, so that older messages brought from another of your
+  devices will stand where they belong instead of at the end. Nothing looks
+  different yet: chats, their last line and the search show the same order
+  as before. The record is brought up to date when ChatCube first opens it
+  (a moment for a long history). ChatCube relay 1.15 lets two of your
+  devices set up a direct link through it when they are not on one network,
+  which is the way the history will go.
+
+#### 2026-12-27 *0.1.82*
+- **ChatCube no longer waits for its own network before it shows anything.**
+  When the relay could not be reached, the window stayed on *Could not
+  connect*, and Matrix, Telegram and the other messengers were not even
+  signed in. Now they sign in as soon as your ID is open, and your chats
+  show: at once when the relay refuses or another messenger is there, after
+  five seconds at the latest when nothing answers. A password or a code
+  still comes first, before anything is shown.
+- While ChatCube's own network is not connected, a notice over the chats
+  says why, with *Try again*; it also tries again by itself, after 15
+  seconds and then less and less often. Your ChatCube chats can be read
+  meanwhile, and what you write goes once it is connected.
+
+#### 2026-12-27 *0.1.81*
+- **Translate a message on your own device.** Turned on in *Settings >
+  Handling > Translation* (it is off at first), a message's menu has
+  *Translate*: the translation appears under the message's own words, marked
+  as an automatic one. No words leave the device - no server, no AI chat
+  model.
+  - German, English, French, Portuguese, Russian and Spanish, each into each.
+  - A language is downloaded once, and only after ChatCube has asked, with its
+    size (about 65 MB, Russian 76 MB) and where it comes from. A download can be
+    cancelled and goes on where it stopped; the Settings page removes a
+    language again.
+  - ChatCube finds out which language a message is in. Where that is not
+    clear, the menu asks; where it was wrong, *It is written in* corrects it.
+  - Not on iPhone and iPad yet.
+
+#### 2026-12-26 *0.1.80*
+- **Earlier messages come when you scroll up.** A chat opened with its
+  newest 200 messages, and what was before them could only be found by
+  searching or by going to a replied message. Scrolling up now brings the
+  earlier messages, a page at a time and before you reach the top, back to
+  the chat's first message - on every network. You stay where you are
+  reading while they come, and a new message still arrives at the end.
+
+#### 2026-12-26 *0.1.79*
+- **ChatCube is packaged for the Mac App Store.** `package-macos.sh --mas-app
+  ChatCube` makes `ChatCube-MacAppStore-<version>-arm64.pkg` in `dist-mas/`:
+  the bundle identifier is `eu.ultraos.chatcube`, exactly the identifier of
+  the App Store Connect record the iOS app already uses, and the bundle runs
+  in the App Sandbox with what ChatCube needs (network client and server,
+  files the person picks, printing, camera, microphone, location). The
+  version is ChatCube's own and the build number is the CI run's. Signal is
+  left out, because its signal-cli is a program the sandbox does not run, and
+  so is *Edit in UltraPaint*. The macOS arm64 row of the build makes the
+  package. It is signed for the store when the `MACOS_APPSTORE_*` secrets are
+  there, and a dispatch with **mac-app-store** uploads it to App Store
+  Connect. See `Apps/ChatCube/macos/README.md`.
+- ChatCube is now also in the macOS DMG's `UltraCanvas` folder, with its
+  provider modules and TDLib in `Contents/PlugIns/UltraIM`. Its Info.plist
+  gives the reasons for the camera and the microphone, and lists
+  `_chatcube._tcp` for finding ChatCube Direct on the local network.
+
+#### 2026-12-26 *0.1.78*
+- **Several devices: a call rings on all of them.** A call to you now rings
+  on every device your ID is on. Answer on one and the others stop ringing;
+  decline on one and they stop too; a call the caller gave up is missed on
+  each. You can call from a linked device as well - until now only the main
+  device called and was called. The call itself is between the two devices
+  that take it, and no other device, of either person, can end it.
+- **Several devices: groups from any of them.** A linked device now makes
+  a group, adds people, takes them out, and opens or closes it - until now
+  all of that was the main device's. It signs each change itself and shows
+  that it is one of your devices; the others in the group check that as
+  they check every change. Needs ChatCube relay 1.14: with an older relay a
+  linked device tells you to do it on the main device, which works as
+  before. The note under *Settings > Networks > Devices* says what a linked
+  device does now.
+- **Several devices: each device connects directly.** A direct connection
+  is now between two devices, not two people: a linked device has its own
+  with each device of the person you chat with, and a message goes straight
+  to every device of theirs that is online instead of through the relay.
+  Until now only main devices connected directly, and everything for or
+  from a linked device went through the relay. Setting a connection up is
+  the device's own doing - signed with its key and naming the device it is
+  for - so no other device, and no relay, can open one in its name. A
+  device that is switched off is not asked for a connection with every
+  message. Calls are still made between main devices, and your own devices
+  do not connect to each other directly yet.
+- **Several devices: at home, on the local network.** A linked device now
+  takes part on the local network like your main one - each device proves
+  itself with its own key and your ID's certificate for it - so it finds
+  the people near you, and they find it, with no relay. Your own devices
+  find each other there too and connect directly: what you write or do on
+  one is on the other without passing the relay. A device you have removed
+  is not let in, although it can still show its certificate. The form that
+  links a device has the box *Also find people on this network* for it.
+- **Several devices: logging a device out with an authenticator's code.**
+  Until now a lost or stolen device was logged out from another one by a
+  link e-mailed to you - little help when your e-mail can be read on the
+  very device that was taken. On the main device, *Settings > Networks >
+  Devices > Manage > Confirm device logouts with an authenticator* now sets
+  up an authenticator app for it: from then on *Log out now* asks for the
+  six digits it shows and logs the device out at once, and no link is
+  e-mailed. A main device that was logged out comes back the same way.
+  Needs ChatCube relay 1.14.
+- **Fixed:** the links for logging a device out were limited to five an
+  hour for the whole ChatCube ID, so a stolen device could use them up and
+  keep you from logging it out. Each device has its own five now.
+- **Several devices: what you do to a chat on one holds on the others.**
+  Read a chat on one device and it is read on your others - the count
+  beside it goes, and a message that reaches a device later comes in as
+  read. A message deleted for yourself, a chat with one person that you
+  delete, and somebody you block or let out of it are the same on all your
+  devices at once. It travels sealed between your own devices, and nobody
+  else is told; the person you chat with still sees once that you read
+  their message. A request from somebody you have not let in is not marked
+  read this way.
+
+#### 2026-12-26 *0.1.77*
+- **Add members by ticking them.** *Add members*, in a group's right-click
+  menu and in its editor, no longer asks only for pasted IDs: a small window
+  lists the people of your chats on the group's network who are not in it
+  yet, each with a box to tick, and keeps a field for anyone else's ID or
+  address. *Add* (or Enter) adds them all; Cancel or Escape closes it. When
+  the network refuses, the window says why and stays open to correct it.
+  From the editor, the window opens over the editor.
+- The new group's form and *Add members* share one tick list: five people
+  in sight and the rest scrolling, those of one network at a time.
+
+#### 2026-12-25 *0.1.76*
+- **The date stays in sight while you scroll.** When a day's own date line is
+  scrolled out of the chat, its date floats at the top centre, over the
+  messages, so you always see which day the messages at the top are from. The
+  next day's line pushes it out as it comes up, and with the day's own line
+  in sight nothing floats.
+
+#### 2026-12-25 *0.1.75*
+- **Copy several messages at once.** *Copy* on a message - the icon in the
+  bar over it, and *Copy text* in its menu - now chooses messages the way
+  *Forward* does: a box appears beside every message, the one you asked on
+  ticked, and a click ticks more. Where the message field was, a bar says
+  how many are chosen and has a **Copy** button; it (or Enter, or Ctrl+C)
+  puts them on the clipboard, and x or Escape stops with nothing copied.
+  - One message is copied as its words. Several are copied in the chat's
+    order, a line each with its time and who wrote it - `[14:05] Anna: the
+    words` - and with the date when they are not all of one day.
+  - *Settings > Handling > Copy messages* has a switch for the Copy icon
+    over a message and one for *Copy text* in the menu: off, that Copy
+    copies the one message at once, as before.
+  - Part of a message's words selected with the mouse is still copied at
+    once, and Copy on a picture still copies the picture.
+
+#### 2026-12-25 *0.1.74*
+- **A device can be removed, signed out and logged out - and a lost main
+  device no longer costs your ChatCube ID.** *Settings > Networks > Devices*
+  has a *Manage* menu beside each of your devices.
+  - **Remove** (on the main device): the linked device is off your ID. It
+    receives nothing more and is told so the moment it connects; it is then
+    a ChatCube with no ID and can be linked again. You choose whether it
+    should also delete the chats kept on it.
+  - **Sign out of this device** (on a linked device): the same, from the
+    device itself.
+  - **Log out now** (on any device, about another one - the main device
+    too): for a device that is lost or stolen. Your relay logs it out at
+    once: it is let in no more and is sent nothing. You confirm it by a link
+    the relay e-mails to your ID's address - nothing happens before - so
+    give and confirm an address in *Edit profile*. The main device lets a
+    device back in or removes it for good; a main device that was logged
+    out by mistake asks to be let back in itself, confirmed the same way.
+  - **The spare key.** On the main device, *Keep a spare key on it*
+    beside a linked device: ChatCube draws a passphrase of six
+    words, shows them once to write down, and has them typed back. That
+    device then keeps a copy of your ID's key that only the six words open.
+    Should the main device be lost, *Make this the main device* there, with
+    the six words: the same ID and the same chats, and the device that was
+    main is out.
+  - Your contacts see one line in their chat with you when a device of
+    yours is removed or your main device changes.
+  - Logging a device out needs relay 1.13; the rest works with 1.12.
+
+#### 2026-12-25 *0.1.73*
+- **One ChatCube ID on several devices.** A second computer or phone can now
+  be linked to your ChatCube ID and chat as you.
+  - **On the new device**, choose *Link this device to my ChatCube ID* on
+    ChatCube's first page. It shows a pairing code (and the same as a QR
+    code).
+  - **On your main device**, open *Settings > Networks > Devices*, type the
+    code and choose *Link a device*. Both devices then show the same
+    six-digit number: when they do, say so on both, and the device is linked.
+    If the numbers differ, somebody may be between the two - say no.
+  - The new device receives your messages from then on (not the earlier
+    ones), and what you write on one device appears on the others as yours -
+    texts, pictures and files, edits and what you take back.
+  - Your ChatCube ID's key stays on the main device: a linked device has a
+    key of its own and never gets the ID's. For now a linked device makes
+    no calls, makes no groups and does not change a group's members - that
+    is done on the main device.
+  - Your contacts see one line in their chat with you - *… linked a new
+    device* - and every device of yours tells you at once when one is
+    linked. What you call a device nobody else sees.
+  - A device cannot be removed yet: link only devices you keep. Removing
+    one, and logging out a lost one, come next.
+  - Needs relay 1.12.
+
+#### 2026-12-25 *0.1.72*
+- **Each device signs in by itself, and every message is sealed for a device.**
+  The next step towards one ChatCube ID on several devices. You still see
+  nothing of it - no second device can be linked yet - but underneath, your
+  computer or phone now signs in with a key of its own, and a message for you
+  is sealed for that device, not for your ID.
+  - **ChatCube and its server are updated together.** This version needs
+    relay 1.11, and relay 1.11 takes no older ChatCube: an older one is told
+    to update, and this one says so when the server is older.
+  - Messages still on their way when you update are asked for again by
+    themselves and arrive a moment later.
+  - *Recover my ChatCube ID* on another computer now makes that computer the
+    ID's main device; the computer it replaces can no longer sign in.
+  - A copy of your ID's key on another computer is no longer enough to sign
+    in as you: that computer is told that the ID's main device is elsewhere.
+
+#### 2026-12-25 *0.1.71*
+- **The ground for using one ChatCube ID on several devices.** Each computer
+  or phone now has a key of its own beside your ID's key, and your ID keeps a
+  signed list of its devices that no server can add to. You see nothing of it
+  yet: linking a second device comes with the next versions. Your ID, your
+  contacts and your chats stay as they are.
+  - The server (relay) needs version 1.10 to keep the list; with an older one
+    ChatCube keeps it on the device alone.
+
+#### 2026-12-24 *0.1.70*
+- **A security code two people can compare.** A click on somebody's name over the
+  chat now also shows a code of 60 digits. Read it to each other, face to face or
+  in a video call: when both of you see the same one, your messages reach this
+  person and nobody in between. *We both see this code* keeps that, with the day,
+  and the chat says *verified* beside online or offline; *Undo* takes it back.
+  - The same window says when every message between you has a key of its own, so
+    that a key stolen later does not open old messages.
+  - For ChatCube's own contacts. Both people need this version to see the code.
+
+#### 2026-12-24 *0.1.69*
+- **Calls connect when their signals cross.** Network candidates that arrive
+  before the offer or answer (the local network and the relay carry a call's
+  signals at once) are kept until it is there, instead of being dropped - the
+  call no longer fails to connect then.
+- **A video call to a ChatCube that cannot show video** goes on as a voice
+  call, both sides told so, instead of failing.
+- **A missing microphone or speaker is said in the call bar**, not only in the
+  status line; "No camera" shows in every language. A call that cannot
+  connect says when the relay gave no TURN server.
+- **One account on several ChatCubes:** when one of them answers or declines a
+  call, the others stop ringing ("answered on another device") instead of
+  ringing on and then showing a missed call.
+- **ChatCube relay 1.9.1:** `/healthz` says whether calls get a STUN and a
+  TURN server (`"calls":{"stun":true,"turn":true}`), and the relay warns at
+  start when it has no TURN server - without one, calls between two
+  different networks ring, are answered and never connect.
+- **Copy a picture, or edit it in UltraPaint.** The hover bar's Copy, and
+  *Copy picture* in a picture's menu, put the picture itself on the clipboard,
+  ready to paste into another program; before, Copy was greyed out on a
+  picture without words. *Edit in UltraPaint* opens a copy of the picture
+  there; the one in the chat stays as it came.
+- **Messages written in Markdown show formatted.** A message pasted from a
+  document, a note or an assistant's answer shows its headings, bold, italic
+  and struck words, lists and task boxes, quotes, code and code blocks,
+  tables and links as they are meant to, without their marks - on every
+  network, the ones you send and the ones you get. A lone `*word*` or
+  snake_case name stays as written. A formatted message taller than the chat
+  should give one is cut and ends with *Show the whole message*, which opens
+  it whole, scrolled, in a window of its own. The message menu has *Show the
+  whole message* and *Save as Markdown…*, which saves its words as they were
+  written into a `.md` file; *Copy text* copies them marks and all.
+  *Settings > Messages > Formatting* turns it off.
+- **A new message shows at once, and the chime with it.** A chat that
+  changed (a message came, it was read) now goes alone to its place in the
+  chat list. Before, every change sorted and copied every chat again, members
+  and all. With the many chats of a Telegram account, and the several changes
+  Telegram reports per message, that held the window up: a message you sent
+  appeared late, and the chime of one that came rang before it showed. The
+  chime and the notification now come once the message is on the screen, and
+  the chime plays without making the window wait for the sound device.
+- **Report a chat or a message.** *Report…* in a chat's menu, or in the menu
+  of someone else's message, sends it to the network's moderators (Telegram,
+  so far). The network asks the questions: a reason from its own list in
+  your language, then sometimes a few words.
+- **A shared screen across the whole window.** A double-click on the other
+  person's picture in a call - a shared screen or a camera - shows it across
+  the whole window, the chat out of the way; another double-click or Escape
+  brings the chat back.
+- **A shared window is followed.** Moved or resized, what goes out moves with
+  it; closed, the share ends.
+- **Long plain messages are cut too**, like formatted ones, with *Show the
+  whole message* under them.
+- **A picture saved in UltraPaint is offered back.** After *Edit in
+  UltraPaint*, saving there puts the picture over the message field of its
+  chat, ready for *Send*.
+- **Share your screen in a call.** *Share screen* in the call bar shows the
+  other person the whole screen (each monitor by its number and size) or a
+  window or an area picked as for a screenshot - about ten sharp pictures a
+  second, up to 1920 × 1080, so text can be read. *Stop sharing* ends it. The
+  other person's screen takes most of the window. It works in voice calls
+  too, with a ChatCube that can show a screen; with an older one, in video
+  calls.
+- **Block in Telegram groups.** The group's creator can now block a member
+  of a Telegram group from the member menu or the group editor, as on
+  ChatCube's own network. On Telegram this is a ban: the member is taken out
+  and cannot come back through an invite link until unblocked. The editor's
+  *Blocked* list shows a supergroup's banned members, each with *Unblock*.
+
+#### 2026-12-24 *0.1.68*
+- **Old messages stay secret even if a key is stolen later.** Every ChatCube
+  message now has a key of its own, which both sides throw away once it was used.
+  Whoever recorded your encrypted messages and gets hold of your key or your
+  computer later cannot open what you had already read by then. Before, the same
+  key opened everything two people ever wrote to each other.
+  - **A future quantum computer does not open them either:** the keys are also
+    made with ML-KEM-768, the method standardised against it (FIPS 203).
+  - Nothing to switch on. Both people need this version; with somebody who has an
+    older one you chat as before, and the protection begins by itself with the
+    first answer after they update.
+  - If your computer lost its message record, messages still on their way are
+    asked for again by themselves, and the sender's ChatCube sends them once
+    more.
+  - What it does not cover: the history on your own computer (it is encrypted
+    there, and opens with your key vault), and voice and video calls, which have
+    their own encryption without the protection against quantum computers.
+- **An older server that has no public groups is recognised again**, so ChatCube
+  says that it needs a newer one.
+
 #### 2026-12-24 *0.1.67*
 - **Nobody reaches you just because they know your ID.** Whoever is new asks
   first: their chat says *Wants to chat with you*, with *Accept*, *Delete* and

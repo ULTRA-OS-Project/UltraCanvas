@@ -8,14 +8,15 @@
 //   accent        NSColor.controlAccentColor in sRGB (10.14)
 //   fonts         the system font and the system monospace (UltraCanvasMacOSApplication.mm)
 //   text scale    1.0 - macOS scales the display, not the text
+//   scrollbars    NSScroller.preferredScrollerStyle: overlay hides them
+//                 until used (a trackpad, or "When scrolling")
 // The change events, installed by InstallHostAppearanceObservers once
 // NSApp exists and removed at shutdown: KVO on NSApp.effectiveAppearance
 // (dark), NSSystemColorsDidChangeNotification (the accent) and
 // NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification (contrast,
-// motion); each calls ScheduleHostAppearanceRefresh, which reads all of
+// motion) and NSPreferredScrollerStyleDidChangeNotification (a mouse plugged
+// in, the setting changed); each calls ScheduleHostAppearanceRefresh, which reads all of
 // this again once per burst and tells the handlers when something differs.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraCanvasMacOSApplication.h"
 #include "UltraCanvasHostAppearance.h"
@@ -70,6 +71,7 @@ HostAppearance UltraCanvasMacOSApplication::DetectHostAppearanceNative() {
         if (@available(macOS 10.12, *)) {
             host.reduceMotion = workspace.accessibilityDisplayShouldReduceMotion;
         }
+        host.overlayScrollbars = [NSScroller preferredScrollerStyle] == NSScrollerStyleOverlay;
     }
     const FontStyle ui = DetectSystemFontStyleNative();
     const FontStyle mono = DetectMonospacedFontStyleNative();
@@ -94,6 +96,10 @@ void UltraCanvasMacOSApplication::InstallHostAppearanceObservers() {
         [[NSNotificationCenter defaultCenter] addObserver:g_hostAppearanceObserver
                                                  selector:@selector(hostLookChanged:)
                                                      name:NSSystemColorsDidChangeNotification
+                                                   object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:g_hostAppearanceObserver
+                                                 selector:@selector(hostLookChanged:)
+                                                     name:NSPreferredScrollerStyleDidChangeNotification
                                                    object:nil];
         [[[NSWorkspace sharedWorkspace] notificationCenter] addObserver:g_hostAppearanceObserver
                                                                selector:@selector(hostLookChanged:)

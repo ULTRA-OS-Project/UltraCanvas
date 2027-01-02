@@ -11,11 +11,6 @@
 // (SettingsPageKit::FollowKitLook), so the window is dark on a dark desktop
 // and switches with Display > Theme while it is open. The type sizes and
 // the page geometry stay UltraAI's own: the pages are laid out for them.
-// Version: 0.2.1 - FrameWithRule
-// Version: 0.2.0 - the colours are the theme's roles (TextColor() ...), not a
-//                  light look's fixed colours; every element follows a theme change
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 

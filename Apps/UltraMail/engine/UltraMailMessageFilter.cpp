@@ -1,9 +1,4 @@
 // Apps/UltraMail/engine/UltraMailMessageFilter.cpp
-// Version: 0.3.1 - Describe in the interface language (Tr / TrF)
-// Version: 0.3.0 - CriteriaMatch
-// Version: 0.2.0 - NewToday
-// Version: 0.1.1 - Payments also takes banks and crypto exchanges
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailMessageFilter.h"
@@ -13,6 +8,8 @@
 #include <cctype>
 
 namespace UltraMail {
+
+using UltraCanvas::TrF;
 
 namespace {
 
@@ -131,7 +128,7 @@ std::string Describe(const MessageFilter& filter) {
     using UltraCanvas::Tr;
     switch (filter.kind) {
         case MessageFilterKind::All:         return Tr("All");
-        case MessageFilterKind::SameSender:  return UltraCanvas::TrF("From {0}", filter.sender);
+        case MessageFilterKind::SameSender:  return TrF("From {0}", filter.sender);
         case MessageFilterKind::Unread:      return Tr("Unread");
         case MessageFilterKind::NeedsAnswer: return Tr("Needs an answer");
         case MessageFilterKind::Spam:        return Tr("Spam");
@@ -161,13 +158,11 @@ bool EveryWord(const std::string& text, const Held& held) {
 } // namespace
 
 bool CriteriaMatch(const MessageCriteria& criteria, const MessageEnvelope& message,
-                   const std::string& shownSender, const std::string& shownSubject,
-                   const TextContains& contains) {
+                   const std::string& shownSender, const std::string& shownSubject) {
     if (criteria.dateFrom > 0 && message.date < criteria.dateFrom) return false;
     if (criteria.dateUntil > 0 && message.date >= criteria.dateUntil) return false;
-    const auto has = [&](const std::string& text, const std::string& word) {
-        return contains ? contains(text, word)
-                        : Lower(text).find(Lower(word)) != std::string::npos;
+    const auto has = [](const std::string& text, const std::string& word) {
+        return UltraCanvas::UltraLocalisation::ContainsText(text, word);
     };
     if (!EveryWord(criteria.address, [&](const std::string& word) {
             if (has(message.fromAddr, word) || has(shownSender, word)) return true;

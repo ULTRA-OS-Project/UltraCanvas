@@ -18,7 +18,6 @@
 // meter, a checklist of what makes a safe password ticks off as it is typed —
 // recommendations only; Create never requires them (PasswordAdvice.h).
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef NEWVAULTDIALOG_H
@@ -27,11 +26,7 @@
 #include "BrandHeader.h"
 #include "PasswordAdvice.h"
 
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPasswordStrengthMeter.h"
-#include "UltraCanvasTextInput.h"
 
 #include <functional>
 #include <memory>
@@ -40,7 +35,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class NewVaultDialog : public UltraCanvasModalDialog {
+class NewVaultDialog : public FormDialog {
 public:
     NewVaultDialog() = default;
     ~NewVaultDialog() override = default;
@@ -70,8 +65,7 @@ private:
     bool created_  = false;
     bool quitting_ = false;
 
-    static constexpr long kDialogWidth  = 460;
-    static constexpr long kDialogHeight = 412 + kBrandHeaderHeight + kPasswordAdviceHeight;
+    static constexpr long kDialogWidth = 480;
 };
 
 } // namespace Authenticator

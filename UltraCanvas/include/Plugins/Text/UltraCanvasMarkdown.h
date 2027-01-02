@@ -1,13 +1,12 @@
 // include/Plugins/Text/Markdown.h
 // Markdown text display driver with full formatting and rendering support
-// Version: 1.1.0
-// Last Modified: 2025-10-28
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasCommonTypes.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSmoothScroll.h"
 #include <array>
 #include <string>
@@ -104,12 +103,9 @@ namespace UltraCanvas {
         Color horizontalRuleColor = Color(200, 200, 200);
         float horizontalRuleHeight = 2.0f;
 
-        // Scrollbar
-        int scrollbarWidth = 16;
-        Color scrollbarColor = Color(180, 180, 180);
-        Color scrollbarTrackColor = Color(240, 240, 240);
-        Color scrollbarPressedColor = Color(90, 90, 90);
-        Color scrollbarHoverColor = Color(120, 120, 120);
+        // Scrollbar: the theme's shape, in the light theme's colours on this
+        // light page whatever the application's theme is
+        ScrollbarStyle scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light());
 
         static MarkdownStyle Default() {
             return MarkdownStyle();
@@ -140,8 +136,7 @@ namespace UltraCanvas {
             style.tableHeaderBackground = Color(50, 50, 50);
 
             style.horizontalRuleColor = Color(100, 100, 100);
-            style.scrollbarColor = Color(100, 100, 100);
-            style.scrollbarTrackColor = Color(50, 50, 50);
+            style.scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Dark());
 
             return style;
         }
@@ -169,7 +164,8 @@ namespace UltraCanvas {
         // Styling override
         std::unique_ptr<TextStyle> customStyle;
 
-        // Layout information (calculated during rendering)
+        // Layout information (calculated during rendering), in the display's
+        // own coordinates while nothing is scrolled
         Rect2Di bounds;
         bool visible = true;
         bool clickable = false;
@@ -252,15 +248,8 @@ namespace UltraCanvas {
         UltraCanvasSmoothScroll scrollAnim;
         bool needsReparse = true;
         bool needsRelayout = true;
-
-// Scrollbar interaction state
-        Rect2Di scrollbarTrackRect;
-        Rect2Di scrollbarThumbRect;
-        bool isHoveringScrollbar = false;
-        bool isHoveringThumb = false;
-        bool isDraggingThumb = false;
-        int dragStartY = 0;
-        int dragStartScrollOffset = 0;
+        int laidOutWidth = -1;        // the width the blocks were wrapped to
+        PaintedScrollbar scrollbar;
 
         // Interaction state
         std::shared_ptr<MarkdownElement> hoveredElement;
@@ -343,8 +332,7 @@ namespace UltraCanvas {
         void RenderLink(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
         void RenderText(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
         void DrawTextWrapped(IRenderContext* ctx, const std::string& text, const Rect2Di& bounds, float lineHeight);
-        void UpdateScrollbarGeometry(const Rect2Di& bounds);
-        void DrawScrollbar(IRenderContext* ctx);
+        int TextWidth() const;        // the page less its margins and the scrollbar's room
 
 // ===== EVENT HANDLERS =====
         bool HandleMouseDown(const UCEvent& event);

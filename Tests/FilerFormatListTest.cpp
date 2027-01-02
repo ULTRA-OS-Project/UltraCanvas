@@ -7,9 +7,9 @@
 // category belongs to. A format the file manager can open but cannot list is
 // a format whose thumbnail nobody can switch on - which is how audio files
 // were missing from both lists.
-// Version: 1.3.1 - layered images are filed as bitmaps
-// Version: 1.3.0
-// Last Modified: 2026-10-16
+// It is also a page of switches, opened with a click: it names the audio
+// formats without asking the system which of them it decodes, because on Linux
+// that starts GStreamer - seconds, the first time on a computer.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -17,6 +17,9 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasSupportedFormats.h"
 
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <dlfcn.h>
+#endif
 #include <iostream>
 #include <map>
 #include <set>
@@ -75,6 +78,25 @@ int main(int argc, char** argv) {
             UltraCanvasFilerWidget::GetPreviewableFormats();
     std::map<std::string, FilerFormatInfo> byExtension;
     for (const FilerFormatInfo& f : list) byExtension.emplace(f.extension, f);
+
+    // Before anything below asks the whole inventory, which does start it.
+#if defined(__linux__) && !defined(__ANDROID__)
+    // The core links GStreamer, this test does not: null in a build without it.
+    using IsInitialized = int (*)();
+    const auto started = reinterpret_cast<IsInitialized>(dlsym(RTLD_DEFAULT, "gst_is_initialized"));
+    std::cout << "\n=== Making the list ===\n";
+    Check(!started || !started(), "does not start GStreamer");
+#endif
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+    // Played on this computer or not: the switch is there.
+    for (const char* ext : {"mp3", "wav", "flac", "ogg", "oga", "opus", "m4a", "m4b",
+                            "aac", "wma", "mka", "aiff", "aif", "aifc"}) {
+        auto it = byExtension.find(ext);
+        Check(it != byExtension.end() && it->second.kind == FilerPreviewType::Audio &&
+                      !it->second.label.empty(),
+              std::string(ext) + " is listed as audio, by name");
+    }
+#endif
 
     std::cout << "\n=== The list holds every FileLoader format, per file type ===\n";
     size_t checked = 0;

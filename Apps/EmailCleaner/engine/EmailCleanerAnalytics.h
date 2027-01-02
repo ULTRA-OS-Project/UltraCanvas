@@ -7,7 +7,6 @@
 // It sits between the store and the UI so the shaping rules — which domains
 // survive, what "Other" collects, what colour a category is — are decided
 // once, headlessly, and can be unit-tested without a window.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

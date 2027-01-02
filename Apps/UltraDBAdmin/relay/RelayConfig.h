@@ -52,9 +52,6 @@
 //
 // A line is "key = value"; '#' and ';' start a comment; a value may not hold
 // a password - the vault does.
-// Version: 0.3.0 - MongoDB connections: srv, auth_source and the driver's other settings
-// Version: 0.2.0 - [signin], public_url, a user's email or subject; statement_timeout
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

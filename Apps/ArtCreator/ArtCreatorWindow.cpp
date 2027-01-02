@@ -3,107 +3,18 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
-// Version: 1.26.0 - one undo list per drawing: adding, deleting (no longer asked first), moving and
-//                  renaming a page are undone and redone with the edits, in the order made, the
-//                  page concerned shown; a page is dragged to its place in the Pages card
-// Version: 1.25.0 - RefreshDrawing; while a script runs, what shows the drawing waits for its end
-// Version: 1.24.0 - Export's settings after the system's save window are FileLoader's own step
-//                  (UltraCanvasFileLoader::SaveFileDialog), no longer this window's
-// Version: 1.23.0 - Export's settings show a preview of the file, the drawing drawn at the size chosen
-// Version: 1.22.0 - SetLineWidth: one way to change the line width, for every tool's width field and the
-//                  Line width commands; it reaches the selection as it is typed, and leaves the line's
-//                  option cells standing (they were rebuilt under a held arrow or a typed number)
-// Version: 1.21.0 - the page manager is a card in the right-hand panel (Pages, under Layers, two pages
-//                  to a row), and every card there folds to its title, remembered (panels.folded)
-// Version: 1.20.2 - a click that selects (the Selector's cancelled edit) no longer marks the drawing
-//                  changed
-// Version: 1.20.1 - the status bar's page box ("Page 3 of 12", after the zoom); Page Up / Page Down step
-//                  through the pages
-// Version: 1.20.0 - pages and the page manager: a drawing holds pages (MakePage, ShowPage, SetPages), a
-//                  column of thumbnails with New page / Duplicate / Delete / Help..., the Page menu's
-//                  commands; Open reads every page (LoadVectorPages: XAR, PDF, DOCX, ODT, DOC) and Save
-//                  keeps every page in XAR and PDF, the page shown as a copy in a format with one page
-// Version: 1.19.0 - Open and Save As take their file types from FileLoader alone (no list kept here);
-//                  Export asks a bitmap type's size and settings after the system's save window, puts
-//                  the proposed name's type first, and writes a copy: the drawing stays its own file
-// Version: 1.18.1 - the transform fields' lock, rotation centre button and rotation / shear marks take
-//                  the look: they stayed light-styled, their dark icons unseen on a dark bar
-// Version: 1.18.0 - the line's options as samples of the line (picture lists) with a style of dashes
-//                  among them; a line's width set here keeps its dashes' proportions
-// Version: 1.17.0 - the option bar: the bar under the toolbar shows the options of the tool in use and
-//                  nothing else - the Selector's transform fields with its handles, arrange and align
-//                  buttons, every other tool's own cells, a line's options after them - in a strip
-//                  that scrolls where they are wider than the window; no Tool Options or Line card
-// Version: 1.16.0 - the line width rows follow the zoom and the line colour (RefreshLineWidthPreviews);
-//                  the Crop tool hides the selection frame; a cropped picture is "1 cropped picture";
-//                  the transform fields keep their 11 pt through a theme change (SetFontSize)
-// Version: 1.15.1 - a text typed on the page keeps its lines' baselines a line spacing apart, as the
-//                  drawing does: a line of a larger font, or of two fonts, no longer lower
-// Version: 1.15.0 - ObjectCountOf (a host asks whether a file it handed over was read)
-// Version: 1.14.0 - the text bar's font list (the framework's font picker): the drawing's fonts
-//                  under "In this document", the recent fonts kept in the settings
-//                  (text.recentfonts)
-// Version: 1.13.0 - several drawings per window, in tabs over the canvas (BuildTabs,
-//                  AddDrawingTab, SwitchToTab): New, Open, a drop, the command line and a
-//                  second start add a tab, Open takes an untouched new drawing's place and
-//                  brings a drawing open already forward; Close Tab asks for an unsaved
-//                  drawing, closing the window or quitting asks once for all of them
-// Version: 1.12.0 - selected words of a text being typed take a letter spacing and a colour of
-//                  their own (the fill colour, picked while words are selected), as they took
-//                  a font, size and style; the drawing keeps both per span. A size typed into
-//                  the text bar (or a font looked up by its letters) no longer runs the
-//                  window's shortcuts - Ctrl+A finished the text, and the size went to all of it
-// Version: 1.11.0 - text is typed on the page (an UltraCanvasRichTextEdit over the canvas, at its
-//                  zoom, in the text's font, colour, alignment and spacing) and edited where it
-//                  lies; the text bar - font, size, bold, italic, underline, strikethrough,
-//                  alignment, line and letter spacing - in the transform bar's place with the
-//                  Text tool; the Text dialog is gone
-// Version: 1.10.1 - Convert to Editable Shapes is Ctrl+Shift+C: the menu showed Ctrl+Shift+S,
-//                  which is Save As
-// Version: 1.10.0 - the right panel's sections are SectionCard group boxes on the
-//                  section page, as UltraPaint's, with a smaller caption; Tool Options,
-//                  Gradient (was Fill) and Line show only while their tool is active; the transform
-//                  bar's ratio lock holds for the selector's handles, its percentage
-//                  fields have no arrows and every field steps by 1; the Line card also
-//                  with the Selector or Shape Editor while a line is selected
-// Version: 1.9.0 - the colour picker opens with the design and channels it was left with
-//                 (ArtCreatorSettings: picker.design, picker.channels in config.ini)
-// Version: 1.8.2 - the colour picker offers its design list, folds its channels and is
-//                 as tall as its content (SetAutoHeight)
-// Version: 1.8.1 - the colour picker in the framework's light style (ColorPickerStyle::Light)
-// Version: 1.8.0 - icon mode: File > New Icon (16 to 256 px), an Icon panel with the
-//                 icon size, a pixel grid, pointer snapping that puts lines of odd
-//                 pixel widths on pixel centres, Arrange > Snap to Pixels, the page
-//                 drawn at the icon's size with its soft pixels, marked on the canvas
-//                 too; Export writes the icon at its size; Object > line widths in
-//                 pixels (1 to 4 px: icon pixels in icon mode); the tool palette in
-//                 groups with fold-out bars, as UltraPaint's
-// Version: 1.7.0 - BringForward: restores and raises the window
-// Version: 1.6.0 - Export offers FileLoader's types (AddVectorDocumentSaveTypes):
-//                 every vector writer and every bitmap type this build writes -
-//                 PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI, ICO ... - and
-//                 saves through UltraCanvasFileLoader::SaveVectorDocument, a
-//                 bitmap drawn at the size the Settings give, sharp at any
-// Version: 1.5.0 - icons redrawn on pixel grids, in three sets: the palette's tools at
-//                 28 px (media/icons/artcreator/28) in 36 px buttons, the toolbar and
-//                 panel icons on a 24 px grid (toolbars draw them at 24 px now),
-//                 and a 16 px set for every menu entry (media/icons/artcreator/16);
-//                 flat palette and toolbar buttons, as UltraPaint's
-// Version: 1.4.0 - flat one-tone icons throughout: the menu set's for the file
-//                 and edit commands (was the black Texter set), and an icon on
-//                 most menu items
-// Version: 1.3.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
 #include "ArtCreatorPictureEffects.h"
+#include "ArtCreatorScriptRecorder.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasClipboardDib.h"   // ClipboardDib::EncodePng
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasGalleryPicker.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasTextUtils.h"      // Base64Encode
@@ -111,6 +22,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasTextFormatBar.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
@@ -155,7 +67,9 @@ namespace {
     constexpr float kToolIcon = 28.0f;     // the palette's icons (its buttons: ArtCreatorCommands.cpp)
     constexpr float kRightWidth = 300.0f;
     constexpr float kRightInner = 268.0f;   // what is visible next to the scrollbar, less its gap
-    constexpr float kStatusHeight = 24.0f;
+    constexpr float kStatusHeight = 28.0f;      // room for the zoom buttons
+    constexpr float kZoomLabelWidth = 66.0f;    // "25600 %"
+    const Size2Df kZoomButtonSize(28.0f, 24.0f);
     constexpr float kPanelGap = 8.0f;       // between the cards, and around them
 
     std::string FileNameOf(const std::string& path) {
@@ -285,6 +199,7 @@ namespace {
 ArtCreatorWindow::ArtCreatorWindow() : selection(std::make_shared<VectorSelection>()), history(&noHistory) {}
 ArtCreatorWindow::~ArtCreatorWindow() {
     if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+    CloseSettings();   // its controls act on this window
 }
 
 std::string ArtCreatorWindow::IconPath(const std::string& file) const {
@@ -361,6 +276,7 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     toolContext.choosePicture = [this](std::function<void(const ArtPicture&)> done) { ChoosePicture(std::move(done)); };
     toolContext.lockAspectRatio = lockAspectRatio;
     toolContext.iconPath = [this](const std::string& file) { return IconPath(file); };
+    toolContext.runCommand = [this](const std::string& id) { RunCommand(id); };
     toolContext.setLineWidth = [this](float width, bool merge) { SetLineWidth(width, merge); };
     toolContext.lengthUnit = [this](double& pointsPerUnit, std::string& symbol) { TransformUnit(pointsPerUnit, symbol); };
     toolContext.setRotationHandleStyle = [this](VectorRotationHandleStyle style) {
@@ -398,6 +314,11 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     SelectTool(ArtToolId::Selector);
     RefreshCommandStates();   // the checks of View, now the canvas is there
     return true;
+}
+
+std::shared_ptr<VectorStorage::VectorDocument> ArtCreatorWindow::GetActiveDocument() {
+    CommitTextEdit();
+    return document;
 }
 
 void ArtCreatorWindow::Show() {
@@ -502,7 +423,6 @@ void ArtCreatorWindow::BuildTabs() {
     column->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     tabStrip = std::make_shared<UltraCanvasTabbedContainer>("ac-tabs");
-    tabStrip->SetTabStyle(TabStyle::Flat);
     tabStrip->SetTabPosition(TabPosition::Top);
     tabStrip->SetCloseMode(TabCloseMode::Closable);
     tabStrip->SetShowNewTabButton(true);
@@ -750,6 +670,7 @@ void ArtCreatorWindow::RemoveDrawingTab(int index) {
         UpdateTitle();
         return;
     }
+    EndRecordingOf(drawings[index].get());
     const bool wasActive = index == activeDrawing;
     if (wasActive) {
         CommitTextEdit();
@@ -992,7 +913,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     ratioLockButton->SetPressed(lockAspectRatio);
     ratioLockButton->SetTooltip(Tr("Lock the aspect ratio: width and height scale together"));
     ButtonStyle lockStyle = ratioLockButton->GetStyle();
-    lockStyle.cornerRadius = 6.0f;
+    lockStyle.cornerRadius = ThemeRadius::Control;
     ratioLockButton->SetStyle(lockStyle);
     ratioLockButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     // The lock holds for the selector's handles too: dragging one scales
@@ -1026,7 +947,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     centreModeButton = std::make_shared<UltraCanvasButton>("ac-tf-centre-mode", 0, 0, 30, 30, "");
     centreModeButton->SetIconSize(22, 22);
     ButtonStyle modeStyle = centreModeButton->GetStyle();
-    modeStyle.cornerRadius = 6.0f;
+    modeStyle.cornerRadius = ThemeRadius::Control;
     centreModeButton->SetStyle(modeStyle);
     centreModeButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     centreModeButton->onClick = [this]() {
@@ -1475,10 +1396,10 @@ void ArtCreatorWindow::BuildRightPanel() {
 
     // Flat icon buttons, as UltraPaint's and the Selector's Arrange / Align bars.
     ArtOptionWidgets::AddIconBar(*layersPanel, "ac-layer-buttons", {
-        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { CmdLayerAdd(); } },
-        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { CmdLayerDelete(); } },
-        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { CmdLayerMove(1); } },
-        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { CmdLayerMove(-1); } },
+        { IconPath("layer-add.svg"), Tr("New layer"), [this]() { RunCommand("layer.new"); } },
+        { IconPath("layer-delete.svg"), Tr("Delete layer"), [this]() { RunCommand("layer.delete"); } },
+        { IconPath("layer-up.svg"), Tr("Move up"), [this]() { RunCommand("layer.up"); } },
+        { IconPath("layer-down.svg"), Tr("Move down"), [this]() { RunCommand("layer.down"); } },
     });
 
     layerRows = std::make_shared<UltraCanvasContainer>("ac-layer-rows", 0, 0, 0, 0);
@@ -1523,12 +1444,77 @@ void ArtCreatorWindow::BuildStatusBar() {
         statusBar->AddChild(l);
         return l;
     };
+    // Shown while a script is recorded, in front of everything else.
+    statusRecording = mk("ac-st-recording", 160, false);
+    statusRecording->SetTextColor(Color(190, 20, 20, 255));
+    statusRecording->SetVisible(false);
+    stopRecording = std::make_shared<UltraCanvasButton>("ac-st-stop", 0, 0, 140, kStatusHeight - 4, Tr("Stop Recording"));
+    ButtonStyle stopStyle = stopRecording->GetStyle();
+    stopStyle.fontSize = 11.0f;
+    stopRecording->SetStyle(stopStyle);
+    stopRecording->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    stopRecording->onClick = [this]() { RunCommand("script.stop-recording"); };
+    stopRecording->SetVisible(false);
+    statusBar->AddChild(stopRecording);
     statusPos = mk("ac-st-pos", 150, false);
-    statusZoom = mk("ac-st-zoom", 70, false);
     statusPage = mk("ac-st-page", 110, false);   // "Page 3 of 12"
-    statusSelection = mk("ac-st-sel", 330, false);   // room for a picture's pixels and dpi
+    // As wide as its text (a picture's has its pixels and dpi too): what a
+    // short one leaves is the hint's.
+    statusSelection = mk("ac-st-sel", 0, false);
+    statusSelection->size.width = CSSLayout::Dimension::Auto();
+    {
+        // and down to nothing, for the zoom buttons
+        CSSLayout::BoxConstraints limits = statusSelection->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(0.0f);
+        statusSelection->boxConstraints = limits;
+    }
     statusHint = mk("ac-st-hint", 0, true);
+    // The hint takes the room that is left; with none left the selection's
+    // text gives way, the zoom buttons never.
+    statusHint->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0.0f));
+    statusSelection->layoutItem.SetFlexShrink(1);
+
+    // The zoom, at the right end: out, how much, in; the page, its width,
+    // 100 %. The buttons run the View commands.
+    zoomBar = std::make_shared<UltraCanvasToolbar>("ac-zoombar", 0, 0, 0, kStatusHeight);
+    zoomBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    zoomBar->SetPadding(0);
+    ToolbarAppearance app = zoomBar->GetAppearance();
+    app.showIconLabels = false;
+    app.style = ToolbarStyle::Flat;
+    app.iconSize = ToolbarIconSize::Small;
+    app.itemSpacing = 2;
+    zoomBar->SetAppearance(app);
+    const auto add = [this](const std::string& id) {
+        const MenuCommand* cmd = commands.Find(id);
+        if (!cmd) return;
+        auto b = zoomBar->AddButton("ac-st-" + id, "", commands.ResolveIcon(*cmd, 16), [this, id]() { RunCommand(id); });
+        b->SetElementSize(kZoomButtonSize);   // a toolbar's own 32 px do not fit here
+        b->SetAcceptsFocus(false);            // the keys stay the canvas's: Space + drag pans
+        b->SetTooltip(cmd->TooltipText());
+    };
+    add("view.zoom-out");
+    statusZoom = zoomBar->AddLabel("ac-st-zoom", "");
+    statusZoom->SetFontSize(11);
+    statusZoom->SetAlignment(TextAlignment::Center);
+    statusZoom->size.width = CSSLayout::Dimension::Px(kZoomLabelWidth);   // the buttons stay where they are
+    add("view.zoom-in");
+    zoomBar->AddSeparator("ac-st-zoom-sep");
+    add("view.fit-page");
+    add("view.fit-width");
+    add("view.actual");
+    StyleZoomBar();
+    statusBar->AddChild(zoomBar);
     window->AddChild(statusBar);
+}
+
+void ArtCreatorWindow::StyleZoomBar() {
+    if (!zoomBar) return;
+    const UltraCanvasTheme& look = UltraCanvasTheme::Current();
+    ToolbarAppearance app = ToolbarAppearance::FromTheme(look, zoomBar->GetAppearance());
+    app.backgroundColor = Colors::Transparent;   // the status bar's own shows
+    zoomBar->SetAppearance(app);
+    StyleBarButtons(*zoomBar);
 }
 
 void ArtCreatorWindow::InstallShortcuts() {
@@ -1605,6 +1591,7 @@ void ArtCreatorWindow::SetPages(std::vector<std::shared_ptr<VectorDocument>> doc
     DropTextEdit();
     if (activeDrawing < 0 || docs.empty()) return;
     DrawingTab& d = *drawings[activeDrawing];
+    EndRecordingOf(&d);
     for (auto& page : d.pageList) if (page && page->history) page->history->onChanged = nullptr;
     d.undoSteps.clear();
     d.redoSteps.clear();
@@ -1775,6 +1762,8 @@ void ArtCreatorWindow::OnDocumentChanged() {
     if (!history || history->LastChange() != VectorHistory::Change::Cancel) modified = true;
     if (selection && document) selection->Rebind(*document);
     if (activeLayerIndex >= static_cast<int>(document->Layers.size())) activeLayerIndex = std::max(0, static_cast<int>(document->Layers.size()) - 1);
+    beforePreview.clear();
+    if (recorder) recorder->DocumentChanged();
     if (!scriptRunning) RefreshDrawing();
 }
 
@@ -1994,6 +1983,58 @@ void ArtCreatorWindow::CmdQuit() {
     if (unsaved == 0) { go(); return; }
     ConfirmDiscard(TrN("A drawing has unsaved changes. Quit anyway?",
                        "{n} drawings have unsaved changes. Quit anyway?", unsaved), go);
+}
+
+void ArtCreatorWindow::StyleTabStrip() {
+    if (tabStrip) ApplyTabDesign(*tabStrip, settings.tabDesign);
+}
+
+void ArtCreatorWindow::SetTabDesign(TabDesign design) {
+    settings.tabDesign = design;
+    StyleTabStrip();
+    if (auto picker = tabDesigns.lock()) SetPickedTabDesign(*picker, design);
+}
+
+void ArtCreatorWindow::CmdSettings() {
+    using namespace SettingsPageKit;
+    constexpr const char* kPageDisplay = "display";
+    constexpr const char* kPageTabStyle = "display/tabs";
+    if (settingsWindow && settingsWindow->IsOpen()) {
+        settingsWindow->window->RaiseAndFocus();
+        return;
+    }
+    settingsWindow = std::make_shared<UltraCanvasSettingsWindow>();
+    SettingsWindowOptions options;
+    options.height = 690;   // every tab design in view at once
+    options.closeLabel = Tr("Close");
+    if (!settingsWindow->Create(window.get(), Tr("ArtCreator - Settings"), options)) {
+        settingsWindow.reset();
+        return;
+    }
+    // Saved at once; the windows of one application look alike, and none of
+    // them goes on with the design it opened with.
+    auto choose = [this](TabDesign design) {
+        settings.Update([design](ArtCreatorSettings& s) { s.tabDesign = design; });
+        SetTabDesign(design);
+        for (const auto& editor : OpenWindows())
+            if (editor && editor.get() != this) editor->SetTabDesign(design);
+    };
+    settingsWindow->AddSection(kPageDisplay, Tr("Display"));
+    settingsWindow->AddTreeNode(kPageDisplay, kPageTabStyle, Tr("Tab style"));
+    TabDesignPickerOptions examples;
+    examples.titles = { "logo.svg", "flyer.svg", "map.svg" };   // what the strip shows: file names
+    examples.showUnsavedDot = true;
+    const TabDesignPage tabStyle = MakeTabDesignPage("ac-settings-tabs", settings.tabDesign, choose, examples);
+    tabDesigns = tabStyle.designs;
+    settingsWindow->AddPage(kPageTabStyle, tabStyle.page);
+    settingsWindow->resets[kPageTabStyle] = PageReset{ Tr("Restore defaults"), 170,
+                                                       [choose]() { choose(ArtCreatorSettings::kDefaultTabDesign); } };
+    settingsWindow->Finish(kPageTabStyle);
+    settingsWindow->SelectPage(kPageTabStyle);
+}
+
+void ArtCreatorWindow::CloseSettings() {
+    if (settingsWindow && settingsWindow->IsOpen()) settingsWindow->window->Close();
 }
 
 void ArtCreatorWindow::CmdAbout() {
@@ -2764,12 +2805,21 @@ void ArtCreatorWindow::CmdMirror(bool horizontal) {
     Reselect(ids);
 }
 
-void ArtCreatorWindow::CmdAlign(AlignMode mode, bool toPage) {
-    if (selection->Empty() || (!toPage && selection->Count() < 2) || !document) return;
+void ArtCreatorWindow::CmdAlign(AlignMode mode) {
+    if (selection->Count() < 2 || !document) return;
     auto ids = selection->Ids();
-    std::optional<Rect2Dd> ref;
-    if (toPage) ref = Rect2Dd(0, 0, document->Size.width, document->Size.height);
-    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode, ref); });
+    history->Record(Tr("Align"), [&]() { AlignElements(selection->Elements(), mode); });
+    Reselect(ids);
+}
+
+void ArtCreatorWindow::CmdCentreOnPage() {
+    if (selection->Empty() || !document) return;
+    auto ids = selection->Ids();
+    const Rect2Dd page(0, 0, document->Size.width, document->Size.height);
+    history->Record(Tr("Centre on Page"), [&]() {
+        AlignElements(selection->Elements(), AlignMode::HorizontalCenter, page);
+        AlignElements(selection->Elements(), AlignMode::VerticalCenter, page);
+    });
     Reselect(ids);
 }
 
@@ -2986,7 +3036,7 @@ void ArtCreatorWindow::ApplyLook() {
     for (const auto& button : { ratioLockButton, centreModeButton }) {
         if (!button) continue;
         ButtonStyle style = ButtonStyle::FromTheme(look, button->GetStyle());
-        style.cornerRadius = 6.0f;
+        style.cornerRadius = ThemeRadius::Control;
         if (look.dark) style.pressedColor = look.roles.accent.WithAlpha(110);
         button->SetStyle(style);
         if (look.dark) button->SetIconMaskColor(look.roles.ink);
@@ -3000,6 +3050,8 @@ void ArtCreatorWindow::ApplyLook() {
         toolbar->SetAppearance(ToolbarAppearance::FromTheme(look, toolbar->GetAppearance()));
         ApplyToolbarLayout();
     }
+    StyleZoomBar();
+    StyleTabStrip();
     if (palette) {
         palette->SetAppearance(ToolbarAppearance::FromTheme(look, palette->GetAppearance()));
         ApplyPaletteLayout();
@@ -3221,6 +3273,28 @@ void ArtCreatorWindow::SyncColourPanelFromSelection() {
     syncingColours = false;
 }
 
+void ArtCreatorWindow::KeepLooksBeforePreview() {
+    for (const auto& e : selection->Elements()) {
+        if (!e || beforePreview.count(e->Id)) continue;
+        LooksBefore& looks = beforePreview[e->Id];
+        looks.style = e->Style;
+        if (const auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (const auto& span : t->Spans) looks.words.push_back(span.Style.FillColor);
+    }
+}
+
+void ArtCreatorWindow::RestoreLooksBeforePreview() {
+    const auto kept = std::move(beforePreview);
+    beforePreview.clear();
+    for (const auto& [id, looks] : kept) {
+        const auto e = document->FindElementById(id);
+        if (!e) continue;
+        e->Style = looks.style;
+        if (auto* t = dynamic_cast<VectorText*>(e.get()))
+            for (size_t i = 0; i < t->Spans.size() && i < looks.words.size(); ++i) t->Spans[i].Style.FillColor = looks.words[i];
+    }
+}
+
 void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
     if (syncingColours) return;
     // While a text is typed, the colour is the text's: it goes into the
@@ -3268,8 +3342,8 @@ void ArtCreatorWindow::ApplyFillColour(const Color& c, bool commit) {
                     for (auto& span : t->Spans) span.Style.FillColor.reset();
         }
     };
-    if (commit) { history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Fill Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
     if (commit) { syncingColours = true; SyncColourPanelFromSelection(); syncingColours = false; }
 }
 
@@ -3283,8 +3357,8 @@ void ArtCreatorWindow::ApplyLineColour(const Color& c, bool commit) {
             e->Style.Stroke->Fill = c;
         }
     };
-    if (commit) { history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Line Colour"), apply, true); Reselect(ids); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 void ArtCreatorWindow::ApplyRamp(bool commit) {
@@ -3307,8 +3381,8 @@ void ArtCreatorWindow::ApplyRamp(bool commit) {
         lg.Stops = ramp->GetStops();
         el->Style.Fill = GradientData{lg};
     };
-    if (commit) { history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
-    else { apply(); canvas->Refresh(); }
+    if (commit) { RestoreLooksBeforePreview(); history->Record(Tr("Gradient"), apply, true); Reselect({id}); }
+    else { KeepLooksBeforePreview(); apply(); canvas->Refresh(); }
 }
 
 // ===========================================================================
@@ -4527,6 +4601,7 @@ void ArtCreatorWindow::ShowPage(int index) {
     for (int i = 0; i < static_cast<int>(thumbnails.size()); ++i)
         if (thumbnails[i]) thumbnails[i]->SetActive(i == index);
     ScrollPageIntoView(index);
+    if (recorder) recorder->PageShown();
     RebuildLayerPanel();
     OnSelectionChanged();
     RefreshIconPreview();
@@ -4580,8 +4655,8 @@ void ArtCreatorWindow::BuildPageManager() {
         row->AddChild(b);
         ++inRow;
     };
-    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { CmdPageNew(); });
-    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { CmdPageDuplicate(); });
+    button("ac-page-new", Tr("New page"), Tr("A new empty page after this one, the same size"), [this]() { RunCommand("page.new"); });
+    button("ac-page-duplicate", Tr("Duplicate"), Tr("A copy of this page after it"), [this]() { RunCommand("page.duplicate"); });
     button("ac-page-delete", Tr("Delete"), Tr("Delete this page"), [this]() { CmdPageDelete(); });
     button("ac-page-help", Tr("Help..."), Tr("About pages"), [this]() { CmdPagesHelp(); });
 
@@ -4664,6 +4739,10 @@ void ArtCreatorWindow::RefreshActiveThumbnail() {
 
 // ----- the drawing's undo list -----
 
+ArtCreatorScriptRecorder* ArtCreatorWindow::ActiveRecorder() const {
+    return recorder && activeDrawing >= 0 && recorder->Records(drawings[activeDrawing].get()) ? recorder.get() : nullptr;
+}
+
 int ArtCreatorWindow::IndexOfPage(const ArtDrawingPage* page) const {
     if (activeDrawing < 0 || activeDrawing >= static_cast<int>(drawings.size()) || !page) return -1;
     const auto& pages = drawings[activeDrawing]->pageList;
@@ -4690,6 +4769,7 @@ void ArtCreatorWindow::NoteEdit(ArtDrawingPage* page, bool joined) {
     ArtPageStep step;
     step.kind = ArtPageStep::Kind::Edit;
     step.page = page;
+    step.id = ++lastStepId;
     d.undoSteps.push_back(std::move(step));
 }
 
@@ -4700,6 +4780,7 @@ ArtPageStep* ArtCreatorWindow::NextUndoStep() {
         ArtPageStep& s = steps.back();
         if (s.kind != ArtPageStep::Kind::Edit) return &s;
         if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanUndo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;   // not now: a script is at it
         steps.pop_back();   // the page's history let it go
     }
     return nullptr;
@@ -4712,58 +4793,79 @@ ArtPageStep* ArtCreatorWindow::NextRedoStep() {
         ArtPageStep& s = steps.back();
         if (s.kind != ArtPageStep::Kind::Edit) return &s;
         if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->CanRedo()) return &s;
+        if (IndexOfPage(s.page) >= 0 && s.page->history && s.page->history->IsGrouping()) return nullptr;
         steps.pop_back();
     }
     return nullptr;
 }
 
 std::string ArtCreatorWindow::StepLabel(const ArtPageStep& step, bool undo) const {
+    if (step.script != 0) return Tr("Run Script");
     if (step.kind != ArtPageStep::Kind::Edit) return step.label;
     if (!step.page || !step.page->history) return std::string();
     return undo ? step.page->history->UndoLabel() : step.page->history->RedoLabel();
 }
 
 void ArtCreatorWindow::UndoStep() {
-    if (history && history->IsEditing()) return;
+    if (scriptRunning || (history && history->IsEditing())) return;     // a script's changes are one step once it is done
     ArtPageStep* next = NextUndoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
-    ArtPageStep step = std::move(d.undoSteps.back());
-    d.undoSteps.pop_back();
-    if (step.kind == ArtPageStep::Kind::Edit) {
-        // On the page it was made on, shown first.
-        ShowPage(IndexOfPage(step.page));
-        step.page->history->Undo();
-    } else {
-        ApplyPageStep(step, false);
-    }
-    d.redoSteps.push_back(std::move(step));
+    const int script = next->script;
+    std::string label = StepLabel(*next, true);
+    do {        // all that one script did
+        ArtPageStep step = std::move(d.undoSteps.back());
+        d.undoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            // On the page it was made on, shown first.
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Undo();
+            d.redoSteps.push_back(std::move(step));
+        } else {
+            // On the list first: the menus ask for the next step while the
+            // pages change, and must find this one before those of its page.
+            d.redoSteps.push_back(std::move(step));
+            ApplyPageStep(d.redoSteps.back(), false);
+        }
+        if (auto* r = ActiveRecorder()) r->StepUndone(d.redoSteps.back(), label);
+        label.clear();
+        next = NextUndoStep();
+    } while (script != 0 && next && next->script == script);
     RefreshCommandStates();
 }
 
 void ArtCreatorWindow::RedoStep() {
-    if (history && history->IsEditing()) return;
+    if (scriptRunning || (history && history->IsEditing())) return;     // a script's changes are one step once it is done
     ArtPageStep* next = NextRedoStep();
     if (!next) return;
     DrawingTab& d = *drawings[activeDrawing];
-    ArtPageStep step = std::move(d.redoSteps.back());
-    d.redoSteps.pop_back();
-    if (step.kind == ArtPageStep::Kind::Edit) {
-        ShowPage(IndexOfPage(step.page));
-        step.page->history->Redo();
-    } else {
-        ApplyPageStep(step, true);
-    }
-    d.undoSteps.push_back(std::move(step));
+    const int script = next->script;
+    do {
+        ArtPageStep step = std::move(d.redoSteps.back());
+        d.redoSteps.pop_back();
+        if (step.kind == ArtPageStep::Kind::Edit) {
+            ShowPage(IndexOfPage(step.page));
+            step.page->history->Redo();
+            d.undoSteps.push_back(std::move(step));
+        } else {
+            d.undoSteps.push_back(std::move(step));
+            ApplyPageStep(d.undoSteps.back(), true);
+        }
+        if (auto* r = ActiveRecorder()) r->StepRedone(d.undoSteps.back());
+        next = NextRedoStep();
+    } while (script != 0 && next && next->script == script);
     RefreshCommandStates();
 }
 
 void ArtCreatorWindow::DoPageStep(ArtPageStep step) {
+    CommitTextEdit();       // a step of its own, before this one
     if (activeDrawing < 0 || (history && history->IsEditing())) return;
-    ApplyPageStep(step, true);
     DrawingTab& d = *drawings[activeDrawing];
     d.redoSteps.clear();
+    step.id = ++lastStepId;
     d.undoSteps.push_back(std::move(step));
+    ApplyPageStep(d.undoSteps.back(), true);
+    if (auto* r = ActiveRecorder()) r->PageStepDone(d.undoSteps.back());
     RefreshCommandStates();
 }
 

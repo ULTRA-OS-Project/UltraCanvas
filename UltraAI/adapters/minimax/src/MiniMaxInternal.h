@@ -3,8 +3,6 @@
 // normalization, credential resolution, option pass-through with reserved
 // control keys, and the two-layer error mapping MiniMax needs — HTTP status
 // plus the base_resp envelope it returns inside otherwise-200 responses.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 
@@ -30,6 +28,12 @@ constexpr const char* kDefaultBaseUrl   = "https://api.minimax.io";
 constexpr const char* kDefaultVideoModel = "MiniMax-Hailuo-02";
 constexpr const char* kDefaultImageModel = "image-01";
 constexpr const char* kDefaultSpeechModel = "speech-2.8-turbo";
+
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+inline std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
+}
 
 inline json ParseJsonLenient(const std::string& text) {
     return json::parse(text, nullptr, /*allow_exceptions=*/false);

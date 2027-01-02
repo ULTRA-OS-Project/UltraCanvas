@@ -1,11 +1,5 @@
 // Apps/DemoApp/UltraCanvasGaugeExamples.cpp
 // Comprehensive examples of gauge element modes using UltraCanvas layout managers
-// Version: 2.8.1 - the generated-code window opens over the demo's window, on its monitor
-// Version: 2.8.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the tabs, which sit in a card as wide as the
-//                  page; every label wraps and is as tall as its text
-// Version: 2.7.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 // V2.7.1 changelog: the cards and their gauges have no size of their own -
 //   they were built at 272 x 374 (kCardW / kCardH) and placed in 1fr grid
@@ -42,6 +36,8 @@
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasSwitch.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTextArea.h"
@@ -50,6 +46,7 @@
 #include <iomanip>
 #include <vector>
 #include <cmath>
+#include <ctime>
 #include <string>
 
 namespace UltraCanvas {
@@ -356,6 +353,81 @@ static std::shared_ptr<UltraCanvasContainer> BuildAnalogTab() {
     AddGrid(gridContainer, quadCard, 1, 2);
 
     AddFlex(tab, gridContainer, 1);
+    return tab;
+}
+
+// =============================================================================
+// TAB: CLOCKS - every design of GaugeMode::AnalogClock
+// =============================================================================
+
+static std::shared_ptr<UltraCanvasContainer> BuildClocksTab() {
+    auto tab = MakeTab("ClocksTab");
+    SetVBox(tab, 10);
+    AddFlex(tab, MakeTabTitle("ClkTitle", Tr("Clock Designs - one setter, the time kept by the element")), 0);
+
+    auto grid = std::make_shared<UltraCanvasContainer>("ClkGrid");
+    {
+        using namespace CSSLayout;
+        const auto fr = [] { return GridTrackSize{GridTrackSizeKind::Fr, Dimension::Fr(1)}; };
+        grid->layout.SetGrid()
+                .SetGridColumns({fr(), fr(), fr(), fr()})
+                .SetGridRows({fr(), fr(), fr()})
+                .SetGridGap(12)
+                .SetGridJustifyItems(CSSLayout::JustifyItems::Stretch)
+                .SetGridAlignItems(CSSLayout::AlignItems::Stretch);
+    }
+    const auto makeCard = [&grid](const std::string& id, int cell) {
+        auto card = std::make_shared<UltraCanvasContainer>(id, 0, 0, 0, 0);
+        card->SetBackgroundColor(DemoKit::Themed(Color(255, 255, 255, 255)));
+        card->SetBorders(1.0f, Color(218, 219, 228, 255));
+        card->SetPadding(kCardPadding);
+        SetVBox(card, 6);
+        AddGrid(grid, card, cell / 4, cell % 4);
+        return card;
+    };
+
+    auto clocks = std::make_shared<std::vector<std::weak_ptr<UltraCanvasGaugeDiagramElement>>>();
+    int cell = 0;
+    for (const GaugeClockDesign design : GetGaugeClockDesigns()) {
+        const std::string id = "clk_" + GetGaugeClockDesignId(design);
+        auto card = makeCard(id + "_c", cell++);
+        auto clock = CreateGaugeDiagramElement(id, 0, 0, 0, 0);
+        clock->SetMode(GaugeMode::AnalogClock);
+        clock->SetClockDesign(design);
+        clock->SetClockCompact(true);
+        clocks->push_back(clock);
+        AddFlex(card, clock, 1);
+        AddFlex(card, MakeValueLabel(id + "_n", GetGaugeClockDesignName(design)), 0);
+    }
+
+    // What every design takes: the seconds, and 12 or 24 hours for the ones
+    // with figures.
+    auto options = makeCard("clk_options", cell);
+    options->layout.SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
+    auto seconds = UltraCanvasSwitch::Create("clk_seconds", 0, 0, Tr("Show the seconds"), true);
+    seconds->onStateChanged = [clocks](CheckedState, CheckedState now) {
+        for (const auto& weak : *clocks) {
+            if (auto clock = weak.lock()) clock->SetClockSeconds(now == CheckedState::Checked);
+        }
+    };
+    AddFlex(options, seconds, 0);
+    auto hours = CreateSegmentedControl("clk_hours", 0, 0, 0, 28);
+    hours->AddSegment(Tr("24 hours"));
+    hours->AddSegment(Tr("12 hours"));
+    SegmentedControlStyle captions = hours->GetStyle();
+    captions.minFontSize = 8.0f;
+    hours->SetStyle(captions);
+    hours->SetSelectedIndex(FormatGaugeClockTime(std::tm{}).size() > 5 ? 1 : 0);   // as the region has it
+    hours->onSegmentSelected = [clocks](int index) {
+        for (const auto& weak : *clocks) {
+            if (auto clock = weak.lock()) {
+                clock->SetClockHours(index == 1 ? GaugeClockHours::Twelve : GaugeClockHours::TwentyFour);
+            }
+        }
+    };
+    AddFlex(options, hours, 0);
+
+    AddFlex(tab, grid, 1);
     return tab;
 }
 
@@ -1144,6 +1216,7 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasDemoApplication::CreateGaugeExa
     tabs->AddTab(Tr("Progress & Linear"), BuildProgressTab());
     tabs->AddTab(Tr("Specialized"), BuildSpecializedTab());
     tabs->AddTab(Tr("Analog"), BuildAnalogTab());
+    tabs->AddTab(Tr("Clocks"), BuildClocksTab());
     tabs->SetActiveTab(0);
 
     return page;

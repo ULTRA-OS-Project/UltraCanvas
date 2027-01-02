@@ -1,10 +1,5 @@
 // UltraCanvasSwitch.cpp
 // Toggle switch rendering with optional orientation, thumb icons, and state labels.
-// Version: 1.6.0 - state and side labels are centred on their capitals, not their line box
-// Version: 1.5.0 - switch.thumb, switch.thumb-border
-// Version: 1.4.0 - SwitchVisualStyle::FromTheme
-// Version: 1.3.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSwitch.h"
@@ -406,13 +401,13 @@ namespace UltraCanvas {
                 : visualStyle.trackCornerRadius;
 
         Rect2Df focusRect(
-                track.x - base.focusRingWidth,
-                track.y - base.focusRingWidth,
-                track.width + 2 * base.focusRingWidth,
-                track.height + 2 * base.focusRingWidth);
-        ctx->DrawFilledRectangle(focusRect, base.focusRingColor,
-                                 base.focusRingWidth, base.focusRingColor,
-                                 baseRadius + base.focusRingWidth);
+                track.x - base.FocusRingWidth(),
+                track.y - base.FocusRingWidth(),
+                track.width + 2 * base.FocusRingWidth(),
+                track.height + 2 * base.FocusRingWidth());
+        ctx->DrawFilledRectangle(focusRect, Colors::Transparent,
+                                 base.FocusRingWidth(), base.focusRingColor,
+                                 baseRadius + base.FocusRingWidth());
     }
 
     std::shared_ptr<UltraCanvasSwitch> UltraCanvasSwitch::Create(
@@ -448,7 +443,7 @@ namespace UltraCanvas {
         s.base.textColor = r.ink;
         s.base.textHoverColor = r.ink;
         s.base.textDisabledColor = r.inkFaint;
-        s.base.focusRingColor = r.focus.WithAlpha(128);
+        s.base.focusRingColor = r.focus;
         s.trackOffColor = r.pressed;
         s.trackOnColor = r.accent;
         s.trackBorderColor = r.lineStrong;

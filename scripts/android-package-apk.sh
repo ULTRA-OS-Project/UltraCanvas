@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package an UltraCanvas app library into an installable, debug-signed APK
+# Package an UltraCanvas app library into an installable, signed APK
 # with the Android SDK's build tools - no Gradle.
 #
 #   1. UltraCanvasActivity.java -> classes.dex   (javac, d8)
@@ -8,7 +8,9 @@
 #   3. + classes.dex + lib/<abi>/lib<App>.so     (stripped with the NDK's llvm-strip)
 #      + every shared library it needs that Android does not provide
 #        (libc++_shared.so; the NDK's own copy)
-#   4. zipalign, then apksigner with a throwaway debug key
+#   4. zipalign, then apksigner: with the key in $ANDROID_KEYSTORE (a PKCS#12
+#      file with one key, base64) and $ANDROID_KEYSTORE_PASSWORD, or with a
+#      throwaway debug key when they are not set
 #
 # The assets are what the app opens by path at run time. On the first launch
 # after an install UltraCanvasAndroidAssets.cpp copies assets/<path> to
@@ -41,7 +43,12 @@
 #            template in UltraCanvas/OS/Android/packaging/
 #   --assets a file listing what goes into assets/, one path a line relative
 #            to the repository ('#' starts a comment); defaults to the demo's
-#            set below, with its sources
+#            set below, with its sources. A line "locale <App> [<Set>...]"
+#            stands for the translation catalogues those sets read, from
+#            media/locale (scripts/locale_bundle.py), never the whole folder
+#
+# An adi-registration.properties beside the manifest goes into assets/ as it
+# is: what Google asks for to register the app (packaging/README.md).
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -149,6 +156,19 @@ if [ -n "$assets_list" ]; then
         path="${path%%#*}"
         path="$(echo "$path" | xargs)"           # trimmed
         [ -n "$path" ] || continue
+        case "$path" in
+            "locale "*)
+                # shellcheck disable=SC2086 # the sets, one word each
+                set -- ${path#locale }
+                app="$1"; shift
+                sets=()
+                for s in "$@"; do sets+=(--set "$s"); done
+                python3 "$repo/scripts/locale_bundle.py" --app "$app" ${sets[@]+"${sets[@]}"} \
+                    --out "$assets/media/locale"
+                continue ;;
+            media/locale|media/locale/*)
+                die "$assets_list lists $path: name the application with 'locale <App>' instead (scripts/locale_bundle.py)" ;;
+        esac
         [ -e "$repo/$path" ] || die "$assets_list lists $path, which is not in the repository"
         mkdir -p "$assets/$(dirname "$path")"
         cp -R "$repo/$path" "$assets/$path"
@@ -166,6 +186,14 @@ for path in media/fonts media/icons media/appicon media/images media/vector \
     cp -R "$repo/$path" "$assets/$path"
 done
 cp "$repo"/Apps/DemoApp/*.cpp "$repo"/Apps/DemoApp/*.h "$assets/DemoApp/"
+fi
+# Google's proof that this app's name and signing key belong together, when the
+# app has one beside its manifest (packaging/README.md, *Registering an app
+# with Google*).
+registration="$(dirname "$manifest")/adi-registration.properties"
+if [ -f "$registration" ]; then
+    cp "$registration" "$assets/"
+    echo "  + adi-registration.properties"
 fi
 echo "  assets $(du -sh "$assets" | cut -f1)"
 
@@ -213,22 +241,37 @@ done
 # boundary, so Android can map it straight from the APK.
 (cd "$work/stage" && zip -q "$work/base.apk" classes.dex && zip -q -0 -r "$work/base.apk" lib)
 
-# ---- 5. Align and sign. A debug key made here: an APK for a test install,
-# not for a store (a release key is the publisher's, and never in CI).
+# ---- 5. Align and sign. With the project's key when the caller has it
+# (android-build.yml on main; packaging/README.md, *Signing*): Android installs
+# an update only over an APK signed with the same key. Otherwise a debug key
+# made here, for a test install.
 # -P 16 aligns stored libraries to 16 KB pages (build-tools 35 and later);
 # older zipalign knows only 4 KB pages (-p).
 "$build_tools/zipalign" -f -P 16 4 "$work/base.apk" "$work/aligned.apk" 2>/dev/null ||
     "$build_tools/zipalign" -f -p 4 "$work/base.apk" "$work/aligned.apk"
-keytool -genkeypair -keystore "$work/debug.keystore" -storepass android \
-        -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-        -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 mkdir -p "$(dirname "$out")"
-"$build_tools/apksigner" sign --ks "$work/debug.keystore" --ks-pass pass:android \
-        --key-pass pass:android --out "$out" "$work/aligned.apk"
+if [ -n "${ANDROID_KEYSTORE:-}" ]; then
+    [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] || die "ANDROID_KEYSTORE is set, ANDROID_KEYSTORE_PASSWORD is not"
+    keystore="$work/signing.p12"     # $work is this user's alone, and removed on exit
+    printf '%s' "$ANDROID_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$keystore" ||
+        die "ANDROID_KEYSTORE is not base64"
+    echo "  signed with the key in ANDROID_KEYSTORE"
+else
+    keystore="$work/debug.keystore"
+    ANDROID_KEYSTORE_PASSWORD=android
+    keytool -genkeypair -keystore "$keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+    echo "  signed with a key made for this run: it will not install over another build"
+fi
+export ANDROID_KEYSTORE_PASSWORD
+"$build_tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 \
+        --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$out" "$work/aligned.apk"
 
 # What a device will see: the signature, the package, the SDK levels and the
 # native code it declares.
-"$build_tools/apksigner" verify --min-sdk-version "$min_sdk" "$out"
+"$build_tools/apksigner" verify --min-sdk-version "$min_sdk" --print-certs "$out" |
+    grep -E "certificate (DN|SHA-256 digest)"
 "$build_tools/aapt2" dump badging "$out" |
     grep -E "^(package|minSdkVersion|sdkVersion|targetSdkVersion|application-icon-[0-9]+|launchable-activity|native-code):" || true
 echo "android-package-apk: $out ($(du -h "$out" | cut -f1))"

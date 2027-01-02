@@ -1,13 +1,15 @@
 // Apps/UltraMail/engine/UltraMailRecipientComplete.cpp
-// Version: 0.3.0 - no-reply addresses are never suggested; RecipientAddress; leaveOut
-// Version: 0.2.0 - ranked by how often - and how lately - each address is written to
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailRecipientComplete.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <set>
+#include <string_view>
+
+using UltraCanvas::UltraLocalisation;
 
 namespace UltraMail {
 
@@ -30,11 +32,11 @@ std::string BareLower(const std::string& recipient) {
 }
 
 // Whether a word of `text` (split at anything that is not a letter or digit,
-// UTF-8 bytes kept whole) starts with `query`.
+// UTF-8 bytes kept whole) starts with `query`, as a search takes both.
 bool WordStartsWith(const std::string& text, const std::string& query) {
     std::size_t i = 0;
     while (i < text.size()) {
-        if (text.compare(i, query.size(), query) == 0) return true;
+        if (UltraLocalisation::StartsWithText(std::string_view(text).substr(i), query)) return true;
         while (i < text.size() && (std::isalnum(static_cast<unsigned char>(text[i])) ||
                                    static_cast<unsigned char>(text[i]) >= 0x80))
             ++i;
@@ -96,7 +98,7 @@ std::vector<RecipientSuggestion> SuggestRecipients(
     };
     std::vector<Ranked> found;
     std::vector<RecipientSuggestion> out;
-    const std::string q = Lower(Trim(query));
+    const std::string q = Trim(query);
     if (q.empty() || limit == 0) return out;
 
     // The recipients already written (all but the one being typed).
@@ -114,17 +116,15 @@ std::vector<RecipientSuggestion> SuggestRecipients(
 
     std::set<std::string> seen;
     for (const Contact& c : contacts) {
-        const std::string name = Lower(c.displayName);
-        const std::string org  = Lower(c.organization);
         for (const ContactEmail& e : c.emails) {
             const std::string addr = Lower(Trim(e.address));
             if (addr.empty() || present.count(addr) || seen.count(addr)) continue;
             if (IsNoReplyAddress(addr)) continue;   // nobody reads what is sent there
             if (leaveOut && leaveOut(addr)) continue;
-            const bool starts = WordStartsWith(name, q) || WordStartsWith(org, q) ||
-                                addr.compare(0, q.size(), q) == 0;
-            const bool contains = !starts && (name.find(q) != std::string::npos ||
-                                              addr.find(q) != std::string::npos);
+            const bool starts = WordStartsWith(c.displayName, q) || WordStartsWith(c.organization, q) ||
+                                UltraLocalisation::StartsWithText(addr, q);
+            const bool contains = !starts && (UltraLocalisation::ContainsText(c.displayName, q) ||
+                                              UltraLocalisation::ContainsText(addr, q));
             if (!starts && !contains) continue;
             seen.insert(addr);
             Ranked r;

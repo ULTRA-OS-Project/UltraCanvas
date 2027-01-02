@@ -63,6 +63,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& text) override` | Chooses the item of this text, as a click on it would; false when there is none that can be chosen. |
 | `AddItem` | `void AddItem(const std::string& text)` |  |
 | `AddItem` | `void AddItem(const std::string& text, const std::string& value)` |  |
 | `AddItem` | `void AddItem(const std::string& text, const std::string& value, const std::string& iconPath)` |  |
@@ -159,10 +160,10 @@ Methods: `HasIcon`
 | `checkboxCheckedColor` | `Color checkboxCheckedColor = Color(100, 150, 255, 255)` |  |
 | `checkmarkColor` | `Color checkmarkColor = Colors::White` |  |
 | `borderWidth` | `float borderWidth = 1.0f` | Dimensions |
-| `cornerRadius` | `float cornerRadius = 2.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | of the button; the open list has a menu's |
 | `paddingLeft` | `float paddingLeft = 8.0f` |  |
 | `paddingRight` | `float paddingRight = 20.0f` |  |
-| `itemHeight` | `float itemHeight = 24.0f` |  |
+| `itemHeight` | `float itemHeight = 0.0f` | A row of the open list. 0: UltraCanvasTheme::RowHeight, one height for every list and menu, growing with the text; RowHeight() is the height either way. |
 | `maxItemWidth` | `float maxItemWidth = 400` |  |
 | `maxVisibleItems` | `int maxVisibleItems = 8` |  |
 | `arrowSize` | `float arrowSize = 8.0f` |  |
@@ -178,7 +179,7 @@ Methods: `HasIcon`
 | `fontSize` | `float fontSize = 11.0f` |  |
 | `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::DropDown())` | Scrollbar style |
 
-Methods: `FromTheme`, `IconBoxWidth`
+Methods: `FromTheme`, `RowHeight`, `IconBoxWidth`
 
 ---
 

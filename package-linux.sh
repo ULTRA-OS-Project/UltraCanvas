@@ -7,11 +7,15 @@
 # Resulting layout:
 #   UltraCanvas-Linux-<ver>-<arch>/            <- arch: x86_64 or arm64
 #     UltraCanvasDemo  Texter  UltraFiler ...   <- wrapper scripts
+#     add-to-menu.sh                            <- the apps in the desktop's menu (scripts/)
+#     THIRD_PARTY_LICENSES.md                   <- the notices of what the package carries
 #     bin/                                                 <- real ELF executables
 #     lib/                                                 <- libUltraCanvas.so + all deps
 #         ImageMagick-<ver>/                               <- ImageMagick coder modules
+#         gstreamer-1.0/                                   <- GStreamer's plug-ins (audio and video codecs)
 #     etc/ImageMagick-6/                                   <- ImageMagick config
 #     share/{media,Docs,DemoApp}/                          <- runtime resources
+#     share/applications/                                  <- desktop entries, for add-to-menu.sh
 #
 # Usage: ./package-linux.sh
 # Env overrides:
@@ -60,7 +64,10 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
 # UltraCharMap is the character map: every character of any font, inserted
 # into a text or copied.
+# QRreader reads the QR code in a picture and opens its link; built only with
+# the QR decoder (zbar).
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
+# UltraAffiliates is the store's affiliate programme: links, numbers, payouts.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
 # scripts/package-ultracanvasstart.sh cuts it out of the bundle on its own.
@@ -70,8 +77,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # to bin/.
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
-      UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap)
+      UltraAuthenticator UltraAccount UltraAffiliates UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
+      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.
@@ -97,6 +104,11 @@ APPS+=(EmailCleaner UltraCleaner UltraDesktop UltraOffice UltraSnip UltraSocial
 # each with its reason; the check after the executables are copied refuses
 # every other one that was built and is not in the package. None today.
 STARTED_BUT_NOT_PACKAGED=()
+
+# Packaged programs without a desktop entry (Apps/*/*.desktop): command lines
+# that have no place in a menu. Every other one must have an entry, or
+# add-to-menu.sh would leave it out without a word.
+NO_MENU_ENTRY=(ultramsg)
 
 # Shared libraries that must come from the host, NOT be bundled: the glibc/loader
 # core, and the GPU/GL/driver + display stack that has to match the running system.
@@ -211,6 +223,32 @@ if [ "${#MISSING_COMPANIONS[@]}" -gt 0 ]; then
     exit 1
 fi
 
+# --- desktop entries, for the application menu --------------------------------
+
+# Unpacking an archive runs nothing, so the package cannot put itself into the
+# menu: it carries each program's entry and add-to-menu.sh, which writes them
+# to the user's applications folder with this folder's paths. package-store-app.sh
+# takes the entries from here too.
+mkdir -p "$PKG/share/applications"
+cp "$PROJECTDIR/scripts/add-to-menu.sh" "$PKG/add-to-menu.sh"
+chmod 755 "$PKG/add-to-menu.sh"
+WITHOUT_ENTRY=()
+for app in "${FOUND_APPS[@]}"; do
+    entry="$(grep -lxF "TryExec=$app" "$PROJECTDIR"/Apps/*/*.desktop | head -1 || true)"
+    if [ -n "$entry" ]; then
+        cp "$entry" "$PKG/share/applications/"
+        continue
+    fi
+    case " ${NO_MENU_ENTRY[*]} " in *" $app "*) continue ;; esac
+    WITHOUT_ENTRY+=("$app")
+done
+if [ "${#WITHOUT_ENTRY[@]}" -gt 0 ]; then
+    echo "Error: packaged without a desktop entry (Apps/<App>/<App>.desktop with TryExec=<program>): ${WITHOUT_ENTRY[*]}" >&2
+    echo "       Add one for each, or name it in NO_MENU_ENTRY in package-linux.sh if it is a command line." >&2
+    exit 1
+fi
+log "  menu $(ls -1 "$PKG/share/applications"/*.desktop | wc -l) desktop entries (add-to-menu.sh)"
+
 # --- UltraCanvas + plugin libs ----------------------------------------------
 
 if compgen -G "$BUILDDIR/lib/*.so*" > /dev/null; then
@@ -295,6 +333,16 @@ if [ -d "/usr/lib/$MULTIARCH/libheif/plugins" ]; then
     mkdir -p "$PKG/lib/libheif"
     cp -a "/usr/lib/$MULTIARCH/libheif/plugins" "$PKG/lib/libheif/"
     log "  libheif plug-ins ($(ls -1 "$PKG/lib/libheif/plugins"/*.so 2>/dev/null | wc -l))"
+fi
+
+# --- GStreamer's plug-ins ------------------------------------------------------
+# Every audio and video codec. Also opened at run time: the core looks for them
+# beside itself (scripts/gstreamer-plugins.sh, which says why they are carried).
+# No `ldd | grep -q`: under pipefail that reads the status of an ldd grep cut short.
+CORE_LINKS="$(ldd "$PKG"/lib/libUltraCanvas.so* 2>/dev/null || true)"
+if [[ "$CORE_LINKS" == *libgstreamer-1.0.so* ]]; then
+    log "Bundling GStreamer's plug-ins ..."
+    "$PROJECTDIR/scripts/gstreamer-plugins.sh" "$PKG/lib/gstreamer-1.0"
 fi
 
 # --- collect dependent .so (transitive closure) ------------------------------
@@ -386,6 +434,9 @@ cp -r "$PROJECTDIR/media" "$PKG/share/media"
 cp -r "$PROJECTDIR/Docs"  "$PKG/share/Docs"
 mkdir -p "$PKG/share/DemoApp"
 cp "$PROJECTDIR"/Apps/DemoApp/*.cpp "$PKG/share/DemoApp/" 2>/dev/null || true
+# The third-party notices, at the top where a person sees them: the licences
+# of the bundled code and fonts ask for them beside every copy.
+cp "$PROJECTDIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
 
 # No UltraFIBU data files in the package: UltraFIBU is not distributed for
 # the moment. When it returns, copy Apps/UltraFIBU/data to
@@ -403,3 +454,4 @@ log "  Apps:     ${FOUND_APPS[*]}"
 log "  Size:     $TOTAL_SIZE"
 log "  Dir:      $PKG"
 log "  Tarball:  $OUTPUTDIR/$PKGNAME.tar.gz"
+log "  Menu:     ./add-to-menu.sh in the unpacked folder"

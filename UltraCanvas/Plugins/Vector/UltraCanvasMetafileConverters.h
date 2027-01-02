@@ -21,8 +21,6 @@
 // UltraCanvasEMFReader.cpp / UltraCanvasWMFReader.cpp.
 // GDI metafiles have no alpha channel, so opacity flattens toward the
 // white page with a warning on export (as in the EPS writer).
-// Version: 1.2.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 #pragma once
 

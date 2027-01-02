@@ -31,17 +31,6 @@
 //
 // On a platform without a backend ListDriveHolders reports why and the
 // detection checks are skipped.
-// Version: 1.2.1 - elevated, the as-administrator calls are checked to refuse at once (an elevated
-//                  program has no helper); the plain user's copy alone goes through runas
-// Version: 1.2.0 - the elevated test runs the helper's round trip itself; the plain user's copy
-//                  asks for elevation only with UC_TEST_PLAIN_USER_ELEVATION (a password prompt);
-//                  why winlogon would be closable is logged
-// Version: 1.1.0 - canClose and services; the elevated helper's report and
-//                  task; Windows: a child holding the folder, services seen
-//                  elevated, a plain user's copy, looking as administrator;
-//                  canCloseAsAdministrator and the closing task
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrives.h"
@@ -500,11 +489,13 @@ int main(int argc, char** argv) {
             if (::chdir((drive / "folder").c_str()) != 0) ::_exit(2);
             for (;;) ::pause();
         }
+        // (It has this process's open file from the start, and is listed for
+        // that before it has changed its folder.)
         const DriveHolder* found = nullptr;
-        for (int i = 0; i < 50 && !found; ++i) {
+        for (int i = 0; i < 50 && !(found && found->workingFolder); ++i) {
+            if (i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(50));
             holders = UltraCanvasRemovableDrives::ListDriveHolders({driveS});
             found = FindPid(holders, child);
-            if (!found) std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
         CHECK(found != nullptr, "a child whose current folder is on the drive is a holder");
         if (found) {
@@ -555,10 +546,16 @@ int main(int argc, char** argv) {
         };
         const pid_t onDrive = forkIn(drive / "folder");
         const pid_t offDrive = forkIn(elsewhere);
+        // Both are ready once the one stands in its folder and the other has
+        // closed the file: until then either holds the drive through it.
         bool onDriveSeen = false;
-        for (int i = 0; i < 50 && !onDriveSeen; ++i) {
-            onDriveSeen = FindPid(UltraCanvasRemovableDrives::ListDriveHolders({driveS}), onDrive) != nullptr;
-            if (!onDriveSeen) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        bool offDriveSeen = true;
+        for (int i = 0; i < 50 && !(onDriveSeen && !offDriveSeen); ++i) {
+            if (i > 0) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            const std::vector<DriveHolder> now = UltraCanvasRemovableDrives::ListDriveHolders({driveS});
+            const DriveHolder* on = FindPid(now, onDrive);
+            onDriveSeen = on && on->workingFolder;
+            offDriveSeen = FindPid(now, offDrive) != nullptr;
         }
         const std::string pidList =
                 std::to_string(onDrive) + "," + std::to_string(offDrive) + "," + std::to_string(::getpid());

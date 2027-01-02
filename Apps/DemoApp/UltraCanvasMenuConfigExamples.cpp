@@ -10,13 +10,6 @@
 // Filer widget itself. "Apply" rebuilds the preview menu and the toolbar; a
 // right click on the toolbar shows its groups, folds the group under the
 // pointer, hides a command, and "Customise Toolbars" selects it in the editor.
-// Version: 2.0.0 - one editor for the menu and a toolbar (UltraCanvasCommandConfigWidget):
-//                  the Filer toolbar built from groups (MaterializeToolbar) with its
-//                  right-click menu (InstallToolbarContextMenu)
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the preview
-//                  menu, status and configurator in one card that fills the area
-// Version: 1.1.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

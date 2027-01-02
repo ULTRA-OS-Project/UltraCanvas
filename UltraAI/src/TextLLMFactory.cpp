@@ -3,9 +3,6 @@
 // Adapters self-register via UltraAI::RegisterTextLLMProvider; the mock
 // adapter installs itself the first time CreateTextLLM is called so callers
 // always have a baseline provider available.
-// Version: 0.2.0 - the colibri provider
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAITextLLM.h"
@@ -25,6 +22,9 @@
 #endif
 #ifdef ULTRAAI_HAS_QWEN_ADAPTER
 #include "UltraAIQwen.h"
+#endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+#include "UltraAIQwenCloud.h"
 #endif
 #ifdef ULTRAAI_HAS_LOCAL_ADAPTER
 #include "UltraAILocal.h"
@@ -85,6 +85,15 @@ struct Registry {
             providers["qwen"] =
                 [](const TextLLMConfig& cfg, Error* err) {
                     return CreateQwenTextLLM(cfg, err);
+                };
+        }
+#endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+        // The hosted Qwen models: a cloud provider, used when chosen.
+        if (providers.find("qwen-cloud") == providers.end()) {
+            providers["qwen-cloud"] =
+                [](const TextLLMConfig& cfg, Error* err) {
+                    return CreateQwenCloudTextLLM(cfg, err);
                 };
         }
 #endif

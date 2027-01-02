@@ -35,12 +35,10 @@
 //  - Settings (StoreSettingsPage.cpp): channel, language, servers, the keys
 //    the user trusts beside the compiled-in ones, the machine the store
 //    detected, the catalog's state, the store folder.
-//  - Sign in and Account (StoreAccountPage.cpp): the account service the
-//    catalog names (Account.h) - sign in, create an account with the
-//    mailed code, the second factor; the account page with its rail:
-//    profile, security and sign-in, devices, purchases and licences,
-//    notifications, privacy and data. The licences of this machine go up
-//    to the account and the account's come down (the AccountSync job).
+//  - Sign in and Account (StoreAccountPage.cpp): the ULTRA OS account,
+//    signed in to in the browser; the account's page with the parcels
+//    (StoreParcels.cpp) and the purchases (StorePurchases.cpp), whose
+//    licences come to this machine (the AccountSync job).
 //
 // Jobs (StoreJobs.cpp): Refresh (the catalog from the servers), Reload
 // (what is installed), Install, Update, UpdateAll, Remove, Collect; queued,
@@ -48,27 +46,23 @@
 // Pause / Resume / Cancel. The worker posts to the UI thread
 // (UltraCanvasApplication::PostToUIThread) and never touches an element.
 //
+// Advertisements (StoreAds.cpp): the Sponsored tiles of Discover, of a
+// search's results, of a category's list and of an app page, asked of the
+// service the catalog names (Promote.h) without saying who asks.
+//
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
-// Version: 0.9.0 - the way back (the header's arrow, the history of the pages shown); a screenshot at full size
-// Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
-//                  browser sign-in on a thread, the account page for it
-// Version: 0.7.0 - the design's unit: RebuildShell when it changes, a fifth header level, the least and first window sizes at the unit
-// Version: 0.6.0 - the account: Sign in, the account page, the licences kept in step with it
-// Version: 0.5.0 - the shop design: the header, the Discover sections, the Categories filters, the app page
-// Version: 0.4.0 - the open order resumed, the update terms
-// Version: 0.3.0 - Buy through the payment service; the licences
-// Version: 0.2.0 - codes and ultrastore:// links
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
-#include "Account.h"
 #include "AssetCache.h"
 #include "Catalog.h"
 #include "CatalogClient.h"
 #include "PackageResolver.h"
+#include "Parcels.h"
+#include "Purchases.h"
 #include "PlatformInfo.h"
+#include "Promote.h"
 #include "Purchase.h"
 #include "Report.h"
 #include "StoreEngine.h"
@@ -87,12 +81,15 @@
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasImageViewer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasRating.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTimer.h"
 #include "UltraCanvasWindow.h"
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -101,6 +98,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -224,7 +222,9 @@ private:
     // The cards of the apps into a wrapping grid, or the empty text.
     void FillGrid(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& grid, const std::vector<AppListing>& apps,
                   const std::string& idPrefix, const std::string& emptyText);
-    std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeAppCard(const AppListing& l, const std::string& id);
+    // `touched`, when given, is asked before the card or its button does what it does; false: it does not (an advertisement's click).
+    std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeAppCard(const AppListing& l, const std::string& id,
+                                                              const std::function<bool()>& touched = {});
     // A numbered row of "New and updated": the icon, the name, the version
     // line, the action.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAppRow(const AppListing& l, const std::string& id, int number);
@@ -289,6 +289,9 @@ private:
         bool resume = false;   // Buy: the settings' open order, not a new one
         std::string country;   // Buy: where the buyer is (BuyerCountryNow), set when the job is queued
         std::string ref, via;  // Buy: the affiliate links followed (StoreSettings::ReferralFor, LastReferral), set when the job is queued
+        std::string promote;   // Buy: the advertisement for the app clicked last (StoreSettings::AdClickFor), as well
+        std::vector<AccountPurchase> purchases;   // AccountSync: what the account bought, when the job was queued
+        bool claim = false;    // AccountSync: put what was bought here signed out on the account
         AffiliateLink link;    // Referral: the ultrastore://r/ link to report to the payment service
     };
     struct JobResult {
@@ -298,6 +301,7 @@ private:
         std::vector<InstalledRecord> installed;
         bool haveLicences = false;
         std::vector<LicenceRecord> licences;
+        bool askPurchases = false;                 // the account has more than it had: the list is asked for anew
         std::shared_ptr<const Catalog> catalog;    // Refresh: the new catalog
         CatalogState state;
     };
@@ -329,24 +333,57 @@ private:
     bool HasJobFor(const std::string& appId) const;
     void StopJobThread();
 
+    // ===== advertisements (StoreAds.cpp) =====
+    // A page that has room for advertisements says so while it is built;
+    // they are asked for once the page is shown and stands still for a
+    // moment, so that no word is asked for on the way to the next, and the
+    // tiles go to the front of `grid` when the answer comes. `around` (a
+    // section of their own) shows itself with the first one. An answer is
+    // used again for some minutes, so a page built again keeps its tiles.
+    // `listed`: the apps a short list shows already, which are not shown
+    // again above it.
+    void OfferAdSlot(const std::string& page, AdQuestion question, const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& grid,
+                     const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& around = nullptr, std::set<std::string> listed = {});
+    void ClearAdSlots(const std::string& page);   // the page is about to be built again
+    void ServeAds();                         // soon: the slots of the page shown
+    void ServeAdsNow();
+    void StopAds();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAdTile(const Advertisement& ad, const std::string& id);   // null for one not to be shown here
+    void AdClicked(const Advertisement& ad);
+    void AdInstalled(const std::string& appId);
+    void HideAd(int64_t campaign);
+    void TellAds(std::vector<std::pair<std::string, AdEvent>> events);   // on a thread, nothing waits for it
+    struct AdSlot {
+        std::string page;
+        AdQuestion question;
+        std::set<std::string> listed;
+        std::weak_ptr<UltraCanvas::UltraCanvasContainer> grid, around;
+        std::vector<std::pair<int64_t, std::weak_ptr<UltraCanvas::UltraCanvasContainer>>> tiles;   // by campaign
+        bool filled = false;
+    };
+    struct AdAnswer {
+        std::vector<Advertisement> ads;
+        std::chrono::steady_clock::time_point at{};
+        bool asking = false;
+    };
+    void FillAdSlot(AdSlot& slot, const AdAnswer& answer);
+    std::vector<AdSlot> adSlots_;
+    std::map<std::string, AdAnswer> adAnswers_;   // by AdQuestion::Key
+    std::set<std::string> adsTold_;               // the tokens reported as shown
+    std::map<int64_t, int> adsShown_;             // how often this run showed a campaign
+    UltraCanvas::TimerId adTimer_ = UltraCanvas::InvalidTimerId;
+    int adTiles_ = 0;                             // for the tiles' names
+
     // ===== the account (StoreAccountPage.cpp) =====
-    std::string AccountUrl() const;          // the setting, else the catalog's account_url
-    AccountClient AccountClientNow() const;
-    DeviceInfo ThisDevice() const;
     void BuildSignInPage();
     void BuildAccountPage();
     void OpenAccount();                      // the header pill: the account page, or Sign in
-    void ShowSignIn(const std::string& mode);   // "signin", "signup", "verify", "twofactor", "reset", "done"
+    void ShowSignIn();
     void RebuildSignIn();
     void RebuildAccount();
-    void ShowAccountSection(const std::string& section);
-    void RefreshMe();                        // GET /v1/me on a thread, then the page
-    void FinishSignIn(const SignedIn& signedIn);
-    void SignOutAccount(bool everywhere);
-    void ForgetAccount(const std::string& why);   // the session is gone: the file removed, the pill reset
     void UpdateAccountPill();
-    // Who the pill names: the signed-in person of either account, or false.
-    bool PillProfile(AccountProfile& profile) const;
+    // Who the pill names: the signed-in person, or false.
+    bool PillPerson(AccountPerson& person) const;
 
     // ----- the ULTRA OS account (StoreAccountPage.cpp) -----
     // The account every ULTRA OS application signs in with: the UltraStore
@@ -354,10 +391,8 @@ private:
     // through UltraAccountCore. Signing in is the browser's - the password
     // is typed into the account's own page - and the session is the
     // machine's, shared with UltraAccount, UltraFeedback and the rest
-    // (UltraAccount::Session). It is the store's account unless the
-    // settings or the catalog name an account service of the earlier kind
-    // (AccountUrl), which then keeps the pages above.
-    bool UltraAccountInUse() const;          // built with the client, and no such service named
+    // (UltraAccount::Session).
+    bool HasAccounts() const;                // built with the client
     void LoadUltraAccount();                 // the shared session as it is on disk: no network
     void StartUltraSignIn(bool create);      // the browser sign-in, on a thread
     void CancelUltraSignIn();
@@ -370,27 +405,23 @@ private:
     // it has run out - or "" when nobody is signed in, or the payment
     // service is not the account's own (PaymentServiceIsTheAccounts). Asks
     // the account: a job thread's call.
-    std::string CheckoutToken(const std::string& paymentUrl) const;
-    void SyncAccountLicences();              // the AccountSync job
-    // One request on a thread, its value handled on the UI thread; a
-    // failure goes to the status line, a "signed_out" answer forgets the session.
-    template <class T>
-    void AccountTask(const std::string& status, std::function<Result<T>()> work, std::function<void(const T&)> done) {
-        SetStatus(status);
-        std::weak_ptr<int> token = alive_;
-        std::thread([this, token, work, done]() {
-            const Result<T> r = work();
-            app_.PostToUIThread([this, token, r, done]() {
-                if (!token.lock()) return;
-                if (!r) {
-                    if (r.error.detail == "signed_out") { ForgetAccount(r.error.message); return; }
-                    SetStatus(r.error.message, true);
-                    return;
-                }
-                if (done) done(r.Value());
-            });
-        }).detach();
-    }
+    static std::string CheckoutToken(const std::string& paymentUrl);
+
+    // ----- the parcels of what the account bought (StoreParcels.cpp) -----
+    void StartParcels();                     // with a catalog: asked for now, and every quarter of an hour
+    void RefreshParcels(bool opened);        // on a thread; `opened`: the person has the page in front of them
+    void OpenParcels();                      // the page is opened: what is new now is marked on it
+    void ParcelsShown();                     // and was seen: the number beside the name goes, the portal is told
+    void ForgetParcels();                    // signed out
+    void BuildParcels();                     // the card on the account's page
+    int ParcelNews() const;
+    std::string PillText(const AccountPerson& person) const;   // the name, and how much is new
+
+    // ----- what the account bought (StorePurchases.cpp) -----
+    // Asked for with the parcels (RefreshParcels).
+    void TakePurchases(std::vector<AccountPurchase> purchases);   // the answer: a licence this machine lacks is brought
+    void AddPurchasesToAccount();            // what was bought here signed out, at the person's word
+    void BuildPurchases();                   // the card on the account's page
 
     // ===== settings page (StoreSettingsPage.cpp) =====
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSettingsPage();
@@ -496,26 +527,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> shotPrev_, shotNext_;
     int shotIndex_ = 0;
     // The account
-    AccountSession account_;                 // this machine's session, from <root>/account.json
-    std::optional<Me> me_;                   // as last fetched
-    std::vector<AccountNotice> notices_;
-    std::string signInMode_ = "signin";
-    std::string signInEmail_;                // carried between the steps
-    std::string signInHint_;                 // what the last step said
-    std::vector<std::string> recoveryCodes_; // shown once after two-factor went on
-    TwoFactorSetup twoFactorSetup_;          // while the app is being set up
-    std::string accountSection_ = "profile";
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInBody_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> accountRail_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> accountBody_;
-    std::map<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>> railButtons_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> siEmail_, siPassword_, siCode_, siYear_, siTotp_, siNewPassword_;
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> siCountry_;
-    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> siConsent_, siMarketing_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> apName_, apHandle_, apLanguage_, apCountry_, apYear_, apEmail_, apEmailPassword_, apEmailCode_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextArea> apAbout_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> apCurrentPassword_, apNewPassword_, apTotpCode_, apDeletePassword_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> accountUrlInput_;
     // The ULTRA OS account: the shared session as last read, and a browser
     // sign-in under way.
     struct UltraSignInRun { std::atomic<bool> cancelled{false}; };
@@ -525,6 +539,15 @@ private:
     std::thread ultraThread_;
     std::string ultraSignInUrl_;             // the page the browser was sent to, to open again
     bool ultraCreating_ = false;
+    // The parcels, as last answered; which are marked new on the page.
+    std::optional<ParcelList> parcels_;
+    std::set<std::string> parcelBadges_;
+    bool parcelsNeedSignIn_ = false;         // signed in from before the app asked for the purchases
+    uint64_t parcelAsk_ = 0;                 // the last question: an earlier one's answer is not taken
+    UltraCanvas::TimerId parcelTimer_ = UltraCanvas::InvalidTimerId;
+    // The purchases, as last answered.
+    std::optional<std::vector<AccountPurchase>> purchases_;
+    bool allPurchases_ = false;              // the whole list, not its beginning
     // Settings
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> channelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> languageInput_;

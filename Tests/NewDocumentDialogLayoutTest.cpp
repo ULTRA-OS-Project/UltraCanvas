@@ -17,8 +17,6 @@
 // pixel by pixel (NEWDOC_DUMP_PNG=<file> also writes it out, to look at).
 // The geometry below is the dialog's default layout (padding 16, 28 px rows,
 // a 520 x 500 dialog).
-// Version: 1.0.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNewDocumentDialog.h"

@@ -19,9 +19,6 @@
 //   - a provider's error comes back with its id.
 //
 // Headless.
-// Version: 1.1.0 - the local engine that steps aside
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraAIRouting.h"

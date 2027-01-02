@@ -3,8 +3,6 @@
 // Uses the Matrix Client-Server API v3 (JSON over HTTPS).
 // Authentication: username + password → access_token, or SSO/OIDC.
 // Real-time events: long-poll /sync with next_batch token.
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

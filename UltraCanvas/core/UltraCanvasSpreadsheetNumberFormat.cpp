@@ -1,8 +1,5 @@
 // core/UltraCanvasSpreadsheetNumberFormat.cpp
 // Number format codes and typed numbers for UltraCanvasSpreadsheet.
-// Version: 1.1.0 - as Excel and LibreOffice write it: ddd is "Mon", E upper case in General, fractions padded
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetNumberFormat.h"

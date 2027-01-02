@@ -18,76 +18,6 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
-// Version: 1.32.0 - RequestSpellCheck, BuildSpellingMenuItems, BuildSpellSuggestionItems, onSpellCheckChange: the
-//                   spelling entries of an application's own menu and toolbar, as UltraCanvasSpreadsheet has them
-// Version: 1.31.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
-//                   UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the suggestions at a misspelled
-//                   word (OpenSpellSuggestions), the context-menu key and Shift+F10 the context menu at the caret
-//                   (OpenContextMenuAtCaret); a correction leaves the caret and the view where they were; text
-//                   deleted with changes tracked is not checked
-// Version: 1.30.0 - tables: the columns' lines are dragged with the pointer (their widths, one undo step); the
-//                   view's own grid is one continuous grid; SetCellBorders, RestyleCellBorders, GetCellBorders,
-//                   ApplyTableDesign, shading of a row, a column or the table (RichTableScope), InsertTable with
-//                   a look of its own (RichTableDesign), SetTableColumnWidths
-// Version: 1.29.0 - Paste takes a clipboard picture and picture files copied in a file manager; a drop and
-//                   InsertImageFromFile / InsertInlineImageFromFile take every picture type this build
-//                   reads (UltraCanvasOfficeClipboard.h: LoadOfficePicture) and refuse a file that is none
-// Version: 1.28.0 - a chart selected like a picture, for a host's Chart panel: GetSelectedChartFrame,
-//                   GetSelectedChart, SelectChart, SetSelectedChart (one undo step; the engine's chart made
-//                   again), RemoveSelectedChart; InsertChart(..., select)
-// Version: 1.27.0 - what the tool panels show and set: GetEffectiveParagraphFormat (the values as they
-//                   apply: the paragraph's, its style's, the view's own spacing), GetEffectiveTableProperties
-//                   (the view's grid line and padding where the document states none), GetListMarker /
-//                   SetListMarker / EndList, GetCellShading / SetCellShading; a paragraph's spacing taken
-//                   from its style where it states none, a cell's fill drawn on the view's grid too
-// Version: 1.26.0 - GetImageDisplaySize, GetImageNaturalSize: a picture's size as laid out, in points
-//                   (its own pixel size where it states 0), and at 100 %
-// Version: 1.25.0 - FontReport::namedFamilies: every family the document names, for a font list's
-//                   "in this document" section (UltraCanvasFontPicker)
-// Version: 1.24.0 - ZoomFit::WidthShare, ZoomToWidthShare: the page fills a share of the view's width,
-//                   centred, and keeps fitting as the element is resized
-// Version: 1.23.0 - page view: a white page on a grey desk in the light theme (FromTheme: the paper
-//                   the lighter of well and panel, the desk a shade darker; role "rich-text.desk")
-// Version: 1.22.1 - a paragraph's last line as tall as its others (its fonts' height times the line
-//                   spacing, line gap included); "at least" measured against the font's own line
-// Version: 1.22.0 - what a navigator needs (UltraCanvasDocumentNavigator.h): AddDocumentObserver /
-//                   RemoveDocumentObserver, more than one listener to edits and caret moves;
-//                   GoToPosition, GoToRange; MoveHeadingSection, MoveHeadingSectionUp / Down,
-//                   ChangeHeadingSectionLevel on the body, each one undo step
-// Version: 1.21.0 - what the document dialogs (UltraCanvasRichTextEditDialogs.h) set, each one undo
-//                   step: SetParagraphFormat, SetPageSetup, SetTableProperties,
-//                   SetSelectedImageWrap; InsertNote with its text; GoToPreviousChange,
-//                   GoToNextComment / GoToPreviousComment / GoToComment
-// Version: 1.20.0 - InsertChart; Paste takes a chart copied from a spreadsheet (UltraCanvasOfficeClipboard.h)
-// Version: 1.19.0 - RichTextEditStyle::adaptDocumentColors; AdaptDocumentColorToPage
-// Version: 1.18.0 - chartCache: a frame's chart drawn by the chart engine
-// Version: 1.17.1 - layoutStatedLines
-// Version: 1.17.0 - a frame standing in a line (a table nested in a cell) is edited in place
-//                   (InlineFrameRect, FurnitureEditState::frameHostBlock)
-// Version: 1.16.0 - tables nested in cells and drawings in a body line stand in the line; PlaceCellFloats
-//                   (headers and footers too); a print is on white paper
-// Version: 1.15.0 - a table cell floats what its text ignores (PlacedFloat::inCell, a turned picture's
-//                   rotationDeg) and keeps a frame or drawing in its line (InlineImage::frameContent)
-// Version: 1.14.0 - a section's own header, footer and page margins are laid out and edited
-//                   (PageFrame::furnitureSet)
-// Version: 1.13.1 - PlacedFloat::wordsOnly: a frame anchored in the frame being edited shows its words
-//                   (LayoutAnchoredFrameWords: its paragraphs and those in its drawing's shapes)
-// Version: 1.13.0 - EditFrame / IsEditingFrame: a text frame's words edited in place
-// Version: 1.12.0 - PlacedFloat::inFooter: a header's or footer's floats picked up while it is edited
-// Version: 1.11.0 - floating frames and drawings selected, moved and resized like pictures;
-//                   gradient fills; GetFloatRectForTest
-// Version: 1.10.0 - DrawShape / TraceShape: a drawing's shapes (RichTextFrame::shapes)
-// Version: 1.9.0 - RichTextEditStyle::FromTheme, ApplyTheme: the edit follows the theme (its chrome and inks;
-//                  the document's fonts stay); a SetStyle by hand stops the following
-// Version: 1.8.0 - a run's own letter spacing (RichTextRun::letterSpacingPt) is drawn
-// Version: 1.7.0 - RichTextEditStyle::letterSpacing: the whole text tracked wider or tighter
-// Version: 1.6.0 - spell marks move with an edit instead of vanishing below the caret;
-//                 onSpellLanguageSuggested
-// Version: 1.5.0 - SetHighlightColor: the background behind the selected text
-// Version: 1.4.0 - GetFontReport and the font notice: the fonts a document needs that the
-//                  computer lacks, each a link to the page it is downloaded from
-// Version: 1.3.0 - SetZoomRange: follow a canvas zoom beyond 0.25 to 5;
-//                  ApplyCharFormat: set formatting exactly
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -97,8 +27,10 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasRichDocumentEditor.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasInlineMath.h"
+#include "UltraCanvasTheme.h"   // AdaptDocumentColorToPage
 #include "UltraCanvasFontCoverage.h"
 #include "UltraCanvasTimer.h"
 
@@ -114,11 +46,6 @@
 namespace UltraCanvas {
 
 class UltraCanvasChartEngineElement;      // Plugins/Charts/Engine: draws a document's charts
-
-// A colour a document states (for white paper) as it reads on `page` with
-// the view's `ink`: unchanged on a light page; on a dark one its lightness
-// is turned over and fitted between the page's and the ink's, its hue kept.
-Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink);
 
 // ===== STYLE =====
 
@@ -176,7 +103,7 @@ struct RichTextEditStyle {
     // runs set (a run with a letterSpacingPt of its own keeps that). 0, the
     // default, is the font's own spacing.
     float letterSpacing = 0.0f;
-    float scrollbarWidth = 15.0f;
+    ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
     float pageGap = 16.0f;            // page view: desk between and around pages
     bool drawBorder = true;
     // A document states its colours for white paper. On a dark page (a dark
@@ -807,6 +734,9 @@ public:
     // A comment's box was double-clicked: a host opens its editor
     // (SetCommentText). Its text is selected already.
     std::function<void(int commentIndex)> onCommentActivated;
+    // A chart was double-clicked: a host opens its data (SetSelectedChart).
+    // The chart is selected already. Without it a double-click only selects.
+    std::function<void(int frameIndex)> onChartActivated;
 
     // ===== FONTS THE DOCUMENT NEEDS =====
     // What this computer lacks to show the document as it was written: the
@@ -1349,8 +1279,11 @@ private:
     void DrawInlineImages(IRenderContext* ctx, const BlockLayout& bl,
                           float originX, float originY);
     void DrawSelectionForNonTextBlock(IRenderContext* ctx, int blockIndex, const BlockLayout& bl, float originY);
-    void DrawScrollbar(IRenderContext* ctx);
-    void DrawHorizontalScrollbar(IRenderContext* ctx);
+    void LayoutScrollbars();
+    void DrawScrollbars(IRenderContext* ctx);
+    // A press on a bar: its thumb is held, its track turns a page. False where
+    // the press is not on a bar.
+    bool PressScrollbars(const UCEvent& event);
     // Element-local point -> the document space everything is laid out in
     // (the zoom undone), and a document rectangle back to element-local.
     Point2Df ToDocument(const Point2Di& elementPoint) const;
@@ -1376,6 +1309,7 @@ private:
     size_t SpellCaretByte(const std::vector<int>& blockStarts) const;
     // Hands the word the caret has just completed to the spell checker, and
     // makes the correction it comes back with.
+    bool IsProse(int blockIndex, size_t fromByte, size_t toByte) const;
     void RequestAutoCorrection();
     void ApplyAutoCorrection(const SpellAutoCorrection& correction);
     // What a right-click at the lower left corner of `subject` - a word, the
@@ -1470,9 +1404,8 @@ private:
     float minZoom = 0.25f;
     float maxZoom = 5.0f;
     bool needsHorizontalScrollbar = false;
-    Rect2Df hThumbRect{0, 0, 0, 0};
-    bool draggingHThumb = false;
-    float hThumbGrabOffset = 0.0f;
+    PaintedScrollbar verticalBar, horizontalBar;
+    bool scrollbarHover = false;   // the pointer is on one of them
     float contentHeight = 0.0f;
     float lastWrapWidth = -1.0f;
     // Selection the cached layouts were built under, so a moved selection
@@ -1582,9 +1515,6 @@ private:
     Rect2Df resizeStartRect{0, 0, 0, 0};
     Point2Df resizeStartPoint{0, 0};
     Rect2Df resizePreview{0, 0, 0, 0};
-    bool draggingThumb = false;
-    float thumbGrabOffset = 0.0f;
-    Rect2Df thumbRect{0, 0, 0, 0};
     // Preferred x for Up/Down motion, so walking through short lines does not
     // drag the caret leftwards. -1 = recompute from the caret.
     float goalColumnX = -1.0f;

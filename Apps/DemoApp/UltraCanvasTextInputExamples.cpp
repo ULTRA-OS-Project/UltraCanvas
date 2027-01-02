@@ -1,14 +1,5 @@
 // Apps/DemoApp/UltraCanvasTextInputExamples.cpp
 // Implementation of all component example creators
-// Version: 1.5.0 - a field with its own action button, built as UltraFiler's
-//                  Filter / Search box (framed row, borderless field, button)
-// Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example in a wrapping row, inputs as wide as their card,
-//                  every text and checkbox sized to fit
-// Version: 1.3.0 - In-field buttons: the clear cross, and the same button as "Reset";
-//                 the text areas get a frame, and no title is cut off
-// Version: 1.2.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -21,6 +12,7 @@
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasThemeFollow.h"
 #include <sstream>
 #include "UltraCanvasDebug.h"
 
@@ -54,7 +46,7 @@ namespace UltraCanvas {
         // A text area has no frame of its own - it is also the editor that
         // fills a window - so these two get the text inputs' border.
         auto multiLineInput = std::make_shared<UltraCanvasTextArea>("MultiLineInput", 0, 0, 300, 100);
-        multiLineInput->SetBorders(1.0f, Color(200, 200, 200, 255), 4.0f);
+        UltraCanvasThemeFollow::Frame(multiLineInput, 1.0f, &ThemeRoles::lineStrong, 4.0f);
         multiLineInput->SetWordWrap(true);
         multiLineInput->SetPlaceholder(Tr("Enter multi-line text...\nSupports line breaks."));
         DemoKit::AddStretched(basicCard, multiLineInput);
@@ -83,7 +75,7 @@ namespace UltraCanvas {
 
         // Text Area Component
         auto textAreaInput = std::make_shared<UltraCanvasTextArea>("TextArea", 0, 0, 300, 100);
-        textAreaInput->SetBorders(1.0f, Color(200, 200, 200, 255), 4.0f);
+        UltraCanvasThemeFollow::Frame(textAreaInput, 1.0f, &ThemeRoles::lineStrong, 4.0f);
         textAreaInput->SetPlaceholder(Tr("A plain text area: type, paste, undo..."));
         DemoKit::AddStretched(basicCard, textAreaInput);
 
@@ -124,7 +116,7 @@ namespace UltraCanvas {
         // ===== FIELD WITH AN ACTION BUTTON (THE ULTRAFILER SEARCH BOX) =====
         // Not one widget but three: a framed box (a flex row), a borderless
         // input that takes the room, and a button at its right end. The box
-        // draws the border and the white ground, so the two read as one
+        // draws the border and the ground, so the two read as one
         // control. The button appears with the first typed character, does
         // what Enter does, and never takes the keyboard from the field.
         DemoKit::AddText(clearCard, "SearchBoxLabel", Tr("A field with its own button (as in UltraFiler)"));
@@ -139,8 +131,9 @@ namespace UltraCanvas {
         }
         searchBox->layout.SetFlexRow().SetFlexGap(3)
                          .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        searchBox->SetBackgroundColor(Colors::White);
-        searchBox->SetBorders(1.0f, Color(200, 200, 200, 255), 4.0f);
+        // The theme's field colours, as the inputs around it have.
+        UltraCanvasThemeFollow::Fill(searchBox, &ThemeRoles::well);
+        UltraCanvasThemeFollow::Frame(searchBox, 1.0f, &ThemeRoles::lineStrong, 4.0f);
         searchBox->SetPadding(1, 3, 1, 1);
 
         auto searchInput = std::make_shared<UltraCanvasTextInput>("SearchBoxInput", 0, 0, 200, 26);
@@ -149,8 +142,8 @@ namespace UltraCanvas {
             // Borderless inside the box - the box draws the frame.
             TextInputStyle st = searchInput->GetStyle();
             st.borderWidth = 0;
-            st.backgroundColor = Colors::White;
             searchInput->SetStyle(st);
+            searchInput->SetFollowTheme(true);   // the theme's colours over this shape, again on every change
         }
         searchInput->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                                .SetAlignSelf(CSSLayout::AlignSelf::Center);
@@ -158,9 +151,7 @@ namespace UltraCanvas {
 
         auto searchButton = std::make_shared<UltraCanvasButton>("SearchBoxButton", 0, 0, 80, 24, Tr("Search"));
         searchButton->SetCornerRadius(3.0f);
-        searchButton->SetColors(Color(0, 120, 215, 255), Color(0, 99, 177, 255),
-                                Color(0, 99, 177, 255), Color(0, 99, 177, 255));
-        searchButton->SetTextColors(Colors::White);
+        searchButton->SetThemeVariant(ButtonVariant::Primary);   // the accent, with the text that reads on it
         searchButton->SetBorder(0.0f, Colors::Transparent);
         // Clicking must not take the keyboard away from what is being typed.
         searchButton->SetAcceptsFocus(false);
@@ -218,6 +209,9 @@ namespace UltraCanvas {
         strengthBar->LinkToInput(passwordInput1.get());
         strengthBar->SetShowLabel(true);
         strengthBar->SetShowPercentage(true);
+        // As high as the bar and the text under it ("Weak (45%)"): 20 px has
+        // the text beside the bar instead.
+        strengthBar->SetElementSize(Size2Df(350, strengthBar->GetContentHeight()));
         DemoKit::AddStretched(barCard, strengthBar);
 
         // Description
@@ -331,7 +325,7 @@ namespace UltraCanvas {
         DemoKit::Add(completeFields, showPassword4);
 
         // Circular Strength Meter
-        auto circularMeter = CreateCircularStrengthMeter("CircularMeter", 0, 0, 70);
+        auto circularMeter = CreateCircularStrengthMeter("CircularMeter", 0, 0, 90);
         circularMeter->LinkToInput(passwordInput4.get());
 
         StrengthMeterConfig circularConfig;

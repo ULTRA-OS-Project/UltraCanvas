@@ -1,5 +1,4 @@
 // Apps/EmailCleaner/ui/EmailCleanerRulesDialog.cpp
-// Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerRulesDialog.h"
 

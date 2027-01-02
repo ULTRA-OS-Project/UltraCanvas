@@ -10,8 +10,6 @@
 // area (caret, selection, clipboard, undo, IME all come with it), the
 // buttons are framework buttons, the drag bar is a label that the board
 // moves on a press-and-drag.
-// Version: 0.2.0 - a note's text and buttons dark on its paper in a dark look too
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -42,8 +40,8 @@ public:
 
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
     void Render(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Df& dirtyRect) override;
-    // The board only answers where a note is: the wallpaper's empty space
-    // belongs to the application windows floating above.
+    // The board only answers where a note or the "+" is: the rest is what lies
+    // under it - the desktop icons, the wallpaper with its menu and its drops.
     bool Contains(const UltraCanvas::Point2Df& point) override;
 
 private:

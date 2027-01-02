@@ -1,3 +1,42 @@
+#### 2027-01-02 *0.1.33*
+- **A lost connection is explained in the system's language** when an upload
+  fails, no longer in the network library's English.
+
+#### 2026-12-31 *0.1.32*
+- **`ultrastoreadmin web-site` builds the HTML web store from a catalog somebody published**, as a site of its own: the UltraStore portal's catalog as an UltraSite
+  store beside its Django pages. The catalog's signature and age are checked as the store does it, the pages are hidden from search engines unless `--index`, an
+  unchanged catalog writes nothing, and a folder with other files in it is refused. The server's part is one nginx file (`ultrasite-nginx.conf`).
+- **The HTML web store has a page for each publisher**, a row for each category on *Discover*, other publishers' apps of the category on an app's page, and links to
+  the marketplace for *Sign in*, the reviews and *Report a problem* when `market.url` is set.
+- **The HTML web store has the design of the portal**: the same widths, header, featured app, cards, category lists with a price and an order, an app's page with its
+  facts beside the text, the reviews, the invitations to publish and to advertise. A price and an order need no reload; without a script the price is a page.
+  `web-site --market reviews,ads,affiliates` names what the marketplace has beside its shops, `--dark` adds the dark look.
+- Fixed: a catalog that names its pictures by their full address, as the portal's does, gave a web store without pictures (`/https://...`).
+- The start page no longer moves while its screenshot loads, for a catalog that does not say the picture's height.
+- `upload` sends a web store's pages after the stylesheet and the pictures they name.
+- `scripts/compare_web_stores.mjs` measures the two web stores the same way, page by page, on a phone and on a desktop.
+
+#### 2026-12-31 *0.1.31*
+- **The HTML web store shows an app's rating**, on its card and its page and as `aggregateRating` in the page's structured data, without which Google shows no
+  stars for an app. The figures are the marketplace's: they come with its app object (`GET /v1/apps/<id>`, `app import`). There is no field and no command to
+  type one, and an app nobody reviewed has neither stars nor a claim of them. With `market.url` set the stars lead to the reviews.
+- The structured data names an app's category as Google does (`UtilitiesApplication`, `DesignApplication`, ...); the store's own names were none it knows.
+
+#### 2026-12-29 *0.1.30*
+- The setting `account.url` is gone, and a published catalog names no account
+  service (`account_url`): the store signs in with the UltraAccount.
+
+#### 2026-12-28 *0.1.29*
+- **It warns when something waits for you at the UltraStore portal**: ads to
+  confirm, releases of apps, new products of the shops, publishers and
+  affiliates who applied, problems reported. Sign in with your operator
+  account; a banner above every page then says how many wait and how long, the
+  number stands beside *Waiting for you* in the sidebar, and what comes while
+  the program runs is told as a desktop notification.
+- **Waiting for you** lists the entries, the longest waiting first. *Open*
+  shows the portal's page in your browser, where you decide. The page also says
+  when advertising is switched on and no advertising policy is in force.
+
 #### 2026-12-16 *0.1.28*
 - The charts' *No sale yet.* is the size of the text around it (a
   framework change: the chart's empty-state message takes the theme's

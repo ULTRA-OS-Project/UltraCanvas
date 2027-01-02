@@ -35,18 +35,11 @@
 #     first, so the uninstaller removes exactly those and leaves a folder
 #     that still holds something of the user's;
 #   - the installer's icon from media/appicon/UltraCanvas.png (with --app,
-#     the application's own), when ImageMagick is there to convert it.
-# Version: 0.2.0 - --app <App>: the installer of one application on its own,
-#                  from the folder scripts/package-store-app.sh cut for it
-# Version: 0.1.4 - the Start menu lists every program with a desktop entry,
-#                  under its name - UltraDesktop and the other console-built
-#                  applications included - and GUI programs without one
-# Version: 0.1.3 - the folder and the output as absolute paths: makensis reads
-#                  a relative one from the .nsi file's folder, not from here
-# Version: 0.1.2 - makensis also from Program Files (the CI runners' NSIS)
-# Version: 0.1.1 - no Start-menu entry for UltraCanvasShellGuard
-# Version: 0.1.0
-# Last Modified: 2026-12-16
+#     the application's own), when ImageMagick is there to convert it;
+#   - the pictures of the desktop layout page (the suite), from the drawings
+#     UOS-Settings shows for them (media/images/desktop/layout-*.svg), in the
+#     sizes the page has at 100, 150 and 200 %: with rsvg-convert where there
+#     is one, else ImageMagick alone. Without either the page has the names.
 set -e
 
 APP=""
@@ -183,9 +176,8 @@ fi
 # starts the .exe.
 # UltraDesktop's entry says NoDisplay - a Linux session starts the desktop -
 # but on Windows the Start menu is where one starts it to try it. A GUI
-# program with no entry (Texter, UltraCanvasDemo) is listed under its own
-# name; a console program with none (ultramsg, videofx) is a command-line
-# tool and is not.
+# program with no entry is listed under its own name; a console program with
+# none (ultramsg, videofx) is a command-line tool and is not.
 # Not applications: UltraCanvasShellGuard is what the sign-in starts when
 # UltraDesktop runs instead of Explorer - started from the Start menu it
 # would only start UltraDesktop.
@@ -253,6 +245,38 @@ else
     echo "  (no ImageMagick: the installer keeps NSIS's own icon)"
 fi
 
+# ===== THE DESKTOP LAYOUTS =====
+# On the grey of a setup page, which the drawings' rounded corners let through.
+LAYOUTS_DEFINE=()
+if [ -z "$APP" ]; then
+    LAYOUTS="$WORK/layouts"
+    mkdir -p "$LAYOUTS"
+    draw_layout() {   # <drawing> <width> <height> <bitmap>
+        local from="$1"
+        if command -v rsvg-convert >/dev/null 2>&1; then
+            rsvg-convert -w "$2" -h "$3" "$1" -o "$WORK/layout.png" || return 1
+            from="$WORK/layout.png"
+        fi
+        "$MAGICK" -background '#F0F0F0' "$from" -resize "$2x$3!" -flatten -type TrueColor "BMP3:$4"
+    }
+    if [ -n "$MAGICK" ]; then
+        LAYOUTS_DEFINE=("-DUC_LAYOUTS=$(native_path "$LAYOUTS")")
+        for layout in bars dock panel; do
+            for size in 135x84 203x127 270x168; do
+                if ! draw_layout "$SCRIPT_DIR/media/images/desktop/layout-$layout.svg" \
+                        "${size%x*}" "${size#*x}" "$LAYOUTS/$layout-${size%x*}.bmp" 2>"$WORK/layout.log" ||
+                   [ ! -s "$LAYOUTS/$layout-${size%x*}.bmp" ]; then
+                    LAYOUTS_DEFINE=()
+                    sed 's/^/  /' "$WORK/layout.log"
+                fi
+            done
+        done
+    fi
+    if [ ${#LAYOUTS_DEFINE[@]} -eq 0 ]; then
+        echo "  (the desktop layout page has no pictures: ImageMagick is missing or could not draw them)"
+    fi
+fi
+
 # ===== BUILD =====
 DEFINES=("-DUC_VERSION=$VERSION"
          "-DUC_ARCH=$ARCH"
@@ -271,5 +295,6 @@ fi
 "$MAKENSIS" -V2 -INPUTCHARSET UTF8 \
     "${DEFINES[@]}" \
     "${ICON_DEFINE[@]}" \
+    "${LAYOUTS_DEFINE[@]}" \
     "$(native_path "$NSI")"
 echo "  Installer: $OUTFILE"

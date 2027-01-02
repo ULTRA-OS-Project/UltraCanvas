@@ -19,13 +19,6 @@
 // clip path either: a ClipView (a crop) clips to its keyholes' bounding
 // rectangle (INTERSECTCLIPRECT inside SAVEDC / RESTOREDC) - exact for the
 // usual crop, an upright rectangle - and warns for any other keyhole.
-// Version: 1.3.0 - clear pixels through a mask (SRCAND, then SRCPAINT); a turned picture
-//                  resampled upright with clear corners instead of drawn upright
-// Version: 1.2.0 - pictures (STRETCHDIB) and ClipViews (the keyholes' rectangle as the clip)
-// Version: 1.1.0 - each filled shape's fill rule (SETPOLYFILLMODE ALTERNATE / WINDING), and a
-//                  non-zero shape as the subpaths that bound its fill, for readers that ignore WINDING
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"

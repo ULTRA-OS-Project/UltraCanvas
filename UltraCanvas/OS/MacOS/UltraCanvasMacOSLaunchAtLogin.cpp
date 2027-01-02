@@ -5,12 +5,18 @@
 // "Allow in the Background"). It is not loaded now - that would start a
 // second copy at once - only at the next sign-in. A program inside an .app
 // bundle is started through `open -a <bundle>`, so it starts as an
-// application (Dock icon, menu bar) rather than as a bare process.
-// Version: 1.0.0
-// Last Modified: 2026-11-26
+// application (Dock icon, menu bar) rather than as a bare process; one that
+// opens no window (LaunchAtLoginEntry::background) is just that bare process:
+// started through `open` it would be the application to the system, and the
+// user's own start of it would only find the one without a window.
+// In the App Sandbox (a program from the Mac App Store) the application
+// itself is the system's login item instead (UltraCanvasMacOSLoginItem.mm):
+// the LaunchAgent would land in its container, where launchd never looks.
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
+#include "UltraCanvasMacOSLoginItem.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"           // RunsInMacAppSandbox
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <climits>
@@ -55,7 +61,7 @@ std::vector<std::string> ProgramArguments(const LaunchAtLoginEntry& entry) {
     if (program.empty()) return {};
     std::vector<std::string> argv;
     const std::string bundle = BundleOf(program);
-    if (!bundle.empty()) {
+    if (!bundle.empty() && !entry.background) {
         argv = {"/usr/bin/open", "-a", bundle};
         if (!entry.arguments.empty()) argv.push_back("--args");
     } else {
@@ -97,16 +103,27 @@ bool AgentStarts(const fs::path& file) {
 namespace LaunchAtLoginBackend {
 
 bool Available() {
+    if (RunsInMacAppSandbox()) return MacOSLoginItem::Available();
     return !AgentPath("x").empty();
 }
 
 bool IsEnabled(const std::string& id) {
+    if (RunsInMacAppSandbox()) return MacOSLoginItem::IsEnabled();
     const fs::path file = AgentPath(id);
     std::error_code ec;
     return !file.empty() && fs::is_regular_file(file, ec) && AgentStarts(file);
 }
 
 bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error) {
+    if (RunsInMacAppSandbox()) {
+        // The application itself and nothing else: the system's login item
+        // is the bundle, started without the entry's arguments.
+        if (!entry.executable.empty() && BundleOf(entry.executable) != BundleOf(ThisProgram())) {
+            error = Tr("This computer cannot start programs when you sign in.");
+            return false;
+        }
+        return MacOSLoginItem::Set(enabled, error);
+    }
     const fs::path file = AgentPath(entry.id);
     if (file.empty()) {
         error = Tr("This computer cannot start programs when you sign in.");
@@ -166,12 +183,17 @@ bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error) {
 }
 
 std::string Command(const LaunchAtLoginEntry& entry) {
+    if (RunsInMacAppSandbox()) return BundleOf(ThisProgram());
     std::string line;
     for (const std::string& arg : ProgramArguments(entry)) {
         if (!line.empty()) line += ' ';
         line += arg;
     }
     return line;
+}
+
+std::vector<std::string> Arguments(const LaunchAtLoginEntry& entry) {
+    return ProgramArguments(entry);
 }
 
 } // namespace LaunchAtLoginBackend

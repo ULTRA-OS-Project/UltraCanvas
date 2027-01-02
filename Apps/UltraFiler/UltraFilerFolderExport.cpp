@@ -1,15 +1,11 @@
 // Apps/UltraFiler/UltraFilerFolderExport.cpp
 // "Extras > Export": the folder content / folder tree as text, and the window
 // that shows it with a Save button.
-// Version: 1.1.1 - the buttons name every state's colour: a disabled one is not a light grey block in dark
-// Version: 1.1.0 - the colours are the theme's (UltraFilerLook.h)
-// Version: 1.0.2 - the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
-// Version: 1.0.1 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraFilerFolderExport.h"
 #include "UltraFilerLook.h"
+#include "UltraFilerTextColumns.h"
 
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasApplication.h"
@@ -146,27 +142,16 @@ namespace {
         return out + "\"";
     }
 
-    // Characters, not bytes, so the columns line up behind "Übersicht".
-    size_t Utf8Length(const std::string& s) {
-        size_t n = 0;
-        for (unsigned char c : s)
-            if ((c & 0xC0) != 0x80) ++n;
-        return n;
+    // "3 folders, 12 files", and what the files take when `bytes` is given.
+    std::string CountText(size_t folders, size_t files, const uint64_t* bytes) {
+        std::string text = TrN("{n} folder", "{n} folders", static_cast<long long>(folders)) +
+                           ", " + TrN("{n} file", "{n} files", static_cast<long long>(files));
+        if (bytes) text += ", " + UltraLocalisation::FormatFileSize(*bytes);   // locale-ok: a person reads it
+        return text;
     }
 
-    std::string PadRight(const std::string& s, size_t width) {
-        const size_t len = Utf8Length(s);
-        return len >= width ? s : s + std::string(width - len, ' ');
-    }
-
-    std::string PadLeft(const std::string& s, size_t width) {
-        const size_t len = Utf8Length(s);
-        return len >= width ? s : std::string(width - len, ' ') + s;
-    }
-
-    std::string CountText(size_t n, const char* one, const char* many) {
-        return std::to_string(n) + " " + (n == 1 ? one : many);
-    }
+    // The last line of a listing that was called off.
+    std::string StoppedText() { return "... (" + Tr("stopped") + ")\n"; }
 
     // The entries of `dir` with their sizes, dates and link targets, sorted;
     // false when the folder cannot be read.
@@ -264,26 +249,27 @@ namespace {
 
         // The name column is as wide as the longest name, within reason: one
         // very long name should not push every size off the screen.
-        size_t nameWidth = 4;
+        const std::string nameHead = Tr("Name"), sizeHead = Tr("Size"), dateHead = Tr("Modified");
+        size_t nameWidth = TextColumns(nameHead);
         for (const FolderExportRow& row : listing.rows)
-            nameWidth = std::max(nameWidth, Utf8Length(row.entry.name) +
+            nameWidth = std::max(nameWidth, TextColumns(row.entry.name) +
                                             (row.entry.isDirectory ? 1 : 0));
         nameWidth = std::min<size_t>(nameWidth, 60);
-        constexpr size_t kSizeWidth = 10;
-        constexpr size_t kDateWidth = 16;
+        const size_t sizeWidth = std::max<size_t>(10, TextColumns(sizeHead));
+        const size_t dateWidth = std::max<size_t>(16, TextColumns(dateHead));
 
-        std::string head = PadRight("Name", nameWidth);
+        std::string head = PadColumnsRight(ColumnText(nameHead), nameWidth);
         std::string rule = std::string(nameWidth, '-');
         if (options.showSize) {
-            head += "  " + PadLeft("Size", kSizeWidth);
-            rule += "  " + std::string(kSizeWidth, '-');
+            head += "  " + PadColumnsLeft(ColumnText(sizeHead), sizeWidth);
+            rule += "  " + std::string(sizeWidth, '-');
         }
         if (options.showDate) {
-            head += "  Modified";
-            rule += "  " + std::string(kDateWidth, '-');
+            head += "  " + ColumnText(dateHead);
+            rule += "  " + std::string(dateWidth, '-');
         }
         while (!head.empty() && head.back() == ' ') head.pop_back();
-        std::string text = head + "\n" + rule + "\n";
+        std::string text = ColumnLine(head) + "\n" + rule + "\n";
 
         size_t folders = 0, files = 0;
         uint64_t bytes = 0;
@@ -295,22 +281,19 @@ namespace {
                 size = item.isLink ? "<LINK>" : "<DIR>";
                 ++folders;
             } else {
-                size = FormatFileSize(static_cast<size_t>(item.size));
+                size = UltraLocalisation::FormatFileSize(item.size);   // locale-ok: a person reads it; the CSV has the bytes
                 bytes += item.size;
                 ++files;
             }
-            std::string line = PadRight(name, nameWidth);
-            if (options.showSize) line += "  " + PadLeft(size, kSizeWidth);
+            std::string line = PadColumnsRight(ColumnText(name), nameWidth);
+            if (options.showSize) line += "  " + PadColumnsLeft(ColumnText(size), sizeWidth);
             if (options.showDate) line += "  " + FormatTime(item.modified);
             if (item.isLink) line += LinkSuffix(item);
             while (!line.empty() && line.back() == ' ') line.pop_back();
-            text += line + "\n";
+            text += ColumnLine(line) + "\n";
         }
-        if (listing.stopped) text += "... (stopped)\n";
-        text += "\n" + CountText(folders, "folder", "folders") + ", " +
-                CountText(files, "file", "files");
-        if (options.showSize) text += ", " + FormatFileSize(static_cast<size_t>(bytes));
-        return text + "\n";
+        if (listing.stopped) text += StoppedText();
+        return text + "\n" + CountText(folders, files, options.showSize ? &bytes : nullptr) + "\n";
     }
 
     std::string FormatTree(const FolderExportListing& listing,
@@ -325,11 +308,12 @@ namespace {
         for (const FolderExportRow& row : listing.rows) {
             const char* branch = row.last ? kLastBranch : kBranch;
             if (row.unreadable) {
-                text += row.prefix + branch + "[cannot read this folder]\n";
+                text += ColumnLine(row.prefix + branch + "[" +
+                                   ColumnText(Tr("cannot read this folder")) + "]") + "\n";
                 continue;
             }
             const ExportItem& item = row.entry;
-            std::string line = row.prefix + branch + item.name;
+            std::string line = row.prefix + branch + ColumnText(item.name);
             // What the options add, in brackets behind the name: the size of
             // a file, the date of anything.
             std::string details;
@@ -340,44 +324,41 @@ namespace {
                 ++files;
                 bytes += item.size;
                 if (options.showSize)
-                    details = FormatFileSize(static_cast<size_t>(item.size));
+                    details = ColumnText(UltraLocalisation::FormatFileSize(item.size));   // locale-ok: a person reads it
             }
             if (options.showDate && item.modified != 0)
                 details += (details.empty() ? "" : ", ") + FormatTime(item.modified);
             if (!details.empty()) line += "  (" + details + ")";
             if (item.isLink) line += LinkSuffix(item);
-            text += line + "\n";
+            text += ColumnLine(line) + "\n";
         }
         if (listing.truncated)
-            text += "... (stopped after " +
-                    std::to_string(kMaxFolderExportEntries) + " entries)\n";
+            text += "... (" + TrN("stopped after {n} entry", "stopped after {n} entries",
+                                  static_cast<long long>(kMaxFolderExportEntries)) + ")\n";
         else if (listing.stopped)
-            text += "... (stopped)\n";
-        text += "\n" + CountText(folders, "folder", "folders") + ", " +
-                CountText(files, "file", "files");
-        if (options.showSize) text += ", " + FormatFileSize(static_cast<size_t>(bytes));
-        return text + "\n";
+            text += StoppedText();
+        return text + "\n" + CountText(folders, files, options.showSize ? &bytes : nullptr) + "\n";
     }
 
     std::string CsvTypeOf(const ExportItem& item) {
-        if (item.isLink) return "Link";
-        if (item.isDirectory) return "Folder";
+        if (item.isLink) return Tr("Link");
+        if (item.isDirectory) return Tr("Folder");
         std::string ext = PathToUtf8(item.path.extension());
-        if (ext.size() <= 1) return "File";
+        if (ext.size() <= 1) return Tr("File");
         ext.erase(0, 1);
         for (char& c : ext)
             if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-        return ext + " file";
+        return TrF("{0} file", ext);
     }
 
     // One row per entry, in the order of the tree. Size and Modified are
     // columns the options add or leave out.
     std::string FormatCsv(const FolderExportListing& listing,
                           const FolderExportOptions& options) {
-        std::string text = std::string("Name") + kCsvSeparator + "Path" +
-                           kCsvSeparator + "Type";
-        if (options.showSize) text += std::string(1, kCsvSeparator) + "Size";
-        if (options.showDate) text += std::string(1, kCsvSeparator) + "Modified";
+        std::string text = CsvField(Tr("Name")) + kCsvSeparator + CsvField(Tr("Path")) +
+                           kCsvSeparator + CsvField(Tr("Type"));
+        if (options.showSize) text += kCsvSeparator + CsvField(Tr("Size"));
+        if (options.showDate) text += kCsvSeparator + CsvField(Tr("Modified"));
         text += "\n";
         for (const FolderExportRow& row : listing.rows) {
             if (row.unreadable) continue;   // a table has no place for a note
@@ -436,11 +417,12 @@ std::string FormatFolderExport(const FolderExportListing& listing,
     // A CSV file is a table and nothing else: a heading above it would be
     // read as data rows.
     if (listing.kind == FolderExportKind::Csv) return FormatCsv(listing, options);
-    std::string text = (listing.kind == FolderExportKind::Tree ? Tr("Folder tree: ")
-                                                               : "Folder: ") +
-                       listing.folder + "\n" +
-                       "Exported: " + FormatTime(listing.readAt) +
-                       (listing.includeHidden ? "" : "  (hidden entries left out)") +
+    const std::string folder = listing.kind == FolderExportKind::Tree ? Tr("Folder tree: ")
+                                                                      : Tr("Folder:") + " ";
+    const std::string exported = Tr("Exported:");
+    std::string text = folder + LeftToRightBeside(listing.folder, folder) + "\n" + exported + " " +
+                       LeftToRightBeside(FormatTime(listing.readAt), exported) +
+                       (listing.includeHidden ? "" : "  (" + Tr("hidden entries left out") + ")") +
                        "\n\n";
     text += listing.kind == FolderExportKind::Tree ? FormatTree(listing, options)
                                                    : FormatContent(listing, options);
@@ -456,15 +438,15 @@ std::string BuildFolderExportText(const std::string& folder, FolderExportKind ki
 
 std::string FolderExportFileName(const std::string& folder, FolderExportKind kind) {
     std::string name = PathToUtf8(PathFromUtf8(folder).filename());
-    if (name.empty()) name = "Folder";
+    if (name.empty()) name = Tr("Folder");
     // A drive root has no name of its own, and what stands in for it ("C:")
     // is not something a file name may carry.
     for (char& c : name)
         if (c == ':' || c == '\\' || c == '/') c = '_';
     switch (kind) {
-        case FolderExportKind::Tree: return name + " - tree.txt";
-        case FolderExportKind::Csv:  return name + " - files.csv";
-        default:                     return name + " - content.txt";
+        case FolderExportKind::Tree: return name + " - " + TrC("file name", "tree") + ".txt";
+        case FolderExportKind::Csv:  return name + " - " + TrC("file name", "files") + ".csv";
+        default:                     return name + " - " + TrC("file name", "content") + ".txt";
     }
 }
 
@@ -539,16 +521,16 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
 
     // What the text shows besides the names. A change writes the text again
     // from what the walk already read - the disk is not walked a second time.
-    auto makeCheck = [](const std::string& id, const std::string& label,
-                        float width, bool checked) {
-        auto c = UltraCanvasCheckbox::CreateCheckbox(id, -1, -1, width, 22, label, checked);
+    auto makeCheck = [](const std::string& id, const std::string& label, bool checked) {
+        auto c = UltraCanvasCheckbox::CreateCheckbox(id, -1, -1, -1, 22, label, checked);
         c->SetFontSize(kFontSize);
-        c->size.width  = CSSLayout::Dimension::Px(width);
+        // As wide as its caption in the user's language.
+        c->size.width  = CSSLayout::Dimension::Auto();
         c->size.height = CSSLayout::Dimension::Px(22);
         c->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         return c;
     };
-    sizeCheck_ = makeCheck("uf-export-size", "File size", 84, options_.showSize);
+    sizeCheck_ = makeCheck("uf-export-size", Tr("File size"), options_.showSize);
     sizeCheck_->onStateChanged = [self](CheckedState, CheckedState now) {
         if (auto exportWindow = self.lock()) {
             exportWindow->options_.showSize = now == CheckedState::Checked;
@@ -556,7 +538,7 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
         }
     };
     bottom->AddChild(sizeCheck_);
-    dateCheck_ = makeCheck("uf-export-date", "Date", 64, options_.showDate);
+    dateCheck_ = makeCheck("uf-export-date", Tr("Date"), options_.showDate);
     dateCheck_->onStateChanged = [self](CheckedState, CheckedState now) {
         if (auto exportWindow = self.lock()) {
             exportWindow->options_.showDate = now == CheckedState::Checked;
@@ -565,7 +547,7 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
     };
     bottom->AddChild(dateCheck_);
     if (kind == FolderExportKind::Csv) {
-        textMarkerCheck_ = makeCheck("uf-export-textmarker", "Add text marker", 124,
+        textMarkerCheck_ = makeCheck("uf-export-textmarker", Tr("Add text marker"),
                                      options_.csvTextMarker);
         textMarkerCheck_->onStateChanged = [self](CheckedState, CheckedState now) {
             if (auto exportWindow = self.lock()) {
@@ -586,14 +568,20 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
     auto makeButton = [](const std::string& id, const std::string& label) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 90, 28, label);
         b->SetFontSize(kFontSize);
-        b->SetCornerRadius(4.0f);
         b->SetColors(Look().button, Look().hover, Look().pressed, Look().panel);
         b->SetTextColors(Look().ink, Look().ink, Look().ink, Look().inkFaint);
         b->SetBorder(1.0f, Look().border);
+        // As wide as its caption in the user's language, never narrower than
+        // the 90 pixels both have in English.
+        b->size.width = CSSLayout::Dimension::Auto();
+        CSSLayout::BoxConstraints limits =
+                b->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(90);
+        b->boxConstraints = limits;
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         return b;
     };
-    saveButton_ = makeButton("uf-export-save", "Save...");
+    saveButton_ = makeButton("uf-export-save", Tr("Save..."));
     saveButton_->SetOnClick([self]() {
         if (auto exportWindow = self.lock()) exportWindow->Save();
     });
@@ -601,7 +589,7 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
     bottom->AddChild(saveButton_);
 
     UltraCanvasWindow* rawWindow = window_.get();
-    auto closeButton = makeButton("uf-export-close", "Close");
+    auto closeButton = makeButton("uf-export-close", Tr("Close"));
     closeButton->SetOnClick([rawWindow]() { rawWindow->Close(); });
     bottom->AddChild(closeButton);
     window_->AddChild(bottom);

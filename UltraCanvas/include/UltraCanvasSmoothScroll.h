@@ -40,12 +40,6 @@
 // wheel zoom's step by how far the event says the wheel moved
 // (UCEvent::wheelNotches) and, where the platform does not say, by the time
 // since the event before.
-// Version: 1.2.0 - UltraCanvasWheelZoomStep takes the event: its wheelNotches where the platform
-//                  measures the travel (Windows, macOS), the timing where it does not
-// Version: 1.1.0 - UltraCanvasWheelZoomStep: a touchpad's stream of wheel events zooms by a
-//                  third of a notch each
-// Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
-// Last Modified: 2026-12-12
 #pragma once
 
 #include "UltraCanvasEvent.h"
@@ -105,6 +99,14 @@ namespace UltraCanvas {
         // handled).
         bool AnimateTo(double value, double lo, double hi);
         bool AnimateBy(double delta, double lo, double hi);
+
+        // Move by a wheel event's travel: `notches` of `step` each (pass
+        // event.WheelTravel() - negated where a notch away from the user
+        // scrolls back). A whole notch or more is a wheel and glides as
+        // AnimateBy does; less is a touchpad's stream, smooth as it comes,
+        // and lands at once - unless a glide is in flight, which it extends.
+        // Returns true when the value changes or is going to.
+        bool MoveByTravel(double notches, double step, double lo, double hi);
 
         // Where an in-flight animation is heading (the current value when idle).
         // Callers that need to know the settled position — "is the last row
@@ -234,16 +236,23 @@ namespace UltraCanvas {
             return weight;
         }
 
+        // What a touch surface's travel counts for in a zoom, where the
+        // platform says the travel is one (UCEvent::wheelTouchpad): the same
+        // third. Its notches are counted for scrolling, and a swipe covers
+        // far more of them than a hand turns a wheel.
+        static constexpr double kTouchpadShare = kStreamWeight;
+
         // The notches the wheel event stands for: what it measured
         // (wheelNotches, a fraction for a touchpad's step and more than one
-        // for a wheel spun fast), or its timing's share where the platform
-        // gave none.
+        // for a wheel spun fast; kTouchpadShare of it from a touch surface),
+        // or its timing's share where the platform gave none.
         double Weight(const UCEvent& event) {
             if (event.wheelNotches != 0.0f) {
                 // the timing starts afresh after a measured event
                 hasLast = true;
                 last = event.timestamp;
-                return std::fabs(static_cast<double>(event.wheelNotches));
+                const double notches = std::fabs(static_cast<double>(event.wheelNotches));
+                return event.wheelTouchpad ? notches * kTouchpadShare : notches;
             }
             return Weight(event.timestamp);
         }
@@ -265,6 +274,61 @@ namespace UltraCanvas {
         }
 
     private:
+        std::chrono::steady_clock::time_point last;
+        bool hasLast = false;
+    };
+
+// ===== WHEEL STEPS =====
+// The whole steps in a stream of measured wheel travel (UCEvent::wheelNotches):
+// each event adds its fraction, and Add answers the steps that have become
+// whole with it - 0 for most events of a touchpad's stream, 1 for a wheel's
+// detent. What is left over waits for the next event, unless the wheel turns
+// round or rests first: half a notch from a swipe a while ago does not make
+// the next touch a step.
+//
+// The application keeps one for each wheel axis and so gives every element
+// that counts steps its MouseWheel events (see UCEvent::wheelNotches). An
+// element that takes travel (OnWheelTravel) and still has something to count
+// in steps - a text view's Ctrl+wheel font size - keeps one of its own:
+//
+//   bool OnWheelTravel(const UCEvent& event) override {
+//       if (!event.ctrl) return ScrollByTravel(event.WheelTravel());
+//       if (const int steps = fontSteps.Add(event)) ChangeFontSize(steps);
+//       return true;
+//   }
+    class UltraCanvasWheelSteps {
+    public:
+        // Travel left over this long is dropped.
+        static constexpr double kRestMs = 1000.0;
+
+        // The whole steps `notches` completes, signed as it is.
+        int Add(double notches, std::chrono::steady_clock::time_point when) {
+            if (notches == 0.0) return 0;
+            if (hasLast) {
+                const double ms =
+                        std::chrono::duration<double, std::milli>(when - last).count();
+                if (ms < 0.0 || ms > kRestMs) residual = 0.0;
+            }
+            if ((notches > 0.0) != (residual > 0.0)) residual = 0.0;   // turned round
+            hasLast = true;
+            last = when;
+            residual += notches;
+            const double whole = std::trunc(residual + (residual > 0.0 ? kEpsilon : -kEpsilon));
+            residual -= whole;
+            return static_cast<int>(whole);
+        }
+        // ... of a wheel event: its measured travel, or its wheelDelta where
+        // the platform measured none.
+        int Add(const UCEvent& event) {
+            if (event.wheelNotches == 0.0f) return event.wheelDelta;
+            return Add(static_cast<double>(event.wheelNotches), event.timestamp);
+        }
+        void Reset() { residual = 0.0; hasLast = false; }
+
+    private:
+        // Ten tenths are a notch, though they do not add up to 1.0 exactly.
+        static constexpr double kEpsilon = 1e-6;
+        double residual = 0.0;
         std::chrono::steady_clock::time_point last;
         bool hasLast = false;
     };

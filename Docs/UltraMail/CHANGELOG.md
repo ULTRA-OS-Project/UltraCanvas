@@ -1,3 +1,97 @@
+#### 2027-01-02 *0.10.122*
+- **Removing an account deletes everything kept for it on this computer.** Its S/MIME certificate and private key stayed in the vault, and the messages waiting in its outbox stayed in the queue, where UltraMail kept trying to send them. Both now go with the account, and a message of it that is queued behind one being sent does not go out any more. *Remove account* says so beforehand when messages are waiting.
+  - What a mail check that was still running writes back after the removal, and the password of an account removed while the vault was locked, is deleted at the next start. Until now it stayed for good.
+  - What an account removed with an earlier version left behind - messages in the outbox, its S/MIME certificate and key, a password - is found and deleted once, at the first start after the update. Those messages are not sent.
+
+#### 2027-01-02 *0.10.121*
+- **A sign-in in the browser that fails says why in the system's language**
+  (called off, declined, no answer in time, no connection).
+
+#### 2027-01-01 *0.10.120*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.10.119*
+- **Any picture, drawing or 3D model in a message.** The picture tool of the compose window and of the signature editor offered PNG, JPEG and GIF only. It now offers everything FileLoader makes a picture of - a camera's HEIC, a TIFF, a drawing, a PDF's first page, a 3D model - and what mail programs do not show goes into the message as a PNG or JPEG.
+
+#### 2026-12-31 *0.10.118*
+- The message, plain or HTML, has the message list's scrollbar.
+
+#### 2026-12-30 *0.10.117*
+- **A cloud link that ends says until when it works.** *Cloud link…* put the
+  address of a file into the message without a word that it stops working -
+  one to a file on Cloudflare R2 without a public address does after 7 days,
+  and an administrator can have every link on Nextcloud, Dropbox or OneDrive
+  end.
+  The date and time now stand in front of the address, in plain and in
+  formatted messages.
+
+#### 2026-12-29 *0.10.116*
+- **The contacts' filter and the suggestions under To, Cc and Bcc ignore capitals in
+  every script, and accents may be left out**: "über" found no "Überall GmbH"; now
+  "uber" does too.
+- **The filter panel's sender and subject are found without their accents** as well.
+
+#### 2026-12-29 *0.10.115*
+- **A new account asks whether to download its other folders too.** While the inbox of an account just added comes in, UltraMail asks whether the messages in its other folders should be downloaded in the background as well. *Download all folders* fetches them after the inbox, one folder at a time (Sent and Drafts first, Gmail's All Mail last), so they open at once and can be read offline; *Only the inbox* leaves them to be fetched when a folder is opened, as before. The account can be used while the question is open, and UltraMail closed without an answer asks again.
+- **Account Settings has a Folders choice.** *Download all folders in the background* turns the same thing on or off for any account, also one added earlier; turned off, a download that is running stops. The status bar names the folder being downloaded and how many messages are to go.
+- **UltraMail closed while it fetches mail no longer ends in a crash.** Threads still talking to the server used the mail database and the plug-ins after the program had let go of them. UltraMail now stops the background downloads, waits up to a second and a half for what is nearly done, and then ends; downloads go on at the next start.
+- **Every text of UltraMail is shown in the chosen language.** Labels such as *New email*, *Contacts* and *Display name*, the dialogs, the address book, the outbox, the alerts, the tooltips and the reasons UltraMail gives when something fails were English in every language. All of them are translated into the 29 languages UltraMail comes in. When mail cannot be fetched, the network's own words are still there, under the connection details.
+- **No text is cut off in a language with longer words.** The captions in front of a dialog's fields are as wide as their widest word, a dialog grows with its title and its explanation, and choices and check boxes take the width their words need. In a narrow reading pane the message buttons go on to a second line, so *More* can always be reached.
+- **Dates and times are written the way your country writes them**, such as 14.01.2025 and 14:02 in German: in the message list, over the message, in the account's status and for a certificate's validity. The months were English and the time always on the 24-hour clock.
+- **An account just added can be used while its mail comes in.** The first
+  download of a large mailbox took every message's text in one go, and until
+  the last one was there the account counted as being checked:
+  - the folder tree showed *Inbox* only; it now shows all folders as soon as
+    the server has named them;
+  - the status line stayed at "Receiving messages…", *Update* at "Updating…",
+    and the counts on the account's tile at what they were at the start. The
+    list of messages and the text of the newest 100 are now fetched first, and
+    the account is up to date after that; the older messages follow in the
+    background, newest first, with "Downloading older messages (11800 to go)"
+    in the status line;
+  - no new mail was looked for the whole time; checks now run beside the
+    download;
+  - clicking the account's tile, or its inbox, while the mail was coming in
+    downloaded the whole mailbox a second time beside the first.
+  - A download cut off (UltraMail closed, the connection lost) goes on after
+    the next check instead of leaving the older messages without their text.
+- **The next message is there when you open it.** While you read a message,
+  the five below it in the list and the two above are fetched and made ready.
+  They are not marked as read, no pictures on the web are loaded for them, and
+  encrypted messages are left closed until you open them.
+- **Messages with tables open three to four times faster** (newsletters,
+  invoices, order lists): a table of 120 rows took a third of a second.
+- **A folder opened before its account had a sign-in stored** was not fetched
+  again when you opened it later in the same session.
+- **The sender badge of a message listed while its account was syncing** stayed
+  that of an unchecked message until the folder was opened anew; it now follows
+  once the message's text is there.
+- Two downloads of the same message at the same time can no longer leave a
+  damaged file behind.
+
+#### 2026-12-27 *0.10.114*
+- **A space in the wrong place is corrected as you write.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct
+  Spelling as You Type* on; Ctrl+Z takes it back. The suggestions of a marked
+  word (F7, right-click) offer both words put right.
+- **The subject line is spell checked as well.** With *Check Spelling* on,
+  misspelled words in the subject are marked, corrected as you type if that is
+  switched on, and put right by F7 or a right-click. The subject you are
+  answering ("Re: ...", "Fwd: ...") is left alone, like the quoted text.
+
+#### 2026-12-24 *0.10.113*
+- **The filter panel's date fields show the whole date.** With the message
+  list at its narrowest the end of a date was cut off. The two fields have the
+  row to themselves there, and *Clear* is under them; in a wider list all
+  three stay in one row. The hints that were too long for the fields (Catalan,
+  Dutch, Greek, Indonesian, Portuguese, Spanish, Turkish) are shorter.
+- **The message list's title ends in "…" where it does not fit.** In a narrow
+  list "Inbox — 81 messages, 17 unread" was cut off in the middle of a word,
+  most of all in the longer languages. Pointing at it shows all of it.
+
 #### 2026-12-23 *0.10.112*
 - **Misspelled words can be corrected as you type** (*Spelling → Correct Spelling
   as You Type* in the compose window, off until you switch it on, then

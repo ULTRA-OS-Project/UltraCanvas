@@ -4,8 +4,6 @@
 // decode-session approach — driven through the IVideoBackend interface, or
 // through a codec registered with RegisterVideoCodecPlugin for a source the
 // platform backend cannot read.
-// Version: 0.2.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoThumbnail.h"
@@ -143,7 +141,8 @@ UCVideoFramePtr GrabViaDecodeSession(
         std::unique_lock<std::mutex> lk(m);
         cv.wait_for(lk, std::chrono::seconds(8), [&] { return finished; });
     }
-    session->Stop();
+    // Not Stop() first: that jumps back to the start, and a file that is about
+    // to be closed - a damaged one, often - has no use for it.
     session.reset();
     return captured;
 }

@@ -6,11 +6,6 @@
 // names, and the signed URL for a paid app's restricted package. The HTTP
 // call is a function the caller hands in, so the tests use a map and nothing
 // here touches the network in a test; the default is UltraNet.
-// Version: 0.3.0 - a checkout may name its buyer: UltraNetHttpCall with the account's access token, and
-//                  PaymentServiceIsTheAccounts, which says whether that token may go to a payment service
-// Version: 0.2.0 - subscriptions (the order's cycle and days, the licence's valid_until, CancelSubscription),
-//                  a licence taken back by a refund or a chargeback, SyncLicences
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -74,11 +69,10 @@ struct Order {
 };
 
 // Where the buyer is, for the tax in the price (the store's README,
-// *Payment*): two capital letters, or "" when nothing says. The first of
-// these that is a country: what the person set in the store's settings, the
-// country of the account they are signed in to, the region of the system's
-// language. The last is a guess, which is why the first two go before it.
-std::string BuyerCountry(const std::string& setting, const std::string& accountCountry, const std::string& systemCountry);
+// *Payment*): two capital letters, or "" when nothing says. What the person
+// set in the store's settings when that is a country, else the region of the
+// system's language, which is a guess.
+std::string BuyerCountry(const std::string& setting, const std::string& systemCountry);
 
 // POST /v1/checkout: the order, with the checkout URL to open in the browser.
 // `country` (BuyerCountry) goes with it when there is one: the service takes
@@ -87,8 +81,11 @@ std::string BuyerCountry(const std::string& setting, const std::string& accountC
 // tokens of the affiliate links followed (StoreSettings::ReferralFor and
 // LastReferral): the link to this app, which wins the sale for its
 // affiliate, and the last link followed, which binds a new customer.
+// `promote` is the advertisement for this app clicked last
+// (StoreSettings::AdClickFor), which the order then counts for.
 Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& appId, const std::string& code, const HttpCall& http,
-                            const std::string& country = {}, const std::string& ref = {}, const std::string& via = {});
+                            const std::string& country = {}, const std::string& ref = {}, const std::string& via = {},
+                            const std::string& promote = {});
 
 // An affiliate's link the store was opened with: ultrastore://r/<handle>
 // [/<app>][?s=<campaign>]. The parts of one, or `ok` false for anything else.

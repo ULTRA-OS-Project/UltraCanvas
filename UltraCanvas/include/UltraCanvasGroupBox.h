@@ -5,23 +5,6 @@
 // titled frame, an optional activator (checkbox or switch, on either side of
 // the title bar) that enables/disables the contents, an optional info icon
 // with help text, an optional close button, and optional collapsible behaviour.
-// Version: 1.7.0 - a tool panel's header: SetMoreButton / onMoreClicked (a "…" that opens the
-//                  topic's dialog), SetHeaderChip (a count or "in a table"), SetHeaderFocusable
-//                  (Enter / Space fold it, Shift+F10 or Menu runs onHeaderContextMenu, a focus
-//                  ring), SetHeaderDraggable (onHeaderDragStarted / Moved / Ended; a click still
-//                  folds), a right-click on the header (onHeaderContextMenu); the Header style's
-//                  strip is clipped to the frame's rounded corners
-// Version: 1.6.0 - SectionCard(theme): the card from the theme (a dark card on a dark page), SectionCard()
-//                  of the current one; SectionPageColor(theme): the page under it
-// Version: 1.5.0 - GroupBoxVisualStyle::FromTheme, ApplyTheme: the group box follows the theme; a SetVisualStyle
-//                  by hand stops the following
-// Version: 1.4.0 - SetCloseButton / onCloseClicked: an "x" at the right end of the
-//                  title bar, for a box that is a panel the user dismisses
-// Version: 1.3.0 - GroupBoxVisualStyle::SectionCard(): one section of a window as a white
-//                  card on the light Colors::SectionPage (UltraMail's panes, UltraPaint's
-//                  side panel), shared instead of copied per app
-// Version: 1.2.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -67,7 +50,7 @@ namespace UltraCanvas {
         Color backgroundColor = Colors::Transparent;     // fill behind the content
         Color borderColor     = Color(180, 180, 180, 255);
         float borderWidth     = 1.0f;
-        float cornerRadius     = 4.0f;
+        float cornerRadius     = ThemeRadius::Control;       // or a number of pixels
 
         // ----- Title -----
         FontStyle titleFont;                              // family/size/weight/slant of the caption
@@ -169,6 +152,10 @@ namespace UltraCanvas {
         // ===== TITLE =====
         void SetTitle(const std::string& newTitle);
         const std::string& GetTitle() const { return title; }
+        // The title as it was last drawn: ending in "…" where the box is too
+        // narrow for all of it. The whole title is then the tooltip under the
+        // pointer, unless the box has a tooltip of its own (SetTooltip).
+        const std::string& GetShownTitle() const { return shownTitle; }
 
         void SetTitleAlignment(GroupBoxTitleAlignment alignment);
         GroupBoxTitleAlignment GetTitleAlignment() const { return titleAlignment; }
@@ -306,6 +293,8 @@ namespace UltraCanvas {
 
     private:
         std::string title;
+        std::string shownTitle;     // what the last Render drew of it
+        bool cutTitleHovered = false;   // the pointer is on a title that ends in "…"
         GroupBoxTitleAlignment titleAlignment = GroupBoxTitleAlignment::Left;
         GroupBoxFrameStyle frameStyle = GroupBoxFrameStyle::Framed;
         GroupBoxVisualStyle visualStyle;
@@ -368,7 +357,10 @@ namespace UltraCanvas {
             Rect2Df moreRect;                     // "…" button, left of the close button
             Rect2Df chipRect;                     // header chip, right of the caption
             Point2Df textPos;                     // caption text top-left
-            Size2Di textSize;
+            Size2Di textSize;                     // of what is shown of it
+            std::string text;                     // the title, or its start and "…"
+            bool    textCut = false;
+            float   textLimit = 0.0f;             // no text right of here
             // Top-border gap intervals (Framed style) covering on-border items.
             std::vector<std::pair<float, float>> borderGaps;
         };
@@ -393,6 +385,7 @@ namespace UltraCanvas {
         void ApplyCheckStateToChildren();         // enable/disable children to match `checked`
         void ShowHelpTooltip();                   // surface helpText near the info icon
         void HideHelpTooltip();
+        void ForgetTitleTooltip();                // the cut title's, when it shows
     };
 
 // ===== FACTORY FUNCTIONS =====

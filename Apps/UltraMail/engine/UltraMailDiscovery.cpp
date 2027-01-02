@@ -1,15 +1,7 @@
 // Apps/UltraMail/engine/UltraMailDiscovery.cpp
-// Version: 0.8.0 - the JMAP discovery step (SRV _jmap._tcp, /.well-known/jmap)
-// Version: 0.7.0 - IncomingServerUrl (jmap:// for a JMAP server);
-//                  IncomingMailboxChanged on a protocol change
-// Version: 0.6.0 - the autoconfig requests carry the domain only, not the
-//                  reader's e-mail address
-// Version: 0.5.0 - ICloudSetupGuide, OffersICloudSetupGuide
-// Version: 0.4.0 - IncomingMailboxChanged
-// Version: 0.3.0 - ServerNameProblem
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailDiscovery.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetCore.h>
 #include <UltraNet/UltraNetDns.h>
@@ -22,6 +14,10 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrC;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -44,40 +40,41 @@ std::string ICloudSetupGuide() {
     const DiscoveryResult icloud = AutoDiscovery::FromPresets("someone@icloud.com");
     auto security = [](MailSecurity s) {
         return s == MailSecurity::SslTls ? std::string("SSL/TLS")
-             : s == MailSecurity::StartTls ? std::string("STARTTLS") : std::string("none");
+             : s == MailSecurity::StartTls ? std::string("STARTTLS") : TrC("connection security", "no encryption");
     };
-    const std::string incoming = "**" + icloud.imap.host + "**, port **" +
-        std::to_string(icloud.imap.port) + "**, " + security(icloud.imap.security);
-    const std::string outgoing = "**" + icloud.smtp.host + "**, port **" +
-        std::to_string(icloud.smtp.port) + "**, " + security(icloud.smtp.security);
+    const std::string incoming = TrF("{0}, port {1}, {2}", "**" + icloud.imap.host + "**",
+        "**" + std::to_string(icloud.imap.port) + "**", security(icloud.imap.security));
+    const std::string outgoing = TrF("{0}, port {1}, {2}", "**" + icloud.smtp.host + "**",
+        "**" + std::to_string(icloud.smtp.port) + "**", security(icloud.smtp.security));
 
+    // Markdown: headings and list marks here, the sentences in the catalogue.
     return
-        "**Before you start**\n\n"
-        "- Two-factor authentication must be on for your Apple Account.\n"
-        "- iCloud Mail must be turned on for it (in your iCloud settings on an "
-        "iPhone, iPad or Mac, or on iCloud.com).\n\n"
-        "**1. Create an app-specific password.** Apple does not let other mail "
-        "programs sign in with your Apple Account password.\n\n"
-        "1. Sign in at **account.apple.com**.\n"
-        "2. Open **Sign-In and Security**, then **App-Specific Passwords**.\n"
-        "3. Choose **Generate an app-specific password**, name it \"UltraMail\" "
-        "and copy the password Apple shows.\n\n"
-        "**2. Add the account here.**\n\n"
-        "- **Email address:** your @icloud.com, @me.com or @mac.com address - "
-        "UltraMail fills in Apple's servers.\n"
-        "- **Password:** the app-specific password. Your Apple Account password "
-        "fails with \"authentication failed\".\n\n"
-        "**Your own domain with iCloud+?** Type your own address above. On the "
-        "server settings page that follows, enter:\n\n"
-        "- Incoming (IMAP): " + incoming + "\n"
-        "- Outgoing (SMTP): " + outgoing + "\n"
-        "- Username: your **@icloud.com address** - not the address on your own "
-        "domain.\n\n"
-        "**Sign-in still fails?**\n\n"
-        "- Changing your Apple Account password revokes every app-specific "
-        "password: create a new one.\n"
-        "- Check that iCloud Mail is turned on.\n"
-        "- With an own domain, the username must be your @icloud.com address.\n";
+        "**" + Tr("Before you start") + "**\n\n"
+        "- " + Tr("Two-factor authentication must be on for your Apple Account.") + "\n"
+        "- " + Tr("iCloud Mail must be turned on for it (in your iCloud settings on an "
+                  "iPhone, iPad or Mac, or on iCloud.com).") + "\n\n"
+        "**1. " + Tr("Create an app-specific password.") + "** " +
+        Tr("Apple does not let other mail programs sign in with your Apple Account password.") + "\n\n"
+        "1. " + TrF("Sign in at {0}.", "**account.apple.com**") + "\n"
+        "2. " + Tr("Open **Sign-In and Security**, then **App-Specific Passwords**.") + "\n"
+        "3. " + Tr("Choose **Generate an app-specific password**, name it \"UltraMail\" "
+                   "and copy the password Apple shows.") + "\n\n"
+        "**2. " + Tr("Add the account here.") + "**\n\n"
+        "- " + Tr("**Email address:** your @icloud.com, @me.com or @mac.com address - "
+                  "UltraMail fills in Apple's servers.") + "\n"
+        "- " + Tr("**Password:** the app-specific password. Your Apple Account password "
+                  "fails with \"authentication failed\".") + "\n\n" +
+        Tr("**Your own domain with iCloud+?** Type your own address above. On the "
+           "server settings page that follows, enter:") + "\n\n"
+        "- " + TrF("Incoming (IMAP): {0}", incoming) + "\n"
+        "- " + TrF("Outgoing (SMTP): {0}", outgoing) + "\n"
+        "- " + Tr("Username: your **@icloud.com address** - not the address on your own "
+                  "domain.") + "\n\n"
+        "**" + Tr("Sign-in still fails?") + "**\n\n"
+        "- " + Tr("Changing your Apple Account password revokes every app-specific "
+                  "password: create a new one.") + "\n"
+        "- " + Tr("Check that iCloud Mail is turned on.") + "\n"
+        "- " + Tr("With a domain of your own, the username must be your @icloud.com address.") + "\n";
 }
 
 bool OffersICloudSetupGuide(const std::string& email) {
@@ -168,48 +165,48 @@ bool IncomingMailboxChanged(const MailServerSettings& before,
 }
 
 std::string ServerNameProblem(const std::string& host) {
-    if (host.empty()) return "The server name is empty.";
+    if (host.empty()) return Tr("The server name is empty.");
     for (unsigned char c : host)
-        if (std::isspace(c)) return "A server name has no spaces in it.";
+        if (std::isspace(c)) return Tr("A server name has no spaces in it.");
     if (const auto scheme = host.find("://"); scheme != std::string::npos)
-        return "Enter the server name only, without \"" + host.substr(0, scheme + 3)
-               + "\" - for example " + host.substr(scheme + 3) + ".";
+        return TrF("Enter the server name only, without \"{0}\" - for example {1}.",
+                   host.substr(0, scheme + 3), host.substr(scheme + 3));
     if (const auto at = host.find('@'); at != std::string::npos) {
         // The usual slip: the address's @ typed where the name has a dot.
         std::string guess = host;
         guess[at] = '.';
         if (guess.find('@') == std::string::npos && ServerNameProblem(guess).empty())
-            return "A server name has no @ - did you mean " + guess + "?";
-        return "A server name has no @ - that looks like an address.";
+            return TrF("A server name has no @ - did you mean {0}?", guess);
+        return Tr("A server name has no @ - that looks like an address.");
     }
     if (host.find('/') != std::string::npos)
-        return "A server name has no / - enter just the name, for example mail.example.com.";
+        return Tr("A server name has no / - enter just the name, for example mail.example.com.");
     if (host.front() == '[') {   // an IPv6 literal: [2001:db8::1]
-        if (host.size() < 4 || host.back() != ']') return "An IPv6 address must be closed with ].";
+        if (host.size() < 4 || host.back() != ']') return Tr("An IPv6 address must be closed with ].");
         for (std::size_t i = 1; i + 1 < host.size(); ++i) {
             const unsigned char c = static_cast<unsigned char>(host[i]);
-            if (!std::isxdigit(c) && c != ':' && c != '.') return "That is not an IPv6 address.";
+            if (!std::isxdigit(c) && c != ':' && c != '.') return Tr("That is not an IPv6 address.");
         }
         return std::string();
     }
     if (host.find(':') != std::string::npos)
-        return "The port goes in the port field, not after a colon in the server name.";
+        return Tr("The port goes in the port field, not after a colon in the server name.");
 
     std::string name = host;
     if (name.back() == '.') name.pop_back();   // a fully qualified "example.com."
-    if (name.empty() || name.size() > 253) return "That server name is too long.";
+    if (name.empty() || name.size() > 253) return Tr("That server name is too long.");
     std::size_t start = 0;
     while (start <= name.size()) {
         std::size_t dot = name.find('.', start);
         if (dot == std::string::npos) dot = name.size();
         const std::string label = name.substr(start, dot - start);
-        if (label.empty()) return "A server name has no empty part between two dots.";
-        if (label.size() > 63) return "A part of that server name is too long.";
+        if (label.empty()) return Tr("A server name has no empty part between two dots.");
+        if (label.size() > 63) return Tr("A part of that server name is too long.");
         if (label.front() == '-' || label.back() == '-')
-            return "A part of a server name cannot start or end with -.";
+            return Tr("A part of a server name cannot start or end with -.");
         for (unsigned char c : label) {
             if (std::isalnum(c) || c == '-' || c == '_' || c >= 0x80) continue;
-            return std::string("A server name cannot hold \"") + static_cast<char>(c) + "\".";
+            return TrF("A server name cannot hold \"{0}\".", std::string(1, static_cast<char>(c)));
         }
         start = dot + 1;
     }

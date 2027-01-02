@@ -56,49 +56,6 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
-// Version: 1.16.0 - ReserveScreenEdges reserves on the monitor the window is on, not always on the
-//                  primary; ListScreens gives each monitor its device's name ("DISPLAY2")
-// Version: 1.15.2 - every reason a call fails with goes through Tr / TrF
-// Version: 1.15.1 - the reason an MSIX copy cannot switch desktops goes through Tr
-// Version: 1.15.0 - DesktopReplacement::Instead only where Windows has a host
-//                  for its Store applications without Explorer
-//                  (ShellAppRuntime.exe, Windows 11): refused with the reason
-//                  elsewhere, which SystemDesktopSwitchUnavailableReason(how)
-//                  gives; an account that already runs instead keeps doing so
-// Version: 1.14.0 - LaunchPackagedApplication fails with the reason for a
-//                  Store application whose frame nobody would draw (no one
-//                  at the shell window, and its manifest makes it no desktop
-//                  program), instead of reporting a start that shows nothing
-// Version: 1.13.0 - LaunchPackageProgram: from an MSIX package a program of the
-//                  package starts as the application the manifest declares for it
-// Version: 1.13.0 - CanOpenDisplaySettings is false, and OpenDisplaySettings
-//                  fails with the reason, while no one holds the session's
-//                  shell window: Settings is a Store application, which
-//                  then never shows (Win32::StoreApplicationsCanShow)
-// Version: 1.12.0 - the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
-// Version: 1.11.1 - the loudspeaker's messages go through Tr
-// Version: 1.11.0 - GetPointerPosition (GetCursorPos)
-// Version: 1.10.0 - ShowWindowThumbnail / HideWindowThumbnail: DWM live thumbnails (DwmRegisterThumbnail)
-// Version: 1.9.0 - the exclusive global shortcut: a low-level hook that swallows the key (StartExclusive)
-// Version: 1.8.0 - OpenDisplaySettings: Settings > Display (ms-settings:display)
-// Version: 1.7.0 - CaptureWindowImage (PrintWindow with the full content);
-//                  DesktopWindowInfo::appUserModelId from the window or its
-//                  process, and the icon and name of a Store application or a
-//                  frame (Calculator, Settings, WhatsApp) from the shell's
-//                  Applications folder
-// Version: 1.6.0 - CaptureScreenArea: one rectangle of the virtual screen (a BitBlt of
-//                  that much); DesktopScreenImage::x / y carry the virtual screen's origin
-// Version: 1.5.0 - LockSession; the loudspeaker's volume (ReadAudioOutput,
-//                  SetAudioOutputVolume, SetAudioOutputMuted)
-// Version: 1.4.0 - no desktop switch from an MSIX package: its registry
-//                  writes are the package's own (UltraCanvasWindowsPackage.h)
-// Version: 1.3.0 - Microsoft Store applications (ListPackagedApplications,
-//                  LaunchPackagedApplication); "Super" alone, a tap of the
-//                  Win key
-// Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
-//                  our own Shell_TrayWnd is not Explorer's taskbar
-// Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -122,6 +79,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasShellLink.h"
+#include "UltraCanvasLaunchScreen.h"    // LeaveLaunchScreenForNextStart
 #include "UltraCanvasUtils.h"           // LaunchDetachedProcess
 #include "UltraCanvasWindowsDesktopShellInternal.h"
 #include "UltraCanvasWindowsPackage.h"
@@ -129,7 +87,9 @@
 
 #include <windows.h>
 #include <audiopolicy.h>
+#include <cfgmgr32.h>   // the cameras
 #include <dwmapi.h>
+#include <devicetopology.h>
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
 #include <propsys.h>
@@ -250,6 +210,11 @@ namespace {
     // PKEY_Device_FriendlyName, whose header defines it only under INITGUID.
     const PROPERTYKEY kKeyDeviceFriendlyName =
         {{0xA45C254E, 0xDF1C, 0x4EFD, {0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0}}, 14};
+    // PKEY_AudioEndpoint_FormFactor and PKEY_Device_InstanceId, for the same reason.
+    const PROPERTYKEY kKeyEndpointFormFactor =
+        {{0x1DA5D803, 0xD492, 0x4EDD, {0x8C, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E}}, 0};
+    const PROPERTYKEY kKeyDeviceInstanceId =
+        {{0x78C34FC8, 0x104A, 0x4ACA, {0x9E, 0xA4, 0x52, 0x4D, 0x52, 0x99, 0x6E, 0x57}}, 256};
 
     // ===== THE PNG CACHE FOR ICONS =====
     // The taskbar and the app starter draw image files. An executable's or a
@@ -1643,6 +1608,93 @@ bool GetScreenSize(int& width, int& height) {
 }
 
 namespace {
+    struct MonitorIdentity {
+        std::string model;
+        bool builtIn = false;
+        int widthMillimetres = 0;    // 0: the monitor gives none
+        int heightMillimetres = 0;
+    };
+
+    // The EDID Windows read from the monitor when it was plugged in, from the
+    // device's own registry key. `devicePath` is its interface's
+    // ("\\?\DISPLAY#DEL41A8#5&1a2b&0&UID4352#{e6f07b5f-...}"): the device's
+    // instance id with # between its parts, then the interface's class.
+    std::vector<unsigned char> MonitorEdid(const std::wstring& devicePath) {
+        std::vector<unsigned char> edid;
+        const std::wstring prefix = L"\\\\?\\";
+        const size_t classAt = devicePath.rfind(L"#{");
+        if (devicePath.rfind(prefix, 0) != 0 || classAt == std::wstring::npos || classAt <= prefix.size()) return edid;
+        std::wstring instance = devicePath.substr(prefix.size(), classAt - prefix.size());
+        std::replace(instance.begin(), instance.end(), L'#', L'\\');
+        const std::wstring key = L"SYSTEM\\CurrentControlSet\\Enum\\" + instance + L"\\Device Parameters";
+        DWORD size = 0;
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"EDID", RRF_RT_REG_BINARY, nullptr, nullptr, &size) !=
+                    ERROR_SUCCESS || size == 0) {
+            return edid;
+        }
+        edid.resize(size);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"EDID", RRF_RT_REG_BINARY, nullptr, edid.data(), &size) !=
+            ERROR_SUCCESS) {
+            edid.clear();
+        }
+        return edid;
+    }
+
+    // What hangs on each display device ("\\.\DISPLAY2"): the name the
+    // monitor gives in its EDID, as the display settings show it. Empty where
+    // the session has no display configuration (Remote Desktop); a laptop's
+    // panel is listed, mostly without a name.
+    std::map<std::wstring, MonitorIdentity> MonitorIdentities() {
+        std::map<std::wstring, MonitorIdentity> identities;
+        std::vector<DISPLAYCONFIG_PATH_INFO> paths;
+        std::vector<DISPLAYCONFIG_MODE_INFO> modes;
+        UINT32 pathCount = 0, modeCount = 0;
+        LONG result = ERROR_INSUFFICIENT_BUFFER;
+        // A monitor plugged in between the two calls needs a larger buffer.
+        for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER; ++attempt) {
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) return identities;
+            paths.resize(pathCount);
+            modes.resize(modeCount);
+            result = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        }
+        if (result != ERROR_SUCCESS) return identities;
+        paths.resize(pathCount);
+        for (const DISPLAYCONFIG_PATH_INFO& path : paths) {
+            DISPLAYCONFIG_SOURCE_DEVICE_NAME source = {};
+            source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            source.header.size = sizeof(source);
+            source.header.adapterId = path.sourceInfo.adapterId;
+            source.header.id = path.sourceInfo.id;
+            DISPLAYCONFIG_TARGET_DEVICE_NAME target = {};
+            target.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            target.header.size = sizeof(target);
+            target.header.adapterId = path.targetInfo.adapterId;
+            target.header.id = path.targetInfo.id;
+            if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS ||
+                DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
+                continue;
+            }
+            MonitorIdentity identity;
+            identity.model = Narrow(target.monitorFriendlyDeviceName);
+            const std::vector<unsigned char> edid = MonitorEdid(target.monitorDevicePath);
+            MonitorSizeFromEdid(edid.data(), edid.size(), identity.widthMillimetres, identity.heightMillimetres);
+            switch (target.outputTechnology) {
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL:
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS:
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED:
+                case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED:
+                    identity.builtIn = true;
+                    break;
+                default:
+                    break;
+            }
+            // Two monitors that show the same picture share a device: the
+            // first one names it.
+            identities.emplace(source.viewGdiDeviceName, identity);
+        }
+        return identities;
+    }
+
     BOOL CALLBACK CollectMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
         MONITORINFOEXW info = {};
         info.cbSize = sizeof(info);
@@ -1683,6 +1735,14 @@ bool GetPointerPosition(int& x, int& y) {
 std::vector<DesktopScreenInfo> ListScreens() {
     std::vector<DesktopScreenInfo> screens;
     EnumDisplayMonitors(nullptr, nullptr, CollectMonitor, reinterpret_cast<LPARAM>(&screens));
+    const std::map<std::wstring, MonitorIdentity> identities = MonitorIdentities();
+    for (DesktopScreenInfo& screen : screens) {
+        const auto identity = identities.find(L"\\\\.\\" + Widen(screen.name));
+        if (identity == identities.end()) continue;
+        screen.model = identity->second.model;
+        screen.builtIn = identity->second.builtIn;
+        SetMonitorSize(screen, identity->second.widthMillimetres, identity->second.heightMillimetres);
+    }
     return screens;
 }
 
@@ -1775,10 +1835,27 @@ bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
     return all;
 }
 
+// The mouse pointer where it is, drawn into a picture of the screen whose
+// top-left corner is at `left`, `top`. Nothing while it is hidden (a game, a
+// film, a touch screen).
+void DrawPointer(HDC picture, int left, int top) {
+    CURSORINFO pointer = {};
+    pointer.cbSize = sizeof(pointer);
+    if (!GetCursorInfo(&pointer) || !(pointer.flags & CURSOR_SHOWING) || !pointer.hCursor) return;
+    ICONINFO shape = {};
+    if (!GetIconInfo(pointer.hCursor, &shape)) return;      // where its tip is
+    if (shape.hbmMask) DeleteObject(shape.hbmMask);
+    if (shape.hbmColor) DeleteObject(shape.hbmColor);
+    // At its own size: a text cursor inverts what it lies on, as on the screen
+    DrawIconEx(picture, pointer.ptScreenPos.x - static_cast<int>(shape.xHotspot) - left,
+               pointer.ptScreenPos.y - static_cast<int>(shape.yHotspot) - top, pointer.hCursor, 0, 0, 0, nullptr,
+               DI_NORMAL);
+}
+
 // `area` nullptr: the whole virtual screen, every monitor, as X11's root
 // window is; else that rectangle of it (screen coordinates, as ListScreens
 // gives them), clipped to the virtual screen.
-bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int* area) {
+bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int* area, bool withPointer = false) {
     out = DesktopScreenImage();
     const int screenLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
     const int screenTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -1830,6 +1907,7 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
             error = Tr("Windows refused to hand over the screen contents (the screen is locked, or a secure "
                        "desktop is showing).");
         } else {
+            if (withPointer) DrawPointer(memory, left, top);
             GdiFlush();
             const int stride = width * 4;   // 32-bit DIB rows have no padding
             try {
@@ -1858,10 +1936,13 @@ bool CaptureScreenImage(DesktopScreenImage& out, std::string& error) {
     return CaptureScreenPixels(out, error, nullptr);
 }
 
-bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error) {
+bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                       bool withPointer) {
     const int area[4] = {x, y, width, height};
-    return CaptureScreenPixels(out, error, area);
+    return CaptureScreenPixels(out, error, area, withPointer);
 }
+
+bool CanCapturePointer() { return true; }
 
 // DWM draws the source into the destination itself, live: what Explorer's
 // taskbar thumbnails are. A minimized window shows as it last looked, which
@@ -2121,6 +2202,7 @@ bool LaunchPackageProgram(const std::string& program, const std::vector<std::str
                                   __uuidof(IApplicationActivationManager), reinterpret_cast<void**>(&manager));
     if (SUCCEEDED(hr)) {
         DWORD processId = 0;
+        LeaveLaunchScreenForNextStart();   // the system starts it: no environment of ours
         hr = manager->ActivateApplication(appUserModelId.c_str(), commandLine.empty() ? nullptr : commandLine.c_str(),
                                           AO_NONE, &processId);
         Release(manager);
@@ -2352,9 +2434,45 @@ bool OpenDisplaySettings(std::string& error) {
 // ===== THE LOUDSPEAKER =====
 
 namespace {
+    // What the endpoint is connected to: the sound card's place in Windows'
+    // device tree ("HDAUDIO\\...", "USB\\...", "BTHENUM\\..."). The endpoint's
+    // own place says only that it is one ("SWD\\MMDEVAPI\\..."), so the way goes
+    // through its topology. Empty where that is refused.
+    std::string EndpointHardware(IMMDeviceEnumerator* enumerator, IMMDevice* endpoint) {
+        std::string place;
+        IDeviceTopology* topology = nullptr;
+        if (FAILED(endpoint->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr,
+                                      reinterpret_cast<void**>(&topology))) || !topology) {
+            return place;
+        }
+        IConnector* connector = nullptr;
+        LPWSTR adapterId = nullptr;
+        if (SUCCEEDED(topology->GetConnector(0, &connector)) && connector &&
+            SUCCEEDED(connector->GetDeviceIdConnectedTo(&adapterId)) && adapterId) {
+            IMMDevice* adapter = nullptr;
+            IPropertyStore* properties = nullptr;
+            if (SUCCEEDED(enumerator->GetDevice(adapterId, &adapter)) && adapter &&
+                SUCCEEDED(adapter->OpenPropertyStore(STGM_READ, &properties)) && properties) {
+                PROPVARIANT value;
+                PropVariantInit(&value);
+                if (SUCCEEDED(properties->GetValue(kKeyDeviceInstanceId, &value)) && value.vt == VT_LPWSTR && value.pwszVal) {
+                    place = Narrow(value.pwszVal);
+                }
+                PropVariantClear(&value);
+            }
+            Release(properties);
+            Release(adapter);
+        }
+        if (adapterId) CoTaskMemFree(adapterId);
+        Release(connector);
+        Release(topology);
+        return place;
+    }
+
     // The default playback endpoint's volume control, with the endpoint's
-    // name; nullptr with the reason in `error`. The caller releases it.
-    IAudioEndpointVolume* DefaultOutputVolume(std::string& name, std::string& error) {
+    // name and, asked for, what it is; nullptr with the reason in `error`.
+    // The caller releases it.
+    IAudioEndpointVolume* DefaultOutputVolume(std::string& name, std::string& error, AudioOutputHints* hints = nullptr) {
         IMMDeviceEnumerator* enumerator = nullptr;
         if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                     reinterpret_cast<void**>(&enumerator)))) {
@@ -2363,6 +2481,11 @@ namespace {
         }
         IMMDevice* device = nullptr;
         const HRESULT found = enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &device);
+        if (SUCCEEDED(found) && device && hints) {
+            // Bluetooth's enumerators are BTHENUM (music), BTHHFENUM (calls)
+            // and the ones for Bluetooth LE, which begin the same way.
+            if (EndpointHardware(enumerator, device).rfind("BTH", 0) == 0) hints->bus = "bluetooth";
+        }
         Release(enumerator);
         if (FAILED(found) || !device) {
             error = Tr("No loudspeaker is set as the default output.");
@@ -2374,6 +2497,13 @@ namespace {
             PropVariantInit(&value);
             if (SUCCEEDED(properties->GetValue(kKeyDeviceFriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal) {
                 name = Narrow(value.pwszVal);
+            }
+            PropVariantClear(&value);
+            PropVariantInit(&value);
+            if (hints && SUCCEEDED(properties->GetValue(kKeyEndpointFormFactor, &value)) && value.vt == VT_UI4) {
+                if (value.ulVal == Headphones) hints->formFactor = "headphone";
+                else if (value.ulVal == Headset) hints->formFactor = "headset";
+                else if (value.ulVal == Speakers) hints->formFactor = "speaker";
             }
             PropVariantClear(&value);
             Release(properties);
@@ -2393,7 +2523,8 @@ namespace {
 DesktopAudioOutput ReadAudioOutput() {
     ComScope com;
     DesktopAudioOutput out;
-    IAudioEndpointVolume* volume = DefaultOutputVolume(out.device, out.error);
+    AudioOutputHints hints;
+    IAudioEndpointVolume* volume = DefaultOutputVolume(out.device, out.error, &hints);
     if (!volume) return out;
     float level = 0.0f;
     BOOL muted = FALSE;
@@ -2401,6 +2532,7 @@ DesktopAudioOutput ReadAudioOutput() {
         out.available = true;
         out.volumePercent = static_cast<int>(level * 100.0f + 0.5f);
         out.muted = muted != FALSE;
+        DescribeAudioOutput(out, hints);
     } else {
         out.error = Tr("The output's volume could not be read.");
     }
@@ -2429,6 +2561,197 @@ bool SetAudioOutputMuted(bool muted, std::string& error) {
     if (!ok) error = Tr("The output could not be muted.");
     Release(volume);
     return ok;
+}
+
+// ===== THE MICROPHONES =====
+
+namespace {
+    // `visit` with the volume control of every microphone that is connected,
+    // the default one first. False with the reason when there is none.
+    bool ForEachMicrophone(std::string& error,
+                           const std::function<void(IMMDevice* device, IAudioEndpointVolume* volume)>& visit) {
+        IMMDeviceEnumerator* enumerator = nullptr;
+        if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                    reinterpret_cast<void**>(&enumerator)))) {
+            error = Tr("Windows audio is not available.");
+            return false;
+        }
+        const auto idOf = [](IMMDevice* device) {
+            std::wstring id;
+            LPWSTR text = nullptr;
+            if (SUCCEEDED(device->GetId(&text)) && text) id = text;
+            if (text) CoTaskMemFree(text);
+            return id;
+        };
+        std::vector<IMMDevice*> devices;
+        std::wstring defaultId;
+        IMMDevice* first = nullptr;
+        if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &first)) && first) {
+            defaultId = idOf(first);
+            devices.push_back(first);
+        }
+        IMMDeviceCollection* all = nullptr;
+        if (SUCCEEDED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &all)) && all) {
+            UINT count = 0;
+            all->GetCount(&count);
+            for (UINT i = 0; i < count; ++i) {
+                IMMDevice* device = nullptr;
+                if (FAILED(all->Item(i, &device)) || !device) continue;
+                if (!defaultId.empty() && idOf(device) == defaultId) Release(device);
+                else devices.push_back(device);
+            }
+        }
+        Release(all);
+        Release(enumerator);
+        bool any = false;
+        for (IMMDevice* device : devices) {
+            IAudioEndpointVolume* volume = nullptr;
+            if (SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr,
+                                           reinterpret_cast<void**>(&volume))) && volume) {
+                any = true;
+                visit(device, volume);
+            }
+            Release(volume);
+            Release(device);
+        }
+        if (!any) error = Tr("No microphone is connected.");
+        return any;
+    }
+
+    std::string EndpointName(IMMDevice* device) {
+        std::string name;
+        IPropertyStore* properties = nullptr;
+        if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &properties)) && properties) {
+            PROPVARIANT value;
+            PropVariantInit(&value);
+            if (SUCCEEDED(properties->GetValue(kKeyDeviceFriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal) {
+                name = Narrow(value.pwszVal);
+            }
+            PropVariantClear(&value);
+        }
+        Release(properties);
+        return name;
+    }
+} // namespace
+
+DesktopAudioInput ReadAudioInput() {
+    ComScope com;
+    DesktopAudioInput out;
+    bool allMuted = true;
+    int count = 0;
+    out.available = ForEachMicrophone(out.error, [&](IMMDevice* device, IAudioEndpointVolume* volume) {
+        if (count++ == 0) out.device = EndpointName(device);
+        BOOL muted = FALSE;
+        if (FAILED(volume->GetMute(&muted)) || !muted) allMuted = false;
+    });
+    out.count = count;
+    out.muted = out.available && allMuted;
+    return out;
+}
+
+bool SetAudioInputsMuted(bool muted, std::string& error) {
+    ComScope com;
+    // Every one is tried, also after one that refused: switching off, as few
+    // as possible stay on
+    bool all = true;
+    if (!ForEachMicrophone(error, [&](IMMDevice*, IAudioEndpointVolume* volume) {
+            if (FAILED(volume->SetMute(muted ? TRUE : FALSE, nullptr))) all = false;
+        })) {
+        return false;
+    }
+    if (!all) error = Tr("Windows refused to switch a microphone.");
+    return all;
+}
+
+// ===== THE CAMERAS =====
+// Settings > Privacy & security > Camera: "Let apps access your camera" and
+// the desktop applications' switch under it, which are this person's own;
+// "Camera access" above them is the administrator's, for the whole computer.
+
+namespace {
+    constexpr wchar_t kCameraConsentKey[] =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam";
+    constexpr wchar_t kCameraDesktopAppsKey[] =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam\\NonPackaged";
+    // Kept while the cameras are off: desktop applications were not allowed
+    // to use them before either, and are not when they are on again
+    constexpr wchar_t kCameraDesktopAppsWereDenied[] = L"CameraDesktopAppsWereDenied";
+
+    bool ConsentDenied(HKEY root, const wchar_t* subKey) {
+        wchar_t value[32] = {};
+        DWORD size = sizeof(value);
+        return RegGetValueW(root, subKey, L"Value", RRF_RT_REG_SZ, nullptr, value, &size) == ERROR_SUCCESS &&
+               _wcsicmp(value, L"Deny") == 0;
+    }
+
+    bool WriteConsent(const wchar_t* subKey, bool allow) {
+        const std::wstring value = allow ? L"Allow" : L"Deny";
+        return WriteValue(subKey, L"Value", REG_SZ, value.c_str(),
+                          static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+    }
+
+    // The cameras that are connected (KSCATEGORY_VIDEO_CAMERA)
+    int CountCameras() {
+        GUID category = {0xE5323777, 0xF976, 0x4F5B, {0x9B, 0x55, 0xB9, 0x46, 0x99, 0xC4, 0x6E, 0x44}};
+        ULONG length = 0;
+        if (CM_Get_Device_Interface_List_SizeW(&length, &category, nullptr, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) !=
+                CR_SUCCESS || length < 2) {
+            return 0;
+        }
+        std::vector<wchar_t> names(length, L'\0');
+        if (CM_Get_Device_Interface_ListW(&category, nullptr, names.data(), length,
+                                          CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS) {
+            return 0;
+        }
+        // One name after the other, each ended by a zero, an empty one last
+        int count = 0;
+        for (size_t at = 0; at < names.size() && names[at] != L'\0'; at += std::wcslen(&names[at]) + 1) ++count;
+        return count;
+    }
+} // namespace
+
+DesktopCameras ReadCameras() {
+    DesktopCameras out;
+    out.count = CountCameras();
+    if (out.count == 0) {
+        out.error = Tr("No camera is connected.");
+        return out;
+    }
+    if (ConsentDenied(HKEY_LOCAL_MACHINE, kCameraConsentKey)) {
+        out.off = true;
+        out.error = Tr("The cameras are switched off for the whole computer, which an administrator changes in "
+                       "Windows' privacy settings.");
+        return out;
+    }
+    out.off = ConsentDenied(HKEY_CURRENT_USER, kCameraConsentKey);
+    if (WindowsPackage::IsRunningFromPackage()) {
+        // An MSIX package's registry changes are its own; Windows never sees them
+        out.error = Tr("This copy runs from the Microsoft Store and can't switch the cameras. Windows' privacy "
+                       "settings can.");
+        return out;
+    }
+    out.switchable = true;
+    return out;
+}
+
+bool SetCamerasOff(bool off, std::string& error) {
+    const DesktopCameras state = ReadCameras();
+    if (!state.switchable) {
+        error = state.error;
+        return false;
+    }
+    if (state.off == off) return true;
+    if (off) {
+        const DWORD wereDenied = ConsentDenied(HKEY_CURRENT_USER, kCameraDesktopAppsKey) ? 1 : 0;
+        WriteValue(kShellStateKey, kCameraDesktopAppsWereDenied, REG_DWORD, &wereDenied, sizeof(wereDenied));
+    }
+    DWORD wereDenied = 0;
+    const bool keepDenied = !off && ReadDword(kShellStateKey, kCameraDesktopAppsWereDenied, wereDenied) && wereDenied != 0;
+    bool written = WriteConsent(kCameraConsentKey, !off);
+    if (!keepDenied) written = WriteConsent(kCameraDesktopAppsKey, !off) && written;
+    if (!off) RegDeleteKeyValueW(HKEY_CURRENT_USER, kShellStateKey, kCameraDesktopAppsWereDenied);
+    if (!written) error = Tr("The system refused to switch the camera.");
+    return written;
 }
 
 // ===== DEVICES =====

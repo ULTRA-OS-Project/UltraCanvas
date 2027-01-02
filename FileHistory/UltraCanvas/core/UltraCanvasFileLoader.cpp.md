@@ -1,0 +1,27 @@
+# UltraCanvas/core/UltraCanvasFileLoader.cpp
+
+- **1.23.1** (2027-01-02) the media dialogs in the person's language, and a file type's pattern in them once
+- **1.23.0** (2026-12-26) in the macOS App Sandbox the file dialogs are the system's panels whatever SetUseNativeDialogs says (UseNativeFileDialogs)
+- **1.22.0** SaveFileDialog: a picture's save settings after the platform's or the browser's dialog, which have no Settings button (AskSaveSettings)
+- **1.21.0** DrawingPixels, PicturePixels: the picture for the save settings' preview
+- **1.20.0** LoadVectorPages / SaveVectorPages and their extension lists: a drawing with pages, a word-processing document laid out as pages (MuPDF builds)
+- **1.19.0** in a browser (__EMSCRIPTEN__) Open, Open multiple and Save are the browser's: its file picker, and a download of each write of the file (OS/WASM/UltraCanvasWASMFileLoader.h)
+- **1.18.0** Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own without VirtualFS); LoadFile fails a file that decompresses past it
+- **1.17.0** RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in place, else the packets rewrapped by the type's registered rewrapper (VideoFX)
+- **1.16.0** AddPresentationLoadTypes
+- **1.15.1** LoadVectorDocument / CanLoadVectorDocument / GetVectorLoadExtensions: the formats opened for editing only (ImportableVectorExtensions - PDF) as well
+- **1.15.0** LoadPresentation (.pptx, .odp, and PowerPoint 97-2003 .ppt by content); LoadTextDocument and DetectOfficeDocumentKind take a .ppt; a .pot is a template
+- **1.14.0** templates: IsOfficeTemplate, IsOfficeTemplateExtension, AddOfficeTemplateSaveTypes, AddSpreadsheetSaveTypes; the Save types of documents and decks leave the templates to AddOfficeTemplateSaveTypes
+- **1.13.0** DetectOfficeDocumentKind, AddOfficeDocumentLoadTypes, AddPresentationSaveTypes
+- **1.12.2** SaveContent: iOS defines its own (the document picker), as Android and WASM do
+- **1.12.1** RequestDocumentPassword's prompt shows a lock centred above the field
+- **1.12.0** LoadTextDocument / OpenTextDocument read an OpenDocument presentation (.odp, .otp, .fodp) as an outline, like a .pptx
+- **1.11.0** ConvertVideoFile, CanConvertVideoTo, GetVideoSaveExtensions, AddVideoSaveTypes
+- **1.10.0** SaveAudio, ConvertAudioFile
+- **1.9.0** SaveFile
+- **1.8.0** LoadTextDocument / OpenTextDocument read a .pptx as an outline
+- **1.7.0** RequestNewDocumentPassword; SaveTextDocument saves a password-protected .docx
+- **1.6.0** RequestDocumentPassword; OpenTextDocument and LoadTextDocument open password-protected .docx files
+- **1.5.0** AddLoadTypes / AddSaveTypes (the inventory as a dialog's file types), AddTextDocumentLoadTypes, SaveTextDocument, AddTextDocumentSaveTypes
+- **1.4.0** SaveVectorDocument writes bitmap types (the page drawn at a size), GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes, AddImageSaveTypes
+- **1.3.0**

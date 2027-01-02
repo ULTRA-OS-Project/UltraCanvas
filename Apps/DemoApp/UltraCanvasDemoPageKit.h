@@ -24,14 +24,6 @@
 //                     {"UltraCanvasToolbarBuilder builds it fluently", "..."});
 //   return page;
 //
-// Version: 1.4.0 - StyleTabs: every page's tabs in one look, underlined (the OpenGL showcase's)
-// Version: 1.3.0 - Themed: a page's own decorative colour, as it is in the light look and with its
-//                  lightness turned over (hue kept) in a dark one
-// Version: 1.2.0 - the colours follow the theme: the light look as it was, the theme's roles in a
-//                  dark or high-contrast one; KitContainer / KitLabel re-colour on a theme change
-// Version: 1.1.0 - ApplyContentMinWidth: nothing narrower than its fixed content
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -195,6 +187,9 @@ namespace DemoKit {
     // fill the old page); its height stays.
     void AddStretched(const std::shared_ptr<UltraCanvasContainer>& parent,
                       const std::shared_ptr<UltraCanvasUIElement>& child);
+    // No narrower than this, however short its text: a column of buttons or
+    // names that line up.
+    void SetMinWidth(const std::shared_ptr<UltraCanvasUIElement>& element, float width);
     // Puts an element back in the flow (what every Add does first).
     void MakeInFlow(const std::shared_ptr<UltraCanvasUIElement>& element);
 

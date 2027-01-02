@@ -582,6 +582,9 @@ and the slots it covers hold nothing — so **a cell's index within its row is
 not its column**. `BuildTableGrid()` (in `UltraCanvasRichDocument.h`) resolves
 which cell occupies each slot, and is what both the layout and these operations
 use; positions keep addressing cells as `{row, index-within-row}`.
+A damaged file may claim a grid no computer has room for (a few rows, each
+millions of columns wide): it gets one of fewer columns, and `OriginOf()` is
+false for a cell past them.
 
 #### A table's properties
 
@@ -619,6 +622,16 @@ style, and a style given with it changes nothing. The view draws a dashed or
 dotted line with a dash pattern and a double one as two thin lines, and the
 DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
 and readers keep it.
+
+The width and the colour work the same way, and so do the cells' padding and
+vertical alignment: `borderWidthMixed`, `borderColorMixed`, `cellPaddingMixed`
+and `verticalAlignMixed` say the lines or cells differ (a Word table's thick
+frame round thin inner lines, lines on some sides only, cells padded at the
+sides only). `SetTableProperties` changes a property only where it was
+changed - a value other than the one read, or its mixed flag turned off - so
+a header row turned on keeps every line and every cell as it was, a colour
+chosen leaves each line its width, and a width chosen gives every line that
+width.
 
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
@@ -1092,6 +1105,7 @@ and changes:
 | `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
 | `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
 | `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+| `onChartActivated(frameIndex)` | a chart was double-clicked: it is selected, and a host opens its data (UltraOffice's *Chart data*). Without a handler a double-click only selects it; it never opens the chart's frame for words |
 
 The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
 (the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
@@ -1120,6 +1134,16 @@ if (const RichChart* selected = editor->GetSelectedChart()) {
     editor->SetSelectedChart(changed);
 }
 if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+
+// A double-click on a chart: its figures to edit (the chart is selected).
+editor->onChartActivated = [&](int frameIndex) {
+    (void)frameIndex;
+    if (const RichChart* selected = editor->GetSelectedChart()) {
+        RichChart figures = *selected;
+        figures.series[0].values[0] = 6.0;
+        editor->SetSelectedChart(figures);
+    }
+};
 ```
 
 ### Structure
@@ -1138,9 +1162,14 @@ editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 The two `...FromFile` calls read the file through `LoadOfficePicture`
 (`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
 and WMF are stored as they are; any other picture this build reads (HEIC,
-AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
-pixels on its longer side; a file that is no picture is refused (`false`),
-whatever its name says.
+AVIF, TGA, QOI, a camera's raw ...), a drawing (DXF, CorelDRAW ...), a PDF's
+first page or a 3D model is stored as PNG, or as JPEG where the PNG would be
+large, no larger than 4096 pixels on its longer side; a file that is no picture
+is refused (`false`), whatever its name says. A large model takes seconds: an
+*Insert picture* reads it with `LoadOfficePictureInBackground` and passes the
+bytes to `InsertImageFromMemory`. Saved as `.docx`, an SVG picture gets a PNG copy
+beside it, which Word before 2016 and other programs draw
+([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
@@ -1280,7 +1309,7 @@ RichTextEditStyle style = edit->GetStyle();
 style.adaptDocumentColors = false;      // always the document's own colours
 edit->SetStyle(style);
 
-// The same rule for an application's own drawing:
+// The same rule for an application's own drawing (UltraCanvasTheme.h):
 Color shown = AdaptDocumentColorToPage(Color(0, 0, 0), style.pageColor, style.textColor);
 ```
 

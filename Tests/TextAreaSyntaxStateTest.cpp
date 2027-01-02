@@ -17,8 +17,6 @@
 //
 // Every token class is painted one pure colour so a pixel says which class
 // covers it. Runs headless under Xvfb; skips when there is no display.
-// Version: 1.2.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

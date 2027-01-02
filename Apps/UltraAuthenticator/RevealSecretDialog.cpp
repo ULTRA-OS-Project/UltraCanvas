@@ -1,12 +1,11 @@
 // Apps/UltraAuthenticator/RevealSecretDialog.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "RevealSecretDialog.h"
 #include "Theme.h"
 
-#include "UltraCanvasButton.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 namespace Authenticator {
@@ -38,75 +37,36 @@ RevealSecretDialog::~RevealSecretDialog() {
 }
 
 void RevealSecretDialog::CreateRevealSecretDialog(const std::string& displayName) {
-    DialogConfig cfg;
-    cfg.title      = "Show setup key";
-    cfg.width      = kDialogWidth;
-    cfg.height     = kDialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;   // see AddAccountDialog for why
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    CreateForm(Tr("Show setup key"), kDialogWidth);
 
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = margin;
-
-    auto title = std::make_shared<UltraCanvasLabel>(
-        "rev-title", margin, y, fieldWidth, 22, displayName);
-    title->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
-    AddChild(title);
-    y += 28;
-
-    promptLabel_ = std::make_shared<UltraCanvasLabel>(
-        "rev-prompt", margin, y, fieldWidth, 50,
-        "The setup key is the second factor itself: anyone who copies it can "
-        "generate this account's codes forever. Enter your master password to "
-        "show it.");
-    promptLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    promptLabel_->SetTextColor(Theme::kTextSecondary);
-    promptLabel_->SetWrap(TextWrap::WrapWord);
+    AddChild(Form::Heading("rev-title", displayName));
+    promptLabel_ = Form::Caption("rev-prompt",
+                                 Tr("The setup key is the second factor itself: anyone who copies it can "
+                                    "generate this account's codes forever. Enter your master password to "
+                                    "show it."));
     AddChild(promptLabel_);
-    y += 58;
 
-    passwordCaption_ = std::make_shared<UltraCanvasLabel>(
-        "rev-pw-lbl", margin, y, fieldWidth, 18, "Master password");
-    passwordCaption_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    passwordCaption_->SetTextColor(Theme::kTextSecondary);
-    AddChild(passwordCaption_);
-    y += 20;
+    step_ = Form::Column("rev-step");
+    passwordInput_ = Form::PasswordInput("rev-pw");
+    step_->AddChild(Form::Field("rev-pw", Tr("Master password"), passwordInput_));
+    AddChild(step_);
 
-    passwordInput_ = CreatePasswordInput("rev-pw", margin, y, fieldWidth, 28);
-    Theme::StyleInput(passwordInput_);
-    AddChild(passwordInput_);
-    y += 38;
-
-    errorLabel_ = std::make_shared<UltraCanvasLabel>(
-        "rev-error", margin, y, fieldWidth, 34, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("rev-error");
     AddChild(errorLabel_);
 
-    showButton_ = std::make_shared<UltraCanvasButton>(
-        "rev-ok", kDialogWidth - margin - 210, kDialogHeight - 54, 100, 32);
-    showButton_->SetText("Show");
+    auto buttons = Form::Buttons("rev-buttons");
+    showButton_ = Form::Button("rev-ok", Tr("Show"));
     Theme::StylePrimary(showButton_, "show");
     showButton_->onClick = [this]() { Attempt(); };
-    AddChild(showButton_);
-
-    auto closeBtn = std::make_shared<UltraCanvasButton>(
-        "rev-close", kDialogWidth - margin - 100, kDialogHeight - 54, 100, 32);
-    closeBtn->SetText("Close");
+    buttons->AddChild(showButton_);
+    auto closeBtn = Form::Button("rev-close", Tr("Close"));
     Theme::StyleSecondary(closeBtn);
     closeBtn->onClick = [this]() {
         WipeShownSecret();
         CloseDialog(DialogResult::Cancel);
     };
-    AddChild(closeBtn);
+    buttons->AddChild(closeBtn);
+    AddChild(buttons);
 }
 
 void RevealSecretDialog::SetError(const std::string& text) {
@@ -141,72 +101,33 @@ void RevealSecretDialog::ShowSecret(const std::string& uri) {
     // leaving a stale prompt above the secret.
     if (promptLabel_) {
         promptLabel_->SetText(
-            "Enter this on the other device, or scan it there if you can "
-            "generate a QR code from the URI below.");
+            Tr("Enter this on the other device, or scan it there if you can "
+               "generate a QR code from the URI below."));
     }
-    // Take the password step away rather than layering the secret over it.
-    // Leaving them in place drew "Setup key" across "Master password" and put
-    // the secret in the same box the password had been typed into.
+    // The key takes the password field's place. The field is taken away, not
+    // hidden: the password has been spent, and so has the button that sent it.
     if (passwordInput_) {
         passwordInput_->SetText("");
-        RemoveChild(passwordInput_);
         passwordInput_.reset();
     }
-    if (passwordCaption_) {
-        RemoveChild(passwordCaption_);
-        passwordCaption_.reset();
-    }
-    // The password has already been spent; a second press could only confuse.
-    if (showButton_) {
-        RemoveChild(showButton_);
-        showButton_.reset();
-    }
-    if (errorLabel_) errorLabel_->SetText("");
+    step_->ClearChildren();
+    if (showButton_) showButton_->SetVisible(false);
+    SetError("");
 
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = margin + 28 + 58;
+    // Text inputs rather than labels, because the point of showing this is to
+    // copy it, and a label cannot be selected.
+    secretField_ = Form::Input("rev-secret");
+    secretField_->SetText(ExtractSecret(uri));
+    step_->AddChild(Form::Field("rev-secret", Tr("Setup key"), secretField_));
 
-    const std::string secret = ExtractSecret(uri);
-
-    secretCaption_ = std::make_shared<UltraCanvasLabel>(
-        "rev-secret-lbl", margin, y, fieldWidth, 18, "Setup key");
-    secretCaption_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    secretCaption_->SetTextColor(Theme::kTextSecondary);
-    AddChild(secretCaption_);
-    y += 20;
-
-    // A text input rather than a label, because the point of showing this is
-    // to copy it, and a label cannot be selected.
-    secretField_ = std::make_shared<UltraCanvasTextInput>(
-        "rev-secret", margin, y, fieldWidth, 30);
-    secretField_->SetText(secret);
-    Theme::StyleInput(secretField_);
-    AddChild(secretField_);
-    y += 42;
-
-    uriCaption_ = std::make_shared<UltraCanvasLabel>(
-        "rev-uri-lbl", margin, y, fieldWidth, 18, "Full otpauth:// URI");
-    uriCaption_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    uriCaption_->SetTextColor(Theme::kTextSecondary);
-    AddChild(uriCaption_);
-    y += 20;
-
-    uriField_ = std::make_shared<UltraCanvasTextInput>(
-        "rev-uri", margin, y, fieldWidth, 30);
+    uriField_ = Form::Input("rev-uri");
     uriField_->SetText(uri);
-    Theme::StyleInput(uriField_);
-    AddChild(uriField_);
-    y += 40;
+    step_->AddChild(Form::Field("rev-uri", Tr("Full otpauth:// URI"), uriField_));
 
-    handlingWarning_ = std::make_shared<UltraCanvasLabel>(
-        "rev-warn", margin, y, fieldWidth, 34,
-        "Do not photograph this or paste it into a chat. Close this window "
-        "once the other device is enrolled.");
-    handlingWarning_->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    handlingWarning_->SetTextColor(Theme::kDanger);
-    handlingWarning_->SetWrap(TextWrap::WrapWord);
-    AddChild(handlingWarning_);
+    step_->AddChild(Form::Text("rev-warn",
+                               Tr("Do not photograph this or paste it into a chat. Close this window "
+                                  "once the other device is enrolled."),
+                               Theme::kSizeSmall, Theme::Danger));
 }
 
 void RevealSecretDialog::WipeShownSecret() {

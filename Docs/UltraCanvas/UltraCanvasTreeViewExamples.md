@@ -267,12 +267,22 @@ bool GetShowColumnHeader() const;
 void SetColumnsResizable(bool on);         // drag column boundaries; on by default
 bool GetColumnsResizable() const;
 
+std::function<void(int column)> onHeaderClicked;          // a click on a column's title
+void SetSortIndicator(int column, bool ascending);        // the triangle beside it; -1: none
+void ClearSortIndicator();
+int  GetSortIndicatorColumn() const;
+bool GetSortIndicatorAscending() const;
+
 void SetColumnStyle(const TreeColumnStyle& style);
 const TreeColumnStyle& GetColumnStyle() const;
 ```
 
 When `SetColumns()` is never called, a default Name / Type / Value set is installed
 with the ids `"name"` (tree column), `"type"` (128 px, orange accent) and `"value"`.
+
+`alignment` is the side of the column its title and its cells are on, whatever the
+direction of their text: the Arabic or Hebrew title of a `Right` column stands over
+the numbers under it, at the right.
 
 Global geometry and colours that are not per column live in `TreeColumnStyle`:
 
@@ -289,6 +299,7 @@ struct TreeColumnStyle {
     Color headerBackground      = Color(60, 60, 60);
     Color headerTextColor       = Color(220, 220, 220);
     Color headerBorderColor     = Color(90, 90, 90);
+    int   sortIndicatorSize     = 8;      // the sort triangle's width (px); 0 draws none
 };
 ```
 
@@ -316,10 +327,65 @@ varsTree->ExpandAll();
 This layout is intended for IDE-style debugger "Variables" / "Watch" panels — the
 full example is in `Apps/DemoApp/UltraCanvasTreeViewExamples.cpp`.
 
+#### Sorting by a Column
+
+A click on a column's title calls `onHeaderClicked` with the column's index in
+`GetColumns()`. The view does not sort by itself: a cell is a text ("1.2 GB"), and only
+its owner knows the number behind it. The handler sorts the owner's own records, says so
+with `SetSortIndicator` - a small triangle beside the title, up for ascending, down for
+descending - and fills the tree again. In a `TreeRebuildScope` the rows are measured
+once; it also keeps the selected row at its height on screen, so the handler ends with a
+`ScrollTo` of the first row, which is what a new order is looked at for:
+
+```cpp
+struct Program { std::string name; uint64_t bytes = 0; };
+auto programs = std::make_shared<std::vector<Program>>();
+
+auto list = std::make_shared<UltraCanvasColumnsTreeView>("programs", 400, 300);
+list->SetColumns({
+    { "name", "Name", 0,   160, 1.0f, TextAlignment::Left, Colors::Transparent, Colors::Transparent, 0, true },
+    { "size", "Size", 110, 0,   1.0f, TextAlignment::Right },
+});
+list->SetShowColumnHeader(true);
+list->SetRootVisible(false);
+
+// raw: the view must not own itself
+list->onHeaderClicked = [view = list.get(), programs](int column) {
+    // the sorted column again: the other way round; a size starts with the largest
+    const bool ascending = column == view->GetSortIndicatorColumn()
+                               ? !view->GetSortIndicatorAscending() : column == 0;
+    std::sort(programs->begin(), programs->end(), [&](const Program& a, const Program& b) {
+        const Program& first = ascending ? a : b;
+        const Program& second = ascending ? b : a;
+        return column == 0 ? first.name < second.name : first.bytes < second.bytes;
+    });
+    view->SetSortIndicator(column, ascending);
+
+    {
+        TreeRebuildScope measuredOnce(*view);
+        view->SetRootNode(TreeNodeData("root", ""));
+        for (const Program& program : *programs) {
+            TreeNodeData row(program.name, program.name);
+            row.SetCell("size", UltraLocalisation::FormatFileSize(program.bytes));
+            view->AddNode("root", row);
+        }
+    }
+    view->ScrollTo(view->GetRootNode()->FirstChild());
+};
+```
+
+A click is a left press and release on the same title; a drag of a column's boundary is
+none, and a press on the header leaves the selection as it is. A title has to leave
+14 pixels of its column (the triangle and the gap) to stay whole when its column is the
+sorted one; without them it is shortened, and in a column narrower than that the triangle
+is left out.
+
 ### Sorting Modes
 
 `SetSortMode(TreeSortMode, bool ascending)` sorts the whole tree and remembers the
-choice. `Alphabetic` compares `data.text` case-insensitively; `LastAccess` compares
+choice. `Alphabetic` compares `data.text` as a person reads it, in the interface's
+language ([the order of names](../Modules/UltraLocalisation/README.md#the-order-of-names));
+`LastAccess` compares
 `data.accessSequence` (stamp it when a variable is read/written, then sort
 descending to float the most recently touched entries to the top). Node-level and
 alphabetical helpers remain available:
@@ -1230,7 +1296,8 @@ row it lands on, scrolls it into view, fires `onNodeSelected`, and - with
 | **←** (Left Arrow) | Collapse an open parent; on a closed row or a leaf, go to the parent |
 | **→** (Right Arrow) | Expand a closed parent; on an open one, go to its first child |
 | **Enter** | Toggle a parent's expansion and fire `onNodeDoubleClicked` |
-| **Space** | Toggle the row's check flag, or select the row when the tree has none |
+| **Space** | Toggle the row's check flag, or select the row when the tree has none (not with Super, Ctrl or Alt held: a shortcut) |
+| **Ctrl+Space** | Add the row to a multi-selection, in a tree without check flags |
 | **Home** | Select the first row |
 | **End** | Select the last visible row |
 | **Page Up** | Select the row one page of rows up (clamped to the first) |

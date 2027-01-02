@@ -1,25 +1,9 @@
 // libspecific/Cairo/UCTextLayout.cpp
 // Pango text layout wrapper for UltraCanvas Framework
-// Version: 1.5.0 - SetBaseDirection: a document layout's paragraphs right to left (or left to right) whatever
-//                  their first letter; a justified right-to-left paragraph ends on the right
-// Version: 1.4.0 - GetCursorRect: the strong cursor in fractional pixels
-// Version: 1.3.0 - GetLineExtents gives each line's font height (LayoutLineExtent::fontHeight)
-// Version: 1.2.0 - a layout with glyph positions left unrounded (a document's text); CreateFontFeatures
-// Version: 1.1.8 - CreateLetterSpacing takes fractional pixels
-// Version: 1.1.7 - GetCapHeight measures the font the text starts in, font
-//                  attributes included, not the layout's own font alone
-// Version: 1.1.6 - FontStyle::ToFontDesc names the Normal slant and weight (-Wswitch)
-// Version: 1.1.5 - a new layout wraps a word too long for its line between
-//                  characters (Pango's own default left it whole, running
-//                  past the width it was given)
-// Version: 1.1.4
-// Last Modified: 2026-11-03
-// V1.1.4: text that is not valid UTF-8 is repaired before it reaches Pango,
-//   which would otherwise log "Invalid UTF-8 string passed to
-//   pango_layout_set_text()" and drop the string.
 // Author: UltraCanvas Framework
 
 #include "UCTextLayout.h"
+#include "TextEngineLock.h"
 #include <cmath>
 #include <unordered_map>
 #include "UltraCanvasApplication.h"
@@ -435,7 +419,13 @@ namespace UltraCanvas {
     // UCTextLayout
     // =========================================================================
 
+    // Everything here that can lay text out, or let go of the fonts it is laid
+    // out in, holds the TextEngineLock: a worker thread draws text too, and
+    // the font files are shared by all threads (see TextEngineLock.h). What
+    // only reads back a setting takes no lock.
+
     UCTextLayout::UCTextLayout(PangoContext *pangoCtx, bool exactGlyphPositions) {
+        TextEngineLock textEngine;
         if (pangoCtx && exactGlyphPositions) {
             // A context like the given one - its fonts, options, resolution
             // and transform - that does not round glyph positions. The
@@ -473,6 +463,7 @@ namespace UltraCanvas {
 
     UCTextLayout::~UCTextLayout() {
         if (layout) {
+            TextEngineLock textEngine;
             g_object_unref(layout);
             layout = nullptr;   // guard against an accidental second unref
         }
@@ -503,6 +494,7 @@ namespace UltraCanvas {
     // ===== TEXT CONTENT =====
 
     void UCTextLayout::SetText(const std::string& text) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         // Pango takes UTF-8 and nothing else: given anything else it logs
         // "Invalid UTF-8 string passed to pango_layout_set_text()" and lays out
@@ -520,6 +512,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetMarkup(const std::string& markup) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         // Not every string handed to the markup path is markup: widgets that
         // render plain user text through it (tree node labels, menu entries,
@@ -542,6 +535,7 @@ namespace UltraCanvas {
     // ===== FONT =====
 
     void UCTextLayout::SetFontStyle(const FontStyle& fontStyle) {
+        TextEngineLock textEngine;
         PangoFontDescription* desc = CreatePangoFontDesc(fontStyle);
         if (desc) {
             extentsDirty = true;
@@ -559,6 +553,7 @@ namespace UltraCanvas {
     // ===== DIMENSIONS =====
 
     void UCTextLayout::SetExplicitWidth(double widthPixels) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_width(layout, (widthPixels < 0) ? -1 : widthPixels * PANGO_SCALE);
     }
@@ -570,6 +565,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::ApplyPangoHeight() {
+        TextEngineLock textEngine;
         if (!layout) return;
         // A no-wrap layout stays one line per paragraph whatever box it is
         // vertically centred in — see the declaration for why a positive
@@ -594,6 +590,7 @@ namespace UltraCanvas {
     }
 
     double UCTextLayout::GetLayoutVerticalOffset()  {
+        TextEngineLock textEngine;
         auto ext = GetLayoutExtents();
 
         double offset = -ext.logical.y;
@@ -615,8 +612,14 @@ namespace UltraCanvas {
                 // is close.
                 const bool singleLine = (pango_layout_get_line_count(layout) <= 1);
                 const double capHeight = singleLine ? GetCapHeight() : 0;
-                const double ascent  = cachedAscentPU  / PANGO_SCALE_D;
-                const double descent = cachedDescentPU / PANGO_SCALE_D;
+                double ascent = 0, descent = 0;
+                if (singleLine && capHeight <= 0) {
+                    PangoFontMetrics* metrics = pango_context_get_metrics(
+                        pango_layout_get_context(layout), pango_layout_get_font_description(layout), nullptr);
+                    ascent  = pango_font_metrics_get_ascent(metrics)  / PANGO_SCALE_D;
+                    descent = pango_font_metrics_get_descent(metrics) / PANGO_SCALE_D;
+                    pango_font_metrics_unref(metrics);
+                }
                 if (singleLine && capHeight > 0) {
                     const double baseline = pango_layout_get_baseline(layout) / PANGO_SCALE_D;
                     offset = explicitHeight / 2.0 + capHeight / 2.0 - baseline;
@@ -636,6 +639,7 @@ namespace UltraCanvas {
     // ===== ALIGNMENT & JUSTIFICATION =====
 
     void UCTextLayout::SetAlignment(TextAlignment align) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         if (align == TextAlignment::Justify) {
             // The last line on the side the lines start on: under a fixed
@@ -664,6 +668,7 @@ namespace UltraCanvas {
     // ===== WRAPPING & ELLIPSIZATION =====
 
     void UCTextLayout::SetWrap(TextWrap wrap) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         noWrap = (wrap == TextWrap::WrapNone);
         if (noWrap) {
@@ -684,6 +689,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetEllipsize(EllipsizeMode mode) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_ellipsize(layout, ToPangoEllipsize(mode));
     }
@@ -696,6 +702,7 @@ namespace UltraCanvas {
     // ===== SPACING & INDENTATION =====
 
     void UCTextLayout::SetIndent(int indentPixels) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_indent(layout, indentPixels * PANGO_SCALE);
     }
@@ -706,6 +713,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetLineSpacing(float factor) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_line_spacing(layout, factor);
     }
@@ -716,6 +724,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetSpacing(int spacingPixels) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_spacing(layout, spacingPixels * PANGO_SCALE);
     }
@@ -728,6 +737,7 @@ namespace UltraCanvas {
     // ===== MODE =====
 
     void UCTextLayout::SetSingleParagraphMode(bool single) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_single_paragraph_mode(layout, single ? TRUE : FALSE);
     }
@@ -738,6 +748,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetAutoDir(bool autoDir) {
+        TextEngineLock textEngine;
         extentsDirty = true;
         pango_layout_set_auto_dir(layout, autoDir ? TRUE : FALSE);
     }
@@ -748,6 +759,7 @@ namespace UltraCanvas {
     }
 
     bool UCTextLayout::SetBaseDirection(TextBaseDirection direction) {
+        TextEngineLock textEngine;
         if (!layout) return false;
         // Pango takes a fixed direction from the layout's context, which only
         // a layout with a context of its own may change.
@@ -769,6 +781,7 @@ namespace UltraCanvas {
     // ===== ATTRIBUTES =====
 
     void UCTextLayout::InsertAttribute(std::unique_ptr<ITextAttribute> attr) {
+        TextEngineLock textEngine;
         auto atr = static_cast<PangoAttribute *>(attr->Release());
         PangoAttrList *attrsList = pango_layout_get_attributes(layout);
         if (!attrsList) {
@@ -782,6 +795,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::ChangeAttribute(std::unique_ptr<ITextAttribute> attr) {
+        TextEngineLock textEngine;
         auto atr = static_cast<PangoAttribute *>(attr->Release());
         PangoAttrList *attrsList = pango_layout_get_attributes(layout);
         if (!attrsList) {
@@ -795,6 +809,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetAttributesFromString(const std::string& str) {
+        TextEngineLock textEngine;
         PangoAttrList *attrsList = pango_attr_list_from_string(str.c_str());
         pango_layout_set_attributes(layout, attrsList);
         pango_attr_list_unref(attrsList);
@@ -810,6 +825,7 @@ namespace UltraCanvas {
     }
     
     void UCTextLayout::UpdateAttributesAccordingToText(int textBytePos, int addedTextBytes, int removedTextBytes) {
+        TextEngineLock textEngine;
         PangoAttrList *attrsList = pango_layout_get_attributes(layout);
         if (attrsList) {
             pango_attr_list_update(attrsList, textBytePos, addedTextBytes, removedTextBytes);
@@ -818,6 +834,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::RemoveAllAttributes() {
+        TextEngineLock textEngine;
         pango_layout_set_attributes(layout, nullptr);
         extentsDirty = true;
     }
@@ -836,6 +853,7 @@ namespace UltraCanvas {
     // ===== TABS =====
 
     void UCTextLayout::ResetTabs() {
+        TextEngineLock textEngine;
         if (layout) {
             pango_layout_set_tabs(layout, nullptr);
             extentsDirty = true;
@@ -843,6 +861,7 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::SetTabs(const std::vector<UCLayoutTabPos>& tabs) {
+        TextEngineLock textEngine;
         if (layout) {
             if (tabs.empty()) {
                 pango_layout_set_tabs(layout, nullptr);
@@ -879,17 +898,11 @@ namespace UltraCanvas {
 
     UCLayoutExtents UCTextLayout::GetLayoutExtents() {
         if (extentsDirty) {
+            TextEngineLock textEngine;
             PangoRectangle ink, logical;
             pango_layout_get_extents(layout, &ink, &logical);
             extents.ink = Rect2Dd(ink.x / PANGO_SCALE_D, ink.y / PANGO_SCALE_D, ink.width / PANGO_SCALE_D, ink.height / PANGO_SCALE_D);
             extents.logical = Rect2Dd(logical.x / PANGO_SCALE_D, logical.y / PANGO_SCALE_D, logical.width / PANGO_SCALE_D, logical.height / PANGO_SCALE_D);
-
-            PangoContext* ctx = pango_layout_get_context(layout);
-            const PangoFontDescription* desc = pango_layout_get_font_description(layout);
-            PangoFontMetrics* metrics = pango_context_get_metrics(ctx, desc, nullptr);
-            cachedAscentPU = pango_font_metrics_get_ascent(metrics);
-            cachedDescentPU = pango_font_metrics_get_descent(metrics);
-            pango_font_metrics_unref(metrics);
 
             extentsDirty = false;
         }
@@ -906,6 +919,7 @@ namespace UltraCanvas {
 //    }
 
     double UCTextLayout::GetBaseline() const {
+        TextEngineLock textEngine;
         return pango_layout_get_baseline(layout) / PANGO_SCALE_D;
     }
 
@@ -931,12 +945,14 @@ namespace UltraCanvas {
     }
 
     void UCTextLayout::InvalidateFontMetricsCache(PangoContext* pangoCtx) {
+        TextEngineLock textEngine;
         if (!pangoCtx) return;
         // Setting the slot to null runs the destroy notify on the old map.
         g_object_set_data(G_OBJECT(pangoCtx), kCapHeightCacheKey, nullptr);
     }
 
     double UCTextLayout::GetCapHeight() {
+        TextEngineLock textEngine;
         // Pango's font metrics carry no cap height, so it is measured once per
         // font from the ink of a capital H and kept: every layout in that
         // font asks for the same number, and a menu or list asks per row.
@@ -994,12 +1010,14 @@ namespace UltraCanvas {
 //    }
 
     int UCTextLayout::GetLineCount() const {
+        TextEngineLock textEngine;
         return pango_layout_get_line_count(layout);
     }
 
     // ===== HIT TESTING & POSITION =====
 
     UCLayoutHitResult UCTextLayout::XYToIndex(int pixelX, int pixelY) const {
+        TextEngineLock textEngine;
         UCLayoutHitResult result{-1, 0, false};
         if (!layout) return result;
         int index, trailing;
@@ -1012,6 +1030,7 @@ namespace UltraCanvas {
     }
 
     Rect2Di UCTextLayout::IndexToPos(int byteIndex) const {
+        TextEngineLock textEngine;
         if (!layout) return {};
         PangoRectangle pos;
         pango_layout_index_to_pos(layout, byteIndex, &pos);
@@ -1020,6 +1039,7 @@ namespace UltraCanvas {
     }
 
     double UCTextLayout::IndexToBaseline(int byteIndex) const {
+        TextEngineLock textEngine;
         if (!layout) return 0.0;
         int line = 0, xPos = 0;
         pango_layout_index_to_line_x(layout, byteIndex, FALSE, &line, &xPos);
@@ -1034,6 +1054,7 @@ namespace UltraCanvas {
     }
 
     UCLayoutLineXPos UCTextLayout::IndexToLineX(int byteIndex, bool trailing) const {
+        TextEngineLock textEngine;
         UCLayoutLineXPos result{0, 0};
         if (!layout) return result;
         int line, xPos;
@@ -1044,6 +1065,7 @@ namespace UltraCanvas {
     }
 
     UCCursorPos UCTextLayout::GetCursorPos(int byteIndex) const {
+        TextEngineLock textEngine;
         UCCursorPos result{};
         if (!layout) return result;
         PangoRectangle strong, weak;
@@ -1056,6 +1078,7 @@ namespace UltraCanvas {
     }
 
     Rect2Df UCTextLayout::GetCursorRect(int byteIndex) const {
+        TextEngineLock textEngine;
         if (!layout) return {};
         PangoRectangle strong;
         pango_layout_get_cursor_pos(layout, byteIndex, &strong, nullptr);
@@ -1066,6 +1089,7 @@ namespace UltraCanvas {
 
     UCCursorMoveResult UCTextLayout::MoveCursorVisually(bool strongCursor, int oldIndex,
                                                         int oldTrailing, int direction) const {
+        TextEngineLock textEngine;
         UCCursorMoveResult result{oldIndex, oldTrailing};
         if (!layout) return result;
         int newIndex, newTrailing;
@@ -1079,6 +1103,7 @@ namespace UltraCanvas {
     // ===== LINE ACCESS =====
 
     std::vector<LayoutLineRange> UCTextLayout::GetLineByteRanges() const {
+        TextEngineLock textEngine;
         std::vector<LayoutLineRange> ranges;
         if (!layout) return ranges;
         int lineCount = pango_layout_get_line_count(layout);
@@ -1093,6 +1118,7 @@ namespace UltraCanvas {
     }
 
     std::vector<LayoutLineExtent> UCTextLayout::GetLineExtents() const {
+        TextEngineLock textEngine;
         std::vector<LayoutLineExtent> extents;
         if (!layout) return extents;
         PangoLayoutIter* iter = pango_layout_get_iter(layout);

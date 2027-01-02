@@ -1,10 +1,8 @@
 // Plugins/Charts/UltraCanvasContourSurface3D.cpp
 // Software-rendered 3D contour surface.
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend ColorBar mode.
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasContourSurface3D.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTooltipManager.h"
 
 #include <algorithm>
@@ -22,13 +20,7 @@ namespace UltraCanvas {
 
         std::string FormatFixed3D(double v, int decimals) {
             if (std::isnan(v)) return "NaN";
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "%.*f", std::clamp(decimals, 0, 12), v);
-            std::string s(buf);
-            if (s.find_first_not_of("-0.") == std::string::npos && !s.empty() && s[0] == '-') {
-                s.erase(s.begin());
-            }
-            return s;
+            return ChartNumber(v, std::clamp(decimals, 0, 12));
         }
 
         // Keep text from rendering upside-down when an axis points leftwards.

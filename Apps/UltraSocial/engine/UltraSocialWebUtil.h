@@ -3,9 +3,10 @@
 // the per-network error shapes surfaced, multipart/form-data body building
 // for media uploads, and media-file loading with MIME-type guessing.
 // Internal to the engine — connectors include it, apps don't.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
+
+#include "UltraSocialTypes.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 
@@ -78,6 +79,16 @@ UltraNetResult MultipartPost(const std::string& url,
                              const std::string& bearer,
                              UltraCanvas::JSONValue& outDoc,
                              int* outHttpStatus = nullptr);
+
+// Why a connector could not do its part, in the person's language - the
+// windows show it as it is:
+// - the account's stored sign-in is not there (any more);
+UltraNetResult NoStoredSignIn();
+// - the network's answer lacks what the connector needs; `detail` names the
+//   call and the field in English, for a bug report;
+UltraNetResult UnexpectedAnswer(SocialNetwork network, const std::string& detail);
+// - the sign-in in the browser brought no token.
+UltraNetResult SignInFailed(UltraNetResult result);
 
 // Reads a media file into memory. False (with an error result) if missing.
 UltraNetResult LoadFileBytes(const std::string& path,

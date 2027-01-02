@@ -3,8 +3,6 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
-// Version: 0.1.0 - from DirectProviderTests.cpp, for DirectSecurityTests.cpp too
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -44,6 +42,7 @@
 #include <process.h>
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sys/socket.h>
@@ -208,12 +207,58 @@ inline bool IsReceived(const UltraIMEvent& e, const std::string& text) {
     return e.type == UltraIMEventType::MessageReceive && e.message.text == text;
 }
 
+// Statements on a database file, one connection for all of them.
+inline bool Sql(const fs::path& database, const std::vector<std::string>& statements) {
+    UltraDbConnectionConfig config;
+    config.name = "security-raw";
+    config.driver = "sqlite";
+    config.database = UltraCanvas::PathToUtf8(database);
+    bool ok = static_cast<bool>(UltraDb_RegisterConnection(config));
+    for (const std::string& statement : statements) {
+        const UltraDbResult r = UltraDb_Exec("security-raw", statement);
+        if (!r) std::fprintf(stderr, "  sql: %s\n    %s\n", r.message.c_str(), statement.substr(0, 200).c_str());
+        ok = ok && r;
+    }
+    UltraDb_CloseConnection("security-raw");
+    return ok;
+}
+
+inline std::string SqlText(const fs::path& database, const std::string& query) {
+    UltraDbConnectionConfig config;
+    config.name = "security-raw";
+    config.driver = "sqlite";
+    config.database = UltraCanvas::PathToUtf8(database);
+    UltraDb_RegisterConnection(config);
+    UltraDbResultSet rows;
+    std::string out;
+    if (UltraDb_Query("security-raw", query, rows)) {
+        for (const auto& r : rows) out = r["x"].AsString();
+    }
+    UltraDb_CloseConnection("security-raw");
+    return out;
+}
+
+inline bool WaitUntil(const std::function<bool()>& condition, int seconds = 20) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    while (std::chrono::steady_clock::now() < end) {
+        if (condition()) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    return condition();
+}
+
+inline void Nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+
 #if !defined(_WIN32)
 // A loopback port nobody listens on, from the one given upwards. The pid
 // alone chose the port before, and a build's test rows run several suites
 // at once: another process held the port now and then, the relay's bind
 // failed, and the end-to-end part failed with it.
-inline int FreePort(int from) {
+// `held` keeps it from the other test programs until it is closed: a server
+// started on the port takes a while to bind it, and a second program that
+// finds it free in between starts its own there. A UDP socket on the same
+// number says so - the server itself needs the TCP port alone.
+inline int FreePort(int from, int* held = nullptr) {
     for (int port = from; port < from + 100; ++port) {
         const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) return port;
@@ -223,7 +268,16 @@ inline int FreePort(int from) {
         addr.sin_port = htons(static_cast<uint16_t>(port));
         const bool isFree = ::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0;
         ::close(fd);
-        if (isFree) return port;
+        if (!isFree) continue;
+        if (!held) return port;
+        const int hold = ::socket(AF_INET, SOCK_DGRAM, 0);
+        if (hold < 0) return port;
+        if (::bind(hold, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0) {
+            ::fcntl(hold, F_SETFD, FD_CLOEXEC);     // this program's, not its server's
+            *held = hold;
+            return port;
+        }
+        ::close(hold);
     }
     return from;
 }
@@ -266,20 +320,56 @@ inline std::string WebSocketProblem(int port) {
     return problem;
 }
 
+// What the store's portal is to the test relay (relay 1.19: a phone number is
+// confirmed only for an ID with a paid plan, which a pass of the portal says):
+// Server/ChatCubeRelay/tests/plan_passes.py, with a key of its own kept in the
+// relay's data folder. `what` is "keys" (the key is made; its JWKS document)
+// or "pass" (a pass for the ChatCube ID `userId`). "" when it did not work.
+inline std::string PlanPortal(const fs::path& relayData, const std::string& what, const std::string& userId = "") {
+    const std::string command = std::string("cd '") + ULTRAIM_RELAY_DIR + "' && python3 tests/plan_passes.py " + what +
+                                " '" + UltraCanvas::PathToUtf8(relayData / "plan_key.pem") + "' " + userId +
+                                " 2>/dev/null";
+    std::string out;
+    if (FILE* pipe = popen(command.c_str(), "r")) {
+        char buffer[4096];
+        while (size_t n = std::fread(buffer, 1, sizeof(buffer), pipe)) out.append(buffer, n);
+        pclose(pipe);
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    return out;
+}
+
+// A pass saying that the owner of the ChatCube ID `userId` pays for a plan.
+inline std::string PlanPassFor(const fs::path& relayData, const std::string& userId) {
+    return PlanPortal(relayData, "pass", userId);
+}
+
 struct Relay {
     pid_t pid = -1;
+    int heldPort = -1;     // FreePort: no other test program starts its relay on this one's port
     std::string url;
     std::string problem;   // why Start failed, for the one line that reports it
+    // An ID chats once its e-mail address is confirmed. Off for the suites
+    // that are about something else: their people give no address.
+    bool requireEmail = false;
 
     bool Start(const fs::path& dataDir) {
         if (std::system("python3 -c 'import fastapi, uvicorn, cryptography' >/dev/null 2>&1") != 0) {
             problem = "no python3 with fastapi, uvicorn, cryptography";
             return false;
         }
+        std::error_code made;
+        fs::create_directories(dataDir, made);
+        const std::string planKeys = PlanPortal(dataDir, "keys");
+        if (planKeys.empty()) {
+            problem = "the test portal's key could not be made (Server/ChatCubeRelay/tests/plan_passes.py)";
+            return false;
+        }
         // Three tries: the port is probed free, but another process can
-        // still take it between the probe and the relay's bind.
+        // still take it between the probe and the relay's bind. (Another
+        // test program cannot: its relay would answer in this one's place.)
         for (int attempt = 0; attempt < 3; ++attempt) {
-            const int port = FreePort(20000 + static_cast<int>(::getpid() % 20000) + attempt * 101);
+            const int port = FreePort(20000 + static_cast<int>(::getpid() % 20000) + attempt * 101, &heldPort);
             url = "http://127.0.0.1:" + std::to_string(port);
             pid = fork();
             if (pid == 0) {
@@ -292,6 +382,25 @@ struct Relay {
                 // Account recovery: its codes go to a file the test reads.
                 setenv("CHATCUBE_RELAY_OUTBOX", UltraCanvas::PathToUtf8(dataDir / "outbox.jsonl").c_str(), 1);
                 setenv("CHATCUBE_RELAY_RECOVERY_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", 1);
+                // What an SMS costs: whose plans count (PlanPortal), and an
+                // ID recovered by its phone number handed over after four
+                // seconds, not a day.
+                setenv("CHATCUBE_RELAY_PLAN_ISSUER", "https://account.example.org", 1);
+                setenv("CHATCUBE_RELAY_PLAN_KEYS", planKeys.c_str(), 1);
+                setenv("CHATCUBE_RELAY_PHONE_RECOVERY_WAIT", "4", 1);
+                // (The tests text one number three times in a run.)
+                setenv("CHATCUBE_RELAY_RECOVERY_TEXTS_PER_DAY", "4", 1);
+                // UltraShield: every ID these tests make costs a puzzle, a
+                // small one (4096 tries) - and a run makes more of them from
+                // this one address than a network may in an hour.
+                setenv("CHATCUBE_RELAY_REGISTER_PUZZLE", "always", 1);
+                setenv("CHATCUBE_RELAY_PUZZLE_BITS", "12", 1);
+                setenv("CHATCUBE_RELAY_PUZZLE_MAX_BITS", "12", 1);
+                setenv("CHATCUBE_RELAY_REGISTER_MOST_PER_HOUR", "100000", 1);
+                // Every test's devices pair from this one address: more in a
+                // run than one client may begin in an hour (30).
+                setenv("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT", "1000", 1);
+                setenv("CHATCUBE_RELAY_REQUIRE_EMAIL", requireEmail ? "1" : "0", 1);
                 execlp("python3", "python3", "-m", "chatcube_relay", static_cast<char*>(nullptr));
                 _exit(127);
             }
@@ -321,16 +430,100 @@ struct Relay {
             waitpid(pid, nullptr, 0);
             pid = -1;
         }
+        if (heldPort >= 0) ::close(heldPort);
+        heldPort = -1;
     }
 };
 
-inline bool WaitUntil(const std::function<bool()>& condition, int seconds = 20) {
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-    while (std::chrono::steady_clock::now() < end) {
-        if (condition()) return true;
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+// The last link the relay e-mailed to `to` (the outbox's JSON line, its
+// text), at most `seconds` waiting for the `count`th message.
+inline std::string OutboxLink(const fs::path& outbox, const std::string& to, int count, int seconds = 10) {
+    for (int waited = 0; waited < seconds * 10; ++waited) {
+        std::ifstream in(outbox);
+        std::string line, last;
+        int found = 0;
+        while (std::getline(in, line)) {
+            // (A line the relay is still writing is no mail yet: its link would be cut short.)
+            if (in.eof()) break;
+            if (line.find("\"channel\": \"email\"") == std::string::npos) continue;
+            if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
+            ++found;
+            last = line;
+        }
+        if (found >= count) {
+            const size_t start = last.find("http");
+            if (start == std::string::npos) return std::string();
+            size_t end = start;
+            while (end < last.size() && last[end] != '\\' && last[end] != '"' && last[end] != ' ') ++end;
+            return last.substr(start, end - start);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
-    return condition();
+    return std::string();
+}
+
+// How many e-mails the relay has sent to `to` so far.
+// The link of the first mail to `to`, after its first `after` mails, that
+// leads to `page` ("/logout-device"): found by what it is, not by where it
+// stands - a mail asked for the moment it is sent may not be the next one
+// read. "" when none came in time.
+inline std::string OutboxLinkTo(const fs::path& outbox, const std::string& to, const std::string& page, int after,
+                                int seconds = 15) {
+    for (int waited = 0; waited < seconds * 10; ++waited) {
+        std::ifstream in(outbox);
+        std::string line;
+        int found = 0;
+        while (std::getline(in, line)) {
+            if (in.eof()) break;        // (a line still being written)
+            if (line.find("\"channel\": \"email\"") == std::string::npos) continue;
+            if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
+            if (++found <= after) continue;
+            const size_t at = line.find(page + "?token=");
+            const size_t start = at == std::string::npos ? at : line.rfind("http", at);
+            if (start == std::string::npos) continue;
+            size_t end = at;
+            while (end < line.size() && line[end] != '\\' && line[end] != '"' && line[end] != ' ') ++end;
+            return line.substr(start, end - start);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return std::string();
+}
+
+inline int MailsTo(const fs::path& outbox, const std::string& to) {
+    std::ifstream in(outbox);
+    std::string line;
+    int found = 0;
+    while (std::getline(in, line)) {
+        if (in.eof()) break;        // (a line still being written)
+        if (line.find("\"channel\": \"email\"") != std::string::npos &&
+            line.find("\"to\": \"" + to + "\"") != std::string::npos)
+            ++found;
+    }
+    return found;
+}
+
+// A link opened in a browser: its page (GET), and the page's form sent (POST).
+inline int OpenLink(const std::string& link, std::string* page = nullptr) {
+    UltraNetResponse response;
+    UltraNetHttpOptions options;
+    options.timeoutMs = 5000;
+    UltraNet_HttpGet(link, response, options);          // a 410 is an answer too
+    if (page) *page = response.GetBodyAsString();
+    return response.statusCode;
+}
+
+// The button of such a page pressed: the link's token sent to `action` as the
+// page's form does.
+inline int SendLinkForm(const std::string& action, const std::string& link) {
+    const size_t at = link.find("token=");
+    if (at == std::string::npos) return 0;
+    const std::string form = link.substr(at);        // token_urlsafe: nothing to escape
+    UltraNetResponse response;
+    UltraNetHttpOptions options;
+    options.timeoutMs = 5000;
+    UltraNet_HttpPost(action, std::vector<uint8_t>(form.begin(), form.end()), response, options);
+    return response.statusCode;
 }
 
 inline UltraIMAccountProfile FetchProfile(DirectProvider& provider) {
@@ -410,5 +603,41 @@ inline bool SetPicture(DirectProvider& who, const fs::path& file) {
     profile.picturePath = UltraCanvas::PathToUtf8(file);
     UltraIMResult r;
     return WaitResult([&](UltraIMResultCallback cb) { who.UpdateAccountProfile(profile, cb); }, r) && r;
+}
+
+inline UltraIMResult Say(Person& from, const std::string& conversation, const std::string& text) {
+    UltraIMSendOptions o;
+    o.clientMessageId = UltraIM_NewClientMessageId();
+    return from.provider->SendText(conversation, text, o);
+}
+
+inline bool Befriend(Person& a, Person& b) {
+    UltraIMConversation chat;
+    return WaitConversation([&](UltraIMConversationCallback cb) { a.provider->AddContact(b.id, cb); }, chat) &&
+           WaitConversation([&](UltraIMConversationCallback cb) { b.provider->AddContact(a.id, cb); }, chat);
+}
+
+inline UltraIMConversation ChatOf(Person& p, const std::string& id) {
+    UltraIMConversation out;
+    p.provider->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
+        for (const auto& c : list) {
+            if (c.conversationId == id) out = c;
+        }
+    });
+    return out;
+}
+
+inline std::vector<UltraIMMessage> History(Person& p, const std::string& id) {
+    std::vector<UltraIMMessage> out;
+    p.provider->FetchMessages(id, "", 100, [&](const UltraIMResult&, const std::vector<UltraIMMessage>& m) { out = m; });
+    return out;
+}
+
+inline ProviderTimings Quick() {
+    ProviderTimings t;
+    t.relayFallbackMs = 1000;
+    t.linkTimeoutMs = 4000;
+    t.lanDiscoveryMs = 0;
+    return t;
 }
 #endif

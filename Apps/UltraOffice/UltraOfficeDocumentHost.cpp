@@ -13,46 +13,6 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
-// Version: 0.14.0 - Review: Check spelling and its dictionary, both remembered; a menu at a right-click with the
-//                   corrections of a misspelled word, the clipboard and Spelling
-// Version: 0.13.0 - the Table panel's and the Layout tab's Borders: the framework's table box
-//                  (UltraCanvasTableFormatBox) - designs, header row, the lines of the cells, rows, columns or
-//                  the table, their style, width and colour, the cells' background; an inserted table is a grid
-//                  of thin lines of its own; lists with letters and roman numerals beside bullets and numbers
-// Version: 0.12.0 - Insert's Table opens a grid under its button (UltraCanvasTableSizePicker): the pointer
-//                   lights the rows and columns, a click inserts a table of that size with a header row
-// Version: 0.11.0 - the Chart panel, while a chart is selected: its type (the sheet's Insert chart kinds), its
-//                   title, its legend and Delete chart, on the Layout tab too; Insert's Chart: a column chart
-//                   of sample data, selected for the panel
-// Version: 0.10.0 - the Table panel's border style (solid, dashed, dotted, double; "-" while the lines differ)
-// Version: 0.9.1 - the font sizes and "exactly 14,5 pt" with the language's decimal separator
-// Version: 0.9.0 - the panels show the values in effect (the paragraph's, its style's, the view's; the table's
-//                  grid line), "-" only for a selection that differs; the Page panel's orientation, page size,
-//                  margins (presets, Custom: Page setup) and columns; the Lists panel's list style; the Table
-//                  panel's merge, merge down, split and cell shading
-// Version: 0.8.0 - the Picture panel's width and height in cm (GetImageDisplaySize: a picture of its own
-//                  size shows it) and "Keep proportions", on by default
-// Version: 0.7.0 - the tools are one table (UltraOfficeTools.h) the command tabs and the view group are
-//                  built from, with no change to what they show; the panels' own tools in it too:
-//                  superscript, subscript, text colour, highlight, line spacing, space before and after,
-//                  the indents, and the table's rows, columns, header row and borders
-// Version: 0.6.0 - the font list is the framework's UltraCanvasFontPicker: every installed font, each
-//                  in itself, the document's fonts and the recent ones on top, a family's styles beside
-//                  it (a style sets bold and italic, a light or condensed one its face's family name)
-// Version: 0.5.0 - Home fits beside the view group at 1280 px: narrower style, font and size lists,
-//                  the lists and the alignment each one slot (a tool group), Paragraph and Styles as
-//                  icons; Insert's table, picture and link and Review's comment tools as icons
-// Version: 0.5.0 - the navigator at the document's right
-// Version: 0.4.0 - the view group (navigator, pages, page width, whole page, width share with its list,
-//                  zoom out, the zoom level, zoom in) replaces the View tab; the fit and the share are
-//                  remembered; a new document's font, size and page from the settings; the author name
-// Version: 0.3.0 - the navigator: headings, tables, pictures, charts, comments, bookmarks, notes and changes in a
-//                  side panel (View > Navigator, F5), remembered in the settings
-// Version: 0.2.0 - the document dialogs: paragraph and styles (Home), contents, caption,
-//                  cross-reference and footnote (Insert), page setup, table and picture
-//                  (Layout, a new tab), comments and tracked changes (Review, a new tab)
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -69,6 +29,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRichDocument.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasRichTextEditDialogs.h"
 #include "UltraCanvasRichTextPrint.h"
@@ -167,6 +128,7 @@ public:
             UltraCanvasSpellChecker::Instance().SetLanguage(language);
         };
         edit->onContextMenu = [this](const UCEvent& event) { return ShowContextMenu(event); };
+        edit->onChartActivated = [this](int) { EditChartData(); };
         // The document fills a split whose right pane, when shown, is the
         // navigator over the same element.
         split_ = std::make_shared<UltraCanvasSplitPane>("office-document-split", SplitOrientation::Horizontal);
@@ -409,6 +371,10 @@ private:
         add(Tr("Paste"), "Ctrl+V", true, Act([](auto& e) { e.Paste(); }));
         items.push_back(MenuItemData::Separator());
         UltraCanvasRichTextEdit* edit = editor_.get();
+        if (edit->GetSelectedChart() && !edit->IsReadOnly()) {
+            add(Tr("Chart data"), "", true, [this]() { EditChartData(); });
+            items.push_back(MenuItemData::Separator());
+        }
         items.push_back(MenuItemData::Submenu(Tr("Spelling"), [edit]() { return edit->BuildSpellingMenuItems(); }));
 
         contextMenu_ = std::make_shared<UltraCanvasMenu>("office-document-menu", 0, 0, 240, 0);
@@ -666,6 +632,8 @@ private:
                 const RichChart* now = edit->GetSelectedChart();
                 return now ? SpreadsheetChartChoiceOf(*now) : -1;
             };
+            onChart(w.Button("doc-chart-data", "office/spreadsheet.svg", Tr("Chart data"), Tr("Edit the selected chart's data"), P::Chart,
+                             [this]() { EditChartData(); }));
             onChart(w.Button("doc-chart-title", "add_text.svg", Tr("Chart title"), Tr("The title over the selected chart"), P::Chart,
                              [this]() { EditChartTitle(); })).labelOnBar = true;
             onChart(w.Toggle("doc-chart-legend", "", Tr("Legend"), Tr("Show the series' names beside the selected chart"), P::Chart,
@@ -678,8 +646,10 @@ private:
                              }),
                              [edit]() { const RichChart* now = edit->GetSelectedChart(); return now && now->legend; }))
                 .labelOnBar = true;
+            // (On the bar Chart data and Delete chart are their icons alone:
+            // the Layout tab holds every tool at 1280 px.)
             onChart(w.Button("doc-chart-delete", "delete.svg", Tr("Delete chart"), Tr("Remove the selected chart (Delete)"), P::Chart,
-                             Act([](auto& e) { e.RemoveSelectedChart(); }))).labelOnBar = true;
+                             Act([](auto& e) { e.RemoveSelectedChart(); })));
         }
 
         // Review: spelling | comments | tracked changes.
@@ -1171,16 +1141,22 @@ private:
     void InsertPicture() {
         FileDialogOptions opts;
         opts.title = Tr("Insert picture");
-        UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Pictures"), {MediaFormatCategory::Bitmap, MediaFormatCategory::Vector});
+        UltraCanvasFileLoader::AddPictureLoadTypes(opts);
         opts.parentWindow = window_;
         UltraCanvasRichTextEdit* edit = editor_.get();
         UltraCanvasWindowBase* window = window_;
-        UltraCanvasFileLoader::OpenFileDialog(opts, [this, edit, window](DialogResult result, const std::string& path) {
-            if (result != DialogResult::OK || path.empty()) return;
-            if (!edit->InsertImageFromFile(path)) {
-                UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
-            }
-            Sync();
+        const std::weak_ptr<bool> alive = alive_;
+        UltraCanvasFileLoader::OpenFileDialog(opts, [this, edit, window, alive](DialogResult result, const std::string& path) {
+            if (result != DialogResult::OK || path.empty() || alive.expired()) return;
+            LoadOfficePictureInBackground(path, OfficePictureUse::Document, [this, edit, window, alive](bool read, OfficePicture& picture) {
+                if (alive.expired()) return;
+                if (read) {
+                    edit->InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+                } else {
+                    UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
+                }
+                Sync();
+            });
         });
     }
 
@@ -1214,6 +1190,24 @@ private:
     }
 
     // The selected chart's title, asked for; empty takes it away.
+    // The selected chart's categories and series in a small spreadsheet
+    // (ShowChartDataDialog); OK gives the chart its figures, one undo step,
+    // its kind, title and legend kept.
+    void EditChartData() {
+        UltraCanvasRichTextEdit* edit = editor_.get();
+        const RichChart* now = edit->GetSelectedChart();
+        if (!now || edit->IsReadOnly()) return;
+        const int frame = edit->GetSelectedChartFrame();
+        ShowChartDataDialog(window_, *now,
+            [this, edit, frame](const RichChart& chart) {
+                if (edit->GetSelectedChartFrame() != frame && !edit->SelectChart(frame)) return;
+                edit->SetSelectedChart(chart);
+                Sync();
+                edit->SetFocus(true);
+            },
+            [edit]() { edit->SetFocus(true); });
+    }
+
     void EditChartTitle() {
         UltraCanvasRichTextEdit* edit = editor_.get();
         const RichChart* now = edit->GetSelectedChart();

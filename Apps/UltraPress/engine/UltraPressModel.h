@@ -4,16 +4,6 @@
 // ordered tree of blocks. Everything here is data; the renderers (the HTML
 // emitter, later the element renderer) read it and never change it.
 // Design: Docs/Research/UltraPressDesignProposal.md §5.1.
-// Version: 0.9.1 - Page::tags
-// Version: 0.9.1 - Site::navigation ("navigation" in site.json): the swap navigation
-// Version: 0.9.0 - Site::output (WebAssembly or HTML + JavaScript), Theme::darkColors
-// Version: 0.8.3 - IsSiteAddress: what the site's url has to be
-// Version: 0.8.2 - SitePathText: '\' becomes '/' on Windows only
-// Version: 0.7.1 - Hosting's comment names the data folder the hosts live in
-// Version: 0.7.0 - SplitParagraphs, TextLocation / SetBlockText, ResolveBlockPath: text edited in place
-// Version: 0.5.0 - the hosting target (where Publish uploads to)
-// Version: 0.1.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -53,6 +43,8 @@ struct Page {
     std::string kind = "page";           // "page", or "post" (dated, in the feed)
     std::string status = "published";    // "published", "draft" or "scheduled"
     std::string date;                    // YYYY-MM-DD: a post's date, a page's last change
+    std::string modified;                // YYYY-MM-DD: the last change after `date` (StampChanges); empty: none since
+    std::string author;                  // who wrote a post, as readers see it; empty: the site's owner
     std::string language;                // empty: the site's
     std::string templateName = "default";
     bool pinned = false;                 // sorts first in the page list
@@ -61,6 +53,8 @@ struct Page {
     std::vector<Block> blocks;
 
     bool IsPublished() const { return status == "published"; }
+    // The day search engines are told: `modified`, or `date` when it is the later one.
+    const std::string& LastChange() const { return modified > date ? modified : date; }   // ISO dates compare as text
 };
 
 // A menu item names a page of the site (by slug) or an outside URL, never both.
@@ -178,6 +172,12 @@ bool LoadSite(const std::string& directory, Site& site, std::vector<std::string>
 // diffs and versions well. Creates the folder. A page file whose slug no
 // longer exists is removed.
 bool SaveSite(const std::string& directory, const Site& site, std::vector<std::string>& errors);
+
+// Gives every page that differs from its file in `directory` the date of the
+// change; one without a file is new and gets none. What an editor calls before SaveSite.
+void StampChanges(const std::string& directory, Site& site, const std::string& today);
+// This machine's date, YYYY-MM-DD.
+std::string Today();
 
 // ----- Addresses ---------------------------------------------------------------
 std::string PagePath(const Page& page);                          // "/" or "/<slug>/"

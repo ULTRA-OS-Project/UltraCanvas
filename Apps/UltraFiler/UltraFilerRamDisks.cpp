@@ -1,8 +1,5 @@
 // Apps/UltraFiler/UltraFilerRamDisks.cpp
 // The RAM discs behind "+ Drive > RAM disc...". See UltraFilerRamDisks.h.
-// Version: 1.2.1 - FormatSize as the person's formats write it (FormatFileSize)
-// Version: 1.2.0 - HasOwnSize; 0 to Create for a disc without a size
-// Version: 1.1.0 - BuiltIn
 // Author: UltraCanvas Framework
 
 #include "UltraFilerRamDisks.h"
@@ -13,6 +10,7 @@
 
 #ifdef ULTRAFILER_HAS_RAMDISK
 #include "VirtualFS/VirtualFSRamDisk.h"
+#include "UltraCanvasVirtualFSText.h"
 #endif
 
 #include <algorithm>
@@ -58,21 +56,20 @@ std::string CreateErrorText(VirtualFSResult result, const std::string& name,
                             uint64_t sizeBytes) {
     switch (result) {
         case VirtualFSResult::InvalidArgument:
-            return "\"" + name + "\" cannot name a RAM disc. Use 1 to " +
-                   std::to_string(MaxNameLength()) +
-                   " letters, digits, '.', '_' and '-'.";
+            return TrF("\"{0}\" cannot name a RAM disc. Use 1 to {1} letters, digits, "
+                       "'.', '_' and '-'.", name, MaxNameLength());
         case VirtualFSResult::AlreadyExists:
-            return "A RAM disc named \"" + name + "\" already exists.";
+            return TrF("A RAM disc named \"{0}\" already exists.", name);
         case VirtualFSResult::DiskFull:
-            return "There is not enough free memory for a RAM disc of " +
-                   FormatSize(sizeBytes) + ".";
+            return TrF("There is not enough free memory for a RAM disc of {0}.",
+                       FormatSize(sizeBytes));
         case VirtualFSResult::AccessDenied:
-            return "The system refused to create the RAM disc (access denied).";
+            return Tr("The system refused to create the RAM disc (access denied).");
         case VirtualFSResult::NotSupported:
-            return "This system has no RAM disc facility UltraFiler can use.";
+            return Tr("This system has no RAM disc facility UltraFiler can use.");
         default:
-            return "The RAM disc could not be created (" +
-                   VirtualFS::VirtualFSResultToString(result) + ").";
+            return TrF("The RAM disc could not be created ({0}).",
+                       UltraCanvas::VirtualFSResultText(result));
     }
 }
 
@@ -191,8 +188,8 @@ bool Create(const std::string& name, uint64_t sizeBytes, RamDisc& outDisc,
     (void)name;
     (void)sizeBytes;
     (void)outDisc;
-    outError = "This build of UltraFiler was made without VirtualFS, so it "
-               "cannot create RAM discs.";
+    outError = Tr("This build of UltraFiler was made without VirtualFS, so it "
+                  "cannot create RAM discs.");
     return false;
 #endif
 }
@@ -206,17 +203,17 @@ bool Eject(const std::string& mountPath, std::string& outError) {
         if (NormalizedRoot(disk.mountPath) != root) continue;
         const VirtualFSResult result = VirtualFS::VirtualFS_DestroyRamDisk(disk);
         if (result == VirtualFSResult::Ok) return true;
-        outError = "The RAM disc \"" + disk.name + "\" could not be ejected (" +
-                   VirtualFS::VirtualFSResultToString(result) + "). A program "
-                   "may still have a file open on it.";
+        outError = TrF("The RAM disc \"{0}\" could not be ejected ({1}). A program "
+                       "may still have a file open on it.",
+                       disk.name, UltraCanvas::VirtualFSResultText(result));
         return false;
     }
-    outError = "\"" + mountPath + "\" is not a RAM disc (any more).";
+    outError = TrF("\"{0}\" is not a RAM disc (any more).", mountPath);
     return false;
 #else
     (void)mountPath;
-    outError = "This build of UltraFiler was made without VirtualFS, so it "
-               "cannot eject RAM discs.";
+    outError = Tr("This build of UltraFiler was made without VirtualFS, so it "
+                  "cannot eject RAM discs.");
     return false;
 #endif
 }

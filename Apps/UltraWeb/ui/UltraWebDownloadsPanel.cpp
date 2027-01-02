@@ -1,11 +1,11 @@
 // Apps/UltraWeb/ui/UltraWebDownloadsPanel.cpp
 // The downloads panel (UltraWebDownloadsPanel.h).
-// Version: 0.2.0 - long names cut with "…" (the whole name as the tooltip)
-// Version: 0.1.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloadsPanel.h"
+
+#include "UltraCanvasThemeFollow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
 
@@ -32,8 +32,10 @@ std::shared_ptr<UltraCanvasContainer> MakeRowBox(const std::string& id, float he
     return box;
 }
 
-std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::string& text, float width) {
-    auto button = CreateButton(id, 0, 0, width, kButtonHeight, text);
+// As wide as its text in the language in force.
+std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::string& text) {
+    auto button = CreateButton(id, 0, 0, 64, kButtonHeight, text);
+    button->size.width = CSSLayout::Dimension::Auto();
     button->layoutItem.SetFlexShrink(0);
     return button;
 }
@@ -49,21 +51,21 @@ UltraWebDownloadsPanel::UltraWebDownloadsPanel(DownloadList& list, std::function
     root_->layoutItem.SetFlexGrow(0);
     root_->layoutItem.SetFlexShrink(0);
     root_->SetPadding(4);
-    root_->SetBorders(1, Color(200, 200, 200));
+    UltraCanvasThemeFollow::Frame(root_, 1.0f, &ThemeRoles::line);
     ContainerStyle plain;
     plain.autoShowScrollbars = false;
     root_->SetContainerStyle(plain);
 
     auto header = MakeRowBox("uwDownloadsHeader", kRowHeight);
-    auto title = CreateLabel("uwDownloadsTitle", "Downloads");
+    auto title = CreateLabel("uwDownloadsTitle", Tr("Downloads"));
     title->SetFontSize(13);
     title->layoutItem.SetFlexGrow(1);
     title->layoutItem.SetFlexShrink(1);
     header->AddChild(title);
-    clearButton_ = MakeButton("uwDownloadsClear", "Clear finished", 124);
+    clearButton_ = MakeButton("uwDownloadsClear", Tr("Clear finished"));
     clearButton_->SetOnClick([this]() { list_.ClearFinished(); });
     header->AddChild(clearButton_);
-    closeButton_ = MakeButton("uwDownloadsClose", "Close", 64);
+    closeButton_ = MakeButton("uwDownloadsClose", Tr("Close"));
     closeButton_->SetOnClick([this]() { if (onClose) onClose(); });
     header->AddChild(closeButton_);
     root_->AddChild(header);
@@ -81,8 +83,8 @@ UltraWebDownloadsPanel::UltraWebDownloadsPanel(DownloadList& list, std::function
     rows_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     root_->AddChild(rows_);
 
-    empty_ = CreateLabel("uwDownloadsEmpty", "Nothing downloaded yet.");
-    empty_->SetTextColor(Color(110, 110, 110));
+    empty_ = CreateLabel("uwDownloadsEmpty", Tr("Nothing downloaded yet."));
+    UltraCanvasThemeFollow::Ink(empty_, &ThemeRoles::inkMuted);
     Rebuild();
 }
 
@@ -147,25 +149,25 @@ UltraWebDownloadsPanel::Row UltraWebDownloadsPanel::MakeRow(const DownloadEntry&
     row.box->AddChild(row.name);
 
     row.state = CreateLabel(id + "State", DownloadList::Describe(entry));
-    if (entry.state == DownloadEntry::State::Failed) row.state->SetTextColor(Color(176, 32, 32));
-    else row.state->SetTextColor(Color(90, 90, 90));
+    UltraCanvasThemeFollow::Ink(row.state, entry.state == DownloadEntry::State::Failed ? &ThemeRoles::danger
+                                                                                      : &ThemeRoles::inkMuted);
     row.state->layoutItem.SetFlexGrow(1);
     row.state->layoutItem.SetFlexShrink(1);
     row.box->AddChild(row.state);
 
     switch (entry.state) {
         case DownloadEntry::State::Running:
-            row.cancel = MakeButton(id + "Cancel", "Cancel", 70);
+            row.cancel = MakeButton(id + "Cancel", Tr("Cancel"));
             row.cancel->SetOnClick([this, downloadId]() { if (onCancel) onCancel(downloadId); });
             row.box->AddChild(row.cancel);
             break;
         case DownloadEntry::State::Saved:
-            row.open = MakeButton(id + "Open", "Open", 64);
+            row.open = MakeButton(id + "Open", Tr("Open"));
             row.open->SetOnClick([this, downloadId]() {
                 if (const DownloadEntry* e = list_.Find(downloadId)) if (onOpen) onOpen(*e);
             });
             row.box->AddChild(row.open);
-            row.showFolder = MakeButton(id + "Folder", "Show folder", 112);
+            row.showFolder = MakeButton(id + "Folder", Tr("Show folder"));
             row.showFolder->SetOnClick([this, downloadId]() {
                 if (const DownloadEntry* e = list_.Find(downloadId)) if (onShowFolder) onShowFolder(*e);
             });
@@ -176,8 +178,8 @@ UltraWebDownloadsPanel::Row UltraWebDownloadsPanel::MakeRow(const DownloadEntry&
             break;
     }
     if (entry.state != DownloadEntry::State::Running) {
-        row.remove = MakeButton(id + "Remove", "Remove", 76);
-        row.remove->SetTooltip("Remove from the list (the file stays)");
+        row.remove = MakeButton(id + "Remove", Tr("Remove"));
+        row.remove->SetTooltip(Tr("Remove from the list (the file stays)"));
         row.remove->SetOnClick([this, downloadId]() { list_.Remove(downloadId); });
         row.box->AddChild(row.remove);
     }

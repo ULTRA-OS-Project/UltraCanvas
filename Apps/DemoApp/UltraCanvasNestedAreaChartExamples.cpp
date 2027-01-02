@@ -1,11 +1,6 @@
 // Apps/DemoApp/UltraCanvasNestedAreaChartExamples.cpp
 // Nested Proportional Area Chart examples for the UltraCanvas Demo App
 // Programmer's guide: Docs/UltraCanvas/UltraCanvasNestedAreaChartExamples.md
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the controls,
-//                  each chart and the features in cards that wrap, every
-//                  label sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

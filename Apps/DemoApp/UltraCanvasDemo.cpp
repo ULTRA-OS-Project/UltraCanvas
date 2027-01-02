@@ -1,49 +1,5 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
-// Version: 1.0.37 - the source and documentation windows open over the demo's window, on its
-//                   monitor
-// Version: 1.0.36 - Text Document Support: "Word Documents (.docx, .doc, .odt)" (was "ODT Documents"), and
-//                  "Presentations (.pptx, .ppt, .odp)" (UltraCanvasPresentationExamples.cpp)
-// Version: 1.0.35 - Ridgeline Chart, Spiral Chart and WYSIWYG Editor: status Fully Implemented
-// Version: 1.0.34 - Widgets > Colour Picker: the description names the transparency slider
-// Version: 1.0.33 - Charts > Ternary Chart: status Fully Implemented (Phases 1-3 done)
-// Version: 1.0.32 - Charts > Spiral Chart (UltraCanvasSpiralChart)
-// Version: 1.0.31 - Charts > Ridgeline Chart: the Sleep variant (Phase 2)
-// Version: 1.0.30 - the category tree's item icons drawn in the row's text colour (white when selected)
-// Version: 1.0.29 - Widgets > Profile Picture (UltraCanvasProfilePicture)
-// Version: 1.0.28 - the shell follows the theme: header, legend, page area and scrollbars take a
-//                  dark (or high-contrast) theme's roles and change with it; the light look is kept
-// Version: 1.0.27 - Info Graphics: the "Waves info graphic" placeholder removed (Timeline Diagram > Wave)
-// Version: 1.0.26 - Charts > Ridgeline Chart (UltraCanvasRidgelineChart)
-// Version: 1.0.25 - Modules > Theme (UltraCanvasThemeExamples.cpp)
-// Version: 1.0.24 - Android: the tree filter's place and text are logged for the emulator test
-// Version: 1.0.23 - Charts > Histogram Chart (UltraCanvasHistogramChart)
-// Version: 1.0.22 - Charts > Line Chart: the Control Chart variant
-// Version: 1.0.21 - Charts > Ternary Chart: the Density variant (density bins, contours, zoom)
-// Version: 1.0.20 - Charts > Ternary Chart: Vote Swings, USDA Soil Texture and De Finetti variants
-// Version: 1.0.19 - Charts > Ternary Chart (UltraCanvasTernaryChart)
-// Version: 1.0.18 - Info Graphics > Performance Matrix and Charts > Importance-Performance Chart: fully implemented
-// Version: 1.0.17 - Info Graphics > Performance Matrix: the Calibration variant
-// Version: 1.0.16 - Bitmap Elements > JPEG XL Images (sample: media/images/jxl_art2.jxl)
-// Version: 1.0.15 - Info Graphics > Performance Matrix: the element replaces the placeholder
-// Version: 1.0.14 - Charts > Importance-Performance Chart (UltraCanvasImportancePerformanceChart)
-// Version: 1.0.13 - gray, 8 px scrollbars; the status legend as rows sized to their text
-// Version: 1.0.12 - no status bar; a fixed-width page keeps its width (min-width), so the
-//                  page area scrolls sideways when the window is narrower
-// Version: 1.0.11 - Widgets > Colour Palettes (UltraCanvasColorPaletteManager)
-// Version: 1.0.10 - A filter field over the component tree ("Reset" inside it); the List
-//                  View page holds the domain dashboard, which is no page of its own
-// Version: 1.0.9 - The image performance page is registered only with libvips, as it is built
-// Version: 1.0.8 - Browser build: the window fills the viewport; the audio, video and STL pages
-//                 stay out, and a category left without pages gets no tree node
-// Version: 1.0.7 - Run(showInfoWindow): no About window when the command line opens a page
-// Last Modified: 2026-11-10
-// V1.0.6: the header title wraps a long page description instead of cutting it off
-// V1.0.5: event.targetWindow read via weak_ptr lock()
-// V1.0.4: mainContainer scrollbars disabled (it is a pure layout wrapper and must
-//   never scroll the header away); displayContainer is now the explicit single
-//   scroll region (flex-grow:1, flex-shrink:1) and inserted examples are clamped
-//   with flex-shrink:1 so they can't overflow the right-side area.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -61,32 +17,6 @@
 #include "UltraCanvasPathUtf8.h"
 
 namespace UltraCanvas {
-    // Demo-wide scrollbar look: a slim, quiet gray bar - a light gray track
-    // carrying a mid-gray, round-ended ("pill") thumb that darkens under the
-    // pointer and while dragged. Registered as the application-wide default
-    // scrollbar style in Initialize() so every element's scrollbars (the content
-    // area, the navigation tree, list/tree/menu examples, …) share it.
-    //
-    // The thumb is a solid rounded rectangle (no grip image): its length tracks the
-    // visible fraction of the content (UpdateThumbRect scales it by
-    // viewportSize/contentSize), so the bar visibly represents how much of the full
-    // area is on screen, and it reacts to hover and drag via the thumb color states
-    // below. (Drawing the grip from an SVG would instead show a fixed-size centered
-    // capsule that hides the proportional length and can't change color on hover.)
-    static ScrollbarStyle DemoScrollbarStyle(const UltraCanvasTheme& theme = UltraCanvasTheme::Current()) {
-        ScrollbarStyle s;
-        s.trackSize         = 8;
-        s.trackColor        = Color(238, 238, 238, 255);
-        s.thumbColor        = Color(176, 176, 176, 255);
-        s.thumbHoverColor   = Color(150, 150, 150, 255);
-        s.thumbPressedColor = Color(128, 128, 128, 255);
-        s.thumbCornerRadius = s.trackSize / 2;          // fully rounded ends
-        s.trackCornerRadius = s.trackSize / 2;
-        // The same slim bar in a dark or a high-contrast theme's colours
-        if (theme.dark || theme.highContrast) s = ScrollbarStyle::FromTheme(theme, s);
-        return s;
-    }
-
     // The grey of the header and the legend: the light look's, or the
     // theme's panel
     static Color ShellBackground(const UltraCanvasTheme& theme) {
@@ -95,8 +25,8 @@ namespace UltraCanvas {
     }
 
     namespace {
-        // The page area: the page kit's page colour behind a page, and the
-        // demo's slim scrollbars, both again when the theme changes.
+        // The page area: the page kit's page colour behind a page, again when
+        // the theme changes.
         class DemoDisplayArea : public UltraCanvasContainer {
         public:
             explicit DemoDisplayArea(const std::string& identifier) : UltraCanvasContainer(identifier) {
@@ -118,10 +48,8 @@ namespace UltraCanvas {
                 // taller than the window was cut off at the window edge.
                 ContainerStyle style = GetContainerStyle();
                 style.autoShowScrollbars = true;
-                style.scrollbarStyle = DemoScrollbarStyle(theme);
+                style.scrollbarStyle = ScrollbarStyle::FromTheme(theme, style.scrollbarStyle);
                 SetContainerStyle(style);
-                // Elements made from now on take the same bars
-                SetDefaultScrollbarStyle(style.scrollbarStyle);
                 RequestRedraw();
             }
         };
@@ -445,12 +373,6 @@ namespace UltraCanvas {
     bool UltraCanvasDemoApplication::Initialize() {
         debugOutput << "Initializing UltraCanvas Demo Application..." << std::endl;
 
-        // Register the demo's blue scrollbar style as the application-wide default
-        // before any elements are created, so every element that owns a scrollbar
-        // (containers, the navigation tree, list/tree/menu/dropdown examples, …)
-        // adopts it for a consistent blue look.
-        SetDefaultScrollbarStyle(DemoScrollbarStyle());
-
         // Create main window using proper configuration
         WindowConfig config;
         config.title = TrF("UltraCanvas Framework {0} - Component Demonstration", ULTRACANVAS_DEMO_VERSION);
@@ -555,7 +477,8 @@ namespace UltraCanvas {
             pageRebuildPending = true;
             app->PostToUIThread([this]() {
                 pageRebuildPending = false;
-                if (!currentSelectedId.empty()) DisplayDemoItem(currentSelectedId);
+                // A copy: clearing the area empties currentSelectedId.
+                if (!currentSelectedId.empty()) DisplayDemoItem(std::string(currentSelectedId));
             });
         };
         displayContainer = displayArea;
@@ -860,7 +783,8 @@ namespace UltraCanvas {
                 .AddVariant("gauges", Tr("Round Gauges"))
                 .AddVariant("gauges", Tr("Progress &amp; Linear"))
                 .AddVariant("gauges", Tr("Specialized"))
-                .AddVariant("gauges", Tr("Analog"));
+                .AddVariant("gauges", Tr("Analog"))
+                .AddVariant("gauges", Tr("Clocks"));
 
         basicBuilder.AddItem("alert", Tr("Alert / Message Box"),
                              Tr("Modal, always-on-top alert dialogs (info, success, warning, error, confirm)"),
@@ -2300,16 +2224,45 @@ namespace UltraCanvas {
                              "DemoApp/UltraCanvasTextRenderingExamples.cpp",
                              "Docs/UltraCanvas/UltraCanvasTextRenderingExamples.md");
 
+        // Not in the browser: it hands no dictionaries to a program.
+#ifndef __EMSCRIPTEN__
+        toolsBuilder.AddItem("spellchecker", Tr("Spell checker and auto-correction"),
+                             Tr("Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too."),
+                             ImplementationStatus::FullyImplemented,
+                             [this]() { return CreateSpellCheckerExamples(); },
+                             "DemoApp/UltraCanvasSpellCheckerExamples.cpp",
+                             "Docs/UltraCanvas/UltraCanvasSpellChecker.md");
+
+        // Not in the browser either: the translator is not built for it.
+#ifdef ULTRACANVAS_DEMO_HAS_TRANSLATION
+        toolsBuilder.AddItem("translation", Tr("Translation"),
+                             Tr("Texts translated on this computer: no server, no account, and no text leaves it."),
+                             ImplementationStatus::FullyImplemented,
+                             [this]() { return CreateTranslationExamples(); },
+                             "DemoApp/UltraCanvasTranslationExamples.cpp",
+                             "Docs/Modules/UltraAI/OfflineTranslation.md");
+#else
+        toolsBuilder.AddItem("translation", Tr("Translation"),
+                             Tr("Texts translated on this computer: no server, no account, and no text leaves it."),
+                             ImplementationStatus::PartiallyImplemented,
+                             [this]() { return CreateMarkdownDocScreen(NormalizePath(GetResourcesDir()+"Docs/Modules/UltraAI/OfflineTranslation.md")); });
+#endif
+#endif
+
         auto modulesBuilder = DemoCategoryBuilder(this, DemoCategory::Modules);
         // Not in the browser: no audio backend (ULTRACANVAS_ENABLE_AUDIO is off).
 #ifndef __EMSCRIPTEN__
-        modulesBuilder.AddItem("audiofx", Tr("Audio FX"), Tr("Audio FX"),
+        modulesBuilder.AddItem("audiofx", Tr("Audio FX"),
+                               Tr("AudioFX - volume and dynamics, filters and EQ, delay and reverb, time and pitch applied to a sound, "
+                               "played against the original"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreateAudioFXExamples(); },
                                "DemoApp/UltraCanvasAudioFXExamples.cpp",
                                "Docs/Modules/AudioFX/README.md");
 #endif
-        modulesBuilder.AddItem("fileloader", Tr("File Loader"), Tr("File Loader"),
+        modulesBuilder.AddItem("fileloader", Tr("File Loader"),
+                               Tr("FileLoader - every format a program opens and saves, by kind, with its details; "
+                               "a file opened and saved through the same dialogs every application uses"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreateFileLoaderExamples(); },
                                "DemoApp/UltraCanvasFileLoaderExamples.cpp",
@@ -2354,13 +2307,17 @@ namespace UltraCanvas {
                                [this]() { return CreateModuleDocScreen("Docs/Modules/IODeviceManager"); });
 #endif
 #ifdef HAS_LIBVIPS
-        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"), Tr("Pixel FX"),
+        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"),
+                               Tr("PixelFX - colour adjustments, blur and sharpen, edge detection, morphology and blend modes "
+                               "applied to a picture"),
                                ImplementationStatus::FullyImplemented,
                                [this]() { return CreatePixelFXExamples(); },
                                "DemoApp/UltraCanvasPixelFXExamples.cpp",
                                "Docs/Modules/PixelFX/README.md");
 #else
-        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"), Tr("Pixel FX"),
+        modulesBuilder.AddItem("pixelfx", Tr("Pixel FX"),
+                               Tr("PixelFX - colour adjustments, blur and sharpen, edge detection, morphology and blend modes "
+                               "applied to a picture"),
                                ImplementationStatus::PartiallyImplemented,
                                [this]() { return CreateModuleDocScreen("Docs/Modules/PixelFX"); });
 #endif

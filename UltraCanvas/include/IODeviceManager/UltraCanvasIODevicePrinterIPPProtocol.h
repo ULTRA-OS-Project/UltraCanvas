@@ -12,7 +12,6 @@
 // turning print options into the attributes a job carries, and working out
 // whether a document goes to the printer as it is or has to be drawn first.
 // UltraCanvasIODevicePrinterIPP.cpp holds the part that needs a network.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

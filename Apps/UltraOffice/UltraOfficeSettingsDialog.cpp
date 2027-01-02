@@ -3,14 +3,6 @@
 // the framework's UltraCanvasSettingsPageKit; the controls are the
 // framework's elements (a text field, lists, checkboxes, buttons).
 //
-// Version: 0.3.2 - recent files kept: 50 offered, and the default General restores
-// Version: 0.3.1 - a font size with the language's decimal separator
-// Version: 0.3.0 - General: the tools (panels at the left, the default, or the toolbar at the top) and the icon rail
-// Version: 0.2.0 - a new document's font from every installed font (UltraCanvasFontPicker), the
-//                  recent fonts on top
-// Version: 0.1.1 - the format list on Saving wide enough for its names
-// Version: 0.1.0
-// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettingsDialog.h"
 
@@ -23,8 +15,10 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFontPicker.h"
+#include "UltraCanvasGalleryPicker.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasSettingsPageKit.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -69,6 +63,8 @@ struct DialogState : public UltraCanvasSettingsWindow {
     std::shared_ptr<UltraCanvasCheckbox> reopen;
     std::shared_ptr<UltraCanvasDropdown> tools;
     std::shared_ptr<UltraCanvasCheckbox> rail;
+
+    std::shared_ptr<UltraCanvasGalleryPicker> tabDesigns;
 
     std::shared_ptr<UltraCanvasDropdown> format;
     std::shared_ptr<UltraCanvasCheckbox> autosave;
@@ -141,6 +137,7 @@ void Refresh(DialogState* d) {
         d->rail->SetChecked(s.GetToolRail());
         d->rail->SetDisabled(s.GetToolLayout() == ToolLayout::Toolbar);   // the panels' alone
     }
+    if (d->tabDesigns) SetPickedTabDesign(*d->tabDesigns, s.GetTabDesign());
     if (d->format) d->format->SetSelectedIndex(s.GetSaveFormat() == SaveFormat::OpenDocument ? 1 : 0, false);
     if (d->autosave) d->autosave->SetChecked(s.GetAutosave());
     if (d->recovery) d->recovery->SetChecked(s.GetRecoveryCopies());
@@ -443,17 +440,35 @@ std::shared_ptr<UltraCanvasContainer> BuildPresentations(DialogState* d) {
     return parts.page;
 }
 
+// ===== TAB STYLE =====
+
+std::shared_ptr<UltraCanvasContainer> BuildTabStyle(DialogState* d) {
+    TabDesignPickerOptions options;
+    options.titles = {"letter.docx", "budget.xlsx", "talk.pptx"};   // what the strip shows: file names
+    options.showUnsavedDot = true;
+    TabDesignPage made = MakeTabDesignPage("office-set-tabs", d->Settings().GetTabDesign(), [d](TabDesign design) {
+        if (d->syncing) return;
+        d->Settings().SetTabDesign(design);
+        Changed(d);
+    }, options);
+    d->tabDesigns = made.designs;
+    AddReset(d, kSettingsTabs, [](OfficeSettings& s) { s.SetTabDesign(OfficeSettings::kDefaultTabDesign); });
+    return made.page;
+}
+
 void Build(DialogState* d, UltraOfficeWindow& owner) {
     d->owner = &owner;
     SettingsWindowOptions options;
     options.width = 760;
-    options.height = 600;
+    options.height = 690;   // every tab design in view at once
     options.treeWidth = 170;
     options.closeLabel = Tr("Close");
     if (!d->Create(&owner, Tr("UltraOffice - Settings"), options)) return;
     d->restoreButton->SetText(Tr("Restore defaults"));
     d->AddSection(kSettingsGeneral, Tr("General"));
     d->AddPage(kSettingsGeneral, BuildGeneral(d));
+    d->AddSection(kSettingsTabs, Tr("Tab style"));
+    d->AddPage(kSettingsTabs, BuildTabStyle(d));
     d->AddSection(kSettingsSaving, Tr("Saving"));
     d->AddPage(kSettingsSaving, BuildSaving(d));
     d->AddSection(kSettingsDocuments, Tr("Documents"));

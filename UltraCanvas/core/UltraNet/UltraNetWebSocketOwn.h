@@ -11,8 +11,6 @@
 // One object is one connection, already upgraded. It keeps no thread and no
 // lock: its owner (UltraNetWebSocket.cpp) calls Send and Receive under one
 // mutex, since a TLS connection is read and written by one thread at a time.
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

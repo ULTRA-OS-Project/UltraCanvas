@@ -18,10 +18,6 @@
 //     wants the transfer's connection to exist, so a wish made before the
 //     connect is kept and applied on a later turn). The stall check is
 //     switched off while paused.
-// Version: 0.4.1 - a body named by file (bodyFilePath) is streamed from it on the
-//                  multi worker, as on the synchronous path
-// Version: 0.4.0 - a body named by file (bodyFilePath) is read and sent
-// Version: 0.3.0 (Stage 2)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"
@@ -93,6 +89,7 @@ public:
                 UltraNetResponse r;
                 r.statusMessage = "curl_easy_init() failed";
                 r.transferError = r.statusMessage;
+                r.transferCode  = UltraNetResultCode::InsufficientMemory;
                 cb(r);
             }
             return UltraNetInvalidHandle;
@@ -109,6 +106,7 @@ public:
                     UltraNetResponse r;
                     r.statusMessage = bodyOpened.message;
                     r.transferError = r.statusMessage;
+                    r.transferCode  = bodyOpened.code;
                     a->onComplete(r);
                 }
                 return UltraNetInvalidHandle;
@@ -125,6 +123,7 @@ public:
                 UltraNetResponse r;
                 r.statusMessage = opened.message;
                 r.transferError = r.statusMessage;
+                r.transferCode  = opened.code;
                 a->onComplete(r);
             }
             return UltraNetInvalidHandle;
@@ -372,6 +371,7 @@ private:
         r.statusCode    = 0;
         r.statusMessage = "Cancelled";
         r.transferError = r.statusMessage;
+        r.transferCode  = UltraNetResultCode::Cancelled;
         if (a.onComplete) a.onComplete(r);
     }
 
@@ -403,6 +403,7 @@ UltraNetHandle UltraNet_HttpRequestAsync(
             UltraNetResponse r;
             r.statusMessage = "URL is empty";
             r.transferError = r.statusMessage;
+            r.transferCode  = UltraNetResultCode::InvalidUrl;
             onComplete(r);
         }
         return UltraNetInvalidHandle;

@@ -1,5 +1,4 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
@@ -27,6 +26,10 @@ namespace UltraNewsAdmin {
 namespace {
 constexpr float kListWidth = 380.0f;
 constexpr float kPreviewWidth = 330.0f;
+// Where the sign-in dialog's help leads: the app's guide, *Signing in* - who
+// may sign in, how an account becomes an operator, what each refusal means.
+constexpr const char* kSignInHelpUrl =
+    "https://github.com/ULTRA-OS-Project/UltraCanvas/blob/main/Docs/UltraNewsAdmin/README.md#signing-in";
 // The width a picture has in the preview's page: the pane less its padding and the page's.
 constexpr float kPreviewPictureWidth = kPreviewWidth - 34.0f;
 constexpr float kThumbWidth = 96.0f, kThumbHeight = 54.0f;
@@ -136,6 +139,11 @@ void SignInDialog(UltraCanvasWindowBase* parent, const NewsAdminSettings& settin
     dialog->AddChild(spacer);
 
     auto buttons = Ui::MakeRow("nsButtons", Ui::kControlHeight + 4);
+    auto help = Ui::MakePill("nsHelp", Tr("Help with signing in"), 170, ButtonVariant::Ghost);
+    help->SetTextColors(Ui::Roles().accent, Ui::Roles().accentHover);   // the accent: it reads as a link
+    help->SetTooltip(Tr("Opens the guide in your web browser: who may sign in and what to do when it is refused."));
+    help->onClick = []() { OpenURL(kSignInHelpUrl); };
+    buttons->AddChild(help);
     buttons->AddStretchSpacer(1);
     auto cancel = Ui::MakePill("nsCancel", Tr("Cancel"), 90);
     cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
@@ -272,7 +280,7 @@ bool NewsAdminWindow::Create() {
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) {
         app_.PostToUIThread([this]() {
             ShowPosts(posts_);
-            if (editorOpen_) ShowEditor(editing_);
+            RedrawEditor();
         });
     });
 
@@ -465,7 +473,9 @@ void NewsAdminWindow::ShowEmpty(const std::string& text) {
     ShowPreview();
 }
 
-void NewsAdminWindow::ShowEditor(const Post& post) {
+// The post by value: ShowEmpty() empties editing_, and a reference to it - the
+// post redrawn is the one being edited - would be emptied with it.
+void NewsAdminWindow::ShowEditor(Post post) {
     ShowEmpty("");
     editorOpen_ = true;
     editing_ = post;
@@ -587,6 +597,28 @@ void NewsAdminWindow::ShowEditor(const Post& post) {
     ShowPreview();
 }
 
+// The same post drawn again in new colours. What is typed and not saved yet
+// goes back into the fields as it was, a time still being written too.
+void NewsAdminWindow::RedrawEditor() {
+    if (!editorOpen_ || !title_) return;
+    window_->ClearFocus();   // a caption being written is saved when its field is left
+    const std::string title = title_->GetText(), slug = slug_->GetText(), summary = summary_->GetText(), link = link_->GetText();
+    const std::string published = publishedAt_->GetText(), expires = expiresAt_->GetText(), body = body_->GetText();
+    const int category = category_->GetSelectedIndex();
+    const bool pinned = pinned_->IsChecked();
+    ShowEditor(editing_);
+    title_->SetText(title);
+    slug_->SetText(slug);
+    summary_->SetText(summary);
+    link_->SetText(link);
+    publishedAt_->SetText(published);
+    expiresAt_->SetText(expires);
+    body_->SetText(body, false);
+    category_->SetSelectedIndex(category, false);
+    pinned_->SetChecked(pinned);
+    PreviewSoon();
+}
+
 // ===========================================================================
 // The preview
 // ===========================================================================
@@ -641,7 +673,7 @@ void NewsAdminWindow::ShowPreview() {
     pane.AddChild(Ui::MakeLine("napDesktopCaption", Tr("On the desktop"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     auto widget = Ui::MakeColumn("napWidget", 4);
     widget->SetBackgroundColor(roles.panel);
-    widget->SetBorders(1, roles.line, 8);
+    widget->SetBorders(1, roles.line, ThemeRadius::Surface);
     widget->SetPadding(10);
     widget->AddChild(Ui::MakeLine("napWidgetTitle", "ULTRA OS News", Ui::SizeBody(), LabelVariant::Body, FontWeight::Bold));
     widget->AddChild(Ui::MakeLine("napWidgetFrom", Tr("From the ULTRA OS team"), Ui::SizeSmall(), LabelVariant::Muted));
@@ -673,7 +705,7 @@ void NewsAdminWindow::ShowPreview() {
     pane.AddChild(Ui::MakeLine("napPageCaption", Tr("On the news page"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     auto page = Ui::MakeColumn("napPage", 8);
     page->SetBackgroundColor(roles.well);
-    page->SetBorders(1, roles.line, 8);
+    page->SetBorders(1, roles.line, ThemeRadius::Surface);
     page->SetPadding(12);
     std::string line = CategoryLabel(post.category) + "  ·  " + day;
     if (post.pinned) line = Tr("Pinned") + "  ·  " + line;
@@ -955,8 +987,8 @@ void NewsAdminWindow::ShowPictures() {
         auto button = Ui::MakePill("naePicturesAddButton", Tr("Add a picture..."), 120);
         button->onClick = [this]() { AddPicture(); };
         add->AddChild(button);
-        auto hint = Ui::MakeWrapped("naePicturesHint", editing_.pictures.empty() ? Tr("PNG, JPEG or WebP. The first one is the cover.")
-                                                                                 : Tr("PNG, JPEG or WebP."),
+        auto hint = Ui::MakeWrapped("naePicturesHint", editing_.pictures.empty() ? Tr("A photo, a drawing or a 3D model. The first one is the cover.")
+                                                                                 : Tr("A photo, a drawing or a 3D model."),
                                     Ui::SizeSmall(), LabelVariant::Faint);
         hint->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
         add->AddChild(hint);
@@ -969,20 +1001,24 @@ void NewsAdminWindow::ShowPictures() {
 void NewsAdminWindow::AddPicture() {
     if (editing_.id == 0 || !staff_.mayWrite) return;
     FileDialogOptions options;
-    options.SetTitle(Tr("Add a picture"))
-        .AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "webp"})
-        .SetParentWindow(window_.get());
+    options.SetTitle(Tr("Add a picture")).SetParentWindow(window_.get());
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this, postId = editing_.id](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
-        FileBytesResult file = UltraCanvasFileLoader::LoadFile(path, false);
-        if (!file.success) {
-            SetNotice(TrF("The picture could not be read: {0}", file.error));
-            return;
-        }
-        const std::string name = PathToUtf8(PathFromUtf8(path).filename());
         SetNotice(Tr("Sending the picture..."));
-        async_.Run([service = Service(), postId, bytes = std::string(file.bytes.begin(), file.bytes.end()), name]() {
-                       return service.AddPicture(postId, bytes, name, "");
+        async_.Run([service = Service(), postId, path]() {
+                       // The service takes PNG, JPEG and WebP and keeps a
+                       // picture at most 1920 pixels wide.
+                       FilePictureFormats formats;
+                       formats.types = {"png", "jpg", "webp"};
+                       formats.maxSide = formats.drawnSide = 1920;
+                       formats.maxBytes = 7 * 1024 * 1024;
+                       FilePictureFile picture;
+                       std::string reason;
+                       if (!UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, reason))
+                           return Result<Picture>::Fail(Error{"unreadable", reason, 0});
+                       return service.AddPicture(postId, std::string(picture.bytes.begin(), picture.bytes.end()),
+                                                 picture.name, "");
                    },
                    [this, postId](const Result<Picture>& added) {
                        if (!added) {

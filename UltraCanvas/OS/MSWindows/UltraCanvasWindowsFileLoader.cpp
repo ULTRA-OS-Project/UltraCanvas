@@ -15,10 +15,6 @@
 // So what each one points at is kept for the life of the process, with the
 // date the shortcut was written: the first call reads them all, a later one
 // lists the folder and reads the few that are new or were used again.
-// Version: 1.2.0 - ListSystemRecentFiles reads a shortcut once: later calls only those written since
-// Version: 1.1.0 - ListSystemRecentFiles: the Recent folder's shortcuts, newest first
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

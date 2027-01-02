@@ -466,7 +466,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `OpenWithDefaultApplication` / `OpenWithApplication` /
     `OpenWithApplicationPath` — detached launches (default handler /
     enumerated app / user-picked executable; on Linux/BSD that path may also
-    be a `.desktop` file, whose own command is what then runs).
+    be a `.desktop` file, whose own command is what then runs). A folder
+    opens in the file manager; `CanOpenFolders` says whether there is one.
+  - `ShowInFileManager` — a file's folder in the file manager, the file
+    selected ("Show in folder").
   - `RunsCodeWhenOpened` — whether opening a file of this name would run
     code (a program, script, installer, shortcut, disk image), by name
     alone: what a mail attachment or a preview must never open. UltraMail,
@@ -565,9 +568,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
 - **UltraCanvasLaunchAtLogin** (`UltraCanvasLaunchAtLogin.h`) — starting a
   program when the user signs in: `SetLaunchAtLogin(entry, enabled, error)`,
   `IsLaunchAtLoginEnabled(id)`, `LaunchAtLoginAvailable()`,
-  `LaunchAtLoginCommand(entry)`; `LaunchAtLoginEntry` (id, name, comment, icon,
-  executable - empty for this program, the AppImage or the .app bundle -
-  and arguments). The computer's own list is the record, so an entry switched
+  `LaunchAtLoginCommand(entry)`, `LaunchAtLoginArguments(entry)` (to start the
+  same now); `LaunchAtLoginEntry` (id, name, comment, icon,
+  executable - empty for this program, the AppImage, the package's launcher
+  script or the .app bundle -, arguments, `background` for a program without a
+  window). The computer's own list is the record, so an entry switched
   off there reads as off. Backends: `OS/Linux/UltraCanvasLinuxLaunchAtLogin.cpp`
   (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart`, `Hidden=true` over a
   system one), `OS/MSWindows/UltraCanvasWindowsLaunchAtLogin.cpp` (the HKCU
@@ -576,7 +581,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RunAtLoad`). Not available in a Flatpak, a Snap or an MSIX package; Android,
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
-  General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+  General > Startup*, UltraToDo and UltraAI (sharing with the Ultra AI Pool
+  while it is closed) use it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
 - **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
   for the user, without an administrator, and taking it away again:
   `InstallUserFontFile(source, options, result, error)` (`fileName` to install
@@ -648,8 +654,18 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   settings window set the style; it, UltraSnip's and UOS-Settings (a main
   window with the logo above its tree, through `SettingsWindowOptions`) are
   built on the kit; the demo's *Widgets > Settings Window* page shows it.
-  Core in `core/UltraCanvasSettingsPageKit.cpp`. See
+  A section takes an icon (`AddSection`), a group of settings a framed box
+  (`MakeCard`). Core in `core/UltraCanvasSettingsPageKit.cpp`. See
   `Docs/UltraCanvas/UltraCanvasSettingsPageKit.md`.
+
+- **UltraCanvasAppExtension** (`UltraCanvasAppExtension.h`, header only) —
+  features another edition of an application adds from source files the
+  application does not know: `UltraCanvasAppExtensions<Interface>` keeps the
+  ones registered before `main()`, and the application calls them through its
+  own interface (`UltraPaintExtension`, `ArtCreatorExtension`,
+  `UltraOfficeExtension`, `UltraFilerExtension`, `ChatCubeExtension`). The
+  CMake variable `ULTRACANVAS_EXTRA_DIRS` builds such an edition's folder with
+  this repository. See `Docs/UltraCanvas/UltraCanvasAppExtension.md`.
 
 - **UltraCanvasSingleInstance** (`UltraCanvasSingleInstance.h`) — one running
   copy of an application per user, built on UltraCanvasInstanceLock: a second
@@ -663,11 +679,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
   UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
-  UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
+  UltraAuthenticator, UltraAccount, UltraAffiliates, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
-  ArtCreator, UltraVideo, AnchorPoint). See
+  ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
+  applications can control the application once its user has allowed it
+  (`UltraCanvasScriptBridge.h`, §13; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
+
+- **UltraCanvasLaunchScreen** (`UltraCanvasLaunchScreen.h`) — the monitor a
+  program is started from, handed to it in its environment: its first window
+  opens there, and a copy already running shows its window there. Automatic at
+  both ends; a desktop names the clicked monitor with
+  `SetLaunchScreenProvider(provider)`. Core in
+  `core/UltraCanvasLaunchScreen.cpp`, `Tests/LaunchScreenTest.cpp`.
 
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
   run": what it takes to start a program that is inside an archive, whose
@@ -779,9 +804,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Forget` ends it. Elsewhere `Supported()` is false and nothing is kept
   (`core/UltraCanvasFolderAccess.cpp`). Files a provider has not put on the
   device: `ReadCloudPlaceholder` (an iCloud `.<name>.icloud` stand-in read as
-  its file, every platform), `NeedsDownload` and `Download` (a coordinated
-  read on iOS, done on the UI thread) - the file display lists and fetches
-  them on open (`FilerEntry::notDownloaded`). Test: `FolderAccessTest`.
+  its file, every platform), `CloudPlaceholderPath`, `NeedsDownload`,
+  `Download` (a coordinated read on iOS, done on the UI thread) and
+  `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
+  display lists them (`FilerEntry::notDownloaded`) and fetches them before an
+  open, an *Open with* another application, a copy or a move, and for a
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB); the media
+  viewer lists them among a folder's files and fetches the one it reaches
+  (`onFileDownloaded`). Test:
+  `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
 - **UltraCanvasCompoundFile** (`UltraCanvasCompoundFile.h`) — read-only OLE2
@@ -905,6 +936,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   PowerPoint reader's charts, and a workbook's. In
   `core/UltraCanvasDrawingML.cpp`.
   See `Docs/UltraCanvas/UltraCanvasDrawingML.md`.
+- **UltraCanvasDrawingMLPresets** (`UltraCanvasDrawingMLPresets.h`) — DrawingML's
+  187 preset shapes as ECMA-376 defines them: `EvaluateDrawingMLPreset` (a
+  preset's paths - filled, shaded, stroked - and its text rectangle for a
+  box's size and the shape's adjust values), `DrawingMLPresetAdjustDefaults`,
+  `IsDrawingMLPreset`, `DrawingMLAdjustValue` (`PptxShape::adjustValues`).
+  The slide renderer's outlines and text boxes, the `.odp` writer's presets.
+  In `core/UltraCanvasDrawingMLPresets.cpp`, its table
+  `core/UltraCanvasDrawingMLPresetData.inc` generated by
+  `scripts/generate_drawingml_presets.py` from the standard's
+  `presetShapeDefinitions.xml`.
+  See `Docs/UltraCanvas/UltraCanvasDrawingMLPresets.md`.
 - **UltraCanvasSpreadsheetChart** (`UltraCanvasSpreadsheetChart.h`) — charts
   on a spreadsheet: `SpreadsheetChart` (a `RichChart` anchored to two cells
   with offsets, its series `SpreadsheetChartSeries` ranges of cells),
@@ -927,6 +969,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetChart.cpp`, `core/UltraCanvasSpreadsheetChartIO.cpp`,
   `core/UltraCanvasSpreadsheetChartGallery.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#charts`.
+- **UltraCanvasSpreadsheetPicture** (`UltraCanvasSpreadsheetPicture.h`) —
+  pictures on a spreadsheet: `SpreadsheetPicture` (the bytes as their file
+  holds them, the type, a name, the alt text, a two-cell
+  `SpreadsheetChartAnchor`), `MakeSpreadsheetPicture`,
+  `SpreadsheetPictureMimeType` / `SpreadsheetPictureExtension`,
+  `SpreadsheetPictureOwnSize`, `PlaceSpreadsheetPicture` (at a cell at its own
+  size, made smaller to fit), `DrawSpreadsheetPicture` (decoded through
+  `UCImage`, a metafile through the vector formats), and the .ods parts
+  (`ReadOdsPictures`, `WriteOdsSheetPictureFrames`,
+  `OdsPictureManifestEntries`); the .xlsx `xdr:pic` and `xl/media` parts are
+  read and written with the charts' drawing (`ReadXlsxSheetCharts`,
+  `WriteXlsxCharts`). A sheet keeps them (`SpreadsheetSheet::GetPictures`);
+  the grid inserts (`InsertPicture`, `InsertPictureFromData`), draws,
+  selects, moves, resizes, deletes, copies, pastes and undoes them, and
+  prints them. In `core/UltraCanvasSpreadsheetPicture.cpp`,
+  `core/UltraCanvasSpreadsheetChartIO.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pictures`.
 - **UltraCanvasSpreadsheetPivot** (`UltraCanvasSpreadsheetPivot.h`) — pivot
   tables: `SpreadsheetPivotTable` (a source block, row / column / filter
   fields `PivotField` with order, subtotals, hidden items and `PivotGrouping`,
@@ -1211,6 +1270,41 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   application under `Apps/` that follows the desktop offers it.
   See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
 
+  How a tab strip looks is a design of `UltraCanvasTabDesign.h`: `TabDesign`
+  (filled capsule, outlined capsule, boxes, line below, line above, rounded),
+  `ApplyTabDesign` puts one on an `UltraCanvasTabbedContainer` in the theme's
+  colours, `TabDesignId` / `TabDesignFromId` are its words for a settings
+  file, and `CreateTabDesignPicker` is the settings control - an
+  `UltraCanvasGalleryPicker` with every design drawn as an example strip.
+  `MakeTabDesignPage` is that control on a whole settings page (SettingsPageKit).
+  UltraPaint, ArtCreator, UltraFiler, UltraWeb and UltraOffice offer it
+  (Settings, Tab style).
+  `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
+
+  Every scrollbar is one: `UltraCanvasTheme::shape` (`ThemeShape`,
+  `ThemeScrollbar`: thumb, distance, ends, when it shows), filled from the
+  host and the three choices of `Appearance.conf` (`scrollbar`,
+  `scrollbarshow`, `corners`; UOS-Settings > Appearance > Look > Shape), an
+  Own theme's by `TakeHostShape`. `UltraCanvasScrollbarPainter.h` holds
+  `ScrollbarStyle` (its `Gutter()` is the room a layout keeps beside the
+  content), `ScrollbarPainter` (place, geometry, drawing, hit test) and
+  `PaintedScrollbar`, one bar of an element that paints its whole view itself
+  (file view, album, text area, rich text edit, spreadsheet, Markdown view,
+  calendar, video timeline); `UltraCanvasScrollbar` is the element everything
+  else uses. `scripts/check_ui_reuse.py` refuses a bar drawn otherwise and
+  `ScrollbarShapeTest` measures them all. See *The shape* in
+  `Docs/UltraCanvas/UltraCanvasTheme.md` and
+  `Docs/UltraCanvas/UltraCanvasScrollbarExamples.md`.
+
+  Corners, the focus line and the rows of an opened list are the theme's as
+  well: `ThemeShape::controlRadius`, `surfaceRadius`, `markRadius` and
+  `focusWidth`, set by the person's `corners`; a style's radius is one of
+  `ThemeRadius` unless it states a number (`ThemeCorners` resolves it), its row
+  height 0 means `UltraCanvasTheme::RowHeight`. `UltraCanvasControlFrame.h`
+  (`DrawControlFrame`, `DrawFocusLine`) draws the face, border and focus line
+  of every control. `check_ui_reuse.py` refuses corners that start at a number
+  and a focus line stroked by hand; `ControlShapeTest` measures them.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,
@@ -1264,6 +1358,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `UltraCanvasSmoothScroll`.
   See `Docs/UltraCanvas/UltraCanvasFontViewer.md`.
 
+- **UltraCanvasQRCode** (`Plugins/QRCode/UltraCanvasQRCode.h`) — a QR code as
+  an element (module and finder styles, colours, gradient, logo), and
+  `QRCodeUtils` around it: `GenerateQRCode`, `ExportToSVG`, and the reading
+  (zbar; `IsDecoderAvailable`) - `ScanQRCodeImage` for pixels and camera
+  frames, `ScanQRCodeFile` for a file, `ScanQRCodePicture` for a still picture
+  a person chose, read thoroughly. On Android and iOS as well. QRreader
+  (`Apps/QRreader`) is the application built on it: pictures through the last
+  one, and on a phone the camera's frames through the first.
+  See `Docs/UltraCanvas/UltraCanvasQRCodeExamples.md`.
+
 - **UltraCanvasMediaViewerWindow** (`UltraCanvasMediaViewerWindow.h`) — one
   file, full size, in its own window: an `UltraCanvasMediaViewer` filling a
   top-level window, opened over the window the user is looking at. The
@@ -1283,6 +1387,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   zoom and pan over a dark lightbox; this is the general one.
   See `Docs/UltraCanvas/UltraCanvasMediaViewerWindow.md`.
 
+- **UCAudioStreamDecoder** (`UltraCanvasAudio.h`) — MP3 decoded while it
+  comes in, for audio with no end (an internet radio): `Open(read, rate,
+  channels)`, `ReadFrames(out, frames)`; its samples go to
+  `UltraCanvasAudioPlayer::PushSinkFrames`. See
+  `Docs/UltraCanvas/UltraCanvasAudio.md`, *Decoding a stream*.
 - **UltraCanvasAudioFileInfo** (`UltraCanvasAudioFileInfo.h`) — a sound
   file's facts and tags from its headers, without a decoder: format, codec,
   length, sample rate, channels, bit depth, bit rate, encoder; title, artist,
@@ -1317,11 +1426,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.
   See `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md`.
 
+- **UltraCanvasScreenPicture** (`UltraCanvasScreenPicture.h`) — a screen as a
+  chooser shows it: drawn as what it is (`ScreenShape`: a monitor on its
+  stand, a laptop with its keyboard, a tablet; `ScreenPicture::Make`, `Svg`),
+  called what a person calls it (`TitleOf`: *DELL U2720Q*, *Built-in screen
+  of XPS 13 9310*), with its size, resolution and DPI (`MeasuresOf`,
+  `LineOf`). What the screen shows is the caller's: a wallpaper, a number and
+  a name, or the real capture. Used by UOS-Settings, UltraSnip and ChatCube.
+  Core in `core/UltraCanvasScreenPicture.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasScreenPicture.md`.
+
 - **UltraCanvasMapView** (`UltraCanvasMapView.h`) — a map of the world from
   OpenStreetMap's tiles (or another slippy-map server): the element (drag,
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in
   a list's row) and `RenderMapToRgba` (a map picture); one tile cache for
   the program, fetched through UltraNet within OpenStreetMap's usage policy.
+  `SetMarkers` puts many places on it at once (`MapMarker`: colour, radius,
+  circle or diamond, tooltip; `onMarkerClicked`), as UltraAI's pool map does.
   Moved from ChatCube's location window. Core in `core/UltraCanvasMapView.cpp`.
   See `Docs/UltraCanvas/UltraCanvasMapView.md`.
 
@@ -1423,7 +1544,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     display settings (`ms-settings:display`; System Settings > Displays;
     the desktop's display tool on Linux).
   - `ReadAudioOutput` → `DesktopAudioOutput` (the default output's name,
-    volume and mute), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
+    volume and mute, whether it is a headset, whether it is on Bluetooth), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
     loudspeaker through the sound server (libpulse loaded at run time:
     PulseAudio or PipeWire; Core Audio's `IAudioEndpointVolume` on Windows).
   - `PublishNotice` / `RemoveNotice` / `ReadNotices` / `ReadNotice` /
@@ -1438,7 +1559,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     thread, Windows `RegisterHotKey` on its own thread; fails with a reason
     elsewhere and when another program holds it). `"Super"` alone is a tap
     of the Super key - a low-level keyboard hook on Windows, XInput2's raw
-    key events on X11 - which neither grabs.
+    key events on X11 - which neither grabs. `IsSessionManaged` (static): the
+    session gives the shortcuts out (Wayland).
   - `UltraCanvasTrayHost` - `Start(onChanged, &error)` / `Stop()` (joins) /
     `ListIcons()` (`DesktopTrayIcon`: tooltip, PNG, program, balloon, and
     `menu` as `DesktopTrayMenuItem`s where the program hands it over as
@@ -1535,12 +1657,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `ServeIdleInhibition` serves it); `GetScreenBrightness` /
   `SetScreenBrightness` (the backlight, 1..100); `IsOnBattery`;
   `CanSuspend` / `Suspend`. Core in `core/UltraCanvasSystemPower.cpp`
-  (argument checks, the fallback that says "the system does it" on Windows
-  and macOS); backend `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
+  (argument checks); on Windows and macOS the idle time, the inhibitors and
+  the battery only, since the system dims and suspends itself
+  (`OS/MSWindows/UltraCanvasWindowsSystemPower.cpp`,
+  `OS/MacOS/UltraCanvasMacOSSystemPower.cpp`); backend
+  `OS/Linux/UltraCanvasLinuxSystemPower.cpp` (the X
   server's `IDLETIME` counter and its screen saver's state, or the
   compositor's `ext-idle-notify` in a Wayland build; logind over GDBus,
   `/sys/class/backlight`, `/sys/class/power_supply`); internal `UltraCanvasSystemPowerBackend.h`.
-  Used by UltraDesktop (dimming and suspend on idle) and UOS-Settings. See
+  Used by UltraDesktop (dimming and suspend on idle), UOS-Settings and UltraAI
+  (sharing with the Ultra AI Pool while nobody is there). See
   `Docs/UltraCanvas/UltraCanvasSystemPower.md`.
 
 - **UltraCanvasClipboardHistory** (`UltraCanvasClipboardHistory.h`,
@@ -1629,6 +1755,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasTableFormatBox.cpp`. See
   `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
+- **UltraCanvasShortcutInput** (`UltraCanvasShortcutInput.h`) — a button that
+  takes a keyboard shortcut by its being pressed: a click makes it listen,
+  Escape keeps the old one, Backspace takes it away; `onAccept`, `onChanged`,
+  `onListening`. Its value is **KeyShortcut** (`UltraCanvasKeyShortcut.h`, no
+  UI): `Parse`, `ToString`, `FromEvent`, `IsUsableGlobally`, in the spelling
+  of `UltraCanvasGlobalShortcut::Start`. Core in
+  `core/UltraCanvasShortcutInput.cpp` and `core/UltraCanvasKeyShortcut.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasShortcutInput.md`.
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
   from the top-left square, a label says "3 × 4 table", a click picks
@@ -1701,11 +1835,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
 
+- **UltraCanvasPictureDecodeQueue** (`UltraCanvasPictureDecodeQueue.h`) — the
+  pictures a scrolling view draws, decoded on worker threads to the exact
+  pixels they cover and kept within a budget: `Find` (a lookup, never a
+  decode), `Want` (the most urgent first, in place of what was asked before),
+  `Forget`, `SetBudget`. Used by UltraCanvasAlbum
+  (`AlbumConfig::decodeInBackground`). See
+  `Docs/UltraCanvas/UltraCanvasPictureDecodeQueue.md`.
+
 - **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
-  videos of the device, read only, behind the platform's permission: `Open`,
+  videos of the device, behind the platform's permission: `Open`,
   `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
   NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
-  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `Perform`
+  (share, trash, favourite; `CanPerform`), `onChanged`;
   every call and answer on the UI thread. Backends: Android's MediaStore
   (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
   the Pictures and Videos folders on desktops
@@ -1730,6 +1873,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   without it nothing is reported. Used by `UltraCanvasMediaViewer` to forget
   Unlock's passwords, and by UltraPaint for the passwords of a drop. See
   `Docs/UltraCanvas/UltraCanvasSessionLock.md`.
+
+- **UltraCanvasTrayIcon** (`UltraCanvasTrayIcon.h`) — a program's own icon in
+  the notification area (the tray on Windows, a panel's StatusNotifierItem
+  area on Linux, the menu bar on macOS): a click (`onActivate`) and a menu of
+  `TrayMenuEntry` items (`Item`, `Check`, `Separator`), callbacks on the UI
+  thread. `Show(id, iconFile, tooltip, &error)` / `Hide()` / `SetTooltip` /
+  `SetMenu` / `IsAvailable`. Shared half and fallback in
+  `core/UltraCanvasTrayIcon.cpp`, the contract in
+  `UltraCanvasTrayIconBackend.h`; backends `OS/Linux/UltraCanvasLinuxTrayIcon.cpp`
+  (StatusNotifierItem + dbusmenu on a thread and private GDBus connection of
+  its own, re-registered when a watcher appears),
+  `OS/MSWindows/UltraCanvasWindowsTrayIcon.cpp` (`Shell_NotifyIcon`, a pop-up
+  menu, `TaskbarCreated`), `OS/MacOS/UltraCanvasMacOSTrayIcon.mm`
+  (`NSStatusItem`). The hosting side is `UltraCanvasTrayHost`
+  (UltraCanvasDesktopShell). Tested by `Tests/TrayIconTest.cpp` against that
+  host under `dbus-run-session`. Used by UltraClipboard. See
+  `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
 
 - **UltraCanvasSmoothScroll** (`UltraCanvasSmoothScroll.h`) — framework-wide
   smooth scrolling and wheel zoom. Scrolling glides to its target instead of
@@ -1779,9 +1939,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `RefreshSensors(snapshot)` — re-reads temperatures, clocks, utilisation,
     the memory in use and link state in place, never adding or removing a
     device, so a monitor loop keeps its indices.
+  - `MemoryInfo::installedBytes` — the memory in the machine, of which the
+    system can use `totalBytes` (built-in graphics and the firmware keep the
+    rest); 0 where it cannot be read. On Linux from the device manager's
+    database, which needs no root.
   - `MemoryInfo::usage` (`MemoryUsage`) — what the memory is used for:
     applications, the system, the file cache, nothing; `DivideMemory` is its
     arithmetic.
+  - `ListProcessMemory` / `GroupProcessMemory` (`ProcessMemory`,
+    `ApplicationMemory`) — the memory each running program holds, by process
+    and by application.
   - Single-category helpers `GetCPU` / `GetMemory` / `GetSystem` / `ListGPUs` /
     `ListNPUs` / `ListStorageDevices` / `ListNetworkInterfaces` /
     `ListUSBDevices` / `ListUSBControllers` / `ListBluetoothAdapters`.
@@ -1789,12 +1956,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     (on by default — serial numbers, MACs and BSSIDs keep only their tail),
     sensor inclusion, USB hubs, snapshot cache lifetime; `MaskIdentifier`
     applies the same rule to a caller's own string.
-  - `BuildReport` → `HardwarePropertyGroup` tree, and the `ToText` / `ToJSON`
-    renderings built on it; `FormatBytes` / `FormatFrequencyMHz` /
+  - `BuildReport` → `HardwarePropertyGroup` tree in the interface's language,
+    each `HardwareProperty` with an `id` that is the same in all of them, and
+    `ToText`, its rendering; `ToJSON`, the snapshot in English for programs
+    and support; `FormatBytes` / `FormatFrequencyMHz` /
     `FormatTemperature` / `FormatBitrateMbps` / `FormatDuration`.
   - `GetBackendName` (`"sysfs"` / `"win32"` / `"iokit"` / `"null"`),
     `IsAvailable`. A value that cannot be read never becomes a zero: the
-    reason goes into `HardwareSnapshot::warnings` in words a user can act on.
+    reason goes into `HardwareSnapshot::warnings` (`HardwareWarning`: a
+    `HardwareNote` the report says in a sentence, translated, and the technical
+    `detail`, which the JSON has).
   - **UltraCanvasHardwareInfoPanel** (`UltraCanvasHardwareInfoPanel.h`) — the
     ready-made system-information view, an `UltraCanvasColumnsTreeView` that
     fills itself from a snapshot: `Refresh`, `RefreshSensors` (updates values
@@ -1803,60 +1974,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     `onSnapshotChanged`, and the `CreateHardwareInfoPanel` factory.
   See `Docs/UltraCanvas/UltraCanvasHardwareInfo.md`.
 
-- **IODeviceManager** (`IODeviceManager/UltraCanvasIODeviceManager.h`) —
-  discovers and operates peripherals: scanners, cameras and printers today,
-  audio/storage/GPIO planned. The counterpart to **UltraCanvasHardwareInfo**,
-  which only *describes* the host: this module opens sessions and does work.
-  Headers in `include/IODeviceManager/`, platform-neutral implementation in
-  `core/IODeviceManager/`, backends as flat files under `OS/<Platform>/`.
-  - `IODeviceManager::GetInstance()` — `Initialize` / `Shutdown`,
-    `EnumerateDevices(category)` / `EnumerateAllDevices`, `RegisterDevice`,
-    `UnregisterDevice`, `GetDevices` / `GetDeviceInfos` / `GetDeviceById` /
-    `GetDevice(category, index)` / `GetDeviceCount`,
-    `SetDeviceChangeCallback` for hot-plug.
-  - Its user interface is the **DeviceExplorer** application
-    (`Apps/DeviceExplorer`, `Docs/DeviceExplorer/README.md`): the registered
-    devices as a tree grouped by category, connection or backend, with the
-    selected device's `IODeviceInfo` on the right. Read-only; its
-    `DeviceExplorerModel` (snapshot, grouping, property sections) has no UI
-    dependency and is what `--list` and `Tests/DeviceExplorerModelTest` use.
-  - `IODevice` — the base every category derives from (`ScannerDevice`,
-    `CameraDevice`, `PrinterDevice`): identity, `Connect` / `Disconnect` /
-    `IsConnected` / `GetState`, `GetLastDeviceError`. Lifecycle is non-virtual
-    public, virtual protected: backends implement `DoConnect` / `DoDisconnect`
-    and the base owns the state machine, the error slot and the locking.
-  - Backends attach as **enumerators**, one per (category, backend) pair, not
-    as one manager method per category — a category is routinely served by two
-    backends on one platform (V4L2 webcams *and* gphoto2 DSLRs are both
-    cameras), and a method-per-category forces them to collide at link time.
-    `EnumerateDevices` merges every enumerator's results, keeps the existing
-    object for a device that is still present so an open session survives a
-    rescan, and contains a throwing backend instead of losing the others.
-  - `IODeviceResult` — `Ok` / `Error(code, msg)`, `explicit operator bool`,
-    typed `IODeviceResultCode`, plus `backendCode` carrying the backend's own
-    status verbatim for the log. Same shape as `UltraNetResult`/`UltraDbResult`.
-  - Printer backends separate the **renderer** (who turns the page into
-    printer bytes: `Native`, `GutenPrint`, `IPP`) from the **transport** (how
-    those bytes reach the device: a CUPS raw job, or `StartDocPrinter` with
-    datatype `RAW`), which is what lets GutenPrint be selectable on Windows as
-    well as Linux and macOS. GutenPrint is **run, not linked** — it is
-    GPL-2.0-or-later and this framework is MIT — so the renderer pipes a
-    rasterised page through GutenPrint's own `rastertogutenprint` program and
-    sends back what it gets, the same way UltraWin runs QEMU and Wine.
-  - **Driverless network devices** need no driver and no platform code, so
-    each is one file in `core/IODeviceManager/` serving Linux, macOS and
-    Windows: **eSCL** scanners (`...ScannerESCL.cpp`) and **IPP** printers -
-    IPP Everywhere, AirPrint, Mopria (`...PrinterIPP.cpp`). Both are found
-    over DNS-SD through UltraNet's mDNS plugin, or named in
-    `ULTRACANVAS_ESCL_SCANNERS` / `ULTRACANVAS_IPP_PRINTERS`. The IPP renderer
-    sends a document the printer renders as it is and draws text and images
-    as PWG raster otherwise; the encoding (`...PrinterIPPProtocol.h`) and the
-    page format (`...PrinterPwgRaster.h`) are pure and unit-tested. Both
-    backends take a device's display name out of its DNS-SD service name
-    through `...DnsSd.h`, and trust a device's self-signed HTTPS certificate
-    on first use - its public key remembered, every later connection pinned
-    to it - through `...TlsTrust.h`.
-  See `Docs/Modules/IODeviceManager/Architecture.md`.
+- **IODeviceManager** — scanners, cameras and printers: a module of its own,
+  §22.
 
 - **UltraCanvasSpellChecker** (`UltraCanvasSpellChecker.h`) — cross-platform
   spell checking. A singleton service owning one backend, the user dictionary,
@@ -1893,6 +2012,12 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     `QueueAutoCorrection` for the elements, `RejectAutoCorrection` when one is
     undone. The key that opens the suggestions of a misspelled word, F7:
     `SetSuggestionShortcut` (`SpellSuggestionShortcut`), `IsSuggestionShortcut`.
+  - A space in the wrong place - "mor eintelligent", "t he", "ofthe" - is
+    corrected with it (`SpellAutoCorrectOptions::correctSpaces`) and offered in
+    the menu. The rules are internal (`SpellCheckSpacing.h`,
+    `core/SpellCheckSpacing.cpp`) and weigh by the 3000 most common words of 27
+    languages (`core/SpellCheckCommonWords.cpp`, written by
+    `scripts/generate_common_words.py`).
   - The user's own replacement list ("mfg" → "Mit freundlichen Grüßen"), applied
     by the same mechanism in every application: `SetReplacement` /
     `RemoveReplacement` / `GetReplacements` (`SpellReplacement`), kept in
@@ -1902,7 +2027,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - Menus: `BuildSpellCheckMenu` (a lambda-provided submenu that shows live
     state), `BuildSpellCheckMenuItems`, `BuildLanguageMenuItems` (radio group,
     with an optional handler so the application decides what picking a
-    dictionary does), `BuildSuggestionMenuItems` (right-click list),
+    dictionary does), `BuildCorrectionMenuItems` (right-click list, which
+    may replace the word together with its neighbour), `BuildSuggestionMenuItems`
+    (for the word alone),
     `BuildSpellingMenuItems` (`SpellingMenuTarget`: the Spelling menu of one
     element, which the spreadsheet and the rich text edit return as theirs).
   - `namespace SpellCheckText` — UTF-8 tokenizer and byte/codepoint mapping;
@@ -1927,7 +2054,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   targets, autolinks, inline HTML, math and YAML front matter, with the
   application half in `Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp`).
   UltraOffice checks its documents and spreadsheets the same way
-  (`Apps/UltraOffice/UltraOfficeSpelling.h`).
+  (`Apps/UltraOffice/UltraOfficeSpelling.h`). A one-line field has the text
+  area's two switches, `UltraCanvasTextInput::SetSpellCheckEnabled` and
+  `SetAutoCorrectEnabled` (UltraMail's subject line); a password never reaches
+  the checker.
   See `Docs/UltraCanvas/UltraCanvasSpellChecker.md`.
 
 **Raster editing section** — the editable-bitmap layer under UltraPaint
@@ -1964,7 +2094,8 @@ engine; these classes hold the pixels being edited and hand them to it.
   attribute setters, `ScaleImage/ResizeCanvas/CropTo/Flip*/Rotate*`,
   `BeginEdit/EndEdit/RecordEdit/NotifyChanged`, `ApplyFilter/
   ApplyFilterToLayer/PreviewFilter` (selection-aware PixelFX ops),
-  `CopySelection/CopySelectionMerged/DeleteSelection/FillSelection`,
+  `CopySelection/CopySelectionMerged/DeleteSelection/FillSelection/
+  FlipSelection`,
   `Undo/Redo/SetUndoMemoryLimit`, `GetCompositePixmap/Flatten`,
   `LoadFromFile/SaveToFile/SaveProject/LoadProject` (`.ucraster`),
   `SaveUCD/LoadUCD` (`.ucd`, the UCD 2.1 layered image: layers, blend modes,
@@ -2007,6 +2138,12 @@ engine; these classes hold the pixels being edited and hand them to it.
   `Initialize(line, lines, column)` takes `line:column` as well,
   `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
   CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
+- **UltraCanvasScriptWindow** (`UltraCanvasScriptWindow.h`) — the Script
+  Editor of an application with UltraScript (§13): the script, its output,
+  open / save / run / stop, the reference, the three syntaxes, a draft kept
+  between starts. The application hands it what its scripts find and how one is
+  run. With it `UltraCanvasScriptPermissionsWindow`. Used by ArtCreator. Doc:
+  `Docs/UltraCanvas/UltraCanvasScriptWindow.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -2019,8 +2156,10 @@ engine; these classes hold the pixels being edited and hand them to it.
   `IsModelGraphicsPath`, `GetModelRasterExtensions`, `InspectModelFile`
   (triangles, vertices, bounds), `RasterizeModelFile` / `RasterizeMesh` →
   `UCRasterLayer`, and the pixmap level underneath: `RenderMeshPreviewPixmap`
-  (the Filer's fixed three-quarter thumbnail pose) and `RenderMeshPixmap`
-  (any pose and colour). Software throughout — no GL, no window, thread-safe —
+  (the Filer's fixed three-quarter thumbnail pose), `RenderMeshPixmap`
+  (any pose and colour) and `RenderMeshFramed` (that view enlarged and centred
+  until the model fills the picture, as FileLoader's `LoadPicture` shows it).
+  Software throughout — no GL, no window, thread-safe —
   which is what lets the Filer call it from decode workers and makes the still
   identical on every build. Formats are whatever this process reads: STL from
   core, the rest once `RegisterModelFormatsPlugin()` has installed the preview
@@ -2047,10 +2186,19 @@ engine; these classes hold the pixels being edited and hand them to it.
 - **UltraCanvasDrawnMarks** (`UltraCanvasDrawnMarks.h`) — marks drawn as
   shapes for self-rendered elements, in place of symbol characters the
   bundled UI font lacks (which show as hex boxes on Windows):
-  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, and `DrawBulletMark` /
-  `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
+  `DrawTickMark`, `DrawCrossMark`, `DrawSortTriangle`, `DrawCheckboxMark`, and
+  `DrawBulletMark` / `IsDrawnBullet` for the list bullets "•", "◦", "▪". Used by the password
   rule legend, the Markdown and rich-text lists, the Filer's details header
   and the new-document dialog. Doc: `Docs/UltraCanvas/UltraCanvasDrawnMarks.md`.
+- **UltraCanvasMarkdownLineFormat** / **UltraCanvasMarkdownInlineFormat**
+  (`UltraCanvasMarkdownLineFormat.h`, `UltraCanvasMarkdownInlineFormat.h`) —
+  Markdown source edited as a toolbar does, on plain lines of text with no
+  element: list, quote and heading markers, and bold, italic, strike-through,
+  super- and subscript, switched on and off; and where a task's checkbox is.
+  Used by `UltraCanvasTextArea` (`ToggleMarkdownLineFormat`,
+  `ToggleMarkdownInlineFormat`, `ToggleMarkdownCheckbox`), whose renderer reads
+  the inline formats with it. Doc:
+  `Docs/UltraCanvas/UltraCanvasTextAreaExamples.md`.
 - **IRenderContext compositing and geometry** (`UltraCanvasRenderContext.h`,
   doc `Docs/UltraCanvas/UltraCanvasRenderContext.md`) — `SetBlendMode` /
   `GetBlendMode` (the 16 PDF / CSS modes), groups `BeginGroup` /
@@ -2137,6 +2285,152 @@ engine; these classes hold the pixels being edited and hand them to it.
   extent; **TextAttributeFactory::CreateAllowBreaks(bool)** keeps a range on
   one line.
 
+**Plug-ins section** — everything under `UltraCanvas/Plugins/` (headers in
+`UltraCanvas/include/Plugins/`). Plug-ins are part of the framework, not
+modules of their own, but every one is available to applications: an
+element is added like any other element (the catalogue is
+`Docs/UltraCanvas/UltraCanvasUIElements.md`, *Charts, diagrams and codes —
+the plugin elements*), a file format is reached through FileLoader (§3) and
+never called directly, and a module's provider is used through that module.
+Linking the `UltraCanvasAllFormats` object library
+(`Plugins/UltraCanvasAllFormats.h`) registers every format plug-in the
+build produced before `main()` runs. The element plug-in registry
+(`UltraCanvasElementRegistry`, `Docs/UltraCanvas/UltraCanvasElementPlugins.md`)
+describes each pluggable element under a stable type name, compiled in or
+loaded from a plug-in library.
+- `Charts/` — chart elements on a shared chart engine (`Engine/`): line,
+  bar, area, pie, bubble, heatmap, financial, Gantt, funnel, chord,
+  calendar heatmap, circular progress, ... (`UltraCanvasChartEngine.md` and
+  one doc per chart under `Docs/UltraCanvas/`).
+- `Diagrams/` — diagram elements: block, circle, class (with C++ reverse
+  engineering), compositor, dendrogram, ER, fishbone, flow chart, gauge,
+  git graph (and Mermaid), Gource tree, matrix, mind map, node, packet,
+  parliament, performance matrix, PERT, requirement, Sankey, sequence,
+  SWOT, ticker board, timeline, tree map, UML, Venn, word cloud; shared
+  routing and viewport (`UltraCanvasDiagramRouting.md`,
+  `UltraCanvasDiagramViewport.md`).
+- `Graphs/` — the timeline chart (`UltraCanvasTimelineChart.md`).
+- `Barcode/` — 1D barcodes (EAN, UPC, Code 39 / 128, ITF, Codabar, ...)
+  with their human-readable line (`UltraCanvasBarcodeElement.md`).
+- `QRCode/` — QR codes (`Docs/Modules/QRCode/README.md`,
+  `UltraCanvasQRCodeExamples.md`).
+- `LaTeX/` — the LaTeX and maths engine: parser, layout, fonts, rendering
+  (`UltraCanvasLaTeXView.md`, `UltraCanvasMathEngine.md`).
+- `Text/` — Markdown as a standalone display (`UltraCanvasMarkdownDisplay`).
+- `Documents/` — PDF (the `UltraCanvasPDFView` element, the MuPDF backend,
+  PDF pages as vector drawings; `Docs/Modules/PDF/README.md`), Word
+  documents (DOCX, DOC, ODT; `WordProcessingFeatureCoverage.md`), eBooks
+  (EPUB, FB2, MOBI, TXT), LaTeX documents (`UltraCanvasLaTeXDocumentReader.md`),
+  text recognition on Tesseract (`OCR/`, `Docs/Modules/OCR/README.md`) and
+  the UCD document envelope (`UCDCryptoEnvelope`, on UltraCrypt).
+- `Vector/` — the vector format converters into and out of
+  `VectorStorage::VectorDocument` (*DataFormats section*): SVG, AI, EPS,
+  CDR, XAR, DXF, DWG, EMF / EMF+, WMF, ODG, PDF
+  (`UltraCanvasVectorConverters.md`).
+- `Vectorizer/` — raster pictures traced into vector graphics (vtracer;
+  `Docs/Modules/Vectorizer/README.md`).
+- `Models/` — 3D model formats: 3DS, Alembic, Blend, COLLADA, DXF, FBX,
+  IGES, MS3D, OBJ, PLY, STEP, STL, X3D, DirectX .x
+  (`UltraCanvasModelFormats.md`).
+- `Videos/` — WebM.
+- `Widgets/` — ready-made composite widgets as element plug-ins: album,
+  colour palette manager, media viewer, profile picture, slideshow, vector
+  canvas, video timeline (`UltraCanvasAlbumExamples.md`,
+  `UltraCanvasColorPaletteManager.md`, `UltraCanvasMediaViewer.md`,
+  `UltraCanvasProfilePicture.md`, `UltraCanvasSlideshowExamples.md`,
+  `UltraCanvasVectorCanvas.md`, `UltraCanvasVideoTimeline.md`).
+- `UltraNet/` — UltraNet's protocol plug-ins: mail, messaging, remote
+  access, directory, streaming, IoT, discovery (§4).
+- `UltraIM/` — UltraIM's messenger providers: ChatCube Direct, Matrix,
+  Telegram, Signal, XMPP, IRC, Mastodon, Mattermost, Zulip (§16).
+- `UltraMessage/` — the desktop message centre and the notification toasts
+  (§12).
+
+**NetworkMonitor section** — system-wide network activity: the operating
+system's socket table with the process behind every connection — the view
+`ss -p` / `netstat -p` give, as a library. Sources under
+`UltraCanvas/{include,core}/NetworkMonitor/` and
+`UltraCanvas/OS/<Platform>/UltraCanvas<Platform>NetworkMonitor.cpp`; see
+`Docs/Modules/NetworkMonitor/README.md` and, for the research and the later
+phases, `Docs/Modules/NetworkMonitor/NetworkMonitorProposal.md`. Kept in the
+framework, not registered as a module of its own: it serves one
+application's view (UltraNetMonitor, `Apps/UltraNetMonitor`) rather than
+offering services that other applications build on.
+
+**Not part of UltraNet.** UltraNet is a client library and sees only its own
+process's traffic; NetworkMonitor observes other processes' sockets, which is
+an OS question, and has no dependency on UltraNet. It observes and records;
+it never blocks, filters or modifies traffic, and never terminates TLS.
+
+**Implementation status:** Phase 2 complete (platforms, persistence, names, events). Linux — netlink `sock_diag`
+with `tcp_info` byte counters, `/proc/net/*` as the fallback, the
+`/proc/<pid>/fd` walk for attribution; Windows — IP Helper
+(`GetExtendedTcpTable` / `GetExtendedUdpTable`, owner PID with the row);
+macOS — libproc, per process. All polling. Persistence: the activity store
+over UltraDatabase (flows, daily roll-up, retention, CSV export, DNS
+observations). Domain names: the name-source plug-in point with the local
+DNS proxy, reverse DNS (weak, labelled) and, on Windows elevated, the DNS
+client's ETW events with the asking PID. Connection events: the event-source
+plug-in point with the snapshot differ everywhere, `nf_conntrack` on Linux
+(root, tracker active) and the kernel network ETW provider on Windows
+(elevated), recorded beside the flows. File-transfer correlation is still to
+come. Where there is no backend the module reports `NotSupported`.
+
+- Types: `NetworkConnection`, `ProcessIdentity`, `NetworkConnectionState`,
+  `NetworkTransport`, `NetworkAddressFamily`, `NetworkMonitorCapabilities`,
+  `NetworkMonitorOptions`, `ProcessTrafficSummary`, `NetworkMonitorResult`,
+  `NameSource`, `DnsObservation`
+- `NetworkMonitor_GetCapabilities`, `NetworkMonitor_IsAvailable`
+- `NetworkMonitor_ListConnections`, `NetworkMonitor_SummarizeByProcess`
+- `NetworkMonitor_TransportName`, `NetworkMonitor_StateName`,
+  `NetworkMonitor_FormatEndpoint`, `NetworkMonitor_NameSourceName`,
+  `NetworkMonitor_NameIsObserved`, `NetworkMonitor_ExportSummaryCsv`,
+  `NetworkMonitor_ExportConnectionsCsv`, `NetworkMonitor_DecodeLoopback`,
+  `NetworkMonitor_LoopbackRoleName`; `LoopbackRole`
+- Names (`NetworkMonitorNames.h`): `INameSource`,
+  `NetworkMonitor_RegisterNameSource`, `NetworkMonitor_ListNameSources`,
+  `NetworkMonitor_StopNameSources`, `NetworkMonitor_WaitForNames`,
+  `NetworkMonitor_AddNameListener`, `NetworkMonitor_RemoveNameListener`,
+  `NetworkMonitor_ObserveName`, `NetworkMonitor_LookupName`,
+  `NetworkMonitor_ListNames`, `NetworkMonitor_ClearNames`,
+  `NetworkMonitor_CreateDnsProxySource`, `NetworkMonitor_CreateReverseDnsSource`,
+  `NetworkMonitor_CreateSystemDnsSource`, `NetworkMonitor_SystemResolver`;
+  types `DnsProxyOptions`, `ReverseDnsOptions`, `NameSourceStatus`,
+  `NameRecord`
+- Events (`NetworkMonitorEvents.h`): `IConnectionEventSource`,
+  `NetworkMonitor_RegisterEventSource`, `NetworkMonitor_ListEventSources`,
+  `NetworkMonitor_StopEventSources`, `NetworkMonitor_AddEventListener`,
+  `NetworkMonitor_RemoveEventListener`, `NetworkMonitor_RecentEvents`,
+  `NetworkMonitor_ClearRecentEvents`, `NetworkMonitor_ReportEvent`,
+  `NetworkMonitor_CreateSnapshotDiffEventSource`,
+  `NetworkMonitor_CreateSystemEventSource`, `NetworkMonitor_EventKindName`,
+  `NetworkMonitor_NowMs`; types `NetworkConnectionEvent`, `NetworkEventKind`,
+  `SnapshotDiffOptions`, `EventSourceStatus`
+- The activity store (`NetworkMonitorStore.h`, over UltraDatabase):
+  `NetworkMonitor_StoreAvailable`, `NetworkMonitor_Now`,
+  `NetworkMonitor_OpenStore`, `NetworkMonitor_CloseStore`,
+  `NetworkMonitor_RecordSnapshot`, `NetworkMonitor_QueryFlows`,
+  `NetworkMonitor_QueryDailyTotals`, `NetworkMonitor_RecordDnsObservation`,
+  `NetworkMonitor_QueryDnsObservations`, `NetworkMonitor_RecordConnectionEvent`,
+  `NetworkMonitor_QueryConnectionEvents`, `NetworkMonitor_ExportEventsCsv`,
+  `NetworkMonitor_RollUp`,
+  `NetworkMonitor_ApplyRetention`, `NetworkMonitor_Purge`,
+  `NetworkMonitor_StoreStats`, `NetworkMonitor_ExportFlowsCsv`; types
+  `NetworkMonitorStoreOptions`, `RecordedFlow`, `DailyProcessTotal`,
+  `RecordedDnsObservation`, `RecordedConnectionEvent`, `ActivityQuery`,
+  `NetworkMonitorStoreStats`
+- Internal: `INetworkMonitorBackend`, `CreateNativeNetworkMonitorBackend`
+  (`NetworkMonitorBackend.h`); `NetworkMonitorProcfs::{DecodeAddress,
+  StateFromCode, ParseTable}` (`NetworkMonitorProcfs.h`);
+  `NetworkMonitorDns::{Parse, ToObservation, BuildQuery, BuildResponse,
+  NormalizeName}` (`NetworkMonitorDns.h`); `NetworkMonitorConntrack::Parse`
+  (`NetworkMonitorConntrack.h`)
+
+Rules: every blocking call returns `NetworkMonitorResult`; `std::optional`
+for anything a backend may not report, so "0" and "not reported" are never
+confused; a backend counts and reports what it could not see rather than
+leaving it out; platform code only under `OS/<Platform>/`.
+
 ### **2. UltraAI**
 
 Provider-agnostic AI capabilities (LLM, embeddings, STT, TTS, vision,
@@ -2162,7 +2456,20 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. The local runtime
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Hosted
+Qwen (`UltraAIQwenCloud.h`, provider `qwen-cloud`, Alibaba Cloud's DashScope
+API: `CreateQwenCloudTextLLM`, `CreateQwenCloudEmbeddings`,
+`CreateQwenCloudImageGen`, `CreateQwenCloudTextToSpeech`,
+`CreateQwenCloudSpeechToText`) serves chat, embeddings, images and speech;
+`Docs/Modules/UltraAI/Adapters.md`. Offline
+translation with small models (`UltraAIMarianTranslator.h`, opt-in
+`ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
+`ListMarianModels`, `GuessMarianLanguage`, `HasWordsToTranslate`) between
+German, English, French, Portuguese, Russian and Spanish, its languages
+fetched and removed with `UltraAIMarianModels.h` (`MarianLanguages`,
+`HasMarianLanguage`, `InstallMarianLanguage`, `RemoveMarianLanguage`);
+ChatCube's *Translate* is built on it;
+`Docs/Modules/UltraAI/OfflineTranslation.md`. The local runtime
 (`UltraAILocalRuntime.h`, `UltraAI/runtime/`: `LocalRuntime::Instance()`,
 `ListModels` / `ListEngines` / `Recommend` / `Fit`, `InstallModel` /
 `InstallEngine` / `Cancel` / `RemoveModel`, `AddModelFile` /
@@ -2183,7 +2490,15 @@ this computer. `Docs/Modules/UltraAI/LocalRuntime.md`. The model server
 those catalogues and topics come from is `Server/UltraAIModelServer`
 (FastAPI on SQLite), managed with UltraAI ServerAdmin
 (`Apps/UltraAIServerAdmin`, `ModelServerClient.h`: the admin API's client;
-`Docs/UltraAIServerAdmin/README.md`).
+`Docs/UltraAIServerAdmin/README.md`). The Ultra AI Pool (`UltraAIPool.h`,
+`UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
+`GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
+universities' and schools' questions with this computer's models or an AI API
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`) and rests while the
+owner uses an AI (`OwnUse`, `UltraAIOwnUse.h`, marked by every adapter);
+UltraAI shares through it while it is open, or with a program without a window
+(`UltraAIApp --pool-background`); the server is
+`Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
 
@@ -2261,6 +2576,42 @@ core has no video encoder: an application with VideoFX links
 The media viewer's Save as converts a video it plays with it, on a worker
 thread behind a progress ring with Cancel, and offers none without a converter.
 
+A file of any kind saved as itself or as a similar type - *Save as* with a
+converter in it: `AddConversionSaveTypes(opts, source)` for the dialog's types,
+`ConvertFile(source, target, error, password)` to write the one chosen
+(`GetConversionExtensions`, `CanConvertFile`; `core/UltraCanvasFileLoaderConvert.cpp`).
+A document, web page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt;
+a deck as .pptx, .odp or .pdf; a PDF as its text; a workbook as .ods, .xlsx,
+.csv, .tsv or .pdf (`SaveSpreadsheet` for one that is open); a 3D model as any
+type `WritableModelExtensions()` lists (`ConvertModelFile`,
+`UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
+calls above. The same type is copied as it is. `CanSaveWithPassword` says which
+types keep a protected file's password. The media viewer's Save as is these calls.
+
+Any file as a picture for one place - a desktop's background, a slide's
+backdrop, a card - in exactly the size the place needs:
+`UltraCanvasFileLoader::LoadPicture(path, FilePictureRequest, error)`
+(`core/UltraCanvasFileLoaderPicture.cpp`; size, device scale, `ImageFitMode`,
+background) gives a `UCPixmap` of a bitmap, a layered image, a drawing or PDF
+page (drawn at the size) or a 3D model (rendered at it, whole in the place),
+on any thread, keeping what it drew in the thumbnail cache.
+`AddPictureLoadTypes(opts)` is the Open dialog's types for it;
+`GetPictureCategory`, `CanLoadPicture`, `GetPictureLoadExtensions` say what a
+file is as a picture and whether. UltraDesktop's wallpaper and UOS-Settings'
+wallpaper page are these calls. Never a list of picture types, or the Bitmap
+category alone, for such a place.
+
+The same picture as a file for a receiver that shows a few types only - a mail,
+a website, a post, an AI model: `UltraCanvasFileLoader::LoadPictureAs(path,
+FilePictureFormats, FilePictureFile&, error)`. A file of an accepted type goes
+through byte for byte, any other becomes PNG or JPEG bytes with name and MIME
+type, within a size and a number of bytes. UltraMail, UltraPress, UltraSocial,
+UltraAI's chat and UltraNewsAdmin choose their pictures this way; the picture of
+an office document is `LoadOfficePicture` (`UltraCanvasOfficeClipboard.h`), which
+calls it for what no office file keeps, and `UltraCanvasProfilePicture` takes any
+such file too. `LoadInBackground(load, loaded)` runs such a load on a worker
+thread and what it is for on the UI thread.
+
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
 documents and decks (`LoadTextDocument`), PDFs (page text; a scan by text
@@ -2284,12 +2635,7 @@ Android, iOS and in the browser. Blocking, so called on a worker thread; the
 entries are not checked against the disk. UltraFiler's History view merges it
 with its own record.
 
-### **4. Plug-ins for File Types**
-
-Per-format plug-ins under `UltraCanvas/Plugins/` (Charts, Diagrams, Text,
-Vector, SVG, Documents, Videos, Graphs).
-
-### **5. UltraNet**
+### **4. UltraNet**
 
 The UltraNet module provides comprehensive functionality to equip programmers
 with all kinds of network communication services to cover all client and
@@ -2435,16 +2781,21 @@ for a client that follows redirects itself; UltraWeb uses it. Remaining gaps are
 build and run the `UltraNetApiStatus` probe tool for ground truth on a
 given machine. See `Docs/Modules/UltraNet/README.md`.
 
-### **6. UltraDatabase**
+### **5. UltraDatabase**
 
 Unified database access layer. Central registry of **named connections**
 that apps define once and reference everywhere; the backing engine is a
 configuration detail. Bundles **SQLite** for zero-config embedded storage
 and adds other engines (PostgreSQL, MySQL/MariaDB, Microsoft SQL Server and
-MongoDB built in where their client library is found; Redis and DuckDB
-planned) as driver plug-ins under `Plugins/UltraDatabase/` via the
-`IDatabaseDriverPlugin` interface — the core binary does not change to add
-an engine.
+MongoDB built in where their client library is found; DuckDB, whose library is
+loaded at run time; Redis planned) as drivers behind the `IUltraDbDriverPlugin` interface
+(`UltraDatabase/UltraDatabasePlugins.h`), registered with
+`UltraDb_RegisterDriver` — no caller changes to add an engine. Today every
+driver is compiled into the module from `UltraCanvas/core/UltraDatabase/`
+(`UltraDatabase<Engine>Driver.cpp`) wherever its client library is found
+(DuckDB's always: it needs none to build);
+drivers as loadable plug-in libraries under `Plugins/UltraDatabase/` are
+planned, and that directory does not exist yet.
 
 UltraDatabase elements must comply with the same rules as UltraNet:
 - Clear structure; call names understandable by their names
@@ -2457,7 +2808,7 @@ UltraDatabase elements must comply with the same rules as UltraNet:
   transaction / cursor / async operations return `UltraDbHandle`
 
 Like UltraNet, it encapsulates open-source libraries (bundled SQLite,
-`libpq`, `libmariadb`, ODBC, `libmongoc`, `hiredis`) so a backing library can be
+`libpq`, `libmariadb`, ODBC, `libmongoc`, `libduckdb`, `hiredis`) so a backing library can be
 extended or replaced without changing callers.
 
 **Available Functions (Core, Tier 1):**
@@ -2503,8 +2854,11 @@ extended or replaced without changing callers.
   `UltraDb_DocOpenCursor` / `UltraDb_DocFetch` / `UltraDb_DocCloseCursor`,
   `UltraDb_DocBindJson` (`UltraDatabaseDocument.h`: a document store's verbs,
   values bound into the JSON as `?` - MongoDB)
+- `UltraDb_SetDuckdbLibrary`, `UltraDb_LoadDuckdb`, `UltraDb_DuckdbVersion`
+  (`UltraDatabaseDuckdb.h`: naming the library the `duckdb` driver loads,
+  asking whether there is one)
 
-**Driver Categories (Tier 2 / Tier 3, located under `Plugins/UltraDatabase/`):**
+**Driver Categories (Tier 2 / Tier 3; built-in drivers in `UltraCanvas/core/UltraDatabase/`):**
 - Relational (SQL): PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
 - Embedded: SQLite (core, bundled), DuckDB (analytics)
 - Key-value: Redis / Valkey
@@ -2519,8 +2873,11 @@ optionally, on UltraNet for TLS transport to networked engines.
 PostgreSQL and MySQL / MariaDB drivers from Stage 2, and the Microsoft SQL
 Server driver (`UltraDatabaseMssqlDriver.cpp`, over ODBC with Microsoft's
 ODBC Driver 18 / 17 or FreeTDS, built wherever an ODBC driver manager is
-found) and the MongoDB driver (`UltraDatabaseMongoDriver.cpp`, over
-libmongoc, built wherever it is found) from Stage 3. The SQLite core, the
+found), the MongoDB driver (`UltraDatabaseMongoDriver.cpp`, over
+libmongoc, built wherever it is found) and the DuckDB driver
+(`UltraDatabaseDuckdbDriver.cpp`: analytics on local data; always built,
+`libduckdb` 1.4 or later loaded at run time, not bundled; SQL kept to the
+connection's own database unless its options say otherwise) from Stage 3. The SQLite core, the
 connection registry, parameterized queries, prepared statements,
 transactions and versioned migrations are built and tested
 (`UltraCanvas/{include,core}/UltraDatabase/`, `Tests/UltraDatabase`); the
@@ -2532,11 +2889,13 @@ their password from UltraVault, and UltraFIBU's multi-user mode runs on
 PostgreSQL. Also built: schema introspection, server administration
 (`UltraDatabaseServer.h`: sessions, settings, sizes, stopping a session,
 the status a monitor samples), SSH tunnels, the relay,
-streaming cursors, per-statement scripts and cancelling. Still the Stage 2/3
-plan: the other drivers (Redis, DuckDB), async queries and pooling. Details in
+streaming cursors, per-statement scripts, cancelling, and asynchronous
+queries (`UltraDb_QueryAsync`, on a worker pool of the module's own). Still
+the Stage 2/3 plan: the other driver (Redis), connection pooling,
+and drivers as loadable plug-ins. Details in
 `Docs/Modules/UltraDatabase/README.md`.
 
-### **7. UltraWin**
+### **6. UltraWin**
 
 The UltraWin module runs Windows applications on Linux / ULTRA OS as single
 native windows — never a Windows desktop — with the user's own folders
@@ -2605,7 +2964,7 @@ component installer (winetricks wrapper) are implemented; the VM tier and
 compatibility routing are planned for Stages 2-3. See
 `Docs/Modules/UltraWin/README.md`.
 
-### **8. UltraCrypt**
+### **7. UltraCrypt**
 
 Cryptographic services — the single place where hashing, message
 authentication, authenticated encryption, digital signatures, key derivation
@@ -2665,6 +3024,11 @@ backing library is never visible in a public header.
   `UltraCrypt_SignaturePublicKeyToKeyExchange`,
   `UltraCrypt_SignatureSecretKeyToKeyExchange`,
   `UltraCrypt_GetKeyExchangeKeySize` / `…SecretSize` (X25519, RFC 7748)
+- `UltraCrypt_KemEncapsulate`, `UltraCrypt_KemDecapsulate`,
+  `UltraCrypt_GenerateKemKeyPair`, `UltraCrypt_KemKeyPairFromSeed` and the
+  `UltraCrypt_GetKem*Size` family (ML-KEM-768, FIPS 203: what a quantum
+  computer does not break, used together with X25519; the vendored
+  mlkem-native)
 - `UltraCrypt_RandomBytes`, `UltraCrypt_RandomSecureBuffer`,
   `UltraCrypt_RandomUInt32`, `UltraCrypt_GenerateUuidV4`
 - `UltraCrypt_SecureZero`, `UltraCrypt_ConstantTimeEquals`
@@ -2714,7 +3078,7 @@ RFC 4648 Base16/32/64 companions — with published-vector unit tests
 fails closed with `BackendUnavailable`. First consumers: the UCD document
 envelope and UltraVault's encrypted-file backend.
 
-### **9. UltraVault**
+### **8. UltraVault**
 
 Credential and secret storage — the single system-level home for API keys,
 tokens and passphrases, so no application or module rolls its own
@@ -2760,7 +3124,7 @@ compatibility routing are planned for Stages 2-3. See
 
 ---
 
-### **10. VirtualFS**
+### **9. VirtualFS**
 
 Virtual file system — the single place where archive traversal, format
 detection, decompression, entry caching, password handling and RAM disc
@@ -2866,7 +3230,7 @@ storage-backed and reports itself as such. Regression tests:
 
 ---
 
-### **11. UltraCloud**
+### **10. UltraCloud**
 
 Cloud storage — the single home for cloud accounts, the default account, and
 "upload this and give me a share link", so no application talks to a cloud
@@ -2880,7 +3244,10 @@ PKCE through the system browser via UltraNet, tokens refreshed automatically;
 the OAuth client id is configuration in UltraNet's shared app registry —
 `SetOAuthApp`, `ULTRACLOUD_<PROVIDER>_CLIENT_ID`, or the client UltraMail
 registered, since `googledrive` falls back to `google` and `onedrive` to
-`microsoft`), FTP / FTPS / SFTP over UltraNet's FTP
+`microsoft`), Cloudflare R2 (`R2Provider`: one bucket, Standard storage
+class, over the S3 API with AWS Signature Version 4; links through the
+bucket's public address or signed for up to 7 days), FTP / FTPS / SFTP over
+UltraNet's FTP
 surface (delete and rename too, so a file manager can carry an FTP server
 as a drive; no share links; SFTP signs in with a password or a private
 key), WebDAV and Nextcloud delete and rename as well (DELETE, MOVE), and an
@@ -2898,7 +3265,7 @@ see `Docs/Modules/UltraCloud/README.md`.
 
 ---
 
-### **12. UltraAndroid**
+### **11. UltraAndroid**
 
 The UltraAndroid module runs Android applications on Linux / ULTRA OS as
 single native windows — never an Android home screen — with the user's own
@@ -2967,7 +3334,7 @@ demo entry exist yet, and those land with Stage 1 rather than before it.
 
 ---
 
-### **13. UltraMessage**
+### **12. UltraMessage**
 
 The UltraMessage module is the message channel of the ULTRA OS stack: one
 API through which applications send structured messages to each other,
@@ -3001,7 +3368,7 @@ UltraMessage elements must comply with the following rules:
 
 Design: `Docs/Research/UltraMessageDesignProposal.md` (platform survey,
 data model, API, broker, adapters, security, delivery plan; §12 draws the
-boundary to UltraScript, §14 below).
+boundary to UltraScript, §13 below).
 
 **Proposed Functions (Phase 1 — channel and journal):**
 - `UltraMsg_Initialize`, `UltraMsg_Shutdown`, `UltraMsg_IsAvailable`,
@@ -3042,7 +3409,7 @@ boundary to UltraScript, §14 below).
 
 UltraMessage holds no language feature: the command surface is register,
 list, invoke and consent, plus the `app.command.echo` topic. UltraScript
-(§14) is a client of it and links it; UltraMessage never links UltraScript.
+(§13) is a client of it and links it; UltraMessage never links UltraScript.
 
 UltraMessage is intended to be the recommended way for UltraFiler,
 UltraViewer, UltraMail, UltraSocial and the ULTRA OS desktop to talk to one
@@ -3082,7 +3449,9 @@ publishing new mail as `mail.message` and notifying of it on screen
 centre as one element (`UltraCanvasMessageCenter`, target `UltraMessageCenter`,
 `UltraCanvas/include/Plugins/UltraMessage/`: sections, sources, filters,
 search, detail and actions on the feed; `Docs/UltraCanvas/UltraCanvasMessageCenter.md`,
-a DemoApp page). Tests in `Tests/UltraMessage` (41 cases, in-tree and
+a DemoApp page), and the permissions of one application to control another
+(`UltraMsg_CheckPermission` / `GrantPermission` / `ListPermissions` /
+`RevokePermission`, kept in the journal). Tests in `Tests/UltraMessage` (56 cases, in-tree and
 standalone, the adapter and presenter ones on a private D-Bus session; 11 for
 the message centre and the toasts in-tree). Not yet: the `AddFdWatch` event-loop path (a reader
 thread serves every endpoint), an FTS5 index (text search is a LIKE),
@@ -3092,7 +3461,7 @@ Telegram adapters. See
 
 ---
 
-### **14. UltraScript**
+### **13. UltraScript**
 
 The UltraScript module is the scripting language of the ULTRA OS stack: the
 cross-platform answer to AppleScript for automating UltraCanvas applications
@@ -3115,9 +3484,9 @@ UltraScript elements must comply with the following rules:
   against the dictionary and type-checked
 - Crossing a process boundary — `tell application "X"` aimed at another
   application, cross-application recording, message triggers, schedules —
-  goes through **UltraMessage** (§13) and nothing else; UltraScript links
-  UltraMessage, never the reverse, and registers its `ui.*` verbs as
-  ordinary commands on an ordinary endpoint (specification §17)
+  goes through **UltraMessage** (§12) and nothing else; UltraScript links
+  UltraMessage, never the reverse, and answers its `script.*` verbs on an
+  ordinary endpoint (specification §17)
 - Acting on another application requires the user's consent, held in
   UltraMessage's consent store; acting inside the script's own process does
   not
@@ -3141,111 +3510,38 @@ UltraScript elements must comply with the following rules:
 - `UltraScriptStandardLibrary` — built-in functions, `RegisterCommand`
 - The Script Editor application (`Apps/ScriptEditor/`)
 
-**Proposed Surface (Phase 3 — cross-application, on UltraMessage):**
-- The `ui.list` / `ui.get` / `ui.set` / `ui.invoke` verbs and object paths
-- Executor routing of `tell` blocks to other processes, with launch
+**Phase 3 — cross-application, on UltraMessage:**
+- Done: `application("X")` / `tell application "X"` with launch and the user's
+  permission, over the `script.*` verbs; every application's windows, elements
+  and menus as objects
 - Cross-application recording via `app.command.echo`
 - `on message <topic>` handlers and scheduled scripts
 
-**Implementation status:** scripting inside one application, without the
-recorder. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
-`UltraScriptValue`, `UltraScriptParser` (the Modern syntax; Natural and
-Classic are refused with a message), `UltraScriptClassOf<T>` /
+**Implementation status:** scripting inside one application, and of others from it. In the shared core (`UltraCanvas/{include,core}/UltraScript/`):
+`UltraScriptValue`, `UltraScriptParser` (all three syntaxes, and which one a
+script is in), `UltraScriptWriter` (a script written in another syntax),
+`UltraScriptClassOf<T>` /
 `UltraScriptEnvironment` (the objects and names an application offers, their
 reference and dictionary XML), `UltraScriptExecutor` with limits on time,
-depth, text and output, and the standard library. **ArtCreator** is the first
+depth, text and output, the standard library, and `UltraScriptRecorder` (what
+a person does as a script: the application says what each action came to, not
+the event dispatcher), `UltraScriptApplications` (`application()`, and what an
+application gives scripts of others), `UltraScriptInterface` (the windows,
+elements and menus of any application) and `UltraScriptExchange` (objects over
+JSON). The transport, `UltraCanvasScriptBridge`, comes with
+`ultracanvas_single_instance()` into every application with one copy per user.
+**ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the recorder - the
-specification names event-dispatch hooks that do not exist under those names
-in the codebase (its §17.8 lists the corrections) -, the other two syntaxes,
-the shared Script Editor application, and all of Phase 3. Tests:
-`Tests/UltraScriptTest.cpp`, `Tests/ArtCreatorScriptTest.cpp`.
+`Docs/Modules/UltraScript/README.md` says so. The Script Editor an application opens is
+`UltraCanvasScriptWindow`. Not yet: a Script Editor that is an application of
+its own, recording across applications, message
+handlers and schedules. Tests:
+`Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
+`Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
+`Tests/ArtCreatorScriptTest.cpp`.
 
-### **15. NetworkMonitor**
-
-System-wide network activity: the operating system's socket table with the
-process behind every connection — the view `ss -p` / `netstat -p` give, as a
-library. Sources under `UltraCanvas/{include,core}/NetworkMonitor/` and
-`UltraCanvas/OS/<Platform>/UltraCanvas<Platform>NetworkMonitor.cpp`; see
-`Docs/Modules/NetworkMonitor/README.md` and, for the research and the later
-phases, `Docs/Modules/NetworkMonitor/NetworkMonitorProposal.md`.
-
-**Not part of UltraNet.** UltraNet is a client library and sees only its own
-process's traffic; NetworkMonitor observes other processes' sockets, which is
-an OS question, and has no dependency on UltraNet. It observes and records;
-it never blocks, filters or modifies traffic, and never terminates TLS.
-
-**Implementation status:** Phase 2 complete (platforms, persistence, names, events). Linux — netlink `sock_diag`
-with `tcp_info` byte counters, `/proc/net/*` as the fallback, the
-`/proc/<pid>/fd` walk for attribution; Windows — IP Helper
-(`GetExtendedTcpTable` / `GetExtendedUdpTable`, owner PID with the row);
-macOS — libproc, per process. All polling. Persistence: the activity store
-over UltraDatabase (flows, daily roll-up, retention, CSV export, DNS
-observations). Domain names: the name-source plug-in point with the local
-DNS proxy, reverse DNS (weak, labelled) and, on Windows elevated, the DNS
-client's ETW events with the asking PID. Connection events: the event-source
-plug-in point with the snapshot differ everywhere, `nf_conntrack` on Linux
-(root, tracker active) and the kernel network ETW provider on Windows
-(elevated), recorded beside the flows. File-transfer correlation is still to
-come. Where there is no backend the module reports `NotSupported`.
-
-- Types: `NetworkConnection`, `ProcessIdentity`, `NetworkConnectionState`,
-  `NetworkTransport`, `NetworkAddressFamily`, `NetworkMonitorCapabilities`,
-  `NetworkMonitorOptions`, `ProcessTrafficSummary`, `NetworkMonitorResult`,
-  `NameSource`, `DnsObservation`
-- `NetworkMonitor_GetCapabilities`, `NetworkMonitor_IsAvailable`
-- `NetworkMonitor_ListConnections`, `NetworkMonitor_SummarizeByProcess`
-- `NetworkMonitor_TransportName`, `NetworkMonitor_StateName`,
-  `NetworkMonitor_FormatEndpoint`, `NetworkMonitor_NameSourceName`,
-  `NetworkMonitor_NameIsObserved`, `NetworkMonitor_ExportSummaryCsv`,
-  `NetworkMonitor_ExportConnectionsCsv`, `NetworkMonitor_DecodeLoopback`,
-  `NetworkMonitor_LoopbackRoleName`; `LoopbackRole`
-- Names (`NetworkMonitorNames.h`): `INameSource`,
-  `NetworkMonitor_RegisterNameSource`, `NetworkMonitor_ListNameSources`,
-  `NetworkMonitor_StopNameSources`, `NetworkMonitor_WaitForNames`,
-  `NetworkMonitor_AddNameListener`, `NetworkMonitor_RemoveNameListener`,
-  `NetworkMonitor_ObserveName`, `NetworkMonitor_LookupName`,
-  `NetworkMonitor_ListNames`, `NetworkMonitor_ClearNames`,
-  `NetworkMonitor_CreateDnsProxySource`, `NetworkMonitor_CreateReverseDnsSource`,
-  `NetworkMonitor_CreateSystemDnsSource`, `NetworkMonitor_SystemResolver`;
-  types `DnsProxyOptions`, `ReverseDnsOptions`, `NameSourceStatus`,
-  `NameRecord`
-- Events (`NetworkMonitorEvents.h`): `IConnectionEventSource`,
-  `NetworkMonitor_RegisterEventSource`, `NetworkMonitor_ListEventSources`,
-  `NetworkMonitor_StopEventSources`, `NetworkMonitor_AddEventListener`,
-  `NetworkMonitor_RemoveEventListener`, `NetworkMonitor_RecentEvents`,
-  `NetworkMonitor_ClearRecentEvents`, `NetworkMonitor_ReportEvent`,
-  `NetworkMonitor_CreateSnapshotDiffEventSource`,
-  `NetworkMonitor_CreateSystemEventSource`, `NetworkMonitor_EventKindName`,
-  `NetworkMonitor_NowMs`; types `NetworkConnectionEvent`, `NetworkEventKind`,
-  `SnapshotDiffOptions`, `EventSourceStatus`
-- The activity store (`NetworkMonitorStore.h`, over UltraDatabase):
-  `NetworkMonitor_StoreAvailable`, `NetworkMonitor_Now`,
-  `NetworkMonitor_OpenStore`, `NetworkMonitor_CloseStore`,
-  `NetworkMonitor_RecordSnapshot`, `NetworkMonitor_QueryFlows`,
-  `NetworkMonitor_QueryDailyTotals`, `NetworkMonitor_RecordDnsObservation`,
-  `NetworkMonitor_QueryDnsObservations`, `NetworkMonitor_RecordConnectionEvent`,
-  `NetworkMonitor_QueryConnectionEvents`, `NetworkMonitor_ExportEventsCsv`,
-  `NetworkMonitor_RollUp`,
-  `NetworkMonitor_ApplyRetention`, `NetworkMonitor_Purge`,
-  `NetworkMonitor_StoreStats`, `NetworkMonitor_ExportFlowsCsv`; types
-  `NetworkMonitorStoreOptions`, `RecordedFlow`, `DailyProcessTotal`,
-  `RecordedDnsObservation`, `RecordedConnectionEvent`, `ActivityQuery`,
-  `NetworkMonitorStoreStats`
-- Internal: `INetworkMonitorBackend`, `CreateNativeNetworkMonitorBackend`
-  (`NetworkMonitorBackend.h`); `NetworkMonitorProcfs::{DecodeAddress,
-  StateFromCode, ParseTable}` (`NetworkMonitorProcfs.h`);
-  `NetworkMonitorDns::{Parse, ToObservation, BuildQuery, BuildResponse,
-  NormalizeName}` (`NetworkMonitorDns.h`); `NetworkMonitorConntrack::Parse`
-  (`NetworkMonitorConntrack.h`)
-
-Rules: every blocking call returns `NetworkMonitorResult`; `std::optional`
-for anything a backend may not report, so "0" and "not reported" are never
-confused; a backend counts and reports what it could not see rather than
-leaving it out; platform code only under `OS/<Platform>/`.
-
-### **16. VideoFX**
+### **14. VideoFX**
 
 Video editing and conversion — probing media, pulling frames, and a timeline
 of segments that is trimmed, sped up, filtered, fitted to one size and rate,
@@ -3404,7 +3700,7 @@ are UTF-8; a failed or cancelled export leaves no partial file behind.
 
 ---
 
-### **17. WasmHost**
+### **15. WasmHost**
 
 Runs WebAssembly modules for UltraCanvas applications: compile (binary or
 WebAssembly text), link the host functions an application offers,
@@ -3454,7 +3750,7 @@ the browser engine: `Apps/UltraWeb/browser/test/wasmhost-browser-test.cpp`
 
 ---
 
-### **18. UltraIM**
+### **16. UltraIM**
 
 The instant-messaging framework: one UI-free API through which an
 application signs in to messengers, lists conversations, sends and receives
@@ -3497,6 +3793,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SendVideo`, `UltraIM_SendSticker`, `UltraIM_SendVoiceNote`,
   `UltraIM_DeleteMessage`, `UltraIM_EditMessage`, `UltraIM_MarkRead`,
   `UltraIM_SetTyping`
+- `UltraIM_CanEditMessage` (whether a message's words can be changed now),
+  `UltraIM_AnnounceMessage` (a message shown and not handed over yet: it can
+  be changed from then on), `UltraIM_WordsToSend` (for providers: the words
+  of a message as they are when its file was uploaded)
 - `UltraIM_DownloadAttachment` (a video, a file or a voice note fetched to
   disk when asked for; pictures the provider fetches by itself)
 - `UltraIM_SetPreviewMaker`, `UltraIM_MakePreview` (the application's way
@@ -3521,6 +3821,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SetRecoveryEnabled`, `UltraIM_StartRecovery`,
   `UltraIM_FinishRecovery` (the account back on a new computer once the
   owner approves the link e-mailed to them; NeedsInput until then)
+- `UltraIM_ShowPlanPass` (a phone number is confirmed only for an account
+  with a paid plan, which a pass says), `UltraIM_StopRecovery`,
+  `UltraIM_GetPendingRecovery` (the account back by a link texted to its
+  confirmed number: handed over after a wait, which its owner can stop)
 
 **Implementation status:** Phase 1 core implemented — target `UltraIM`
 (`UltraCanvas/{include,core}/UltraIM/`, umbrella `<UltraIM/UltraIM.h>`): the
@@ -3579,7 +3883,7 @@ See `Docs/Modules/UltraIM/README.md`.
 
 ---
 
-### **19. UltraRTC**
+### **17. UltraRTC**
 
 Real-time communication: WebRTC peer connections, data channels, and audio
 and video calls behind one UltraCanvas-owned API, `UltraRtc_*` free
@@ -3610,9 +3914,15 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 **Phase 2 — audio:** `UltraRtc_AddAudioTrack`, `UltraRtc_SendAudioFrame`,
 `UltraRtc_SetAudioFrameCallback`, `UltraRtc_SetTrackEnabled`,
 `UltraRtc_IsTrackOpen`, `UltraRtc_StartMicrophone` / `UltraRtc_StopMicrophone`,
-`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
+`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
+`UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
+microphone, speaker and camera an application chose: what a Start call
+opens when it names none - by id, then by name - moved during a call too,
+with what became of each answered); `UltraRtc_GetSilentDevices` (a
+microphone or speaker of a call that was unplugged).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
+`UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
 `UltraRtc_SetVideoFrameCallback`, `UltraRtc_RequestKeyFrame`,
 `UltraRtc_StartCamera` / `UltraRtc_StopCamera`; pictures shown with the
 `UltraCanvasVideoTile` element.
@@ -3634,7 +3944,7 @@ the machine it runs on (`Docs/Modules/UltraRTC/ApiStatus.md`). See
 
 ---
 
-### **20. UltraLocalisation**
+### **18. UltraLocalisation**
 
 The text of every application in the person's language. `Tr("Save")`
 gives the translation of the English text written at the site from three
@@ -3668,6 +3978,10 @@ L1. Public surface:
   `SetLanguage` with `AddChangeHandler` / `RemoveChangeHandler`,
   `CurrentLanguage`, `CurrentApplication`, `AvailableLanguages`, `NativeName`,
   `UseBaseSets` / `BaseSets`, `AddSet` / `LibrarySets` (a plugin's own set),
+  `CompareText` / `CompareNatural` (the order of names in the language, for
+  every list a person reads; `UltraLocalisationOrder.cpp`), `ContainsText` /
+  `StartsWithText` (a filter's or search field's text in another, capitals
+  alike in every script, an accent may be left out),
   `OriginOf` / `StandardKeys` / `EntryCount` (which layer answered),
   `PluralCategory` (pure), `ReadCatalogue`, `Reset` (for tests).
 
@@ -3697,7 +4011,7 @@ each, and the catalogue files of the three layers. See
 
 ---
 
-### **21. UltraSite**
+### **19. UltraSite**
 
 The HTML + JavaScript output of a website: a list of routes in, a folder
 any static host serves out, written the way Docusaurus writes a site. Every
@@ -3737,3 +4051,239 @@ zlib. Sources under `UltraSite/{include,core,resources}`, target
 `UltraSite`, header `<UltraSite/UltraSite.h>`, `namespace UltraSite`;
 see `Docs/Modules/UltraSite/README.md` and
 `Docs/Research/UltraSiteStaticSitesProposal.md`.
+
+
+---
+
+### **20. AudioFX**
+
+Effects on decoded sound: a buffer of float samples (`AudioFXBuffer`, the
+channels interleaved), one function per effect that changes it in place, a
+chain that runs several in a row, and the envelope a waveform display draws.
+Whole buffers in memory; no live processing and no streaming yet. UI-free,
+KissFFT compiled in and no library to link: the archive `uc-audiofx` under the home `AudioFX`,
+absorbed into the shared core, so an application that links UltraCanvas has
+it on every platform. Sources under `UltraCanvas/{include,core}/AudioFX`,
+header `<AudioFX/AudioFX.h>`; see `Docs/Modules/AudioFX/README.md`, which
+also lists what is planned and has no code.
+
+- Every function returns an `AudioFXResult` (`operator bool`, a code and an
+  English message for a log); a refused call leaves the buffer as it was
+- A sample that is not a number counts as silence
+- Files are not the module's business: `UltraCanvasAudioFXBridge.h` in the
+  core connects it to `UCAudio` and FileLoader
+
+**Available Functions:**
+- Volume and dynamics: `AudioFX_Gain`, `AudioFX_Normalize`,
+  `AudioFX_Compress` (`AudioFXCompressorParams`, presets `Vocal`, `Music`),
+  `AudioFX_Limit` (`AudioFXLimiterParams`; looks ahead, nothing above the
+  ceiling), `AudioFX_NormalizeLoudness` (to a loudness in LUFS, no true
+  peak above a limit), `AudioFX_Gate` (`AudioFXGateParams`; turns the pauses
+  down, opens ahead of a sound), `AudioFX_FadeIn`, `AudioFX_FadeOut`
+- Filters: `AudioFX_LowPass`, `AudioFX_HighPass`, `AudioFX_BandPass`,
+  `AudioFX_LowShelf`, `AudioFX_HighShelf`
+- Equalisers: `AudioFX_Equalize` (any number of `AudioFXEqualizerBand`: peak,
+  shelves, passes, notch), `AudioFX_GetEqualizerCurve` (what they do, for the
+  curve on the screen), `AudioFX_GraphicEqualizer` (ten bands,
+  `AudioFXGraphicBandsHz`, each at the gain it says)
+- Clean-up: `AudioFX_ReduceNoise` (`AudioFXNoiseReductionParams`; steady
+  noise), with an `AudioFXNoiseProfile` from `AudioFX_LearnNoise` or by itself
+- Delay and reverb: `AudioFX_Delay` (`AudioFXDelayParams`),
+  `AudioFX_Reverb` (`AudioFXReverbParams`, presets `Room`, `Hall`), each
+  with a tail on request
+- Modulation: `AudioFX_Tremolo`, `AudioFX_Flanger`, `AudioFX_Vibrato`
+- Distortion: `AudioFX_Saturation`, `AudioFX_BitCrush`
+- Time: `AudioFX_ChangeSpeed` (tempo and pitch together, band-limited),
+  `AudioFX_ChangeTempo` (time stretch: the pitch stays), `AudioFX_Reverse`
+- Measuring: `AudioFX_MeasureLoudness` (`AudioFXLoudness`: LUFS, range, true
+  peak, as ITU-R BS.1770 and EBU R 128 say), `AudioFX_GetPeak`, `AudioFX_GetWaveform`
+  (`AudioFXWaveformData`, taken by `UltraCanvasWaveformElement::SetFromAudioFX`)
+- Chain: `AudioFXEffectChain` (`AddEffect`, `Clear`, `GetEffectCount`,
+  `Process`; all or nothing)
+- Bridge (`UltraCanvasAudioFXBridge.h`): `AudioFX_Load`, `AudioFX_Save`,
+  `AudioFX_FromAudio`, `AudioFX_ToAudio`
+
+---
+
+### **21. PixelFX**
+
+Bitmap processing and analysis: the framework's one engine for operating on
+pictures - arithmetic, colour spaces, conversion between formats and bit
+depths, filtering and convolution, morphology, the frequency domain,
+geometry, drawing, colour keying, statistics - plus loading, saving
+and reading a picture's metadata. `PFXImage` (a `vips::VImage`) is the image
+every operation takes and returns; the operations are free functions in
+namespaces by subject. Sources `UltraCanvas/PixelFX/` and
+`UltraCanvas/include/PixelFX/` (`<PixelFX/PixelFX.h>`, `namespace PixelFX`),
+compiled into the shared core wherever libvips is found
+(`ULTRACANVAS_HAS_VIPS`). See `Docs/Modules/PixelFX/README.md`.
+
+**A wrapped engine.** libvips (demand-driven, multi-threaded, streaming:
+pictures larger than memory are processed in tiles). Errors are reported as
+`PixelFXException`.
+
+**Available Functions (by namespace):**
+- `FileIO` — load and save in every picture type FileLoader reads and writes
+  (`GetSupportedLoadFormats` / `GetSupportedSaveFormats` are FileLoader's
+  lists), `LoadPdf` (a page of a protected PDF through poppler-glib),
+  `ReleaseCachedFiles` (lets libvips' operation cache close the files it
+  keeps open - before writing over a file read earlier)
+- `Arithmetic` — pixel arithmetic, trigonometry, statistics (`Stats`),
+  complex numbers, `Blend` / `Composite` (`BlendMode`)
+- `Colour` — colour-space conversion (RGB, sRGB, HSV, Lab, CMYK, XYZ, ...),
+  `ColourToAlpha` (a colour turned into transparency with tolerance, soft
+  edge, strength and fringe removal), `Tint` (the hue of one colour over the
+  picture's own lightness, at any strength)
+- `Conversion` — `Cast*`, `Scale`, `Copy`, `Crop`, `SmartCrop`, `Embed`,
+  `ExtractArea`, `Insert`, `Join` / `Arrayjoin`, `Zoom`, `Subsample`,
+  `FromMemory` / `CopyMemory`
+- `Convolution` — convolution, blur, sharpen, edge detection, custom kernels
+- `Resample` — `Resize` / `ResizeTo`, `Thumbnail` / `ThumbnailFile`,
+  `Shrink` / `Reduce`, `Rotate` / `Rot` / `Autorot`, `Flip*`, `Affine`,
+  `Similarity`, `Quadratic`, `Mapim`, `Deskew` / `FindAngle`
+- `Morphology` — `Erode`, `Dilate`, `Open`, `Close`, `Rank`, `Median`,
+  `Countlines`, structuring elements (`CreateDisk`, `CreateCross`, ...)
+- `Fourier` — `Fft` / `Invfft`, `Freqmult`, `Spectrum`, `Phase`
+- `Draw` — `Point`, `Line`, `Rect`, `Circle`, `Mask`, `Insert`, `Smudge`,
+  `FloodFill*` (`FloodMatch`), `MagicWandMask`
+- `Generate` — `Solid`, `Black` / `White` / `Grey`, gradients, noise
+  (`Gaussnoise`, `Perlin`, `Worley`), `Text`, frequency masks (`Mask*`),
+  test patterns (`Eye`, `Zone`, `Sines`)
+- `Header` — `HasMetadata`, `ReadMetadata` (`MetadataEntry`),
+  `MetadataToText` (EXIF, IPTC, XMP, ICC and geometry, tidied for a person)
+
+PixelFX is the recommended way for UltraPaint, UltraViewer and any
+UltraCanvas-based application to process a whole picture; the editable
+raster layer (*Raster editing section*, §1) applies PixelFX operations to
+layers and selections.
+
+---
+
+### **22. IODeviceManager**
+
+The peripherals an application operates: it discovers scanners, cameras and
+printers (audio, storage and GPIO planned), opens a session with one and
+does work with it - scanning a page, capturing a frame, printing a document.
+The counterpart to **UltraCanvasHardwareInfo** (§1), which only *describes*
+the host. Header `<IODeviceManager/UltraCanvasIODeviceManager.h>`, headers in
+`UltraCanvas/include/IODeviceManager/`, platform-neutral implementation in
+`UltraCanvas/core/IODeviceManager/`, backends as flat files under
+`UltraCanvas/OS/<Platform>/`; part of the shared core. See
+`Docs/Modules/IODeviceManager/README.md`.
+
+**Implementation status:** printers on Linux (CUPS), macOS and Windows and
+driverless network printers (IPP) everywhere; scanners on Linux (SANE) and
+driverless network scanners (eSCL) everywhere; webcams on Linux. The other
+categories and platform backends are planned -
+`Docs/Modules/IODeviceManager/Gaps.md` says which.
+
+**Available Functions:**
+- `IODeviceManager::GetInstance()` — `Initialize` / `Shutdown`,
+  `EnumerateDevices(category)` / `EnumerateAllDevices`, `RegisterDevice`,
+  `UnregisterDevice`, `GetDevices` / `GetDeviceInfos` / `GetDeviceById` /
+  `GetDevice(category, index)` / `GetDeviceCount`,
+  `SetDeviceChangeCallback` for hot-plug.
+- Its user interface is the **DeviceExplorer** application
+  (`Apps/DeviceExplorer`, `Docs/DeviceExplorer/README.md`): the registered
+  devices as a tree grouped by category, connection or backend, with the
+  selected device's `IODeviceInfo` on the right. Read-only; its
+  `DeviceExplorerModel` (snapshot, grouping, property sections) has no UI
+  dependency and is what `--list` and `Tests/DeviceExplorerModelTest` use.
+- `IODevice` — the base every category derives from (`ScannerDevice`,
+  `CameraDevice`, `PrinterDevice`): identity, `Connect` / `Disconnect` /
+  `IsConnected` / `GetState`, `GetLastDeviceError`. Lifecycle is non-virtual
+  public, virtual protected: backends implement `DoConnect` / `DoDisconnect`
+  and the base owns the state machine, the error slot and the locking.
+- Backends attach as **enumerators**, one per (category, backend) pair, not
+  as one manager method per category — a category is routinely served by two
+  backends on one platform (V4L2 webcams *and* gphoto2 DSLRs are both
+  cameras), and a method-per-category forces them to collide at link time.
+  `EnumerateDevices` merges every enumerator's results, keeps the existing
+  object for a device that is still present so an open session survives a
+  rescan, and contains a throwing backend instead of losing the others.
+- `IODeviceResult` — `Ok` / `Error(code, msg)`, `explicit operator bool`,
+  typed `IODeviceResultCode`, plus `backendCode` carrying the backend's own
+  status verbatim for the log. Same shape as `UltraNetResult`/`UltraDbResult`.
+- Printer backends separate the **renderer** (who turns the page into
+  printer bytes: `Native`, `GutenPrint`, `IPP`) from the **transport** (how
+  those bytes reach the device: a CUPS raw job, or `StartDocPrinter` with
+  datatype `RAW`), which is what lets GutenPrint be selectable on Windows as
+  well as Linux and macOS. GutenPrint is **run, not linked** — it is
+  GPL-2.0-or-later and this framework is MIT — so the renderer pipes a
+  rasterised page through GutenPrint's own `rastertogutenprint` program and
+  sends back what it gets, the same way UltraWin runs QEMU and Wine.
+- **Driverless network devices** need no driver and no platform code, so
+  each is one file in `core/IODeviceManager/` serving Linux, macOS and
+  Windows: **eSCL** scanners (`...ScannerESCL.cpp`) and **IPP** printers -
+  IPP Everywhere, AirPrint, Mopria (`...PrinterIPP.cpp`). Both are found
+  over DNS-SD through UltraNet's mDNS plugin, or named in
+  `ULTRACANVAS_ESCL_SCANNERS` / `ULTRACANVAS_IPP_PRINTERS`. The IPP renderer
+  sends a document the printer renders as it is and draws text and images
+  as PWG raster otherwise; the encoding (`...PrinterIPPProtocol.h`) and the
+  page format (`...PrinterPwgRaster.h`) are pure and unit-tested. Both
+  backends take a device's display name out of its DNS-SD service name
+  through `...DnsSd.h`, and trust a device's self-signed HTTPS certificate
+  on first use - its public key remembered, every later connection pinned
+  to it - through `...TlsTrust.h`.
+See `Docs/Modules/IODeviceManager/Architecture.md`.
+
+---
+
+### **23. SmartHome**
+
+The smart home: one API (`SmartHomeAPI`) through which an application finds,
+pairs and controls lights, switches, thermostats, locks, blinds and sensors,
+whatever radio or bus they are on, with rooms, scenes, automations and
+presence. Every protocol is a backend behind `ISmartHomeProtocol` - Matter,
+Thread, Zigbee (ASH / EZSP), Z-Wave (Serial API) and KNX, each written
+in-tree with no third-party stack, plus a simulated home for demos and
+tests. Sources under `SmartHome/{include,core,protocols,ui}`, targets
+`SmartHome` (engine and facade) and `SmartHomeUI` (the widgets), header
+`<UltraCanvasSmartHome.h>`; option `BUILD_SMARTHOME` (ON by default), one
+option per protocol backend. See `Docs/Modules/Smarthome/README.md` and
+`SmartHome/STATUS.md`.
+
+Two layers: `SmartHomeAPI` (public, `include/`) is the facade applications
+call; `SmartHomeManager` (`core/`) is the engine behind it - the device
+registry, the command queue and the protocol threads.
+
+**Available Functions (`SmartHomeAPI`):**
+- Lifecycle: `Instance`, `Initialize`, `Shutdown`, `IsInitialized`
+- Protocols: `GetAvailableProtocols` / `GetEnabledProtocols`,
+  `EnableProtocol` / `DisableProtocol`, `IsProtocolAvailable`,
+  `GetProtocolAdapters` / `SelectProtocolAdapter`, `RegisterProtocol`,
+  `RegisterProtocolFactory`, `ImportProtocolSetup`, `GetNetworks`,
+  `GetRadioLinks` / `RefreshRadioLinks`
+- Discovery and pairing: `StartDiscovery` / `StopDiscovery`,
+  `GetDiscoveredDevices`, `StartPairing` / `StopPairing`,
+  `ProvidePairingInput`, `CommissionDevice`, `RemoveDevice`,
+  `ReplaceFailedDevice`, `RenameDevice`
+- Devices: `GetDevices` / `GetDevicesByCategory` / `GetDevicesByProtocol` /
+  `GetDevice`, `SendCommand`, typed state (`Get/SetLightState`,
+  `Get/SetSwitchState`, `GetThermostatState` and `SetThermostat*`,
+  `Get/SetLockState`, `Get/SetBlindPosition`), `GetSensorReading` /
+  `GetSensorHistory`, `GetBatteryLevel`, `GetPowerUsage` / `GetEnergyUsage`,
+  device parameters, bindings and controllers
+- Rooms, scenes and automations: `CreateRoom` / `UpdateRoom` / `DeleteRoom` /
+  `AssignDeviceToRoom`; `CreateScene` / `ActivateScene` / ...;
+  `CreateAutomation` / `EnableAutomation` / `RunAutomation` / ...
+- Presence: `GetPresence`, `IsAnyoneHome`, `SetPersonPresence` /
+  `SetPersonLocation`, home location and radius, sun times, the presence
+  hook (`StartPresenceHook`, `NewPresenceToken`)
+- Store: `OpenStore` / `CloseStore` / `ExportStore` - `smarthome.db` on
+  UltraDatabase (SQLite): settings, rooms, scenes, automations, the event log
+  (`GetEventLog`)
+- Events: `AddListener` / `RemoveListener` and the `SetOn*` callbacks
+  (device discovered, state changed, pairing progress, sensor read,
+  automation triggered, errors)
+
+**Widgets (`SmartHomeUI`):** the dashboard panel (`SmartHomePanel`: device
+grid, rooms, list, scenes, automations and the network as a topology graph),
+device cards, per-device controls, dialogs, editors and advanced widgets -
+all built from UltraCanvas elements. The SmartHome Center application
+(`Apps/SmartHomeCenter`) is the module in a window of its own.
+
+**Implementation status:** partly implemented. The engine, the facade, the
+store, the automation engine, rooms, the simulated home and the widgets are
+built and tested; the radio backends build but have not yet been tested on
+hardware. Details in `SmartHome/STATUS.md`.

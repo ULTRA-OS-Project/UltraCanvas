@@ -1,13 +1,5 @@
 // core/UltraCanvasUtils.h
 // Utils
-// Version: 1.3.0 - OpenURL: the address as xdg-open's / open's own argument (LaunchDetachedProcess), not
-//                  through a shell; an address starting with '-' or holding a control character refused;
-//                  Android through OpenURLAndroid
-// Version: 1.2.0 - LaunchDetachedProcess with an environment for the started program
-// Version: 1.1.0 - UltraCanvas_LibraryVersion(): the version, with C linkage
-// Version: 1.0.1 - NormalizePath: a '\' at the end is a separator only on Windows
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -45,6 +37,7 @@
 #endif
 
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasLaunchScreen.h"
 #include <algorithm>
 #include <sstream>
 #include <filesystem>
@@ -503,6 +496,16 @@ namespace UltraCanvas {
         return ".";
     }
 
+    bool RunsInMacAppSandbox() {
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
+        // macOS gives every sandboxed program its container's name.
+        static const bool sandboxed = std::getenv("APP_SANDBOX_CONTAINER_ID") != nullptr;
+        return sandboxed;
+#else
+        return false;
+#endif
+    }
+
     void OpenURL(const std::string& url) {
         // An address is often someone else's text - a link in a message. One
         // that starts with '-' would be taken for an option by the program
@@ -532,6 +535,12 @@ namespace UltraCanvas {
         // system("xdg-open \"" + url + "\"") ran whatever a "$(...)" or a
         // quote in the address said.
 #if defined(__APPLE__)
+        // A program from the Mac App Store starts no other program: the
+        // system's NSWorkspace opens the address for it.
+        if (RunsInMacAppSandbox()) {
+            OpenURLMacOS(url);
+            return;
+        }
         const char* opener = "open";
 #else
         const char* opener = "xdg-open";
@@ -540,6 +549,16 @@ namespace UltraCanvas {
         if (!LaunchDetachedProcess({opener, url}, "", error)) {
             debugOutput << "UltraCanvas: OpenURL could not start " << opener << ": " << error << std::endl;
         }
+#endif
+    }
+
+    bool OpenAppSettings() {
+#if defined(ULTRACANVAS_IOS)
+        return OpenAppSettingsiOS();
+#elif defined(__ANDROID__)
+        return OpenAppSettingsAndroid();
+#else
+        return false;
 #endif
     }
 
@@ -585,6 +604,16 @@ namespace UltraCanvas {
     }  // namespace
 #endif
 
+    namespace {
+        // `given` and the monitor the program is started from, which its first
+        // window opens on (UltraCanvasLaunchScreen.h).
+        std::vector<std::pair<std::string, std::string>> WithLaunchScreen(
+                std::vector<std::pair<std::string, std::string>> given) {
+            for (auto& variable : LaunchScreenEnvironment()) given.push_back(std::move(variable));
+            return given;
+        }
+    }  // namespace
+
     bool LaunchDetachedProcess(const std::vector<std::string>& argv,
                                const std::string& workingDirectory,
                                std::string& outError) {
@@ -593,9 +622,10 @@ namespace UltraCanvas {
 
     bool LaunchDetachedProcess(const std::vector<std::string>& argv,
                                const std::string& workingDirectory,
-                               const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                               const std::vector<std::pair<std::string, std::string>>& givenEnvironment,
                                std::string& outError) {
         outError.clear();
+        const auto extraEnvironment = WithLaunchScreen(givenEnvironment);
         if (argv.empty() || argv[0].empty()) {
             outError = "No application to launch.";
             return false;
@@ -719,10 +749,11 @@ namespace UltraCanvas {
     bool ShellLaunchProcess(const std::string& file,
                             const std::vector<std::string>& arguments,
                             const std::string& workingDirectory,
-                            const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                            const std::vector<std::pair<std::string, std::string>>& givenEnvironment,
                             bool asAdministrator,
                             std::string& outError) {
         outError.clear();
+        const auto extraEnvironment = WithLaunchScreen(givenEnvironment);
         if (file.empty()) {
             outError = "No application to launch.";
             return false;
@@ -773,6 +804,14 @@ namespace UltraCanvas {
         info.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
         info.lpDirectory = dirW.empty() ? nullptr : dirW.c_str();
         info.nShow = SW_SHOWNORMAL;
+        // For a program that is not ours: the monitor the system puts its
+        // window on when it asks for no place itself.
+        LaunchScreen screen;
+        if (CurrentLaunchScreen(screen)) {
+            info.fMask |= SEE_MASK_HMONITOR;
+            info.hMonitor = MonitorFromPoint(POINT{screen.x + screen.width / 2, screen.y + screen.height / 2},
+                                             MONITOR_DEFAULTTONEAREST);
+        }
         const BOOL started = ShellExecuteExW(&info);
         const DWORD failure = started ? 0 : GetLastError();
         for (size_t i = 0; i < before.size(); ++i) {

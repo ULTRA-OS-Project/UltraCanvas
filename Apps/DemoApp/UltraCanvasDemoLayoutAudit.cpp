@@ -12,12 +12,9 @@
 // audit measures in the bundled Ubuntu 12 / Ubuntu Mono 12 (main.cpp pins
 // them through SetSystemFontStyle), so a runner's desktop font - or the
 // GNOME schema's default where no desktop runs - cannot move the result.
-// Version: 1.2.0 - a toolbar that scrolls its items (ToolbarOverflowMode::Scroll, with its edge
-//                  chevron) counts as scrolling along its own axis
-// Version: 1.1.1 - the audit runs in the bundled Ubuntu 12, whatever the desktop's font
-// Version: 1.1.0 - --pseudo-loc leaves text without a letter as it is
-// Version: 1.0.0 (--pseudo-loc with --component: the page shown with the longer texts)
-// Last Modified: 2026-12-09
+// The About window is audited too (`--audit-page about-window`), at its
+// desktop size and at two a phone gives it - on its side and small: nothing
+// in it may be cut, and its OK button must lie wholly inside the window.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -261,7 +258,68 @@ namespace UltraCanvas {
             for (const auto& f : findings)
                 std::cout << "       " << f.kind << " - " << f.id << ": " << f.detail << std::endl;
         }
-        std::cout << ids.size() << " pages, " << pagesWithFindings << " with findings, "
+        // The About window is no page: a window of its own, which a phone
+        // makes as large as its screen. Its OK button once lay below the
+        // bottom edge of a phone turned on its side.
+        size_t audited = ids.size();
+        if (onlyPage.empty() || onlyPage == "about-window") {
+            struct AboutSize { int width, height; };
+            for (const AboutSize size : {AboutSize{630, 625}, AboutSize{640, 320}, AboutSize{320, 640}}) {
+                const std::string name = "about-window " + std::to_string(size.width) + "x" +
+                                         std::to_string(size.height);
+                std::vector<Finding> findings;
+                auto about = std::make_shared<InfoWindow>();
+                if (!about->Initialize(mainWindow.get(), size.width, size.height)) {
+                    findings.push_back({"window", "InfoWindow", "could not be created"});
+                } else {
+                    about->Show();
+                    if (pseudoLocalize) PseudoLocalizeTree(about.get());
+                    for (int i = 0; i < 4; ++i) {
+                        app->ProcessEvents();
+                        about->RequestRedraw();
+                        about->UpdateAndRender();
+                    }
+                    const float width = about->GetWidth();
+                    const float height = about->GetHeight();
+                    if (std::lround(width) != size.width || std::lround(height) != size.height) {
+                        std::ostringstream d;
+                        d << "is " << std::lround(width) << "x" << std::lround(height) << ", not the size asked for";
+                        findings.push_back({"window", "InfoWindow", d.str()});
+                    }
+                    CSSLayout::LayoutContext actx;
+                    actx.viewportWidth = width;
+                    actx.viewportHeight = height;
+                    AuditTree(about.get(), actx, findings);
+                    if (UltraCanvasUIElement* ok = about->FindChildById("OkButton")) {
+                        const Rect2Df b = ok->GetBoundsInWindow();
+                        if (b.width <= 0 || b.height <= 0 || b.x < 0 || b.y < 0 ||
+                            b.x + b.width > width + 0.5f || b.y + b.height > height + 0.5f) {
+                            std::ostringstream d;
+                            d.setf(std::ios::fixed);
+                            d.precision(0);
+                            d << "at " << b.x << "," << b.y << " " << b.width << "x" << b.height
+                              << ", not wholly inside the " << width << "x" << height << " window";
+                            findings.push_back({"out of reach", "OkButton", d.str()});
+                        }
+                    } else {
+                        findings.push_back({"missing", "OkButton", "the window has no OK button"});
+                    }
+                    about->Close();
+                    app->ProcessEvents();
+                }
+                ++audited;
+                if (findings.empty()) {
+                    std::cout << "[ OK ] " << name << std::endl;
+                    continue;
+                }
+                ++pagesWithFindings;
+                total += findings.size();
+                std::cout << "[FAIL] " << name << " (" << findings.size() << ")" << std::endl;
+                for (const auto& f : findings)
+                    std::cout << "       " << f.kind << " - " << f.id << ": " << f.detail << std::endl;
+            }
+        }
+        std::cout << audited << " pages, " << pagesWithFindings << " with findings, "
                   << total << " findings" << (pseudoLocalize ? " (pseudo-localized +40%)" : "") << std::endl;
         return pagesWithFindings == 0 ? 0 : 1;
     }

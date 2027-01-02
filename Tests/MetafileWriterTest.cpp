@@ -14,9 +14,6 @@
 // Files are written as <basename>.emf/.wmf/.ai and
 // <basename>_pictures.emf/.wmf (default: metafile_test).
 // Exit code is the number of failed checks.
-// Version: 1.2.0 - WMF pictures with clear pixels as mask pairs
-// Version: 1.1.0 - pictures and crops
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasMetafileConverters.h"

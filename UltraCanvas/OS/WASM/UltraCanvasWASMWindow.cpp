@@ -1,19 +1,5 @@
 // OS/WASM/UltraCanvasWASMWindow.cpp
 // WebAssembly (Emscripten) platform window implementation
-// Version: 2.5.1 - SetWindowSize notes the size at once, as the other platforms do: a dialog fitted
-//                  to its content was centred with the size it had before, too low on the page
-// Version: 2.5.0 - a Standard window opened over the page's own is framed like a dialog;
-//                  the title bar has a close button (WindowCloseRequest) and maximizes or
-//                  restores the window on a double click; a framed Standard window is fitted
-//                  into the browser window, and centred in it when it has no position
-// Version: 2.4.0 - a maximized window follows the browser viewport (FollowViewport), and the
-//                  page shows no scrollbars under it
-// Version: 2.3.0 - a dialog's frame: a title bar above its canvas, dragged to move it
-// Version: 2.2.0 - a click leaves the keyboard with the input method textarea
-//   while the window types through it; that focus move is not a window blur
-// Version: 2.1.0 - the first presented frame is logged with its time since navigation start
-// Version: 2.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"
@@ -823,9 +809,13 @@ namespace UltraCanvas {
         auto* win = static_cast<UltraCanvasWASMWindow*>(userData);
         if (!win) return EM_FALSE;
 
-        // Normalise DOM deltas to wheel notches (±1 per notch, like every
-        // desktop backend): ~100 px or 3 lines per notch, accumulated so
-        // trackpad sub-notch deltas add up instead of being lost.
+        // DOM deltas as wheel notches: ~100 px or 3 lines per notch. Each
+        // event goes on as the travel it measured, a fraction of a notch for
+        // a trackpad's small deltas (UCEvent::wheelNotches); the application
+        // adds the fractions up into whole steps for the elements that count
+        // steps and hands the travel to those that take it
+        // (UltraCanvasApplicationBase::DispatchMeasuredWheel). Until 2.6.0
+        // the adding up was done here, and every element got whole notches.
         double step;
         switch (wheelEvent->deltaMode) {
             case DOM_DELTA_LINE: step = 3.0; break;
@@ -833,7 +823,9 @@ namespace UltraCanvas {
             default:             step = 100.0; break; // DOM_DELTA_PIXEL
         }
 
-        auto emit = [&](UCEventType type, int notches) {
+        auto emit = [&](UCEventType type, double notches) {
+            const float travel = static_cast<float>(notches);
+            if (travel == 0.0f) return;
             UCEvent event = win->MakeInputEvent(type);
             event.pointerWindow = { static_cast<int>(wheelEvent->mouse.targetX),
                                     static_cast<int>(wheelEvent->mouse.targetY) };
@@ -844,23 +836,16 @@ namespace UltraCanvas {
             event.ctrl = wheelEvent->mouse.ctrlKey;
             event.alt = wheelEvent->mouse.altKey;
             event.meta = wheelEvent->mouse.metaKey;
-            event.wheelDelta = notches;
+            // wheelDelta is never 0 on a wheel event: the travel's whole
+            // notches, one at the least
+            const int whole = static_cast<int>(std::trunc(notches));
+            event.wheelDelta = whole != 0 ? whole : (notches > 0 ? 1 : -1);
+            event.wheelNotches = travel;
             win->PushToApplication(event);
         };
 
-        win->wheelAccumY += -wheelEvent->deltaY / step;   // DOM: positive = down; notches: positive = up
-        int notchesY = static_cast<int>(std::trunc(win->wheelAccumY));
-        if (notchesY != 0) {
-            win->wheelAccumY -= notchesY;
-            emit(UCEventType::MouseWheel, notchesY);
-        }
-
-        win->wheelAccumX += wheelEvent->deltaX / step;    // positive = right, matches X11 button 7
-        int notchesX = static_cast<int>(std::trunc(win->wheelAccumX));
-        if (notchesX != 0) {
-            win->wheelAccumX -= notchesX;
-            emit(UCEventType::MouseWheelHorizontal, notchesX);
-        }
+        emit(UCEventType::MouseWheel, -wheelEvent->deltaY / step);          // DOM: positive = down; notches: positive = up
+        emit(UCEventType::MouseWheelHorizontal, wheelEvent->deltaX / step); // positive = right, matches X11 button 7
         return EM_TRUE;
     }
 

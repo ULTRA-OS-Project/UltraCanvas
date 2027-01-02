@@ -1,8 +1,6 @@
 // libspecific/Cairo/VipsGifPlugin.cpp
 // libvips foreign saver for GIF with the framework's encoder. See
 // VipsGifPlugin.h.
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include "VipsGifPlugin.h"

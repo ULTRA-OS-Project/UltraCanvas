@@ -95,6 +95,7 @@
   "Curve": "वक्र",
   "Curve: drag or click to bend it (Enter keeps it straight)": "वक्र: इसे मोड़ने के लिए खींचें या क्लिक करें (Enter इसे सीधा रखता है)",
   "Curve: drag or click to bend the far half (Enter keeps it as it is)": "वक्र: दूर वाले आधे हिस्से को मोड़ने के लिए खींचें या क्लिक करें (Enter इसे जैसा है वैसा रखता है)",
+  "Default colours": "डिफ़ॉल्ट रंग",
   "Desaturate": "असंतृप्त करें",
   "Despeckle": "धब्बे हटाएँ",
   "Difference": "अंतर",
@@ -144,7 +145,6 @@
   "Fit to window (Ctrl+0)": "विंडो में फ़िट करें (Ctrl+0)",
   "Flow": "प्रवाह",
   "From Layer Alpha": "लेयर अल्फ़ा से",
-  "Gamma": "गामा",
   "Gamma...": "गामा...",
   "Gaussian Blur...": "गॉसियन ब्लर...",
   "Grow by (pixels):": "इतना बढ़ाएँ (पिक्सेल):",
@@ -329,8 +329,10 @@
   "Spacing": "अंतराल",
   "Square": "वर्ग",
   "Static toolbar - always the group's main tool": "स्थिर टूलबार - हमेशा समूह का मुख्य टूल",
+  "Strength %": "तीव्रता %",
   "Stylize": "स्टाइलाइज़",
   "Subtract": "घटाव",
+  "Swap colours": "रंगों की अदला-बदली करें",
   "Text Alignment": "टेक्स्ट संरेखण",
   "Text Bold": "बोल्ड टेक्स्ट",
   "Text Colour": "टेक्स्ट रंग",
@@ -365,6 +367,7 @@
   "This image is password-protected: saved as an UltraCanvas layered image (.ucd), it is encrypted with its password. Change the password, or remove the protection.": "यह छवि पासवर्ड-सुरक्षित है: UltraCanvas लेयर वाली छवि (.ucd) के रूप में सहेजने पर यह अपने पासवर्ड से एन्क्रिप्ट होती है। पासवर्ड बदलें, या सुरक्षा हटाएँ।",
   "Threshold": "थ्रेशोल्ड",
   "Threshold...": "थ्रेशोल्ड...",
+  "Tint": "रंगत",
   "Tolerance": "सहनशीलता",
   "Tool Options": "टूल विकल्प",
   "Tool palette": "टूल पैलेट",
@@ -373,7 +376,6 @@
   "Top right": "ऊपर दाएँ",
   "Transparency %": "पारदर्शिता %",
   "Type a password.": "एक पासवर्ड टाइप करें।",
-  "Type the password.": "पासवर्ड टाइप करें।",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "नया टेक्स्ट टाइप करना: Escape, Ctrl+Enter या बाहर क्लिक करने से समाप्त होता है; Ctrl+Z टाइपिंग वापस लेता है",
   "UltraFeedback could not be started.": "UltraFeedback शुरू नहीं किया जा सका।",
   "UltraPaint - Fatal Error": "UltraPaint - गंभीर त्रुटि",
@@ -385,14 +387,11 @@
   "Unknown exception occurred": "अज्ञात अपवाद हुआ",
   "Unsharp Mask...": "अनशार्प मास्क...",
   "Untitled {0}": "शीर्षकहीन {0}",
-  "Vector drawing": "वेक्टर ड्रॉइंग",
   "Vector drawing, {0} at its natural size": "वेक्टर ड्रॉइंग, {0} अपने प्राकृतिक आकार में",
   "Width:": "चौड़ाई:",
   "Window size:": "विंडो आकार:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "स्थिर टूलबार के साथ, जब तक उसके समूह का कोई भी टूल उपयोग में है, बटन हाइलाइट रहता है, और बार दर्शाता है कि कौन-सा।",
   "Without a selection the whole layer moves": "चयन के बिना पूरी लेयर खिसकती है",
-  "Zoom in (+)": "ज़ूम इन करें (+)",
-  "Zoom out (-)": "ज़ूम आउट करें (-)",
   "{0}  [locked]": "{0}  [लॉक]",
   "{0} and one more file": "{0} और 1 अन्य फ़ाइल",
   "{0} and {n} more file": {
@@ -401,9 +400,5 @@
   },
   "{0} could not be applied": "{0} लागू नहीं किया जा सका",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} लेयर",
-    "other": "{n} लेयर"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

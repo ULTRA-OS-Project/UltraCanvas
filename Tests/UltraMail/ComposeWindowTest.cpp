@@ -10,12 +10,14 @@
 //     but not in the text a reply quotes;
 //   * the Spelling menu turns checking off and on for every compose window;
 //   * with Correct Spelling as You Type a misspelled word is corrected, and the
-//     replacement list applied, in both editors, but not in quoted text.
+//     replacement list applied, in both editors, but not in quoted text;
+//   * the subject line is checked and corrected as well, but for the subject
+//     that is being answered;
+//   * a cloud link that ends says until when it works, in both editors, and
+//     one without an end says nothing of it.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.1.0 - Correct Spelling as You Type, Replacement List
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
@@ -31,16 +33,20 @@
 #include "UltraMailComposeWindow.h"
 #include "UltraMailSignature.h"   // PlainBodyToRichDocument
 #include "UltraMailSpellCheck.h"
-#include "../DisplayRequired.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+#include "../DisplayTestSupport.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
+#include <ctime>
 #include <functional>
 #include <iostream>
 #include <memory>
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -468,6 +474,39 @@ int main() {
         c->view->CloseWithoutAsking();
         PumpUntil(app, [&]() { return c->closed && later->closed; });
     }
+
+    // ----- the subject line -----
+    {
+        using Ranges = std::vector<std::pair<std::size_t, std::size_t>>;
+        TEST("a new subject is the writer's own", ComposeSpelling::AnsweredSubject("Lunch: today", "").empty());
+        TEST("the subject answered is not", ComposeSpelling::AnsweredSubject("Re: Lunch (soon)", "Re: Lunch") == (Ranges{ { 0, 9 } }));
+        TEST("rewritten, only its mark is not", ComposeSpelling::AnsweredSubject("AW: Dinner", "AW: Lunch") == (Ranges{ { 0, 3 } }));
+
+        Draft d = Message("Hello");
+        d.subject = "Fwd: A sentance";
+        auto c = Open(d);
+        auto* subject = c->Find<UltraCanvasTextInput>("cSubj");
+        const Keyboard keys{app, c->window};
+        if (subject) {
+            TEST("the subject line is checked with the message", subject->IsSpellCheckEnabled());
+            // No window manager here: the window is told that it is the active one.
+            TEST("it takes the keyboard", DisplayTest::FocusElement(app, c->window, subject->shared_from_this()));
+            keys.Press(UCKeys::End);
+            keys.Type(" sentance ");
+            TEST("a misspelled word is corrected in it, the answered subject is left",
+                 PumpUntil(app, [&]() { return subject->GetText() == "Fwd: A sentance sentence "; }));
+            keys.Type("sentance");
+            TEST("and marked while it is written", PumpUntil(app, [&]() {
+                return subject->GetSpellErrors().size() == 1 && subject->GetSpellErrors()[0].startByte == 25; }));
+            const MenuItemData check = SpellingEntry("Check Spelling");
+            if (check.onToggle) check.onToggle(false);
+            TEST("switched off with the message", !subject->IsSpellCheckEnabled() && subject->GetSpellErrors().empty());
+            if (check.onToggle) check.onToggle(true);
+            TEST("and on again", subject->IsSpellCheckEnabled());
+        }
+        c->view->CloseWithoutAsking();
+        PumpUntil(app, [&]() { return c->closed; });
+    }
     {
         Draft d = Message("");
         auto document = PlainBodyToRichDocument("Hello\nQuoted");
@@ -492,6 +531,45 @@ int main() {
         }
         c->view->CloseWithoutAsking();
         PumpUntil(app, [&]() { return c->closed; });
+    }
+
+    // ----- cloud links -----
+    {
+        const std::string url = "https://files.example.org/plan.pdf";
+        std::tm local{};
+        local.tm_year = 127; local.tm_mday = 3; local.tm_hour = 14; local.tm_min = 5; local.tm_isdst = -1;
+        const int64_t ends = static_cast<int64_t>(std::mktime(&local));   // 3 January 2027, 14:05 here
+        const std::string when = UltraLocalisation::FormatDateTime(
+                static_cast<std::time_t>(ends), UltraLocalisation::DateStyle::Long);
+        TEST("the end is given with its month as a word and its year",
+             when.find("January") != std::string::npos && when.find("2027") != std::string::npos);
+
+        auto c = Open(Message("Hello"));
+        auto* plain = c->Find<UltraCanvasTextArea>("cBody");
+        c->view->InsertLink("plan.pdf", url);
+        TEST("a link without an end is a name and an address", plain->GetText() == "Hello\n\nplan.pdf: " + url + "\n");
+        plain->SetText("Hello");
+        c->view->InsertLink("plan.pdf", url, ends);
+        TEST("one that ends says when, before the address",
+             plain->GetText() == "Hello\n\nplan.pdf (link works until " + when + "): " + url + "\n");
+        c->view->CloseWithoutAsking();
+        PumpUntil(app, [&]() { return c->closed; });
+
+        Draft d = Message("");
+        d.richBody = PlainBodyToRichDocument("");
+        auto f = Open(d);
+        auto* rich = f->Find<UltraCanvasRichTextEdit>("cRich");
+        f->view->InsertLink("plan.pdf", url, ends);
+        const std::string text = "plan.pdf (link works until " + when + "): ";
+        TEST("and so in a formatted message", rich && rich->GetEditor().BlockText(0) == text + url);
+        if (rich) {
+            const auto& runs = rich->GetDocument()->blocks[0].runs;
+            std::string linked;
+            for (const auto& run : runs) if (!run.linkTarget.empty()) linked += run.text;
+            TEST("where the address alone is the link", linked == url);
+        }
+        f->view->CloseWithoutAsking();
+        PumpUntil(app, [&]() { return f->closed; });
     }
 
     ComposeSpelling::SetSettings(ComposeSpelling::Settings(), nullptr);

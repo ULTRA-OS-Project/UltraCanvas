@@ -1,14 +1,5 @@
 // PixelFX/include/PixelFX.h
 // Comprehensive bitmap processing module for UltraCanvas powered by libvips
-// Version: 1.6.1 - FromFile / FromBuffer / FileIO::Load say they read a picture as stored; a reader
-//                  that shows or processes it applies UltraCanvasFileLoader::OrientDecodedImage
-// Version: 1.6.0 - PXImageFileInfo: fileBitsPerSample, paletteBitDepth, resolutionFromFile; hasAlpha from libvips (CMYK is no alpha)
-// Version: 1.5.1 - Conversion::FromMemory(const void*, ...) is defined (the definition took void*)
-// Version: 1.5.0 - LoadPdf takes the password of a protected PDF
-// Version: 1.4.0 - GetSupportedLoadFormats / GetSupportedSaveFormats are
-//                  FileLoader's lists
-// Version: 1.3.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -396,6 +387,19 @@ namespace PixelFX {
         PFXImage Invert(const PFXImage& image);
         PFXImage Grayscale(const PFXImage& image);
         PFXImage Sepia(const PFXImage& image, double intensity = 1.0);
+
+        // Tint a picture with one colour. Every pixel takes the hue and the
+        // colourfulness of `colour` and keeps its own lightness (Rec. 601
+        // luma, what the histogram's Luminosity counts): black stays black,
+        // white stays white, and a grey as light as the colour becomes that
+        // very colour. How light `colour` itself is does not matter, and a
+        // grey one takes the picture's colours out.
+        //
+        // `strength` is how much of that is mixed in, 0..1: 1 leaves shades
+        // of the one colour, 0.3 a cast over the picture's own colours. The
+        // colour is red, green, blue in 0..255 (a shorter vector repeats its
+        // last entry). The result is 8-bit sRGB; an alpha band is kept.
+        PFXImage Tint(const PFXImage& image, const std::vector<double>& colour, double strength = 1.0);
 
         PFXImage HistFind(const PFXImage& image);
         PFXImage HistNorm(const PFXImage& image);

@@ -1,53 +1,22 @@
 // Apps/UltraMail/engine/UltraMailSyncEngine.cpp
-// Version: 0.9.0 - a body directory every file system takes as one name of its
-//                  own: a trailing '.' or space ~t / ~n, a Windows device name
-//                  (CON, NUL, COM1, ...) marked ~z, and the characters that
-//                  keep a name from being in Unicode NFC - the NFC quick check's
-//                  No and Maybe and every combining character, generated from
-//                  the UCD (UltraMailNfcEscapeTable.h) - ~x and their code, so
-//                  no two spellings of a name meet on macOS; MigrateBodyCache
-//                  moves all three earlier layouts (.layout-4)
-// Version: 0.8.0 - a body directory names its folder unambiguously: '/' is
-//                  '_' as before, and a literal '_', '\' and ':' - which
-//                  were '_' too ("a/b" and "a_b" shared one directory) - and
-//                  the characters Windows refuses in a name (* ? " < > |) are
-//                  '~' escapes (CacheDirectoryOf); MigrateBodyCache moves both
-//                  earlier layouts (.layout-3)
-// Version: 0.7.0 - collision-free body directories: a folder whose name is not
-//                  in title case ("work", "WORK") is cached under its name and
-//                  a ~<case mask> suffix (CacheDirectoryOf), so case twins no
-//                  longer share - and overwrite - one directory on Windows and
-//                  macOS; MigrateBodyCache moves an earlier version's
-//                  directories once
-// Version: 0.6.1 - SyncFolders stores the server's inbox as INBOX whatever it is
-//                  listed as ("Inbox", a JMAP mailbox of role inbox): the mail is
-//                  synced under INBOX, and the account bar counts the folder
-//                  with the inbox role - which was a second, empty folder
-// Version: 0.6.0 - message files read and written through UltraMailStorage (sealed at rest)
-// Version: 0.5.1 - the envelope date parses an ISO 8601 UTCDate (JMAP's
-//                  receivedAt) as well as an RFC 2822 Date header (IMAP)
-// Version: 0.5.0 - CreateFolder / DeleteFolder
-// Version: 0.4.0 - the verified sender domain is stored with the verdict;
-//                  RescanStaleVerdicts after each sync of a folder
-// Version: 0.3.0 - SyncFolders keeps the server's separator and drops the folders
-//                  the server no longer lists
-// Version: 0.2.0 - RefreshFolder / FetchMissing; the UIDNEXT check on the cache
-// Version: 0.1.1 - envelope subject/from/to are RFC 2047 decoded when stored
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSyncEngine.h"
 #include "UltraMailStorage.h"
 #include "UltraMailMimeCodec.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraMailThreatScan.h"
 #include "UltraMailNfcEscapeTable.h"
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <string>
 #include <unordered_map>
@@ -60,6 +29,7 @@
 
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::Tr;
 namespace fs = std::filesystem;
 
 namespace UltraMail {
@@ -698,7 +668,12 @@ SyncOutcome SyncEngine::SyncFolders(const std::string& accountId,
         if (lf.role == FolderRole::Inbox) lf.name = "INBOX";
         lf.selectable = f.selectable;   // \Noselect containers (e.g. "[Gmail]")
         lf.delimiter = f.delimiter;
-        if (store_.UpsertFolder(lf)) out.stats.folders++;
+        if (store_.UpsertFolder(lf)) {
+            out.stats.folders++;
+            if (std::none_of(stored.begin(), stored.end(),
+                             [&](const Folder& s) { return s.name == lf.name; }))
+                out.stats.foldersAdded++;
+        }
         listed.insert(lf.name);
     }
 
@@ -720,7 +695,7 @@ SyncOutcome SyncEngine::SyncFolders(const std::string& accountId,
 SyncOutcome SyncEngine::CreateFolder(const std::string& accountId, const std::string& folder,
                                      const std::string& serverUrl,
                                      const UltraNetMailOptions& options) {
-    if (folder.empty()) return SyncOutcome::Fail("The folder has no name.");
+    if (folder.empty()) return SyncOutcome::Fail(Tr("The folder has no name."));
     UltraNetResult r = mailbox_.CreateFolder(serverUrl, folder, options);
     if (!r) return SyncOutcome::Fail(r);
     // The list names it now, with the attributes and separator the server
@@ -733,7 +708,7 @@ SyncOutcome SyncEngine::DeleteFolder(const std::string& accountId, const std::st
                                      const std::string& serverUrl,
                                      const UltraNetMailOptions& options) {
     if (folder.empty() || folder == "INBOX")
-        return SyncOutcome::Fail("The inbox cannot be deleted.");
+        return SyncOutcome::Fail(Tr("The inbox cannot be deleted."));
     UltraNetResult r = mailbox_.DeleteFolder(serverUrl, folder, options);
     if (!r) return SyncOutcome::Fail(r);
     SyncOutcome out;
@@ -791,7 +766,8 @@ SyncOutcome SyncEngine::SyncMessages(const std::string& accountId,
                                      const std::string& serverUrl,
                                      const UltraNetMailOptions& options,
                                      bool fetchBodies,
-                                     const std::function<void(const MessageEnvelope&)>& onMessageStored) {
+                                     const std::function<void(const MessageEnvelope&)>& onMessageStored,
+                                     int maxBodies) {
     SyncOutcome out;
     int64_t sinceUid = 0;
     store_.GetMaxUid(accountId, folder, sinceUid);
@@ -852,21 +828,32 @@ SyncOutcome SyncEngine::SyncMessages(const std::string& accountId,
         return fail;
     }
 
-    // Fetch all new bodies over ONE reused connection (see
-    // IMailboxProtocolPlugin::FetchMessageBodies) instead of reconnecting per
-    // message — the difference between seconds and minutes on Gmail.
-    if (fetchBodies && !bodyUids.empty()) {
-        mailbox_.FetchMessageBodies(
-            serverUrl, folder, bodyUids,
-            [&](uint32_t uid, const std::string& raw) {
-                if (!WriteBody(accountId, folder, static_cast<int64_t>(uid), raw).empty())
-                    out.stats.bodies++;
-            },
-            options);
-    }
+    FetchBodies(accountId, folder, std::move(bodyUids), serverUrl, options, maxBodies, out.stats);
     CountStoredAttachments(accountId, folder);
     RescanStaleVerdicts(accountId, folder);
     return out;
+}
+
+void SyncEngine::FetchBodies(const std::string& accountId, const std::string& folder,
+                             std::vector<uint32_t> uids, const std::string& serverUrl,
+                             const UltraNetMailOptions& options, int maxBodies, SyncStats& stats) {
+    if (uids.empty()) return;
+    // The newest first: they are what is read first.
+    std::sort(uids.begin(), uids.end(), std::greater<uint32_t>());
+    if (maxBodies > 0 && uids.size() > static_cast<std::size_t>(maxBodies)) {
+        stats.bodiesLeft += static_cast<int>(uids.size()) - maxBodies;
+        uids.resize(static_cast<std::size_t>(maxBodies));
+    }
+    // All over ONE reused connection (see IMailboxProtocolPlugin::
+    // FetchMessageBodies) instead of reconnecting per message — the
+    // difference between seconds and minutes on Gmail.
+    mailbox_.FetchMessageBodies(
+        serverUrl, folder, uids,
+        [&](uint32_t uid, const std::string& raw) {
+            if (!WriteBody(accountId, folder, static_cast<int64_t>(uid), raw).empty())
+                stats.bodies++;
+        },
+        options);
 }
 
 SyncOutcome SyncEngine::FetchMissing(const std::string& accountId,
@@ -875,7 +862,8 @@ SyncOutcome SyncEngine::FetchMissing(const std::string& accountId,
                                      const std::string& serverUrl,
                                      const UltraNetMailOptions& options,
                                      bool fetchBodies,
-                                     const std::function<void(const MessageEnvelope&)>& onMessageStored) {
+                                     const std::function<void(const MessageEnvelope&)>& onMessageStored,
+                                     int maxBodies) {
     SyncOutcome out;
     if (uids.empty()) return out;
     std::vector<uint32_t> bodyUids;
@@ -896,15 +884,7 @@ SyncOutcome SyncEngine::FetchMissing(const std::string& accountId,
         fail.stats = out.stats;
         return fail;
     }
-    if (fetchBodies && !bodyUids.empty()) {
-        mailbox_.FetchMessageBodies(
-            serverUrl, folder, bodyUids,
-            [&](uint32_t uid, const std::string& raw) {
-                if (!WriteBody(accountId, folder, static_cast<int64_t>(uid), raw).empty())
-                    out.stats.bodies++;
-            },
-            options);
-    }
+    FetchBodies(accountId, folder, std::move(bodyUids), serverUrl, options, maxBodies, out.stats);
     return out;
 }
 
@@ -917,7 +897,7 @@ SyncOutcome SyncEngine::RefreshFolder(const std::string& accountId,
     // New mail first: it is what the reader waits for, and it streams into
     // the list as it arrives.
     SyncOutcome out = SyncMessages(accountId, folder, serverUrl, options, fetchBodies,
-                                   onMessageStored);
+                                   onMessageStored, kBodiesWithCheck);
     if (!out.ok) return out;
 
     // Then the server's whole list: read state changed elsewhere, mail
@@ -939,10 +919,11 @@ SyncOutcome SyncEngine::RefreshFolder(const std::string& accountId,
     missing.erase(std::unique(missing.begin(), missing.end()), missing.end());
     if (!missing.empty()) {
         SyncOutcome rep = FetchMissing(accountId, folder, missing, serverUrl, options,
-                                       fetchBodies, onMessageStored);
+                                       fetchBodies, onMessageStored, kBodiesWithCheck);
         out.stats.messages += rep.stats.messages;
         out.stats.repaired += rep.stats.repaired;
         out.stats.bodies   += rep.stats.bodies;
+        out.stats.bodiesLeft += rep.stats.bodiesLeft;
         CountStoredAttachments(accountId, folder);
     }
     // Bodies an earlier download did not get.
@@ -975,6 +956,86 @@ int SyncEngine::FetchMissingBodies(const std::string& accountId, const std::stri
         },
         options);
     return cached;
+}
+
+std::vector<int64_t> SyncEngine::UidsWithoutBody(const std::string& accountId,
+                                                 const std::string& folder) const {
+    // The directory read once: a question per file is tens of thousands of
+    // them for a large folder, and on a network drive a round trip each.
+    std::unordered_set<int64_t> held;
+    std::error_code ec;
+    const fs::path dir = PathFromUtf8(BodyPath(accountId, folder, 0)).parent_path();
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = PathToUtf8(it->path().filename());
+        char* rest = nullptr;
+        const long long uid = std::strtoll(name.c_str(), &rest, 10);
+        if (uid > 0 && rest && std::strcmp(rest, ".eml") == 0) held.insert(uid);
+    }
+    std::vector<MessageEnvelope> all;
+    store_.ListMessages(accountId, folder, 0, all);   // newest first
+    std::vector<int64_t> without;
+    for (const auto& m : all)
+        if (m.uid > 0 && m.uid <= 0xFFFFFFFFll && !held.count(m.uid)) without.push_back(m.uid);
+    return without;
+}
+
+SyncOutcome SyncEngine::DownloadHistory(
+    const std::string& accountId, const std::string& folder, const std::string& serverUrl,
+    const UltraNetMailOptions& options,
+    const std::function<void(const std::vector<int64_t>&, int)>& onPortion,
+    const std::function<bool()>& stop) {
+    SyncOutcome out;
+    const std::vector<int64_t> all = UidsWithoutBody(accountId, folder);
+    auto stopped = [&]() { return stop && stop(); };
+    int emptyRequests = 0;
+    std::size_t next = 0;
+    while (next < all.size() && !stopped()) {
+        // What a check for new mail or the reader brought meanwhile is there.
+        std::vector<uint32_t> uids;
+        for (; next < all.size() && uids.size() < static_cast<std::size_t>(kBodiesPerRequest); ++next) {
+            std::error_code ec;
+            if (!fs::exists(PathFromUtf8(BodyPath(accountId, folder, all[next])), ec))
+                uids.push_back(static_cast<uint32_t>(all[next]));
+        }
+        if (uids.empty()) continue;
+        std::vector<int64_t> stored;       // since the last report
+        std::size_t received = 0;
+        int cached = 0;
+        auto report = [&]() {
+            if (onPortion && !stored.empty() && !stopped())
+                onPortion(stored, static_cast<int>(all.size() - next + (uids.size() - std::min(received, uids.size()))));
+            stored.clear();
+        };
+        const UltraNetResult r = mailbox_.FetchMessageBodies(
+            serverUrl, folder, uids,
+            [&](uint32_t uid, const std::string& raw) {
+                if (stopped()) return;
+                ++received;
+                if (WriteBody(accountId, folder, static_cast<int64_t>(uid), raw).empty()) return;
+                ++cached;
+                stored.push_back(static_cast<int64_t>(uid));
+                if (stored.size() >= static_cast<std::size_t>(kBodiesPerPortion)) report();
+            },
+            options);
+        out.stats.bodies += cached;
+        received = uids.size();
+        report();
+        if (!r) {
+            SyncOutcome fail = SyncOutcome::Fail(r);
+            fail.stats = out.stats;
+            return fail;
+        }
+        // A request that brings nothing may be mail deleted on the server
+        // since the last reconcile; two in a row are a server that no longer
+        // answers (the plug-in fetches bodies best-effort) or a full disk.
+        emptyRequests = cached == 0 ? emptyRequests + 1 : 0;
+        if (emptyRequests >= 2 && next < all.size() && !stopped()) {
+            SyncOutcome fail = SyncOutcome::Fail(Tr("no more messages could be downloaded"));
+            fail.stats = out.stats;
+            return fail;
+        }
+    }
+    return out;
 }
 
 int SyncEngine::CountStoredAttachments(const std::string& accountId, const std::string& folder,
@@ -1158,17 +1219,27 @@ int SyncEngine::PruneBodies(const std::string& accountId, const std::string& fol
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) return 0;
 
-    std::vector<fs::path> stale;
+    std::vector<fs::path> stale, halves;
     for (const auto& entry : fs::directory_iterator(dir, ec)) {
         if (ec) break;
-        if (!entry.is_regular_file(ec) || PathToUtf8(entry.path().extension()) != ".eml")
+        if (!entry.is_regular_file(ec)) continue;
+        if (PathToUtf8(entry.path().extension()) == ".part") {
+            // Half a message, left when UltraMail was closed in the middle of
+            // writing it. One being written now is seconds old.
+            const auto written = fs::last_write_time(entry.path(), ec);
+            if (!ec && fs::file_time_type::clock::now() - written > std::chrono::hours(24))
+                halves.push_back(entry.path());
+            ec.clear();
             continue;
+        }
+        if (PathToUtf8(entry.path().extension()) != ".eml") continue;
         const std::string stem = PathToUtf8(entry.path().stem());
         if (stem.empty() || stem.find_first_not_of("0123456789") != std::string::npos)
             continue;   // not a cached body this engine wrote
         const int64_t uid = std::strtoll(stem.c_str(), nullptr, 10);
         if (uid <= maxUid && !keep.count(uid)) stale.push_back(entry.path());
     }
+    for (const fs::path& p : halves) fs::remove(p, ec);
     int removed = 0;
     for (const fs::path& p : stale) {
         if (fs::remove(p, ec)) ++removed;

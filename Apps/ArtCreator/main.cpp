@@ -6,14 +6,6 @@
 // One ArtCreator per user: a second start hands its drawings to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
-// Version: 1.4.0 - the browser build: the window fills the browser window, and follows it
-// Version: 1.3.0 - the browser build: a main() for the page, one window, no single-instance lock
-// Version: 1.2.0 - a second start's drawings open as tabs of the window used last, and the
-//                  command line's drawings as tabs of one window (OpenInRunningWindow)
-// Version: 1.1.0 - one ArtCreator per user: a second start's drawings open in
-//                  the running copy, a start without drawings brings it forward
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -21,6 +13,7 @@
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
+#include "ArtCreatorScript.h"
 #include "ArtCreatorWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
@@ -172,6 +165,10 @@ int main(int argc, char* argv[]) {
         // Open and Save say so.
         RegisterVectorFormatsPlugin();
 #endif
+
+        // What scripts of other applications find here, once listening has
+        // begun and the user has allowed it.
+        ArtCreatorScriptHost::ServeOthers();
 
         // Listening starts before the command line's files are opened: a
         // file that cannot be read shows a native error dialog that holds the

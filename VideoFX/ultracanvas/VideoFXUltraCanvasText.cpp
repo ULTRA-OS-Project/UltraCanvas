@@ -1,9 +1,6 @@
 // VideoFX/ultracanvas/VideoFXUltraCanvasText.cpp
 // UltraCanvas's text engine as VideoFX's text renderer: see
 // VideoFXUltraCanvasText.h.
-// Version: 0.1.1 - a word's own letter spacing scales with the frame, as its size does
-// Version: 0.1.0 - from UltraVideo's titles (UltraVideoTitles 0.1.0)
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 
 #include "VideoFXUltraCanvasText.h"

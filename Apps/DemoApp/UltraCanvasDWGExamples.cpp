@@ -6,11 +6,6 @@
 // reader and shown in an UltraCanvasVectorElement; a click opens the drawing
 // in the demo's media viewer window. The status line reports what the reader
 // found and any entity types it skipped.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the tiles in a card
-//                  that wraps, tile captions and the status line sized to their text,
-//                  the info and how-it-works panels as cards
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -154,14 +149,14 @@ namespace {
             tile->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(304));
         };
 
-        makeTile("DWGContainer1", "media/vector/", "DWG", "Audi-Q5-DWGFree.com_.dwg",
-                 Tr("DWG: Audi Q5 (R2013, 2D block)"));
+        makeTile("DWGContainer1", "media/vector/", "DWG", "bicycle.dwg",
+                 Tr("DWG: bicycle (R2000, wheel block inserted twice)"));
         makeTile("DWGContainer2", "media/vector/", "DWG", "womans hostel.dwg",
                  Tr("DWG: hostel plans (R2007, blocks, hatches)"));
         makeTile("DWGContainer3", "media/3D/", "DWG", "bagno_3d_1.dwg",
                  Tr("DWG: bathroom (R2013, 3D polyface meshes, projected)"));
-        makeTile("DXFContainer1", "media/vector/", "DXF", "millennium-falcon.dxf",
-                 Tr("DXF: Millennium Falcon (1015 LWPOLYLINEs, 507 LINEs)"));
+        makeTile("DXFContainer1", "media/vector/", "DXF", "cable-stayed-bridge.dxf",
+                 Tr("DXF: cable-stayed bridge (74 LWPOLYLINEs, 228 LINEs)"));
         makeTile("DXFContainer2", "media/vector/", "DXF", "women-body.dxf",
                  Tr("DXF: figure study (74 NURBS SPLINEs)"));
 

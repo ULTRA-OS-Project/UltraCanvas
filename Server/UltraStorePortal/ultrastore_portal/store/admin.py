@@ -3,12 +3,11 @@ staff. The decisions - a publisher approved, a release published - are made
 on the operator's pages (/operator/), which write the audit log and mail
 the publisher; here a state is a read-only field, so nothing is decided
 around them.
-
-Version: 0.1.0
 """
 
 from django.contrib import admin
 
+from ..billing import payouts
 from .models import App, AuditEntry, CatalogSnapshot, Package, Publisher, PublisherMember, Release, Report, Screenshot, TermsVersion
 
 admin.site.site_header = "UltraStore portal"
@@ -38,8 +37,15 @@ class PublisherAdmin(admin.ModelAdmin):
     list_display = ["name", "slug", "state", "support_email", "terms_version", "created"]
     list_filter = ["state"]
     search_fields = ["name", "slug", "support_email"]
-    readonly_fields = ["state", "decided_by", "decided_at", "terms_version", "terms_accepted_at", "terms_accepted_by", "created", "updated"]
+    readonly_fields = ["state", "decided_by", "decided_at", "terms_version", "terms_accepted_at", "terms_accepted_by", "paid_to_changed", "created", "updated"]
     inlines = [MemberInline]
+
+    def save_model(self, request, obj, form, change):
+        """Where the money goes is mailed and waits, whoever changes it."""
+        if change:
+            payouts.save_details(obj, list(form.fields), request.user)
+        else:
+            super().save_model(request, obj, form, change)
 
 
 class ScreenshotInline(admin.TabularInline):

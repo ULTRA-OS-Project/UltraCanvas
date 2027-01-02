@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then
+    dpkg-divert --package ultraos-greeter --rename \
+        --divert /usr/share/wayland-sessions/labwc.desktop.disabled \
+        --remove /usr/share/wayland-sessions/labwc.desktop >/dev/null
+fi
+
+#DEBHELPER#

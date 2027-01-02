@@ -75,13 +75,12 @@ UltraCanvas/
 ├── UltraCanvas/
 │   ├── include/          # Public header declarations
 │   ├── core/             # Platform-independent implementations
-│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend)
+│   ├── OS/Linux/         # Linux-specific code (X11, Cairo; OS/Linux/Wayland/ the Wayland backend); also what CMake picks on a BSD
 │   ├── OS/MSWindows/     # Windows-specific code (Win32, Direct2D)
 │   ├── OS/MacOS/         # macOS-specific code (Cocoa, Core Graphics)
-│   ├── OS/BSD/           # BSD-specific code
 │   ├── OS/WASM/          # WebAssembly browser support
-│   └── Plugins/          # Extensible plugin modules
-├── 3rdparty/             # Vendored dependencies
+│   ├── Plugins/          # Extensible plugin modules
+│   └── third_party/      # Vendored dependencies (licences: THIRD_PARTY_LICENSES.md)
 └── media/                # Assets and resources
 ```
 
@@ -184,7 +183,7 @@ The following features are planned for future releases:
 
 ## License
 
-MIT License - Copyright 2025 ULTRA OS Development GmbH (contributions welcome)
+MIT License - Copyright 2027 ULTRA OS Development GmbH (contributions welcome)
 
 ----------
 

@@ -1,24 +1,13 @@
 // Apps/UltraMail/engine/UltraMailOutbox.cpp
-// Version: 0.8.0 - signed and encrypted mail (migration 5): made once per send, the
-//                  same bytes to Drafts, out and to Sent
-// Version: 0.7.0 - withdrawn messages (migration 4): a deleted or replaced
-//                  message whose Drafts copy is not deleted yet; the copy
-//                  is expunged (UID EXPUNGE) once flagged \Deleted
-// Version: 0.6.0 - the Sent copy, DeleteMessage, ServerFilesSentMail, held
-//                  messages; a message is sent with the Message-ID its
-//                  copies carry
-// Version: 0.5.0 - OutboxRetryClock
-// Version: 0.4.0 - a Drafts copy until the message is sent (migration 3: the
-//                  Message-ID, reply headers and Drafts folder of each message)
-// Version: 0.3.0 - keeps an HTML draft's text version and inline pictures
-//                  (migration 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailOutbox.h"
 #include "UltraMailSecureMime.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraNet/UltraNetMime.h>
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -26,6 +15,9 @@
 
 #include <sstream>
 #include <string>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -89,7 +81,7 @@ bool BuildSecureMessage(const OutboxItem& item, const SecureKeys& keys, std::str
     for (const auto* list : { &d.to, &d.cc, &d.bcc })
         options.recipients.insert(options.recipients.end(), list->begin(), list->end());
     if (options.method == SecureMethod::Plain) {
-        error = "\"" + d.secureMethod + "\" is not a way to sign or encrypt mail";
+        error = TrF("\"{0}\" is not a way to sign or encrypt mail", d.secureMethod);
         return false;
     }
     return SecureOutgoingMessage(BuildMessageCopy(item, /*waiting=*/false), options, keys, out, error);
@@ -215,12 +207,18 @@ UltraDbResult OutboxStore::Enqueue(const std::string& accountId, const std::stri
     if (tx == UltraDbInvalidHandle)
         return UltraDbResult::Error(UltraDbResultCode::Internal, "begin failed");
 
+    // SQLite gives the highest id again once its row is gone. After
+    // RemoveAccount a running pass may still work on that id, and would delete
+    // this message as the one it has just sent.
+    int64_t lastRemoved = 0;
+    { std::lock_guard<std::mutex> lock(held_->mutex); lastRemoved = held_->lastRemoved; }
     UltraDbResult ins = UltraDb_ExecInTx(tx,
-        "INSERT INTO outbox(account_id, server_url, from_name, from_addr, to_addrs, "
+        "INSERT INTO outbox(id, account_id, server_url, from_name, from_addr, to_addrs, "
         "cc_addrs, bcc_addrs, subject, body, body_is_html, text_body, message_id, "
         "in_reply_to, refs, secure_method, secure_sign, secure_encrypt, attempts, created_at) "
-        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))",
-        { accountId, serverUrl, d.fromName, d.fromAddr, Join(d.to, '\n'),
+        "VALUES((SELECT MAX(COALESCE(MAX(id), 0), ?) + 1 FROM outbox), "
+        "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))",
+        { lastRemoved, accountId, serverUrl, d.fromName, d.fromAddr, Join(d.to, '\n'),
           Join(d.cc, '\n'), Join(d.bcc, '\n'), d.subject, d.body, d.bodyIsHtml ? 1 : 0,
           d.textBody, NewMessageId(d.fromAddr), d.inReplyTo, d.references,
           d.secureMethod, d.sign ? 1 : 0, d.encrypt ? 1 : 0 });
@@ -323,6 +321,43 @@ UltraDbResult OutboxStore::Remove(int64_t id) {
     return UltraDb_Commit(tx);
 }
 
+UltraDbResult OutboxStore::RemoveAccount(const std::string& accountId) {
+    UltraDbResultSet rs;
+    if (UltraDbResult q = UltraDb_Query(connection_, "SELECT COALESCE(MAX(id), 0) AS n FROM outbox", {}, rs); !q)
+        return q;
+    {
+        std::lock_guard<std::mutex> lock(held_->mutex);
+        held_->lastRemoved = std::max(held_->lastRemoved, rs.Empty() ? 0 : rs.Row(0)["n"].AsInt64());
+    }
+    UltraDbHandle tx = UltraDb_Begin(connection_);
+    if (tx == UltraDbInvalidHandle)
+        return UltraDbResult::Error(UltraDbResultCode::Internal, "begin failed");
+    for (const char* sql : { "DELETE FROM outbox_attachments WHERE outbox_id IN "
+                             "(SELECT id FROM outbox WHERE account_id=?)",
+                             "DELETE FROM outbox WHERE account_id=?" })
+        if (UltraDbResult r = UltraDb_ExecInTx(tx, sql, { accountId }); !r) { UltraDb_Rollback(tx); return r; }
+    if (UltraDbResult r = UltraDb_Commit(tx); !r) return r;
+    // One that was open for correcting is held no more: HeldCount is compared
+    // with the number of messages waiting.
+    std::set<int64_t> held;
+    { std::lock_guard<std::mutex> lock(held_->mutex); held = held_->ids; }
+    for (int64_t id : held) if (!IsWaiting(id)) SetHeld(id, false);
+    return UltraDbResult::Ok();
+}
+
+UltraDbResult OutboxStore::AddOwners(std::set<std::string>& accountIds) const {
+    UltraDbResultSet rs;
+    if (UltraDbResult q = UltraDb_Query(connection_, "SELECT DISTINCT account_id FROM outbox", {}, rs); !q) return q;
+    for (const auto& row : rs) accountIds.insert(row["account_id"].AsString());
+    return UltraDbResult::Ok();
+}
+
+bool OutboxStore::IsWaiting(int64_t id) const {
+    UltraDbResultSet rs;
+    UltraDbResult q = UltraDb_Query(connection_, "SELECT id FROM outbox WHERE id=? AND withdrawn=0", { id }, rs);
+    return !q || !rs.Empty();   // not an answer: as it was when it was listed
+}
+
 UltraDbResult OutboxStore::MarkFailed(int64_t id, const std::string& error) {
     return UltraDb_Exec(connection_,
         "UPDATE outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?",
@@ -345,6 +380,16 @@ UltraDbResult OutboxStore::MarkWithdrawn(int64_t id) {
 
 UltraDbResult OutboxStore::PendingCount(int& out) const {
     return Count(out, /*withdrawn=*/false);
+}
+
+UltraDbResult OutboxStore::PendingCount(const std::string& accountId, int& out) const {
+    out = 0;
+    UltraDbResultSet rs;
+    UltraDbResult q = UltraDb_Query(connection_,
+        "SELECT COUNT(*) AS n FROM outbox WHERE withdrawn = 0 AND account_id = ?", { accountId }, rs);
+    if (!q) return q;
+    if (!rs.Empty()) out = rs.Row(0)["n"].AsInt();
+    return UltraDbResult::Ok();
 }
 
 UltraDbResult OutboxStore::WithdrawnCount(int& out) const {
@@ -402,7 +447,7 @@ bool Outbox::SaveDraftCopy(OutboxItem& item, const ServerCopies& copies, FlushSt
     ServerFolders where;
     UltraNetResult r = copies.prepare(item.accountId, where);
     if (r && where.draftsFolder.empty())
-        r = UltraNetResult::Error(UltraNetResultCode::InvalidState, "no Drafts folder is known");
+        r = UltraNetResult::Error(UltraNetResultCode::InvalidState, Tr("no Drafts folder is known"));
     if (r) r = copies.MailboxFor(where).AppendMessage(where.serverUrl, where.draftsFolder,
                                           secured ? WaitingCopyOf(*secured) : BuildDraftCopy(item),
                                           UltraNetMailFlags::Draft | UltraNetMailFlags::Seen,
@@ -410,7 +455,7 @@ bool Outbox::SaveDraftCopy(OutboxItem& item, const ServerCopies& copies, FlushSt
     if (r) r = store_.MarkDraftSaved(item.id, where.draftsFolder)
                    ? UltraNetResult::Ok()
                    : UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                                           "the outbox could not record the Drafts copy");
+                                           Tr("the outbox could not record the Drafts copy"));
     if (!r) {
         stats.draftFailures++;
         stats.lastDraftFailure = r;
@@ -541,6 +586,8 @@ Outbox::FlushStats Outbox::Flush(const PluginResolver& pluginFor, const OptionsR
     for (auto& item : pending) {
         // Being corrected in a compose window: the new version replaces it.
         if (store_.IsHeld(item.id)) continue;
+        // Its account was removed while the messages before it went out.
+        if (!store_.IsWaiting(item.id)) continue;
         // Signed and/or encrypted: made once, here - one passphrase prompt at
         // most - and that is what goes to Drafts, out, and to Sent. When it
         // cannot be made (a recipient without a key, no passphrase), nothing
@@ -550,9 +597,9 @@ Outbox::FlushStats Outbox::Flush(const PluginResolver& pluginFor, const OptionsR
             std::string error;
             if (!BuildSecureMessage(item, secureKeys_, secured, error)) {
                 const UltraNetResult r = UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                    "the message could not be " +
-                    std::string(item.draft.encrypt ? (item.draft.sign ? "signed and encrypted" : "encrypted")
-                                                   : "signed") + ": " + error);
+                    !item.draft.encrypt ? TrF("the message could not be signed: {0}", error)
+                    : item.draft.sign   ? TrF("the message could not be signed and encrypted: {0}", error)
+                                        : TrF("the message could not be encrypted: {0}", error));
                 store_.MarkFailed(item.id, r.message);
                 stats.failed++;
                 stats.lastFailure = r;
@@ -572,7 +619,7 @@ Outbox::FlushStats Outbox::Flush(const PluginResolver& pluginFor, const OptionsR
         IMailProtocolPlugin* plugin = pluginFor ? pluginFor(item.accountId) : nullptr;
         if (r && !plugin)
             r = UltraNetResult::Error(UltraNetResultCode::PluginNotFound,
-                                      "no plug-in is loaded that can send for this account");
+                                      Tr("no plug-in is loaded that can send for this account"));
         if (r) {
             MailSender sender(*plugin);
             r = sender.Send(item.draft, serverUrl, opts, secured);

@@ -3,17 +3,9 @@
 // generation and formatting, the layout negotiation, the three 2-D projections
 // and the label policy / plan.
 //
-// Exercises the real engine sources with no UI stack and no link dependencies
-// beyond the files under test.
+// Exercises the real engine sources with no UI stack; links UltraLocalisation
+// for the regional number formats.
 //
-// Version: 1.3.0 - axis distributions: histogram binning (Freedman-Diaconis, the
-//   inclusive top edge), kernel density, the Tukey box summary, ChartAxis::Samples
-// Version: 1.2.0 - the ternary projection: corners, equal sides, centroid, round trip,
-//   height-limited fit, apex down
-// Version: 1.1.0 - axis bands / symmetric / cyclic, line and area series,
-//   stacking, marker polygons, the analysis helpers
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartAxis.h"
@@ -24,6 +16,7 @@
 #include "Plugins/Charts/Engine/UltraCanvasChartSeries.h"
 #include "Plugins/Charts/Engine/UltraCanvasChartHighlights.h"
 #include "Plugins/Charts/Engine/UltraCanvasChartTheme.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "Plugins/Charts/UltraCanvasParallelAxisModel.h"
 
 #include <algorithm>
@@ -1592,8 +1585,38 @@ static void TestBoxSummary() {
           "ChartAxis::Samples is what the axis observed, NaN left out");
 }
 
+// The numbers of an axis are read by a person: in their regional format.
+void TestNumbersInTheRegionalFormat() {
+    std::printf("TestNumbersInTheRegionalFormat\n");
+    ChartAxis money("money");
+    money.SetRange(0.0, 100.0);
+    money.decimals = 2;
+    money.unitSuffix = " EUR";
+    money.Finalize();
+    const auto last = [&] { return money.GenerateTicks(5).back().label; };
+    CHECK(last() == "100.00 EUR", "a point in English");
+    CHECK(FormatCompactNumber(1234567.0, 2) == "1.23M" && ChartNumber(-0.001, 2) == "0.00", "shortened, and never minus zero");
+
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("de"));
+    CHECK(last() == "100,00 EUR", "a comma in German");
+    CHECK(money.FormatValue(1234.5) == "1234,50 EUR", "not grouped, as in English");
+    CHECK(FormatCompactNumber(1234567.0, 2) == "1,23M", "the shortened number too");
+    CHECK(ChartNumberShort(0.25) == "0,25" && ChartNumberShort(1234.0) == "1234" && ChartNumberShort(2.594e-6, 3) == "2,59e-06",
+          "significant digits, no trailing zeros");
+    CHECK(ChartNumberText("$1.5 Mio.") == "$1,5 Mio." && ChartNumberText("12 %") == "12 %",
+          "in a text the application's own format wrote, only the number's mark");
+
+    UltraLocalisation::LocaleFormats arabic = UltraLocalisation::LanguageFormats("en");
+    arabic.decimal = "\xD9\xAB";   // U+066B, two bytes
+    UltraLocalisation::OverrideSystemFormats(arabic);
+    CHECK(ChartNumber(1.5, 1) == "1\xD9\xAB" "5" && ChartNumberShort(1.5) == "1\xD9\xAB" "5", "a mark of more than one byte");
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("en"));
+}
+
 int main() {
     std::printf("=== ChartEngineTest ===\n\n");
+    // English numbers, whatever machine the test runs on.
+    UltraLocalisation::OverrideSystemFormats(UltraLocalisation::LanguageFormats("en"));
 
     TestLinearAxis();
     TestExplicitRangeAndOutOfRange();
@@ -1610,6 +1633,7 @@ int main() {
     TestBarOutlineRounding();
     TestBarConnections();
     TestTicksAndFormatting();
+    TestNumbersInTheRegionalFormat();
     TestAxisSet();
     TestLayoutNegotiation();
     TestVerticalAndHorizontalProjections();

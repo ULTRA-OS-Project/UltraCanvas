@@ -7,8 +7,6 @@ answers is built here.
 
 `viewer` is the signed-in account (or None: nobody in particular), `staff`
 whether the team is asking.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -24,9 +24,15 @@
 //                 database, so it loads into the one in use. No DEFINER
 //                 clause. Procedures, functions and events are mysqldump's.
 //
-// Read back by the SQL tab's Import SQL, or by sqlite3 / psql / mysql.
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
+//   DuckDB      - BEGIN; the schema's enum types and sequences, each table's
+//                 CREATE TABLE (after the tables its foreign keys name) and
+//                 rows, many to an INSERT, then the indexes, comments, macros
+//                 and views - a view after the views it reads - and, from 2.0
+//                 on, the triggers; COMMIT. What DuckDB does not report - the
+//                 defaults of a macro's parameters, a type that is no enum -
+//                 the file says.
+//
+// Read back by the SQL tab's Import SQL, or by sqlite3 / psql / mysql / duckdb.
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

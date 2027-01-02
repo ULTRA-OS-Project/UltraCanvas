@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_catalog.cpp
 // The catalog round-trips through JSON, the field rules hold, and what the
 // store relies on is refused when it is wrong.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"
@@ -51,6 +50,10 @@ TEST(catalog_round_trips_through_json) {
     REQUIRE(video->game.Empty());
     REQUIRE(video->openSource && !video->requiresAccount);
     REQUIRE(video->featured);
+    REQUIRE_EQ(video->rating.average, std::string("4.6"));
+    REQUIRE_EQ(video->rating.count, int64_t(12));
+    REQUIRE(video->rating.Value() > 4.59 && video->rating.Value() < 4.61);
+    REQUIRE(c.FindApp("org.ultraos.linuxtool")->rating.Empty());
     REQUIRE_EQ(video->tags.size(), size_t(2));
     REQUIRE_EQ(video->sourceLanguage, std::string("de"));
     REQUIRE(video->machineTranslated == std::vector<std::string>{"en"});
@@ -88,6 +91,21 @@ TEST(categories_read_as_the_store_list_ids_once) {
     REQUIRE(parsed.Ok());
     // Lower case, trimmed, each once; an id a later list may have is kept.
     REQUIRE(parsed.Value().categories == std::vector<std::string>({"video", "office", "later-category"}));
+}
+
+TEST(a_rating_that_is_none_is_left_out_and_the_app_stays) {
+    auto read = [](const std::string& rating) {
+        return ParseComponent("{\"id\": \"org.example.rated\", \"name\": \"Rated\", \"rating\": " + rating + ", \"releases\": []}", ComponentKind::App, false);
+    };
+    const auto good = read("{\"average\": \"5.0\", \"count\": 1}");
+    REQUIRE(good.Ok() && !good.Value().rating.Empty() && good.Value().rating.Value() == 5.0);
+    for (const char* wrong : {"{\"average\": \"4.6\", \"count\": 0}", "{\"average\": \"5.1\", \"count\": 3}", "{\"average\": \"0.4\", \"count\": 3}",
+                              "{\"average\": \"many\", \"count\": 3}", "{\"average\": \"4.6\", \"count\": -2}", "{\"count\": 3}", "\"4.6\"", "null"}) {
+        const auto parsed = read(wrong);
+        REQUIRE(parsed.Ok());
+        REQUIRE(parsed.Value().rating.Empty() && parsed.Value().rating.Value() == 0.0);
+        REQUIRE(SerializeComponent(parsed.Value()).find("rating") == std::string::npos);
+    }
 }
 
 TEST(newest_release_respects_the_channel) {
@@ -259,6 +277,19 @@ TEST(the_catalog_names_the_payment_service_and_its_licence_key) {
     REQUIRE(ParseCatalog(SerializeCatalog(FixtureCatalog())).Value().paymentUrl.empty());
     REQUIRE(!ParseCatalog(R"({"schema": 2, "sequence": 1, "payment_url": "ftp://x", "apps": []})"));
     REQUIRE(!ParseCatalog(R"({"schema": 2, "sequence": 1, "licence_key": "abc", "apps": []})"));
+}
+
+// The day a release came out is what the store shows; the moment, where the
+// catalog has it, says which of two of one day is newer.
+TEST(the_moment_of_a_release_round_trips_beside_its_day) {
+    Catalog original = FixtureCatalog();
+    original.apps[0].releases[0].published = "2026-10-01T14:26:37Z";
+    const std::string json = SerializeCatalog(original);
+    REQUIRE(json.find("\"published\": \"2026-10-01T14:26:37Z\"") != std::string::npos);
+    const Result<Catalog> parsed = ParseCatalog(json);
+    REQUIRE(parsed);
+    REQUIRE_EQ(parsed.Value().apps[0].releases[0].published, std::string("2026-10-01T14:26:37Z"));
+    REQUIRE(SerializeCatalog(FixtureCatalog()).find("\"published\"") == std::string::npos);   // none: not written
 }
 
 TEST(the_picture_variants_round_trip_and_a_catalog_without_them_parses) {

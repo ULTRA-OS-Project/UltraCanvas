@@ -22,11 +22,6 @@
 # that cannot verify or cannot remember: -DBUILD_ULTRASTORE=OFF builds the
 # rest of the tree without it.
 #
-# Version: 0.3.2 - the program is UltraStore (UltraStore.exe, UltraStore.com), as every app is named; was ultrastore
-# Version: 0.3.1 - the keys through cmake/UltraStoreKeys.cmake, shared with the web store
-# Version: 0.3.0 - the window; built-in keys and servers (UltraStoreBuiltin.h)
-# Version: 0.2.0 - UltraInstaller
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)
@@ -76,13 +71,17 @@ add_library(UltraStoreCore STATIC
     core/Registry.cpp
     core/Downloader.cpp
     core/Installer.cpp
+    core/ApplicationMenu.cpp
     core/StoreEngine.cpp
     core/StoreQuery.cpp
     core/AssetCache.cpp
     core/StoreSettings.cpp
     core/Purchase.cpp
     core/Report.cpp
-    core/Account.cpp
+    core/Parcels.cpp
+    core/AccountRequest.cpp
+    core/Purchases.cpp
+    core/Promote.cpp
 )
 set_target_properties(UltraStoreCore PROPERTIES
     POSITION_INDEPENDENT_CODE ON
@@ -104,9 +103,12 @@ message(STATUS "  [✓] UltraStore core - ENABLED")
 add_executable(UltraStore
     ui/main.cpp
     ui/StoreWindow.cpp
+    ui/StoreParcels.cpp
+    ui/StorePurchases.cpp
     ui/StoreJobs.cpp
     ui/StoreSettingsPage.cpp
     ui/StoreAccountPage.cpp
+    ui/StoreAds.cpp
     cli/Commands.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).
@@ -119,7 +121,7 @@ target_link_libraries(UltraStore PRIVATE UltraStoreCore ${ULTRACANVAS_LIBRARY})
 # Sign in is the ULTRA OS account's (the UltraStore portal's, through the
 # browser): the client and the session every application on the machine
 # shares are UltraAccountCore (Apps/UltraAccount). A build without it has
-# no Sign in unless the catalog or the settings name an account service.
+# no Sign in.
 if(TARGET UltraAccountCore)
     target_link_libraries(UltraStore PRIVATE UltraAccountCore)
     target_compile_definitions(UltraStore PRIVATE ULTRASTORE_ULTRAACCOUNT=1)

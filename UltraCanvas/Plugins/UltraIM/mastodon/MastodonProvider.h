@@ -37,12 +37,6 @@
 // (http://127.0.0.1:47819/callback). The access token is kept in UltraVault;
 // credentials.accessToken signs in with one directly.
 //
-// Version: 0.1.3 - a video's preview picture: the server's (preview_url) fetched into the media folder
-//                  (previewUrls_, QueueMedia)
-// Version: 0.1.2 - reactions: favourites (a star) and emoji reactions on a status
-// Version: 0.1.1 - the accounts' pictures fetched and shown (QueueAvatar, AvatarOf)
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -141,6 +135,13 @@ public:
                             UltraIMAttachmentCallback onResult) override;
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A caption too, and a file's words until it is up (UltraIM_WordsToSend).
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        support.lateWords = true;
+        return support;
+    }
     // For everyone, one's own: Mastodon has no "for me".
     UltraIMResult DeleteMessage(const std::string& conversationId, const std::string& messageId,
                                 UltraIMDeleteScope scope) override;

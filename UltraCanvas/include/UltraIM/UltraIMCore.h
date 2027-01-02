@@ -1,28 +1,5 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
-// Version: 0.1.18 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
-// Version: 0.1.17 - UltraIM_SetLastSeenShared: whether others see when the owner was last online
-// Version: 0.1.16 - UltraIM_SetReaction, UltraIM_FetchReactionChoices: reacting to a message
-// Version: 0.1.15 - UltraIM_HasProvider: whether a provider is registered, asking it nothing
-// Version: 0.1.14 - providers on demand: UltraIM_ListProviderModules, _LoadProvider, _GetUsedProviders,
-//                   _LoadUsedProviders
-// Version: 0.1.13 - UltraIM_SetGroupDescription, _BlockGroupMember, _UnblockGroupMember, _FetchBlockedMembers
-// Version: 0.1.12 - UltraIM_FetchPublicGroups, _JoinGroup, _SetGroupPublic: public groups
-// Version: 0.1.11 - UltraIM_RenameGroup, _AddGroupMembers, _RemoveGroupMember, _LeaveConversation
-// Version: 0.1.10 - UltraIM_DeleteMessage takes a scope; UltraIM_GetDeleteChoices
-// Version: 0.1.9 - UltraIM_SearchMessages; for providers and lists: UltraIM_MessageMatchesSearch,
-//                  UltraIM_ExtractLinks, UltraIM_FoldCase, UltraIM_SearchByFetching
-// Version: 0.1.8 - account recovery by an e-mailed link: UltraIM_FinishRecovery asks whether it was approved
-// Version: 0.1.7 - UltraIM_VerifyContact, _ResendContactCode, _SetRecoveryEnabled, _StartRecovery, _FinishRecovery
-// Version: 0.1.6 - the account's profile (UltraIM_FetchAccountProfile, UltraIM_UpdateAccountProfile) and its
-//                  sign-in protection (UltraIM_GetSignInProtection, _StartAuthenticatorSetup, _SetSignInProtection)
-// Version: 0.1.5 - UltraIM_SetPreviewMaker, UltraIM_MakePreview
-// Version: 0.1.4 - UltraIM_SendVideo, UltraIM_DownloadAttachment
-// Version: 0.1.3 - a sign-in by a QR code (credentials.loginType QRCode, UltraIMAuthStep::OtherDevice)
-// Version: 0.1.2 - UltraIM_ResendAuthCode
-// Version: 0.1.1 - UltraIM_FetchSharedCredentials
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -107,7 +84,8 @@ UltraIMConnectionState UltraIM_GetConnectionState(const std::string& providerId)
 // ---- Data --------------------------------------------------------------------
 // Every connected provider, merged; onResult runs once, after the last one
 // answered (a provider that failed contributes nothing and its error is the
-// result's message).
+// result's message). A PeerToPeer provider keeps its chats on this device:
+// they are listed once it is signing in, also while it cannot connect.
 void UltraIM_FetchConversations(UltraIMConversationsCallback onResult);
 void UltraIM_FetchMessages(const std::string& providerId,
                            const std::string& conversationId,
@@ -204,6 +182,14 @@ void UltraIM_BlockContact(const std::string& providerId, const std::string& cont
 void UltraIM_UnblockContact(const std::string& providerId, const std::string& contactId,
                             UltraIMResultCallback onResult);
 void UltraIM_FetchBlockedContacts(const std::string& providerId, UltraIMContactsCallback onResult);
+// The security code of the owner and one person: the same digits on both
+// screens when nobody is in between (UltraIMSecurityCode). Compared, that is
+// kept on this device with SetContactVerified - and the conversation says so
+// (UltraIMConversation::isVerified) - or taken back.
+void UltraIM_FetchSecurityCode(const std::string& providerId, const std::string& contactId,
+                               UltraIMSecurityCodeCallback onResult);
+void UltraIM_SetContactVerified(const std::string& providerId, const std::string& contactId, bool verified,
+                                UltraIMResultCallback onResult);
 
 // ---- Sending -----------------------------------------------------------------
 // Return at once; the outcome arrives as a MessageDelivered event carrying
@@ -245,8 +231,23 @@ UltraIMResult UltraIM_DeleteMessage(const std::string& providerId, const std::st
                                     UltraIMDeleteScope scope = UltraIMDeleteScope::ForEveryone);
 UltraIMDeleteChoices UltraIM_GetDeleteChoices(const std::string& providerId, const std::string& conversationId,
                                               const std::string& messageId);
+// Changes the words of one of our own messages: a text, or what stands with a
+// picture, a video or a file ("" takes a caption away; a text cannot be
+// empty). A message still being sent can be changed as well, by its client id
+// (the id to use until the network's own is known): the new words go with it
+// where they still can - a big picture's caption, while it is uploading - and
+// otherwise follow as an edit the moment it was sent. Ok says the words were
+// taken; if they do not get there after all, a MessageEditFailed event says so.
 UltraIMResult UltraIM_EditMessage(const std::string& providerId, const std::string& conversationId,
                                   const std::string& messageId, const std::string& newText);
+// Whether UltraIM_EditMessage can change this message now: one of our own that
+// did not fail, on a network that takes edits (of captions, for a picture).
+bool          UltraIM_CanEditMessage(const std::string& providerId, const UltraIMMessage& message);
+// A message the application shows already and will hand over in a moment - it
+// waits behind others, or its picture is made smaller first. From here on
+// UltraIM_EditMessage takes it, and the send call with the same client id
+// sends the words as they are by then.
+void          UltraIM_AnnounceMessage(const std::string& providerId, const UltraIMMessage& message);
 // Reacting to a message (the Reactions capability): this account's emoji
 // given, or taken back (chosen false). The network's rules hold - where one
 // person has one reaction, a new one takes the place of the last - and a
@@ -258,6 +259,12 @@ void          UltraIM_SetReaction(const std::string& providerId, const std::stri
                                   UltraIMResultCallback onResult = nullptr);
 void          UltraIM_FetchReactionChoices(const std::string& providerId, const std::string& conversationId,
                                            const std::string& messageId, UltraIMReactionsCallback onResult);
+// Reporting a chat, or the messages named in it, to the network's moderators
+// (UltraIMProviderInfo::reporting): first with no option, then again with
+// what each answer asks for (UltraIMReportState) until it says Done.
+void          UltraIM_Report(const std::string& providerId, const std::string& conversationId,
+                             const std::vector<std::string>& messageIds, const std::string& optionId,
+                             const std::string& text, UltraIMReportCallback onResult);
 UltraIMResult UltraIM_MarkRead(const std::string& providerId, const std::string& conversationId,
                                const std::string& upToMessageId = std::string());
 UltraIMResult UltraIM_SetTyping(const std::string& providerId, const std::string& conversationId,
@@ -279,6 +286,15 @@ UltraIMResult UltraIM_SetCallMuted(const std::string& providerId, const std::str
 UltraIMResult UltraIM_SetCallCamera(const std::string& providerId, const std::string& callId, bool on);
 UltraIMResult UltraIM_SetCallVideoSinks(const std::string& providerId, const std::string& callId,
                                         UltraIMVideoFrameCallback remote, UltraIMVideoFrameCallback local);
+// Sharing the screen in a call: whether this call can carry it, on and off
+// (width x height: the area shared), and its pictures, handed over from a
+// capture thread (RGBA, rows top first, width * 4 bytes per row). The other
+// side gets CallMediaChange with isScreenShare. See IUltraIMProviderPlugin.
+bool          UltraIM_CanShareScreen(const std::string& providerId, const std::string& callId);
+UltraIMResult UltraIM_SetCallScreenShare(const std::string& providerId, const std::string& callId, bool on,
+                                         int width, int height);
+UltraIMResult UltraIM_SendCallScreenFrame(const std::string& providerId, const std::string& callId,
+                                          const uint8_t* rgba, int width, int height);
 
 // ---- End-to-end encryption keys ------------------------------------------------
 // A passphrase-protected export of the keys to the provider's encrypted
@@ -326,6 +342,9 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // when opened; a changed phone number gets a code (emailVerified /
 // phoneVerified in the profile say when): UltraIM_VerifyContact sends the
 // phone's code back, UltraIM_ResendContactCode asks for a new link or code.
+// One that could not be sent is said at once: ResendContactCode fails, and
+// after a changed address or number the profile's emailLinkFailed or
+// phoneCodeFailed is set (a ProfileChange event says so).
 // UltraIM_SetRecoveryEnabled turns recovery on - the address confirmed - or
 // off. On a computer without the account, UltraIM_StartRecovery(provider,
 // server, the e-mail address) has a link e-mailed to it; UltraIM_FinishRecovery
@@ -334,6 +353,13 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // AuthFailed when the recovery expired - and UltraIM_SignIn signs in with
 // what it stored. The challenge looks the same for an address the service
 // does not know; such a recovery simply never gets approved.
+// A device that has the account and is none of its devices - the main one is
+// another (UltraIMDeviceSafety::isNotListedHere) - recovers that account the
+// same way: it keeps what it has, and is the main device once signed in. It
+// shows the service that it has the account, so this does not need recovery
+// turned on - the challenge says that the link was sent (linkSent) - and is
+// told why when it cannot be: no confirmed address, or not that one, or an
+// e-mail that could not be sent (PluginError).
 void UltraIM_VerifyContact(const std::string& providerId, UltraIMContactChannel channel, const std::string& code,
                            UltraIMResultCallback onResult);
 void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChannel channel,
@@ -343,6 +369,187 @@ void UltraIM_StartRecovery(const std::string& providerId, const std::string& ser
                            UltraIMRecoveryChallengeCallback onResult);
 void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecoveryAnswer& answer,
                             UltraIMResultCallback onResult);
+// What an SMS costs. A service texts the phone's code only for an account
+// whose owner pays for a plan (the profile's paidPlan, paidUntil): the
+// application gets a pass from where the plan is paid (ChatCube: the owner's
+// ULTRA OS account) and UltraIM_ShowPlanPass hands it over - Ok once the
+// service took it, PermissionDenied for a pass it does not take or a plan
+// that has ended, CapabilityMissing for a service that checks none.
+// UltraIM_StartRecovery takes the account's confirmed phone number in place
+// of the address (the challenge says byPhone, and after how many seconds the
+// account is handed over once the texted link was confirmed);
+// UltraIM_FinishRecovery says NeedsInput until then, across restarts, and
+// UltraIM_GetPendingRecovery what the provider kept of it - false for none.
+// On every device signed in to the account the profile says that such a
+// recovery waits (recoveryWaitingUntil), and UltraIM_StopRecovery stops it.
+// UltraIM_CancelRecovery is for the computer that asked: it gives up what it
+// asked for (by address or number), and the account does not come to it.
+void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult);
+void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult);
+bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery);
+void UltraIM_CancelRecovery(const std::string& providerId);
+
+// ---- The account's devices ----------------------------------------------------
+// For a provider whose UltraIMProviderInfo::deviceLinking is set (ChatCube
+// Direct). UltraIM_FetchDevices lists the devices the account is on - the
+// main one first; UltraIM_RenameDevice says what the owner calls one.
+//
+// A device is linked in a pairing (UltraIMDeviceLink says the steps):
+// UltraIM_StartDeviceLink on the new device, which has no account yet -
+// `server` as for UltraIM_SignIn, `deviceName` what the owner may call it -
+// answers its pairing code and what its QR code says; UltraIM_JoinDeviceLink
+// on the account's main device takes that code (typed, or the QR code's
+// text), and first the password and code that protect sign-in, where there
+// are any (NeedsInput says which is missing, AuthFailed that one is wrong).
+// From then on each step is a DeviceLinkChange event - UltraIM_GetDeviceLink
+// says where the pairing stands - and UltraIM_ConfirmDeviceLink is the
+// owner's answer where a step asks (Compare, Approve); false, like
+// UltraIM_CancelDeviceLink, ends the pairing. When the new device's pairing
+// is Done the account is on it, and UltraIM_SignIn signs in. (The new device
+// has no account yet - or this one, and is not listed: isNotListedHere. It
+// keeps its chats.) A DevicesChange
+// event says that the list changed - with the id of a device that was just
+// linked, so that the owner is told on every device.
+void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult);
+void UltraIM_RenameDevice(const std::string& providerId, const std::string& deviceId, const std::string& name,
+                          UltraIMResultCallback onResult);
+void UltraIM_StartDeviceLink(const std::string& providerId, const std::string& server, const std::string& deviceName,
+                             UltraIMDeviceLinkCallback onResult);
+void UltraIM_JoinDeviceLink(const std::string& providerId, const UltraIMDeviceLinkRequest& request,
+                            UltraIMDeviceLinkCallback onResult);
+void UltraIM_ConfirmDeviceLink(const std::string& providerId, bool confirmed, UltraIMResultCallback onResult);
+void UltraIM_CancelDeviceLink(const std::string& providerId);
+UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
+
+// Taking a device out. UltraIM_GetDeviceSafety says what this device can do.
+//   UltraIM_RemoveDevice     on the main device: the device is off the
+//                            account's list - it is sent nothing more, and
+//                            is told so when it next connects. With
+//                            `eraseHistory` it then deletes its chats (a
+//                            device in somebody else's hands will not: what
+//                            was on it stays readable to them; nothing
+//                            written afterwards is).
+//   UltraIM_LeaveDevice      on a linked device: it signs itself out of the
+//                            account, and the account is on it no more (an
+//                            AccountGone event). `eraseHistory` deletes the
+//                            chats kept there.
+//   UltraIM_LogOutDevice     on any device, about another one - the main
+//                            device included: the service lets that device
+//                            in no more, at once. Removing needs the main
+//                            device, which may be at home, or be the one
+//                            that was stolen. The owner confirms it - by a
+//                            link e-mailed to the account's address
+//                            (UltraIMDeviceSafety::logOutAddress); Ok says
+//                            the link was sent, and nothing is logged out
+//                            before it is used. A DevicesChange event follows.
+//                            PluginError says it could not be sent.
+//                            An owner who set up an authenticator for it
+//                            (UltraIMDeviceSafety::logOutByCode) confirms it
+//                            with `code`, what the authenticator shows now:
+//                            Ok then says the device is logged out. NeedsInput
+//                            asks for the code; AuthFailed says it was wrong.
+//   UltraIM_LetDeviceBackIn  on the main device: undoes a logout.
+//   UltraIM_AskBackIn        on a main device that was itself logged out
+//                            (UltraIMDeviceSafety::isLoggedOutHere) - by
+//                            mistake, say: nobody is there to let it back
+//                            in, so it asks, and the owner confirms it as
+//                            they confirmed the logout. Ok says the link
+//                            was sent; the device is connected again by
+//                            itself once they did. With `code` (logOutByCode)
+//                            it is let back in at once.
+//   UltraIM_StartLogOutCodeSetup  on the main device: a logout is to be
+//                            confirmed by an authenticator's code from now
+//                            on, not by the e-mailed link - for an owner
+//                            whose mailbox is open on the very devices that
+//                            may be stolen. Answers the otpauth:// link to
+//                            show as a QR code; nothing changes before
+//   UltraIM_FinishLogOutCodeSetup  is given the first code the authenticator
+//                            shows for it. The service keeps the
+//                            authenticator's key to check the codes with.
+//   UltraIM_RemoveLogOutCode on the main device: the e-mailed link again.
+// What makes a logout final is the list: the main device removes the device,
+// or - when it was the main device - another becomes the main one.
+UltraIMDeviceSafety UltraIM_GetDeviceSafety(const std::string& providerId);
+void UltraIM_RemoveDevice(const std::string& providerId, const std::string& deviceId, bool eraseHistory,
+                          UltraIMResultCallback onResult);
+void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, UltraIMResultCallback onResult);
+void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, const std::string& code,
+                          UltraIMResultCallback onResult);
+void UltraIM_LetDeviceBackIn(const std::string& providerId, const std::string& deviceId,
+                             UltraIMResultCallback onResult);
+void UltraIM_AskBackIn(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult);
+UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::string& outOtpAuthUri);
+void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
+                                   UltraIMResultCallback onResult);
+void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
+
+// The terms of the provider's service. UltraIM_AcceptTerms keeps which
+// version the owner accepted ("1.0"): asked before the account is made, the
+// provider remembers it and tells the service at its first sign-in. The
+// version accepted last - on this device or another of the account - is
+// UltraIMAccountProfile::acceptedTerms; one that is older never replaces it.
+void UltraIM_AcceptTerms(const std::string& providerId, const std::string& version, UltraIMResultCallback onResult);
+
+// Deletes the account, for good (UltraIMProviderInfo::accountDeletion): at
+// the service, with everything kept there about it, and on this device with
+// the chats - an AccountGone event follows; the account's other devices learn
+// of it from the service and do the same. On the account's main device alone
+// (PermissionDenied elsewhere). For an owner whose authenticator confirms
+// such things (UltraIMDeviceSafety::logOutByCode) with its `code`: NeedsInput
+// asks for it, AuthFailed says it was wrong. NotConnected: the service could
+// not be reached, and nothing was deleted. CapabilityMissing: a service that
+// cannot do it.
+void UltraIM_DeleteAccount(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult);
+
+// The history from another device of the account (UltraIMTypes.h:
+// UltraIMHistoryScope, UltraIMHistoryState). UltraIM_RequestHistory, on a
+// device of an account that is on others too - a device that was just
+// linked, above all: the messages from before are brought from one of the
+// other devices, the newest first, chat by chat. It goes on by itself -
+// across restarts, and whenever such a device can be reached - until all
+// that was asked for is here; HistoryChange events tell of it. Asking for
+// Everything after Recent brings the rest; Nothing calls it off (what is here
+// stays). Ok says it was begun, not that anything has arrived.
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult);
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId);
+// On a device that has the messages: the owner's answer to another of the
+// account's devices that asks for those from before it was linked and
+// waits (UltraIMHistoryState::asks). Allowed, it is given them - as far back
+// as it asked, from now on without a question; refused, it is told so and
+// asks no more. NotFound: that device does not ask.
+void UltraIM_AnswerHistoryAsk(const std::string& providerId, const std::string& deviceId, bool allow,
+                              UltraIMResultCallback onResult);
+
+// The spare key: so that a lost main device does not cost the account, one
+// linked device keeps a copy of the account's key that only a passphrase
+// opens. The passphrase is six random words the provider draws - it takes
+// none of the owner's making, because whoever holds that device can try
+// passphrases against the copy for as long as they like.
+//   UltraIM_MakeSpareKey      on the main device, for the linked device
+//                             `deviceId`: answers the words, to show once
+//                             and have written down. Nothing is made yet.
+//   UltraIM_GiveSpareKey      the words typed back: the copy is made and
+//                             sent to that device. AuthFailed when they are
+//                             not the words shown (the message says which
+//                             word is none of the list's). A DevicesChange
+//                             event when the device has it - or has not
+//                             taken it (errorText): a device that keeps one
+//                             already replaces it only when its owner
+//                             deleted the old one there.
+//   UltraIM_BecomeMainDevice  on the device that keeps it
+//                             (UltraIMDeviceSafety::keepsSpareKey): opens
+//                             the copy with the passphrase and makes this
+//                             device the account's main one. The device that
+//                             was main is out. AuthFailed for a passphrase
+//                             that does not open it.
+//   UltraIM_DeleteSpareKey    on the device that keeps it: forgets the copy.
+void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,
+                          UltraIMSpareKeyCallback onResult);
+void UltraIM_GiveSpareKey(const std::string& providerId, const std::string& typedPassphrase,
+                          UltraIMResultCallback onResult);
+void UltraIM_BecomeMainDevice(const std::string& providerId, const std::string& passphrase,
+                              UltraIMResultCallback onResult);
+void UltraIM_DeleteSpareKey(const std::string& providerId, UltraIMResultCallback onResult);
 
 // ---- When the owner was last online ----------------------------------------------
 // Whether the account's service tells others when the owner was last online
@@ -362,6 +569,22 @@ void          UltraIM_SetPreviewMaker(UltraIMPreviewMaker maker);
 // file cannot be read); its size in outWidth / outHeight.
 std::string   UltraIM_MakePreview(const std::string& path, const std::string& mimeType, int maxSide,
                                   int& outWidth, int& outHeight);
+
+// ---- Words changed while a message is on its way ---------------------------------
+// For providers (UltraIMEditSupport::lateWords): the words to send with the
+// message `clientMessageId` now - `words` as SendX was given them, or what the
+// user made of them since. Called once, when the file is up and the message
+// itself goes out next; an edit made after that follows as an edit.
+std::string   UltraIM_WordsToSend(const std::string& providerId, const std::string& clientMessageId,
+                                  const std::string& words);
+
+// ---- A storage for large files -----------------------------------------------------
+// The application's (IUltraIMFileStore); null: none, and a provider sends
+// what goes its own way. Installed before UltraIM_Initialize, so that a
+// transfer the last run did not finish goes on; it stays until another one is
+// installed, and is asked from the providers' threads.
+void          UltraIM_SetFileStore(std::shared_ptr<IUltraIMFileStore> store);
+std::shared_ptr<IUltraIMFileStore> UltraIM_GetFileStore();
 
 // ---- Helpers -----------------------------------------------------------------
 // A fresh client message id (a UUID v4).

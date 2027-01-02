@@ -11,23 +11,6 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
-// Version: 0.1.10 - addMessageReaction, removeMessageReaction (the reaction where TDLib reads it),
-//                   getMessageAvailableReactions, getMessage
-// Version: 0.1.9 - every file of a media request is where TDLib reads it (a file of a kind TDLib does not
-//                 know there is refused): TDLib 1.8.65 reads it inside inputPhoto / inputVideo /
-//                 inputDocument / inputVoiceNote, and the provider's earlier layout parsed and failed later
-//                 ("400 InputFile is not specified"); the version rule of that layout (NestedMediaFor)
-// Version: 0.1.8 - a photo with its width and height
-// Version: 0.1.7 - addProxy before the parameters, getProxies, disableProxy, removeProxy, setNetworkType
-// Version: 0.1.6 - getSupergroupMembers
-// Version: 0.1.5 - the group requests: setChatTitle, addChatMembers, setChatMemberStatus, leaveChat,
-//                  deleteChatHistory, getBasicGroupFullInfo
-// Version: 0.1.4 - searchChatMessages, with each filter
-// Version: 0.1.3 - the media requests: a photo, a video, a document, downloadFile
-// Version: 0.1.2 - requestQrCodeAuthentication
-// Version: 0.1.1 - the fetched libtdjson by default
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -279,6 +262,8 @@ void TestRequests() {
         {"sendMessage (voice note)", Request::SendVoiceNote(777000, "/tmp/voice.ogg", 3, 1048576)},
         {"downloadFile", Request::DownloadFile(1, 32)},
         {"editMessageText", Request::EditText(777000, 1048576, "edited")},
+        {"editMessageCaption", Request::EditCaption(777000, 1048576, "edited")},
+        {"editMessageCaption (none)", Request::EditCaption(777000, 1048576, "")},
         {"addMessageReaction", Request::AddReaction(777000, 1048576, "\xF0\x9F\x91\x8D")},
         {"removeMessageReaction", Request::RemoveReaction(777000, 1048576, "\xF0\x9F\x91\x8D")},
         {"getMessageAvailableReactions", Request::GetAvailableReactions(777000, 1048576, 8)},
@@ -304,6 +289,14 @@ void TestRequests() {
         {"deleteChatHistory", Request::DeleteChatHistory(777000)},
         {"getBasicGroupFullInfo", Request::GetBasicGroupFullInfo(4000)},
         {"getSupergroupMembers", Request::GetSupergroupMembers(4000, 0, 200)},
+        {"banChatMember", Request::BanChatMember(-4000, 777000)},
+        {"setChatMemberStatus left (unban)", Request::UnbanChatMember(-1004000, 777000)},
+        {"getSupergroupMembers banned", Request::GetBannedSupergroupMembers(4000, 0, 200)},
+        {"setMessageSenderBlockList (blocked)", Request::SetUserBlocked(777000, true)},
+        {"setMessageSenderBlockList (unblocked)", Request::SetUserBlocked(777000, false)},
+        {"getBlockedMessageSenders", Request::GetBlockedUsers(0, 100)},
+        {"reportChat", Request::ReportChat(777000, "", {}, "")},
+        {"reportChat (messages, words)", Request::ReportChat(777000, "c3BhbQ==", {1048576}, "spam")},
         {"checkAuthenticationCode", Request::CheckCode("12345")},
         {"resendAuthenticationCode", Request::ResendCode()},
         {"checkAuthenticationPassword", Request::CheckPassword("x")},

@@ -1,8 +1,5 @@
 // Plugins/Charts/Engine/UltraCanvasChartProjection.cpp
 // Chart space projections
-// Version: 1.1.0 - the ternary projection
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartProjection.h"

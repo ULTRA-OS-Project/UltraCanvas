@@ -1,8 +1,6 @@
 // core/UltraRTC/UltraRTCVideoCodec.h
 // UltraRTC - the VP8 codec for call video (internal; FFmpeg's libavcodec
 // and libswscale, linked privately)
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -30,6 +28,8 @@ public:
     // seconds. Pictures of any size are scaled to width x height.
     bool Open(int width, int height, int fps, int bitrateKbps);
     bool IsOpen() const;
+    // Let go of the encoder; the next Open starts afresh (another size).
+    void Close();
     // One picture (RGBA, or BGRA with `bgra`; `stride` bytes per row) ->
     // one VP8 frame. `ptsMs` must grow. `forceKey` asks for a key frame
     // (the receiver lost something).

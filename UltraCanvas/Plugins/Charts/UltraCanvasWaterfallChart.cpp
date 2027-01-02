@@ -1,12 +1,9 @@
 // UltraCanvasWaterfallChart.cpp
 // Waterfall chart element implementation with cumulative flow visualization
-// Version: 1.1.0 - WaterfallChartDataVector::LoadFromCSV and
-//                  LoadFromArray(ChartDataPoint) load steps instead of nothing
-// Version: 1.0.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasWaterfallChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat - dot-decimal, non-throwing
 #include "UltraCanvasPathUtf8.h"
@@ -615,13 +612,13 @@ namespace UltraCanvas {
     std::string UltraCanvasWaterfallChartElement::FormatValue(double value) const {
         std::ostringstream oss;
         if (std::abs(value) >= 1e6) {
-            oss << std::fixed << std::setprecision(1) << (value / 1e6) << "M";
+            oss << ChartNumber(value / 1e6, 1) << "M";
         } else if (std::abs(value) >= 1e3) {
-            oss << std::fixed << std::setprecision(1) << (value / 1e3) << "K";
+            oss << ChartNumber(value / 1e3, 1) << "K";
         } else if (std::abs(value - std::round(value)) < 0.01) {
             oss << static_cast<int>(std::round(value));
         } else {
-            oss << std::fixed << std::setprecision(1) << value;
+            oss << ChartNumber(value, 1);
         }
         return oss.str();
     }

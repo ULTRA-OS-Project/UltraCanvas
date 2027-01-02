@@ -3,13 +3,12 @@ offers, videos, albums and podcasts, e-books and audiobooks), each with its
 listing, its cover and pictures, its file and sample, its tracks, published
 and taken down; the deliveries of goods; the quote requests; the replies to
 reviews.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.http import Http404
@@ -18,6 +17,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..billing.models import Order
+from ..promote import listing_ads
+from ..reviews.models import AppReview
 from ..shops import constants, services
 from ..shops.models import Delivery, Product, ProductImage, QuoteRequest, Review, Track
 from ..store import constants as store_constants
@@ -144,7 +145,7 @@ def products(request):
 
 @publisher_required
 def product_new(request):
-    form = ProductCreateForm(request.POST or None)
+    form = ProductCreateForm(request.POST or None, initial={"kind": request.GET.get("kind", "")})   # a shop's own invitation names its kind (web/take_part.py)
     if request.method == "POST" and form.is_valid():
         kind = form.cleaned_data["kind"]
         app = App.objects.create(app_id=form.cleaned_data["app_id"], publisher=request.publisher, kind=kind, name=form.cleaned_data["name"],
@@ -165,10 +166,12 @@ def product_edit(request, app_id: str):
     if request.method == "POST" and listing.is_valid() and facts.is_valid():
         listing.save()
         facts.save()
+        again = listing_ads.listing_changed(app)
         store_services.audit(request.user, "product.edit", "app", app.app_id)
-        messages.success(request, "Saved.")
+        messages.success(request, "Saved." + (" Its ad shows another card now and waits for the store again." if again else ""))
         return redirect("console:product", app.app_id)
     return render(request, "console/product.html", {
+        "review_first": product.confirmed_at is None and services.review_on(),
         "product": product, "app": app, "listing": listing, "facts": facts, "track_form": TrackForm(prefix="t") if product.has_tracks else None,
         "problems": services.problems_of(product), "orders": list(Order.objects.filter(app=app).order_by("-created")[:10]),
         "reviews": list(product.reviews.select_related("order")[:10]), "quotes": list(product.quotes.all()[:10]) if app.kind == "offer" else []})
@@ -182,11 +185,14 @@ def product_action(request, app_id: str, action: str):
         problems = services.publish(product, request.user)
         if problems:
             messages.error(request, "Before it is published, the product needs: " + ", ".join(problems) + ".")
+        elif product.waiting:
+            messages.success(request, f"{product.app.name} is sent. Somebody at the store looks at it, we mail you, and it is in the {product.shop_name.lower()}.")
         else:
             messages.success(request, f"{product.app.name} is in the {product.shop_name.lower()}.")
     elif action == "unpublish":
+        was_waiting = product.waiting
         services.unpublish(product, request.user)
-        messages.success(request, f"{product.app.name} is taken down; its buyers keep what they bought.")
+        messages.success(request, f"{product.app.name} is taken back. Send it again when it is ready." if was_waiting else f"{product.app.name} is taken down; its buyers keep what they bought.")
     else:
         raise Http404
     return redirect("console:product", app_id)
@@ -244,21 +250,40 @@ def track_delete(request, app_id: str, pk: int):
     return redirect("console:product", app_id)
 
 
+def _whose_turn(delivery: Delivery) -> int:
+    """What waits for the merchant first: goods asked to be taken back, then
+    parcels to send, then those on their way; what is over is last."""
+    if delivery.state == "delivered" and delivery.return_requested_at:
+        return 0
+    if delivery.state == "preparing" and not delivery.cancelled:
+        return 1
+    return 2 if delivery.state == "shipped" else 3
+
+
 @publisher_required
 def deliveries(request):
-    rows = (Delivery.objects.filter(order__app__publisher=request.publisher).select_related("order__app")
-            .order_by("state", "-order__paid_at"))
-    return render(request, "console/deliveries.html", {"rows": list(rows)})
+    rows = Delivery.objects.filter(order__app__publisher=request.publisher).select_related("order__app").order_by("-order__paid_at")
+    return render(request, "console/deliveries.html", {"rows": sorted(rows, key=_whose_turn), "hold_days": settings.PAYOUT_HOLD_DAYS,
+                                                       "assumed_days": settings.DELIVERY_ASSUMED_DAYS, "reminder_days": settings.SHIP_REMINDER_DAYS})
 
 
 @require_POST
 @publisher_required
 def delivery_action(request, pk: int, action: str):
-    delivery = get_object_or_404(Delivery.objects.select_related("order__app"), pk=pk, order__app__publisher=request.publisher)
-    if action == "ship":
-        services.ship(delivery, request.POST.get("carrier", ""), request.POST.get("tracking", ""))
-    elif action == "delivered":
-        services.delivered(delivery)
+    delivery = get_object_or_404(Delivery.objects.select_related("order__app__publisher", "order__buyer"), pk=pk, order__app__publisher=request.publisher)
+    if action in ("ship", "track", "delivered"):
+        follow = [request.POST.get(name, "") for name in ("carrier", "tracking", "link")]
+        try:
+            if action == "ship":
+                services.ship(delivery, *follow)
+                messages.success(request, "Marked sent. The buyer is told.")
+            elif action == "delivered":
+                services.delivered(delivery)
+                messages.success(request, "Marked delivered. The buyer is told.")
+            elif services.track(delivery, *follow):
+                messages.success(request, "The tracking is saved. The buyer is told." if delivery.tracking or delivery.tracking_url else "The tracking is taken off.")
+        except services.ShopError as refused:
+            messages.error(request, refused.description)
     elif action == "returned":
         try:
             services.returned(delivery, request.user)
@@ -295,7 +320,8 @@ def quote_answer(request, pk: int):
 @publisher_required
 def reviews(request):
     rows = Review.objects.filter(product__app__publisher=request.publisher).select_related("product__app", "order")
-    return render(request, "console/reviews.html", {"rows": list(rows[:200])})
+    apps = AppReview.objects.filter(app__publisher=request.publisher, removed_at__isnull=True).select_related("app")
+    return render(request, "console/reviews.html", {"rows": list(rows[:200]), "app_rows": list(apps[:200])})
 
 
 @require_POST

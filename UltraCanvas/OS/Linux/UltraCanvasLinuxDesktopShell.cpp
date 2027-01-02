@@ -24,43 +24,13 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
-// Version: 1.7.1 - ListScreens gives each monitor its RandR name
-// Version: 1.7.0 - GetPointerPosition (XQueryPointer on the root window)
-// Version: 1.6.3 - CaptureWindowImage: the window's rectangle of the screen
-// Version: 1.6.2 - KillProcess moved to UltraCanvasLinuxDesktopShellSession.cpp,
-//                  shared with the Wayland backend
-// Version: 1.6.1 - the procfs and sysfs probes moved to
-//                  UltraCanvasLinuxDeviceProbes.cpp, shared with the Wayland backend
-// Version: 1.6.0 - CaptureScreenArea: one rectangle of the root window (XGetImage of
-//                  that much, not the whole screen and a crop)
-// Version: 1.2.1 - ReserveScreenEdges reserves only the root's edges the window
-//                  lies on, its strips the window's own extent: a desktop on
-//                  one monitor of several claims nothing on the others
-// Version: 1.2.0 - "Super" alone, a tap of the Super key, watched through
-//                  XInput2's raw key events (no grab, so every Super+X
-//                  combination still reaches its owner); the end of the
-//                  session, the lock and the loudspeaker moved to files of
-//                  their own (UltraCanvasLinuxDesktopShellSession.cpp,
-//                  UltraCanvasLinuxDesktopShellAudio.cpp); the notification
-//                  area to UltraCanvasLinuxTrayHost.cpp (StatusNotifierWatcher
-//                  and host over D-Bus), with the pointer's position shared
-//                  through UltraCanvasLinuxDesktopShellInternal.h
-// Version: 1.1.5 - a held shortcut counts once on a server without detectable
-//                  auto-repeat: the release before each repeat is dropped
-// Version: 1.1.4 - ListScreens (RandR monitors); the wake pipes no longer
-//                  block: draining one after the wake hung Stop() for good
-// Version: 1.1.3 - DesktopReplacement, EndSession and the tray host (none of
-//                  them here: the session owns the desktop, the sign-out and
-//                  the tray, which on X11 is a protocol of its own)
-// Version: 1.1.2 - ListNativeApplications (none: desktop entries are the list);
-//                  ReplaceSystemDesktop (none: the session starts the desktop)
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasLinuxDeviceProbes.h"
 #include "UltraCanvasLinuxDesktopShellInternal.h"
+#include "UltraCanvasLinuxKeys.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <algorithm>
@@ -89,6 +59,9 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/Xrandr.h>
 #include <X11/extensions/XInput2.h>
+#ifdef ULTRACANVAS_HAS_XFIXES
+#include <X11/extensions/Xfixes.h>
+#endif
 #include <X11/keysym.h>
 #include <X11/XKBlib.h>
 #include <cairo/cairo.h>
@@ -518,6 +491,30 @@ bool GetPointerPosition(int& x, int& y) {
     return X11::QueryPointerPosition(x, y);
 }
 
+namespace {
+    // The EDID the monitor on `output` sent, its base block; empty where the
+    // driver hands none on (a virtual machine, Xwayland). Caller holds
+    // g_queryMutex.
+    std::vector<unsigned char> MonitorEdidOf(Display* d, RROutput output) {
+        std::vector<unsigned char> edid;
+        const Atom property = XInternAtom(d, RR_PROPERTY_RANDR_EDID, True);
+        if (property == 0) return edid;   // nobody has made the name yet: no output has one
+        Atom type = 0;
+        int format = 0;
+        unsigned long items = 0, after = 0;
+        unsigned char* data = nullptr;
+        // The base block holds the name and the size: 128 bytes, 32 of the
+        // request's units.
+        if (XRRGetOutputProperty(d, output, property, 0, 32, False, False, AnyPropertyType, &type, &format, &items,
+                                 &after, &data) == Success &&
+            data && format == 8) {
+            edid.assign(data, data + items);
+        }
+        if (data) XFree(data);
+        return edid;
+    }
+}
+
 // RandR's monitors - what the window code reads for each monitor's DPI.
 std::vector<DesktopScreenInfo> ListScreens() {
     std::vector<DesktopScreenInfo> screens;
@@ -539,6 +536,20 @@ std::vector<DesktopScreenInfo> ListScreens() {
                 screen.name = name;   // "HDMI-1"
                 XFree(name);
             }
+        }
+        screen.builtIn = IsBuiltInConnection(screen.name);
+        // The server's own millimetres where no EDID says it: Xwayland's are
+        // the compositor's, but a server without a monitor makes them up.
+        constexpr double kInventedDpi = 96.0;
+        SetMonitorSize(screen, monitors[i].mwidth, monitors[i].mheight, kInventedDpi);
+        for (int output = 0; output < monitors[i].noutput && screen.model.empty(); ++output) {
+            const std::vector<unsigned char> edid = MonitorEdidOf(d, monitors[i].outputs[output]);
+            if (edid.empty()) continue;
+            screen.model = MonitorModelFromEdid(edid.data(), edid.size());
+            // An EDID that gives no size (a projector's) is an answer too.
+            int widthMillimetres = 0, heightMillimetres = 0;
+            MonitorSizeFromEdid(edid.data(), edid.size(), widthMillimetres, heightMillimetres);
+            SetMonitorSize(screen, widthMillimetres, heightMillimetres);
         }
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }
@@ -616,6 +627,44 @@ bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
                     reinterpret_cast<unsigned char*>(partial), 4);
     XFlush(d);
     return true;
+}
+
+// The server answers XFixes requests on the query connection, asked once a
+// connection. Caller holds g_queryMutex.
+bool PointerImageAvailableLocked(Display* d) {
+#ifdef ULTRACANVAS_HAS_XFIXES
+    static Display* asked = nullptr;
+    static bool available = false;
+    if (d && asked != d) {
+        int event = 0, errorBase = 0, major = 4, minor = 0;
+        available = XFixesQueryExtension(d, &event, &errorBase) && XFixesQueryVersion(d, &major, &minor);
+        asked = d;
+    }
+    return d && available;
+#else
+    (void)d;
+    return false;
+#endif
+}
+
+// The mouse pointer over a captured picture: its picture as the server draws
+// it, at its place. Caller holds g_queryMutex.
+void DrawPointerLocked(Display* d, DesktopScreenImage& image) {
+#ifdef ULTRACANVAS_HAS_XFIXES
+    if (!PointerImageAvailableLocked(d)) return;
+    XFixesCursorImage* cursor = XFixesGetCursorImage(d);
+    if (!cursor) return;
+    // One pixel in an unsigned long each, 64 bits wide on a 64-bit build
+    const size_t count = static_cast<size_t>(cursor->width) * cursor->height;
+    std::vector<uint32_t> pixels(count);
+    for (size_t i = 0; i < count; ++i) pixels[i] = static_cast<uint32_t>(cursor->pixels[i]);
+    DrawPointerImage(image, cursor->x - cursor->xhot, cursor->y - cursor->yhot, cursor->width, cursor->height,
+                     pixels.data(), cursor->width);
+    XFree(cursor);
+#else
+    (void)d;
+    (void)image;
+#endif
 }
 
 // XGetImage on the root window into a BGRx buffer: the layout cairo's RGB24
@@ -713,10 +762,22 @@ bool CaptureScreenImage(DesktopScreenImage& out, std::string& error) {
     return CaptureScreenLocked(out, error);
 }
 
-bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error) {
+bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                       bool withPointer) {
     std::lock_guard<std::mutex> lock(g_queryMutex);
     const int area[4] = {x, y, width, height};
-    return CaptureScreenLocked(out, error, area);
+    if (!CaptureScreenLocked(out, error, area)) return false;
+    if (withPointer) {
+        ScopedErrorHandler guard;
+        DrawPointerLocked(QueryDisplay(), out);
+    }
+    return true;
+}
+
+bool CanCapturePointer() {
+    std::lock_guard<std::mutex> lock(g_queryMutex);
+    ScopedErrorHandler guard;
+    return PointerImageAvailableLocked(QueryDisplay());
 }
 
 // No compositor thumbnails here: the caller captures the window instead.
@@ -750,7 +811,7 @@ bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error
         error = "The window is gone.";
         return false;
     }
-    return CaptureScreenArea(x, y, width, height, out, error);
+    return CaptureScreenArea(x, y, width, height, out, error, false);
 }
 
 bool CaptureScreen(const std::string& pngPath, std::string& error) {
@@ -910,14 +971,14 @@ struct ShortcutState {
     unsigned int modifiers = 0;
     bool down = false;   // the combination was pressed and its key is not let go yet
     // "Super" alone: a tap of either Super key - down and up with no other
-    // key between - seen through XInput2's raw events, which every client
+    // key or button between - seen through XInput2's raw events, which every client
     // may watch without taking the key from anyone. A grab of the bare key
     // would hold the keyboard while it is down and so swallow every Super+X
     // combination the window manager and the other programs own.
     bool tap = false;
     int xiOpcode = 0;
     KeyCode superKeys[2] = {0, 0};
-    bool other = false;  // another key went down while Super was held
+    bool other = false;  // another key or button went down while Super was held
     // The server sends a held key's repeats as presses alone. Without it
     // each repeat is a release and a press, and ShortcutWait drops the
     // release, or a held shortcut would count once per repeat.
@@ -932,7 +993,12 @@ static ShortcutState* OpenSuperTap(const std::string& accelerator, std::string& 
         return nullptr;
     }
     int opcode = 0, firstEvent = 0, firstError = 0;
-    int major = 2, minor = 0;
+    // 2.2 rather than 2.0, and not for its touches: a client of 2.0 gets no
+    // raw events while another client has the keyboard grabbed. A window
+    // manager that opens its own overview on Super holds that key, so such a
+    // client saw nothing of the tap - and of Super+Space, whose Space the
+    // window manager lets go, it saw a Super key and no other: a tap.
+    int major = 2, minor = 2;
     if (!XQueryExtension(d, "XInputExtension", &opcode, &firstEvent, &firstError) ||
         XIQueryVersion(d, &major, &minor) != Success) {
         XCloseDisplay(d);
@@ -953,6 +1019,7 @@ static ShortcutState* OpenSuperTap(const std::string& accelerator, std::string& 
     mask.mask = maskBits;
     XISetMask(maskBits, XI_RawKeyPress);
     XISetMask(maskBits, XI_RawKeyRelease);
+    XISetMask(maskBits, XI_RawButtonPress);   // Super+click, Super+wheel: no tap
     XISelectEvents(d, DefaultRootWindow(d), &mask, 1);
     XFlush(d);
 
@@ -999,11 +1066,7 @@ ShortcutState* ShortcutOpen(const std::string& accelerator, std::string& error, 
         return nullptr;
     }
     if (tap) return OpenSuperTap(accelerator, error);
-    KeySym keysym = XStringToKeysym(key.c_str());
-    if (keysym == NoSymbol && key.size() == 1) {
-        const std::string lower(1, static_cast<char>(std::tolower(static_cast<unsigned char>(key[0]))));
-        keysym = XStringToKeysym(lower.c_str());
-    }
+    const KeySym keysym = XStringToKeysym(KeysymNameFor(key).c_str());
     if (keysym == NoSymbol) {
         error = "\"" + key + "\" is not a key name.";
         return nullptr;
@@ -1090,7 +1153,9 @@ bool ShortcutWait(ShortcutState* state) {
                 const auto* raw = static_cast<const XIRawEvent*>(event.xcookie.data);
                 const KeyCode code = static_cast<KeyCode>(raw->detail);
                 const bool super = code != 0 && (code == state->superKeys[0] || code == state->superKeys[1]);
-                if (event.xcookie.evtype == XI_RawKeyPress) {
+                if (event.xcookie.evtype == XI_RawButtonPress) {
+                    state->other = true;   // `detail` is a button here, no keycode
+                } else if (event.xcookie.evtype == XI_RawKeyPress) {
                     if (super) {
                         if (!state->down) {   // not the auto-repeat of the held key
                             state->down = true;

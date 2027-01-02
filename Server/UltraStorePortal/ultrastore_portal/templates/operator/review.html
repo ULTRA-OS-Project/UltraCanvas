@@ -1,0 +1,35 @@
+{% extends "operator/base.html" %}
+{% block title %}Review - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Review of {{ app.name }}</h1>{% if review.removed_at %}<span class="badge bg-danger-subtle text-danger-emphasis">Off the page</span>{% else %}<span class="badge bg-success-subtle text-success-emphasis">On the page</span>{% endif %}
+  <a class="btn btn-outline-secondary ms-auto" href="{{ app.get_absolute_url }}#reviews">The app's page</a></div>
+<div class="panels">
+<div class="card"><div class="card-body">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">{% include "reviews/_stars.html" with rating=review.rating %}<b class="text-ink">{{ review.title }}</b></div>
+  {% if review.text %}<p class="prose">{{ review.text|linebreaksbr }}</p>{% endif %}
+  <dl class="facts">
+    <dt>Signed</dt><dd>{{ review.name }}{% if review.bought %} (bought the app){% endif %}</dd>
+    <dt>Account</dt><dd>{{ review.author.email }}</dd>
+    <dt>Written</dt><dd>{{ review.created|date:"j F Y, H:i" }}{% if review.edited_at %}, changed {{ review.edited_at|date:"j F Y, H:i" }}{% endif %}{% if review.version %}, version {{ review.version }}{% endif %}</dd>
+    {% if review.reply %}<dt>Reply</dt><dd>{{ review.reply|linebreaksbr }}</dd>{% endif %}
+    {% if review.removed_at %}<dt>Off the page</dt><dd>{{ review.removed_at|date:"j F Y, H:i" }}: {{ review.removed_reason }}</dd>{% endif %}
+  </dl>
+</div></div>
+<div class="card form-wide"><div class="card-body">
+  {% if not may.reports_handle %}<h2>Decide</h2>{% include "operator/_read_only.html" %}
+  {% elif review.removed_at %}<h2>Put it back</h2>
+  <form method="post">{% csrf_token %}<p>The review counts again, and its writer is told by mail.</p><button class="btn btn-primary" name="action" value="restore">Put it back on the page</button></form>
+  {% else %}<h2>Take it off the page</h2>
+  <form method="post">{% csrf_token %}
+    <p>For spam, insults, private data, or a review that is not about the app or not by somebody who used it. Not for a low rating: the writer reads the reason, and the audit log keeps it.</p>
+    <div class="mb-3"><label class="form-label" for="reason">The reason its writer reads</label><input class="form-control" id="reason" name="reason" maxlength="300" required></div>
+    <button class="btn btn-soft-danger" name="action" value="remove">Take it off the page</button></form>{% endif %}
+</div></div>
+{% if reports %}<div class="card"><div class="card-body"><h2>Reports</h2>
+  <ul class="list-unstyled mb-0">{% for report in reports %}<li class="py-1"><a href="{% url 'operator:report' report.pk %}">{{ report.kind }}, {{ report.created|date:"j M Y" }}</a> {% include "_state.html" with state=report.state label=report.get_state_display %} <span class="text-secondary">{{ report.text|truncatechars:120 }}</span></li>{% endfor %}</ul>
+</div></div>{% endif %}
+{% if history %}<div class="card"><div class="card-body"><h2>History</h2>
+  <ul class="list-unstyled mb-0">{% for entry in history %}<li class="py-1">{{ entry.created|date:"j M Y, H:i" }} <b>{{ entry.action }}</b> by {{ entry.actor_name }} <span class="text-secondary">{{ entry.detail.reason }}</span></li>{% endfor %}</ul>
+</div></div>{% endif %}
+</div>
+{% endblock %}

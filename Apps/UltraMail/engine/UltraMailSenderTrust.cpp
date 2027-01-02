@@ -1,8 +1,4 @@
 // Apps/UltraMail/engine/UltraMailSenderTrust.cpp
-// Version: 0.2.0 - the reason in the reader's language (Tr / TrF)
-// Version: 0.1.1 - a scam's reason names scams as well as phishing (romance, crypto)
-// Version: 0.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSenderTrust.h"
 
@@ -66,14 +62,14 @@ std::string ToString(SenderClass cls) {
 
 std::string DisplayName(SenderClass cls) {
     switch (cls) {
-        case SenderClass::Friend:        return "Known contact";
-        case SenderClass::Business:      return "Business contact";
-        case SenderClass::New:           return "New sender";
-        case SenderClass::Advertisement: return "Likely advertisement";
-        case SenderClass::Spam:          return "Likely spam";
-        case SenderClass::Scam:          return "Likely scam";
+        case SenderClass::Friend:        return Tr("Known contact");
+        case SenderClass::Business:      return Tr("Business contact");
+        case SenderClass::New:           return Tr("New sender");
+        case SenderClass::Advertisement: return Tr("Likely advertisement");
+        case SenderClass::Spam:          return Tr("Likely spam");
+        case SenderClass::Scam:          return Tr("Likely scam");
     }
-    return "New sender";
+    return Tr("New sender");
 }
 
 void ContactIndex::Add(const std::string& address, ContactSection section) {

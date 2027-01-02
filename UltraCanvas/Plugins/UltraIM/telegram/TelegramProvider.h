@@ -11,31 +11,6 @@
 // username or phone number, new groups. TDLib's networking is its own, so
 // the proxy every UltraCanvas application connects through
 // (UltraCanvasProxySettings.h) is handed to it, and again when it changes.
-// Version: 0.2.4 - when someone was last online (User::lastSeenMs)
-// Version: 0.2.3 - SetReaction, FetchReactionChoices: reacting to a message
-// Version: 0.2.2 - a picture is sent as Telegram's own apps send one - a JPEG of at most 2560 pixels a
-//                  side, made by the application's preview maker - and, when Telegram still will not
-//                  take it as a photo, as a file instead of failing (PhotoFallback)
-// Version: 0.2.1 - a profile picture whose download failed is asked for again (AvatarRetry): at once, then
-//                  twice more with the next thing Telegram tells; given up, the next update naming it asks
-// Version: 0.2.0 - the shared proxy setting followed: TDLib told the proxy before it connects (addProxy /
-//                  disableProxy) and when the setting changes; off the network while the setting names
-//                  a proxy TDLib cannot use
-// Version: 0.1.9 - TransferProgress from updateFile (remote.uploaded_size, local.downloaded_size)
-// Version: 0.1.8 - SendVoiceNote (inputMessageVoiceNote); the VoiceNotes capability
-// Version: 0.1.7 - a supergroup's members too: the first 200 (getSupergroupMembers), its creator, and how many
-//                  there are (memberCount), asked again when updateSupergroupFullInfo says the count changed
-// Version: 0.1.6 - a group after it is made: renamed (setChatTitle), members added (addChatMembers) and taken
-//                  out (setChatMemberStatus left), a group left and a private chat deleted for us; a basic
-//                  group's members, their names and its creator (basicGroupFullInfo)
-// Version: 0.1.5 - DeleteMessage's scope (deleteMessages' revoke), GetDeleteChoices
-// Version: 0.1.4 - SearchMessages: Telegram's own search of a chat (searchChatMessages)
-// Version: 0.1.3 - sign-in by a QR code (requestQrCodeAuthentication), at the start or in place of a code
-// Version: 0.1.2 - where the code went said plainly; the code asked for another way (resendAuthenticationCode)
-// Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
-//                  answer times out instead of hanging; TDLib's own log in the data folder
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -121,6 +96,28 @@ public:
     void RemoveGroupMember(const std::string& conversationId, const std::string& memberId,
                            UltraIMResultCallback onResult) override;
     void LeaveConversation(const std::string& conversationId, UltraIMResultCallback onResult) override;
+    // A member banned: out, and kept out until unbanned (no return by an
+    // invite link); unbanned, free to come back. The list is a supergroup's
+    // (a basic group keeps none: a ban there is a removal). An
+    // administrator's right: PermissionDenied otherwise.
+    void BlockGroupMember(const std::string& conversationId, const std::string& memberId,
+                          UltraIMResultCallback onResult) override;
+    void UnblockGroupMember(const std::string& conversationId, const std::string& memberId,
+                            UltraIMResultCallback onResult) override;
+    void FetchBlockedMembers(const std::string& conversationId, UltraIMContactsCallback onResult) override;
+    // People blocked: Telegram's main block list (setMessageSenderBlockList,
+    // getBlockedMessageSenders). Someone blocked sends no messages and makes
+    // no calls to this account, and is not told; their chat stays, and they
+    // stay in the groups both are in. The names those of the interface's
+    // blocking of people (BlockContact, UnblockContact, FetchBlockedContacts).
+    void BlockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
+    void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) override;
+    void FetchBlockedContacts(UltraIMContactsCallback onResult) override;
+    // To Telegram's moderators (reportChat): the reasons and the words
+    // Telegram asks for, step by step, in the account's language.
+    bool CanReport() const override { return true; }
+    void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) override;
 
     UltraIMResult SendText(const std::string& conversationId, const std::string& text,
                            const UltraIMSendOptions& options) override;
@@ -144,6 +141,13 @@ public:
                             UltraIMAttachmentCallback onResult) override;
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A caption too. TDLib takes the words with the file, so new ones for a
+    // message still uploading follow as an edit (UltraIM keeps them).
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        return support;
+    }
     // One emoji of ours on a message, or taken back; Telegram allows an
     // account one per message (a Premium one more), so a new one takes the
     // place of the last. The paid star is refused: it costs money (Telegram

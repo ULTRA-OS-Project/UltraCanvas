@@ -95,6 +95,7 @@
   "Curve": "Görbe",
   "Curve: drag or click to bend it (Enter keeps it straight)": "Görbe: húzással vagy kattintással hajlíthatja (az Enter egyenesen hagyja)",
   "Curve: drag or click to bend the far half (Enter keeps it as it is)": "Görbe: húzással vagy kattintással hajlíthatja a távolabbi felét (az Enter így hagyja)",
+  "Default colours": "Alapértelmezett színek",
   "Desaturate": "Telítetlenítés",
   "Despeckle": "Foltmentesítés",
   "Difference": "Különbség",
@@ -144,7 +145,6 @@
   "Fit to window (Ctrl+0)": "Igazítás az ablakhoz (Ctrl+0)",
   "Flow": "Áramlás",
   "From Layer Alpha": "Réteg alfájából",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gauss-elmosás...",
   "Grow by (pixels):": "Növelés (képpont):",
@@ -329,8 +329,10 @@
   "Spacing": "Térköz",
   "Square": "Négyzet",
   "Static toolbar - always the group's main tool": "Rögzített eszköztár - mindig a csoport fő eszköze",
+  "Strength %": "Erősség %",
   "Stylize": "Stilizálás",
   "Subtract": "Kivonás",
+  "Swap colours": "Színek felcserélése",
   "Text Alignment": "Szöveg igazítása",
   "Text Bold": "Félkövér szöveg",
   "Text Colour": "Szöveg színe",
@@ -365,6 +367,7 @@
   "This image is password-protected: saved as an UltraCanvas layered image (.ucd), it is encrypted with its password. Change the password, or remove the protection.": "Ez a kép jelszóval védett: UltraCanvas réteges képként (.ucd) mentve a jelszavával titkosítódik. Módosítsa a jelszót, vagy távolítsa el a védelmet.",
   "Threshold": "Küszöb",
   "Threshold...": "Küszöb...",
+  "Tint": "Színezés",
   "Tolerance": "Tűrés",
   "Tool Options": "Eszközbeállítások",
   "Tool palette": "Eszközpaletta",
@@ -373,7 +376,6 @@
   "Top right": "Jobb felső",
   "Transparency %": "Átlátszóság %",
   "Type a password.": "Írjon be egy jelszót.",
-  "Type the password.": "Írja be a jelszót.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Új szöveg gépelése: az Escape, a Ctrl+Enter vagy egy kívülre kattintás befejezi; a Ctrl+Z visszavonja a gépelést",
   "UltraFeedback could not be started.": "Az UltraFeedback nem indítható el.",
   "UltraPaint - Fatal Error": "UltraPaint - Végzetes hiba",
@@ -385,14 +387,11 @@
   "Unknown exception occurred": "Ismeretlen kivétel történt",
   "Unsharp Mask...": "Életlenítő maszk...",
   "Untitled {0}": "Névtelen {0}",
-  "Vector drawing": "Vektoros rajz",
   "Vector drawing, {0} at its natural size": "Vektoros rajz, természetes mérete {0}",
   "Width:": "Szélesség:",
   "Window size:": "Ablakméret:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Rögzített eszköztárnál a gomb kiemelve marad, amíg a csoportjának bármely eszköze használatban van, és a sáv jelzi, melyik.",
   "Without a selection the whole layer moves": "Kijelölés nélkül az egész réteg mozog",
-  "Zoom in (+)": "Nagyítás (+)",
-  "Zoom out (-)": "Kicsinyítés (-)",
   "{0}  [locked]": "{0}  [zárolva]",
   "{0} and one more file": "{0} és még 1 fájl",
   "{0} and {n} more file": {
@@ -401,9 +400,5 @@
   },
   "{0} could not be applied": "Nem sikerült alkalmazni: {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} réteg",
-    "other": "{n} réteg"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

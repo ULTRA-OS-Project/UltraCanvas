@@ -1,11 +1,9 @@
 // Plugins/Charts/UltraCanvasNestedAreaChart.cpp
 // Nested Proportional Area Chart - Implementation
-// Version: 1.3.0
-// Last Modified: 2026-08-20
-// V1.3.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasNestedAreaChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasLabelPlacement.h"
 #include "UltraCanvasTooltipManager.h"
 #include <algorithm>
@@ -692,15 +690,15 @@ namespace UltraCanvas {
         std::ostringstream oss;
 
         if (value >= 1000000000) {
-            oss << std::fixed << std::setprecision(1) << (value / 1000000000.0) << "B";
+            oss << ChartNumber(value / 1000000000.0, 1) << "B";
         } else if (value >= 1000000) {
-            oss << std::fixed << std::setprecision(1) << (value / 1000000.0) << "M";
+            oss << ChartNumber(value / 1000000.0, 1) << "M";
         } else if (value >= 1000) {
-            oss << std::fixed << std::setprecision(1) << (value / 1000.0) << "K";
+            oss << ChartNumber(value / 1000.0, 1) << "K";
         } else if (value >= 100) {
-            oss << std::fixed << std::setprecision(0) << value;
+            oss << ChartNumber(value, 0);
         } else {
-            oss << std::fixed << std::setprecision(2) << value;
+            oss << ChartNumber(value, 2);
         }
 
         if (!unit.empty()) {
@@ -732,7 +730,7 @@ namespace UltraCanvas {
 
         if (maxDataValue > 0) {
             double percentage = (point.value / maxDataValue) * 100.0;
-            oss << "\n(" << std::fixed << std::setprecision(1) << percentage << "% of max)";
+            oss << "\n(" << ChartNumber(percentage, 1) << "% of max)";
         }
 
         return oss.str();

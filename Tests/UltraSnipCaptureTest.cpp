@@ -4,12 +4,6 @@
 // screen capture (with an origin, as a Windows virtual screen has) into
 // straight RGBA, the topmost window under a point, where the recording bar
 // goes, the elapsed-time words, and a file written whole under its UTF-8 name.
-// Version: 0.1.4 - ScreenIndexAt, KeepInRect, PlaceSizeLabel: a drag kept to one monitor, its
-//                  size label on that monitor
-// Version: 0.1.3 - ScreensInShot, ShrinkToFit
-// Version: 0.1.2 - ToWindowUnits
-// Version: 0.1.1 - SnipFilePath
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../Apps/UltraSnip/ui/UltraSnipCapture.h"
@@ -182,6 +176,12 @@ int main() {
               "ScreensInShot: numbers repeated are not the system's: 1, 2 instead");
         found = ScreensInShot({info(0, 0, 1920, 1080), info(0, 0, 1920, 1080)}, Rect2Di(0, 0, 1920, 1080));
         Check(found.size() == 1, "ScreensInShot: a mirrored monitor counts once");
+        DesktopScreenInfo dell = info(0, 0, 1920, 1080), panel = info(1920, 0, 1920, 1200);
+        dell.model = "DELL P2419H";
+        panel.builtIn = true;
+        found = ScreensInShot({panel, dell}, Rect2Di(0, 0, 3840, 1200));
+        Check(found.size() == 2 && found[0].monitor.model == "DELL P2419H" && found[1].monitor.builtIn,
+              "ScreensInShot: each keeps which monitor it is, for the chooser's picture and name");
         // A Mac: the capture is one display in its own pixels
         found = ScreensInShot({info(0, 0, 1440, 900, 0, 2.0f), info(1440, 0, 1920, 1080, 0, 1.0f)},
                               Rect2Di(0, 0, 2880, 1800), 2.0f);

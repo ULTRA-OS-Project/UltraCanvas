@@ -2,7 +2,6 @@
 // Affiliates and codes: the tables, the two-tier credit and no third, the
 // report, the links, a QR code, the landing page, and what the catalog
 // carries.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 

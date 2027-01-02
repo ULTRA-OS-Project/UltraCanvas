@@ -1,8 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartSdk.cpp
-// Version: 0.4.0 - CheckSdkUpdate (pub/LATEST), SdkPrefixVersion, StartAppDownloadUrl
-// Version: 0.3.0 - DownloadSdk from start.ultraos.eu/pub, checked against SHA256SUMS
-// Version: 0.2.0 - SdkDownloadPage is the UltraOS download page; no download here
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartSdk.h"
 
@@ -50,6 +46,21 @@ std::string SdkArchiveName(Platform platform, const std::string& version,
         case Platform::Linux:   return SdkArtifactName(platform, version, architecture) + ".tar.xz";
         default:                return SdkArtifactName(platform, version, architecture) + ".tar.gz";
     }
+}
+
+bool SdkFitsSystem(const SystemProfile& profile) {
+    if (profile.platform != Platform::Linux) return true;
+    if (profile.distributionId.empty() && profile.ubuntuCodename.empty()) return true;   // not known
+    return profile.ubuntuCodename == kSdkUbuntuCodename;
+}
+
+std::string SdkSystemWarning(const SystemProfile& profile) {
+    if (SdkFitsSystem(profile)) return {};
+    const std::string system = profile.osName.empty() ? profile.distributionId : profile.osName;
+    return "The prebuilt SDK is made for Ubuntu " + std::string(kSdkUbuntuVersion) + ". This computer runs " +
+           (system.empty() ? std::string("another Linux") : system) +
+           ", whose libraries have other versions: an application will most likely not build with the SDK here, "
+           "or not start. Use a clone, built from source, instead.";
 }
 
 std::string SdkDownloadBase() {
@@ -236,6 +247,17 @@ std::string SdkLatestUrl(const std::string& base) {
     return base + "LATEST";
 }
 
+std::string SdkPlatformLatestUrl(Platform platform, const std::string& architecture,
+                                 const std::string& base) {
+    return SdkLatestUrl(base) + "-" + SdkOsName(platform) + "-" + architecture;
+}
+
+std::string SdkVersionToOffer(const SdkUpdateCheck& check, const std::string& installed) {
+    if (!check.ok || check.available.empty()) return {};
+    return installed.empty() || CompareVersions(check.available, installed) > 0 ? check.available
+                                                                                : std::string();
+}
+
 std::string ParseLatestVersion(const std::string& text) {
     std::string body = text;
     if (body.rfind("\xEF\xBB\xBF", 0) == 0) body.erase(0, 3);
@@ -310,10 +332,27 @@ SdkUpdateCheck CheckSdkUpdate(Platform platform, const std::string& installed,
     // 2. Its SHA256SUMS: is there an archive for this machine? Asked even
     // when it is not newer, so a caller that later compares it with another
     // installed version (the window, after a Find...) still knows.
-    UltraNetResponse sumsResponse;
-    const UltraNetResult sums = UltraNet_HttpGet(SdkChecksumsUrl(out.latest, base), sumsResponse, options);
-    out.archiveListed = sums.success &&
-                        !ChecksumFor(sumsResponse.GetBodyAsString(), out.archive).empty();
+    const auto hasArchive = [&](const std::string& version) {
+        UltraNetResponse response;
+        const UltraNetResult sums = UltraNet_HttpGet(SdkChecksumsUrl(version, base), response, options);
+        return sums.success && !ChecksumFor(response.GetBodyAsString(),
+                                            SdkArchiveName(platform, version, architecture)).empty();
+    };
+    if (hasArchive(out.latest)) {
+        out.available = out.latest;
+        return out;
+    }
+
+    // 3. No: the newest version that has one. Never one above LATEST - that
+    // was set back from it, so it is not to be offered.
+    UltraNetResponse platformResponse;
+    const UltraNetResult named =
+        UltraNet_HttpGet(SdkPlatformLatestUrl(platform, architecture, base), platformResponse, options);
+    const std::string version = named.success ? ParseLatestVersion(platformResponse.GetBodyAsString())
+                                              : std::string();
+    if (!version.empty() && CompareVersions(version, out.latest) <= 0 && hasArchive(version)) {
+        out.available = version;
+    }
     return out;
 #else
     (void)platform;

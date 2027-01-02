@@ -1,9 +1,8 @@
 // Plugins/Charts/UltraCanvasHexbinChart.cpp
 // Hexagonal heatmap / hexbin chart.
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasHexbinChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTooltipManager.h"
 
 #include <cmath>
@@ -107,10 +106,8 @@ namespace UltraCanvas {
                 HideTooltip();
                 return false;
             }
-            char buf[48];
-            std::snprintf(buf, sizeof(buf), "%.4g", v);
             std::string content = "Cell (" + std::to_string(c) + ", " + std::to_string(r) + ")"
-                                  + "\nValue: " + buf;
+                                  + "\nValue: " + ChartNumberShort(v, 4);
             auto windowMousePos = MapFromLocal(Point2Df(mousePos.x, mousePos.y), nullptr);
             UltraCanvasTooltipManager::UpdateAndShowTooltip(this->window, content,
                                                             Point2Di(windowMousePos.x, windowMousePos.y));

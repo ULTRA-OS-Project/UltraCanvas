@@ -2,19 +2,12 @@
 // The facade: inventory, install jobs, engine supervision and the shared
 // record of running engines (runtime.json), composed from the parts in
 // LocalRuntimeInternal.h.
-// Version: 0.5.0 - catalogue sources (RefreshCatalogueSources, the copies under catalogues/),
-//                  Hugging Face search, the accelerator per engine, ProbeModel, installed
-//                  models read back from their folders, no default gallery address
-// Version: 0.4.0 - whisper-server: speech models, models whose engine has no build here are not offered
-// Version: 0.3.0 - signed galleries (RefreshGallery verifies, keys pinned)
-// Version: 0.2.0 - topics: topics.json, the topic preferences, new models
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 
 #include "UltraAILocalRuntime.h"
 #include "LocalRuntimeInternal.h"
 
+#include "UltraAIOwnUse.h"
 #include "UltraAITransport.h"
 #ifdef ULTRAAI_HAS_ULTRANET
 #include "UltraAIUltraNetTransport.h"
@@ -76,6 +69,13 @@ Error MakeError(ErrorCode code, const std::string& message, const std::string& p
     return e;
 }
 
+// Asked for others, while the owner of this computer uses AI: the owner's
+// request is waiting for the lock and the memory this one would take.
+bool GivesWay() { return OwnUse::Lent() && OwnUse::Blocks(); }
+Error GaveWay() {
+    return MakeError(ErrorCode::Cancelled, "the owner of this computer is using AI", "own-use");
+}
+
 // Today as "2026-11-15" (UTC).
 std::string TodayText() {
     const std::time_t now = static_cast<std::time_t>(NowUnix());
@@ -128,6 +128,7 @@ struct RunningRecord {
     int64_t     startedUnix = 0;
     int64_t     lastUsedUnix = 0;
     int         failures = 0;       // consecutive failed starts of this model
+    bool        lent = false;       // started for others (an Ultra AI Pool), not used by the owner since
 };
 
 std::vector<RunningRecord> ParseRecords(const std::string& text) {
@@ -148,6 +149,7 @@ std::vector<RunningRecord> ParseRecords(const std::string& text) {
         r.startedUnix  = e.value("startedUnix", 0ll);
         r.lastUsedUnix = e.value("lastUsedUnix", 0ll);
         r.failures     = e.value("failures", 0);
+        r.lent         = e.value("lent", false);
         out.push_back(std::move(r));
     }
     return out;
@@ -166,6 +168,7 @@ std::string SerializeRecords(const std::vector<RunningRecord>& records) {
         e["startedUnix"]  = r.startedUnix;
         e["lastUsedUnix"] = r.lastUsedUnix;
         e["failures"]     = r.failures;
+        if (r.lent) e["lent"] = true;
         list.push_back(std::move(e));
     }
     json doc;
@@ -208,6 +211,11 @@ Error UltraNetFetch(const std::string& url, const std::string& destPathUtf8, boo
     return {};
 }
 #endif
+
+// How often a file is asked for before its download counts as failed, and
+// how long the wait after the first failure is (twice that after the second).
+constexpr int kDownloadAttempts = 3;
+constexpr int kDownloadRetryMs  = 1000;
 
 struct Job {
     InstallProgress progress;
@@ -297,6 +305,14 @@ public:
                            uint64_t expectedSize, const std::shared_ptr<Job>& job,
                            uint64_t doneBefore, uint64_t totalAll);
     Error DoInstallModel(const std::string& modelId, const std::shared_ptr<Job>& job);
+    // Where installed models keep a file of this content (by its SHA-256):
+    // models whose lists name it, `exceptModelId` left out.
+    std::vector<fs::path> InstalledCopiesLocked(const LocalModelFile& file, const std::string& exceptModelId) const;
+    // Put an installed model's copy at `dest`: linked, so it takes the room
+    // once and stays when either model is removed, or copied on a disk
+    // without links. Hashed first; false when it is not that content.
+    bool TakeInstalledCopy(const std::vector<fs::path>& copies, const LocalModelFile& file, const fs::path& dest,
+                           const std::shared_ptr<Job>& job);
     Error DoInstallEngine(const std::string& engineId, const std::string& accelerator,
                           const std::shared_ptr<Job>& job);
     // Ask the file's host for its size and hash (Hugging Face's tree API);
@@ -312,13 +328,15 @@ public:
     // ----- supervision -----
     std::vector<RunningRecord> ReadRecords() const;
     bool WriteRecords(const std::vector<RunningRecord>& records) const;
-    bool Healthy(const std::string& baseUrl, int timeoutMs) const;
+    bool Healthy(const RunningRecord& record, int timeoutMs) const;
     std::string ApiKey() const;      // read or create runtime.key
     Error StartEngineLocked(const EngineInfo& engine, const std::string& exe,
                             const std::string& accelerator, const LocalModelInfo& model,
                             RunningRecord& outRecord);
     void SweepRecords(std::vector<RunningRecord>& records, bool stopIdle);
     void StopRecord(const RunningRecord& record);
+    // Ends the engines nobody but others used. With the lock held.
+    static void StopLentLocked(std::vector<RunningRecord>& records, const std::string& exceptModelId);
 
     void LoadState();
     void SaveUserModels();
@@ -334,7 +352,7 @@ LocalRuntime::Impl::Impl(LocalRuntimeOptions options) : options_(std::move(optio
     if (hardware_.accelerators.empty()) hardware_.DeriveAccelerators();
     transport_ = options_.transport;
 #ifdef ULTRAAI_HAS_ULTRANET
-    if (!transport_) transport_ = std::make_shared<UltraNetTransport>();
+    if (!transport_) transport_ = std::make_shared<UltraNetTransport>(false);     // health, downloads: no use of AI
     fetch_ = options_.fetch ? options_.fetch : FetchFileFn(&UltraNetFetch);
 #else
     fetch_ = options_.fetch;
@@ -493,7 +511,7 @@ bool LocalRuntime::Impl::IsModelInstalled(const LocalModelInfo& model, std::stri
     outPrimary.clear();
     for (const auto& f : model.files) {
         if (!fs::is_regular_file(folder / PathFromUtf8(f.name), ec)) return false;
-        if (outPrimary.empty() && !IsProjectorFile(f)) {
+        if (outPrimary.empty() && !IsPartFile(f)) {
             outPrimary = PathToUtf8(folder / PathFromUtf8(f.name));
         }
     }
@@ -608,6 +626,35 @@ std::vector<LocalModelInfo> LocalRuntime::Impl::AllModelsLocked() const {
         if (it == runsHere.end()) it = runsHere.emplace(m.engineId, EngineRunsHereLocked(m.engineId)).first;
         return !it->second;
     }), out.end());
+
+    // What of a model is here already, in an installed one.
+    std::map<std::string, std::string> here;        // hash -> a model that has it
+    for (const auto& m : out) {
+        if (!m.installed || m.source == LocalModelSource::File) continue;
+        for (const auto& f : m.files) {
+            if (!f.sha256.empty()) here.emplace(f.sha256, m.id);
+        }
+    }
+    for (auto& m : out) {
+        m.sharedBytes = 0;
+        if (m.installed || m.source == LocalModelSource::File) continue;
+        for (const auto& f : m.files) {
+            if (!f.sha256.empty() && here.count(f.sha256)) m.sharedBytes += f.sizeBytes;
+        }
+    }
+    return out;
+}
+
+std::vector<fs::path> LocalRuntime::Impl::InstalledCopiesLocked(const LocalModelFile& file,
+                                                                const std::string& exceptModelId) const {
+    std::vector<fs::path> out;
+    if (file.sha256.empty()) return out;
+    for (const auto& m : AllModelsLocked()) {
+        if (!m.installed || m.source == LocalModelSource::File || m.id == exceptModelId) continue;
+        for (const auto& f : m.files) {
+            if (f.sha256 == file.sha256) out.push_back(ModelFolder(m.id) / PathFromUtf8(f.name));
+        }
+    }
     return out;
 }
 
@@ -783,34 +830,47 @@ Error LocalRuntime::Impl::DownloadVerified(const std::string& url, const fs::pat
     // last part, so a second run resumes what the first left.
     std::string partName = sha256.empty() ? PathToUtf8(dest.filename()) : sha256.substr(0, 32);
     const fs::path part = paths_.downloads / PathFromUtf8(partName + ".part");
-    const bool resume = fs::is_regular_file(part, ec) && fs::file_size(part, ec) > 0;
 
     if (job) {
         job->progress.state = InstallProgress::State::Downloading;
         Report(job);
     }
-    uint64_t lastReported = 0;
-    Error error = fetch_(url, PathToUtf8(part), resume,
-                         [&](uint64_t now, uint64_t total) {
-                             if (job) {
-                                 if (job->cancel) return false;
-                                 const uint64_t fileTotal = total ? total : expectedSize;
-                                 job->progress.bytesDone  = doneBefore + now;
-                                 job->progress.bytesTotal = totalAll ? totalAll : fileTotal;
-                                 if (now - lastReported >= 4u * 1024 * 1024 || now == fileTotal) {
-                                     lastReported = now;
-                                     Report(job);
-                                 }
-                             }
-                             return true;
-                         });
-    if (!error.IsOk()) {
-        if (error.code != ErrorCode::Cancelled) {
-            // A failed transfer keeps its .part for a resume; a refused
-            // one (4xx) does not.
-            if (error.message.find("HTTP 4") != std::string::npos) fs::remove(part, ec);
+    Error error;
+    for (int attempt = 1;; ++attempt) {
+        const bool resume = fs::is_regular_file(part, ec) && fs::file_size(part, ec) > 0;
+        uint64_t lastReported = 0;
+        error = fetch_(url, PathToUtf8(part), resume,
+                       [&](uint64_t now, uint64_t total) {
+                           if (job) {
+                               if (job->cancel) return false;
+                               const uint64_t fileTotal = total ? total : expectedSize;
+                               job->progress.bytesDone  = doneBefore + now;
+                               job->progress.bytesTotal = totalAll ? totalAll : fileTotal;
+                               if (now - lastReported >= 4u * 1024 * 1024 || now == fileTotal) {
+                                   lastReported = now;
+                                   Report(job);
+                               }
+                           }
+                           return true;
+                       });
+        if (error.IsOk()) break;
+        if (error.code == ErrorCode::Cancelled) return error;
+        // A failed transfer keeps its .part for a resume; a refused
+        // one (4xx) does not.
+        const bool refused = error.message.find("HTTP 4") != std::string::npos;
+        if (refused) fs::remove(part, ec);
+        // A download of gigabytes outlives a lost connection or a server
+        // that is busy for a moment: it goes on where it stopped.
+        const bool busy = error.message.find("HTTP 408") != std::string::npos ||
+                          error.message.find("HTTP 429") != std::string::npos;
+        if (error.code != ErrorCode::NetworkError || (refused && !busy) ||
+            attempt >= kDownloadAttempts) {
+            return error;
         }
-        return error;
+        for (int waited = 0; waited < attempt * kDownloadRetryMs; waited += 50) {
+            if (job && job->cancel) return MakeError(ErrorCode::Cancelled, "cancelled");
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
     }
     if (job && job->cancel) return MakeError(ErrorCode::Cancelled, "cancelled");
 
@@ -995,6 +1055,35 @@ Error LocalRuntime::Impl::DoInstallEngine(const std::string& engineId, const std
     return {};
 }
 
+bool LocalRuntime::Impl::TakeInstalledCopy(const std::vector<fs::path>& copies, const LocalModelFile& file,
+                                           const fs::path& dest, const std::shared_ptr<Job>& job) {
+    for (const fs::path& from : copies) {
+        std::error_code ec;
+        const uintmax_t size = fs::file_size(from, ec);
+        if (ec || (file.sizeBytes && size != file.sizeBytes)) continue;
+        if (job) {
+            job->progress.state = InstallProgress::State::Verifying;
+            Report(job);
+        }
+        std::string actual, hashError;
+        if (!Sha256File(from, actual, hashError) || actual != file.sha256) continue;
+        fs::create_directories(dest.parent_path(), ec);
+        fs::remove(dest, ec);
+        fs::create_hard_link(from, dest, ec);
+        if (!ec) return true;
+        // No links on this disk (FAT, some network folders): a copy, under
+        // another name until it is whole.
+        fs::path part = dest;
+        part += ".part";
+        fs::copy_file(from, part, fs::copy_options::overwrite_existing, ec);
+        if (!ec) fs::rename(part, dest, ec);
+        if (!ec) return true;
+        std::error_code ignored;
+        fs::remove(part, ignored);
+    }
+    return false;
+}
+
 Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::shared_ptr<Job>& job) {
     LocalModelInfo model;
     EngineInfo engine;
@@ -1062,8 +1151,16 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
         std::lock_guard<std::mutex> lock(mutex_);
         SaveFileFactsLocked();
     }
+    // What another installed model has is taken from there.
+    std::vector<std::vector<fs::path>> copies(model.files.size());
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (size_t i = 0; i < model.files.size(); ++i) copies[i] = InstalledCopiesLocked(model.files[i], model.id);
+    }
     uint64_t total = 0;
-    for (const auto& f : model.files) total += f.sizeBytes;
+    for (size_t i = 0; i < model.files.size(); ++i) {
+        if (copies[i].empty()) total += model.files[i].sizeBytes;
+    }
     if (job) { job->progress.bytesTotal = total; Report(job); }
 
     // Room on disk, against the cap.
@@ -1075,14 +1172,21 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
     }
 
     uint64_t done = 0;
-    for (const auto& f : model.files) {
+    for (size_t i = 0; i < model.files.size(); ++i) {
+        const LocalModelFile& f = model.files[i];
         if (f.url.empty()) {
             return MakeError(ErrorCode::InvalidRequest, "file \"" + f.name + "\" has no download URL");
         }
         const fs::path dest = folder / PathFromUtf8(f.name);
         if (fs::is_regular_file(dest, ec) && fs::file_size(dest, ec) > 0) {
-            done += f.sizeBytes;
+            if (copies[i].empty()) done += f.sizeBytes;
             continue;
+        }
+        if (!copies[i].empty()) {
+            if (TakeInstalledCopy(copies[i], f, dest, job)) continue;
+            // Not that content after all: downloaded like the others.
+            total += f.sizeBytes;
+            if (job) { job->progress.bytesTotal = total; Report(job); }
         }
         Error error = DownloadVerified(f.url, dest, f.sha256, f.sizeBytes, job, done, total);
         if (!error.IsOk()) return error;
@@ -1125,12 +1229,14 @@ bool LocalRuntime::Impl::WriteRecords(const std::vector<RunningRecord>& records)
     return WriteFileAtomic(paths_.runtimeJson, SerializeRecords(records), error);
 }
 
-bool LocalRuntime::Impl::Healthy(const std::string& baseUrl, int timeoutMs) const {
+bool LocalRuntime::Impl::Healthy(const RunningRecord& record, int timeoutMs) const {
     if (!transport_) return false;
     TransportRequest req;
     req.method    = "GET";
-    req.url       = baseUrl + "/health";
+    req.url       = record.baseUrl + EngineHealthPath(record.engineId);
     req.timeoutMs = timeoutMs;
+    // sd-server answers nothing without the key; the others are asked as before.
+    if (record.engineId == "sd-server") req.headers.emplace_back("Authorization", "Bearer " + ApiKey());
     Error error;
     const TransportResponse resp = transport_->Request(req, &error);
     return error.IsOk() && resp.statusCode == 200;
@@ -1155,6 +1261,15 @@ std::string LocalRuntime::Impl::ApiKey() const {
 
 void LocalRuntime::Impl::StopRecord(const RunningRecord& record) {
     StopEngineProcess(record.pid, 3000);
+}
+
+void LocalRuntime::Impl::StopLentLocked(std::vector<RunningRecord>& records, const std::string& exceptModelId) {
+    for (auto it = records.begin(); it != records.end();) {
+        if (!it->pid || !it->lent || it->modelId == exceptModelId) { ++it; continue; }
+        // Nothing of the owner's is in it, and the owner waits for the memory.
+        StopEngineProcess(it->pid, 300);
+        it = records.erase(it);
+    }
 }
 
 void LocalRuntime::Impl::SweepRecords(std::vector<RunningRecord>& records, bool stopIdle) {
@@ -1210,6 +1325,7 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
     record.ownerPid     = ThisProcessId();
     record.startedUnix  = NowUnix();
     record.lastUsedUnix = record.startedUnix;
+    record.lent         = OwnUse::Lent();
 
     const int timeout = StartTimeoutSeconds(model, settings_);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeout);
@@ -1219,7 +1335,11 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
                              engine.id + " ended while starting " + model.displayName + ":\n" +
                                  TailOfFile(log, 12));
         }
-        if (Healthy(record.baseUrl, 2000)) {
+        if (GivesWay()) {
+            StopEngineProcess(pid, 300);
+            return GaveWay();
+        }
+        if (Healthy(record, 2000)) {
             outRecord = record;
             return {};
         }
@@ -1338,6 +1458,7 @@ std::vector<RunningEngineInfo> LocalRuntime::ListRunning() const {
         info.startedUnix        = r.startedUnix;
         info.lastUsedUnix       = r.lastUsedUnix;
         info.ownedByThisProcess = r.ownerPid == me;
+        info.lent               = r.lent;
         out.push_back(std::move(info));
     }
     return out;
@@ -1628,6 +1749,11 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     if (!impl_->storageError_.empty()) {
         return MakeError(ErrorCode::ProviderError, impl_->storageError_);
     }
+    // The owner's own use, from here on: whoever lends this computer lets go
+    // of the lock below and of the memory.
+    const std::shared_ptr<void> use = OwnUse::Begin();
+    const bool lent = OwnUse::Lent();
+    if (GivesWay()) return GaveWay();
     LocalModelInfo model;
     EngineInfo engine;
     DownloadPolicy policy;
@@ -1683,9 +1809,12 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     }
     std::vector<RunningRecord> records = impl_->ReadRecords();
     impl_->SweepRecords(records, true);
+    if (GivesWay()) return GaveWay();
+    if (!lent) impl_->StopLentLocked(records, modelId);
     for (auto& r : records) {
         if (r.modelId != modelId || !r.pid) continue;
-        if (impl_->Healthy(r.baseUrl, 3000)) {
+        if (!lent) r.lent = false;          // lent so far, the owner's from now on
+        if (impl_->Healthy(r, 3000)) {
             r.lastUsedUnix = NowUnix();
             impl_->WriteRecords(records);
             outEndpoint.baseUrl    = r.baseUrl;
@@ -1701,7 +1830,7 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(
                 StartTimeoutSeconds(model, impl_->settings_));
             while (std::chrono::steady_clock::now() < deadline && IsEngineProcessAlive(r.pid)) {
-                if (impl_->Healthy(r.baseUrl, 2000)) {
+                if (impl_->Healthy(r, 2000)) {
                     r.lastUsedUnix = NowUnix();
                     impl_->WriteRecords(records);
                     outEndpoint.baseUrl    = r.baseUrl;
@@ -1711,6 +1840,7 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
                     outEndpoint.processId  = r.pid;
                     return {};
                 }
+                if (GivesWay()) return GaveWay();
                 std::this_thread::sleep_for(std::chrono::milliseconds(250));
             }
         }
@@ -1744,11 +1874,15 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     RunningRecord started;
     Error error = impl_->StartEngineLocked(engine, exe, accelerator, model, started);
     if (!error.IsOk()) {
-        RunningRecord marker;
-        marker.modelId  = modelId;
-        marker.engineId = engine.id;
-        marker.failures = failures + 1;
-        records.push_back(marker);
+        // Giving way is no failure of the model; an earlier one is remembered.
+        const bool gaveWay = error.code == ErrorCode::Cancelled;
+        if (!gaveWay || failures > 0) {
+            RunningRecord marker;
+            marker.modelId  = modelId;
+            marker.engineId = engine.id;
+            marker.failures = failures + (gaveWay ? 0 : 1);
+            records.push_back(marker);
+        }
         impl_->WriteRecords(records);
         return error;
     }
@@ -1776,6 +1910,26 @@ void LocalRuntime::Touch(const EngineEndpoint& endpoint) {
     for (auto& r : records) {
         if (r.baseUrl == endpoint.baseUrl) r.lastUsedUnix = now;
     }
+    impl_->WriteRecords(records);
+}
+
+bool LocalRuntime::Runs(const EngineEndpoint& endpoint) const {
+    return IsEngineProcessAlive(endpoint.processId);
+}
+
+void LocalRuntime::StopLent(const std::string& exceptModelId) {
+    // Asked before every request of the owner's: a look costs a short file,
+    // the lock is taken only when there is something to stop.
+    const auto lends = [&](const std::vector<RunningRecord>& records) {
+        return std::any_of(records.begin(), records.end(), [&](const RunningRecord& r) {
+            return r.pid && r.lent && r.modelId != exceptModelId;
+        });
+    };
+    if (!lends(impl_->ReadRecords())) return;
+    ScopedFileLock lock(impl_->paths_.runtimeLock, 5000);
+    if (!lock.Held()) return;
+    std::vector<RunningRecord> records = impl_->ReadRecords();
+    impl_->StopLentLocked(records, exceptModelId);
     impl_->WriteRecords(records);
 }
 

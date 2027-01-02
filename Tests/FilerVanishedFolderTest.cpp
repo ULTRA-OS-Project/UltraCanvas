@@ -22,9 +22,11 @@
 // the application's timers, so this part needs an application: on Linux a
 // display (it skips without one, or fails with
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED=1).
-// Version: 1.1.0 - the folder watch's news: onFolderChangedOnDisk
-// Version: 1.0.0
-// Last Modified: 2026-11-05
+//
+// And the watch after a context menu: the listing waits while the menu is up
+// and follows the folder again once it is closed. It never did: the closed
+// menu went on counting as an open one, so a folder in which somebody had
+// right-clicked once was not refreshed by itself any more.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -32,6 +34,7 @@
 #include "UltraCanvasFileRemoval.h"
 #include "UltraCanvasFolderWatcher.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasWindow.h"
 #include "DisplayRequired.h"
 
 #include <chrono>
@@ -87,6 +90,55 @@ namespace {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
         return done();
+    }
+
+    bool Lists(const UltraCanvasFilerWidget& filer, const std::string& name) {
+        for (const FilerEntry& e : filer.GetEntries())
+            if (e.name == name) return true;
+        return false;
+    }
+
+    void TestWatchAfterMenu(TestApplication& app, const fs::path& root) {
+        std::cout << "\n-- After a context menu --\n";
+        std::error_code ec;
+        const fs::path shown = root / "Menu";
+        fs::create_directories(shown, ec);
+        WindowConfig cfg;
+        cfg.title = "FilerVanishedFolderTest";
+        cfg.width = 700;
+        cfg.height = 600;
+        auto window = CreateWindow(cfg);
+        Check(window != nullptr, "setup: a window");
+        if (!window) return;
+        window->Show();
+        auto filer = std::make_shared<UltraCanvasFilerWidget>("menu", 0, 0, 700, 600);
+        window->AddChild(filer);
+        window->UpdateAndRender();
+        filer->SetPath(PathToUtf8(shown));
+
+        UCEvent press;
+        press.type = UCEventType::MouseDown;
+        press.button = UCMouseButton::Right;
+        press.pointer = Point2Di(350, 300);
+        filer->OnEvent(press);
+        Check(window->GetActivePopupElement() != nullptr, "setup: a right click opens the menu");
+        std::ofstream(shown / "while-open.txt") << "x";
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(1200);
+        while (std::chrono::steady_clock::now() < until) {
+            app.ProcessTimers();
+            app.ProcessPostedTasks();
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        Check(!Lists(*filer, "while-open.txt"), "the listing waits while the menu is up");
+        window->CloseAllPopups();
+        Check(PumpUntil(app, [&]() { return Lists(*filer, "while-open.txt"); }),
+              "and catches up once it is closed");
+        std::ofstream(shown / "later.txt") << "x";
+        Check(PumpUntil(app, [&]() { return Lists(*filer, "later.txt"); }),
+              "a file that comes later is listed too");
+        window->RemoveChild(filer);
+        filer.reset();
+        window->Close();
     }
 
     void TestFolderWatchNews(const fs::path& root) {
@@ -152,6 +204,7 @@ namespace {
               }),
               "and the folder that went is reported, for the tree to drop");
         filer.reset();
+        TestWatchAfterMenu(app, root);
     }
 
 } // namespace

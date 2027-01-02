@@ -1,30 +1,5 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
-// Version: 1.15.0 - 2026-12-15 - SetItemBadgeGrowInward: the bar's item badges grow inward
-// Version: 1.14.0 - 2026-12-13 - an item reorder whose release went to another window ends at
-//                  the next move with no button held, or the next press: the item no longer
-//                  follows the pointer, and the bar's clicks are no longer swallowed
-// Version: 1.13.0 - 2026-12-05 - ApplyTheme puts the theme over each button's face, pressed fill
-//                  and border before the appearance: they kept the theme the button was built under
-// Version: 1.10.1 - a re-styling (SetAppearance, ApplyTheme, SetOrientation) keeps each button's
-//                  useIconAsMask - an application's icon no longer turns into a black silhouette -
-//                  and an icon size the host set; buttons still at the toolbar's size follow it
-// Version: 1.12.0 - RefreshCommandStates presses a folded group of check commands on the checked one
-// Version: 1.11.0 - SetOnContextMenu (a right click, watched at the window)
-// Version: 1.10.0 - AddWidget, RefreshCommandStates
-// Version: 1.9.0 - groupSpacing sets a separator's margins; ToolbarOverflowMode::Menu
-//                  (Arrange takes what does not fit off the end, behind a chevron button)
-// Version: 1.8.1 - a label is as wide as its text; a dropdown button shows its
-//                  initial text (it opened empty)
-// Version: 1.8.0 - ToolbarAppearance::FromTheme
-// Version: 1.7.1 - buttons draw their icons at the size ToolbarAppearance::iconSize
-//                  names (IconPixelSize), not at 20 px whatever it said
-// Version: 1.7.0 - AddToolGroup
-// Version: 1.6.1 - a movable bar is dragged by its own surface only, in window
-//                  coordinates, with the mouse captured, and stays where it
-//                  is dropped (its CSS position moves, not just its bounds)
-// Version: 1.6.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"
@@ -229,6 +204,7 @@ namespace UltraCanvas {
         ClearItemBadge(identifier);
 
         if (widget) {
+            ForgetOverflowItem(widget.get());
             RemoveChild(widget);
         }
 
@@ -254,6 +230,7 @@ namespace UltraCanvas {
             }
         }
 
+        ForgetOverflowItem(widget.get());
         RemoveChild(widget);
         InvalidateLayout();
     }
@@ -432,6 +409,7 @@ namespace UltraCanvas {
         auto badge = found->second;
         badgeMap.erase(found);
         badgeSet.erase(badge.get());
+        ForgetOverflowItem(badge.get());
         RemoveChild(badge);
         InvalidateLayout();
         RequestRedraw();
@@ -806,6 +784,20 @@ namespace UltraCanvas {
         for (auto* badge : overflowBadges) badge->layout.Show();
         overflowItems.clear();
         overflowBadges.clear();
+    }
+
+    void UltraCanvasToolbar::ForgetOverflowItem(UltraCanvasUIElement* element) {
+        // The two lists hold plain pointers, and the next layout shows every
+        // element in them again: one that leaves the bar must leave them, and
+        // leaves shown, as it was before the bar took it off.
+        const auto forget = [element](auto& list) {
+            auto found = std::find(list.begin(), list.end(), element);
+            if (found == list.end()) return;
+            element->layout.Show();
+            list.erase(found);
+        };
+        forget(overflowItems);
+        forget(overflowBadges);
     }
 
     void UltraCanvasToolbar::KeepOverflowButtonLast() {

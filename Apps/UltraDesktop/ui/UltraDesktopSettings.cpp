@@ -2,50 +2,6 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
-// Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
-// Version: 0.35.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
-// Version: 0.34.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
-//                  taskbarShown, toolbarShown), DesktopScreenKey
-// Version: 0.33.0 - a widget kind "memory" (what the memory is used for)
-// Version: 0.32.0 - an info item "chat": ChatCube's unread messages
-// Version: 0.31.0 - a widget kind "ultranews" (ULTRA OS News), on the first board
-// Version: 0.30.0 - toolOrder, toolUses, NoteToolUsed, OrderTools
-// Version: 0.29.0 - a widget card's place and size (x, y, width, height)
-// Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
-// Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
-// Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
-// Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
-// Version: 0.23.0 - appsIconPlate
-// Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
-// Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
-// Version: 0.24.0 - trayOnBar
-// Version: 0.20.1 - InfoItemTitle
-// Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
-// Version: 0.19.0 - widgets (the weather on the bars, the widget board)
-// Version: 0.18.0 - appsView neither written nor read
-// Version: 0.16.0 - trafficMinutes
-// Version: 0.15.0 - layout, Layouts
-// Version: 0.14.0 - toolAppsOnTaskbar, IsToolApplication
-// Version: 0.13.0 - lookMigrated
-// Version: 0.12.0 - hiddenInfoItems, InfoItems
-// Version: 0.11.0 - batteryPercent
-// Version: 0.10.0 - ramDiscPath: "/dev/shm", the earlier default, read as
-//                  kRamDiscFromFiler
-// Version: 0.9.0 - UltraSnip among the StartupPrograms, on once by default (startupDefaults 2)
-// Version: 0.8.0 - startupDefaults: UltraNotifications added once to
-//                  startWithDesktop
-// Version: 0.7.0 - dropFilesOn, desktopIcons
-// Version: 0.6.0 - theme ("dark" | "light")
-// Version: 0.5.0 - categoryBoard.display and hoverPreview (the Sticker board's cards)
-// Version: 0.4.0 - appsView, appsSplitAbove, recentAppsShown, recentApps (NoteAppStarted), appMoves
-// Version: 0.4.0 - UltraClipboard, UltraNotifications and the Sticker board
-//                  among the StartupPrograms
-// Version: 0.3.0 - startWithDesktop, StartupPrograms
-// Version: 0.2.0 - the pinned applications
-// Version: 0.1.1 - the file lives in the framework's desktop settings folder
-//                  (UltraCanvasDesktopSettingsFolder): Application Support on macOS,
-//                  moved there from ~/.config once; every variable read as UTF-8
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopSettings.h"
@@ -53,6 +9,9 @@
 #include "UltraDesktopIdleWatch.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"   // the clock designs' ids
+#include "UltraCanvasConfig.h"   // GetResourcesDir
+#include "UltraCanvasKeyShortcut.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasDesktopSettingsFolder
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -60,10 +19,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
+#include <utility>
 
 namespace fs = std::filesystem;
 using namespace UltraCanvas;
@@ -153,6 +116,19 @@ bool DesktopSettings::Save(const std::string& path, std::string* error) const {
     return true;
 }
 
+bool DesktopSettings::ChooseLayoutIn(const std::string& path, const std::string& layout, std::string* error) {
+    if (!IsLayout(layout)) {
+        if (error) *error = "\"" + layout + "\" is not a layout";   // a command line's mistake, printed in English as its usage is
+        return false;
+    }
+    DesktopSettings settings;
+    if (!settings.Load(path, error)) return false;
+    ScreenBars bars = settings.MainBars();
+    bars.ChooseLayout(layout);
+    settings.SetBarsOn(bars);
+    return settings.Save(path, error);
+}
+
 std::string DesktopSettings::ToJson() const {
     JSONValue root = JSONValue::MakeObject();
     root.Set("layout", layout);
@@ -177,9 +153,19 @@ std::string DesktopSettings::ToJson() const {
     root.Set("appOrderVertical", appOrderVertical);
     root.Set("appOrderHorizontal", appOrderHorizontal);
     root.Set("wallpaper", wallpaper);
+    root.Set("wallpaperFit", wallpaperFit);
+    root.Set("liveEarth", liveEarth);
+    root.Set("liveEarthMinutes", liveEarthMinutes);
+    root.Set("liveEarthHighResolution", liveEarthHighResolution);
     root.Set("ramDiscPath", ramDiscPath);
     root.Set("filerProgram", filerProgram);
-    root.Set("clockStyle", clockStyle);
+    JSONValue clockJson = JSONValue::MakeObject();
+    clockJson.Set("design", clock.design);
+    clockJson.Set("seconds", clock.seconds);
+    clockJson.Set("hours", clock.hours);
+    clockJson.Set("date", clock.date);
+    clockJson.Set("weekday", clock.weekday);
+    root.Set("clock", std::move(clockJson));
     root.Set("theme", theme);
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
@@ -265,15 +251,36 @@ std::string DesktopSettings::ToJson() const {
             for (const std::string& symbol : w.symbols) symbols.Append(JSONValue(symbol));
             card.Set("symbols", std::move(symbols));
         }
+        if (!w.display.empty()) card.Set("display", w.display);
+        if (w.kind == "clock") card.Set("seconds", w.seconds);
+        if (w.kind == "earth") card.Set("period", w.period);
+        if (!w.base.empty()) card.Set("base", w.base);
+        if (w.kind == "currencies") card.Set("amount", w.amount);
         if (w.IsPlaced()) {
             card.Set("x", static_cast<double>(w.x));
             card.Set("y", static_cast<double>(w.y));
         }
         if (w.width > 0) card.Set("width", static_cast<double>(w.width));
         if (w.height > 0) card.Set("height", static_cast<double>(w.height));
+        if (w.ownPlace) {
+            card.Set("ownPlace", true);
+            card.Set("placeName", w.placeName);
+            card.Set("latitude", w.latitude);
+            card.Set("longitude", w.longitude);
+        }
+        if (w.kind == "radio") {
+            if (!w.station.empty()) card.Set("station", w.station);
+            if (!w.stationName.empty()) card.Set("stationName", w.stationName);
+            if (!w.stationId.empty()) card.Set("stationId", w.stationId);
+            if (!w.country.empty()) card.Set("country", w.country);
+            if (!w.language.empty()) card.Set("language", w.language);
+            if (!w.search.empty()) card.Set("search", w.search);
+            card.Set("volume", std::round(static_cast<double>(w.volume) * 100) / 100);
+        }
         cards.Append(std::move(card));
     }
     widgetsJson.Set("board", std::move(cards));
+    if (widgets.firstBoard) widgetsJson.Set("firstBoard", true);
     root.Set("widgets", std::move(widgetsJson));
     JSONValue pinned = JSONValue::MakeArray();
     for (const std::string& key : pinnedApps) pinned.Append(JSONValue(key));
@@ -309,6 +316,9 @@ std::string DesktopSettings::ToJson() const {
         starts.Set(key, std::move(one));
     }
     root.Set("appStartOptions", std::move(starts));
+    JSONValue shortcutsJson = JSONValue::MakeObject();
+    for (const auto& [action, shortcut] : shortcuts) shortcutsJson.Set(action, shortcut);
+    root.Set("shortcuts", std::move(shortcutsJson));
     JSONSerializeOptions options;
     options.pretty = true;
     return JSON::Serialize(root, options);
@@ -355,6 +365,13 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     const std::string lying = root.Get("appOrderHorizontal").GetString(loaded.appOrderHorizontal);
     if (IsAppOrderHorizontal(lying)) loaded.appOrderHorizontal = lying;
     loaded.wallpaper = root.Get("wallpaper").GetString();
+    const std::string fit = root.Get("wallpaperFit").GetString(loaded.wallpaperFit);
+    if (IsWallpaperFit(fit)) loaded.wallpaperFit = fit;
+    const std::string earth = root.Get("liveEarth").GetString();
+    if (IsLiveEarth(earth)) loaded.liveEarth = earth;
+    loaded.liveEarthMinutes = std::clamp(
+            static_cast<int>(root.Get("liveEarthMinutes").GetInteger(loaded.liveEarthMinutes)), 10, 7 * 24 * 60);
+    loaded.liveEarthHighResolution = root.Get("liveEarthHighResolution").GetBoolean(loaded.liveEarthHighResolution);
     loaded.ramDiscPath = root.Get("ramDiscPath").GetString(loaded.ramDiscPath);
     // The earlier default opened the tmpfs itself, where UltraFiler's discs
     // are folders: the button now asks UltraFiler for the disc instead.
@@ -394,8 +411,22 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     for (size_t i = 0; i < onBar.GetSize(); ++i) {
         loaded.SetTrayIconOnBar(onBar.At(i).GetString(), true);   // once each
     }
-    const std::string clock = root.Get("clockStyle").GetString(loaded.clockStyle);
-    if (IsClockStyle(clock)) loaded.clockStyle = clock;
+    const JSONValue& clockJson = root.Get("clock");
+    if (clockJson.IsObject()) {
+        ClockSettings& clock = loaded.clock;
+        const std::string design = clockJson.Get("design").GetString(clock.design);
+        if (ClockSettings::IsDesign(design)) clock.design = design;
+        clock.seconds = clockJson.Get("seconds").GetBoolean(clock.seconds);
+        const std::string hours = clockJson.Get("hours").GetString(clock.hours);
+        if (ClockSettings::IsHours(hours)) clock.hours = hours;
+        const std::string date = clockJson.Get("date").GetString(clock.date);
+        if (ClockSettings::IsDate(date)) clock.date = date;
+        const std::string weekday = clockJson.Get("weekday").GetString(clock.weekday);
+        if (ClockSettings::IsWeekday(weekday)) clock.weekday = weekday;
+    } else {
+        // A file from before the clock had settings of its own.
+        loaded.clock = ClockSettings::FromStyle(root.Get("clockStyle").GetString());
+    }
     const std::string theme = root.Get("theme").GetString(loaded.theme);
     if (IsTheme(theme)) loaded.theme = theme;
     const std::string drop = root.Get("dropFilesOn").GetString(loaded.dropFilesOn);
@@ -470,6 +501,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         if (cards.IsArray()) {
             // The file's cards, not the defaults: an empty board stays empty.
             ws.board.clear();
+            ws.firstBoard = widgetsJson.Get("firstBoard").GetBoolean(false);
             for (const JSONValue& card : cards.GetElements()) {
                 const std::string kind = card.Get("kind").GetString();
                 if (!WidgetSettings::IsWidgetKind(kind)) continue;   // a newer desktop's kind
@@ -480,6 +512,32 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 for (const JSONValue& symbol : card.Get("symbols").GetElements()) {
                     const std::string text = symbol.GetString();
                     if (!text.empty()) w.symbols.push_back(text);
+                }
+                const std::string display = card.Get("display").GetString();
+                if (WidgetSettings::IsWidgetDisplay(kind, display)) w.display = display;
+                w.seconds = card.Get("seconds").GetBoolean(true);
+                const std::string period = card.Get("period").GetString();
+                if (WidgetSettings::IsEarthPeriod(period)) w.period = period;
+                if (kind == "currencies") {
+                    const std::string base = card.Get("base").GetString();
+                    if (WidgetSettings::IsCurrencyCode(base)) w.base = base;
+                    w.symbols.erase(std::remove_if(w.symbols.begin(), w.symbols.end(),
+                                                   [](const std::string& code) {
+                                                       return !WidgetSettings::IsCurrencyCode(code);
+                                                   }),
+                                    w.symbols.end());
+                    const double amount = card.Get("amount").GetNumber(1);
+                    if (amount >= 0 && amount <= WidgetSettings::kMaxAmount) w.amount = amount;
+                }
+                if (kind == "radio") {
+                    w.station = card.Get("station").GetString();
+                    w.stationName = card.Get("stationName").GetString();
+                    w.stationId = card.Get("stationId").GetString();
+                    w.country = card.Get("country").GetString();
+                    w.language = card.Get("language").GetString();
+                    w.search = card.Get("search").GetString();
+                    const double volume = card.Get("volume").GetNumber(w.volume);
+                    if (volume >= 0 && volume <= 1) w.volume = static_cast<float>(volume);
                 }
                 // A place or size out of reason (a hand-edited file) is dropped.
                 const float x = static_cast<float>(card.Get("x").GetNumber(-1));
@@ -492,6 +550,16 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 const float height = static_cast<float>(card.Get("height").GetNumber(0));
                 if (width > 0 && width < 10000) w.width = width;
                 if (height > 0 && height < 10000) w.height = height;
+                if (kind == "weather" && card.Get("ownPlace").GetBoolean(false)) {
+                    w.ownPlace = true;
+                    const double north = card.Get("latitude").GetNumber(0);
+                    const double east = card.Get("longitude").GetNumber(0);
+                    if (north >= -90 && north <= 90 && east >= -180 && east <= 180) {
+                        w.placeName = card.Get("placeName").GetString();
+                        w.latitude = north;
+                        w.longitude = east;
+                    }
+                }
             }
         }
     }
@@ -566,8 +634,40 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
             if (options.Any()) loaded.appStartOptions[key] = options;
         }
     }
+    const JSONValue& shortcutsJson = root.Get("shortcuts");
+    if (shortcutsJson.IsObject()) {
+        for (const auto& [action, value] : shortcutsJson.GetMembers()) {
+            if (!value.IsString()) continue;
+            const std::string text = value.GetString();
+            // "" is a choice, none; a text that is no usable combination is
+            // not one, and the action keeps what it comes with.
+            const KeyShortcut shortcut = KeyShortcut::Parse(text);
+            if (text.empty() || shortcut.IsUsableGlobally()) loaded.shortcuts[action] = shortcut.ToString();
+        }
+    }
     *this = std::move(loaded);
     return true;
+}
+
+const std::vector<ShippedWallpaper>& DesktopSettings::ShippedWallpapers() {
+    static const std::vector<ShippedWallpaper> kWallpapers = {
+        {"ULTRA OS A", "media/images/desktop/ULTRA OS A.jpg"},
+        {"ULTRA OS H", "media/images/desktop/ULTRA OS H.jpg"},
+        {"ULTRA OS K", "media/images/desktop/ULTRA OS K.jpg"},
+    };
+    return kWallpapers;
+}
+
+std::string DesktopSettings::WallpaperFile(const std::string& wallpaper) {
+    for (const ShippedWallpaper& shipped : ShippedWallpapers()) {
+        if (wallpaper != shipped.name && !(wallpaper.empty() && &shipped == &ShippedWallpapers().front())) continue;
+        const std::filesystem::path jpeg = PathFromUtf8(GetResourcesDir() + shipped.thumbnail);
+        std::filesystem::path avif = jpeg;
+        avif.replace_extension(".avif");
+        std::error_code ec;
+        return PathToUtf8(std::filesystem::is_regular_file(avif, ec) ? avif : jpeg);
+    }
+    return wallpaper;
 }
 
 const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
@@ -587,6 +687,100 @@ std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
     if (id == "dock") return Tr("Top strip and dock");
     if (id == "panel") return Tr("One panel with labels");
     return choice.label;
+}
+
+// ===== KEYBOARD SHORTCUTS =====
+
+const std::vector<ShortcutAction>& DesktopSettings::ShortcutActions() {
+    // The labels stay English here; ShortcutActionLabel translates them.
+    static const std::vector<ShortcutAction> kActions = {
+        {"apps", "Applications", "Super", true},
+        {"switch-windows", "Switch between open windows", "Alt+Tab", true},
+        {"clipboard", "Clipboard history", "Super+V", false},
+        {"snip", "Snip an area", "Super+Shift+S", false},
+        {"lock", "Lock screen", "Super+L", true},
+    };
+    return kActions;
+}
+
+// One Tr literal per text, for the extractor.
+std::string ShortcutActionLabel(const ShortcutAction& action) {
+    const std::string id = action.id;
+    if (id == "apps") return Tr("Applications");
+    if (id == "switch-windows") return Tr("Switch between open windows");
+    if (id == "clipboard") return Tr("Clipboard history");
+    if (id == "snip") return Tr("Snip an area");
+    if (id == "lock") return Tr("Lock screen");
+    return action.label;
+}
+
+std::string DesktopSettings::DefaultShortcut(const std::string& action, bool ownsSession) {
+    for (const ShortcutAction& known : ShortcutActions()) {
+        if (action == known.id) return known.sessionKey && !ownsSession ? "" : known.shortcut;
+    }
+    return "";
+}
+
+std::string DesktopSettings::Shortcut(const std::string& action, bool ownsSession) const {
+    const auto chosen = shortcuts.find(action);
+    return chosen != shortcuts.end() ? chosen->second : DefaultShortcut(action, ownsSession);
+}
+
+void DesktopSettings::SetShortcut(const std::string& action, const std::string& shortcut, bool ownsSession) {
+    if (shortcut == DefaultShortcut(action, ownsSession)) shortcuts.erase(action);
+    else shortcuts[action] = shortcut;
+}
+
+std::string DesktopSettings::BackwardShortcut(const std::string& shortcut) {
+    KeyShortcut back = KeyShortcut::Parse(shortcut);
+    if (back.key.empty() || back.shift) return "";
+    back.shift = true;
+    return back.ToString();
+}
+
+std::string DesktopSettings::ShortcutUsedBy(const std::string& shortcut, const std::string& except,
+                                            bool ownsSession) const {
+    if (shortcut.empty()) return "";
+    const std::string back = except == "switch-windows" ? BackwardShortcut(shortcut) : "";
+    for (const ShortcutAction& action : ShortcutActions()) {
+        if (except == action.id) continue;
+        const std::string has = Shortcut(action.id, ownsSession);
+        if (has.empty()) continue;
+        if (has == shortcut || has == back) return action.id;
+        if (std::string(action.id) == "switch-windows" && BackwardShortcut(has) == shortcut) return action.id;
+    }
+    return "";
+}
+
+namespace {
+
+constexpr auto kShortcutsHeldFor = std::chrono::seconds(60);
+
+std::filesystem::path HoldFile(const std::string& settingsPath) {
+    return PathFromUtf8(settingsPath + ".shortcuts-held");
+}
+
+} // namespace
+
+void DesktopSettings::HoldShortcuts(const std::string& settingsPath, bool hold) {
+    if (settingsPath.empty()) return;
+    const std::filesystem::path file = HoldFile(settingsPath);
+    std::error_code ec;
+    if (!hold) {
+        std::filesystem::remove(file, ec);
+        return;
+    }
+    std::filesystem::create_directories(file.parent_path(), ec);
+    std::ofstream(file, std::ios::trunc) << "UOS-Settings waits for a key combination\n";
+}
+
+bool DesktopSettings::ShortcutsHeld(const std::string& settingsPath) {
+    if (settingsPath.empty()) return false;
+    std::error_code ec;
+    const auto stamp = std::filesystem::last_write_time(HoldFile(settingsPath), ec);
+    if (ec) return false;
+    const auto age = std::filesystem::file_time_type::clock::now() - stamp;
+    return age < kShortcutsHeldFor && age > -kShortcutsHeldFor;
 }
 
 bool DesktopSettings::IsLayout(const std::string& layout) {
@@ -656,13 +850,55 @@ bool DesktopSettings::LastUsedFirst(bool vertical) const {
     return vertical ? appOrderVertical == "top" : appOrderHorizontal == "left";
 }
 
-bool DesktopSettings::IsClockStyle(const std::string& style) {
-    return style == "analog-date" || style == "analog" || style == "digital-date" || style == "digital" ||
-           style == "digital-seconds";
+bool ClockSettings::IsDesign(const std::string& design) {
+    UltraCanvas::GaugeClockDesign known;
+    return UltraCanvas::GetGaugeClockDesignById(design, known);
+}
+
+bool ClockSettings::IsHours(const std::string& hours) {
+    return hours == "region" || hours == "24" || hours == "12";
+}
+
+bool ClockSettings::IsDate(const std::string& date) {
+    return date == "none" || date == "short" || date == "numbers" || date == "year";
+}
+
+bool ClockSettings::IsWeekday(const std::string& weekday) {
+    return weekday == "none" || weekday == "short" || weekday == "long";
+}
+
+ClockSettings ClockSettings::FromStyle(const std::string& style) {
+    ClockSettings clock;
+    if (style.rfind("digital", 0) == 0) {
+        clock.design = "figures";
+        clock.seconds = style == "digital-seconds";
+    }
+    if (style == "analog" || style == "digital" || style == "digital-seconds") clock.date = "none";
+    return clock;
 }
 
 bool DesktopSettings::IsTheme(const std::string& theme) {
     return theme == "dark" || theme == "light";
+}
+
+bool DesktopSettings::IsWallpaperFit(const std::string& fit) {
+    return fit == "fill" || fit == "whole" || fit == "stretch";
+}
+
+bool DesktopSettings::IsLiveEarth(const std::string& view) {
+    return view.empty() || WidgetSettings::IsWidgetDisplay("earth", view);
+}
+
+std::string LiveEarthEveryWords(int minutes) {
+    switch (minutes) {
+        case 10: return Tr("Every 10 minutes");
+        case 30: return Tr("Every 30 minutes");
+        case 60: return Tr("Every hour");
+        case 180: return Tr("Every 3 hours");
+        case 360: return Tr("Every 6 hours");
+        case 1440: return Tr("Once a day");
+        default: return TrF("Every {0} minutes", minutes);
+    }
 }
 
 bool DesktopSettings::IsDropTarget(const std::string& target) {
@@ -710,11 +946,27 @@ std::vector<std::string> DesktopSettings::OrderTools(const std::vector<std::stri
     return order;
 }
 
-bool DesktopSettings::IsToolApplication(const std::string& appClass) {
+namespace {
+// "UltraToDo", "UltraToDo.exe" -> "ultratodo"
+std::string BareClass(const std::string& appClass) {
     std::string name;
     for (const char c : appClass) name += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (name.size() > 4 && name.compare(name.size() - 4, 4, ".exe") == 0) name.resize(name.size() - 4);
+    return name;
+}
+} // namespace
+
+bool DesktopSettings::IsToolApplication(const std::string& appClass) {
+    const std::string name = BareClass(appClass);
     return name == "ultraclipboard" || name == "ultrasnip" || name == "ultratodo";
+}
+
+bool DesktopSettings::IsToDoBoard(const std::string& appClass, const std::string& title) {
+    static const std::string board = "UltraToDo";
+    if (BareClass(appClass) != "ultratodo" || title.size() < board.size()) return false;
+    if (title.compare(title.size() - board.size(), board.size(), board) != 0) return false;
+    // Nothing in front of it, or the count.
+    return title.size() == board.size() || (title.front() == '(' && title.find(") " + board) != std::string::npos);
 }
 
 void DesktopSettings::NoteAppStarted(const std::string& key) {
@@ -912,7 +1164,40 @@ std::string DesktopSettings::NewStickerId() const {
 
 bool WidgetSettings::IsWidgetKind(const std::string& kind) {
     return kind == "weather" || kind == "news" || kind == "stocks" || kind == "clock" || kind == "system" ||
-           kind == "memory" || kind == "air" || kind == "ultranews";
+           kind == "memory" || kind == "air" || kind == "ultranews" || kind == "indexes" ||
+           kind == "commodities" || kind == "currencies" || kind == "earth" || kind == "co2" || kind == "radio";
+}
+
+bool WidgetSettings::IsCurrencyCode(const std::string& code) {
+    return (code.size() == 3 || code.size() == 4) && std::all_of(code.begin(), code.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
+}
+
+bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string& display) {
+    if (kind == "indexes" || kind == "commodities" || kind == "currencies") {
+        return display == "values" || display == "graphs";
+    }
+    if (kind == "earth") {
+        return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
+               display == "europe" || display == "europe-globe" || display == "europe-closeup" ||
+               display == "india" || display == "asia" || display == "asia-globe";
+    }
+    if (kind == "co2") return display == "history" || display == "recent";
+    if (kind == "news") return display == "short" || display == "full" || display == "summary";
+    if (kind == "clock") return ClockSettings::IsDesign(display);
+    return false;
+}
+
+bool WidgetSettings::IsEarthPeriod(const std::string& period) {
+    return period == "day" || period == "week" || period == "month";
+}
+
+std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
+    if (kind == "indexes" || kind == "commodities" || kind == "currencies") return "values";
+    if (kind == "earth") return "sea";
+    if (kind == "co2") return "history";
+    if (kind == "news") return "summary";
+    if (kind == "clock") return "classic";
+    return {};
 }
 
 bool WidgetSettings::IsStocksSource(const std::string& source) {
@@ -971,16 +1256,112 @@ bool SaveStocksKey(const std::string& key, std::string* error) {
     return stored;
 }
 
+float WidgetSettings::UsualHeight(const std::string& kind) {
+    constexpr std::pair<const char*, float> kHeights[] = {
+            {"clock", 320},  {"weather", 432}, {"news", 480},       {"co2", 480},   {"memory", 352},
+            {"air", 400},    {"earth", 512},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
+            {"indexes", 464}, {"commodities", 512}, {"system", 400}, {"radio", 464}};
+    for (const auto& [name, height] : kHeights) {
+        if (kind == name) return height;
+    }
+    return 304;
+}
+
+float WidgetSettings::LeastHeight(const std::string& kind) {
+    for (const char* list : {"news", "ultranews", "radio", "stocks", "indexes", "commodities", "currencies"}) {
+        if (kind == list) return std::min(UsualHeight(kind), 304.0f);   // three prices, five stations
+    }
+    return UsualHeight(kind);
+}
+
 std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
-    // A first board to show what there is: the clock, the weather, the
-    // world news, a handful of the largest companies and ULTRA OS News.
+    // A first board to show what there is, in the order LayOutFirstBoard puts
+    // the cards down: on a full-HD screen the clock over the air, the weather
+    // over the Earth, the news, the CO2 over the shares and the memory over the
+    // exchange rates, with ULTRA OS News in the room that is left. The news feed
+    // and the currencies are the reader's own, so they are chosen when the board
+    // is first opened.
     std::vector<DesktopWidget> board;
-    board.push_back({"widget1", "clock", "", {}});
-    board.push_back({"widget2", "weather", "", {}});
-    board.push_back({"widget3", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", {}});
-    board.push_back({"widget4", "stocks", "", {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"}});
-    board.push_back({"widget5", "ultranews", "", {}});
+    const auto add = [&board](const char* kind) -> DesktopWidget& {
+        DesktopWidget widget;
+        widget.id = "widget" + std::to_string(board.size() + 1);
+        widget.kind = kind;
+        widget.display = DefaultDisplay(kind);
+        widget.height = UsualHeight(kind);
+        board.push_back(std::move(widget));
+        return board.back();
+    };
+    for (const char* kind : {"clock", "weather", "news", "co2", "memory", "air", "currencies"}) add(kind);
+    add("earth").display = "asia";
+    add("stocks").symbols = {"AAPL", "MSFT", "NVDA", "SAP.DE", "^GSPC"};
+    add("ultranews");
     return board;
+}
+
+void WidgetSettings::LayOutFirstBoard(float width, float height) {
+    firstBoard = false;
+    constexpr float kScrollbar = 16;   // a board longer than the screen shows one
+    const float step = kCardWidth + kCardGrid;
+    const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
+    const float bottom = BoardBottom(height);
+    std::vector<float> ends(static_cast<size_t>(columns), kCardGrid);   // where each column's next card goes
+    const auto shortest = [&ends]() { return std::min_element(ends.begin(), ends.end()); };
+    const auto put = [&](DesktopWidget& w, float tall) {
+        const auto column = shortest();
+        w.x = kCardGrid + static_cast<float>(column - ends.begin()) * step;
+        w.y = *column;
+        w.height = tall;
+        *column += tall + kCardGrid;
+    };
+    const auto isLast = [](const DesktopWidget& w) { return w.kind == "ultranews"; };
+    // The news and ULTRA OS News scroll, so they take what is left of a column.
+    const auto toBottom = [&](const DesktopWidget& w) { return std::max(w.height, bottom - *shortest()); };
+    for (DesktopWidget& w : board) {
+        if (!isLast(w)) put(w, w.kind == "news" ? toBottom(w) : w.height);
+    }
+    for (const char* kind : {"indexes", "commodities", "system"}) {
+        if (const float tall = UsualHeight(kind); *shortest() + tall <= bottom) put(AddWidget(kind), tall);
+    }
+    for (DesktopWidget& w : board) {
+        if (isLast(w)) put(w, toBottom(w));
+    }
+}
+
+float WidgetSettings::BoardBottom(float height) { return std::floor((height - kCardGrid) / kCardGrid) * kCardGrid; }
+
+WidgetSettings::CardRect WidgetSettings::FindPlace(const std::vector<CardRect>& taken, float cardWidth, float usual,
+                                                   float least, float width, float height) {
+    const float bottom = BoardBottom(height);
+    // How much is free downwards from a point for a card this wide, the gap round each card left.
+    const auto room = [&](float x, float y) {
+        float free = std::numeric_limits<float>::max();
+        for (const CardRect& r : taken) {
+            if (x >= r.x + r.width + kCardGrid || r.x >= x + cardWidth + kCardGrid) continue;   // beside it
+            if (y >= r.y + r.height + kCardGrid) continue;                                      // under it
+            free = std::min(free, std::max(0.0f, r.y - kCardGrid - y));
+        }
+        return free;
+    };
+    float lowest = kCardGrid;   // nothing is taken from here down
+    for (const CardRect& r : taken) {
+        lowest = std::max(lowest, std::ceil((r.y + r.height + kCardGrid) / kCardGrid) * kCardGrid);
+    }
+    CardRect first{kCardGrid, lowest, cardWidth, usual};
+    CardRect lower{0, 0, cardWidth, 0};
+    bool found = false;
+    for (float y = kCardGrid; y <= lowest && !found; y += kCardGrid) {
+        for (float x = kCardGrid; x + cardWidth + kCardGrid <= width && !found; x += kCardGrid) {
+            const float free = room(x, y);
+            if (free >= usual) {
+                first = {x, y, cardWidth, usual};
+                found = true;
+            }
+            const float inSight = std::floor(std::min({free, bottom - y, usual}) / kCardGrid) * kCardGrid;
+            if (inSight > lower.height) lower = {x, y, cardWidth, inSight};
+        }
+    }
+    if (first.y + usual <= bottom) return first;
+    return lower.height >= least ? lower : first;
 }
 
 DesktopWidget* WidgetSettings::FindWidget(const std::string& id) {
@@ -996,6 +1377,7 @@ DesktopWidget& WidgetSettings::AddWidget(const std::string& kind) {
     DesktopWidget w;
     w.id = "widget" + std::to_string(n);
     w.kind = kind;
+    w.display = DefaultDisplay(kind);
     board.push_back(std::move(w));
     return board.back();
 }

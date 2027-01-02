@@ -4,11 +4,6 @@
 // payments and invoices. The list computes each message's facts from what it
 // already holds (flags, the needs-answer list, the sender badge, the brand
 // registry); this decides which messages a filter keeps. Headless.
-// Version: 0.3.0 - MessageCriteria: the filter panel's conditions (an address, the
-//                  subject, a span of days), which narrow the list together
-// Version: 0.2.0 - NewToday (the account bar's first counter, clicked);
-//                  MessageFacts::today; MessageFilter ==
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -16,7 +11,6 @@
 #include "UltraMailTypes.h"
 
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <string>
 
@@ -94,15 +88,11 @@ struct MessageCriteria {
     bool operator==(const MessageCriteria&) const = default;
 };
 
-// Whether `text` holds `word`, ignoring case. The engine's own compares ASCII
-// letters; the list hands in the Unicode one, so "ü" finds "Ü".
-using TextContains = std::function<bool(const std::string& text, const std::string& word)>;
-
 // Whether a message meets every condition set. `shownSender` and
 // `shownSubject` are the sender's name and the subject as the row shows them
-// (decoded); the envelope gives the addresses and the date.
+// (decoded); the envelope gives the addresses and the date. Capitals make no
+// difference, and an accent may be left out (UltraLocalisation::ContainsText).
 bool CriteriaMatch(const MessageCriteria& criteria, const MessageEnvelope& message,
-                   const std::string& shownSender, const std::string& shownSubject,
-                   const TextContains& contains = {});
+                   const std::string& shownSender, const std::string& shownSubject);
 
 } // namespace UltraMail

@@ -58,7 +58,7 @@
         <activity
             android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
             android:label="UltraCanvas"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale"
             android:exported="true">
 
             <!-- The .so Gradle built from the repo's CMake, without the "lib"

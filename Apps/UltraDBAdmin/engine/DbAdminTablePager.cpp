@@ -1,8 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminTablePager.cpp
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - MySQL: CAST AS CHAR, LIKE with '!' as the escape
-// Version: 0.2.0 - filters per column
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminTablePager.h"
 
@@ -121,7 +117,7 @@ UltraDbResult TablePager::WhereSql(std::string& sql, UltraDbParams& params) cons
                                    (mysql                               ? " AS CHAR)"
                                     : engine_ == SqlEngine::SqlServer ? " AS NVARCHAR(MAX))"
                                                                       : " AS TEXT)");
-        const std::string like = std::string(engine_ == SqlEngine::Postgres ? " ILIKE" : " LIKE") + " ? ESCAPE '" +
+        const std::string like = std::string(engine_ == SqlEngine::Postgres || engine_ == SqlEngine::DuckDb ? " ILIKE" : " LIKE") + " ? ESCAPE '" +
                                  std::string(1, escape) + "'";
         std::string term;
         switch (filter.op) {

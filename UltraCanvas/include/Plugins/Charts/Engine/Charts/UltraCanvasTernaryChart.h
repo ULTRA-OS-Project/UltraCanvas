@@ -33,12 +33,6 @@
 // Design: Docs/UltraCanvas/UltraCanvasTernaryChartProposal.md
 // Guide:  Docs/UltraCanvas/UltraCanvasTernaryChart.md
 //
-// Version: 1.2.0 - Phase 3: the sub-triangle zoom with drag-to-zoom and a
-//   double-click reset, density by triangular binning, contour lines
-// Version: 1.1.0 - Phase 2: regions, paths, bubbles, curves, the reading guide,
-//   region hover and clicks
-// Version: 1.0.0
-// Last Modified: 2026-11-05
 // Author: UltraCanvas Framework
 #pragma once
 

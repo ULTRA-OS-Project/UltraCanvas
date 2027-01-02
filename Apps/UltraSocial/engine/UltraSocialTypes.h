@@ -2,7 +2,6 @@
 // Core data types for the UltraSocial engine: networks, accounts, drafts,
 // per-network adapted posts, capabilities, and publish results. Design in
 // Docs/UltraSocial/Concept.md.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -27,6 +26,10 @@ enum class SocialNetwork {
 
 std::string   ToString(SocialNetwork network);
 SocialNetwork SocialNetworkFromString(const std::string& s);
+
+// What a network is called on screen, in the person's language: "Mastodon",
+// "Facebook Page".
+std::string NetworkDisplayName(SocialNetwork network);
 
 // Stable account slug "<network>-<a>-<b>": lowercased, with anything
 // outside [a-z0-9._-] replaced by '-'. Used as the vault/store key.

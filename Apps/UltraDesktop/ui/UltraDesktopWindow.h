@@ -41,61 +41,6 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
-// Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
-//                  traffic_ is the newest rates
-// Version: 0.19.0 - a taskbar shows every running application or its own screen's (appsShown):
-//                  TaskbarScreens, windowScreens_, CheckWindowScreens
-// Version: 0.18.0 - bars on every screen, each screen's own (DeskScreen, ForEachScreen, OpenScreen); the
-//                  toolbar on any edge (BuildToolbar, BuildStrip); the running applications ordered by
-//                  last use (ArrangeRunning)
-// Version: 0.17.0 - a program's number from its desktop notice too (PublishNotice: ChatCube, UltraMail
-//                  on every system), on a pinned button while the program has no running one
-//                  (UpdatePinnedBadges); the info panel's Chat item (ChatCube's notice)
-// Version: 0.16.0 - the running buttons show the number a program puts on its icon (unread messages:
-//                  UltraCanvasLauncherCounts, launcherCounts_), in red; the count of windows in grey
-// Version: 0.15.0 - SwitchWindows: Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher),
-//                  the most recently used first (recentWindows_), where the desktop owns the session
-// Version: 0.14.0 - WatchIdle: the screen dimmed and the computer suspended while nobody is at it,
-//                  where the desktop is the one that has to (UltraDesktopIdleWatch.h)
-// Version: 0.13.0 - WatchBattery: the battery warnings at two levels
-// Version: 0.12.0 - OpenTrayPanel: the other programs' tray icons behind the info bar's "Other" button
-// Version: 0.11.1 - InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
-// Version: 0.11.0 - the widgets: the weather beside the clock (BuildWeatherItem), the weather
-//                  panel, the widget board (ToggleWidgetBoard), widgetHub_ feeding all three
-// Version: 0.10.1 - OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
-// Version: 0.10.0 - the layouts: BuildBarsLayout / BuildDockLayout / BuildPanelLayout from shared group builders, PlaceDock, OpenBeside
-// Version: 0.9.1 - OpenToDo, SetToolAppsOnTaskbar, OnDesktopButton
-// Version: 0.9.0 - files dropped on the wallpaper go to the Sticker board's
-//                  "Unsorted" category or into the Desktop folder, shown as
-//                  icons (DropFiles, SetDropTarget, UltraDesktopDesktopIcons)
-// Version: 0.8.0 - context menus on the wallpaper (wallpaper, theme, the
-//                  taskbar's edge, display settings) and on the bars (the
-//                  taskbar's edge); a light theme (BarPalette, Bars); the
-//                  clock back at the top of the right bar
-// Version: 0.7.0 - an application's windows share one taskbar button with a
-//                  count; resting the pointer on it shows the windows'
-//                  pictures to choose from (UltraDesktopWindowPreviews)
-// Version: 0.5.2 - the screenshot button opens UltraSnip (OpenSnip, its menu of
-//                  shapes and the recording, Super+Shift+S), the plain capture as the fallback
-// Version: 0.6.0 - the Wi-Fi and Bluetooth panels (join, pair, connect),
-//                  and the USB, keyboard, webcam, microphone and battery
-//                  panels behind the info panel's icons; the USB drives'
-//                  "Safely remove"; on a short screen the info panel's items
-//                  shrink and the least used fold into a menu (FitInfoPanel);
-//                  programs that start with the desktop (StartStartupPrograms)
-// Version: 0.5.1 - on X11 the desktop covers the primary monitor and puts
-//                  wallpaper windows on the others, as it does as the
-//                  Windows shell; panels and toasts follow it, and so does
-//                  the desktop itself when the primary moves
-// Version: 0.5.0 - the clock and the date, the clock panel; pinned
-//                  applications; the volume panel; the lock; sign out,
-//                  restart and shut down wherever the platform can; the
-//                  Super tap and Super+L on Linux; tray icons' menus
-// Version: 0.4.0 - Windows: instead of Explorer - the tray icons, sign out,
-//                  restart and shut down, the Win key, every screen
-// Version: 0.3.0 - Windows: in place of the Windows desktop and back
-// Version: 0.2.0 - the notification toasts
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -103,6 +48,7 @@
 #include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopAppOrder.h"
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopToolbarClock.h"
 #include "UltraDesktopTraffic.h"
 
 #include "UltraCanvasDesktopShell.h"
@@ -135,7 +81,6 @@ namespace UltraCanvas {
     class UltraCanvasMenu;
     struct MenuItemData;
     class UltraCanvasButton;
-    class UltraCanvasGaugeDiagramElement;
     class UltraCanvasLabel;
 }
 
@@ -144,6 +89,7 @@ namespace UltraDesktop {
 class UltraDesktopAppStarter;
 class UltraDesktopClipboardPanel;
 class UltraDesktopClockPanel;
+class UltraDesktopClockSettings;
 class UltraDesktopVolumePanel;
 class UltraDesktopTrayPanel;
 class UltraDesktopWifiPanel;
@@ -159,6 +105,9 @@ class UltraDesktopWindowSwitcher;
 class UltraDesktopWeatherPanel;
 class UltraDesktopWidgetBoard;
 class UltraDesktopWidgetHub;
+class UltraDesktopLiveWallpaper;
+class UltraDesktopWallpaperPictures;
+class UltraDesktopWallpaper;
 struct WeatherPlace;
 struct BarPalette;
 
@@ -191,8 +140,17 @@ public:
     // The ULTRA OS settings button: starts UOS-Settings, the system's settings
     // application, where the desktop has its page (taskbar edge, wallpaper,
     // RAM disc, file manager, virtual desktops).
-    // `page`: the UOS-Settings page to open on ("desktop/info-bar").
+    // `page`: the UOS-Settings page to open on ("desktop/toolbar").
     void OpenSystemSettings(const std::string& page = std::string());
+    // `UltraDesktop --command <name>`: a second start asks the running
+    // desktop for one of the things its shortcuts do. How a Wayland
+    // compositor's key bindings reach the desktop: no client may take a key
+    // there, and wlroots' portal has no GlobalShortcuts, so the binding runs
+    // the command (ULTRA OS's session does, Distro/). False for a name
+    // IsCommand does not know. UI thread.
+    bool RunCommand(const std::string& name);
+    // "applications", "clipboard", "snip", "lock", "tasks" or "settings".
+    static bool IsCommand(const std::string& name);
     void OpenAppStarter();
     // An application was started from the Apps window or a taskbar pin:
     // first in the Apps window's Recent (DesktopSettings::recentApps).
@@ -208,8 +166,10 @@ public:
     // --video); the plain whole-screen capture (TakeScreenshot) when the
     // program is not installed
     void OpenSnip(const std::vector<std::string>& arguments);
-    // UltraToDo, from the tool group's button.
-    void OpenToDo();
+    // UltraToDo, from the tool group's button: a board over the work area as
+    // the Sticker board and the widgets are, but UltraToDo's own window
+    // (UltraToDo --board), which alone keeps the tasks and their reminders.
+    void ToggleToDoBoard(bool visible);
     // DesktopSettings::toolAppsOnTaskbar, from the desktop's menu: saved,
     // and the running list re-read.
     void SetToolAppsOnTaskbar(bool shown);
@@ -223,12 +183,15 @@ public:
     void WatchToolHover(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button);
     void SetToolOrder(const std::string& order);
     void ShowScreenshotMenu(int windowX, int windowY);
-    void StartSnipShortcut();
     // Alt+Tab (+1) and Alt+Shift+Tab (-1): the overview of the open windows
     // opens on the next one (the last one), or an open one moves on.
     void SwitchWindows(int step);
+    // The organiser's boards - the notes, the Sticker board, the widget board
+    // (ToggleWidgetBoard) - show one at a time: opening one puts the others
+    // away (PutAwayOtherBoards), whatever opened it.
     void ToggleStickerboard(bool visible);
     void ToggleCategoryBoard(bool visible);
+    void CloseCategoryBoard();   // its own close button's: on whichever screen it is
     // The Sticker board's window: over the work area, below the application
     // that was in front.
     void ShowCategoryBoard();
@@ -405,18 +368,24 @@ private:
     void FollowLook();
     // A picture for the wallpaper, through FileLoader's Open dialog.
     void ChooseWallpaper();
-    void SetWallpaper(const std::string& path);   // "" = the default picture
+    void SetWallpaper(const std::string& path);   // "" = the default picture; ends the live Earth
+    // The settings' background on every screen, as it is now.
+    void ShowWallpaper();
+    std::vector<UltraCanvas::MenuItemData> WallpaperFitItems();
+    // The live Earth: which picture, how often a new one, how large.
+    std::vector<UltraCanvas::MenuItemData> LiveEarthItems();
+    void TickLiveWallpaper();
     void OpenDisplaySettings();
-    // The clock at the top of the right bar, white on black: the gauge
-    // element's analog clock or the digital time, with or without the date
-    // (right-click to choose), the whole date and time in the tooltip.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock();
-    // The strip's and the panel layout's clock: the time over the date in a box.
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildFlatClock(bool inPanel);
-    // The clock's right-click menu: its display types.
-    void ShowClockMenu(int windowX, int windowY);
+    // The toolbar's clock, white on black (UltraDesktopToolbarClock, as
+    // DesktopSettings::clock says), the whole date and time in the tooltip; a
+    // left click opens the clock panel, a right click the clock's settings.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildClock(ClockPlace place);
+    ClockPlace ClockPlaceHere() const;
+    ClockColors BarClockColors() const;
     void UpdateClock();
-    void UpdateClockHere();
+    void OpenClockSettings();
+    // Saves it and shows it on every screen's bar.
+    void SetClock(const ClockSettings& clock);
     // The weather beside the clock: its picture over the temperature on the
     // right bar, side by side on the strip and in the panel's head.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWeatherItem(bool flat);
@@ -431,6 +400,19 @@ private:
     // A toggle of the organiser ("widgets", "categoryboard", "stickerboard")
     // on every screen.
     void SetToolPressed(const std::string& id, bool pressed);
+    // The boards other than `shown` (its toggle's id) hidden, their toggles up.
+    void PutAwayOtherBoards(const std::string& shown);
+    // The work area of the screen the board of UltraToDo is on, as its
+    // command line takes it; "" while the bars have no size.
+    std::string ToDoBoardPlace();
+    // Starts UltraToDo with `arguments`: a running copy takes them. An alert
+    // when it cannot be started and `tell`.
+    bool AskToDo(const std::vector<std::string>& arguments, bool tell);
+    // The toggle and the other boards, as UltraToDo's board is among the
+    // windows (RefreshWindows); and the board again where the bars leave
+    // room, from the timer.
+    void FollowToDoBoard(const std::vector<UltraCanvas::DesktopWindowInfo>& windows);
+    void PlaceToDoBoard();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWorkArea();
     // The installed applications, read once and again every five minutes:
     // the pins, the running apps' entries and the clipboard panel's targets.
@@ -464,8 +446,12 @@ private:
     // ULTRA OS's own picture (media/images/desktop/ULTRA OS A.avif), else
     // the framework's landscape.
     static std::string DefaultWallpaperPath();
-    // WallpaperPath into `wallpaper`; the landscape when it cannot be read.
-    void LoadWallpaper(UltraCanvas::UltraCanvasImageElement& wallpaper) const;
+    // The live Earth when it is chosen and there, else WallpaperPath, into
+    // `wallpaper`; the landscape when that cannot be read.
+    void LoadWallpaper(UltraDesktopWallpaper& wallpaper) const;
+    // From the timer: a wallpaper that is a picture made for the screen's size
+    // (UltraDesktopWallpaperPictures) is made again for another one.
+    void TickWallpaperPictures();
 
     // ===== LIVE DATA =====
     void OnTimer();
@@ -516,6 +502,7 @@ private:
     void UpdateFilerButtonHere();
     void UpdatePinnedBadgesHere();
     void UpdateClipboardButtonHere();
+    void UpdateSnipTooltipHere();
     void RefreshTrayHere(const std::vector<UltraCanvas::DesktopTrayIcon>& icons, bool others);
     // DesktopSettings::batteryLowPercent, or 25 while that warning is off.
     int BatteryLowLevel() const;
@@ -544,7 +531,7 @@ private:
     // The battery's icon, badge (unless switched off) and tooltip.
     void ApplyBattery(const UltraCanvas::DesktopDeviceActivity& now);
     // The battery's right-click menu: the percentage badge on or off, the
-    // battery panel and "Battery warnings..." (UOS-Settings' Desktop page). SetBatteryPercentShown saves the choice and shows
+    // battery panel and "Battery warnings..." (UOS-Settings' Power page). SetBatteryPercentShown saves the choice and shows
     // it at once (DesktopSettings::batteryPercent).
     void ShowBatteryMenu(int windowX, int windowY);
     // A right click on the info panel: "Hide this icon" over a service's
@@ -558,9 +545,11 @@ private:
     void SetInfoItemShown(const std::string& id, bool shown);
     void SetBatteryPercentShown(bool shown);
     // Keeps the network's rates of a reading (traffic_) and puts the devices
-    // on every screen's info panel (ShowDeviceActivity).
+    // on every screen's info panel (ShowDeviceActivity). `before` was read
+    // `secondsBetween` earlier.
     void ApplyDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now,
-                             const UltraCanvas::DesktopDeviceActivity& before, bool haveBefore);
+                             const UltraCanvas::DesktopDeviceActivity& before, bool haveBefore,
+                             double secondsBetween);
     void ShowDeviceActivity(const UltraCanvas::DesktopDeviceActivity& now);
     void ApplyNotices();
     // The toasts: connected at start, kept clear of the bars wherever the
@@ -598,10 +587,24 @@ private:
     void UpdateFilerButton();
     void ShowClipboardMenu(int windowX, int windowY);
     void ShowSettingsButtonMenu(int windowX, int windowY);
-    // The shortcuts that reach the desktop from any window: a tap of the
-    // Super key for the Applications window and Super+L for the lock -
-    // wherever no other desktop owns them (Linux; Windows as the shell).
-    void StartDesktopShortcuts();
+    // This desktop is the session's own: the shell on Windows, and always
+    // on Linux, where there is no other to run beside. Beside Explorer the
+    // Win key, Alt+Tab and Win+L are Explorer's.
+    bool OwnsSession() const;
+    // The shortcuts that reach the desktop from any window
+    // (DesktopSettings::shortcuts): starts and stops what has to change so
+    // that they are the ones the settings say - at the start, when the
+    // settings change, and while UOS-Settings holds them.
+    void ApplyShortcuts();
+    void RunShortcut(const std::string& action);
+    // The combination that works for `action` now, "Super+V"; "" for none:
+    // taken away in the settings, or held by another program.
+    std::string ShortcutText(const std::string& action) const;
+    // The shortcuts named in tooltips and in the clipboard panel.
+    void ShowShortcutTexts();
+    // UOS-Settings asks for a new combination: the desktop's own go until it
+    // has one (DesktopSettings::ShortcutsHeld).
+    void CheckShortcutsHeld();
     // The loudspeaker's volume and mute, for the speaker icon's words and
     // marker: read on the device poll's thread now and then, and here after
     // the volume panel changed it.
@@ -633,6 +636,19 @@ private:
     // From here on what happens in the screen's window makes it the one in
     // use (`at_`).
     void AttachScreen(const std::shared_ptr<DeskScreen>& screen);
+    // The monitor at a point of the screen is the one in use: `at_` where the
+    // desktop has a window on it, else the main screen, and usedArea_ always.
+    void UseScreenAt(int x, int y);
+    // The one the mouse pointer is on, for a key pressed in any window; the
+    // main screen where the system does not say where the pointer is.
+    void UsePointerScreen();
+    // A window that was opened over `at_`, onto the monitor in use: beside
+    // Explorer that can be one without a window of the desktop's. True when
+    // it moved.
+    bool BringToUsedScreen(UltraCanvas::UltraCanvasWindowBase* window);
+    // A press or a key in another window of the desktop's (the Apps window, a
+    // board) makes the monitor that window is on the one in use.
+    void FollowWindow(UltraCanvas::UltraCanvasWindowBase* window);
     void FollowPrimaryScreen();
     void CoverOtherScreens();
     // The window and the bars of another screen; `report` says a failure once.
@@ -704,6 +720,10 @@ private:
     std::shared_ptr<DeskScreen> main_;
     std::vector<std::shared_ptr<DeskScreen>> others_;
     std::shared_ptr<DeskScreen> at_;
+    // The monitor the person last did something on: what is started opens
+    // there (SetLaunchScreenProvider). Width 0 until then: the main one.
+    UltraCanvas::DesktopScreenInfo usedArea_;
+    UltraCanvas::DesktopScreenInfo clipboardScreen_;   // the clipboard panel's
     std::chrono::steady_clock::time_point nextScreenCheck_{};
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> popupMenu_;
     std::shared_ptr<UltraDesktopStickerboard> stickerboard_;
@@ -723,25 +743,43 @@ private:
 #endif
 
     std::shared_ptr<UltraDesktopClockPanel> clockPanel_;
+    std::unique_ptr<UltraDesktopClockSettings> clockSettings_;
     // The widgets: one hub of data for the bar's weather, the weather panel
     // and the board.
     std::unique_ptr<UltraDesktopWidgetHub> widgetHub_;
+    std::unique_ptr<UltraDesktopLiveWallpaper> liveWallpaper_;
+    std::unique_ptr<UltraDesktopWallpaperPictures> wallpaperPictures_;   // a drawing or a 3D model as the wallpaper
     int widgetListener_ = 0;
     std::shared_ptr<UltraDesktopWeatherPanel> weatherPanel_;
     std::shared_ptr<UltraDesktopWidgetBoard> widgetBoard_;
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> widgetWindow_;
     UltraCanvas::Rect2Di widgetRect_;   // where PlaceWidgetBoard last put it
     std::weak_ptr<DeskScreen> widgetScreen_;   // the screen it was opened on; the main one until then
+    // UltraToDo's board: whether it is open, on which virtual desktop (-1:
+    // every one), and while it is being opened or hidden, what was asked and
+    // for how many rounds of the timer that is waited for.
+    bool todoShown_ = false;
+    uint64_t todoWindow_ = 0;     // its id among the windows
+    int todoDesktop_ = -1;
+    bool todoWanted_ = false;
+    int todoWaitTicks_ = 0;
+    std::string todoPlace_;       // where it was last told to lie ...
+    std::string todoNextPlace_;   // ... and where it goes once the bars stay so
+    std::weak_ptr<DeskScreen> todoScreen_;   // the screen it was opened on; the main one until then
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
     TrafficSample traffic_;   // the network's rates between the last two device polls
     std::shared_ptr<UltraDesktopWifiPanel> wifiPanel_;
     std::shared_ptr<UltraDesktopBluetoothPanel> bluetoothPanel_;
     // One per device icon, by its item id; made on the first click.
     std::map<std::string, std::shared_ptr<UltraDesktopDevicePanel>> devicePanels_;
-    UltraCanvas::UltraCanvasGlobalShortcut lockShortcut_;
-    UltraCanvas::UltraCanvasGlobalShortcut snipShortcut_;       // Super+Shift+S: UltraSnip
-    UltraCanvas::UltraCanvasGlobalShortcut switchShortcut_;     // Alt+Tab: the open windows
-    UltraCanvas::UltraCanvasGlobalShortcut switchBackShortcut_; // Alt+Shift+Tab
+    // The shortcuts by ShortcutAction::id, and "switch-windows-back", the
+    // way back through the open windows: the same with Shift.
+    struct ActionShortcut {
+        std::string keys;   // what was asked for; "" for none
+        UltraCanvas::UltraCanvasGlobalShortcut shortcut;
+    };
+    std::map<std::string, ActionShortcut> shortcuts_;
+    bool shortcutsHeld_ = false;
     // The pinned applications as resolved against the installed ones at the
     // last rebuild; a pin whose application is gone is kept, and shows again
     // when it is back.
@@ -754,7 +792,6 @@ private:
     std::unique_ptr<UltraCanvas::UltraCanvasClipboardHistory> history_;
     std::unique_ptr<UltraCanvas::UltraCanvasClipboardRecorder> recorder_;
     std::shared_ptr<UltraDesktopClipboardPanel> clipboardPanel_;
-    UltraCanvas::UltraCanvasGlobalShortcut clipboardShortcut_;
     uint64_t historyGeneration_ = 0;
     bool clipboardPaused_ = false;
     int ticksSinceHistoryCheck_ = 0;
@@ -796,7 +833,11 @@ private:
         ScreenBars bars;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> root;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> workArea;
-        std::shared_ptr<UltraCanvas::UltraCanvasImageElement> wallpaper;
+        std::shared_ptr<UltraDesktopWallpaper> wallpaper;
+        // What the wallpaper was last laid out at (logical pixels, and the
+        // device pixels to each): the size of a picture made for it.
+        UltraCanvas::Size2Di wallpaperSize;
+        float wallpaperScale = 1.0f;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> running;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> organiser;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> info;
@@ -805,19 +846,17 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> desktopBar;
         // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows;
+        std::string speakerSymbol;   // the icon the loudspeaker's item shows: "speaker.svg" or "headset.svg"
+        std::string microphoneSymbol;   // ... and the microphone's: "mic.svg" or "mic-off.svg"
+        std::string webcamSymbol;       // ... and the webcam's: "webcam.svg" or "webcam-off.svg"
         // The dock layout's dock, where PlaceDock last put it, the width it
         // gave the running band (-1: its own) and the number of pins.
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> dock;
         float dockLeft = -1.0f;
         float dockRunningWidth = -1.0f;
         int dockPinnedCount = 0;
-        // The clock: the analog face or the digital time, and the date under
-        // it (as DesktopSettings::clockStyle says), refreshed when the time
-        // shown changes.
-        std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement> clock;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockTime;
-        std::shared_ptr<UltraCanvas::UltraCanvasLabel> clockDate;
-        std::string clockStamp;
+        // The clock with the day and the date, as DesktopSettings::clock says.
+        std::unique_ptr<UltraDesktopToolbarClock> clock;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem;
         std::shared_ptr<UltraCanvas::UltraCanvasImageElement> weatherIcon;
         std::shared_ptr<UltraCanvas::UltraCanvasLabel> weatherTemperature;
@@ -898,9 +937,6 @@ private:
     // publisher's name ("chatcube", "ultramail"; ProgramNotices); read in
     // ApplyNotices.
     std::map<std::string, int> programNotices_;
-    // As the shell: a tap of the Win key opens the Applications window, as
-    // it would open Explorer's Start menu.
-    UltraCanvas::UltraCanvasGlobalShortcut appsShortcut_;
 
     // The host's last list: every icon, on the bar or behind the button.
     std::vector<UltraCanvas::DesktopTrayIcon> trayList_;
@@ -921,13 +957,30 @@ private:
     bool devicePollRunning_ = false;
     bool devicePending_ = false;
     UltraCanvas::DesktopDeviceActivity pending_;
+    std::chrono::steady_clock::time_point pendingAt_;        // when pending_ was read
     // The speaker is read on the same thread every fifth poll (a sound
     // server round trip is dearer than a sysfs read).
     bool speakerPending_ = false;
     UltraCanvas::DesktopAudioOutput pendingSpeaker_;
     int pollsSinceSpeaker_ = 0;
+    // Every microphone / every camera switched off: read by the poll, shown
+    // by ShowDeviceActivity.
+    bool pendingMicrophonesOff_ = false;
+    bool pendingCamerasOff_ = false;
+    bool microphonesOff_ = false;
+    bool camerasOff_ = false;
+    bool devicePollNow_ = false;        // the next reading at once, not after the wait
+    // Shared with the panels' worker threads, which may outlive the window:
+    // whether a program uses them now, and that one has just been switched.
+    struct DeviceUse {
+        std::atomic<bool> webcam{false};
+        std::atomic<bool> microphone{false};
+    };
+    std::shared_ptr<DeviceUse> deviceUse_ = std::make_shared<DeviceUse>();
+    std::shared_ptr<std::atomic<bool>> deviceSwitched_ = std::make_shared<std::atomic<bool>>(false);
     UltraCanvas::DesktopDeviceActivity lastActivity_;
     bool haveLastActivity_ = false;
+    std::chrono::steady_clock::time_point lastActivityAt_;   // when lastActivity_ was read
 };
 
 } // namespace UltraDesktop

@@ -1,7 +1,5 @@
 // include/UltraRTC/UltraRTCCore.h
 // UltraRTC - the public real-time communication API (UltraRtc_* functions)
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -94,9 +92,38 @@ UltraRtcResult UltraRtc_SetAudioFrameCallback(UltraRtcHandle track, UltraRtcAudi
 UltraRtcResult UltraRtc_SetTrackEnabled(UltraRtcHandle track, bool enabled);
 bool           UltraRtc_IsTrackOpen(UltraRtcHandle track);
 
+// The devices the person chose for calls, for the whole program: what a
+// Start call below opens when its deviceId is "": the device with that id,
+// else the one with that name (its id changed), else the system's default -
+// where a field is "", and where the chosen device will not open (it was
+// unplugged since). Devices in use move at once: every microphone, playback
+// and camera that was started with "" is closed and opened on the new
+// choice, so a call in progress goes on with it - also one whose Start
+// failed, or that was lost at an earlier choice, for as long as it was not
+// stopped. The same choice set again tries just these once more, and a
+// device that went silent when it was unplugged. Where neither the choice
+// nor the default opens, the device before goes on. The answer says what
+// became of each. Kept before UltraRtc_Initialize and across
+// UltraRtc_Shutdown; in a build without an engine the choice is kept and
+// nothing else happens. Any thread; it waits for the devices it opens.
+UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices);
+UltraRtcDevices      UltraRtc_GetPreferredDevices();
+
+// Whether a microphone or speaker that a track opened went silent since: it
+// was unplugged, or its wireless connection broke. The system says nothing of
+// that; it is told from the sound - a microphone always delivers, also in a
+// quiet room, and a speaker takes what is pushed - after two seconds without
+// any. A speaker is only known to be gone while sound arrives. False again
+// once the device goes on, or another was opened (UltraRtc_SetPreferredDevices,
+// also with the same choice). Cheap, for a timer of the application's; any
+// thread. A device that never opened is not among them: its Start call said so.
+UltraRtcSilentDevices UltraRtc_GetSilentDevices();
+
 // Device audio: the microphone feeds the track, received audio plays on the
-// output device. deviceId "" = the system default. Stopped by the Stop
-// calls or when the peer closes.
+// output device. deviceId "" = the preferred device (above), else the
+// system default. Stopped by the Stop calls or when the peer closes. One
+// started with "" that would not open is tried again whenever the preferred
+// devices are set, unless it was stopped.
 UltraRtcResult UltraRtc_StartMicrophone(UltraRtcHandle track, const std::string& deviceId = std::string());
 UltraRtcResult UltraRtc_StopMicrophone(UltraRtcHandle track);
 UltraRtcResult UltraRtc_StartPlayback(UltraRtcHandle track, const std::string& deviceId = std::string());
@@ -111,12 +138,19 @@ UltraRtcResult UltraRtc_AddVideoTrack(UltraRtcHandle peer, const std::string& mi
 // Encodes and sends one picture (any size; scaled to the track's). Pictures
 // faster than the track's frame rate are dropped.
 UltraRtcResult UltraRtc_SendVideoFrame(UltraRtcHandle track, const UltraRtcVideoFrame& frame);
+// What the track sends from now on: the next picture is encoded at this
+// size, rate and bit rate, as a key frame - the receiver's pictures change
+// size with it, nothing else is negotiated. A camera already running keeps
+// the size it was opened at (its pictures are scaled); stop and start it to
+// capture at the new one. InvalidArgument for the sizes AddVideoTrack refuses.
+UltraRtcResult UltraRtc_SetVideoConfig(UltraRtcHandle track, const UltraRtcVideoConfig& config);
 // Decoded received pictures. Replaces any earlier callback; nullptr removes it.
 UltraRtcResult UltraRtc_SetVideoFrameCallback(UltraRtcHandle track, UltraRtcVideoFrameCallback onFrame);
 // Asks the other side for a key frame (a receiver that joins late).
 UltraRtcResult UltraRtc_RequestKeyFrame(UltraRtcHandle track);
 // The camera feeds the track. onPreview gets every captured picture (the
-// self view), on the capture thread. deviceId "" = the default camera.
+// self view), on the capture thread. deviceId "" = the preferred camera
+// (UltraRtc_SetPreferredDevices), else the default one.
 // Stopped by UltraRtc_StopCamera or when the peer closes. A disabled track
 // (UltraRtc_SetTrackEnabled) sends nothing; the preview goes on.
 UltraRtcResult UltraRtc_StartCamera(UltraRtcHandle track, const std::string& deviceId = std::string(),

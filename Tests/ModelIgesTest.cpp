@@ -13,8 +13,6 @@
 //
 // argv[1] is media/3D. Without it only the syntax cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 
 #include "Models/IGES/UltraCanvasIgesConverter.h"

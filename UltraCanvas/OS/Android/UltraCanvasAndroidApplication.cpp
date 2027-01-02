@@ -1,21 +1,5 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
-// Version: 1.7.1 - a tap on the field that has the caret asks for the soft keyboard again: one put
-//                 away with the back button stayed away (ShowKeyboardForTapOnCaret)
-// Version: 1.7.0 - OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)
-// Version: 1.6.1 - a pending keyboard hide waits while a finger is down: a tap on Next that focused the
-//                 next field closed the keyboard all the same
-// Version: 1.6.0 - the soft keyboard's height, reported by the activity: the phone's windows are laid out
-//                 above it (ApplyKeyboardHeight)
-// Version: 1.5.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one presents and
-//                 takes the finger, the keys and the back button; a gesture stays with the window it began in
-// Version: 1.4.0 - a finger's mouse events are marked fromTouch, so its drag over a scroll view scrolls it
-// Version: 1.3.0 - desktop mode: input, the keyboard's window and the composite (UltraCanvasAndroidDesktop)
-// Version: 1.2.0 - the first tap is logged with the element it landed on
-// Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
-// Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -232,6 +216,10 @@ namespace UltraCanvas {
         return phoneWindows.HasScreen(window);
     }
 
+    UltraCanvasWindowBase* UltraCanvasAndroidApplication::WindowDecoratedBy(UltraCanvasWindowBase* window) {
+        return UltraCanvasAndroidDesktop::Get().ClientOfFrame(window);
+    }
+
     void UltraCanvasAndroidApplication::OnPhoneScreenChanged(UltraCanvasAndroidWindow* top) {
         if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return;
 
@@ -377,6 +365,23 @@ namespace UltraCanvas {
         env->CallVoidMethod(activity, mid, jurl);
         AndroidJni::ClearException(env, "openUrl");
         env->DeleteLocalRef(jurl);
+    }
+
+    // OpenAppSettings' Android half: UltraCanvasActivity.openAppSettings.
+    bool OpenAppSettingsAndroid() {
+        JNIEnv* env = AndroidJni::GetEnv();
+        jobject activity = AndroidJni::GetActivity();
+        if (!env || !activity) return false;
+        jclass activityClass = env->GetObjectClass(activity);
+        jmethodID mid = env->GetMethodID(activityClass, "openAppSettings", "()Z");
+        env->DeleteLocalRef(activityClass);
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();   // NoSuchMethodError: a plain NativeActivity
+            return false;
+        }
+        const jboolean opened = env->CallBooleanMethod(activity, mid);
+        if (AndroidJni::ClearException(env, "openAppSettings")) return false;
+        return opened == JNI_TRUE;
     }
 
     void UltraCanvasAndroidApplication::SetKeyboardHeightFromJava(int px) {
@@ -625,6 +630,8 @@ namespace UltraCanvas {
                     win->HandleNativeSurfaceResized();
                 });
                 UltraCanvasAndroidDesktop::Get().PhoneSurfaceChanged(androidApp->window);
+                // Dark mode or the text size, switched while the app runs.
+                ScheduleHostAppearanceRefresh();
                 break;
             }
             case APP_CMD_GAINED_FOCUS:
@@ -1351,6 +1358,48 @@ namespace UltraCanvas {
         }
     }
 
+    // ===== HOST APPEARANCE =====
+    //   dark          the configuration's night mode
+    //   text scale    the configuration's fontScale: Settings, Display, Font size
+    //   fonts         the bundled families (DetectSystemFontStyleNative); their
+    //                 12 points are the 16 sp Android sets its own texts in
+    // Both arrive again as APP_CMD_CONFIG_CHANGED where the manifest's
+    // configChanges names them (uiMode, fontScale); otherwise Android starts
+    // the activity anew.
+
+    static double AndroidFontScale() {
+        JNIEnv* env = AndroidJni::GetEnv();
+        jobject activity = AndroidJni::GetActivity();
+        if (!env || !activity || env->PushLocalFrame(8) != 0) return 1.0;
+        double scale = 1.0;
+        // Context.getResources().getConfiguration().fontScale
+        jmethodID getResources = env->GetMethodID(env->GetObjectClass(activity), "getResources",
+                                                  "()Landroid/content/res/Resources;");
+        jobject resources = getResources ? env->CallObjectMethod(activity, getResources) : nullptr;
+        if (resources && !env->ExceptionCheck()) {
+            jmethodID getConfiguration = env->GetMethodID(env->GetObjectClass(resources), "getConfiguration",
+                                                          "()Landroid/content/res/Configuration;");
+            jobject configuration = getConfiguration ? env->CallObjectMethod(resources, getConfiguration) : nullptr;
+            if (configuration && !env->ExceptionCheck()) {
+                jfieldID fontScale = env->GetFieldID(env->GetObjectClass(configuration), "fontScale", "F");
+                if (fontScale) scale = env->GetFloatField(configuration, fontScale);
+            }
+        }
+        if (AndroidJni::ClearException(env, "fontScale")) scale = 1.0;
+        env->PopLocalFrame(nullptr);
+        // Android's own range is 0.85 to 2; a maker's may be wider.
+        return scale >= 0.5 && scale <= 3.0 ? scale : 1.0;
+    }
+
+    HostAppearance UltraCanvasAndroidApplication::DetectHostAppearanceNative() {
+        HostAppearance host = UltraCanvasApplicationBase::DetectHostAppearanceNative();
+        host.source = "android-configuration";
+        android_app* app = GetAndroidApp();
+        if (app && app->config) host.dark = AConfiguration_getUiModeNight(app->config) == ACONFIGURATION_UI_MODE_NIGHT_YES;
+        host.textScale = AndroidFontScale();
+        return host;
+    }
+
     // ===== FONTS =====
 
     FontStyle UltraCanvasAndroidApplication::DetectSystemFontStyleNative() {
@@ -1435,3 +1484,12 @@ namespace UltraCanvas {
     }
 
 } // namespace UltraCanvas
+
+// UltraCanvasActivity: the files another app opened with this one or shared
+// with it, copied into the cache; their paths, one a line. Runs on a Java
+// thread, at a start before android_main has made the application.
+extern "C" JNIEXPORT void JNICALL
+Java_org_ultraos_ultracanvas_UltraCanvasActivity_nativeOnOpenFiles(JNIEnv* env, jclass, jstring paths) {
+    UltraCanvas::UltraCanvasApplicationBase::DeliverOpenFiles(
+            UltraCanvas::AndroidJni::SplitLines(UltraCanvas::AndroidJni::ToStdString(env, paths)));
+}

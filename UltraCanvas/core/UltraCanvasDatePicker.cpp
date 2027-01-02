@@ -1,16 +1,14 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
-// Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
-// Version: 1.4.0 - SetPlaceholder reaches the field after it was built
-// Version: 1.3.2 - the range field's separator is an en dash
-// Version: 1.3.1 - the calendar is kept inside the window vertically
-// Version: 1.3.0 - the typed field is an UltraCanvasTextInput child
 // Author: UltraCanvas Framework
 #include "UltraCanvasDatePicker.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasRichDocumentEditor.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <ctime>
 #include <cstdio>
@@ -217,7 +215,7 @@ namespace UltraCanvas {
         }
 
         int n = monthsPerView < 1 ? 1 : monthsPerView;
-        float scrollbar = (navMode == CalendarNavMode::Scrolling) ? 12.0f : 0.0f;
+        float scrollbar = (navMode == CalendarNavMode::Scrolling) ? static_cast<float>(style.scrollbarStyle.Gutter()) : 0.0f;
         if (orientation == CalendarOrientation::Vertical) {
             return Size2Df(panelW + pad + scrollbar, pad + n * panelH + footer);
         }
@@ -513,7 +511,7 @@ namespace UltraCanvas {
     void UltraCanvasCalendarView::DrawHeader(IRenderContext* ctx, const Layout& l) {
         // Title (with hover background)
         if (hoverNavRegion == 3) {
-            ctx->DrawFilledRectangle(l.titleButton, style.headerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(l.titleButton, style.headerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         }
         DrawCenteredText(ctx, HeaderTitle(), l.titleButton, style.headerTextColor,
                          style.headerFontSize, FontWeight::Bold);
@@ -546,9 +544,9 @@ namespace UltraCanvas {
         ctx->DrawLine(Point2Dd(l.footer.x, l.footer.y), Point2Dd(l.footer.Right(), l.footer.y));
 
         if (hoverNavRegion == 4)
-            ctx->DrawFilledRectangle(l.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(l.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         if (hoverNavRegion == 5)
-            ctx->DrawFilledRectangle(l.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(l.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
 
         DrawCenteredText(ctx, Tr("Today"), l.todayButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
         DrawCenteredText(ctx, Tr("Clear"), l.clearButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
@@ -614,15 +612,15 @@ namespace UltraCanvas {
         Rect2Df hi(cell.x + (cell.width - side) / 2.0f, cell.y + (cell.height - side) / 2.0f, side, side);
 
         if (selected) {
-            ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         } else if (isHover && selectable) {
-            ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         }
         if (isToday && !selected) {
-            ctx->DrawFilledRectangle(hi, Colors::Transparent, 1.0f, style.todayBorderColor, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(hi, Colors::Transparent, 1.0f, style.todayBorderColor, ThemeCorners(style.cellCornerRadius));
         }
         if (isFocus && !selected) {
-            ctx->DrawFilledRectangle(hi, Colors::Transparent, 1.0f, style.focusBorderColor, style.cellCornerRadius);
+            DrawFocusLine(ctx, hi, style.focusBorderColor, style.cellCornerRadius);
         }
 
         Color tc;
@@ -653,8 +651,8 @@ namespace UltraCanvas {
 
             float padX = 6.0f, padY = 5.0f;
             Rect2Df hi(cell.x + padX, cell.y + padY, cell.width - padX * 2, cell.height - padY * 2);
-            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
-            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
+            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
 
             Color tc = current ? style.selectedTextColor : style.cellTextColor;
             DrawCenteredText(ctx, monthNamesShort[i], cell, tc, style.fontSize, FontWeight::Normal);
@@ -673,8 +671,8 @@ namespace UltraCanvas {
 
             float padX = 6.0f, padY = 5.0f;
             Rect2Df hi(cell.x + padX, cell.y + padY, cell.width - padX * 2, cell.height - padY * 2);
-            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
-            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
+            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
 
             Color tc = current ? style.selectedTextColor
                                : (outside ? style.adjacentMonthColor : style.cellTextColor);
@@ -700,7 +698,9 @@ namespace UltraCanvas {
 
     void UltraCanvasCalendarView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         Rect2Df b = GetLocalBounds();
-        ctx->DrawFilledRectangle(b, style.backgroundColor, style.borderWidth, style.borderColor, style.cornerRadius);
+        if (IsPopupElement()) ctx->Clear(Colors::Transparent);   // round corners show what lies under them
+        ctx->DrawFilledRectangle(b, style.backgroundColor, style.borderWidth, style.borderColor,
+                                 ThemeCorners(style.cornerRadius, b.width, b.height));
 
         if (UsesMultiMonth()) {
             DrawMultiMonth(ctx);
@@ -837,6 +837,10 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasCalendarView::HandleKeyDown(const UCEvent& event) {
+        // Super+Space and the like are somebody's shortcut (the keyboard
+        // layout's), no choice of a day.
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
+
         if (level != CalendarViewLevel::Days) {
             switch (event.virtualKey) {
                 case UCKeys::Left:
@@ -1063,13 +1067,13 @@ namespace UltraCanvas {
 
         Rect2Df area(innerX, innerY, innerW, innerH - footerH);
         ml.hasScrollbar = (navMode == CalendarNavMode::Scrolling);
-        float t = 12.0f;
+        const float t = static_cast<float>(style.scrollbarStyle.Gutter());
         if (ml.hasScrollbar) {
             if (orientation == CalendarOrientation::Vertical) {
-                ml.scrollTrack = Rect2Df(area.Right() - t, area.y, t, area.height);
+                ml.scrollStrip = Rect2Df(area.Right() - t, area.y, t, area.height);
                 ml.panelsArea = Rect2Df(area.x, area.y, area.width - t, area.height);
             } else {
-                ml.scrollTrack = Rect2Df(area.x, area.Bottom() - t, area.width, t);
+                ml.scrollStrip = Rect2Df(area.x, area.Bottom() - t, area.width, t);
                 ml.panelsArea = Rect2Df(area.x, area.y, area.width, area.height - t);
             }
         } else {
@@ -1146,16 +1150,10 @@ namespace UltraCanvas {
         return out;
     }
 
-    Rect2Df UltraCanvasCalendarView::ThumbRect(const MultiLayout& ml) const {
-        float vp = ViewportMain(ml), content = ContentMain(ml);
-        float trackLen = (orientation == CalendarOrientation::Vertical) ? ml.scrollTrack.height : ml.scrollTrack.width;
-        if (content <= vp || trackLen <= 0) return ml.scrollTrack;
-        float thumbLen = std::max(24.0f, trackLen * vp / content);
-        float maxOff = content - vp;
-        float t = (maxOff > 0) ? (scrollOffset / maxOff) * (trackLen - thumbLen) : 0.0f;
-        if (orientation == CalendarOrientation::Vertical)
-            return Rect2Df(ml.scrollTrack.x + 1, ml.scrollTrack.y + t, ml.scrollTrack.width - 2, thumbLen);
-        return Rect2Df(ml.scrollTrack.x + t, ml.scrollTrack.y + 1, thumbLen, ml.scrollTrack.height - 2);
+    void UltraCanvasCalendarView::LayoutScrollbar(const MultiLayout& ml) {
+        if (!ml.hasScrollbar) { scrollbar.Hide(); return; }
+        scrollbar.Layout(style.scrollbarStyle, ml.scrollStrip, orientation == CalendarOrientation::Horizontal,
+                         ViewportMain(ml), ContentMain(ml), scrollOffset);
     }
 
     UltraCanvasCalendarView::PanelLayout UltraCanvasCalendarView::PanelLayoutFor(const Rect2Df& panel) const {
@@ -1236,8 +1234,8 @@ namespace UltraCanvas {
 
         // Scrollbar
         if (ml.hasScrollbar) {
-            ctx->DrawFilledRectangle(ml.scrollTrack, style.footerHoverColor, 0.0f, Colors::Transparent, 4.0f);
-            ctx->DrawFilledRectangle(ThumbRect(ml), style.navArrowColor, 0.0f, Colors::Transparent, 4.0f);
+            LayoutScrollbar(ml);
+            scrollbar.Draw(ctx, style.scrollbarStyle, *this);
         }
 
         // Footer
@@ -1246,9 +1244,9 @@ namespace UltraCanvas {
             ctx->SetStrokeWidth(1.0f);
             ctx->DrawLine(Point2Dd(ml.footer.x, ml.footer.y), Point2Dd(ml.footer.Right(), ml.footer.y));
             if (hoverNavRegion == 4)
-                ctx->DrawFilledRectangle(ml.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+                ctx->DrawFilledRectangle(ml.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
             if (hoverNavRegion == 5)
-                ctx->DrawFilledRectangle(ml.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+                ctx->DrawFilledRectangle(ml.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
             DrawCenteredText(ctx, Tr("Today"), ml.todayButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
             DrawCenteredText(ctx, Tr("Clear"), ml.clearButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
         }
@@ -1336,23 +1334,21 @@ namespace UltraCanvas {
                     }
                 }
 
-                if (ml.hasScrollbar) {
-                    Rect2Df thumb = ThumbRect(ml);
-                    if (thumb.Contains(p)) {
-                        draggingThumb = true;
-                        dragStartPos = p;
-                        // The strip follows the grabbed thumb exactly.
-                        scrollAnim.Cancel();
-                        dragStartOffset = scrollOffset;
+                LayoutScrollbar(ml);
+                switch (scrollbar.Press(p)) {
+                    case ScrollbarPart::Thumb:
+                        scrollAnim.Cancel();   // the strip follows the held thumb exactly
+                        if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+                        RequestRedraw();
                         return true;
-                    }
-                    if (ml.scrollTrack.Contains(p)) {
-                        float vp = ViewportMain(ml);
-                        bool after = (orientation == CalendarOrientation::Vertical)
-                                     ? (p.y > thumb.y + thumb.height) : (p.x > thumb.x + thumb.width);
-                        AnimateScrollBy(after ? vp : -vp, ml);
+                    case ScrollbarPart::TrackBefore:
+                        AnimateScrollBy(-static_cast<float>(scrollbar.Page()), ml);
                         return true;
-                    }
+                    case ScrollbarPart::TrackAfter:
+                        AnimateScrollBy(static_cast<float>(scrollbar.Page()), ml);
+                        return true;
+                    case ScrollbarPart::Outside:
+                        break;
                 }
 
                 UCDate d;
@@ -1361,21 +1357,13 @@ namespace UltraCanvas {
             }
 
             case UCEventType::MouseMove: {
-                if (draggingThumb) {
-                    float vp = ViewportMain(ml), content = ContentMain(ml);
-                    float trackLen = (orientation == CalendarOrientation::Vertical)
-                                     ? ml.scrollTrack.height : ml.scrollTrack.width;
-                    float thumbLen = std::max(24.0f, trackLen * vp / std::max(vp, content));
-                    float delta = (orientation == CalendarOrientation::Vertical)
-                                  ? (p.y - dragStartPos.y) : (p.x - dragStartPos.x);
-                    float maxOff = std::max(0.0f, content - vp);
-                    float denom = (trackLen - thumbLen);
-                    if (denom <= 0) denom = 1.0f;
-                    scrollOffset = dragStartOffset + delta * (maxOff / denom);
+                if (scrollbar.IsHeld()) {
+                    scrollOffset = static_cast<float>(scrollbar.OffsetAt(p));
                     ClampScroll(ml);
                     RequestRedraw();
                     return true;
                 }
+                const bool onBar = scrollbar.PointAt(p);
 
                 int region = 0;
                 UCDate newHover;
@@ -1393,7 +1381,7 @@ namespace UltraCanvas {
                 }
                 if (region == 0) dateAtPoint(newHover);
 
-                bool changed = (region != hoverNavRegion) || (newHover != hoverDate);
+                bool changed = (region != hoverNavRegion) || (newHover != hoverDate) || onBar;
                 hoverNavRegion = region;
                 hoverDate = newHover;
                 if (selectingRange && newHover.IsValid()) {
@@ -1406,16 +1394,18 @@ namespace UltraCanvas {
             }
 
             case UCEventType::MouseUp:
-                if (draggingThumb) { draggingThumb = false; return true; }
+                if (scrollbar.Release()) { RequestRedraw(); return true; }
                 return false;
 
-            case UCEventType::MouseLeave:
-                if (hoverNavRegion != 0 || hoverDate.IsValid()) {
+            case UCEventType::MouseLeave: {
+                const bool leftBar = scrollbar.PointerLeft();
+                if (hoverNavRegion != 0 || hoverDate.IsValid() || leftBar) {
                     hoverNavRegion = 0;
                     hoverDate = UCDate();
                     RequestRedraw();
                 }
                 return false;
+            }
 
             case UCEventType::MouseWheel:
                 if (navMode == CalendarNavMode::Scrolling) {
@@ -1441,6 +1431,15 @@ namespace UltraCanvas {
     UltraCanvasDatePicker::UltraCanvasDatePicker(const std::string& identifier,
                                                  float x, float y, float w, float h)
             : UltraCanvasContainer(identifier, x, y, w, h) {
+        // The field's own hint in the current language, and again whenever
+        // that changes - unless the application set one.
+        placeholder = Tr("Select a date");
+        languageHandler = UltraLocalisation::AddChangeHandler([this](const std::string&) {
+            if (customPlaceholder) return;
+            placeholder = Tr("Select a date");
+            if (textInput) textInput->SetPlaceholder(placeholder);
+            RequestRedraw();
+        });
         BuildTextInput();
         calendar = std::make_shared<UltraCanvasCalendarView>(identifier + "_calendar", 0, 0, 0, 0);
         calendar->SetStyle(style.calendarStyle);
@@ -1473,10 +1472,15 @@ namespace UltraCanvas {
         ApplyThemeIfFollowing();
     }
 
+    UltraCanvasDatePicker::~UltraCanvasDatePicker() {
+        if (languageHandler != 0) UltraLocalisation::RemoveChangeHandler(languageHandler);
+    }
+
     void UltraCanvasDatePicker::SetPlaceholder(const std::string& text) {
         placeholder = text;
+        customPlaceholder = true;
         // The field is built once, with the hint of that moment; a hint set
-        // later has to be handed on, or "Select a date" stays.
+        // later has to be handed on, or the first one stays.
         if (textInput) textInput->SetPlaceholder(placeholder);
         RequestRedraw();
     }
@@ -1511,7 +1515,9 @@ namespace UltraCanvas {
             CommitTextInput();
             return true;
         };
-        textInput->onFocusLost = [this]() { CommitTextInput(); };
+        // The picker's frame shows that the field in it has the keyboard.
+        textInput->onFocusGained = [this]() { RequestRedraw(); };
+        textInput->onFocusLost = [this]() { CommitTextInput(); RequestRedraw(); };
         AddChild(textInput);
     }
 
@@ -1673,8 +1679,14 @@ namespace UltraCanvas {
 
     Rect2Df UltraCanvasDatePicker::TextRect() const {
         Rect2Df b = GetLocalBounds();
-        return Rect2Df(b.x + style.paddingLeft, b.y,
-                       b.width - style.paddingLeft - style.buttonWidth, b.height);
+        float width = b.width - style.paddingLeft - style.buttonWidth;
+        // A right-to-left hint starts at the right end of this area, where
+        // the line beside the button is: the same margin there as a
+        // left-to-right one has on its side. Only for the hint - a date is
+        // digits, starts on the left and keeps the whole width.
+        if (textInput && textInput->GetText().empty() && UCRichDocumentEditor::FirstStrongDirection(placeholder) > 0)
+            width -= style.paddingLeft;
+        return Rect2Df(b.x + style.paddingLeft, b.y, std::max(0.0f, width), b.height);
     }
 
     void UltraCanvasDatePicker::RenderCalendarIcon(IRenderContext* ctx, const Rect2Df& rect, const Color& color) {
@@ -1697,12 +1709,17 @@ namespace UltraCanvas {
         Rect2Df b = GetLocalBounds();
 
         Color bg = style.backgroundColor;
-        Color border = style.borderColor;
         if (IsDisabled()) bg = style.disabledColor;
         else if (IsHovered()) bg = style.hoverColor;
-        if ((IsFocused() || calendarOpen)) border = style.focusBorderColor;
 
-        ctx->DrawFilledRectangle(b, bg, style.borderWidth, border, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = bg;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused() || (textInput && textInput->IsFocused()) || calendarOpen;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, b, frame);
 
         // The text, caret and selection belong to the editor child; this
         // widget renders its own content, so it draws the child itself.
@@ -1914,8 +1931,34 @@ namespace UltraCanvas {
     UltraCanvasDateRangePicker::UltraCanvasDateRangePicker(const std::string& identifier,
                                                            float x, float y, float w, float h)
             : UltraCanvasContainer(identifier, x, y, w, h) {
+        // The two labels in the current language, and again whenever that
+        // changes - unless the application set its own.
+        ResolveFieldLabels();
+        languageHandler = UltraLocalisation::AddChangeHandler([this](const std::string&) {
+            if (customFieldLabels) return;
+            ResolveFieldLabels();
+            ShowFieldLabels();
+        });
         Rebuild();
         ApplyThemeIfFollowing();
+    }
+
+    UltraCanvasDateRangePicker::~UltraCanvasDateRangePicker() {
+        if (languageHandler != 0) UltraLocalisation::RemoveChangeHandler(languageHandler);
+    }
+
+    void UltraCanvasDateRangePicker::ResolveFieldLabels() {
+        // With a context: the first and the last day of a stay, not the
+        // check-in of a flight.
+        startLabel = TrC("stay", "Check-in");
+        endLabel = TrC("stay", "Check-out");
+    }
+
+    void UltraCanvasDateRangePicker::ShowFieldLabels() {
+        if (startPicker) startPicker->SetPlaceholder(startLabel);
+        if (endPicker) endPicker->SetPlaceholder(endLabel);
+        if (singlePicker) singlePicker->SetPlaceholder(startLabel + " - " + endLabel);
+        RequestRedraw();
     }
 
     std::vector<UCDate> UltraCanvasDateRangePicker::BlockedList() const {
@@ -1951,7 +1994,6 @@ namespace UltraCanvas {
             startPicker = std::make_shared<UltraCanvasDatePicker>(GetIdentifier() + "_start", 0, 0, 10, 10);
             startPicker->SetSelectionMode(DateSelectionMode::Single);
             startPicker->SetDateFormat(dateFormat);
-            startPicker->SetPlaceholder(startLabel);
             startPicker->onDateChanged = [this](const UCDate& d) {
                 if (d.IsEmpty()) {
                     startDate = UCDate();
@@ -1964,7 +2006,6 @@ namespace UltraCanvas {
             endPicker = std::make_shared<UltraCanvasDatePicker>(GetIdentifier() + "_end", 0, 0, 10, 10);
             endPicker->SetSelectionMode(DateSelectionMode::Single);
             endPicker->SetDateFormat(dateFormat);
-            endPicker->SetPlaceholder(endLabel);
             endPicker->onDateChanged = [this](const UCDate& d) {
                 if (d.IsEmpty()) {
                     endDate = UCDate();
@@ -1987,13 +2028,13 @@ namespace UltraCanvas {
             singlePicker = std::make_shared<UltraCanvasDatePicker>(GetIdentifier() + "_single", 0, 0, 10, 10);
             singlePicker->SetSelectionMode(DateSelectionMode::Range);
             singlePicker->SetDateFormat(dateFormat);
-            singlePicker->SetPlaceholder(startLabel + " - " + endLabel);
             singlePicker->onRangeChanged = [this](const UCDate& s, const UCDate& e) {
                 HandleSingleRange(s, e);
             };
             AddChild(singlePicker);
         }
 
+        ShowFieldLabels();
         ApplyConstraintsToCalendars();
         LayoutFields();
 
@@ -2191,10 +2232,8 @@ namespace UltraCanvas {
     void UltraCanvasDateRangePicker::SetFieldLabels(const std::string& startLbl, const std::string& endLbl) {
         startLabel = startLbl;
         endLabel = endLbl;
-        if (startPicker) startPicker->SetPlaceholder(startLabel);
-        if (endPicker) endPicker->SetPlaceholder(endLabel);
-        if (singlePicker) singlePicker->SetPlaceholder(startLabel + " - " + endLabel);
-        RequestRedraw();
+        customFieldLabels = true;
+        ShowFieldLabels();
     }
 
     void UltraCanvasDateRangePicker::SetMinNights(int n) { minNights = n < 0 ? 0 : n; ApplyConstraintsToCalendars(); }
@@ -2307,6 +2346,7 @@ namespace UltraCanvas {
         s.footerTextColor = r.accent;
         s.footerHoverColor = r.hover;
         s.footerSeparatorColor = r.line;
+        s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
         return s;
     }
 

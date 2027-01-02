@@ -5,12 +5,6 @@
 // the settings-folder override, the fallback walk, the base sets from a
 // catalogue and from code, Language.conf and the language choice, the
 // plural rules, the change handlers, and the catalogue's own round trip.
-// Version: 1.3.0 - whole numbers, percent, file sizes, dates and times; formats= in Language.conf; the system's
-//                  formats (an override, the POSIX variables)
-// Version: 1.2.0 - numbers in the language: separators, grouping, FormatNumber, ParseNumber; TrF's double
-// Version: 1.1.0 - the added plural rules
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -109,6 +103,8 @@ int main() {
           " \"month|November\": \"Listopad\", \"month-of|November\": \"listopada\", \"month|March\": \"Marzec\","
           " \"weekday-long|Saturday\": \"sobota\", \"file size|{0} MB\": \"{0} MB\" }");
     Write(shipped / "ja" / "Standard.json", "{ \"{n} file\": \"{n} 個のファイル\" }");
+    Write(shipped / "zh-Hans" / "Standard.json", "{ \"Save\": \"保存\" }");
+    Write(shipped / "zh-Hant" / "Standard.json", "{ \"Save\": \"儲存\" }");
     Write(settings / "locale" / "de" / "UltraVideo.json", "{ \"Fade out the audio\": \"Audio ausblenden\" }");
 
     UltraLocalisation::Reset();
@@ -121,9 +117,12 @@ int main() {
     // ===== AVAILABLE LANGUAGES, NATIVE NAMES =====
     {
         const std::vector<std::string> langs = UltraLocalisation::AvailableLanguages();
-        Check(langs == std::vector<std::string>({"de", "de-AT", "en", "fr", "ja", "pl"}), "the languages with a catalogue, en always, sorted");
+        Check(langs == std::vector<std::string>({"de", "de-AT", "en", "fr", "ja", "pl", "zh-Hans", "zh-Hant"}), "the languages with a catalogue, en always, sorted");
         Check(UltraLocalisation::NativeName("de") == "Deutsch" && UltraLocalisation::NativeName("fr") == "Français", "native names");
         Check(UltraLocalisation::NativeName("pl") == "pl", "no @name: the tag");
+        Check(UltraLocalisation::LanguageName("de") == "German" && UltraLocalisation::LanguageName("de-AT") == "German" &&
+                  UltraLocalisation::LanguageName("pt-BR") == "Portuguese (Brazil)" && UltraLocalisation::LanguageName("zh-Hant-TW") == "Chinese (traditional)" &&
+                  UltraLocalisation::LanguageName("eo") == "eo", "a language's name in the person's language");
     }
 
     // ===== ENGLISH: THE SOURCE IS THE TEXT =====
@@ -162,6 +161,16 @@ int main() {
     Check(TrF("Deleted {0} of {1}", std::string("a"), "b") == "a von b gelöscht", "TrF with strings");
     Check(TrF("{0} and {1}", 2.5, true) == "2,5 and true", "TrF: a double with the language's decimal comma, a bool");
     Check(TrF("{0} {1}", 1) == "1 {1}", "a missing argument leaves its placeholder");
+    {
+        // Both languages, an argument that has both, and plain text.
+        const LocalisedText inner = TrBoth("Deleted {0} of {1}", 1, 3);
+        Check(inner.english == "Deleted 1 of 3" && inner.local == "1 von 3 gelöscht", "TrBoth keeps the English");
+        const LocalisedText outer = TrBoth("{0}: {1}", inner, "a {0} b");
+        Check(outer.english == "Deleted 1 of 3: a {0} b" && outer.local == "1 von 3 gelöscht: a {0} b",
+              "TrBoth: each text goes into its own language, and is not filled in again");
+        const LocalisedText plain = std::string("550 Permission denied");
+        Check(plain.english == plain.local && plain.local == "550 Permission denied", "a plain text is the same in both");
+    }
     // ===== NUMBERS IN THE LANGUAGE =====
     {
         using L = UltraLocalisation;
@@ -292,7 +301,7 @@ int main() {
     Check(UltraLocalisation::Load("de-AT", "UltraVideo"), "de-AT loads");
     Check(Tr("Cancel") == "Abbrechen (AT)", "the regional file wins per key");
     Check(Tr("Save") == "Speichern (Video)" && Tr("Trim") == "Trimmen", "the rest comes from de");
-    Check(UltraLocalisation::Load("zh-Hant-TW", "UltraVideo") == false, "a language with no catalogue: false");
+    Check(UltraLocalisation::Load("ko-KR", "UltraVideo") == false, "a language with no catalogue: false");
     Check(Tr("Save") == "Save", "... and everything English");
 
     // ===== BASES FROM CODE, LIBRARY SETS =====
@@ -357,6 +366,13 @@ int main() {
     Check(UltraLocalisation::ChooseLanguage({"pt-BR", "fr-CA", "en"}) == "fr", "the first desktop language with a catalogue, walked down");
     Check(UltraLocalisation::ChooseLanguage({"pt-BR"}) == "en", "none with a catalogue: en");
     Check(UltraLocalisation::ChooseLanguage({}) == "en", "no desktop language: en");
+    // Linux and Windows name Chinese by the country.
+    Check(UltraLocalisation::ChooseLanguage({"zh-TW"}) == "zh-Hant" && UltraLocalisation::ChooseLanguage({"zh_HK"}) == "zh-Hant" &&
+          UltraLocalisation::ChooseLanguage({"zh-CN"}) == "zh-Hans" && UltraLocalisation::ChooseLanguage({"zh"}) == "zh-Hans" &&
+          UltraLocalisation::ChooseLanguage({"zh-Hant-HK"}) == "zh-Hant" && UltraLocalisation::ChooseLanguage({"zh-Hans-SG"}) == "zh-Hans",
+          "Chinese by country: that country's script");
+    UltraLocalisation::Load("zh-TW", "");
+    Check(Tr("Save") == "儲存" && UltraLocalisation::PluralCategory("zh-TW", 1) == "other", "a catalogue for zh-TW");
     {
         LanguageSettings s;
         s.language = "de";

@@ -1,3 +1,360 @@
+#### 2027-01-02 *0.4.74*
+- **The microphone and the camera can be switched off from the bar.** The
+  microphone's and the webcam's panel begin with a *Switch off* button for all of
+  them at once, for every program; the icon is struck through until they are
+  switched on again. Linux and Windows. On Linux the camera's switch asks for the
+  administrator's password, reaches cameras connected by USB and takes the
+  camera's built-in microphone with it; on Windows a program that is already
+  filming may keep its picture.
+- The microphone's and the webcam's panels follow what happens while they are
+  open.
+
+#### 2027-01-02 *0.4.73*
+- **A lost connection is explained in the system's language** in the radio and
+  in the widgets that read a feed, no longer in the network library's English.
+
+#### 2027-01-01 *0.4.72*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. The tiles, the dock and the cards keep the desktop's own.
+
+#### 2027-01-01 *0.4.71*
+- **Radio stations' names have their umlauts again.** A few stood in the list as
+  "WDR 4 S�dwestfalen": the directory the stations come from had lost the letter
+  itself. The desktop now puts it back where another station's name or the
+  station's own address tells which it was ("Südwestfalen", "Münsterland", "Köln").
+- **A new widget goes where there is room for it on the screen**, before it goes
+  under the others. On a board in rows - after *Arrange*, or from an earlier
+  version - it always went to the end, below the edge, whatever room was in sight;
+  it now takes the first gap it fits in, and the other cards stay where they are.
+  A card with a list (news, radio, prices) is made a little lower when the gap is
+  not as tall as it usually is.
+- **The radio's stations of a country can be filtered by language.** With a country
+  chosen, the globe's menu lists the languages its stations use: *Switzerland*,
+  then *Deutsch*.
+
+#### 2027-01-01 *0.4.70*
+- **The clock settings' preview shows the day's name whole.** "Donnerstag" was cut
+  to "Donnerst…" there, although the bar showed it in full.
+
+#### 2027-01-01 *0.4.69*
+- **The wallpaper can be any picture, drawing or 3D model**: *Change wallpaper...* offered only bitmap files. It now offers everything FileLoader makes a picture of - every bitmap format, layered images, drawings (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF, ODG), PDFs and 3D models (STL, OBJ, STEP, 3DS, COLLADA and more).
+- A drawing or a model is made into a picture of exactly each screen's size and sharpness, by *Wallpaper size*, in the background: what the screen showed stays until it is there. It is made anew when the screen's size changes, and is there at once at the next start.
+- **The clock radio is readable on the bar.** At that size its red digits were
+  thin and dark; they are a lighter red now, sharp, without the unlit segments
+  behind them. With 12 hours a dot marks PM.
+- **A twelfth clock design, the LCD watch**: dark digits on a grey-green display,
+  for the bar's clock and the clock card.
+
+#### 2026-12-31 *0.4.68*
+- **The Windows installer asks which layout the desktop starts with**: *Taskbar
+  and toolbar*, *Top strip and dock* or *One panel with labels*, each with its
+  picture. Installed over an earlier version, *Keep the layout I have* is
+  chosen.
+- `UltraDesktop --set-layout bars`, `dock` or `panel` puts the layout into the
+  settings and exits; a running desktop changes to it.
+
+#### 2026-12-31 *0.4.67*
+- The widget board and the apps window keep the room the scrollbar takes, in
+  whatever width is chosen in UOS-Settings.
+
+#### 2026-12-30 *0.4.66*
+- **The loudspeaker's symbol shows what you hear through.** While the sound goes
+  to headphones, a headset or earphones - by cable or by Bluetooth - it is a
+  headset instead of a loudspeaker, and it is blue while the output, headset or
+  loudspeaker, is connected by Bluetooth. The tooltip says it in words
+  ("Headphones: 63%", with the Bluetooth device's name), and the volume panel is
+  headed *Headphones*. A change shows within two seconds, volume and mute
+  included; it was ten.
+
+#### 2026-12-30 *0.4.65*
+- **Asia and Australia is a map, as Europe and Africa is.** The Earth card and
+  the live Earth background showed the round Earth under that name. The map is
+  the Japanese weather satellite's, in natural colours, from India to New
+  Zealand, with a new picture every ten minutes while it is day there; the
+  round Earth is now *Asia and Australia as a globe*. A card or a background set
+  to Asia and Australia shows the map from now on, and the globes already kept
+  for looking back are under the globe.
+- **The list of countries for a news feed can be scrolled with the mouse.** Its
+  scrollbar did not answer, and the wheel neither, once a country's own list
+  was open beside it - so the countries further down could not be reached.
+- **A click on the Earth card's picture opens it in UltraViewer**, with twice the
+  detail the card shows. The pointer over the picture looked like one that makes it
+  larger, and a click did nothing. *Open the large picture* in the card's menu
+  does the same, where it opened the browser. Without a connection the picture
+  the card has kept is opened. The card is still moved by dragging the picture.
+
+#### 2026-12-30 *0.4.64*
+- **Super+Space no longer opens Applications** (Linux). Under a window manager
+  that uses the Super key itself, switching the keyboard layout with it counted
+  as the Super key pressed alone - which in turn did nothing. Super+click does
+  not open it either.
+- **The keyboard shortcuts can be chosen**: Applications (Super), switching
+  between windows (Alt+Tab), the clipboard history (Super+V), snipping an area
+  (Super+Shift+S) and locking the screen (Super+L) each take another
+  combination or none, in UOS-Settings under *Desktop > Keyboard shortcuts*
+  (`shortcuts` in `desktop.json`). The desktop takes a change over at once.
+- The tooltips and menus of the clipboard and Snip buttons name the shortcut
+  that works, and none where there is none.
+
+#### 2026-12-30 *0.4.63*
+- **With several monitors, everything opens on the one you clicked on.**
+  UOS-Settings, UltraClipboard, UltraFiler, UltraMail and every other program
+  of the suite started from the desktop opened on the main monitor; they open
+  where the click was now. A program that runs already comes to the front there,
+  and so do the Apps window, the Task Manager and the clock's settings.
+- **A board or the clipboard open on another monitor comes over with one
+  click.** The first click only closed it there.
+- **Super, Super+V and Alt+Tab open on the monitor the mouse pointer is on,**
+  no longer always on the main one.
+
+#### 2026-12-29 *0.4.62*
+- **The search for an application ignores capitals in every script, and accents may
+  be left out**: "über" found no "Übersetzer"; now "uber" does too.
+- **Programs you added are among the installed ones by their letter**, a name
+  with an accent too: "Übersetzer" stood after "Z".
+- **The desktop's shortcuts work under a Wayland compositor.** There no program
+  may take a key for itself, so Super, Super+V and the others did nothing under
+  labwc or sway. `UltraDesktop --command <name>` asks the running desktop for
+  the applications, the clipboard panel, a screenshot, the lock, the running
+  programs or the settings; a key binding of the compositor runs it. `applications`
+  also closes the window it opened. ULTRA OS's session binds them all.
+- **The Task Manager's buttons are shown whole.** *Show*, *Close* and *Kill
+  task* were cut off at the bottom: a row was two pixels lower than its buttons
+  need. The window can also no longer be made so narrow that the last button
+  leaves the row - 800 px instead of 520, which holds every language's buttons.
+- **The Task Manager's Memory page can be sorted.** A click on a column's title
+  sorts by application, processes, memory or share of memory, a second one
+  turns the order round, and a small triangle shows which column it is and
+  which way. The list is then shown from its first row, and the order stays
+  when it is read again; the page opens with the largest first, as before.
+- **The Task Manager has a Memory page**: every application with the memory it
+  holds, the largest first - its icon and name, how many processes it runs,
+  their memory together and the share of the computer's memory that is. Above
+  the list, how much memory is in use altogether. Services and programs
+  without a window are listed too. It is read again every two seconds while
+  the page is in front.
+- **The Hardware page shows the memory really installed.** What it called
+  *Installed* was only what the system can use; a laptop whose built-in
+  graphics keep 2 GB showed that much too little. It now shows *Installed*,
+  *Usable* and *Reserved for hardware*, and each memory module with its size,
+  type and speed - on Linux without being an administrator.
+- **The Hardware page is in the language of the desktop.** Its texts were
+  English in every language.
+- **In Arabic and Hebrew the Memory page's column titles are over their
+  columns.** They stood at the other side.
+
+#### 2026-12-29 *0.4.61*
+- **The Earth card keeps its pictures and looks back at them.** Every picture
+  the card shows is kept on the computer, and under the picture is a slider over
+  the past ones and a play button that shows them as a film. *Pictures ▸ Past
+  pictures* chooses how far back: the last day, the last week (the default) or
+  the last month. The pictures are collected all the time the desktop runs, also
+  while the board is hidden, and the newest one from before is there at once
+  when the desktop starts.
+- **The past pictures as a movie file.** The film button beside the slider
+  writes the chosen time as a WebM - or MP4, MKV, MOV or AVI, by the name given in the
+  dialog - with a line under each picture that says when it was taken and by whom.
+  It is written in the background, with its progress on the card.
+- A satellite's pictures are kept for a week, and one in three hours for a month
+  (`EarthArchive`); that is about 80 MB for a view fetched every half hour.
+- On the first board the Earth card is a little taller, for the slider.
+
+#### 2026-12-28 *0.4.60*
+- **A window for the clock's settings.** A right click on the toolbar's clock
+  opens it instead of a menu of five types: a large live preview, eleven designs
+  as small clocks that run, the seconds on or off, 24 or 12 hours or as the
+  regional format has it, the **name of the day** (*Mo* or *Monday*) and the
+  date in three ways. Changes show on the bar at once; the clock panel has a
+  button to it, and its face takes the bar's design. The type chosen before is
+  taken over.
+- **The dials on every bar.** On a toolbar along the top or the bottom, in the
+  dock layout's strip and in the panel the clock can be a dial too, with the day
+  and the date beside it; before, it was figures there.
+- **The clock card on the widget board** has the new designs and can hide its
+  seconds.
+- **The wallpaper can be one of ULTRA OS's by its name** (`"wallpaper":
+  "ULTRA OS H"`), so the choice still holds after an update moved the files.
+  UOS-Settings offers the three as pictures.
+- *Info bar icons...*, *Battery warnings...* and the Apps window's settings
+  button open the new pages of UOS-Settings.
+- **Sticker board: a category's header is its name alone.** The number of its
+  entries in brackets after the name - *Docs (1)* - is gone, in every design and
+  on the buttons of the dialog that asks for a category when something is
+  pasted.
+- **UltraToDo opens as a board.** Its button on the organiser shows the tasks
+  over the whole space between the bars, as the Sticker board and the widgets,
+  and hides them again; one board shows at a time, and the board follows when
+  the bars move. On a second monitor it opens on the monitor whose button was
+  clicked. It keeps off the taskbar and Alt+Tab, as the other boards do.
+
+#### 2026-12-27 *0.4.59*
+- **News feeds of every country.** *Add widget ▸ News*, the plus and the pencil on
+  a news card now open a list of over 850 news feeds instead of an empty address
+  field. Your own country and language are at its top; below them are all
+  countries, by part of the world, and the feeds by language, over ninety of
+  them. *Other address...* at the end of the list takes any other RSS or Atom
+  feed, as before.
+- **The widget board starts full.** A board opened for the first time is laid
+  out in columns for the screen it is on: a clock, the weather, the news, CO₂ in
+  the air, the memory, the air quality, exchange rates, the Earth over Asia and
+  Australia, five shares and ULTRA OS News; stock indexes, commodities and the
+  system monitor join them where there is room. A full-HD screen shows all ten
+  without scrolling. A board that has been used stays as it is.
+- **Its news are in your language.** The feed on a new board is one of the
+  reader's language, from their country where there is one (tagesschau in
+  Germany, ORF in Austria), in place of the BBC's for everybody.
+- **The board's buttons are pictures:** a round green plus to add a widget, then
+  refresh, arrange and close, each with its words in the tooltip.
+- **More than one place for the weather.** The weather card has a map pin to
+  choose the place, searched for on the card itself, and a round plus that adds a
+  card for another place beside it. The air quality card has the map pin too.
+- **Five more clocks.** The palette on the clock card offers a station clock, a
+  minimal one, Roman numerals, a digital one and rings beside the classic dial.
+- **News cards show the headlines with their text at first,** and *Add feed* is a
+  round plus.
+- **The corner that sizes a card shows the diagonal pointer,** everywhere a press
+  sizes the card.
+- **The board stays where it was scrolled to** when a card's contents change, and
+  a field being typed in keeps the keys: both were lost each time a reading
+  arrived. A card added to a board with places of its own gets the height its
+  contents need, in line with the column it is put in, and is scrolled to.
+- **Internet radio on the widget board.** *Add widget ▸ Radio* lists the stations
+  of your country, the most listened to first; click one and it plays, with the
+  song or the programme under its name. The globe lists another country's
+  stations or the ones in a language, the magnifier finds one by its name all over
+  the world or plays the address of a stream. The card has its own volume, and
+  the radio goes on playing when the board is closed. The stations come from
+  Radio Browser, a free directory; the ones that send MP3 are listed.
+
+#### 2026-12-26 *0.4.58*
+- **A widget for exchange rates, with a converter.** *Add widget ▸ Exchange
+  rates* shows what the currency of your region is worth in US dollars, euros,
+  British pounds, Swiss francs, Japanese yen and Chinese yuan, with the day's
+  change, as *Values* or as *Graphs* of the last month. Type an amount at the top
+  of the card and every line shows it in its currency as you type; the button
+  beside it chooses the currency to convert from. *Currencies* on the card ticks
+  others from 44, by region, or takes any other by its three-letter code. The
+  rates are Yahoo Finance's, delayed; the graphs' past days are the European
+  Central Bank's official rates for the thirty currencies it sets one for, and
+  other central banks', put together by Frankfurter, for the rest.
+- **Cryptocurrencies on the exchange rates widget.** Bitcoin, Ethereum and
+  eighteen others are on the same lists: any amount in them or out of them, and
+  the last month as a graph, weekends included.
+- **Small prices are readable.** A share, coin or index below 1 showed as `0.05`
+  or `0.00` on the share prices and stock indexes widgets; it has four figures
+  now (`0.05022`), and the numbers beside a graph as many decimals as they need.
+- **Share prices: a currency pair's change is the day's.** A pair such as
+  `EURUSD=X` on a share prices card showed its change over two days.
+
+#### 2026-12-26 *0.4.57*
+- **The System monitor widget shows the network's speed on Windows.** Its
+  network line stayed at 0 B/s in both directions whatever was downloaded.
+- **With a VPN on, the network's speed is no longer shown twice as high.**
+  The same data passes through the VPN and through the network card under it,
+  and the System monitor widget added both up. It counts the real network
+  cards now, on every system; a bridge, a virtual machine's switch or a
+  container's network is not counted on top either.
+- **The network's speed is measured over the time that passed.** It was
+  worked out for two seconds, but reading the devices takes time as well, so
+  the speed shown was too high the longer that took.
+
+#### 2026-12-25 *0.4.56*
+- **A widget for commodity prices.** *Add widget ▸ Commodities* shows gold,
+  silver, platinum, copper and crude oil (WTI and Brent), each with the unit its
+  price is for and the day's change, as *Values* or as *Graphs* of the last
+  month. *Commodities* on the card ticks others: palladium, aluminium, natural
+  gas, wheat, corn, soybeans, coffee, sugar and cotton. The prices are futures
+  from Yahoo Finance, delayed.
+- **A widget with pictures of the Earth from space.** *Add widget ▸ Earth* shows
+  how much warmer or colder the sea is than usual, in which El Niño and La Niña
+  can be seen, with the scale of its colours. *Pictures* on the card switches to
+  a day's rain and snow, the whole Earth, or the weather satellites' pictures of
+  the Americas, of Europe and Africa - as a map or as a globe -, of Europe alone
+  with its coastlines, of India and the Middle East and of Asia and Australia,
+  new every ten or fifteen minutes, and opens a larger one in the browser. The pictures are NASA's,
+  EUMETSAT's and the Japan Meteorological Agency's.
+- **The live Earth as the desktop's background.** *Live Earth* on the
+  wallpaper's right-click menu, or in UOS-Settings ▸ Desktop, shows one of these
+  pictures in place of the wallpaper and keeps it new: every 10 minutes to once a
+  day, in the screen's own resolution or, for a smaller download, half of it. The
+  last picture is kept, so it is there at the next start and without a network. A
+  line in the corner says when it was taken and by whom. Europe and Africa
+  as a globe, sharp on a 4K screen too, and Asia and Australia are the round
+  Earth, whole, in the middle of a black screen.
+- **The wallpaper can fill the screen, show whole or be stretched.** *Wallpaper
+  size* on the same menu and in UOS-Settings; until now every picture filled the
+  screen with its edges cut off, which stays the default.
+- **A widget for the CO₂ in the air.** *Add widget ▸ CO₂ in the air* shows the
+  worldwide level of the day from NOAA, how much it rose in one and in ten
+  years, since 1880 and since before industry, and a graph: every year since
+  1880 - from ice cores up to 1958, measured in the air after that - or the last
+  ten years with and without the ups and downs of the seasons.
+- **Widgets: long texts are drawn smaller instead of being cut.** A name, a
+  price or a button's caption that is too long for its place on a card, as in
+  French or Turkish, stays readable to its end. On a narrow card two buttons
+  with long names go one under the other, and *Stocks* shows the change under
+  the price: it hid the share's symbol there.
+- **The news card shows the logo of its website** at the top, beside the feed's
+  name and the site's, and is easier to tell from the next one.
+- **Three ways to show the headlines**, chosen with icons at the bottom of a news
+  card: short ones of at most two lines, as until now, whole ones, or whole ones
+  with the text under them. Each card keeps its own.
+- **Add feed on a news card puts another one beside it**, open for the address of
+  its feed. The address of a card is changed with the pencil; the button for it
+  was *Feed*.
+- **A card is removed from the widget board with a wastebasket** in place of the
+  word *Remove*.
+- **A widget for stock indexes, as values or as graphs.** *Add widget ▸ Stock
+  indexes* puts a card on the widget board with S&P 500, Nasdaq Composite,
+  DAX, FTSE 100 and Nikkei 225. *Values* shows each one's level and the day's
+  change; *Graphs* adds the last month as a line under each, with the change
+  over that month, and a day's close where the mouse points. The card
+  remembers which is chosen.
+  - *Indexes* on the card ticks 27 of the best-known indexes by region, and
+    *Other symbols...* takes any other as Yahoo Finance writes it.
+  - A wider card shows the indexes side by side.
+- **The day's change is reckoned against the day before**, for shares too,
+  when Yahoo Finance lists the running day twice - its row so far and the
+  live price: the price was compared with the same day then. Also when it
+  has no close yet for a day that is over, as for hours after Tokyo, Hong Kong
+  or Seoul close: the change covered two days then.
+
+#### 2026-12-25 *0.4.55*
+- **The Sticker board, the notes and the widget board show one at a time.** A
+  click on one of their buttons opened it and left the others open too, one
+  covering the other with both buttons pressed. Opening one now closes the one
+  that was open, and its button comes up - also when it is opened from a
+  right-click menu, the weather panel or by dropping a file on the wallpaper.
+  Nothing on the boards is lost; a click on their button shows them again.
+- With bars on several screens, the notes button is pressed on all of them
+  while the notes show, as the other two already were.
+- **The wallpaper answers while the notes show.** With *Notes on the wallpaper*
+  on, a right click on the wallpaper opened no menu, a file dropped on it went
+  nowhere, and the desktop icons could not be clicked: the notes took
+  everything over the whole wallpaper, not only where a note is.
+
+#### 2026-12-24 *0.4.54*
+- **Paste onto the Sticker board.** Ctrl+V (Cmd+V, Shift+Insert) on the board
+  asks for the category: "Select the category you want to paste the content
+  to.", small previews of the content - the first page of a PDF or a Word
+  document, a spreadsheet's cells, a deck's first slide, a picture, the first
+  lines of a text - and the categories as buttons that look like their headers
+  on the board. *+ Add category* there puts it into a new one. *Paste here* on
+  a category's right-click menu pastes without the question.
+  - Copied files become cards. A copied picture is kept as a file of the
+    board's own and goes to the trash with its card. A text becomes a note, its
+    first line the title.
+- **"+ Add card" opens a dialog** with a title, a text, a priority, a due date,
+  a person and tags - and files: drag them onto the marked area, choose them
+  with **Add file**, or paste them. Pasting works anywhere in the dialog, for
+  files, pictures and text. Several files become a card each.
+- **Edit** on a card's right-click menu opens the same dialog; a double-click on
+  a note does too. A file's card can now have a title and a text of its own.
+- A note shows the first lines of its text on its card.
+- A document's page on a card is as large as a PDF's, not smaller.
+
 #### 2026-12-24 *0.4.53*
 - **Every screen has its own bars.** Until now the taskbar and the toolbar
   were on the main monitor only, and the others showed the wallpaper. Each

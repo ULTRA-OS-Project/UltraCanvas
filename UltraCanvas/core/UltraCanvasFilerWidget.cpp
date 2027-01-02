@@ -51,213 +51,12 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
-// Version: 1.75.1 - a spreadsheet preview leaves out a row with nothing in the columns it has
-//                  room for (a lone value in column F of a three-column tile drew an empty row);
-//                  the next line takes its place
-// Version: 1.75.0 - UpdateFileList: a file list the host read on a worker thread, shown without
-//                  asking the disk again and without losing the scroll position, the selection
-//                  or the thumbnails; StatEntryForPath is public and static for it
-// Version: 1.74.0 - spreadsheet previews on their grid: a .csv's separator is detected (';' as
-//                  well as ',', tab, '|', an Excel "sep=" line), a quoted cell keeps its line
-//                  break; an .ods empty cell, repeated cells and covered cells keep their columns,
-//                  an .xlsx cell its reference's column; columns as wide as their content with
-//                  a floor of six characters (fewer columns in a small tile, not one letter of
-//                  each), lines on whole pixels, every value centred in its row and clipped to
-//                  its cell or the empty cells after it (DrawPreviewCellGrid, also the rasterized page)
-// Version: 1.73.1 - a file operation's window says what it does in whole translated sentences
-//                  (FileOperationCaption by its verb; the trash's name per platform); the
-//                  "Open with" chooser's All files through Tr
-// Version: 1.73.0 - every file question in the delete question's look (BuildOperationHead,
-//                  BuildOperationFigures): the paste and delete problems, the name-taken
-//                  questions, extract, Run or open, the own-folder refusal, the summary; the
-//                  "apply to all" checkbox on a row of its own (it pushed a German button out);
-//                  plain notes, list labels and row notes sized to their text; the copy / move
-//                  list read from disk (icons, dates); the compress location as breadcrumbs
-// Version: 1.72.0 - Run or open is translated: its question, note and buttons went past Tr
-// Version: 1.71.0 - the destructor forgets a window going down with it (UltraCanvasWindowBase::
-//                  IsAlive) and the host's onError: ending an operation still running at exit
-//                  hid the busy pointer through the half-destroyed window and crashed
-// Version: 1.70.0 - StatEntryForPath reads with GetFileAttributesExW on Windows (a Thai / CJK /
-//                  emoji name had no date); ReadForDisplay fills path-only rows of the delete
-//                  question; an operation list's Modified column measured to its dates
-// Version: 1.69.0 - the delete question in the progress window's look: the entry's icon beside the
-//                  question and the folder as breadcrumbs, a strip of figures (type / size /
-//                  date, or size / files / folders as the walks land), the note in a tinted box
-// Version: 1.68.0 - a file iCloud has not put on the device lists under its own name (iOS) and is
-//                  downloaded before it opens (FolderAccess::Download)
-// Version: 1.67.0 - onFolderActivated: a folder opened in the display (double-click / Enter) asks
-//                  the host first, which may take the step over (ActivateEntry)
-// Version: 1.66.0 - New Folder on a remote drive goes into rename once the server has made it
-//                  and it is listed; a pasted, moved or renamed entry takes its thumbnails along
-//                  (ThumbnailDiskCache::CarryOver) instead of having them decoded again;
-//                  RevealWhenListed / IsEntryOnScreen, for a host following files as they land;
-//                  a Refresh while a name is being typed waits for the rename to end
-// Version: 1.65.0 - New > and Open with > carry an icon on every entry: Folder and each
-//                   document kind (NewDocumentIconPath), an application without an icon of
-//                   its own a plain window, Other application an app grid
-// Version: 1.64.2 - the Extras submenu's entries carry icons (share, attributes, copy-path,
-//                   access of media/icons/menu/), like every other entry of the menu
-// Version: 1.64.1 - sizes and dates as the person's formats write them (UltraLocalisation::FormatFileSize,
-//                   FormatDateTime): "1,5 MB", "28.11.2026 14:05"
-// Version: 1.64.0 - a vector document's thumbnail is the preview it carries (Xara, CorelDRAW, ...)
-//                  where it has one; the Vector plugin's rendering only where it has none
-// Version: 1.63.0 - onClipboardSet after Copy / Cut put entries on the clipboard
-// Version: 1.62.0 - a copy of several entries counts them before the first is touched: the
-//                  progress window's items and size read "done / total" (they had no total), and
-//                  an entry the paste skips comes off them
-// Version: 1.61.1 - the Details headings and the type names go through Tr
-// Version: 1.61.0 - openMenuProvider: the host's entries after "Open with"
-// Version: 1.60.0 - a favorite can stand out by a solid fill, a border or a shade in a colour of the
-//                  host's (SetFavoriteHighlight), and the heart can be switched off
-// Version: 1.59.1 - a rescan of the folder shown keeps the previews of unchanged files: deleting one
-//                  file no longer redraws the whole folder with type glyphs before the thumbnails
-// Version: 1.59.0 - letting a selection rectangle go fires onSelectionChanged once more (IsDragInProgress)
-// Version: 1.57.0 - Run in background: the progress window's button, onBackgroundProgress on every
-//                  tick, BringOperationToFront; queued archive jobs stay in the background
-// Version: 1.56.0 - the progress window's figures, route and Pause: copies, moves and deletes count the
-//                  files and bytes done (totals only from the counting the work does anyway), archive
-//                  jobs report bytes; the window's titles are translated ("Copying" was English)
-// Version: 1.55.0 - Extract into existing: a foldable Options panel says what happens to a file that is
-//                  there already (replace always / when newer, older, bigger, different / keep both
-//                  unless identical); the files left as they were are listed when the extract is through
-// Version: 1.54.1 - the summary's reason column takes the width the name leaves (a German reason was cut
-//                  off at 260 px), and the summary is 700 wide like the conflict question
-// Version: 1.54.0 - Replace when the pasted file is older; Keep both that skips identical files
-// Version: 1.53.0 - the operation lists' "Reason" column header goes through Tr
-// Version: 1.52.0 - FilerNewDocumentType::fileName: a new document is named as a
-//                  whole per kind (TrC("file name", "New spreadsheet")), its
-//                  fallback TrF("New {0}", label); the default kinds' labels and
-//                  names are translated
-// Version: 1.51.0 - PreviewTypeText: a preview kind's translated name, shared by
-//                  the Display submenus and an application's settings; the
-//                  extract-conflict dialog is translated whole (captions,
-//                  note, apply-to-all and its four buttons), and so is the
-//                  progress window of a pack, an unpack or an administrator
-//                  delete (titles and captions)
-// Version: 1.50.4 - the context menu is translated whole (every entry, the Display
-//                  submenu's sort fields, view types, file kinds, dataset fields,
-//                  badges, icon styles and switches - the public *Label functions
-//                  stay English names); the default names "New folder", "Pasted
-//                  image" and "Pasted text" are in the reader's language; every
-//                  error the widget reports is a translated sentence (paths as
-//                  {0}), RefuseWriteHere taking the whole refusal per command
-// Version: 1.50.3 - the Compress / Extract dialog is translated whole: its title,
-//                  buttons, "Location: {0}" line and archive count (TrN); the
-//                  default names ("archive", "Extracted") are in the reader's
-//                  language, in the dialog and in the direct Compress alike
-// Version: 1.50.2 - the hidden-files notice's and the empty filter's buttons are the theme's Primary
-//                  part, not a fixed blue (StyleThemedButton, shared with the Compress / Extract dialog)
-// Version: 1.50.1 - a password-protected .ods keeps its type glyph rather than a page of its ciphertext
-// Version: 1.50.0 - an OpenDocument presentation (.odp, .otp, .fodp) is a document named
-//                  "OpenDocument" and previews its slides' text; .ppsm, .potm and the legacy
-//                  .ppt are named "PowerPoint"
-// Version: 1.49.2 - the Compress / Extract dialog follows the theme: its buttons are the theme's
-//                  Primary and Standard parts (Cancel was a fixed light-grey face under the theme's
-//                  ink - blank under a dark theme), and its panel edge, field border and drag
-//                  placeholder are veils of the ink rather than of black
-// Version: 1.49.1 - the move / copy / delete dialogs' entry list follows the theme: its rows and
-//                  header were the light look's white and grey under a dark theme (a style
-//                  set by hand had stopped the list following)
-// Version: 1.49.0 - a word-processing document (.odt, .docx, .doc) shows its first page as laid
-//                  out - fonts, pictures, colours, header - drawn on the thumbnail workers by the
-//                  "word-processing" preview provider, not a page of its text lines; the text page
-//                  stays as the fallback for a page that cannot be drawn
-// Version: 1.48.0 - dark-theme greys: the scroll bars (FilerStyle::scrollbar*), the hidden-items
-//                  notice's gear (FilerStyle::tool*) and the operation dialogs' list caption and
-//                  note (LabelVariant::Muted) follow the theme - fixed light-look greys before,
-//                  near unreadable on a dark well or dialog
-// Version: 1.47.0 - a text file's tile: the white page's text is dark ink in either look (it took the
-//                  theme's ink, near-white on the white page under a dark theme)
-// Version: 1.46.0 - a film's media info (the Length line, the info bar) comes from
-//                  ReadVideoFileInfo, as the viewer's Details do, and names its
-//                  picture size: "1:23 · 1920 × 1080 · H.264"; the Filer's own
-//                  MP4 / AVI / Matroska parsers are gone
-// Version: 1.45.0 - a copy keeps the original's dates: CopyFileTimes after each
-//                  file (both the copy_file and the chunked path) and after
-//                  each folder's contents - paste, drop, Duplicate, a move
-//                  between drives
-// Version: 1.44.0 - Refresh in the context menu (onRefreshRequested): the
-//                  folder on display, or the one folder right-clicked, read
-//                  again
-// Version: 1.43.7 - the last English messages are whole translated sentences:
-//                  the status line a copy or a move ends on (one sentence per
-//                  verb and kind, counts through TrN, names as {0}) and the
-//                  refusal to delete the running program's own folder
-// Version: 1.43.6 - the summaries a delete, a copy or a move ends on are
-//                  translated: the messages (counts through TrN, the trash by
-//                  the platform's name), the skip reasons, the administrator
-//                  delete's outcome, the list caption and the buttons
-// Version: 1.43.5 - the move / copy dialogs are translated whole: the drop
-//                  confirmation, the paste problem and name-conflict dialogs
-//                  and the rename-replace dialog, per verb and kind, counts
-//                  through TrN, the newer / older notes as TrC("age", ...)
-// Version: 1.44.0 - onFolderChangedOnDisk after every re-listing the folder watch
-//                  asked for
-// Version: 1.43.4 - Refresh() moves up to the nearest existing folder when the
-//                  shown folder is gone and its volume is not
-// Version: 1.43.3 - a delete that Windows answers "access denied" is told
-//                  apart (UltraCanvasFileRemoval): read-only folders inside
-//                  the tree are lifted like files, delete-pending entries
-//                  count as gone, and a file in use - a picture this program
-//                  drew a thumbnail of, memory-mapped by libvips - is let go
-//                  of and tried again, or reported as in use; only a refusal
-//                  of the access list offers "Delete as administrator"
-// Version: 1.43.2 - the delete confirmation is translated whole: question,
-//                  facts, the folder's list caption, notes and buttons, per
-//                  platform's trash name; the size facts (DescribeEntries,
-//                  CountedSizeFact) count files and folders through TrN
-// Version: 1.43.1 - the delete-problem dialog is translated whole: titles,
-//                  questions, facts, notes, scope and buttons, per kind and
-//                  trash name, no longer an English "file" / "folder" /
-//                  "Trash" passed into a translated sentence
-// Version: 1.43.0 - RenderFileThumbnail; the workers' decode switch is
-//                  DecodeContentThumbnail, shared with it; RenderTextPagePixmap
-// Version: 1.42.0 - Compress packs a TAR with the host's FilerTarSettings
-//                  (CompressOptionsFor), ZIP and 7-Zip storing what a link
-//                  points to; each Compress menu entry's tooltip is the
-//                  command line it packs with (DescribeCompressParameters)
-// Version: 1.41.0 - a remote folder being fetched or updated shows a thin blue
-//                  bar sliding along the foot of the file area, not a
-//                  "Loading folder" notice over it; its status line goes to
-//                  the host (onListingPendingChanged)
-// Version: 1.40.1 - a PowerPoint deck (.pptx, .pptm, .ppsx, .potx) previews its
-//                  slides' text; a document that cannot be read (a protected
-//                  .docx or .pptx) keeps its type glyph instead of an empty page
-// Version: 1.39.0 - RequestBackgroundStop / BackgroundStopped; every worker thread is
-//                  counted (StartWorkerThread) so a host can tell when they are gone
-// Version: 1.38.5 - a file or folder on a remote drive (isRemotePath) is never
-//                  handed to the background readers - thumbnails, text and folder
-//                  previews, media probes, folder stats, prefetch - so a closing
-//                  tab on an FTP folder no longer waits out a video grab
-// Version: 1.38.4 - layered images (LayeredImage: *.ucd, *.ucraster) are filed as images; a
-//                  bitmap the image pipeline does not decode thumbnails from the preview
-//                  it carries (a *.ucd's)
-// Version: 1.38.3 - host icons that are on screen are never evicted from the
-//                  icon cache, and a program or library keys by type: a
-//                  maximised window of DLLs no longer flickers forever
-// Version: 1.38.2 - the details header's sort direction is a drawn triangle, not
-//                  "▲" / "▼", which the bundled UI font lacks
-// Version: 1.38.1 - a picture saved over gets a new thumbnail: the workers ask
-//                  the image cache with UCImage::GetFresh, and the disk cache
-//                  keeps a thumbnail only against the file as it was before
-//                  the decode (ThumbnailDiskCache::Store's madeFrom)
-// Version: 1.38.0 - an .xls file previews as a cell grid like .xlsx and .ods: the
-//                  first rows of its first sheet, read by the .xls reader
-//                  (UltraCanvasSpreadsheetXls.h) - or, for the HTML, XML, ZIP or
-//                  text that travels under the name, by the matching reader
-// Version: 1.37.0 - an .html file's preview is the page as a browser lays it out
-//                  (HTML::ExtractPlainText, PlainTextLayout::Lines): a line per
-//                  paragraph, hidden text left out; TextPreviewLines (public)
-// Version: 1.36.1 - the text preview decodes entities through the HTMLReader module
-//                  (HTML::DecodeEntities): every named and numeric reference, where
-//                  a numeric one was a blank before
-// Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
 #include "VirtualFS/VirtualFS.h"
 #include "UltraCanvasVirtualFSBridge.h"
+#include "UltraCanvasVirtualFSText.h"
 #endif
 
 #include "UltraCanvasFilerWidget.h"
@@ -278,6 +77,7 @@
 #include "UltraCanvasShellLink.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasSupportedFormats.h"
+#include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraCanvasSpreadsheetXls.h"   // the .xls preview
 #include "UltraCanvasCSVImport.h"         // CSVDecodeToUtf8 - an .xls that is UTF-16 text
 #include "UltraCanvasUtils.h"
@@ -365,11 +165,9 @@ namespace UltraCanvas {
         // that follows the theme keeps its buttons following it: a theme
         // change while they are on show re-styles them, keeping their size.
         void StyleThemedButton(UltraCanvasButton& button, ButtonVariant variant,
-                               float cornerRadius, const std::string& fontFamily,
-                               float fontSize, bool followTheme) {
+                               const std::string& fontFamily, float fontSize, bool followTheme) {
             ButtonStyle shape = button.GetStyle();
             shape.borderWidth = variant == ButtonVariant::Standard ? 1.0f : 0.0f;
-            shape.cornerRadius = cornerRadius;
             shape.fontWeight = FontWeight::Bold;
             button.SetStyle(ButtonStyle::FromTheme(UltraCanvasTheme::Current(), shape, variant));
             button.SetThemeVariant(variant);
@@ -448,7 +246,6 @@ namespace UltraCanvas {
         constexpr int kMaxDetailsColumnWidth = 4000;
         constexpr int kMinListColumnWidth = 80;
         constexpr int kMinBarWidth = 60;             // BarSize: shortest bar area
-        constexpr int kScrollbarGutter = 10;         // reserved on the right edge
         constexpr int kListColumnGap = 12;           // List: gap between columns
 
         int clampi(int v, int lo, int hi) {
@@ -473,17 +270,6 @@ namespace UltraCanvas {
         }
 
         std::string LowerExtension(const std::string& name);   // defined below
-
-        int CompareNoCase(const std::string& a, const std::string& b) {
-            size_t n = std::min(a.size(), b.size());
-            for (size_t i = 0; i < n; ++i) {
-                int ca = std::tolower(static_cast<unsigned char>(a[i]));
-                int cb = std::tolower(static_cast<unsigned char>(b[i]));
-                if (ca != cb) return ca < cb ? -1 : 1;
-            }
-            if (a.size() == b.size()) return 0;
-            return a.size() < b.size() ? -1 : 1;
-        }
 
         // ===== FILE TYPE COLOUR FAMILIES =====
         // A family is a hue (what kind of file this is) plus a ladder of
@@ -641,16 +427,27 @@ namespace UltraCanvas {
             return ramp.shades[rank < ramp.count ? rank : ramp.count - 1];
         }
 
-        // Extension -> (type label, category, colour family, rank in it). The
-        // label is completed to "<LABEL> <category noun>" ("PNG Image") in
-        // ApplyEntryTypeInfo. An entry with no family (a format a plugin
-        // registered, which the table below does not list) falls back to its
-        // category's own colour.
+        // Extension -> (type name, category, colour family, rank in it). The
+        // type name is one of two things. A format's own name ("PNG",
+        // "Excel", "Python"), the same in every language: ApplyEntryTypeInfo
+        // completes it with the kind of file ("PNG Image"). Or, for a type
+        // that has no such name, its whole description in the person's
+        // language ("C++ Source", "Installer") - completed like the others
+        // it read "Text Text" and "TrueType Collection Font". An entry with
+        // no family (a format a plugin registered, which the table below does
+        // not list) falls back to its category's own colour.
         struct TypeInfo {
-            const char* label;
+            using Description = std::string (*)();   // asked each time: the language can change
+            const char* format = nullptr;
+            Description description = nullptr;
             FilerFileCategory category;
-            ColorFamily family = ColorFamily::NoneFamily;
-            uint8_t     rank   = 0;
+            ColorFamily family;
+            uint8_t     rank;
+
+            TypeInfo(const char* formatName, FilerFileCategory c, ColorFamily f, uint8_t r)
+                    : format(formatName), category(c), family(f), rank(r) {}
+            TypeInfo(Description describe, FilerFileCategory c, ColorFamily f, uint8_t r)
+                    : description(describe), category(c), family(f), rank(r) {}
         };
 
         const std::map<std::string, TypeInfo>& ExtensionTypeMap() {
@@ -667,7 +464,7 @@ namespace UltraCanvas {
                 {"tif",  {"TIFF", FilerFileCategory::Image, ColorFamily::ImageLossless, 2}},
                 {"tiff", {"TIFF", FilerFileCategory::Image, ColorFamily::ImageLossless, 2}},
                 {"qoi",  {"QOI",  FilerFileCategory::Image, ColorFamily::ImageLossless, 1}},
-                {"ico",  {"Icon", FilerFileCategory::Image, ColorFamily::ImageLossless, 3}},
+                {"ico",  {[] { return Tr("Icon File"); }, FilerFileCategory::Image, ColorFamily::ImageLossless, 3}},
                 // Vector: every format the FileLoader inventory reports for
                 // MediaFormatCategory::Vector - the image pipeline's own
                 // (svg/svgz, and eps/ps where the libvips build has a
@@ -677,13 +474,13 @@ namespace UltraCanvas {
                 // RegisteredCategoryForExtension below; these entries only
                 // give the well-known ones a proper name.
                 {"svg",  {"SVG",  FilerFileCategory::Vector, ColorFamily::VectorArt, 1}},
-                {"svgz", {"SVG (compressed)", FilerFileCategory::Vector, ColorFamily::VectorArt, 0}},
+                {"svgz", {[] { return Tr("Compressed SVG Vector"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 0}},
                 {"eps",  {"EPS",  FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 {"epsf", {"EPS",  FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 {"ps",   {"PostScript", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 {"ai",   {"Illustrator", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"cdr",  {"CorelDRAW", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
-                {"cdt",  {"CorelDRAW Template", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"cdt",  {[] { return TrF("{0} Template", "CorelDRAW"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"cmx",  {"Corel Metafile", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"ccx",  {"Corel Exchange", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"xar",  {"Xara", FilerFileCategory::Vector, ColorFamily::VectorArt, 1}},
@@ -694,12 +491,12 @@ namespace UltraCanvas {
                 {"dxf",  {"AutoCAD DXF", FilerFileCategory::Vector, ColorFamily::VectorArt, 4}},
                 {"dwg",  {"AutoCAD DWG", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
                 // The same drawing database under AutoCAD's other suffixes.
-                {"dwt",  {"AutoCAD Template", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
-                {"dws",  {"AutoCAD Standards", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
-                {"sv$",  {"AutoCAD Autosave", FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
-                {"odg",  {"OpenDocument Drawing", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
-                {"otg",  {"OpenDocument Drawing Template", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
-                {"fodg", {"OpenDocument Drawing", FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"dwt",  {[] { return TrF("{0} Template", "AutoCAD"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
+                {"dws",  {[] { return Tr("AutoCAD Standards File"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
+                {"sv$",  {[] { return Tr("AutoCAD Autosave File"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 3}},
+                {"odg",  {[] { return Tr("OpenDocument Drawing"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"otg",  {[] { return Tr("OpenDocument Drawing Template"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
+                {"fodg", {[] { return Tr("OpenDocument Drawing"); }, FilerFileCategory::Vector, ColorFamily::VectorArt, 2}},
                 {"stl",  {"STL",  FilerFileCategory::Model3D, ColorFamily::Model3D, 2}},
                 {"obj",  {"Wavefront", FilerFileCategory::Model3D, ColorFamily::Model3D, 5}},
                 {"ply",  {"PLY",  FilerFileCategory::Model3D, ColorFamily::Model3D, 3}},
@@ -753,25 +550,25 @@ namespace UltraCanvas {
                 {"htm",  {"HTML", FilerFileCategory::Document, ColorFamily::Document, 6}},
                 {"tex",  {"LaTeX", FilerFileCategory::Document, ColorFamily::Document, 6}},
                 {"epub", {"EPUB", FilerFileCategory::Document, ColorFamily::Document, 1}},
-                {"txt",  {"Text", FilerFileCategory::Text, ColorFamily::TextCode, 2}},
-                {"log",  {"Log",  FilerFileCategory::Text, ColorFamily::TextCode, 3}},
-                {"ini",  {"Config", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
-                {"conf", {"Config", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
+                {"txt",  {[] { return Tr("Text File"); }, FilerFileCategory::Text, ColorFamily::TextCode, 2}},
+                {"log",  {[] { return Tr("Log File"); },  FilerFileCategory::Text, ColorFamily::TextCode, 3}},
+                {"ini",  {[] { return Tr("Configuration File"); }, FilerFileCategory::Text, ColorFamily::TextCode, 1}},
+                {"conf", {[] { return Tr("Configuration File"); }, FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"json", {"JSON", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"xml",  {"XML",  FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"yaml", {"YAML", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"yml",  {"YAML", FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"csv",  {"CSV",  FilerFileCategory::Text, ColorFamily::TextCode, 1}},
                 {"tsv",  {"TSV",  FilerFileCategory::Text, ColorFamily::TextCode, 1}},
-                {"cpp",  {"C++ Source", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"cc",   {"C++ Source", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"h",    {"C Header", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"hpp",  {"C++ Header", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"c",    {"C Source", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"cpp",  {[] { return Tr("C++ Source"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"cc",   {[] { return Tr("C++ Source"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"h",    {[] { return Tr("C Header"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"hpp",  {[] { return Tr("C++ Header"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"c",    {[] { return Tr("C Source"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"py",   {"Python", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"js",   {"JavaScript", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"ts",   {"TypeScript", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
-                {"sh",   {"Shell Script", FilerFileCategory::Text, ColorFamily::TextCode, 0}},
+                {"sh",   {[] { return Tr("Shell Script"); }, FilerFileCategory::Text, ColorFamily::TextCode, 0}},
                 {"ods",  {"OpenDocument", FilerFileCategory::Spreadsheet, ColorFamily::Spreadsheet, 1}},
                 {"xls",  {"Excel", FilerFileCategory::Spreadsheet, ColorFamily::Spreadsheet, 2}},
                 {"xlsx", {"Excel", FilerFileCategory::Spreadsheet, ColorFamily::Spreadsheet, 0}},
@@ -785,31 +582,31 @@ namespace UltraCanvas {
                 {"xz",   {"XZ",   FilerFileCategory::Archive, ColorFamily::Archive, 1}},
                 {"zst",  {"Zstandard", FilerFileCategory::Archive, ColorFamily::Archive, 0}},
                 {"lzma", {"LZMA", FilerFileCategory::Archive, ColorFamily::Archive, 1}},
-                {"jar",  {"Java Archive", FilerFileCategory::Archive, ColorFamily::Archive, 3}},
-                {"exe",  {"Executable", FilerFileCategory::Executable, ColorFamily::Application, 0}},
+                {"jar",  {[] { return Tr("Java Archive"); }, FilerFileCategory::Archive, ColorFamily::Archive, 3}},
+                {"exe",  {[] { return Tr("Executable Program"); }, FilerFileCategory::Executable, ColorFamily::Application, 0}},
                 {"appimage", {"AppImage", FilerFileCategory::Executable, ColorFamily::Application, 1}},
-                {"deb",  {"Debian Package", FilerFileCategory::Executable, ColorFamily::Application, 3}},
-                {"rpm",  {"RPM Package", FilerFileCategory::Executable, ColorFamily::Application, 3}},
-                {"msi",  {"Installer", FilerFileCategory::Executable, ColorFamily::Application, 2}},
+                {"deb",  {[] { return TrF("{0} Package", "Debian"); }, FilerFileCategory::Executable, ColorFamily::Application, 3}},
+                {"rpm",  {[] { return TrF("{0} Package", "RPM"); }, FilerFileCategory::Executable, ColorFamily::Application, 3}},
+                {"msi",  {[] { return Tr("Installer"); }, FilerFileCategory::Executable, ColorFamily::Application, 2}},
                 // Loaded by a program, never launched by the user: their own
                 // category, their own noun, their own ramp of greys.
-                {"so",   {"Shared Object", FilerFileCategory::Library, ColorFamily::Library, 0}},
-                {"dll",  {"Dynamic Link", FilerFileCategory::Library, ColorFamily::Library, 1}},
-                {"dylib",{"Dynamic", FilerFileCategory::Library, ColorFamily::Library, 2}},
-                {"a",    {"Static", FilerFileCategory::Library, ColorFamily::Library, 3}},
-                {"lib",  {"Static", FilerFileCategory::Library, ColorFamily::Library, 3}},
-                {"ttf",  {"TrueType Font", FilerFileCategory::Font, ColorFamily::Font, 3}},
-                {"ttc",  {"TrueType Collection", FilerFileCategory::Font, ColorFamily::Font, 4}},
-                {"otf",  {"OpenType Font", FilerFileCategory::Font, ColorFamily::Font, 2}},
-                {"otc",  {"OpenType Collection", FilerFileCategory::Font, ColorFamily::Font, 4}},
-                {"woff", {"Web Font", FilerFileCategory::Font, ColorFamily::Font, 1}},
-                {"woff2",{"Web Font 2", FilerFileCategory::Font, ColorFamily::Font, 0}},
-                {"pfb",  {"Type 1 Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"pfa",  {"Type 1 Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"bdf",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"pcf",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"fon",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
-                {"fnt",  {"Bitmap Font", FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"so",   {[] { return Tr("Shared Library"); }, FilerFileCategory::Library, ColorFamily::Library, 0}},
+                {"dll",  {[] { return Tr("Dynamic Link Library"); }, FilerFileCategory::Library, ColorFamily::Library, 1}},
+                {"dylib",{[] { return Tr("Dynamic Library"); }, FilerFileCategory::Library, ColorFamily::Library, 2}},
+                {"a",    {[] { return Tr("Static Library"); }, FilerFileCategory::Library, ColorFamily::Library, 3}},
+                {"lib",  {[] { return Tr("Static Library"); }, FilerFileCategory::Library, ColorFamily::Library, 3}},
+                {"ttf",  {"TrueType", FilerFileCategory::Font, ColorFamily::Font, 3}},
+                {"ttc",  {[] { return Tr("TrueType Font Collection"); }, FilerFileCategory::Font, ColorFamily::Font, 4}},
+                {"otf",  {"OpenType", FilerFileCategory::Font, ColorFamily::Font, 2}},
+                {"otc",  {[] { return Tr("OpenType Font Collection"); }, FilerFileCategory::Font, ColorFamily::Font, 4}},
+                {"woff", {"WOFF", FilerFileCategory::Font, ColorFamily::Font, 1}},
+                {"woff2",{"WOFF2", FilerFileCategory::Font, ColorFamily::Font, 0}},
+                {"pfb",  {"Type 1", FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"pfa",  {"Type 1", FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"bdf",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"pcf",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"fon",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
+                {"fnt",  {[] { return Tr("Bitmap Font"); }, FilerFileCategory::Font, ColorFamily::Font, 5}},
             };
             return m;
         }
@@ -850,9 +647,15 @@ namespace UltraCanvas {
             static std::mutex mutex;
             static bool built = false;
             if (ext.empty()) return false;
+            // Audio by name, played here or not: GetAll would start GStreamer
+            // for a folder with one unknown extension in it.
+            if (IsMediaFileOfKind(MediaCodecKind::Audio, "file." + ext)) {
+                out = FilerFileCategory::Audio;
+                return true;
+            }
             std::lock_guard<std::mutex> lk(mutex);
             if (!built) {
-                for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
+                for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAllButAudio()) {
                     const FilerFileCategory c = CategoryFromMediaCategory(f.category);
                     byExtension.emplace(f.extension, c);
                     for (const std::string& alias : f.aliases)
@@ -1367,15 +1170,14 @@ namespace UltraCanvas {
         // folder of photos) and keeps that promise unbroken.
         std::shared_ptr<UCPixmap> RenderVectorDrawingPixmap(const std::string& path,
                                                             int w, int h, float scale) {
-            static std::mutex renderMutex;
-            std::lock_guard<std::mutex> lock(renderMutex);
+            const auto lock = LockVectorDrawing();
             if (auto pm = RenderVectorPreviewPixmap(path, w, h, scale)) return pm;
             // Formats no reader turns into a document, but a registered
             // graphics plugin can draw: the CorelDRAW files libcdr parses,
             // and anything else a plugin claims. The plugin's own element is
             // rendered into an offscreen context by UltraCanvasVectorRaster
-            // and handed back as pixels, which is why this shares the mutex
-            // above rather than getting one of its own.
+            // and handed back as pixels, which is why this is under the lock
+            // above, too.
             if (!IsVectorGraphicsPath(path)) return nullptr;
             VectorRasterOptions options;
             options.width = DeviceEdge(w, scale);
@@ -2174,17 +1976,21 @@ namespace UltraCanvas {
             bool tabular = false;
             if (!ExtractTextPreview(path, previewLines, tabular) || previewLines.empty()) return nullptr;
             const float s = std::max(1.0f, scale);
-            const int pw = std::max(16, static_cast<int>(std::lround(width * s)));
             const int ph = std::max(16, static_cast<int>(std::lround(height * s)));
+            // A page three quarters as wide as it is tall. The picture is the
+            // page and nothing beside it, as a PDF's page is: with the box's
+            // empty sides in it, a caller that fits it into a box of another
+            // shape drew the page smaller than the others.
+            const double pageH = ph - 2.0;
+            const double pageW = std::min(std::max(16.0, std::round(static_cast<double>(width) * s)) - 2.0,
+                                          std::round(pageH * 0.75));
+            const int pw = static_cast<int>(pageW) + 2;
             auto pixmap = std::make_shared<UCPixmap>();
             if (!pixmap->Init(pw, ph)) return nullptr;
             std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(pw, ph), nullptr);
             if (!ctx) return nullptr;
             ctx->Clear(Colors::Transparent);
-            // A page three quarters as wide as it is tall, centred.
-            const double pageH = ph - 2.0;
-            const double pageW = std::min(static_cast<double>(pw) - 2.0, pageH * 0.75);
-            const Rect2Dd page((pw - pageW) / 2.0, 1.0, pageW, pageH);
+            const Rect2Dd page(1.0, 1.0, pageW, pageH);
             ctx->DrawFilledRectangle(page, Colors::White, 1.0f, Color(170, 170, 170, 255));
             const double margin = std::max(2.0, pageW * 0.08);
             // A grid takes the smaller type of a sheet, so a few columns fit
@@ -3257,8 +3063,18 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasFilerWidget::IsDimmedEntry(const FilerEntry& e) const {
-        return fileTypeFilterMode == FilerTypeFilterMode::ShowDimmed &&
-               !EntryPassesFileTypeFilter(e);
+        return e.unavailable ||
+               (fileTypeFilterMode == FilerTypeFilterMode::ShowDimmed &&
+                !EntryPassesFileTypeFilter(e));
+    }
+
+    bool UltraCanvasFilerWidget::RefuseUnavailable(const std::vector<FilerEntry>& targets) const {
+        for (const FilerEntry& e : targets) {
+            if (!e.unavailable) continue;
+            if (onUnavailableUsed) onUnavailableUsed(e);
+            return true;
+        }
+        return false;
     }
 
     void UltraCanvasFilerWidget::ApplyFileTypeFilter(std::vector<FilerEntry>& list) {
@@ -3363,7 +3179,7 @@ namespace UltraCanvas {
             filterEmptyButton = CreateButton(
                     GetIdentifier() + "-filter-empty", 0, 0, 160, 30,
                     filterEmptyLabel);
-            StyleThemedButton(*filterEmptyButton, ButtonVariant::Primary, 5.0f,
+            StyleThemedButton(*filterEmptyButton, ButtonVariant::Primary,
                               style.fontFamily, style.fontSize, GetFollowTheme());
             // The search field keeps the keyboard while the user types the
             // filter; the click must not pull the focus away from it.
@@ -3470,16 +3286,14 @@ namespace UltraCanvas {
         gs.hoverColor   = style.toolHoverColor;
         gs.pressedColor = style.toolPressedColor;
         gs.borderWidth = 0.0f;
-        gs.cornerRadius = 4.0f;
         gs.useIconAsMask = true;
         gs.iconMaskColor = style.toolGlyphColor;
         hiddenNoticeSettingsButton->SetStyle(gs);
     }
 
     std::string UltraCanvasFilerWidget::HiddenNoticeText() const {
-        return hiddenItemCount == 1
-                ? std::string("1 item is hidden here")
-                : std::to_string(hiddenItemCount) + " items are hidden here";
+        return TrN("{n} item is hidden here", "{n} items are hidden here",
+                   static_cast<long long>(hiddenItemCount));
     }
 
     void UltraCanvasFilerWidget::UpdateHiddenNoticeButton() {
@@ -3492,7 +3306,7 @@ namespace UltraCanvas {
             hiddenNoticeButton = CreateButton(
                     GetIdentifier() + "-hidden-notice", 0, 0, 140, 24,
                     Tr("Show hidden files"));
-            StyleThemedButton(*hiddenNoticeButton, ButtonVariant::Primary, 4.0f,
+            StyleThemedButton(*hiddenNoticeButton, ButtonVariant::Primary,
                               style.fontFamily, style.smallFontSize, GetFollowTheme());
             // The strip is a notice, not a stop on the way through the
             // window: Tab must not land on it.
@@ -3515,7 +3329,7 @@ namespace UltraCanvas {
                     NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
             hiddenNoticeSettingsButton->SetIconSize(15, 15);
             hiddenNoticeSettingsButton->SetIconSpacing(0);
-            hiddenNoticeSettingsButton->SetTooltip("Settings for what is hidden here");
+            hiddenNoticeSettingsButton->SetTooltip(Tr("Settings for what is hidden here"));
             hiddenNoticeSettingsButton->SetAcceptsFocus(false);
             hiddenNoticeSettingsButton->SetOnClick([this]() {
                 if (onHiddenNoticeSettings) onHiddenNoticeSettings();
@@ -3626,7 +3440,9 @@ namespace UltraCanvas {
         auto it = m.find(e.extension);
         if (it != m.end()) {
             e.category = it->second.category;
-            e.typeName = CategoryTypeName(it->second.category, it->second.label);
+            e.typeName = it->second.description
+                    ? it->second.description()
+                    : CategoryTypeName(it->second.category, it->second.format);
         } else {
             // Not in the table: a format one of the registered plugins knows
             // still gets its real category (and with it its colour, its
@@ -3715,7 +3531,15 @@ namespace UltraCanvas {
                                                        bool isDirectory) const {
         FilerEntry e;
         if (StatEntryForPath(path, e)) return e;
-        e = FilerEntry();
+        e = UnavailableEntry(path, isDirectory);
+        e.unavailable = false;   // a question's picture, not an entry on display
+        return e;
+    }
+
+    FilerEntry UltraCanvasFilerWidget::UnavailableEntry(const std::string& path,
+                                                       bool isDirectory) {
+        FilerEntry e;
+        e.unavailable = true;
         e.path = path;
         e.name = PathToUtf8(PathFromUtf8(path).filename());
         if (e.name.empty()) e.name = path;
@@ -4012,10 +3836,8 @@ namespace UltraCanvas {
         e.attributes = attr;
 
         if (e.compressedSize > 0 && e.size > 0 && e.compressedSize <= e.size) {
-            char buf[32];
-            snprintf(buf, sizeof(buf), "%.0f%% compressed",
-                     100.0 * (1.0 - double(e.compressedSize) / double(e.size)));
-            e.info = buf;
+            e.info = TrF("{0}% compressed", std::lround(
+                    100.0 * (1.0 - double(e.compressedSize) / double(e.size))));
         }
         if (infoProvider) {
             std::string s = infoProvider(e);
@@ -4279,6 +4101,13 @@ namespace UltraCanvas {
             for (const FilerEntry& e : listed) previousStamps[e.path] = {e.modifiedTime, e.size};
         }
 
+        // What the host keeps on display although it is not there now: a rescan
+        // of the list has nothing to read for it, and keeps it as it is.
+        std::unordered_map<std::string, FilerEntry> unavailable;
+        if (fileListMode && !listRead)
+            for (const FilerEntry& e : filterAllEntries.empty() ? entries : filterAllEntries)
+                if (e.unavailable) unavailable.emplace(e.path, e);
+
         entries.clear();
         effectiveSizesValid = false;
         hoveredIndex = -1;
@@ -4367,7 +4196,8 @@ namespace UltraCanvas {
         } else if (fileListMode) {
             for (const std::string& p : fileListPaths) {
                 FilerEntry e;
-                if (!StatEntryForPath(p, e)) continue;
+                if (auto kept = unavailable.find(p); kept != unavailable.end()) e = kept->second;
+                else if (!StatEntryForPath(p, e)) continue;
                 if (e.isHidden && !showHiddenFiles) { ++heldBack; continue; }
                 entries.push_back(std::move(e));
             }
@@ -4737,13 +4567,13 @@ namespace UltraCanvas {
             int cmp = 0;
             switch (field) {
                 case FilerSortField::Name:
-                    cmp = CompareNoCase(a.name, b.name);
+                    cmp = UltraLocalisation::CompareText(a.name, b.name);
                     break;
                 case FilerSortField::Size:
                     cmp = a.size < b.size ? -1 : (a.size > b.size ? 1 : 0);
                     break;
                 case FilerSortField::Type:
-                    cmp = CompareNoCase(a.typeName, b.typeName);
+                    cmp = UltraLocalisation::CompareText(a.typeName, b.typeName);
                     break;
                 case FilerSortField::ModifiedDate:
                     cmp = a.modifiedTime < b.modifiedTime ? -1
@@ -4754,7 +4584,7 @@ namespace UltraCanvas {
                         : (a.createdTime > b.createdTime ? 1 : 0);
                     break;
             }
-            if (cmp == 0) cmp = CompareNoCase(a.name, b.name);
+            if (cmp == 0) cmp = UltraLocalisation::CompareText(a.name, b.name);
             return asc ? cmp < 0 : cmp > 0;
         });
     }
@@ -5043,11 +4873,18 @@ namespace UltraCanvas {
         // whatever else the FileLoader inventory reports for this build, so a
         // format a plugin registered is listed without the widget knowing it.
         for (const auto& [ext, info] : ExtensionTypeMap())
-            add(ext, info.label, info.category);
-        for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
+            add(ext, info.description ? info.description() : info.format, info.category);
+        // Audio by name here too: this is a page of switches, and it should
+        // not wait for GStreamer to start.
+        for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAllButAudio()) {
             const FilerFileCategory c = CategoryFromMediaCategory(f.category);
             add(f.extension, f.description, c);
             for (const std::string& alias : f.aliases) add(alias, f.description, c);
+        }
+        for (const MediaCodecRegistration& f : GetKnownMediaCodecs(MediaCodecKind::Audio)) {
+            add(f.extension, f.description, FilerFileCategory::Audio);
+            for (const std::string& alias : f.aliases)
+                add(alias, f.description, FilerFileCategory::Audio);
         }
         // Then every source-text extension the syntax highlighter knows, so
         // Display > Thumbnails > Text has a switch for each of them. Only
@@ -5502,6 +5339,19 @@ namespace UltraCanvas {
         return false;
     }
 
+    size_t UltraCanvasFilerWidget::SelectPaths(const std::vector<std::string>& paths) {
+        const std::unordered_set<std::string> wanted(paths.begin(), paths.end());
+        std::vector<size_t> found;
+        for (size_t i = 0; i < entries.size(); ++i)
+            if (wanted.count(entries[i].path)) found.push_back(i);
+        selection = std::move(found);
+        lastClickedIndex = selection.empty() ? -1 : static_cast<int>(selection.front());
+        if (!selection.empty()) EnsureSelectionVisible();
+        FireSelectionChanged();
+        RequestRedraw();
+        return selection.size();
+    }
+
     void UltraCanvasFilerWidget::FireSelectionChanged() {
         if (onSelectionChanged) onSelectionChanged(GetSelectedEntries());
     }
@@ -5584,6 +5434,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::EntriesToClipboard(
             const std::vector<FilerEntry>& targets, bool cut) {
+        if (RefuseUnavailable(targets)) return;
         clipboardPaths.clear();
         for (const FilerEntry& e : targets) clipboardPaths.push_back(e.path);
         clipboardCut = cut && !clipboardPaths.empty();
@@ -5662,16 +5513,20 @@ namespace UltraCanvas {
             indices.push_back(static_cast<size_t>(dragPressIndex));
         }
 
+        // What is not there now cannot be carried anywhere.
+        std::erase_if(indices, [this](size_t idx) {
+            return idx >= entries.size() || entries[idx].unavailable;
+        });
+
         dragPaths.clear();
-        for (size_t idx : indices)
-            if (idx < entries.size()) dragPaths.push_back(entries[idx].path);
+        for (size_t idx : indices) dragPaths.push_back(entries[idx].path);
         if (dragPaths.empty()) return;
 
         // Badge contents: the single dragged entry, or the item count.
         const FilerEntry& lead = entries[indices.front()];
         dragLabel = dragPaths.size() == 1
                 ? lead.name
-                : (std::to_string(dragPaths.size()) + " items");
+                : TrN("{n} item", "{n} items", static_cast<long long>(dragPaths.size()));
         dragLeadEntry = lead;
 
         draggingItems = true;
@@ -6444,7 +6299,7 @@ namespace UltraCanvas {
         auto places = std::make_shared<UltraCanvasContainer>(
                 "FilerOpPlaces", 0.0f, 2.0f * rowHeight + 6.0f + 20.0f);
         places->SetBackgroundColor(MixColors(style.backgroundColor, style.textColor, 0.05f));
-        places->SetBorderRadius(6.0f);
+        places->SetBorderRadius(ThemeRadius::Control);
         places->SetPadding(10.0f, 12.0f);
         places->layout.SetFlexColumn().SetFlexGap(6.0f)
                       .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -6484,7 +6339,7 @@ namespace UltraCanvas {
         auto card = [&](const std::string& id, const FilerEntry& pictured,
                         const std::string& name, const std::string& under, bool target) {
             auto box = std::make_shared<UltraCanvasContainer>(id, 0.0f, cardHeight);
-            box->SetBorders(1.0f, target ? accent : edge, 6.0f);
+            box->SetBorders(1.0f, target ? accent : edge, ThemeRadius::Control);
             if (target)
                 box->SetBackgroundColor(MixColors(style.backgroundColor, style.selectionColor, 0.45f));
             box->SetPadding(12.0f, 10.0f);
@@ -6795,7 +6650,7 @@ namespace UltraCanvas {
         strip->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                          .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         strip->SetBackgroundColor(roles.well);
-        strip->SetBorders(1.0f, roles.line, 8.0f);
+        strip->SetBorders(1.0f, roles.line, ThemeRadius::Surface);
         auto values = std::make_shared<std::vector<std::shared_ptr<UltraCanvasLabel>>>();
         for (size_t i = 0; i < initial.size(); ++i) {
             const std::string id = "FilerOpFigure" + std::to_string(i);
@@ -7455,7 +7310,7 @@ namespace UltraCanvas {
         // Name and reason alone (the summary): the name up to 45 % of the
         // list, the reason the rest - a reason in German or Finnish runs far
         // longer than "In use", and a fixed column cut it off mid-word.
-        constexpr int kScrollbarAndBorder = 18;
+        const int kScrollbarAndBorder = ScrollbarStyle().Gutter() + 6;   // the list's own bar
         int nameWidth = details ? (notes ? 230 : 270) : 280;
         int reasonWidth = details ? 90 : 260;
         if (notes && !details && !labels && width > 0) {
@@ -7894,6 +7749,28 @@ namespace UltraCanvas {
                                 [this]() { AfterPasteStretch(); });
     }
 
+#ifdef ULTRACANVAS_IOS
+    namespace {
+        // iOS: iCloud keeps a file it has not put on the device as a hidden
+        // stand-in, ".<name>.icloud", where the file would be. Walking a
+        // folder - a copy, a merge, the count before them - takes the file it
+        // stands for, never the stand-in: `child` becomes that file's path,
+        // `size` (if asked) the size it records. False for any other entry.
+        // `alsoHere` is true when the file is on the device too (a stand-in
+        // left behind), and is walked in its own right.
+        bool CloudStandIn(fs::path& child, bool& alsoHere, uint64_t* size = nullptr) {
+            std::string name;
+            uint64_t bytes = 0;
+            if (!FolderAccess::ReadCloudPlaceholder(PathToUtf8(child), name, bytes)) return false;
+            child = child.parent_path() / PathFromUtf8(name);
+            std::error_code ec;
+            alsoHere = fs::exists(child, ec);
+            if (size) *size = bytes;
+            return true;
+        }
+    }
+#endif
+
     void UltraCanvasFilerWidget::PasteWorkerLoop(PendingPaste* pp) {
         using ItemKind = PendingPaste::ItemKind;
         std::error_code ec;
@@ -7935,13 +7812,37 @@ namespace UltraCanvas {
                 advance();
                 continue;
             }
-            if (!fs::exists(UltraCanvas::PathFromUtf8(from), ec)) { advance(); continue; }
             // Cut-pasting into the folder the file already lives in is a no-op,
-            // and a folder must never be pasted into itself.
+            // and a folder must never be pasted into itself (below).
             if (pp->cut && from.parent_path() == PathFromUtf8(folder)) {
                 advance();
                 continue;
             }
+            // A file a cloud provider has not put on the device (iCloud's
+            // stand-in is all that is there) is listed under its own name, but
+            // nothing is at that path yet: it is fetched here, on the worker,
+            // where waiting for it holds nothing up. Cancel stops the wait.
+            if (FolderAccess::NeedsDownload(src)) {
+                FileOpItemCredit fetching{.op = op};
+                fetching.SetFile(PathToUtf8(from.filename()));
+                std::string why;
+                if (!FolderAccess::DownloadNow(src, why, [op]() {
+                        return op && op->cancelled.load();
+                    })) {
+                    if (op && op->cancelled.load()) {
+                        pp->stop = FileOpStop::Cancelled;
+                        return;
+                    }
+                    if (op) {
+                        std::lock_guard<std::mutex> lk(op->mutex);
+                        op->deferredErrors.push_back(TrF("\"{0}\" could not be downloaded: {1}",
+                                                         PathToUtf8(from.filename()), why));
+                    }
+                    advance();
+                    continue;
+                }
+            }
+            if (!fs::exists(UltraCanvas::PathFromUtf8(from), ec)) { advance(); continue; }
             const bool isDir = fs::is_directory(UltraCanvas::PathFromUtf8(from), ec);
             if (isDir && PathIsSameOrBelow(folder, src)) {
                 // The worker cannot report anything itself: the message is
@@ -7981,8 +7882,19 @@ namespace UltraCanvas {
                     // Nothing already in the existing folder is touched.
                     std::vector<std::string> children;
                     for (fs::directory_iterator it(UltraCanvas::PathFromUtf8(from), ec), endIt; !ec && it != endIt;
-                         it.increment(ec))
+                         it.increment(ec)) {
+#ifdef ULTRACANVAS_IOS
+                        // The file an iCloud stand-in stands for, which the
+                        // loop fetches when its turn comes (NeedsDownload).
+                        fs::path child = it->path();
+                        bool alsoHere = false;
+                        if (CloudStandIn(child, alsoHere)) {
+                            if (!alsoHere) children.push_back(PathToUtf8(child));
+                            continue;
+                        }
+#endif
                         children.push_back(PathToUtf8(it->path()));
+                    }
                     std::sort(children.begin(), children.end());
                     const auto at = static_cast<std::ptrdiff_t>(pp->next + 1);
                     pp->sources.insert(pp->sources.begin() + at, children.begin(), children.end());
@@ -8364,8 +8276,9 @@ namespace UltraCanvas {
                     // Nothing of a move that did not happen stays behind.
                     std::error_code cleanup;
                     fs::remove_all(PathFromUtf8(dest), cleanup);
-                    whyFailed = credit.Cancelled() ? Tr("cancelled")
-                                                   : renameError.message();
+                    whyFailed = credit.Cancelled()        ? Tr("cancelled")
+                              : !credit.failure.empty()  ? credit.failure
+                                                         : renameError.message();
                     return false;
                 }
                 // The copy is there; the original goes. Its entries are not
@@ -8396,7 +8309,9 @@ namespace UltraCanvas {
                 // "Try again" of the problem dialog paste alongside it.
                 std::error_code cleanup;
                 fs::remove_all(PathFromUtf8(dest), cleanup);
-                whyFailed = ec ? ec.message() : Tr("cancelled");
+                whyFailed = !credit.failure.empty() ? credit.failure
+                          : ec                       ? ec.message()
+                                                     : Tr("cancelled");
                 return false;
             }
         }
@@ -8882,7 +8797,7 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::DeleteEntries(
             const std::vector<FilerEntry>& victims, FilerDeleteMode preferred) {
-        if (victims.empty()) return;
+        if (victims.empty() || RefuseUnavailable(victims)) return;
         // An app-provided veto takes precedence over the built-in dialog so
         // existing hosts keep full control of the confirmation flow. It has
         // no trash / permanent choice to offer, so the delete goes the way
@@ -9036,7 +8951,7 @@ namespace UltraCanvas {
                     archive, archiveVictims[archive]);
             if (result != VirtualFS::VirtualFSResult::Ok) {
                 ReportError(TrF("Deleting inside {0} failed: {1}", archive,
-                                VirtualFS::VirtualFSResultToString(result)));
+                                VirtualFSResultText(result)));
                 continue;
             }
             for (const std::string& folder : archiveParents[archive])
@@ -9273,7 +9188,7 @@ namespace UltraCanvas {
                     AdvancePendingDelete();
                     continue;
                 }
-                std::string reason = ec ? ec.message() : std::string("unknown error");
+                std::string reason = ec ? ec.message() : Tr("unknown error");
                 if (inUse) reason = InUseReason(holders);
                 if (pd->skipFailedForAll) {
                     pd->skipped.push_back({e.path, failedPath.empty()
@@ -9517,29 +9432,45 @@ namespace UltraCanvas {
     std::string UltraCanvasFilerWidget::DescribeDelete(const FilerDeleteResult& r,
                                                        size_t requested) {
         if (requested == 0 || (r.items == 0 && r.skipped == 0 && !r.cancelled)) return {};
-        auto count = [](size_t n, const char* one, const char* many) {
-            return std::to_string(n) + " " + (n == 1 ? one : many);
-        };
-        const std::string done = r.toTrash ? "moved to the " + r.trashName
-                                           : std::string("deleted");
-        std::string what;
-        if (r.items == 1)
-            what = "\"" + RepairLegacyEncodedName(r.firstName) + "\"";
-        else if (r.folders == 0)
-            what = count(r.items, "file", "files");
-        else if (r.files == 0)
-            what = count(r.items, "folder", "folders");
-        else
-            what = count(r.items, "item", "items");
-        if (r.cancelled)
-            return "Delete cancelled - " + std::to_string(r.items) + " of "
-                 + count(requested, "item", "items") + " " + done;
-        // Short of the whole selection: skipped entries, and entries an
-        // administrator prompt that was declined left in place.
-        if (r.items < requested)
-            return std::to_string(r.items) + " of " + count(requested, "item", "items")
-                 + " " + done + " (" + std::to_string(requested - r.items) + " left)";
-        return what + " " + done;
+        // Cancelled, or short of the whole selection: skipped entries, and
+        // entries an administrator prompt that was declined left in place.
+        if (r.cancelled || r.items < requested) {
+            const long long total = static_cast<long long>(requested);
+            // Whole sentences for the trash by the platform's name for it: a
+            // name put in would not take the case the language wants.
+#if defined(_WIN32) || defined(_WIN64)
+            const std::string pattern = r.toTrash
+                    ? TrN("Moved {0} of {n} item to the Recycle Bin.",
+                          "Moved {0} of {n} items to the Recycle Bin.", total)
+                    : TrN("Deleted {0} of {n} item.", "Deleted {0} of {n} items.", total);
+#else
+            const std::string pattern = r.toTrash
+                    ? TrN("Moved {0} of {n} item to the Trash.",
+                          "Moved {0} of {n} items to the Trash.", total)
+                    : TrN("Deleted {0} of {n} item.", "Deleted {0} of {n} items.", total);
+#endif
+            const std::string text =
+                    LocalisationDetail::Substitute(pattern, {std::to_string(r.items)});
+            return r.cancelled ? Tr("Delete cancelled") + " - " + text : text;
+        }
+        const std::string name = RepairLegacyEncodedName(r.firstName);
+        const long long n = static_cast<long long>(r.items);
+        if (r.toTrash) {
+            // TrashDisplayName() is the English name ("Trash", "Recycle Bin"),
+            // and both are texts of the catalogues.
+            const std::string trash = Tr(r.trashName);
+            if (r.items == 1) return TrF("\"{0}\" moved to \"{1}\"", name, trash);
+            const std::string pattern =
+                    r.folders == 0 ? TrN("{n} file moved to \"{0}\"", "{n} files moved to \"{0}\"", n)
+                    : r.files == 0 ? TrN("{n} folder moved to \"{0}\"", "{n} folders moved to \"{0}\"", n)
+                                   : TrN("{n} item moved to \"{0}\"", "{n} items moved to \"{0}\"", n);
+            return LocalisationDetail::Substitute(pattern, {trash});
+        }
+        return TrF("Deleted: {0}",
+                   r.items == 1     ? "\"" + name + "\""
+                   : r.folders == 0 ? TrN("{n} file", "{n} files", n)
+                   : r.files == 0   ? TrN("{n} folder", "{n} folders", n)
+                                    : TrN("{n} item", "{n} items", n));
     }
 
     void UltraCanvasFilerWidget::ShowDeleteProblemDialog(const FilerEntry& entry,
@@ -10046,7 +9977,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::DuplicateSelection() {
         if (RefuseWriteHere(Tr("Cannot duplicate on a drive: there is no single server operation for it."))) return;
         std::vector<FilerEntry> sources = GetSelectedEntries();
-        if (sources.empty()) return;
+        if (sources.empty() || RefuseUnavailable(sources)) return;
         std::vector<std::string> paths;
         paths.reserve(sources.size());
         for (const FilerEntry& e : sources) paths.push_back(e.path);
@@ -10070,7 +10001,7 @@ namespace UltraCanvas {
         } else if (RefuseWriteHere(Tr("Cannot rename on a drive: there is no single server operation for it."))) {
             return;
         }
-        if (entryIndex >= entries.size()) return;
+        if (entryIndex >= entries.size() || RefuseUnavailable({entries[entryIndex]})) return;
         CancelPendingRename();   // the editor opens now; drop any armed click
         // Only one editor at a time. A refresh held for the one open stays
         // held for this one: run now, it would move `entryIndex`.
@@ -10522,7 +10453,17 @@ namespace UltraCanvas {
         std::error_code ec;
         const fs::path root(UltraCanvas::PathFromUtf8(path));
         const fs::file_status st = fs::status(root, ec);   // follows links, as the copy does
-        if (ec) return true;
+        if (ec) {
+#ifdef ULTRACANVAS_IOS
+            // A file not on the device yet: the size its stand-in records,
+            // which is what the copy will carry once it has been fetched.
+            fs::path standIn = PathFromUtf8(FolderAccess::CloudPlaceholderPath(path));
+            bool alsoHere = false;
+            uint64_t size = 0;
+            if (CloudStandIn(standIn, alsoHere, &size)) bytes = size;
+#endif
+            return true;
+        }
         if (!fs::is_directory(st)) {
             if (!fs::is_regular_file(st)) return true;
             const uintmax_t size = fs::file_size(root, ec);
@@ -10536,6 +10477,20 @@ namespace UltraCanvas {
             if (iterEc) break;
             if (credit.Cancelled()) return false;
             ++entries;
+#ifdef ULTRACANVAS_IOS
+            {
+                // iCloud's stand-in counts as the file it stands for - unless
+                // that file is here too, and counted in its own right.
+                fs::path standIn = it->path();
+                bool alsoHere = false;
+                uint64_t size = 0;
+                if (CloudStandIn(standIn, alsoHere, &size)) {
+                    if (alsoHere) --entries;
+                    else bytes += size;
+                    continue;
+                }
+            }
+#endif
             std::error_code fec;
             // symlink_status, because a link's target is counted where the
             // target lives - or not at all, when it leaves the tree.
@@ -10724,14 +10679,39 @@ namespace UltraCanvas {
             if (ec) return false;
             credit.Step(1, PathToUtf8(source.filename()));
             credit.CountItem();
+            // The folder's entries are read first and copied after: a copy
+            // that changes the folder as it goes (on iOS a fetched file takes
+            // its stand-in's place) must not change what the listing yields.
+            std::vector<fs::path> children;
             std::error_code iterEc;
             fs::directory_iterator it(UltraCanvas::PathFromUtf8(source), iterEc), end;
             if (iterEc) { ec = iterEc; return false; }
             for (; it != end; it.increment(iterEc)) {
                 if (iterEc) { ec = iterEc; return false; }
+                children.push_back(it->path());
+            }
+            for (fs::path& child : children) {
                 if (credit.Cancelled()) return false;
-                if (!CopyTreeWithProgress(PathToUtf8(it->path()),
-                                          PathToUtf8(target / it->path().filename()),
+#ifdef ULTRACANVAS_IOS
+                // A file iCloud has not put on the device: fetched here, and
+                // copied in its stand-in's place. Cancel stops the wait.
+                bool alsoHere = false;
+                if (CloudStandIn(child, alsoHere)) {
+                    if (alsoHere) continue;
+                    credit.SetFile(PathToUtf8(child.filename()));
+                    std::string why;
+                    if (!FolderAccess::DownloadNow(PathToUtf8(child), why,
+                                                   [&credit]() { return credit.Cancelled(); })) {
+                        if (credit.Cancelled()) return false;
+                        credit.failure = TrF("\"{0}\" could not be downloaded: {1}",
+                                             PathToUtf8(child.filename()), why);
+                        ec = std::make_error_code(std::errc::io_error);
+                        return false;
+                    }
+                }
+#endif
+                if (!CopyTreeWithProgress(PathToUtf8(child),
+                                          PathToUtf8(target / child.filename()),
                                           credit, ec))
                     return false;
             }
@@ -11374,15 +11354,19 @@ namespace UltraCanvas {
 
     std::string UltraCanvasFilerWidget::DescribeCompressParameters(
             const std::string& extension, const FilerTarSettings& tar) {
+        // What is stored with each file: "Each file: own modification time,
+        // own permissions; links as links".
+        auto stored = [](const std::string& what, bool linksAsLinks) {
+            return TrF("Each file: {0}", what) + "; " +
+                   (linksAsLinks ? Tr("links as links") : Tr("links as the files they point to"));
+        };
         // ZIP and 7-Zip pack at libarchive's defaults.
         if (extension == "zip")
-            return "zip -r -6 <files>   (Deflate, level 6)\n"
-                   "Each file: own modification time, own permissions; "
-                   "links as the files they point to";
+            return "zip -r -6 <files>   (" + TrF("{0}, level {1}", "Deflate", 6) + ")\n" +
+                   stored(Tr("own modification time") + ", " + Tr("own permissions"), false);
         if (extension == "7z")
-            return "7z a -m0=LZMA -mx=6 <files>   (LZMA, level 6)\n"
-                   "Each file: own modification time; "
-                   "links as the files they point to";
+            return "7z a -m0=LZMA -mx=6 <files>   (" + TrF("{0}, level {1}", "LZMA", 6) + ")\n" +
+                   stored(Tr("own modification time"), false);
         if (!IsTarExtension(extension)) return std::string();
 
         std::string command = "tar";
@@ -11411,12 +11395,12 @@ namespace UltraCanvas {
         else
             command += " -cf - <files> | " + compressor;
 
-        std::string kept = "Each file: ";
-        kept += tar.keepTimestamps ? "own modification time" : "the packing time";
-        kept += tar.keepPermissions ? ", own permissions" : ", permissions 0644 (folders 0755)";
-        kept += tar.keepOwner ? ", owner and group" : ", no owner";
-        kept += tar.storeSymlinks ? "; links as links" : "; links as the files they point to";
-        return command + "\n" + kept;
+        const std::string kept =
+                (tar.keepTimestamps ? Tr("own modification time") : Tr("the packing time")) + ", " +
+                (tar.keepPermissions ? Tr("own permissions")
+                                     : TrF("permissions {0} (folders {1})", "0644", "0755")) + ", " +
+                (tar.keepOwner ? Tr("owner and group") : Tr("no owner"));
+        return command + "\n" + stored(kept, tar.storeSymlinks);
     }
 
     void UltraCanvasFilerWidget::CompressSelection(const std::string& extension) {
@@ -11912,7 +11896,7 @@ namespace UltraCanvas {
             std::function<void()> action) {
         auto button = CreateButton(identifier, 0, 0, 104, 30, label);
         StyleThemedButton(*button, primary ? ButtonVariant::Primary : ButtonVariant::Standard,
-                          5.0f, style.fontFamily, style.fontSize, GetFollowTheme());
+                          style.fontFamily, style.fontSize, GetFollowTheme());
         // The name editor keeps the keyboard: a click on Compress / Cancel must
         // not pull the focus out of the field it is about to act on.
         button->SetAcceptsFocus(false);
@@ -12225,10 +12209,10 @@ namespace UltraCanvas {
                               it.rect.width, it.rect.height);
                     Color fillc = style.selectionColor; fillc.a = 130;
                     ctx->SetFillPaint(fillc);
-                    ctx->FillRoundedRectangle(Rect2Dd(r), 6);
+                    ctx->FillRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                     ctx->SetStrokePaint(style.selectionBorderColor);
                     ctx->SetStrokeWidth(2.5f);
-                    ctx->DrawRoundedRectangle(Rect2Dd(r), 6);
+                    ctx->DrawRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                     break;
                 }
             }
@@ -12557,10 +12541,10 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::OpenSelectionWithChooser() {
-        std::vector<std::string> paths;
+        std::vector<FilerEntry> files;
         for (const FilerEntry& e : GetSelectedEntries())
-            if (!e.isDirectory) paths.push_back(e.path);
-        if (paths.empty()) return;
+            if (!e.isDirectory) files.push_back(e);
+        if (files.empty()) return;
 
         const FileAssociations::ApplicationFilter filter =
                 FileAssociations::GetApplicationFilter();
@@ -12582,13 +12566,23 @@ namespace UltraCanvas {
         // while it is open), so the result is delivered through a weak ref.
         std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
         UltraCanvasFileLoader::OpenFileDialog(opts,
-                [weakSelf, paths](DialogResult result, const std::string& appPath) {
+                [weakSelf, files](DialogResult result, const std::string& appPath) {
             if (result != DialogResult::OK || appPath.empty()) return;
             auto self = std::dynamic_pointer_cast<UltraCanvasFilerWidget>(weakSelf.lock());
-            std::string error;
-            if (!FileAssociations::OpenWithApplicationPath(appPath, paths, error)) {
-                if (self) self->ReportError(error);
-            }
+            auto launch = [weakSelf, appPath](const std::vector<FilerEntry>& here) {
+                std::vector<std::string> paths;
+                for (const FilerEntry& e : here) paths.push_back(e.path);
+                std::string error;
+                if (!FileAssociations::OpenWithApplicationPath(appPath, paths, error)) {
+                    auto self = std::dynamic_pointer_cast<UltraCanvasFilerWidget>(weakSelf.lock());
+                    if (self) self->ReportError(error);
+                }
+            };
+            // Files not on the device yet come first: the application could
+            // read nothing at their paths. Without the widget there is nothing
+            // to fetch them with, and the application gets the paths as they are.
+            if (self) self->FetchEntriesThen(files, launch);
+            else launch(files);
         });
     }
 
@@ -12603,18 +12597,24 @@ namespace UltraCanvas {
         }
         // Several files in one call, so applications that group their
         // documents open them in one window — the service splits the
-        // selection per default handler itself.
-        std::vector<std::string> paths;
-        std::error_code ec;
-        for (const FilerEntry& e : sel) {
-            if (e.isDirectory) continue;
-            if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(e.path), ec) || ec) continue;
-            paths.push_back(e.path);
-        }
-        if (paths.empty()) return;
-        std::string error;
-        if (!FileAssociations::OpenWithDefaultApplication(paths, error))
-            ReportError(error);
+        // selection per default handler itself. Files not on the device yet
+        // are fetched first, all of them, and the call waits for the last.
+        std::vector<FilerEntry> files;
+        for (const FilerEntry& e : sel)
+            if (!e.isDirectory) files.push_back(e);
+        if (files.empty()) return;
+        FetchEntriesThen(std::move(files), [this](std::vector<FilerEntry> here) {
+            std::vector<std::string> paths;
+            std::error_code ec;
+            for (const FilerEntry& e : here) {
+                if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(e.path), ec) || ec) continue;
+                paths.push_back(e.path);
+            }
+            if (paths.empty()) return;
+            std::string error;
+            if (!FileAssociations::OpenWithDefaultApplication(paths, error))
+                ReportError(error);
+        });
     }
 
     void UltraCanvasFilerWidget::AddOpenWithApp(const FilerOpenWithApp& app) {
@@ -12849,7 +12849,8 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::EnsureLayout() {
         auto b = GetLocalBounds();
         int w = static_cast<int>(b.width), h = static_cast<int>(b.height);
-        if (!layoutValid || w != lastAreaW || h != lastAreaH) {
+        const int gutter = style.scrollbarStyle.Gutter();   // another width in the theme lays out again
+        if (!layoutValid || w != lastAreaW || h != lastAreaH || gutter != lastGutter) {
             // A changed display area reflows the view, so the scroll offset
             // has to be re-derived instead of kept (see ScrollAnchor): note
             // which entry the viewport is anchored to while the old layout is
@@ -12857,11 +12858,12 @@ namespace UltraCanvas {
             // resize does this — a relayout at an unchanged size comes from a
             // rescan or a view switch, which bring their own scroll position.
             const bool resized = lastAreaW >= 0 && lastAreaH >= 0
-                                 && (w != lastAreaW || h != lastAreaH);
+                                 && (w != lastAreaW || h != lastAreaH || gutter != lastGutter);
             ScrollAnchor anchor;
             if (resized) anchor = CaptureScrollAnchor();
             lastAreaW = w;
             lastAreaH = h;
+            lastGutter = gutter;
             RecomputeLayout();
             layoutValid = true;
             RestoreScrollAnchor(anchor);
@@ -12977,7 +12979,7 @@ namespace UltraCanvas {
             for (size_t k = 1; k < vis.size(); ++k)
                 othersTotal += detailsColumnWidths[vis[k]];
             detailsColumnWidths[0] = std::max(kMinNameColumnWidth,
-                                              area.width - othersTotal - kScrollbarGutter);
+                                              area.width - othersTotal - ScrollbarRoom());
         }
 
         int x = area.x;
@@ -12998,7 +13000,7 @@ namespace UltraCanvas {
         // A row spans the table, and at least the view: the strip right of
         // a table narrower than the widget still selects and opens the entry.
         const int tableWidth = x - area.x;
-        const int rowWidth = std::max(tableWidth, area.width - kScrollbarGutter);
+        const int rowWidth = std::max(tableWidth, area.width - ScrollbarRoom());
         int rowH = style.detailsRowHeight;
         int y = area.y + detailsHeaderHeight;
         for (size_t i = 0; i < entries.size(); ++i) {
@@ -13014,8 +13016,11 @@ namespace UltraCanvas {
         // edge where an exactly fitting table has it; no wider than the view
         // (no sideways scrolling) while the table fits.
         contentWidth = std::max(area.width,
-                                tableWidth + kScrollbarGutter + 2 * style.outerPadding);
+                                tableWidth + ScrollbarRoom() + 2 * style.outerPadding);
         contentHeight = y + style.outerPadding;
+        // The last row clears the bar along the bottom.
+        if (contentWidth > static_cast<int>(GetLocalBounds().width))
+            contentHeight += std::max(0, style.scrollbarStyle.Gutter() - style.outerPadding);
     }
 
     void UltraCanvasFilerWidget::LayoutList(const Rect2Di& area) {
@@ -13023,6 +13028,14 @@ namespace UltraCanvas {
         int colW = std::max(kMinListColumnWidth, style.listColumnWidth);
         int gap = kListColumnGap;
         int rowsPerColumn = std::max(1, area.height / rowH);
+        const auto widthOf = [&](int rows) {
+            const int columns = (static_cast<int>(entries.size()) + rows - 1) / rows;
+            return columns * (colW + gap) - gap + 2 * style.outerPadding;
+        };
+        // Columns past the view bring the bar along the bottom, and the last
+        // row clears it.
+        if (widthOf(rowsPerColumn) > static_cast<int>(GetLocalBounds().width))
+            rowsPerColumn = std::max(1, (area.height - std::max(0, style.scrollbarStyle.Gutter() - style.outerPadding)) / rowH);
         for (size_t i = 0; i < entries.size(); ++i) {
             int col = static_cast<int>(i) / rowsPerColumn;
             int row = static_cast<int>(i) % rowsPerColumn;
@@ -13034,9 +13047,7 @@ namespace UltraCanvas {
                                    it.rect.y + 2, rowH - 4, rowH - 4);
             items.push_back(it);
         }
-        int cols = (static_cast<int>(entries.size()) + rowsPerColumn - 1)
-                   / std::max(1, rowsPerColumn);
-        contentWidth = cols * (colW + gap) - gap + 2 * style.outerPadding;
+        contentWidth = widthOf(rowsPerColumn);
         contentHeight = area.height;
     }
 
@@ -13048,8 +13059,7 @@ namespace UltraCanvas {
         // (reserved uniformly so the grid stays aligned).
         int datasetH = DatasetLineCount() * DatasetLineHeight();
         int tileW = edge;
-        int scrollbarGutter = 10;
-        int availW = area.width - scrollbarGutter;
+        int availW = area.width - ScrollbarRoom();
         int cols = std::max(1, (availW + gap) / (tileW + gap));
         // Flexible tile widths (Explorer-style): the leftover strip on the
         // right — too narrow for one more column — is folded into the tiles,
@@ -13131,7 +13141,7 @@ namespace UltraCanvas {
         for (size_t i = 0; i < entries.size(); ++i) {
             ItemLayout it;
             it.entryIndex = i;
-            it.rect = Rect2Di(area.x, y, area.width - kScrollbarGutter, rowH);
+            it.rect = Rect2Di(area.x, y, area.width - ScrollbarRoom(), rowH);
             it.imageRect = Rect2Di(area.x + 4 + FavoriteMarkGutter(), y + 3,
                                    rowH - 6, rowH - 6);
             items.push_back(it);
@@ -13306,61 +13316,50 @@ namespace UltraCanvas {
         return !IsHorizontal();
     }
 
-    UltraCanvasFilerWidget::ScrollbarGeom
-    UltraCanvasFilerWidget::ScrollbarGeometry(bool horizontal) const {
-        ScrollbarGeom g;
-        if (horizontal ? !ScrollsHorizontally() : !ScrollsVertically()) return g;
-        auto b = GetLocalBounds();
-        constexpr int kBarThickness = 6;
-        constexpr int kMinThumb = 30;
-        if (horizontal) {
-            int maxX = MaxScrollX();
-            if (maxX <= 0) return g;
-            int y = static_cast<int>(b.y + b.height) - InfoBarHeight()
-                    - kBarThickness - 2;
-            // Stops short of the vertical bar's column when there is one, so
-            // the two thumbs never overlap in the corner.
-            int trackW = static_cast<int>(b.width);
-            if (ScrollsVertically() && MaxScrollY() > 0) trackW -= kBarThickness + 4;
-            trackW = std::max(1, trackW);
-            double frac = static_cast<double>(b.width) / std::max(1, contentWidth);
-            int thumbW = std::min(trackW, std::max(kMinThumb, static_cast<int>(trackW * frac)));
-            int travel = std::max(0, trackW - thumbW);
-            int tx = static_cast<int>(b.x) + (maxX > 0 ? travel * scrollOffsetX / maxX : 0);
-            g.active = true; g.horizontal = true; g.travel = travel; g.maxScroll = maxX;
-            g.track = Rect2Di(static_cast<int>(b.x), y, trackW, kBarThickness);
-            g.thumb = Rect2Di(tx, y, thumbW, kBarThickness);
+    void UltraCanvasFilerWidget::LayoutScrollbars() {
+        const auto b = GetLocalBounds();
+        const Rect2Dd view(b.x, b.y, b.width, b.height - InfoBarHeight());
+        const bool both = ScrollsVertically() && ScrollsHorizontally() && MaxScrollY() > 0 && MaxScrollX() > 0;
+        if (ScrollsVertically()) {
+            verticalBar.Layout(style.scrollbarStyle, ScrollbarPainter::Strip(view, style.scrollbarStyle, false, both),
+                               false, view.height, contentHeight, scrollOffsetY);
         } else {
-            int maxY = MaxScrollY();
-            if (maxY <= 0) return g;
-            int viewH = static_cast<int>(b.height) - InfoBarHeight();
-            int x = static_cast<int>(b.x + b.width) - kBarThickness - 2;
-            double frac = static_cast<double>(viewH) / std::max(1, contentHeight);
-            int thumbH = std::max(kMinThumb, static_cast<int>(viewH * frac));
-            int travel = std::max(0, viewH - thumbH);
-            int ty = static_cast<int>(b.y) + (maxY > 0 ? travel * scrollOffsetY / maxY : 0);
-            g.active = true; g.horizontal = false; g.travel = travel; g.maxScroll = maxY;
-            g.track = Rect2Di(x, static_cast<int>(b.y), kBarThickness, viewH);
-            g.thumb = Rect2Di(x, ty, kBarThickness, thumbH);
+            verticalBar.Hide();
         }
-        return g;
+        if (ScrollsHorizontally()) {
+            horizontalBar.Layout(style.scrollbarStyle, ScrollbarPainter::Strip(view, style.scrollbarStyle, true, both),
+                                 true, view.width, contentWidth, scrollOffsetX);
+        } else {
+            horizontalBar.Hide();
+        }
     }
 
-    void UltraCanvasFilerWidget::ScrollThumbTo(int thumbLeadPx, bool horizontal) {
-        ScrollbarGeom g = ScrollbarGeometry(horizontal);
-        if (!g.active || g.travel <= 0) return;
-        // Dragging the thumb positions the view directly: a glide chasing the
-        // pointer would lag behind the grabbed thumb.
-        CancelScrollAnimations();
-        auto b = GetLocalBounds();
-        if (g.horizontal) {
-            int rel = clampi(thumbLeadPx - static_cast<int>(b.x), 0, g.travel);
-            scrollOffsetX = rel * g.maxScroll / g.travel;
-        } else {
-            int rel = clampi(thumbLeadPx - static_cast<int>(b.y), 0, g.travel);
-            scrollOffsetY = rel * g.maxScroll / g.travel;
+    bool UltraCanvasFilerWidget::PressScrollbars(const Point2Di& local) {
+        LayoutScrollbars();
+        for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar}) {
+            const ScrollbarPart part = bar->Press(local);
+            if (part == ScrollbarPart::Outside) continue;
+            if (part != ScrollbarPart::Thumb) {   // the track turns a page
+                const double page = part == ScrollbarPart::TrackBefore ? -bar->Page() : bar->Page();
+                if (bar == &verticalBar) scrollAnimY.AnimateBy(page, 0, MaxScrollY());
+                else scrollAnimX.AnimateBy(page, 0, MaxScrollX());
+                return true;
+            }
+            // The pointer is parked on the bar for the whole drag, not on a
+            // file: drop the hover so its icon menu does not sit under the
+            // thumb the user is dragging.
+            hoveredIndex = -1;
+            HideHoverTooltip();
+            // Capture the mouse so the drag keeps tracking even when the
+            // pointer leaves the widget (the vertical scrollbar hugs the right
+            // edge, so dragging right would otherwise trigger a MouseLeave that
+            // killed the drag). Captured MouseMove/MouseUp come here directly
+            // and the spurious leave is never sent.
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+            RequestRedraw();
+            return true;
         }
-        ClampScroll();
+        return false;
     }
 
     void UltraCanvasFilerWidget::EnsureVisible(size_t entryIndex) {
@@ -13586,18 +13585,18 @@ namespace UltraCanvas {
                 fsty.fontFamily = style.fontFamily;
                 fsty.fontSize = style.fontSize;
                 ctx->SetFontStyle(fsty);
-                ctx->DrawTextInRect("(no folder)", Rect2Dd(bounds));
+                ctx->DrawTextInRect(Tr("(no folder)"), Rect2Dd(bounds));
             } else if (!nameFilter.empty()) {
                 // The filter hid everything; the host's escalation button
                 // (e.g. "Search in sub folders") is drawn under this by
                 // Render.
                 DrawEmptyState(ctx, bounds,
-                               "No matches for \"" + nameFilter + "\"");
+                               TrF("No matches for \"{0}\"", nameFilter));
             } else if (typeFilteredCount > 0 &&
                        fileTypeFilterMode == FilerTypeFilterMode::Hide) {
                 // The folder has files, just none of the type the host asked
                 // for - "Folder is empty!" would send the user elsewhere.
-                DrawEmptyState(ctx, bounds, "No files of the chosen type");
+                DrawEmptyState(ctx, bounds, Tr("No files of the chosen type"));
             } else if (!listingPendingStatus.empty()) {
                 // A remote folder still on its way: not "empty", which it may
                 // well not be. Nothing over the area - the bar along its foot
@@ -13607,8 +13606,8 @@ namespace UltraCanvas {
                 DrawEmptyState(ctx, bounds, listingFailureNotice);
             } else {
                 DrawEmptyState(ctx, bounds,
-                               !fileListMode ? std::string("Folder is empty!")
-                               : fileListEmptyMessage.empty() ? std::string("No entries")
+                               !fileListMode ? Tr("Folder is empty!")
+                               : fileListEmptyMessage.empty() ? Tr("No entries")
                                                               : fileListEmptyMessage);
             }
             DrawSelectionInfoBar(ctx, bounds);
@@ -13677,7 +13676,7 @@ namespace UltraCanvas {
                 Color wash = style.backgroundColor;
                 wash.a = 150;
                 ctx->SetFillPaint(wash);
-                ctx->FillRoundedRectangle(Rect2Dd(item.rect), 5);
+                ctx->FillRoundedRectangle(Rect2Dd(item.rect), ThemeCorners(ThemeRadius::Control));
             }
         }
         ctx->PopState();
@@ -13701,6 +13700,8 @@ namespace UltraCanvas {
             viewType != FilerViewType::TreeMap) {
             for (const ItemLayout& item : items) {
                 if (static_cast<int>(item.entryIndex) != hoveredIndex) continue;
+                // Copy, cut, rename, delete: nothing an absent file can do.
+                if (entries[item.entryIndex].unavailable) break;
                 Rect2Di clip = bounds;
                 if (viewType == FilerViewType::Details) {
                     int headerBottom = ContentBounds().y + detailsHeaderHeight;
@@ -13715,7 +13716,7 @@ namespace UltraCanvas {
                 break;
             }
         }
-        DrawScrollbar(ctx);
+        DrawScrollbars(ctx);
         DrawSelectionInfoBar(ctx, bounds);
         // Drop-folder highlight above the whole view (including chrome); the
         // badge travels on the window overlay so it survives the widget border.
@@ -13738,10 +13739,10 @@ namespace UltraCanvas {
                           it.rect.width, it.rect.height);
                 Color fillc = style.selectionColor; fillc.a = 130;
                 ctx->SetFillPaint(fillc);
-                ctx->FillRoundedRectangle(Rect2Dd(r), 6);
+                ctx->FillRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                 ctx->SetStrokePaint(style.selectionBorderColor);
                 ctx->SetStrokeWidth(2.5f);
-                ctx->DrawRoundedRectangle(Rect2Dd(r), 6);
+                ctx->DrawRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                 break;
             }
         } else if (incomingDropActive && !draggingItems) {
@@ -13752,7 +13753,7 @@ namespace UltraCanvas {
                           std::max(0, bounds.width - 3), std::max(0, bounds.height - 3));
             ctx->SetStrokePaint(style.selectionBorderColor);
             ctx->SetStrokeWidth(2.5f);
-            ctx->DrawRoundedRectangle(frame, 6);
+            ctx->DrawRoundedRectangle(frame, ThemeCorners(ThemeRadius::Control));
         }
 
         // The badge that follows the cursor is NOT drawn here: it has to stay
@@ -13778,10 +13779,10 @@ namespace UltraCanvas {
 
         Color back = style.backgroundColor; back.a = 235;
         ctx->SetFillPaint(back);
-        ctx->FillRoundedRectangle(Rect2Dd(badgeRect), 5);
+        ctx->FillRoundedRectangle(Rect2Dd(badgeRect), ThemeCorners(ThemeRadius::Control));
         ctx->SetStrokePaint(style.selectionBorderColor);
         ctx->SetStrokeWidth(1.0f);
-        ctx->DrawRoundedRectangle(Rect2Dd(badgeRect), 5);
+        ctx->DrawRoundedRectangle(Rect2Dd(badgeRect), ThemeCorners(ThemeRadius::Control));
 
         DrawEntryIcon(ctx, dragLeadEntry,
                       Rect2Di(badgeRect.x + padX,
@@ -15187,6 +15188,30 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    UltraCanvasFilerWidget::PreviewFetch UltraCanvasFilerWidget::FetchForPreview(
+            const std::string& path, const std::function<bool()>& stop) const {
+        if (!FolderAccess::NeedsDownload(path)) return PreviewFetch::NotNeeded;
+        const uint64_t limit = previewDownloadLimit.load();
+        if (limit == 0) return PreviewFetch::TooBig;
+        // Its size: what iCloud's stand-in records, else what the provider
+        // lists the file at. Unknown (0) is not held against it.
+        uint64_t size = 0;
+        std::string name;
+        if (!FolderAccess::ReadCloudPlaceholder(FolderAccess::CloudPlaceholderPath(path),
+                                                name, size)) {
+            std::error_code ec;
+            const uintmax_t listed = fs::file_size(PathFromUtf8(path), ec);
+            if (!ec) size = static_cast<uint64_t>(listed);
+        }
+        if (size > limit) return PreviewFetch::TooBig;
+        std::string why;
+        if (FolderAccess::DownloadNow(path, why, stop)) return PreviewFetch::Fetched;
+        if (stop && stop()) return PreviewFetch::Stopped;
+        debugOutput << "UltraCanvasFilerWidget: \"" << path
+                    << "\" could not be downloaded for its preview: " << why << std::endl;
+        return PreviewFetch::Failed;
+    }
+
     void UltraCanvasFilerWidget::ThumbnailWorkerMain() {
         // Where native icon extraction goes through the OS shell it wants
         // the calling thread to have joined a COM apartment; held for the
@@ -15337,13 +15362,27 @@ namespace UltraCanvas {
             }
 
             if (!textPath.empty()) {
+                // A document a cloud provider has not put on the device is
+                // fetched first (within the preview download limit); one
+                // that is not - too big, or the provider could not deliver
+                // it - keeps its icon, with no retries to fetch it again.
+                const PreviewFetch fetched = FetchForPreview(
+                        textPath, [this, &textPath, textGeneration]() {
+                    std::lock_guard<std::mutex> lk(thumbMutex);
+                    return thumbShutdown || textGeneration != thumbGeneration ||
+                           textSlots.find(textPath) == textSlots.end();
+                });
+                const bool notFetched = fetched == PreviewFetch::TooBig ||
+                                        fetched == PreviewFetch::Failed;
                 // Reading + un-wrapping a document, outside the lock.
                 TextPreviewSnippet snippet;
                 bool readable = false;
-                RunGuarded("text preview", textPath, [&]() {
-                    readable = ExtractTextPreview(textPath, snippet.lines,
-                                                  snippet.tabular);
-                });
+                if (!notFetched && fetched != PreviewFetch::Stopped) {
+                    RunGuarded("text preview", textPath, [&]() {
+                        readable = ExtractTextPreview(textPath, snippet.lines,
+                                                      snippet.tabular);
+                    });
+                }
                 bool textReport = false;
                 {
                     std::lock_guard<std::mutex> lk(thumbMutex);
@@ -15356,11 +15395,13 @@ namespace UltraCanvas {
                             slot.state = TextPreviewState::Ready;
                             slot.snippet = std::move(snippet);
                             textReport = true;
-                        } else if (!readable &&
+                        } else if (!readable && !notFetched &&
                                    ++slot.attempts < kUnreadableMaxAttempts) {
                             // The file could not be read - said by the reader
                             // itself, so no second open is needed to find out.
                             // Not an answer about the file: try again shortly.
+                            // (A download that was stopped comes back here
+                            // too: the tile asks again when it is in view.)
                             slot.state = TextPreviewState::Pending;
                             slot.retryAfter = std::chrono::steady_clock::now() +
                                               kUnreadableRetryDelay * slot.attempts;
@@ -15390,7 +15431,25 @@ namespace UltraCanvas {
             // A throw out of a decoder leaves `pm` empty: the slot is marked
             // Failed below and the tile keeps its glyph.
             std::shared_ptr<UCPixmap> pm;
-            const bool nativeIcon = NativeFileIconAvailable(req.path);
+            // A file a cloud provider has not put on the device (iOS: an
+            // iCloud stand-in) is fetched first, here on the worker, when it
+            // is within the preview download limit. The download stops when
+            // the tile is no longer wanted - scrolled away, another folder,
+            // the view closing - and that request comes back as any other.
+            // One not fetched (too big, or not delivered) is read by nothing
+            // below, and is not retried: a retry would only download again.
+            const std::string reqKey = ThumbSlotKey(req.path, req.w, req.h,
+                                                    req.fit, req.scale);
+            const PreviewFetch fetched = FetchForPreview(req.path, [this, &req, &reqKey]() {
+                std::lock_guard<std::mutex> lk(thumbMutex);
+                return thumbShutdown || req.generation != thumbGeneration ||
+                       thumbSlots.find(reqKey) == thumbSlots.end();
+            });
+            const bool notFetched = fetched == PreviewFetch::TooBig ||
+                                    fetched == PreviewFetch::Failed;
+            const bool fetchStopped = fetched == PreviewFetch::Stopped;
+            const bool readFile = !notFetched && !fetchStopped;
+            const bool nativeIcon = readFile && NativeFileIconAvailable(req.path);
             // The file as it is before anything reads it. A thumbnail goes to
             // the disk cache only against this stamp, and only while the file
             // still matches it: one drawn from content the file no longer
@@ -15398,7 +15457,7 @@ namespace UltraCanvas {
             // on the worker - it is a stat, and the paint path never touches
             // the filesystem.
             ThumbnailDiskCache::SourceStamp madeFrom;
-            if (!nativeIcon && ThumbnailDiskCache::IsEnabled()) {
+            if (readFile && !nativeIcon && ThumbnailDiskCache::IsEnabled()) {
                 RunGuarded("thumbnail source stamp", req.path, [&]() {
                     madeFrom = ThumbnailDiskCache::StampSource(req.path);
                 });
@@ -15414,7 +15473,7 @@ namespace UltraCanvas {
             // than this could read a file, and an icon that changed because
             // the program was upgraded must never come from yesterday.
             std::shared_ptr<std::vector<uint8_t>> diskBlob;
-            if (!nativeIcon) {
+            if (readFile && !nativeIcon) {
                 RunGuarded("thumbnail disk cache read", req.path, [&]() {
                     std::vector<uint8_t> stored =
                             ThumbnailDiskCache::Load(DiskCacheRequestFor(req));
@@ -15442,6 +15501,8 @@ namespace UltraCanvas {
             RunGuarded("thumbnail decode", req.path, [&]() {
             if (pm) {
                 // Served from disk above; nothing to decode.
+            } else if (!readFile) {
+                // Not on the device, and not fetched: nothing to read.
             } else if (nativeIcon) {
                 // The icon a program, icon file or shortcut carries, at the
                 // nearest size it embeds.
@@ -15494,10 +15555,12 @@ namespace UltraCanvas {
             // takes. Only a decode that produced nothing asks at all - see
             // the retry rule below.
             const bool unreadable =
-                    !pm && !nativeIcon && !FileReadableNow(req.path);
+                    !pm && !nativeIcon && (!readFile || !FileReadableNow(req.path));
             const bool transientFailure =
-                    unreadable ||
-                    (!pm && !nativeIcon && WrittenVeryRecently(req.path));
+                    fetchStopped ||
+                    (!notFetched &&
+                     (unreadable ||
+                      (!pm && !nativeIcon && WrittenVeryRecently(req.path))));
 
             bool report = false;
             bool producedNothing = false;
@@ -15507,8 +15570,7 @@ namespace UltraCanvas {
                 NoteThumbJobLocked("image:" + req.path, false);
                 if (thumbShutdown) return;
                 if (req.generation == thumbGeneration) {
-                    const std::string key = ThumbSlotKey(req.path, req.w, req.h,
-                                                         req.fit, req.scale);
+                    const std::string& key = reqKey;
                     ThumbSlot& slot = thumbSlots[key];
                     // A re-decode into a slot that already holds something
                     // (the request outlived a prune and came back) must not
@@ -15585,7 +15647,8 @@ namespace UltraCanvas {
             if (producedNothing) {
                 debugOutput << "UltraCanvasFilerWidget: no thumbnail produced for \""
                             << req.path << "\""
-                            << (unreadable ? " (the file could not be read)" : "")
+                            << (notFetched ? " (not on the device, and not downloaded for it)"
+                                : unreadable ? " (the file could not be read)" : "")
                             << std::endl;
             }
             // A sibling worker may be parked on a queued request for the
@@ -16101,7 +16164,7 @@ namespace UltraCanvas {
         const Rect2Dd box(item.rect);
         if (favoriteHighlight == FilerFavoriteHighlight::Fill) {
             ctx->SetFillPaint(c);
-            ctx->FillRoundedRectangle(box, 5);
+            ctx->FillRoundedRectangle(box, ThemeCorners(ThemeRadius::Control));
             // The name and columns in white or dark, whichever reads on the
             // colour - unless the style's own already does.
             if (UltraCanvasTheme::Contrast(style.textColor, c) < 4.5) {
@@ -16410,7 +16473,7 @@ namespace UltraCanvas {
                         frameSelected[item.entryIndex];
         if (selected || hovered) {
             ctx->SetFillPaint(selected ? style.selectionColor : style.hoverColor);
-            ctx->FillRoundedRectangle(Rect2Dd(item.rect), 5);
+            ctx->FillRoundedRectangle(Rect2Dd(item.rect), ThemeCorners(ThemeRadius::Control));
         }
         // Same geometry the prefetch requests, so the cache keys line up -
         // and the same the badge hit tests use (a folder glyph shrunk inside
@@ -16466,7 +16529,7 @@ namespace UltraCanvas {
         if (selected) {
             ctx->SetStrokePaint(style.selectionBorderColor);
             ctx->SetStrokeWidth(2.0f);
-            ctx->DrawRoundedRectangle(Rect2Dd(item.rect), 5);
+            ctx->DrawRoundedRectangle(Rect2Dd(item.rect), ThemeCorners(ThemeRadius::Control));
         }
     }
 
@@ -16615,7 +16678,7 @@ namespace UltraCanvas {
         // the strip at the visible right edge rather than off-screen.
         if (viewType == FilerViewType::Details) {
             const Rect2Di area = ContentBounds();
-            right = std::min(right, area.x + area.width - kScrollbarGutter + scrollOffsetX);
+            right = std::min(right, area.x + area.width - ScrollbarRoom() + scrollOffsetX);
         }
         int x = right - total - 4;
         if (x < item.rect.x) x = item.rect.x;
@@ -16625,7 +16688,7 @@ namespace UltraCanvas {
             const double phase = IconMenuFeedbackPhase(a, item.entryIndex);
             if (phase < 0) {
                 ctx->SetFillPaint(style.iconMenuBackground);
-                ctx->FillRoundedRectangle(Rect2Dd(button), 4);
+                ctx->FillRoundedRectangle(Rect2Dd(button), ThemeCorners(ThemeRadius::Control));
                 DrawIconMenuGlyph(ctx, a, button, IconMenuActionEnabled(a));
             } else {
                 // The done colour holds for the first 60 %, then blends back.
@@ -16637,7 +16700,7 @@ namespace UltraCanvas {
                 const Color& b1 = style.iconMenuDoneColor;
                 ctx->SetFillPaint(Color(mix(b0.r, b1.r), mix(b0.g, b1.g),
                                         mix(b0.b, b1.b), mix(b0.a, b1.a)));
-                ctx->FillRoundedRectangle(Rect2Dd(button), 4);
+                ctx->FillRoundedRectangle(Rect2Dd(button), ThemeCorners(ThemeRadius::Control));
                 if (phase < 0.75) {
                     // A checkmark that pops: up to 1.3x over the first 30 %,
                     // settling back to its size.
@@ -16793,27 +16856,12 @@ namespace UltraCanvas {
         ctx->DrawRectangle(lr);
     }
 
-    void UltraCanvasFilerWidget::DrawScrollbar(IRenderContext* ctx) {
+    void UltraCanvasFilerWidget::DrawScrollbars(IRenderContext* ctx) {
         // Details can carry both bars: the vertical one for the rows and the
         // horizontal one once its columns are pushed past the view.
-        for (bool horizontal : {false, true}) {
-            ScrollbarGeom g = ScrollbarGeometry(horizontal);
-            if (!g.active) continue;
-            const bool held = draggingScrollbar && draggingScrollbarHorizontal == horizontal;
-            const Color thumbColor = held ? style.scrollbarThumbHeldColor
-                                          : style.scrollbarThumbColor;
-            if (g.horizontal) {
-                ctx->SetFillPaint(style.scrollbarTrackColor);
-                ctx->FillRoundedRectangle(Rect2Dd(g.track.x + 2, g.track.y,
-                                                  g.track.width - 4, g.track.height), 3);
-            } else {
-                ctx->SetFillPaint(style.scrollbarTrackColor);
-                ctx->FillRoundedRectangle(Rect2Dd(g.track.x, g.track.y + 2,
-                                                  g.track.width, g.track.height - 4), 3);
-            }
-            ctx->SetFillPaint(thumbColor);
-            ctx->FillRoundedRectangle(Rect2Dd(g.thumb), 3);
-        }
+        LayoutScrollbars();
+        verticalBar.Draw(ctx, style.scrollbarStyle, *this);
+        horizontalBar.Draw(ctx, style.scrollbarStyle, *this);
     }
 
     // ===== COLUMN SPLITTERS =====
@@ -16893,7 +16941,7 @@ namespace UltraCanvas {
             if (rect.height <= 0) continue;
             // Skip dividers scrolled out of the view (List scrolls sideways).
             if (rect.x + rect.width < bounds.x ||
-                rect.x > bounds.x + bounds.width - kScrollbarGutter) {
+                rect.x > bounds.x + bounds.width - style.scrollbarStyle.Gutter()) {
                 continue;
             }
             columnSplitters.push_back({rect, static_cast<int>(i)});
@@ -17680,7 +17728,10 @@ namespace UltraCanvas {
         // The dirty flag stays set, so the refresh lands the moment they stop.
         return renamingIndex >= 0 || pendingRenameIndex >= 0 ||
                draggingItems || dragOutArmed || marqueeActive || marqueeArmed ||
-               compressDlg.active || activePopupMenu || archiveJob ||
+               compressDlg.active ||
+               // The menu while it is up: closed, it is kept until the next
+               // one is made.
+               (activePopupMenu && activePopupMenu->IsPopupElement()) || archiveJob ||
                fileOp || pendingPaste || pendingDelete
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
                || pendingExtract
@@ -17919,10 +17970,10 @@ namespace UltraCanvas {
         auto countsText = [](uint64_t files, uint64_t folders) {
             std::string s;
             if (files)
-                s += std::to_string(files) + (files == 1 ? " file" : " files");
+                s += TrN("{n} file", "{n} files", static_cast<long long>(files));
             if (folders) {
                 if (!s.empty()) s += ", ";
-                s += std::to_string(folders) + (folders == 1 ? " folder" : " folders");
+                s += TrN("{n} folder", "{n} folders", static_cast<long long>(folders));
             }
             return s;
         };
@@ -17938,7 +17989,7 @@ namespace UltraCanvas {
         if (sel.empty()) {
             // A remote folder of which nothing is in yet: not "0 items".
             if (entries.empty() && !listingPendingStatus.empty()) {
-                addPart("Loading folder...");
+                addPart(Tr("Loading folder..."));
                 return;
             }
             // Folder summary: entry counts + non-recursive size of its files.
@@ -17947,8 +17998,7 @@ namespace UltraCanvas {
                 if (e.isDirectory) ++folders;
                 else { ++files; bytes += e.size; }
             }
-            addPart(std::to_string(entries.size())
-                    + (entries.size() == 1 ? " item" : " items"));
+            addPart(TrN("{n} item", "{n} items", static_cast<long long>(entries.size())));
             if (files && folders) addPart(countsText(files, folders));
             if (files) addPart(FormatSize(bytes));
             return;
@@ -18001,9 +18051,9 @@ namespace UltraCanvas {
                 bytes += e.size;
             }
         }
-        primary = std::to_string(sel.size()) + " items selected";
+        primary = TrN("{n} item selected", "{n} items selected", static_cast<long long>(sel.size()));
         addPart(countsText(files, folders));
-        addPart(std::string(capped ? "≥ " : "") + FormatSize(bytes) + " total");
+        addPart(TrF("{0} total", std::string(capped ? "≥ " : "") + FormatSize(bytes)));
     }
 
     void UltraCanvasFilerWidget::DrawSelectionInfoBar(IRenderContext* ctx,
@@ -18170,6 +18220,15 @@ namespace UltraCanvas {
         return -1;
     }
 
+    bool UltraCanvasFilerWidget::ClickDetailsHeader(const Point2Di& localPoint) {
+        const int col = DetailsHeaderColumnAt(localPoint);
+        if (col < 0) return false;
+        const FilerSortField field = detailsColumns[col].field;
+        if (sortField == field) SetSortAscending(!sortAscending);
+        else SetSort(field, true);
+        return true;
+    }
+
     // ===== HOVER TOOLTIPS =====
     // Two things under the cursor can describe themselves: a hover icon-menu
     // button (its action) and an item name that did not fit the space it was
@@ -18189,22 +18248,22 @@ namespace UltraCanvas {
         if (iconAction >= 0) {
             // Say what each button does to the file and give its keyboard
             // shortcut, so the strip also teaches the keys.
-            static const char* kIconMenuTips[] = {
-                "Copy to clipboard (Ctrl+C)",
-                "Cut to clipboard (Ctrl+X)",
-                "Rename (F2)",
-                "Delete (Del)",
+            const std::string kIconMenuTips[] = {
+                Tr("Copy to clipboard (Ctrl+C)"),
+                Tr("Cut to clipboard (Ctrl+X)"),
+                Tr("Rename (F2)"),
+                Tr("Delete (Del)"),
             };
             target = TooltipTarget::IconButton;
             entry  = iconEntry;
             action = iconAction;
             text   = kIconMenuTips[iconAction];
             if (!IconMenuActionEnabled(static_cast<IconMenuAction>(iconAction))) {
-                static const char* kIconMenuOffTips[] = {
-                    "",
-                    "Cut is not available on a drive - copy, then delete",
-                    "Rename is not available on this drive",
-                    "Delete is not available on this drive",
+                const std::string kIconMenuOffTips[] = {
+                    std::string(),
+                    Tr("Cut is not available on a drive - copy, then delete"),
+                    Tr("Rename is not available on this drive"),
+                    Tr("Delete is not available on this drive"),
                 };
                 text = kIconMenuOffTips[iconAction];
             }
@@ -18325,7 +18384,7 @@ namespace UltraCanvas {
         // and a scrollbar drag keeps it on the bar. Their own end restores the
         // hover on the next move.
         if (draggingItems || marqueeActive || draggingSplitter >= 0 ||
-            draggingScrollbar) {
+            HoldsScrollbar()) {
             hoverDirty = true;   // worked out by the first paint after it ends
             return;
         }
@@ -18381,6 +18440,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::ActivateEntry(size_t index) {
         if (index >= entries.size()) return;
         const FilerEntry e = entries[index];   // copy: SetPath frees `entries`
+        if (RefuseUnavailable({e})) return;
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
         // Archives open like folders: descending SetPath()s into the archive
         // and ScanFolder() lists its interior through VirtualFS.
@@ -18425,27 +18485,71 @@ namespace UltraCanvas {
         OpenActivatedEntry(e);
     }
 
+    bool UltraCanvasFilerWidget::EntryNeedsFetching(const FilerEntry& e) {
+        return !e.isDirectory && (e.notDownloaded || FolderAccess::NeedsDownload(e.path));
+    }
+
     bool UltraCanvasFilerWidget::FetchBeforeOpening(
             const FilerEntry& e, std::function<void(const FilerEntry&)> open) {
-        // A file iCloud (or another provider) has not put on the device is
-        // fetched first, and opened once it is here: nothing could read it
-        // before. The view lists it again afterwards, as the file it now is.
-        if (!e.notDownloaded && !FolderAccess::NeedsDownload(e.path)) return false;
-        ShowLaunchPointer();
-        auto alive = thumbAlive;
-        FolderAccess::Download(e.path, [this, alive, e, open = std::move(open)](
-                                               bool ok, const std::string& why) {
-            if (!alive->load()) return;
-            if (!ok) {
-                ReportError(TrF("\"{0}\" could not be downloaded: {1}", e.name, why));
-                return;
-            }
-            FilerEntry here = e;
-            here.notDownloaded = false;
-            Refresh();
-            if (open) open(here);
+        if (!EntryNeedsFetching(e)) return false;
+        FetchEntriesThen({e}, [open = std::move(open)](std::vector<FilerEntry> here) {
+            if (open && !here.empty()) open(here.front());
         });
         return true;
+    }
+
+    void UltraCanvasFilerWidget::FetchEntriesThen(
+            std::vector<FilerEntry> list, std::function<void(std::vector<FilerEntry>)> use) {
+        // A file iCloud (or another provider) has not put on the device is
+        // fetched first, and used once it is here: nothing could read it
+        // before. Several are fetched side by side; `use` runs once the last
+        // has arrived, or not at all when one could not come - the first of
+        // those is reported. The view lists them again afterwards, as the
+        // files they now are.
+        struct Gather {
+            std::vector<FilerEntry> list;
+            std::function<void(std::vector<FilerEntry>)> use;
+            size_t left = 0;
+            std::string failedName, why;
+        };
+        auto gather = std::make_shared<Gather>();
+        std::vector<size_t> fetch;
+        for (size_t i = 0; i < list.size(); ++i)
+            if (EntryNeedsFetching(list[i])) fetch.push_back(i);
+        if (fetch.empty()) {
+            if (use) use(std::move(list));
+            return;
+        }
+        // The paths are taken before the first download starts: an answer
+        // that came at once would hand `list` on before the loop was through.
+        std::vector<std::string> paths;
+        for (size_t i : fetch) paths.push_back(list[i].path);
+        gather->list = std::move(list);
+        gather->use = std::move(use);
+        gather->left = fetch.size();
+        ShowLaunchPointer();
+        auto alive = thumbAlive;
+        for (size_t n = 0; n < fetch.size(); ++n) {
+            const size_t i = fetch[n];
+            FolderAccess::Download(paths[n],
+                                   [this, alive, gather, i](bool ok, const std::string& why) {
+                // On the UI thread, as every answer is: no lock for `gather`.
+                if (!alive->load()) return;
+                if (ok) gather->list[i].notDownloaded = false;
+                else if (gather->failedName.empty()) {
+                    gather->failedName = gather->list[i].name;
+                    gather->why = why;
+                }
+                if (--gather->left > 0) return;
+                Refresh();
+                if (!gather->failedName.empty()) {
+                    ReportError(TrF("\"{0}\" could not be downloaded: {1}",
+                                    gather->failedName, gather->why));
+                    return;
+                }
+                if (gather->use) gather->use(std::move(gather->list));
+            });
+        }
     }
 
     void UltraCanvasFilerWidget::OpenActivatedEntry(const FilerEntry& e) {
@@ -18606,6 +18710,17 @@ namespace UltraCanvas {
         if (!shown) open();   // dialogs disabled — open, the old fixed behavior
     }
 
+    void UltraCanvasFilerWidget::CopySelectedPaths() {
+        std::string text;
+        const std::vector<FilerEntry> sel = GetSelectedEntries();
+        if (sel.empty()) text = currentPath;
+        else for (const FilerEntry& e : sel) {
+            if (!text.empty()) text += '\n';
+            text += e.path;
+        }
+        SetClipboardText(text);
+    }
+
     void UltraCanvasFilerWidget::OpenContextMenu(const Point2Di& localPoint) {
         auto win = GetWindow();
         if (!win) return;
@@ -18635,6 +18750,21 @@ namespace UltraCanvas {
             menu.AddItem(item);
         };
 
+        // An entry that is not there now (FilerEntry::unavailable) can be
+        // neither opened nor copied nor deleted, and nothing below may ask the
+        // disk about it - its drive may take many seconds to not answer. Its
+        // path is left, and what the host does with it: taking it off the list.
+        if (std::any_of(targets.begin(), targets.end(),
+                        [](const FilerEntry& t) { return t.unavailable; })) {
+            addAction(Tr("Copy path"), "copy-path.svg", true, [this]() { CopySelectedPaths(); });
+            if (extrasMenuProvider) {
+                menu.AddItem(MenuItemData::Separator());
+                for (const MenuItemData& item : extrasMenuProvider()) menu.AddItem(item);
+            }
+            OpenPopupMenuAt(localPoint);
+            return;
+        }
+
         // Open with > , first in the menu: opening a file is what the menu
         // is opened for most often. The entry itself opens the selection
         // with the OS default application — a click on "Open with" is a
@@ -18652,9 +18782,12 @@ namespace UltraCanvas {
                 targetPaths.push_back(t.path);
             }
             if (openable) {
+                // A file not on the device yet counts: choosing an
+                // application fetches it first (FetchEntriesThen).
                 std::error_code ec;
-                for (const std::string& p : targetPaths) {
-                    if (fs::is_regular_file(PathFromUtf8(p), ec) && !ec) continue;
+                for (const FilerEntry& t : targets) {
+                    if (t.notDownloaded) continue;
+                    if (fs::is_regular_file(PathFromUtf8(t.path), ec) && !ec) continue;
                     openable = false;
                     break;
                 }
@@ -18670,13 +18803,17 @@ namespace UltraCanvas {
                 for (const FileAssociationApp& app :
                      FileAssociations::GetApplicationsForFiles(targetPaths)) {
                     auto cb = [this, app]() {
-                        std::vector<std::string> paths;
+                        std::vector<FilerEntry> files;
                         for (const FilerEntry& e : GetSelectedEntries())
-                            if (!e.isDirectory) paths.push_back(e.path);
-                        if (paths.empty()) return;
-                        std::string error;
-                        if (!FileAssociations::OpenWithApplication(app, paths, error))
-                            ReportError(error);
+                            if (!e.isDirectory) files.push_back(e);
+                        if (files.empty()) return;
+                        FetchEntriesThen(std::move(files), [this, app](std::vector<FilerEntry> here) {
+                            std::vector<std::string> paths;
+                            for (const FilerEntry& e : here) paths.push_back(e.path);
+                            std::string error;
+                            if (!FileAssociations::OpenWithApplication(app, paths, error))
+                                ReportError(error);
+                        });
                     };
                     // The application's own icon where the system names one,
                     // else a plain window: every entry keeps the icon column.
@@ -18691,7 +18828,12 @@ namespace UltraCanvas {
             for (const FilerOpenWithApp& app : openWithApps) {
                 auto onOpen = app.onOpen;
                 auto cb = [this, onOpen]() {
-                    if (onOpen) onOpen(GetSelectedEntries());
+                    if (!onOpen) return;
+                    // The host's application reads the files too: the ones
+                    // not on the device yet come first.
+                    FetchEntriesThen(GetSelectedEntries(), [onOpen](std::vector<FilerEntry> here) {
+                        onOpen(here);
+                    });
                 };
                 openItems.push_back(MenuItemData::Action(
                         app.label,
@@ -18859,16 +19001,8 @@ namespace UltraCanvas {
             attrs.enabled = static_cast<bool>(onAttributes);
             extraItems.push_back(attrs);
 
-            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"), [this]() {
-                std::string text;
-                std::vector<FilerEntry> sel = GetSelectedEntries();
-                if (sel.empty()) text = currentPath;
-                else for (const FilerEntry& e : sel) {
-                    if (!text.empty()) text += '\n';
-                    text += e.path;
-                }
-                SetClipboardText(text);
-            }));
+            extraItems.push_back(MenuItemData::Action(Tr("Copy path"), MenuIconPath("copy-path.svg"),
+                                                      [this]() { CopySelectedPaths(); }));
 
             MenuItemData access = MenuItemData::Action(Tr("Access"), MenuIconPath("access.svg"), [this]() {
                 if (onAccess) onAccess(SelectionOrAll());
@@ -19060,6 +19194,12 @@ namespace UltraCanvas {
             if (onSettings) onSettings();
         });
 
+        OpenPopupMenuAt(localPoint);
+    }
+
+    void UltraCanvasFilerWidget::OpenPopupMenuAt(const Point2Di& localPoint) {
+        auto win = GetWindow();
+        if (!win || !activePopupMenu) return;
         Point2Di winPos(static_cast<int>(GetXInWindow()) + localPoint.x,
                         static_cast<int>(GetYInWindow()) + localPoint.y);
         PopupElementSettings settings;
@@ -19216,6 +19356,24 @@ namespace UltraCanvas {
         return hit && hit != &widget;
     }
 
+    bool UltraCanvasFilerWidget::OnWheelTravel(const UCEvent& event) {
+        // The files follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent. The same axis as there:
+        // sideways in the List view, and with Shift where a Details table is
+        // wider than the view.
+        if (IsDisabled() || !IsVisible() || compressDlg.active) return false;
+        RememberPointer(event);
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (IsHorizontal() || (event.shift && ScrollsHorizontally())) {
+            if (MaxScrollX() <= 0) return false;
+            scrollAnimX.MoveByTravel(-travel, kWheelStep, 0, MaxScrollX());
+        } else {
+            if (MaxScrollY() <= 0) return false;
+            scrollAnimY.MoveByTravel(-travel, kWheelStep, 0, MaxScrollY());
+        }
+        return true;
+    }
+
     bool UltraCanvasFilerWidget::OnEvent(const UCEvent& event) {
         if (IsDisabled() || !IsVisible()) return false;
 
@@ -19242,6 +19400,8 @@ namespace UltraCanvas {
                 // program whose DragLeave went to another element is over.
                 ClearIncomingDrop();
                 if (hoveredIndex != -1) { hoveredIndex = -1; RequestRedraw(); }
+                for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar})
+                    if (bar->PointerLeft()) RequestRedraw();
                 if (hoveredSplitter != -1 && draggingSplitter < 0) {
                     hoveredSplitter = -1;
                     RequestRedraw();
@@ -19328,12 +19488,18 @@ namespace UltraCanvas {
                         return true;
                     }
                 }
-                if (draggingScrollbar) {
-                    ScrollThumbTo((draggingScrollbarHorizontal ? local.x : local.y)
-                                  - scrollbarGrabOffset, draggingScrollbarHorizontal);
+                if (HoldsScrollbar()) {
+                    // The view is where the thumb is: a glide would lag behind it.
+                    CancelScrollAnimations();
+                    PaintedScrollbar& bar = verticalBar.IsHeld() ? verticalBar : horizontalBar;
+                    (verticalBar.IsHeld() ? scrollOffsetY : scrollOffsetX) =
+                            static_cast<int>(std::lround(bar.OffsetAt(local)));
+                    ClampScroll();
                     RequestRedraw();
                     return true;
                 }
+                for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar})
+                    if (bar->PointAt(local)) RequestRedraw();
                 // Column splitters: highlight the one under the cursor and
                 // show the resize cursor, so they are discoverable the same
                 // way a split-pane divider is.
@@ -19418,43 +19584,7 @@ namespace UltraCanvas {
 
                 // Scrollbars first: they sit above the content (Details can
                 // have one along each axis).
-                for (bool horizontal : {false, true}) {
-                    ScrollbarGeom g = ScrollbarGeometry(horizontal);
-                    if (g.active) {
-                        Rect2Di hit = g.track;
-                        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
-                        else              { hit.x -= 6; hit.width  += 8; }
-                        if (hit.Contains(local)) {
-                            if (g.thumb.Contains(local)) {
-                                scrollbarGrabOffset = g.horizontal
-                                        ? (local.x - g.thumb.x) : (local.y - g.thumb.y);
-                            } else {
-                                scrollbarGrabOffset =
-                                        (g.horizontal ? g.thumb.width : g.thumb.height) / 2;
-                                ScrollThumbTo((g.horizontal ? local.x : local.y)
-                                              - scrollbarGrabOffset, g.horizontal);
-                            }
-                            draggingScrollbar = true;
-                            draggingScrollbarHorizontal = g.horizontal;
-                            // The pointer is parked on the bar for the whole
-                            // drag, not on a file: drop the hover so its icon
-                            // menu does not sit under the thumb the user is
-                            // dragging (the bar hugs the item edge).
-                            if (hoveredIndex != -1) hoveredIndex = -1;
-                            HideHoverTooltip();
-                            // Capture the mouse so the drag keeps tracking even
-                            // when the pointer leaves the widget (the vertical
-                            // scrollbar hugs the right edge, so dragging right
-                            // would otherwise trigger a MouseLeave that killed
-                            // the drag). Captured MouseMove/MouseUp route here
-                            // directly and the spurious leave is never sent.
-                            if (auto* app = UltraCanvasApplication::GetInstance())
-                                app->CaptureMouse(this);
-                            RequestRedraw();
-                            return true;
-                        }
-                    }
-                }
+                if (PressScrollbars(local)) return true;
 
                 // Hover icon-menu buttons take precedence over the item.
                 {
@@ -19506,15 +19636,7 @@ namespace UltraCanvas {
                 }
 
                 // Details header: click toggles / switches the sort column.
-                {
-                    int col = DetailsHeaderColumnAt(local);
-                    if (col >= 0) {
-                        FilerSortField f = detailsColumns[col].field;
-                        if (sortField == f) SetSortAscending(!sortAscending);
-                        else SetSort(f, true);
-                        return true;
-                    }
-                }
+                if (ClickDetailsHeader(local)) return true;
 
                 {
                     Point2Di content = ToContentPoint(local);
@@ -19631,8 +19753,9 @@ namespace UltraCanvas {
                 // through here would undo what this one just armed.
                 bool ownedRelease = dragMouseCaptured;
                 EndDragGesture();
-                if (draggingScrollbar) {
-                    draggingScrollbar = false;
+                if (HoldsScrollbar()) {
+                    verticalBar.Release();
+                    horizontalBar.Release();
                     if (auto* app = UltraCanvasApplication::GetInstance())
                         app->ReleaseMouse();
                     RequestRedraw();
@@ -19655,8 +19778,12 @@ namespace UltraCanvas {
                 CancelPendingRename();
                 Point2Di local(event.pointer.x, event.pointer.y);
                 if (IsInInfoBar(local)) return true;
+                if (PressScrollbars(local)) return true;   // the second of two quick presses
                 // A double-click on a divider must not open the entry behind it.
                 if (ColumnSplitterAt(local) >= 0) return true;
+                // On a column title it is the second of two quick clicks, and
+                // never one on the entry scrolled under it.
+                if (ClickDetailsHeader(local)) return true;
                 int index = ItemAt(ToContentPoint(local));
                 if (index >= 0) {
                     ActivateEntry(static_cast<size_t>(index));
@@ -19846,9 +19973,7 @@ namespace UltraCanvas {
         s.toolGlyphColor = r.inkMuted;
         s.toolHoverColor = r.hover;
         s.toolPressedColor = r.pressed;
-        s.scrollbarTrackColor = theme.dark ? Color(255, 255, 255, 30) : Color(0, 0, 0, 30);
-        s.scrollbarThumbColor = Color(r.inkMuted.r, r.inkMuted.g, r.inkMuted.b, 180);
-        s.scrollbarThumbHeldColor = Color(r.ink.r, r.ink.g, r.ink.b, 200);
+        s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
         return s;
     }
 } // namespace UltraCanvas

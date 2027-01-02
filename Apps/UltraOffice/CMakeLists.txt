@@ -3,13 +3,6 @@
 # the framework's elements: UltraCanvasRichTextEdit, UltraCanvasSpreadsheet
 # and UltraCanvasMediaViewer (Docs/UltraOffice/README.md).
 #
-# Version: 0.6.0 - UltraOfficeSpelling.cpp (spelling in documents and spreadsheets)
-# Version: 0.5.0 - UltraOfficePanels.cpp (the tool panels built from the tool table)
-# Version: 0.4.0 - UltraOfficeTools.cpp (the tool table, the toolbars built from it)
-# Version: 0.3.0 - UltraOfficeSettings.cpp (the settings' model), UltraOfficeSettingsDialog.cpp (the Settings window)
-# Version: 0.2.0 - UltraOfficeTemplates.cpp (new from template); the shipped templates are media/templates/office,
-#                  which every package copies with the rest of media/
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)
@@ -37,6 +30,10 @@ set_target_properties(UltraOffice PROPERTIES ENABLE_EXPORTS ON)
 
 target_include_directories(UltraOffice PRIVATE ${ULTRACANVAS_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(UltraOffice PRIVATE ${ULTRACANVAS_LIBRARY})
+# Insert > Picture: any drawing or 3D model a format plugin reads.
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraOffice PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 if(TARGET fmt::fmt)
     target_link_libraries(UltraOffice PRIVATE fmt::fmt)
 endif()

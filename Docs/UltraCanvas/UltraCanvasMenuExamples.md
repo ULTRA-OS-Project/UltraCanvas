@@ -68,7 +68,7 @@
 - **Event System**: Callbacks for menu open/close, item selection and hover
 - **Submenu Management**: Automatic positioning and cascade control
 - **Placement**: A menu opened at a point (a context menu) goes below it, else ends at it; with room on neither side it moves up as far as it must to show whole
-- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`)
+- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`). Its scrollbar and the wheel over it work with a submenu open beside it; that submenu closes when the rows move
 
 ## Class Structure
 
@@ -210,7 +210,8 @@ struct MenuItemData {
 ```
 
 A submenu whose parent entry is itself clickable: hovering opens the child
-list as always, activating the entry runs `onClick` and closes the menu.
+list as always, activating the entry - a click on it, with the list open
+beside it, or Enter - runs `onClick` and closes the menu.
 (The Filer's "Open with" opens the default application this way.)
 
 ```cpp
@@ -267,20 +268,20 @@ struct MenuStyle {
     FontStyle font;           // Font family, size and weight
 
     // Dimensions
-    int itemHeight;          // Height of menu items
+    int itemHeight;          // Height of menu items; 0 (default): the theme's, 28 at 12 pt - RowHeight() is the height either way
     int iconSize;            // Icon dimensions
     int paddingLeft;         // Space from a row's left end to its contents
     int paddingRight;        // Space from a row's contents to its right end
     int paddingTop;          // Panel padding above the first row (popup / submenu)
     int paddingBottom;       // Panel padding below the last row (popup / submenu)
     int itemInset;           // Gap between the panel's border and a row's highlight
-    int itemCornerRadius;    // Rounding of a row's highlight
+    int itemCornerRadius;    // Rounding of a row's highlight; default ThemeRadius::Mark, the theme's
     int iconSpacing;         // Space between icon and text
     bool tintIcons;          // Every icon in the label's colour, coloured ones too (= MenuIconTint::AllIcons; default false)
     int shortcutSpacing;     // Space before shortcut text
     int separatorHeight;     // Height of a separator row; the 1px line is centred in it
     int borderWidth;         // Border thickness
-    int borderRadius;        // Corner radius of the popup / submenu panel
+    int borderRadius;        // Corner radius of the popup / submenu panel; default ThemeRadius::Surface
     int minWidth;            // Minimum menu width (0 = no minimum)
     int maxWidth;            // Maximum menu width (0 = none; labels ellipsize beyond it)
     MenuRadioShape radioShape;  // Outline of a Radio item's indicator: Round (default) or Square
@@ -311,8 +312,8 @@ A popup or submenu is drawn the way current desktops draw context and
 drop-down menus - Windows 11 (WinUI's `MenuFlyout`), macOS and GNOME
 (libadwaita's popover menus) agree on it:
 
-- a **rounded panel** (`borderRadius`, 8 by default) with a thin,
-  low-contrast border;
+- a **rounded panel** (`borderRadius`; the theme's 8 px, 0 or 12 where the
+  person chose square or round corners) with a thin, low-contrast border;
 - a **soft drop shadow**, mostly below the panel (`shadowColor`,
   `shadowBlur`, `shadowOffset`), so the menu reads as lifted off the window;
 - **inner padding** (`paddingTop`, `paddingBottom`) above the first row and
@@ -617,7 +618,7 @@ The menu system handles the following events:
 
 - **Up/Down Arrows**: Navigate vertical menus
 - **Left/Right Arrows**: Navigate horizontal menus or open/close submenus
-- **Enter/Space**: Execute selected item
+- **Enter/Space**: Execute selected item (Space not with Super, Ctrl or Alt held: a shortcut)
 - **Escape**: Close menu (when `PopupElementSettings::closeByEscapeKey` is set, the default).
   The application closes the topmost popup before the key reaches any element,
   so an open submenu closes first and its parent stays open. It does so on the

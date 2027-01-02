@@ -1,12 +1,9 @@
 // Plugins/Charts/UltraCanvasMekkoChart.cpp
 // Mekko (Marimekko / mosaic) chart element implementation
-// Version: 1.1.1 - a segment's label is centred on its capitals, not its line box
-// Version: 1.1.0
-// Last Modified: 2026-10-25
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasMekkoChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 #include "UltraCanvasTooltipManager.h"
 #include <algorithm>
@@ -728,15 +725,15 @@ namespace UltraCanvas {
         std::ostringstream oss;
         oss << valuePrefix;
         if (std::abs(value) >= 1e9) {
-            oss << std::fixed << std::setprecision(1) << (value / 1e9) << "B";
+            oss << ChartNumber(value / 1e9, 1) << "B";
         } else if (std::abs(value) >= 1e6) {
-            oss << std::fixed << std::setprecision(1) << (value / 1e6) << "M";
+            oss << ChartNumber(value / 1e6, 1) << "M";
         } else if (std::abs(value) >= 1e4) {
-            oss << std::fixed << std::setprecision(1) << (value / 1e3) << "K";
+            oss << ChartNumber(value / 1e3, 1) << "K";
         } else if (std::abs(value - std::round(value)) < 0.01) {
             oss << static_cast<long long>(std::llround(value));
         } else {
-            oss << std::fixed << std::setprecision(1) << value;
+            oss << ChartNumber(value, 1);
         }
         oss << valueSuffix;
         return oss.str();
@@ -747,7 +744,7 @@ namespace UltraCanvas {
         if (std::abs(percent - std::round(percent)) < 0.05) {
             oss << static_cast<int>(std::round(percent));
         } else {
-            oss << std::fixed << std::setprecision(1) << percent;
+            oss << ChartNumber(percent, 1);
         }
         oss << "%";
         return oss.str();

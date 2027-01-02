@@ -8,6 +8,8 @@ name: Fuzz
 #     viewer render goes through this code;
 #   - the Vector plug-in's Adobe Illustrator, DXF, DWG, EMF and WMF readers:
 #     a drawing somebody sent;
+#   - the Word readers, .docx and the .doc of Word 97-2003: a letter in the
+#     mail;
 #   - the QOI image decoder and the zip package reader every packaged
 #     document (.odg, .docx, .xlsx, .epub) is opened with;
 #   - VirtualFS's archive reader (over libarchive) and the stream
@@ -18,11 +20,11 @@ name: Fuzz
 # See Tests/Fuzz/README.md.
 #
 # The standalone Tests/Fuzz project needs no dependency but clang for the
-# HTML, QOI and zip targets, cairo and zlib for the drawing readers, and
-# libarchive, zlib, Zstandard and LZ4 for the archive targets, so the `fuzz`
-# job does not build the rest of the framework. The smoke runs that need the
-# full library (HTMLBuilderFuzzSmoke, PptReaderFuzzSmoke) run in build.yml's
-# ctest instead.
+# HTML, QOI and zip targets, cairo and zlib for the drawing readers, tinyxml2
+# for the Word readers, and libarchive, zlib, Zstandard and LZ4 for the
+# archive targets, so the `fuzz` job does not build the rest of the framework.
+# The smoke runs that need the full library (HTMLBuilderFuzzSmoke,
+# PptReaderFuzzSmoke) run in build.yml's ctest instead.
 #
 # The `readers` job fuzzes the file readers that are the framework's own
 # code the same way: CorelDRAW (the patched libcdr and the CDR plug-in), Xara,
@@ -68,13 +70,26 @@ on:
       - 'UltraCanvas/libspecific/Cairo/qoi.*'
       - 'UltraCanvas/include/UltraCanvasZipPackage.h'
       - 'UltraCanvas/third_party/miniz/**'
+      # The Word readers and what they are compiled with
+      # (WORD_READER_FUZZ_SOURCES); the OpenDocument, LaTeX and encryption
+      # code is only linked.
+      - 'UltraCanvas/Plugins/Documents/Word/**'
+      - 'UltraCanvas/include/Plugins/Documents/Word/**'
+      - 'UltraCanvas/core/UltraCanvasRichDocument.cpp'
+      - 'UltraCanvas/include/UltraCanvasRichDocument.h'
+      - 'UltraCanvas/core/UltraCanvasDrawingML.cpp'
+      - 'UltraCanvas/include/UltraCanvasDrawingML.h'
+      - 'UltraCanvas/core/UltraCanvasCompoundFile.cpp'
+      - 'UltraCanvas/include/UltraCanvasCompoundFile.h'
+      - 'UltraCanvas/core/UltraCanvasOfficeEncryption.cpp'
+      - 'Tests/OfficeSvgPngCopyStandIn.cpp'
       # VirtualFS and its bridge (FUZZ_VFS_SOURCES).
       - 'VirtualFS/**'
       - 'UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp'
       - 'UltraCanvas/include/UltraCanvasVirtualFSBridge.h'
       - 'UltraCanvas/include/UltraCanvasPathUtf8.h'
-      - 'media/vector/AI/mandalorian-star-wars.ai'    # seeds beside the corpus
-      - 'media/vector/DWG/Audi-Q5-DWGFree.com_.dwg'
+      - 'media/vector/AI/lighthouse.ai'    # seeds beside the corpus
+      - 'media/3D/DWG/bagno_3d_1.dwg'
       # The readers of the library (the `readers` job).
       - 'UltraCanvas/Plugins/Vector/CDR/**'
       - 'UltraCanvas/Plugins/Vector/XAR/**'
@@ -114,19 +129,19 @@ jobs:
           - target: CSS
             corpus: css
             max_len: 16384
-          # `sample`: a drawing under media/vector that is a seed too, and
+          # `sample`: a drawing under media/ that is a seed too, and
           # too large to keep a second copy of in the corpus.
           - target: AiReader
             corpus: ai
             max_len: 131072
-            sample: media/vector/AI/mandalorian-star-wars.ai
+            sample: media/vector/AI/lighthouse.ai
           - target: DxfReader
             corpus: dxf
             max_len: 65536
           - target: DwgReader
             corpus: dwg
-            max_len: 262144
-            sample: media/vector/DWG/Audi-Q5-DWGFree.com_.dwg
+            max_len: 1048576
+            sample: media/3D/DWG/bagno_3d_1.dwg
           - target: EmfReader
             corpus: emf
             max_len: 65536
@@ -143,6 +158,12 @@ jobs:
           - target: ZipPackage
             corpus: zip
             max_len: 16384
+          - target: DocxReader
+            corpus: docx
+            max_len: 65536
+          - target: DocReader
+            corpus: doc
+            max_len: 65536
           - target: ArchiveReader
             corpus: archive
             max_len: 16384
@@ -152,14 +173,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # cairo and zlib are what the drawing readers' sources link; libarchive,
-      # Zstandard and LZ4 what the archive targets do; the HTML, QOI and zip
-      # targets need the compiler alone.
+      # cairo and zlib are what the drawing readers' sources link, tinyxml2
+      # what the Word readers' do; libarchive, Zstandard and LZ4 what the
+      # archive targets do; the HTML, QOI and zip targets need the compiler
+      # alone.
       - name: Install clang, its libFuzzer runtime and the readers' libraries
         run: |
           scripts/ci-apt.sh update
           scripts/ci-apt.sh install clang libclang-rt-dev ninja-build \
-            pkg-config libcairo2-dev zlib1g-dev libarchive-dev libzstd-dev liblz4-dev
+            pkg-config libcairo2-dev zlib1g-dev libtinyxml2-dev \
+            libarchive-dev libzstd-dev liblz4-dev
 
       - name: Build the fuzz target
         run: |

@@ -46,8 +46,6 @@
 // other platform removes with std::filesystem::remove, which has none of
 // these cases - unlinking an open file is allowed there - and classifies the
 // errno.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #pragma once
 

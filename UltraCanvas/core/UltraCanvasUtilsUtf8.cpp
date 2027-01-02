@@ -1,7 +1,5 @@
 // core/UltraCanvasUtilsUtf8.cpp
 // UTF-8 string utilities - out-of-line half of UltraCanvasUtilsUtf8.h.
-// Version: 1.2.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUtilsUtf8.h"

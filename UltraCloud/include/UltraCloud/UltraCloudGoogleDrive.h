@@ -5,9 +5,6 @@
 // (or a media update when the name already exists in the folder); a share
 // link is an "anyone with the link" reader permission plus the file's
 // webViewLink. Signs in with OAuth2 + PKCE, offline access.
-// Version: 0.3.0 - GetUsage
-// Version: 0.2.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -66,14 +63,14 @@ public:
 private:
     // GET a JSON answer from the Drive API.
     Result GetJson(const Credentials& credentials, const std::string& url,
-                   UltraCanvas::JSONValue& out, const std::string& what);
+                   UltraCanvas::JSONValue& out, const LocalisedText& what);
     // The id (and mime type) of `name` inside `parentId`, or NotFound.
     Result FindChild(const Credentials& credentials, const std::string& parentId,
                      const std::string& name, std::string& id, std::string& mimeType);
     // Resumable upload: open a session (create or update), then PUT chunks.
     Result UploadResumable(const Credentials& credentials, const std::string& localPath,
                            int64_t total, const std::string& name, const std::string& parentId,
-                           const std::string& existingId, const std::string& what);
+                           const std::string& existingId, const LocalisedText& what);
 
     int64_t simpleUploadLimit_ = kDefaultSimpleUploadLimit;
     int64_t chunkSize_         = kDefaultChunkSize;

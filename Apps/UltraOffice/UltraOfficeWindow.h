@@ -20,24 +20,6 @@
 // UltraOfficeSettings.h names. Files dropped on the window open in tabs of
 // their kind; pictures dropped on a document or a slide go into it.
 //
-// Version: 0.11.0 - HandleDroppedFiles: files dropped on the window open in tabs
-// Version: 0.10.0 - ShowAllRecentFiles, RecentFilesExpanded
-// Version: 0.9.0 - recentExpanded_: "Show more recent files" on the Start tab
-// Version: 0.8.0 - startLayout_: the Start tab's columns follow the window's width
-// Version: 0.7.0 - the Start tab says once where the tools went, with Settings to switch back; the tab
-//                  strip's focus ring when F6 reaches it
-// Version: 0.6.0 - the tool panels at the left (the default), the toolbar a setting; one top toolbar with the
-//                  view group last; panel order, open panels and the column's width kept per kind; the icon
-//                  rail; F6 between the tab strip, the toolbar, the panels and the document
-// Version: 0.5.0 - the view group at the toolbar's right end; the Settings window; Ctrl++, Ctrl+-,
-//                  Ctrl+0 zoom; autosave to the file, the recovery copies and their interval, the recent
-//                  files' count and the files reopened at the next start from the settings
-// Version: 0.4.0 - new from template (the Start tab's gallery, File > New from template) and
-//                  Save as template
-// Version: 0.3.0 - recovered documents offered on the Start tab, not in a dialog
-// Version: 0.2.0 - autosave and crash recovery
-// Version: 0.1.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -126,6 +108,11 @@ public:
     // (panel mode) and the document; Shift+F6 the other way.
     void CycleFocus(bool backwards);
 
+    // The document in the tab open, for an extension's commands
+    // (UltraOfficeExtension.h); null on the Start tab. The window itself is
+    // the parent of a dialog about it.
+    OfficeHost* GetActiveHost();
+
 private:
     bool HandleShortcut(const UltraCanvas::UCEvent& event);
     struct OpenDocument {
@@ -205,6 +192,9 @@ private:
     // The files open now, for "reopen at the next start".
     void RememberOpenFiles();
     void ApplyTheme();
+    // The tab strip in the design of Settings > Tab style, now and after
+    // every change of look.
+    void StyleTabStrip();
     SaveFormat GetSaveFormat() const;
     void SetSaveFormat(SaveFormat format);
     void ShowError(const std::string& title, const std::string& message);

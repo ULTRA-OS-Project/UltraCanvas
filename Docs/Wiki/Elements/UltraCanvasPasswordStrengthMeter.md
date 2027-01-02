@@ -49,26 +49,29 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `SetConfig` | `void SetConfig(const StrengthMeterConfig& newConfig)` |  |
+| `SetConfig` | `void SetConfig(const StrengthMeterConfig& newConfig)` | A config that chooses a text or a track colour of its own stops the meter following the theme; one that sets only the style, the sizes or the level colours (those two the defaults, or the ones in use) keeps it following, in the theme's colours. |
 | `SetStyle` | `void SetStyle(StrengthMeterStyle style)` |  |
 | `SetShowLabel` | `void SetShowLabel(bool show)` |  |
 | `SetShowPercentage` | `void SetShowPercentage(bool show)` |  |
 | `SetAnimationEnabled` | `void SetAnimationEnabled(bool enabled)` |  |
-| `SetStrength` | `void SetStrength(float strength)` |  |
+| `SetStrength` | `void SetStrength(float strength)` | 0 to 100, with the word and the colour of that strength |
 
 ## Queries
 
 | Member | Signature | Notes |
 |---|---|---|
 | `GetConfig` | `StrengthMeterConfig GetConfig() const` |  |
+| `GetContentHeight` | `float GetContentHeight() const` | The height at which the text ("Weak (45%)") stands under the bar, or under the ring at the element's width: what to give the element where there is room. A lower bar shows its text beside the bar. |
 | `GetCurrentStrength` | `float GetCurrentStrength() const` |  |
-| `GetStrengthLabel` | `std::string GetStrengthLabel() const` |  |
+| `GetStrengthLabel` | `std::string GetStrengthLabel() const` | The level in English ("Weak"), as onStrengthLevelChanged gives it; what is drawn is in the person's language. |
 | `GetStrengthColor` | `Color GetStrengthColor() const` |  |
 
 ## Other methods
 
 | Member | Signature | Notes |
 |---|---|---|
+| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
+| `LayoutBar` | `static StrengthMeterBarLayout LayoutBar(const Size2Di& size, int barHeight, const Size2Di& textSize)` | The bar and its text in an element of `size`: the two as one block, the text under the bar, where the height allows it; else the text at the right end, `textSize.width` wide, and the bar in what is left. An element too narrow for both keeps the bar alone. `textSize` is the widest text the meter can show, so the bar … |
 | `LinkToInput` | `void LinkToInput(UltraCanvasTextInput* input)` |  |
 | `UnlinkInput` | `void UnlinkInput()` |  |
 | `UpdateFromPassword` | `void UpdateFromPassword(const std::string& password)` |  |
@@ -99,7 +102,7 @@ Hooks for a class that derives from this one.
 | `showPercentage` | `bool showPercentage = false` | Show "45%" text |
 | `animateTransitions` | `bool animateTransitions = false` | Smooth color transitions |
 | `animationDuration` | `float animationDuration = 0.3f` | Animation duration in seconds |
-| `borderRadius` | `int borderRadius = 4` | Border radius in pixels |
+| `borderRadius` | `int borderRadius = 4` | Own corners: the bar's round ends, in pixels |
 | `height` | `int height = 8` | Height for bar styles |
 | `veryWeakThreshold` | `float veryWeakThreshold = 20.0f` | Thresholds for strength levels (0-100) |
 | `weakThreshold` | `float weakThreshold = 40.0f` |  |
@@ -114,6 +117,18 @@ Hooks for a class that derives from this one.
 | `veryStrongColor` | `Color veryStrongColor = Color(25, 135, 84)` | Dark Green |
 | `backgroundColor` | `Color backgroundColor = Color(240, 240, 240)` | Empty segment color |
 | `textColor` | `Color textColor = Color(60, 60, 60)` | Label text color |
+
+Methods: `FromTheme`
+
+### struct `StrengthMeterBarLayout`
+
+In the element's own coordinates. The label's rectangle is empty when there is no text to show, or no room for it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `bar` | `Rect2Di bar` |  |
+| `label` | `Rect2Di label` |  |
+| `labelBeside` | `bool labelBeside = false` | right of the bar, not under it |
 
 ---
 

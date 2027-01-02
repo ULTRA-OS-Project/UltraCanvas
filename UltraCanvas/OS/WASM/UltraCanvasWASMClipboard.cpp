@@ -1,7 +1,5 @@
 // OS/WASM/UltraCanvasWASMClipboard.cpp
 // WebAssembly clipboard backend - see the header for the design.
-// Version: 1.0.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWASMClipboard.h"

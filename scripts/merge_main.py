@@ -7,7 +7,9 @@ then conflicts is not a disagreement between two changes at all, only two
 changes written into the same place:
 
   * the header history - both branches put a `// Version: x.y.z - ...` line
-    at the top of one file's history (and often a `// Last Modified:` date);
+    at the top of one file's history (and often a `// Last Modified:` date).
+    Since the histories are kept in FileHistory/ (scripts/file_history.py)
+    that is a branch from before: what it wrote becomes a pending note there;
   * a translated catalogue (media/locale/<language>/...json) - both added
     keys that sort next to each other;
   * an English catalogue (media/locale/en/*.json) - rebuilt from the sources,
@@ -35,12 +37,40 @@ already in progress) and then, for every conflicted file:
     later of two `Last Modified` dates is kept. The rest of the file is then
     merged by git as before; if that still conflicts, the file is left with
     only those conflicts in it;
+  * the version in a Python package's pyproject.toml, raised by both - this
+    branch's when it is above main's. When it is not, a person gives it the
+    next number, because the documents that name it have to follow; the same
+    number on both sides, which git does not see as a conflict, is named;
   * English catalogue - scripts/extract_ui_strings.py rebuilds it, once no
     source file is conflicted any more;
   * translated catalogue - merged key by key from the three versions (a key
     one side added, changed or removed is added, changed or removed; a key
     both sides changed differently is a real conflict), in the order of the
     English catalogue.
+
+And two things git merges without any conflict:
+
+  * a catalogue that now holds a key twice, because both sides added the same
+    text and the two lines did not land next to each other. The earlier entry
+    is removed (the program reads the later one) and the file staged;
+    check_locale_catalogues.py would fail the pull request for it otherwise;
+  * Django migrations both sides added to one application (the server's
+    <app>/migrations/0003_*.py): two files with two names, both after the same
+    migration, and Django runs neither ("Conflicting migrations detected").
+    This branch's are renumbered to follow main's newest, point at it, and
+    every mention of their old names follows. Main's stay as they are: a
+    server may have run them. That is done after a merge that is already
+    committed too - there, run this once more.
+
+And before it calls the merge done - or commits it with -m - it asks
+scripts/check_merge_drops.py what the staged merge leaves out of the build
+files: a line one side added to CMakeLists.txt or a *.cmake file that is in
+none of them now. That is the resolution that takes the side which moved a
+block into a file of its own and so loses what main added to the block where
+it was (#1504 nearly lost ULTRACANVAS_HAS_NATIVE_USER_FONTS) - git calls it an
+ordinary conflict, and nothing fails at compile time. Such a merge is not
+committed: put the lines back, or name each in the commit message
+("Dropped on purpose: <line> - <why>") and commit it yourself.
 
 Everything else - two changes to the same lines of code, a hand-curated base
 set under media/locale/en/base/ - is a real conflict and stays as git left it,
@@ -53,6 +83,7 @@ checks before pushing, as after any merge. Standard library only.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -82,6 +113,8 @@ GENERATED_WIKI = re.compile(
 ENGLISH_CATALOGUE = re.compile(r"^media/locale/en/[^/]+\.json$")
 TRANSLATED_CATALOGUE = re.compile(r"^media/locale/(?!en/)([^/]+)/((?:base/)?[^/]+\.json)$")
 CATALOGUE = re.compile(r"^media/locale/")
+MIGRATION = re.compile(r"^((?:.*/)?([^/]+)/migrations)/(\d{4}_\w+)\.py$")   # folder, application, name
+PACKAGE_VERSION = re.compile(r'^(version\s*=\s*")(\d+(?:\.\d+)*)(")', re.MULTILINE)
 MARKER = re.compile(r"^(?:<<<<<<<|>>>>>>>)(?: |$)", re.MULTILINE)
 
 
@@ -242,6 +275,55 @@ def merge_history(base, ours, theirs):
     return merged, conflicts, renamed
 
 
+def file_history():
+    """scripts/file_history.py: the histories kept beside the sources."""
+    global _file_history
+    if _file_history is None:
+        spec = importlib.util.spec_from_file_location("file_history", os.path.join(HERE, "file_history.py"))
+        _file_history = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_file_history)
+    return _file_history
+
+
+_file_history = None
+
+
+def merge_moved_history(path, base, ours, theirs):
+    """Merge a source file whose header history one side has moved to
+    FileHistory/ (scripts/file_history.py) while the other still wrote into
+    it. Returns (text, conflicts left, this branch's new notes, oldest first)
+    - or None when no side moved it."""
+    split = file_history().split_head
+    was, mine, mains = (split(path, text) for text in (base, ours, theirs))
+    had = bool(was[1] or was[2])
+    if not had or (mine[1] or mine[2]) and (mains[1] or mains[2]):
+        return None
+    known = {note for _number, note in was[1]}
+    fresh = [note for _number, note in reversed(mine[1]) if note and note not in known]
+    merged, conflicts = merge_file(mine[0], was[0], mains[0])
+    return None if merged is None else (merged, conflicts, fresh)
+
+
+def move_new_heads(report):
+    """A file this branch added, or git merged without a conflict, can still
+    carry Version lines in its head: moved to the branch's pending notes."""
+    if not os.path.exists("FileHistory/README.md"):
+        return
+    module = file_history()
+    base = git("merge-base", "HEAD", "MERGE_HEAD", check=False).stdout.strip()
+    if not base:
+        return
+    left = set(conflicted_files())
+    paths = [p for p in git("diff", "--name-only", "--diff-filter=d", base, "HEAD").stdout.splitlines()
+             if p not in left]
+    name = module.branch_file()
+    taken = module.take(paths, name)
+    if taken:
+        git("add", "--", *taken, *([name] if os.path.exists(name) else []))
+        report.append(f"  {len(taken)} head(s) of this branch's files: their Version lines are now "
+                      f"notes in {name}")
+
+
 # -------------------------------------------------------------- catalogues ---
 
 _MISSING = object()
@@ -328,6 +410,23 @@ def resolve_source(path, report):
     base, ours, theirs = stage(1, path), stage(2, path), stage(3, path)
     if base is None or ours is None or theirs is None:
         return False
+    moved = merge_moved_history(path, base, ours, theirs)
+    if moved is not None:
+        merged, conflicts, fresh = moved
+        module = file_history()
+        for note in fresh:
+            module.add_pending(module.branch_file(), [path], note)
+        if fresh:
+            git("add", "--", module.branch_file())
+            report.append(f"  {path}: what this branch wrote into its head is now in "
+                          f"{module.branch_file()}")
+        write(path, merged)
+        if conflicts == 0:
+            git("add", "--", path)
+            return True
+        report.append(f"  {path}: the header history is out of it, {conflicts} conflict(s) "
+                      f"in the code are left")
+        return False
     result = merge_history(base, ours, theirs)
     if result is None:
         return False
@@ -380,6 +479,56 @@ def resolve_translated(path, report):
     return True
 
 
+def package_version(text):
+    """A pyproject.toml's `version = "x.y.z"` line as (match, numbers), or None."""
+    m = PACKAGE_VERSION.search(text)
+    return (m, [int(part) for part in m.group(2).split(".")]) if m else None
+
+
+def merge_package(base, ours, theirs):
+    """A Python package's pyproject.toml whose version both sides raised:
+    (text, conflicts left) with this branch's when it is above main's - or
+    None: the same or a lower one needs a new number, in the documents that
+    name it as well."""
+    was, mine, mains = package_version(base), package_version(ours), package_version(theirs)
+    if not (was and mine and mains) or not mine[1] > mains[1] > was[1]:
+        return None
+    line = mine[0].group(0)
+    level = [text[:found[0].start()] + line + text[found[0].end():]
+             for text, found in ((ours, mine), (base, was), (theirs, mains))]
+    merged, conflicts = merge_file(*level)
+    return None if merged is None else (merged, conflicts)
+
+
+def resolve_package(path, report):
+    base, ours, theirs = stage(1, path), stage(2, path), stage(3, path)
+    if os.path.basename(path) != "pyproject.toml" or None in (base, ours, theirs):
+        return False
+    result = merge_package(base, ours, theirs)
+    if result is None or result[1]:
+        return False
+    write(path, result[0])
+    git("add", "--", path)
+    report.append(f"  {path}: this branch's version stays, it is above main's")
+    return True
+
+
+def same_package_versions():
+    """The packages both sides of the merge in progress raised to one and the
+    same version - which git merges without a word. Returns the notes."""
+    base = git("merge-base", "HEAD", "MERGE_HEAD", check=False).stdout.strip()
+    notes = []
+    for path in git("ls-files", "--", "*pyproject.toml").stdout.splitlines():
+        found = []
+        for ref in (base, "HEAD", "MERGE_HEAD"):
+            r = git("show", f"{ref}:{path}", check=False)
+            found.append(package_version(r.stdout) if r.returncode == 0 else None)
+        if None not in found and found[1][1] == found[2][1] != found[0][1]:
+            notes.append(f"  {path}: both sides are {found[1][0].group(2)} - give this branch's work the next number, "
+                         "in the documents that name it too")
+    return notes
+
+
 def rebuild_english(paths, report):
     script = os.path.join(HERE, "extract_ui_strings.py")
     r = subprocess.run([sys.executable, script], capture_output=True, text=True)
@@ -410,6 +559,8 @@ def resolve_all():
             resolved["generated"].append(path)
         elif not CATALOGUE.match(path) and resolve_source(path, notes):
             resolved["history"].append(path)
+        else:
+            resolve_package(path, notes)
 
     left = conflicted_files()
     english = [p for p in left if ENGLISH_CATALOGUE.match(p)]
@@ -430,6 +581,180 @@ def resolve_all():
         if resolve_translated(path, notes):
             resolved["translated"].append(path)
     return resolved, conflicted_files(), notes
+
+
+def without_duplicates(text):
+    """A catalogue's text with the earlier of two entries for one key
+    removed, and the pairs found: (text, [(key, earlier, later)]). The same
+    text and [] when no key is held twice or it is not JSON. git merges two
+    branches that each added one text to an unsorted catalogue into a file
+    with both lines and no conflict; a parser - and the program - keeps the
+    later entry, so that is the one kept here."""
+    found = []
+
+    def pairs(items):
+        seen = {}
+        for key, value in items:
+            if key in seen:
+                found.append((key, seen[key], value))
+            seen[key] = value
+        return seen
+
+    try:
+        data = json.loads(text, object_pairs_hook=pairs)
+    except ValueError:
+        return text, []
+    if not found:
+        return text, []
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n", found
+
+
+def dedupe_catalogues():
+    """Rewrite and stage every catalogue the merge left with a key twice.
+    Returns the notes to print."""
+    notes = []
+    listed = git("ls-files", "--", "media/locale", check=False).stdout.splitlines()
+    for path in listed:
+        if not path.endswith(".json") or not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        if "<<<<<<<" in text:
+            continue
+        fixed, twice = without_duplicates(text)
+        if not twice:
+            continue
+        write(path, fixed)
+        git("add", "--", path)
+        differed = [key for key, earlier, later in twice if earlier != later]
+        notes.append(f"  {path}: {len(twice)} key(s) were in it twice after the merge - the later entry kept"
+                     + (f"; the two texts differed for {', '.join(repr(k) for k in differed[:3])}" if differed else ""))
+    return notes
+
+
+# -------------------------------------------------------------- migrations ---
+
+def migrations_in(paths):
+    """The Django migrations among the paths: {folder: (application, {names})}."""
+    found = {}
+    for path in paths:
+        m = MIGRATION.match(path)
+        if m:
+            found.setdefault(m.group(1), (m.group(2), set()))[1].add(m.group(3))
+    return found
+
+
+def _named(app, name):
+    """How Python names a migration: "shops", "0003_products"."""
+    return re.compile(rf"""((["']){re.escape(app)}\2\s*,\s*(["']))({name})(?=\3)""")
+
+
+def follows(app, text):
+    """The migrations of its own application a migration names."""
+    return {m.group(4) for m in _named(app, r"\d{4}_\w+").finditer(text)}
+
+
+def renumber(app, mains, ours):
+    """This branch's migrations of one application put after main's. Both are
+    {name: text}. Returns ({old name: (new name, new text)}, problem): what
+    has to change - nothing when they follow main's newest already - or why a
+    person has to do it."""
+    ends = set(mains) - {named for name, text in mains.items() for named in follows(app, text) - {name}}
+    if len(ends) != 1:
+        return {}, f"main has {len(ends)} migrations nothing follows"
+    newest = ends.pop()
+    if any(re.search(r"^\s*replaces\s*=", text, re.MULTILINE) for text in ours.values()):
+        return {}, "one of this branch's replaces others (a squash)"
+    order = sorted(ours)
+    first = max(int(name[:4]) for name in mains) + 1
+    renamed = {name: f"{first + at:04d}{name[4:]}" for at, name in enumerate(order)}
+    changed = {}
+    for name in order:
+        text, named = ours[name], follows(app, ours[name]) - {name}
+        if not named:
+            return {}, f"{name} follows no migration of its application"
+        if not named & set(ours):   # the first of this branch's
+            for old in named - {newest}:
+                text = _named(app, old).sub(lambda m: m.group(1) + newest, text)
+        text = _named(app, r"\d{4}_\w+").sub(lambda m: m.group(1) + renamed.get(m.group(4), m.group(4)), text)
+        if text != ours[name] or renamed[name] != name:
+            changed[name] = (renamed[name], text)
+    return changed, None
+
+
+def _rename_mentions(app, old, new, unique, unmerged):
+    """Every other file that names the migration: a test, a document. A name
+    two applications have is only changed where the application is named."""
+    listed = git("grep", "-l", "-I", "-w", "-F", old, "--", ".", check=False).stdout.splitlines()
+    for path in listed:
+        with open(path, encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        fixed = _named(app, old).sub(lambda m: m.group(1) + new, text)
+        fixed = re.sub(rf"\b{app}/migrations/{old}\b", f"{app}/migrations/{new}", fixed)
+        if unique:
+            fixed = re.sub(rf"\b{old}\b", new, fixed)
+        if fixed != text:
+            write(path, fixed)
+            if path not in unmerged:   # `git add` would call it resolved
+                git("add", "--", path)
+
+
+def renumber_migrations(base):
+    """The migrations of every application both `base` and this branch added
+    to. Returns the notes to print."""
+    notes, moved = [], False
+    listed = git("ls-files").stdout.splitlines()
+    unmerged = set(conflicted_files())
+    here = migrations_in(listed)
+    for folder, (app, names) in sorted(migrations_in(git("ls-tree", "-r", "--name-only", base).stdout.splitlines()).items()):
+        ours = here.get(folder, (app, set()))[1] - names
+        if not ours:
+            continue
+        paths = {name: f"{folder}/{name}.py" for name in ours}
+        if unmerged & set(paths.values()):
+            notes.append(f"  {folder}: a migration still conflicts - resolve it, then run this again")
+            continue
+        texts = {}
+        for name, path in paths.items():
+            with open(path, encoding="utf-8", newline="") as handle:
+                texts[name] = handle.read()
+        mains = {name: git("show", f"{base}:{folder}/{name}.py").stdout for name in names}
+        changed, problem = renumber(app, mains, texts)
+        moved = moved or bool(changed)
+        if problem:
+            notes.append(f"  {folder}: this branch's migrations are not renumbered - {problem}")
+            continue
+        # The last first: a new name may be the old one of the next.
+        for old in sorted(changed, reverse=True):
+            new, text = changed[old]
+            if new != old:
+                git("mv", "--", paths[old], f"{folder}/{new}.py")
+            write(f"{folder}/{new}.py", text)
+            git("add", "--", f"{folder}/{new}.py")
+        for old in sorted(changed, reverse=True):
+            new = changed[old][0]
+            if new != old:
+                elsewhere = sum(old in stems for _, stems in migrations_in(git("ls-files").stdout.splitlines()).values())
+                _rename_mentions(app, old, new, not elsewhere, unmerged)
+                notes.append(f"  {folder}: this branch's {old} is now {new}, after main's")
+            else:
+                notes.append(f"  {folder}: this branch's {old} follows main's newest now")
+    if moved:
+        notes.append("  (a database that already ran these migrations, a test server's, does not know them under "
+                     "their new names: take it back before them with the code from before the merge, or start it anew)")
+    return notes
+
+
+def build_lines_dropped():
+    """check_merge_drops.py on the staged merge: [(file, line, side)]."""
+    spec = importlib.util.spec_from_file_location("check_merge_drops", os.path.join(HERE, "check_merge_drops.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.check_staged() or []
+    except RuntimeError as err:
+        print(f"merge_main: could not check the build files: {err}")
+        return []
 
 
 def merging():
@@ -466,7 +791,11 @@ def main():
             return 2
         behind = git("rev-list", "--count", f"HEAD..{args.base}").stdout.strip()
         if behind == "0":
-            print(f"merge_main: {args.base} is already in this branch - nothing to merge")
+            notes = renumber_migrations(args.base)
+            print(f"merge_main: {args.base} is already in this branch - nothing to merge"
+                  + (", but migrations to renumber: staged, commit them" if notes else ""))
+            for note in notes:
+                print(note)
             return 0
         git("merge", "--no-commit", "--no-ff", args.base, check=False)
         if not merging():
@@ -475,8 +804,15 @@ def main():
         print(f"merge_main: merging {args.base} ({behind} commit(s))")
 
     resolved, left, notes = resolve_all()
+    # What git merged without a conflict can still be wrong: the same new
+    # text on both sides of an unsorted catalogue lands in it twice.
+    notes += dedupe_catalogues()
+    # And so are migrations of both sides that follow the same one.
+    notes += renumber_migrations("MERGE_HEAD")
+    notes += same_package_versions()
+    move_new_heads(notes)
     labels = (("generated", "generated file(s), main's copy taken"),
-              ("history", "header histor(ies) - both sides' Version entries kept"),
+              ("history", "file(s) whose header history conflicted"),
               ("english", "English catalogue(s) rebuilt from the sources"),
               ("translated", "translated catalogue(s) merged key by key"))
     for kind, label in labels:
@@ -493,6 +829,19 @@ def main():
         for path in left:
             print(f"  {path}")
         print("Resolve them (git add each), then run this again: it finishes what waits on them.")
+        return 1
+
+    # A resolution that took the side which moved a block of a build file
+    # loses what the other side added to the block where it was.
+    dropped = build_lines_dropped()
+    if dropped:
+        print(f"merge_main: the staged merge leaves out {len(dropped)} build-file line(s) one side "
+              "added (scripts/check_merge_drops.py):")
+        for path, text, side in dropped:
+            print(f"  {path}: {text}    (added by {side})")
+        print("Put each back where its block is now - a block moved to another file takes the lines "
+              "main added to it meanwhile - then git add and run this again. If one is meant to go, "
+              "commit by hand and name it in the message: \"Dropped on purpose: <line> - <why>\".")
         return 1
 
     if args.message:

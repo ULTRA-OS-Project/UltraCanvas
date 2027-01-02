@@ -2,7 +2,6 @@
 // The broker's journal (§8): persistent topics on an UltraDatabase (SQLite)
 // file, queried by the feed. Only the broker opens it; endpoints reach it
 // through the control RPC, so one process holds the database at a time.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -51,6 +50,12 @@ public:
     // so the caller applies the adapter's default.
     UltraMsgResult GetAdapterEnabled(const std::string& name, bool& enabled, bool& found);
     UltraMsgResult SetAdapterEnabled(const std::string& name, bool enabled);
+
+    // Which application may drive which (§10).
+    UltraMsgResult FindPermission(const UltraMsgPermission& asked, bool& found);
+    UltraMsgResult AddPermission(const UltraMsgPermission& permission);
+    UltraMsgResult ListPermissions(std::vector<UltraMsgPermission>& out);
+    UltraMsgResult RemovePermission(const std::string& caller, const std::string& target);
 
 private:
     struct Clause {

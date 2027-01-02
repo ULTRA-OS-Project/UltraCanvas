@@ -1,8 +1,6 @@
 // Apps/UltraAIApp/UltraAILocalModelText.h
 // The words the local-model pages and dialogs share for one model: its
 // size, what it serves, how it fits this computer.
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 #pragma once
 

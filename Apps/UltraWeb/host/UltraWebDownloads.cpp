@@ -1,16 +1,15 @@
 // Apps/UltraWeb/host/UltraWebDownloads.cpp
 // Saving downloads (UltraWebDownloads.h).
-// Version: 0.3.0 - a Cookie header with the request
-// Version: 0.2.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloads.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <atomic>
 #include <cctype>
@@ -42,7 +41,7 @@ bool Finish(const std::string& part, const std::string& path, std::string& error
     ec.clear();
     std::filesystem::rename(PathFromUtf8(part), PathFromUtf8(path), ec);
     if (ec) {
-        error = "cannot save " + path + ": " + ec.message();
+        error = TrF("Could not save {0}: {1}", path, ec.message());
         std::filesystem::remove(PathFromUtf8(part), ec);
         return false;
     }
@@ -87,10 +86,10 @@ public:
         };
         handle = UltraNet_HttpRequestAsync(request, [self](const UltraNetResponse& response) {
             std::string error;
-            if (self->cancelled) error = "cancelled";
-            else if (response.statusCode == 0) error = response.statusMessage.empty() ? "no answer" : response.statusMessage;
-            else if (response.statusCode >= 400) error = "the server answered " + std::to_string(response.statusCode);
-            else if (!response.IsComplete()) error = response.transferError;
+            if (self->cancelled) error = "cancelled";   // a word the list compares, never shown
+            else if (response.statusCode == 0) error = UltraNet_FailureText(response);
+            else if (response.statusCode >= 400) error = TrF("the server answered {0}", response.statusCode);
+            else if (!response.IsComplete()) error = UltraNet_FailureText(response);
             if (!error.empty()) {
                 std::error_code ec;
                 std::filesystem::remove(PathFromUtf8(self->part), ec);
@@ -119,7 +118,7 @@ bool SaveBytes(const std::string& path, const std::vector<uint8_t>& bytes, std::
     const std::string part = path + ".part";
     std::FILE* file = OpenFileUtf8(part, "wb");
     if (!file) {
-        error = "cannot write " + part;
+        error = TrF("Could not write {0}", part);
         return false;
     }
     const bool written = bytes.empty() || std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
@@ -127,7 +126,7 @@ bool SaveBytes(const std::string& path, const std::vector<uint8_t>& bytes, std::
     if (!written || !closed) {
         std::error_code ec;
         std::filesystem::remove(PathFromUtf8(part), ec);
-        error = "cannot write " + path + " (disk full?)";
+        error = TrF("Could not write {0} (is the disk full?)", path);
         return false;
     }
     return Finish(part, path, error);
@@ -157,7 +156,7 @@ std::shared_ptr<Download> StartDownload(const std::string& url, const std::strin
         const std::string part = path + ".part";
         std::filesystem::copy_file(PathFromUtf8(decoded), PathFromUtf8(part),
                                    std::filesystem::copy_options::overwrite_existing, ec);
-        std::string error = ec ? "cannot copy " + decoded + ": " + ec.message() : std::string();
+        std::string error = ec ? TrF("Could not copy {0}: {1}", decoded, ec.message()) : std::string();
         const bool ok = !ec && Finish(part, path, error);
         post([onDone, ok, error]() { if (onDone) onDone(ok, error); });
         return std::make_shared<CopyDownload>();
@@ -171,7 +170,7 @@ std::shared_ptr<Download> StartDownload(const std::string& url, const std::strin
     download->onProgress = std::move(onProgress);
     download->onDone = std::move(onDone);
     if (!StartsWithLower(url, "http://") && !StartsWithLower(url, "https://")) {
-        download->Done(false, "UltraWeb downloads only http, https and local files");
+        download->Done(false, Tr("UltraWeb downloads only http, https and local files"));
         return download;
     }
     download->Start();
@@ -180,18 +179,6 @@ std::shared_ptr<Download> StartDownload(const std::string& url, const std::strin
 
 void SetDownloadStallTimeout(int milliseconds) {
     g_stallTimeoutMs = milliseconds > 0 ? milliseconds : 30000;
-}
-
-std::string ByteSize(int64_t bytes) {
-    // Dot-decimal whatever the locale: tenths counted, not printed with %f.
-    auto tenths = [](int64_t value, int64_t unit, const char* name) {
-        const int64_t t = (value * 10 + unit / 2) / unit;
-        return std::to_string(t / 10) + "." + std::to_string(t % 10) + " " + name;
-    };
-    if (bytes >= 1024LL * 1024 * 1024) return tenths(bytes, 1024LL * 1024 * 1024, "GB");
-    if (bytes >= 1024 * 1024) return tenths(bytes, 1024 * 1024, "MB");
-    if (bytes >= 1024) return std::to_string(bytes / 1024) + " KB";
-    return std::to_string(bytes) + (bytes == 1 ? " byte" : " bytes");
 }
 
 std::string DefaultDownloadFolder() {

@@ -1,6 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminCompletion.cpp
-// Version: 0.2.0 - SQL Server: its keywords, its catalog
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompletion.h"
 
@@ -27,6 +25,9 @@ const char* const kKeywords[] = {
 const char* const kPostgresKeywords[] = { "ILIKE", "RETURNING", "SCHEMA", "SERIAL", "NOW", "INTERVAL" };
 const char* const kMysqlKeywords[] = { "SHOW", "DESCRIBE", "AUTO_INCREMENT", "DATABASE", "IFNULL", "NOW" };
 const char* const kSqliteKeywords[] = { "PRAGMA", "AUTOINCREMENT", "VACUUM", "IFNULL", "GLOB" };
+const char* const kDuckdbKeywords[] = { "ILIKE", "RETURNING", "SCHEMA", "INTERVAL", "QUALIFY", "SAMPLE", "PIVOT", "UNPIVOT",
+                                        "EXCLUDE", "REPLACE", "COLUMNS", "DESCRIBE", "SUMMARIZE", "PRAGMA", "MACRO",
+                                        "SEQUENCE", "CHECKPOINT", "ASOF", "OVER", "PARTITION", "FILTER" };
 const char* const kMssqlKeywords[] = { "TOP", "IDENTITY", "OUTPUT", "GO", "EXEC", "NVARCHAR", "ISNULL", "GETDATE",
                                        "FETCH", "NEXT", "ROWS", "ONLY", "TRANSACTION", "MERGE", "APPLY" };
 
@@ -57,6 +58,7 @@ bool IsKeyword(SqlEngine engine, const std::string& word) {
     return engine == SqlEngine::Postgres    ? in(kPostgresKeywords)
            : engine == SqlEngine::MySql     ? in(kMysqlKeywords)
            : engine == SqlEngine::SqlServer ? in(kMssqlKeywords)
+           : engine == SqlEngine::DuckDb    ? in(kDuckdbKeywords)
                                             : in(kSqliteKeywords);
 }
 
@@ -198,13 +200,16 @@ UltraDbResult LoadCompletionCatalog(const std::string& connection, SqlEngine eng
                                { UltraDbValue(defaultSchema) }, rows);
         if (!result) return result;
     } else {
-        const std::string system = engine == SqlEngine::Postgres
+        const std::string system = engine == SqlEngine::Postgres || engine == SqlEngine::DuckDb
                                        ? "('pg_catalog', 'information_schema')"
                                        : "('mysql', 'information_schema', 'performance_schema', 'sys')";
+        // DuckDB lists its own system and temporary databases' too.
+        const std::string own = engine == SqlEngine::DuckDb ? " AND CATALOG_NAME = current_database()" : "";
         UltraDbResultSet schemas;
         result = UltraDb_Query(connection,
                                "SELECT SCHEMA_NAME AS s FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN " +
-                                   system + (engine == SqlEngine::Postgres ? " AND SCHEMA_NAME NOT LIKE 'pg!_%' ESCAPE '!'" : ""),
+                                   system + own +
+                                   (engine == SqlEngine::Postgres ? " AND SCHEMA_NAME NOT LIKE 'pg!_%' ESCAPE '!'" : ""),
                                {}, schemas);
         if (!result) return result;
         for (const auto& row : schemas) out.schemas[row["s"].AsString()];
@@ -212,6 +217,7 @@ UltraDbResult LoadCompletionCatalog(const std::string& connection, SqlEngine eng
         result = UltraDb_Query(connection,
                                "SELECT TABLE_SCHEMA AS s, TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS"
                                " WHERE TABLE_SCHEMA NOT IN " + system +
+                                   (own.empty() ? "" : " AND TABLE_CATALOG = current_database()") +
                                    " ORDER BY CASE WHEN TABLE_SCHEMA = ? THEN 0 ELSE 1 END, TABLE_SCHEMA, TABLE_NAME,"
                                    " ORDINAL_POSITION LIMIT " + limit,
                                { UltraDbValue(defaultSchema) }, rows);
@@ -332,6 +338,7 @@ std::vector<std::string> CompletionsAt(SqlEngine engine, const std::string& scri
         if (engine == SqlEngine::Postgres) addKeywords(kPostgresKeywords);
         else if (engine == SqlEngine::MySql) addKeywords(kMysqlKeywords);
         else if (engine == SqlEngine::SqlServer) addKeywords(kMssqlKeywords);
+        else if (engine == SqlEngine::DuckDb) addKeywords(kDuckdbKeywords);
         else addKeywords(kSqliteKeywords);
     }
 

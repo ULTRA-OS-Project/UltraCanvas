@@ -3,48 +3,6 @@
 // the body (HTML rendered natively through HTMLReader / CSSLayout, plain text
 // in a read-only text area) and the attachment strip. Fed one envelope at a
 // time from the mail view's list; the cached .eml body is decoded on show.
-// Version: 0.21.0 - a draft kept on this computer (SetDraftStore): shown from the
-//                   drafts database, with Edit and Delete as its actions
-// Version: 0.20.0 - copiedButton_ / copySerial_: the copy button that is green from the last copy
-// Version: 0.19.0 - a link of a message the warning strip warns of asks first: "Do you
-//                   really want to open the link?" with the strip's reasons
-//                   (LinkNeedsConfirmation, LinkCautionText)
-// Version: 0.18.0 - onAddContact (the warning strip's "Add to contacts"); SetContacts
-//                  shows the message again when its sender joined the address book
-// Version: 0.17.0 - SetWarningStrip: the warning strip's kinds (Settings > Display >
-//                   Email warnings)
-// Version: 0.16.0 - signed and encrypted mail: decrypted and its signatures checked
-//                  off the UI thread (SetSecureKeys), shown as [S/MIME] / [OpenPGP] and
-//                  [Encrypted] pills that say what was found
-// Version: 0.15.0 - "Copy link" in the body's right-click menu over a link
-// Version: 0.14.0 - SetAttachmentsRight: the attachments in a column at the
-//                  right of the body (Settings > Reading > Attachments)
-// Version: 0.13.0 - senderMenuItems: a right-click on the sender's name or badge
-//                   opens the sender's menu
-// Version: 0.12.0 - the message's text can be selected and copied: the HTML body
-//                   (one selection across all of it), the header (subject,
-//                   from, to, date), and a right-click menu with Copy and
-//                   Select All over both bodies; a one-time code (a sign-in
-//                   code, in any language) gets a copy button where it stands,
-//                   or in a bar above the body
-// Version: 0.11.0 - the sender checks as bordered labels in the header:
-//                   [DMARC] [DKIM] [SPF] (and [S/MIME] / [OpenPGP]), details as
-//                   tooltips
-// Version: 0.10.0 - the sender badge asks for its icon when it has none
-//                   (SetIconRequester) and shows it on arrival (IconCached)
-// Version: 0.9.0 - onBodyMissing / BodyArrived: a message shown before its body
-//                  was downloaded fetches it now and shows it when it arrives
-// Version: 0.8.0 - onComposeTo: a clicked mail address (mailto:) is written to in
-//                UltraMail, from the shown message's account
-// Version: 0.7.0 - linkTooltips: a link's address as a tooltip (Settings > Display >
-//                Links), or only through onLinkHovered
-// Version: 0.6.0 - onLinksShown / onLinkHovered (the links of the shown body, and
-//                the one under the pointer, for the status line)
-// Version: 0.5.0 - Settings: HTML or plain-text view, body text size, and
-//                  pictures hosted on trusted websites load by themselves.
-// Version: 0.4.0 - the sender badge replaces the initial avatar, and a warning
-//                  strip above the body says why a message looks like a scam.
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -59,6 +17,7 @@
 
 #include "UltraMailAttachmentStrip.h"
 #include "UltraMailInlineImages.h"
+#include "UltraMailPrefetch.h"
 #include "UltraMailComposer.h"   // SourceMessage
 #include "UltraMailDraftStore.h"
 #include "UltraMailSenderBadge.h"
@@ -79,9 +38,6 @@
 #include <vector>
 
 namespace UltraMail {
-
-// "Jan 14, 2026 14:02" for an epoch second (UTC); empty for 0.
-std::string FormatShortDate(int64_t epoch);
 
 class MessagePreview {
 public:
@@ -129,6 +85,14 @@ public:
     void Show(const MessageEnvelope& env);
     // Back to the empty "Select a message" state.
     void Clear();
+
+    // Messages likely to be opened next, the likeliest first: the downloaded
+    // ones are read, decrypted and parsed off the UI thread and kept until
+    // Show takes them. Replaces what an earlier call asked for and has not
+    // begun. Returns the ones that are not downloaded.
+    std::vector<MessageEnvelope> Prefetch(const std::vector<MessageEnvelope>& messages);
+    // The messages ready to be shown, for tests.
+    const PreparedMessages& Prepared() const { return prepared_; }
 
     // Whether the pane shows this message now.
     bool Shows(const std::string& accountId, const std::string& folder, int64_t uid) const {
@@ -305,6 +269,14 @@ private:
     // message raised nothing.
     void ShowSecurityWarning(const SenderStatus& status, const MessageSecurity& security,
                              const std::string& raw);
+
+    // The stored message at `path`: as Prefetch prepared it, or read now (and
+    // kept). Null when it is not downloaded.
+    PreparedMessagePtr PreparedBody(const MessageEnvelope& env, const std::string& path);
+    // A draft kept on this computer, as the message it would be sent as.
+    PreparedMessagePtr PrepareDraft(const MessageEnvelope& env) const;
+    PreparedMessages prepared_;
+    MessagePreparer  preparer_;
 
     std::string          mailDir_;
     std::vector<Account> accounts_;

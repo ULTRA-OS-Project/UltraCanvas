@@ -14,9 +14,6 @@
 #   ultrastoreadmin      the window when started plainly, the commands when
 #                        given one.
 #
-# Version: 0.2.1 - core/Finance.cpp
-# Version: 0.2.0 - the window
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraStoreCore)
@@ -35,7 +32,9 @@ add_library(UltraStoreAdminCore STATIC
     core/PageFrame.cpp
     core/WebSite.cpp
     core/WebStoreHtml.cpp
+    core/CatalogSite.cpp
     core/Finance.cpp
+    core/PortalQueue.cpp
 )
 set_target_properties(UltraStoreAdminCore PROPERTIES
     POSITION_INDEPENDENT_CODE ON
@@ -68,6 +67,7 @@ add_executable(ultrastoreadmin
     ui/main.cpp
     ui/AdminWindow.cpp
     ui/AdminComponentPage.cpp
+    ui/AdminWaitingPage.cpp
     cli/Commands.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).
@@ -77,6 +77,12 @@ target_include_directories(ultrastoreadmin PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/cli
     ${CMAKE_CURRENT_SOURCE_DIR}/ui)
 target_link_libraries(ultrastoreadmin PRIVATE UltraStoreAdminCore ${ULTRACANVAS_LIBRARY})
+# What came to wait at the portal goes to the desktop as a notification on the
+# UltraMessage bus; without the module the banner tells of it alone.
+if(TARGET UltraMessage)
+    target_link_libraries(ultrastoreadmin PRIVATE UltraMessage)
+    target_compile_definitions(ultrastoreadmin PRIVATE ULTRASTOREADMIN_HAVE_ULTRAMESSAGE=1)
+endif()
 if(TARGET fmt::fmt)
     target_link_libraries(ultrastoreadmin PRIVATE fmt::fmt)
 endif()

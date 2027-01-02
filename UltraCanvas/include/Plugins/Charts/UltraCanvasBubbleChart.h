@@ -3,8 +3,6 @@
 // categorical bubble matrix, with area/diameter size encoding, palette /
 // category / colormap colour encoding, nested size legend, in-bubble and
 // outside labels, tooltips, hover highlight and click callbacks.
-// Version: 1.1.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

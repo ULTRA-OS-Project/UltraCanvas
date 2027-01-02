@@ -13,11 +13,11 @@ The colour roles (light, dark, high contrast or from the host desktop) every ele
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTheme](../../UltraCanvas/UltraCanvasTheme.md)
+- [UltraCanvasThemeShapeProposal](../../UltraCanvas/UltraCanvasThemeShapeProposal.md)
 - [UltraCanvasHostAppearance](../../UltraCanvas/UltraCanvasHostAppearance.md)
+- [UltraCanvasScrollbarExamples](../../UltraCanvas/UltraCanvasScrollbarExamples.md)
 - [UltraCanvasAppLookChoice](../../UltraCanvas/UltraCanvasAppLookChoice.md)
 - [UltraCanvasButtonExamples](../../UltraCanvas/UltraCanvasButtonExamples.md)
-- [UltraCanvasListViewExamples](../../UltraCanvas/UltraCanvasListViewExamples.md)
-- [UltraCanvasSegmentedControlExamples](../../UltraCanvas/UltraCanvasSegmentedControlExamples.md)
 
 ## Callbacks
 
@@ -47,16 +47,18 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `FontSize` | `double FontSize(ThemeTextRole role) const` | The size a text role gets, in points: the base size by the role's ratio by the host's scale; and the font itself - the interface font at that size, the monospace font for Mono. |
 | `Font` | `FontStyle Font(ThemeTextRole role) const` |  |
+| `RowHeight` | `int RowHeight() const` | The height of a row in what a control opens - a menu, a dropdown's list, an auto-complete: the body text's line with 5 px above and below, so it grows with the text. 28 px at the bundled 12 pt. |
 | `Role` | `Color Role(const std::string& role, const Color& fallback) const` |  |
 | `ElementRoles` | `const std::unordered_map<std::string, Color>& ElementRoles() const` |  |
 | `Light` | `static UltraCanvasTheme Light()` | The framework's two looks: Light from the colours the elements default to (Colors::WindowBackground, ButtonFace, Selection ...), Dark from the greys the dark menu, tooltip and text area already use |
 | `Dark` | `static UltraCanvasTheme Dark()` |  |
 | `LightHighContrast` | `static UltraCanvasTheme LightHighContrast()` | Black on white and white on black, every ink at 7:1, for a desktop that asks for high contrast. |
 | `DarkHighContrast` | `static UltraCanvasTheme DarkHighContrast()` |  |
-| `FromHost` | `static UltraCanvasTheme FromHost(const HostAppearance& host)` | The theme a desktop asks for: Light() or Dark() by host.dark, the high-contrast variant by host.highContrast, the accent roles derived from host.accent when it has one, the fonts and the text scale the host's; named "Host Light", "Host Dark", "Host Light High Contrast", "Host Dark High Contrast". |
+| `FromHost` | `static UltraCanvasTheme FromHost(const HostAppearance& host)` | The theme a desktop asks for: Light() or Dark() by host.dark, the high-contrast variant by host.highContrast, the accent roles derived from host.accent when it has one, the fonts, the text scale and the shape the host's; named "Host Light", "Host Dark", "Host Light High Contrast", "Host Dark High Contrast". |
 | `ForDarkLook` | `static Color ForDarkLook(const Color& lightLookColour)` | A colour an element or a page chose for the light look - a pale panel, a grey caption, an unlit segment - for a dark one: its lightness turned over into the dark look's range (white lands near the panel, black near white ink), its hue kept and a pale tint's saturation softened, so a pale green panel becomes a dark … |
 | `ForThisLook` | `Color ForThisLook(const Color& lightLookColour) const` | ForDarkLook under a dark theme, the colour unchanged under a light one |
 | `TakeHostFonts` | `void TakeHostFonts(const HostAppearance& host)` | The host's fonts and text scale onto this theme, as FromHost puts them: the interface font and the monospace font where the host names one, the scale where it is positive; the theme's own stay otherwise. An Own provider calls it on the theme it built, so the application's colours come with the desktop's fonts. |
+| `TakeHostShape` | `void TakeHostShape(const HostAppearance& host)` | The person's scrollbars and corners onto this theme (ThemeShape:: FromHost); an Own provider calls it beside TakeHostFonts. |
 | `DeriveAccent` | `static ThemeRoles DeriveAccent(ThemeRoles roles, const Color& accent, bool dark, double onAccentContrast = 4.5)` | One accent into the five accent roles, over the roles' surfaces: `onAccent` is white on any accent white already reaches 3:1 on (the blues, reds, purples a desktop offers - never black on a mid blue, which WCAG 2 scores high but reads badly), the dark ink only on a light accent (yellow, pastels); `accent` is darkened … |
 | `Accented` | `static Color Accented(const Color& color)` |  |
 | `Luminance` | `static double Luminance(const Color& color)` | WCAG 2 relative luminance and contrast ratio (1 to 21). Pure. |
@@ -74,6 +76,7 @@ Fields set directly (often the element's style or state struct).
 | `highContrast` | `bool highContrast = false` | the high-contrast variant: every ink at 7:1 |
 | `roles` | `ThemeRoles roles` |  |
 | `fonts` | `ThemeFonts fonts` |  |
+| `shape` | `ThemeShape shape` |  |
 
 ## Option types in this header
 
@@ -111,6 +114,35 @@ The font half of a look: the interface font and the monospace font with their ba
 | `ui` | `FontStyle ui` | Segoe UI 9, SF 13, Cantarell 11, the bundled Ubuntu 12 |
 | `mono` | `FontStyle mono` | Consolas, Menlo, the GNOME monospace font, Ubuntu Mono 12 |
 | `scale` | `double scale = 1.0` | Windows "Text size", GNOME text-scaling-factor |
+
+### struct `ThemeScrollbar`
+
+The one scrollbar (UltraCanvasScrollbarPainter.h), in logical pixels. A layout keeps Gutter() free for it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `thumb` | `int thumb = 8` | the bar itself, thumb and track |
+| `inset` | `int inset = 2` | to the edge, to the content, and at its two ends |
+| `minThumb` | `int minThumb = 30` | the thumb is never shorter |
+| `round` | `bool round = true` | fully round ends; square under CornerStyle::Square |
+| `alwaysShown` | `bool alwaysShown = true` | false: while the pointer is over the view, and as it scrolls |
+
+Methods: `Gutter`
+
+### struct `ThemeShape`
+
+The shape half of a look: what is not a colour and not a font.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `scrollbar` | `ThemeScrollbar scrollbar` |  |
+| `corners` | `CornerStyle corners = CornerStyle::Soft` | The person's choice of corners; the scrollbar's ends follow it, and the three radii are what it stands for. |
+| `controlRadius` | `float controlRadius = 4.0f` | 0, 4 or 8 px: Square, Soft, Round |
+| `surfaceRadius` | `float surfaceRadius = 8.0f` | 0, 8 or 12 |
+| `markRadius` | `float markRadius = 3.0f` | 0, 3 or 5 |
+| `focusWidth` | `float focusWidth = 2.0f` | the line around what has the keyboard |
+
+Methods: `Corners`, `SetCorners`, `FromHost`
 
 ### enum `ThemePolicy`
 

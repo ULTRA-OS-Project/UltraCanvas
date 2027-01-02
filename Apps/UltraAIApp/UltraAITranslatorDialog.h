@@ -4,7 +4,6 @@
 // resizable flex layout so everything fits. The provider/model come from a
 // configured endpoint picked at the top — an endpoint whose modes include
 // Translation — with a Settings button to add or edit endpoints.
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

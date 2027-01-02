@@ -1,7 +1,5 @@
 // UltraCanvasVectorizerPlugin.h
 // Raster → SVG vector tracing plugin for UltraCanvas (VTracer-backed).
-// Version: 0.1.0
-// Last Modified: 2026-05-21
 // Author: UltraCanvas Framework
 #pragma once
 

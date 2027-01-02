@@ -1,8 +1,6 @@
 // Apps/UltraOffice/UltraOfficeTemplates.cpp
 // The templates UltraOffice offers and the Start tab's gallery of them.
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeTemplates.h"
 

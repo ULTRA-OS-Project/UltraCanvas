@@ -4,10 +4,6 @@
 // element callbacks that become uc_event calls, and (ABI v2) the app's
 // timers, fetches, storage and clipboard, and (ABI v3) its WebSockets and
 // peer connections with their data channels.
-// Version: 0.4.0 - ABI v4: tracks, devices behind the user's permission, VideoTile
-// Version: 0.3.0 - ABI v3: uc_ws_* and uc_rtc_*
-// Version: 0.2.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebGuest.h"
@@ -19,6 +15,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasVideoTile.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -115,13 +112,12 @@ std::unique_ptr<UltraWebGuest> UltraWebGuest::Start(const std::vector<uint8_t>& 
         status = guest->instance_->Call("uc_abi_version", {}, &results);
         if (!status.ok || results.size() != 1) { error = "uc_abi_version: " + status.message; return nullptr; }
         if (results[0].i32 > UC_ABI_VERSION) {
-            error = "the app needs element ABI version " + std::to_string(results[0].i32)
-                    + "; this UltraWeb has version " + std::to_string(UC_ABI_VERSION);
+            error = TrF("the app needs element ABI version {0}; this UltraWeb has version {1}", results[0].i32, UC_ABI_VERSION);
             return nullptr;
         }
     }
     if (!guest->instance_->HasFunction("uc_main")) {
-        error = "the module exports no uc_main, so it is not an UltraWeb app";
+        error = Tr("the module exports no uc_main, so it is not an UltraWeb app");
         return nullptr;
     }
     guest->inGuest_ = true;

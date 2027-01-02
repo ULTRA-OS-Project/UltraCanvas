@@ -1,19 +1,10 @@
 // UltraCanvasUIElement.cpp
 // UI base class implementation; geometry and box model live on
 // UltraCanvas::CSSLayout::Element (the new base).
-// Version: 4.5.1 - FollowThemeDefault lives here: one for the process, on Windows too
-// Version: 4.5.0 - ForgetDestroyedWindow: the pointer only, down the element's children
-// Version: 4.4.0 - SetAccessibleName/Description, NotifyAccessibility for screen readers
-// Version: 4.2.0 - a borderless background is drawn with the element's corner radius
-//                 (SetBorderRadius), so a rounded box needs no border.
-// Version: 4.1.2 - MapFromLocal/MapToLocal: with an explicit target parent, stop
-//                 the ancestor walk BEFORE folding in the target's own placement
-//                 offset (it was added one level too many). nullptr/window-frame
-//                 callers are byte-for-byte unchanged.
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasApplication.h"
@@ -21,6 +12,18 @@
 #include "UltraCanvasDebug.h"
 
 namespace UltraCanvas {
+
+    namespace {
+        // The whole pixels a rectangle touches. Rect2Di(rect) cuts its place
+        // and its size each on its own, which leaves out its last pixels.
+        Rect2Di WholePixelsCovering(const Rect2Df& rect) {
+            const float left = std::floor(rect.Left());
+            const float top = std::floor(rect.Top());
+            return Rect2Di(static_cast<int>(left), static_cast<int>(top),
+                           static_cast<int>(std::ceil(rect.Right()) - left),
+                           static_cast<int>(std::ceil(rect.Bottom()) - top));
+        }
+    } // namespace
 
     // One for the process: see the declaration.
     bool& UltraCanvasUIElement::FollowThemeDefault() {
@@ -86,6 +89,13 @@ namespace UltraCanvas {
         window = nullptr;
     }
 
+    bool UltraCanvasUIElement::IsPointerOver() const {
+        auto* app = UltraCanvasApplication::GetInstance();
+        const CSSLayout::Element* over = app ? app->GetHoveredElement() : nullptr;
+        while (over && over != this) over = over->Parent();
+        return over != nullptr;
+    }
+
     UltraCanvasContainer* UltraCanvasUIElement::GetParentContainer() const {
         return dynamic_cast<UltraCanvasContainer*>(this->Parent());
     }
@@ -145,24 +155,35 @@ namespace UltraCanvas {
         // Walk up looking for a popup ancestor; popups own their own dirty
         // queue so they can be re-rendered into their offscreen surface
         // independently of the main window content.
+        // On the way, the fractions of a pixel UltraCanvasContainer::Render
+        // drops: it draws each child from a whole pixel of its container, so
+        // two boxes at half a pixel each draw their field a whole pixel before
+        // the place the layout's sum gives it.
         UltraCanvasUIElement* popupAncestor = nullptr;
+        Point2Df dropped(0.0f, 0.0f);
         for (UltraCanvasUIElement* cur = this; cur && cur != window; cur = cur->GetParentContainer()) {
             if (cur->isPopup) { popupAncestor = cur; break; }
+            dropped.x += cur->finalBounds.x - std::trunc(cur->finalBounds.x);
+            dropped.y += cur->finalBounds.y - std::trunc(cur->finalBounds.y);
         }
 
-        Point2Df posInWindow = GetPositionInWindow();
-
+        Point2Df pos = GetPositionInWindow();
         if (popupAncestor) {
             Point2Df popupPosInWindow = popupAncestor->GetPositionInWindow();
-            Rect2Df rectInPopup(localRect.x + posInWindow.x - popupPosInWindow.x,
-                                localRect.y + posInWindow.y - popupPosInWindow.y,
-                                localRect.width, localRect.height);
-            window->AddPopupDirtyRect(popupAncestor, rectInPopup);
+            pos.x -= popupPosInWindow.x;
+            pos.y -= popupPosInWindow.y;
+        }
+
+        // Both places: where it is drawn, and the layout's, which a container
+        // that draws its children itself may use (a scrollbar is drawn there).
+        const Rect2Df placed(localRect.x + pos.x, localRect.y + pos.y, localRect.width, localRect.height);
+        const Rect2Df drawn(placed.x - dropped.x, placed.y - dropped.y, placed.width, placed.height);
+        const Rect2Di dirty = WholePixelsCovering(placed.Union(drawn));
+
+        if (popupAncestor) {
+            window->AddPopupDirtyRect(popupAncestor, dirty);
         } else {
-            Rect2Df rectInWindow(localRect.x + posInWindow.x,
-                                 localRect.y + posInWindow.y,
-                                 localRect.width, localRect.height);
-            window->AddDirtyRectangle(rectInWindow);
+            window->AddDirtyRectangle(dirty);
         }
     }
 
@@ -205,6 +226,9 @@ namespace UltraCanvas {
 
     void UltraCanvasUIElement::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
         auto bnds = GetLocalBounds();
+        // A popup has a surface of its own: rounded corners stay transparent
+        // on it, and their soft edges do not build up from paint to paint.
+        if (IsPopupElement() && bordersVisual) ctx->Clear(Colors::Transparent);
         float leftWidth   = GetBorderLeftWidth();
         float rightWidth  = GetBorderRightWidth();
         float topWidth    = GetBorderTopWidth();
@@ -219,22 +243,22 @@ namespace UltraCanvas {
 
             const BordersVisual* bv = bordersVisual ? &(*bordersVisual) : nullptr;
             if (leftWidth > 0 && bv) {
-                leftRadius = bv->left.radius;
+                leftRadius = ThemeCorners(bv->left.radius, bnds.width, bnds.height);
                 leftColor  = bv->left.color;
                 leftDash   = bv->left.dashPattern;
             }
             if (rightWidth > 0 && bv) {
-                rightRadius = bv->right.radius;
+                rightRadius = ThemeCorners(bv->right.radius, bnds.width, bnds.height);
                 rightColor  = bv->right.color;
                 rightDash   = bv->right.dashPattern;
             }
             if (topWidth > 0 && bv) {
-                topRadius = bv->top.radius;
+                topRadius = ThemeCorners(bv->top.radius, bnds.width, bnds.height);
                 topColor  = bv->top.color;
                 topDash   = bv->top.dashPattern;
             }
             if (bottomWidth > 0 && bv) {
-                bottomRadius = bv->bottom.radius;
+                bottomRadius = ThemeCorners(bv->bottom.radius, bnds.width, bnds.height);
                 bottomColor  = bv->bottom.color;
                 bottomDash   = bv->bottom.dashPattern;
             }
@@ -250,8 +274,8 @@ namespace UltraCanvas {
             // No border, but maybe rounded corners (SetBorderRadius).
             float radius = 0.f;
             if (bordersVisual) {
-                radius = std::max({ bordersVisual->left.radius, bordersVisual->right.radius,
-                                    bordersVisual->top.radius, bordersVisual->bottom.radius });
+                radius = std::max({ ThemeCorners(bordersVisual->left.radius), ThemeCorners(bordersVisual->right.radius),
+                                    ThemeCorners(bordersVisual->top.radius), ThemeCorners(bordersVisual->bottom.radius) });
             }
             ctx->SetFillPaint(backgroundColor);
             if (radius > 0.f) {
@@ -410,7 +434,7 @@ namespace UltraCanvas {
             InvalidateRect(Rect2Df(damage.x - finalBounds.x, damage.y - finalBounds.y,
                                    damage.width, damage.height));
         } else if (window && this != window) {
-            window->AddDirtyRectangle(damage);
+            window->AddDirtyRectangle(WholePixelsCovering(damage));
         }
     }
 
@@ -437,7 +461,7 @@ namespace UltraCanvas {
             InvalidateRect(Rect2Df(damage.x - finalBounds.x, damage.y - finalBounds.y,
                                    damage.width, damage.height));
         } else if (window && this != window) {
-            window->AddDirtyRectangle(damage);
+            window->AddDirtyRectangle(WholePixelsCovering(damage));
         }
     }
 

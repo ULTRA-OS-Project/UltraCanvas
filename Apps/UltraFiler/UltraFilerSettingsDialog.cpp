@@ -46,30 +46,6 @@
 // where the same spot serves every page that has one. The backdrop behind
 // transparent images is no longer a page here: the media viewer's own colour
 // strip under the picture chooses it, and the choice is saved from there.
-// Version: 1.24.2 - Handling > Opening files says what happens to a drawing program's own document,
-//                  and scrolls when its notes do not fit the window
-// Version: 1.24.1 - the thumbnail cache's sizes as the person's formats write them (FormatFileSize)
-// Version: 1.24.0 - Display > Favorite folders: a solid background, a border or a shade in one
-//                  colour, the heart on or off, and a preview of sample folders
-// Version: 1.23.0 - Display > Path bar: the colours of the parent folders and of the current folder
-//                  (colour boxes that open the colour picker), and Restore defaults
-// Version: 1.22.0 - Display > Display mode: UltraFiler light, dark, or as the desktop says;
-//                  the window's own switches follow a theme change (FollowKitLook)
-// Version: 1.21.2 - Display > Thumbnails / Detail view name the file kinds in the reader's
-//                  language (UltraCanvasFilerWidget::PreviewTypeText), no longer in English
-// Version: 1.21.1 - the kit's colours and sizes as functions (UltraCanvasSettingsPageKit 1.2.0)
-// Version: 1.21.0 - Display > Path bar: a drive named by its volume on the path bar, or by its letter alone
-// Version: 1.20.2 - the texts left in English go through Tr too: captions, tooltips, the cache figures (counts through TrN), the TAR labels; the conflict choices get ids that do not change with the language
-// Version: 1.20.1 - the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
-// Version: 1.20.0 - the interface strings go through Tr (UltraLocalisation); "Translate UltraFiler..." on the start page opens the localisation editor
-// Version: 1.19.0 - built on the framework's UltraCanvasSettingsPageKit: the window, the
-//                   page skeleton and the controls come from it, nothing changes on screen
-// Version: 1.18.0 - Archives > TAR: how Compress packs a TAR
-// Version: 1.17.0 - Handling > Protected files: the minutes without input before the
-//                   preview forgets Unlock's passwords (0: never)
-// Version: 1.16.1 - the colour popup's picker is the framework's ColorPickerStyle::Light
-// Version: 1.16.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraFilerSettingsDialog.h"
@@ -85,6 +61,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasFileLock.h"
 #include "UltraCanvasFilerWidget.h"
+#include "UltraCanvasGalleryPicker.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
@@ -93,6 +70,7 @@
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasSwitch.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTrash.h"   // TrashDisplayName
 #include "UltraCanvasTreeView.h"
@@ -231,9 +209,7 @@ namespace {
         std::vector<std::pair<FilerFileIconStyle,
                               std::shared_ptr<UltraCanvasRadio>>> fileIconRadios;
         UltraCanvasRadioGroup                fileIconGroup;
-        std::vector<std::pair<FilerTabStripStyle,
-                              std::shared_ptr<UltraCanvasRadio>>> tabStyleRadios;
-        UltraCanvasRadioGroup                tabStyleGroup;
+        std::shared_ptr<UltraCanvasGalleryPicker> tabDesigns;
 
         // Display > Thumbnails / Display > Detail view: the kind checkboxes
         // and the per-format ones of each page, kept so the two "Everything
@@ -1091,48 +1067,21 @@ namespace {
 
     // ===== DISPLAY > TAB STYLE =====
 
-    std::string TabStripStyleDescription(FilerTabStripStyle style) {
-        switch (style) {
-            case FilerTabStripStyle::SimpleModern:
-                return Tr("Simple modern - flat tabs, with a blue line under the "
-                          "open one");
-            case FilerTabStripStyle::Classic:
-                return Tr("Classic - rounded tabs joined to the page below, as "
-                          "UltraFiler drew them before 1.71.0");
-            default:
-                return Tr("Modern - each tab a capsule floating in the strip: the "
-                          "open one white with a blue outline, the others plain "
-                          "text until the pointer is over them");
-        }
-    }
-
+    // The framework's designs, each shown by a strip drawn in it.
     std::shared_ptr<UltraCanvasContainer> BuildTabStylePage(DialogState* d) {
         PageParts parts = MakePage("ufl-set-page-tab-style", Tr("Tab style"),
-                Tr("How the window's tab strip draws its tabs:"));
+                Tr("How the window's tab strip draws its tabs:"), /*scrolls=*/true);
 
-        d->tabStyleRadios.clear();
-        for (FilerTabStripStyle style : {FilerTabStripStyle::Modern,
-                                         FilerTabStripStyle::SimpleModern,
-                                         FilerTabStripStyle::Classic}) {
-            std::string id = std::string("ufl-set-tab-style-") +
-                    (style == FilerTabStripStyle::Modern ? "modern" :
-                     style == FilerTabStripStyle::SimpleModern ? "simple-modern" : "classic");
-            auto radio = MakeChoice(id, TabStripStyleDescription(style),
-                                    d->settings && d->settings->tabStripStyle == style);
-            d->tabStyleGroup.AddRadioButton(radio);
-            d->tabStyleRadios.emplace_back(style, radio);
-            parts.body->AddChild(radio);
-        }
-        d->tabStyleGroup.onSelectionChanged =
-                [d](std::shared_ptr<UltraCanvasRadio> selected) {
-            if (!selected || !d->settings) return;
-            for (const auto& [style, radio] : d->tabStyleRadios) {
-                if (radio != selected) continue;
-                d->settings->tabStripStyle = style;
-                ApplyAndSave(d);
-                return;
-            }
-        };
+        TabDesignPickerOptions options;
+        options.width = kTextWidth;
+        d->tabDesigns = CreateTabDesignPicker("ufl-set-tab-designs",
+                d->settings ? d->settings->tabDesign : UltraFilerSettings::kDefaultTabDesign,
+                [d](TabDesign design) {
+            if (!d->settings) return;
+            d->settings->tabDesign = design;
+            ApplyAndSave(d);
+        }, options);
+        parts.body->AddChild(d->tabDesigns);
 
         AddNote(parts, "ufl-set-tab-style-note1",
                 Tr("The change shows at once on the open window's tab strip. "
@@ -2388,7 +2337,7 @@ namespace {
 
     // A size in the unit a person reads it in. 0 is "nothing", not "0 bytes".
     std::string FormatBytes(uint64_t bytes) {
-        if (bytes == 0) return "nothing";
+        if (bytes == 0) return TrC("cache size", "nothing");
         // "1,4 MB", "96 MB" (not "96,0 MB") as the person's formats write it.
         return UltraLocalisation::FormatFileSize(bytes);
     }
@@ -3068,8 +3017,7 @@ namespace {
             if (badge == d->settings->extensionBadge) d->extensionBadgeGroup.SelectButton(radio);
         for (const auto& [style, radio] : d->fileIconRadios)
             if (style == ShownFileIconStyle(d)) d->fileIconGroup.SelectButton(radio);
-        for (const auto& [style, radio] : d->tabStyleRadios)
-            if (style == d->settings->tabStripStyle) d->tabStyleGroup.SelectButton(radio);
+        if (d->tabDesigns) SetPickedTabDesign(*d->tabDesigns, d->settings->tabDesign);
         d->syncing = false;
         if (d->window) d->window->RequestRedraw();
     }

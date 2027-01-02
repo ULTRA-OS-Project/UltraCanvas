@@ -4,10 +4,7 @@
    #0F172A, UltraStore blue #2563EB, cards with a 20 px radius (16 px in the
    console), pill buttons - and adds the few things Bootstrap has no component
    for: an app's icon, the front page's hero, the screenshot strip, a list of
-   facts, the upload areas, the pictures' detail view.
-
-   Version: 0.4.0 - the pictures as <picture>, the detail view
-   Version: 0.3.0 - a theme on Bootstrap in place of the portal's own classes */
+   facts, the upload areas, the pictures' detail view. */
 :root, [data-bs-theme=light] {
   --us-ink: #0F172A; --us-soft: #F1F5F9; --us-admin-ground: #F8FAFC;
   --us-accent: #2563EB; --us-accent-pressed: #1E40AF; --us-tint: #DBEAFE; --us-tint-ink: #1D4ED8;
@@ -125,7 +122,7 @@ a.card.app-card:hover { border-color: #BFDBFE; box-shadow: 0 10px 30px rgba(37, 
 .app-card .line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--bs-secondary-color); font-size: .875rem; margin: .125rem 0 .5rem; }
 .price { color: var(--us-ink); font-weight: 700; }
 .hero { background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border-radius: 1.75rem; padding: 2.75rem; }
-.hero h1 { font-size: 2.75rem; margin: .875rem 0 .625rem; }
+.hero h1, .hero .h1 { font-size: 2.75rem; margin: .875rem 0 .625rem; }
 .hero p { font-size: 1.0625rem; max-width: 46ch; }
 .hero .shot { border-radius: 1rem; border: 1px solid var(--bs-border-color); box-shadow: 0 20px 50px rgba(15, 23, 42, .16); width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #fff; }
 .hero .shot.icon { object-fit: contain; padding: 15%; }
@@ -136,6 +133,7 @@ a.card.app-card:hover { border-color: #BFDBFE; box-shadow: 0 10px 30px rgba(37, 
 /* A picture's <picture> (web/pictures.py) is no box of its own: the <img>
    in it is laid out as the element it replaced was. */
 picture.pic { display: contents; }
+picture.pic > source { display: none; }   /* no box of its own: in a flex row each took a gap beside the picture */
 /* The <img> carries the picture's width and height so the page does not
    shift while it loads; where a rule sets only the width (the hero, the
    gallery, a shop's card), the height follows the shape. :where() keeps
@@ -194,7 +192,7 @@ footer { border-top: 1px solid var(--bs-border-color); padding: 1.75rem 0; color
 
 @media (max-width: 800px) {
   .hero { padding: 1.5rem; }
-  .hero h1 { font-size: 2rem; }
+  .hero h1, .hero .h1 { font-size: 2rem; }
   .app-head h1 { font-size: 1.875rem; }
   .shots img { height: 220px; }
   dl.facts { grid-template-columns: 1fr; gap: .125rem 0; }
@@ -206,10 +204,93 @@ footer { border-top: 1px solid var(--bs-border-color); padding: 1.75rem 0; color
    mark that says so - dark on light, where the eye starts, never the pale
    grey a mark is usually hidden in. */
 .ad { display: flex; flex-direction: column; gap: .35rem; }
-.ad .app-card { flex: 1; }
-.ad-mark { display: flex; align-items: center; gap: .6rem; font-size: .75rem; line-height: 1; }
+.ad .app-card, .ad .direct-card, .ad .part { flex: 1; }
+.ad-row { background: var(--us-soft); border-radius: 1.75rem; padding: 1.5rem; }
+.ad-mark { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; font-size: .75rem; line-height: 1; }
+.ad-mark > * { white-space: nowrap; }
 .ad-mark .mark { background: #0f172a; color: #fff; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: .28rem .5rem; border-radius: .35rem; }
 .ad-mark a { color: #475569; text-decoration: underline; }
+.ad-kind, .open-place { color: #475569; padding: .28rem 0; }
+
+/* A direct ad's own card (promote/models.py DirectAd): the advertiser's
+   picture in the shape it was asked for, the headline, a line, and where it
+   leads - always the website's name, never only a button. */
+.direct-card { overflow: hidden; color: inherit; background: #fff; }
+a.direct-card { transition: box-shadow .15s, border-color .15s; }
+a.direct-card:hover { border-color: #94a3b8; box-shadow: 0 10px 30px rgba(15, 23, 42, .10); }
+.direct-picture { display: grid; place-items: center; aspect-ratio: 1200 / 440; background: #e2e8f0; color: #475569; font-size: .875rem; overflow: hidden; }
+.direct-picture picture { display: contents; }
+.direct-picture img { width: 100%; height: 100%; object-fit: cover; }
+.direct-words { display: flex; flex-direction: column; gap: .2rem; padding: .75rem 1rem .875rem; }
+.direct-words .name { font: 800 1.0625rem/1.3 var(--us-title); color: var(--us-ink); overflow-wrap: anywhere; }
+.direct-words .line { color: #475569; font-size: .875rem; overflow-wrap: anywhere; }
+.direct-domain { display: flex; align-items: center; gap: .375rem; margin-top: auto; padding-top: .25rem; color: #475569; font-size: .8125rem; overflow-wrap: anywhere; }
+.direct-domain svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The two invitations (web/take_part.py). To publish: dashed, white, in the
+   shop's colour - dark enough for white words on it, which the shop's own
+   accent is not everywhere. To advertise: solid, neutral, the same in every
+   shop, so that neither is taken for the other. */
+.part { --take: #2563EB; --take-pressed: #1E40AF; display: flex; flex-direction: column; gap: .75rem; padding: 1rem; border-radius: 1.25rem; color: var(--bs-body-color); }
+.part p { margin: 0; font-size: .875rem; }
+.part-publish { border: 2px dashed var(--take); background: #fff; }
+.part-advertise { --take: #0F172A; --take-pressed: #334155; background: #E2E8F0; color: #334155; }
+.take-games { --take: #7C3AED; --take-pressed: #6D28D9; } .take-market { --take: #C2410C; --take-pressed: #9A3412; }
+.take-trade { --take: #0F766E; --take-pressed: #115E59; } .take-video { --take: #DC2626; --take-pressed: #B91C1C; }
+.take-music { --take: #15803D; --take-pressed: #166534; } .take-books { --take: #B45309; --take-pressed: #92400E; }
+.part-head { display: flex; align-items: center; gap: .875rem; }
+.part-head h2 { margin: 0; }
+.part-icon { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: .875rem; background: var(--take); color: #fff; }
+.part-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.part-title { font: 800 1.125rem/1.25 var(--us-title); color: var(--us-ink); }
+.part-btn { --bs-btn-color: #fff; --bs-btn-bg: var(--take); --bs-btn-border-color: var(--take); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--take-pressed); --bs-btn-hover-border-color: var(--take-pressed);
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--take-pressed); --bs-btn-active-border-color: var(--take-pressed); align-self: flex-start; margin-top: auto; }
+.part-strip { flex-flow: row wrap; align-items: center; gap: .875rem 1.125rem; padding: .875rem 1.125rem; margin-top: 1.5rem; font-size: .875rem; }
+.part-strip .part-icon { width: 44px; height: 44px; border-radius: .75rem; } .part-strip .part-icon svg { width: 22px; height: 22px; }
+.part-strip .part-title { font-size: 1rem; }
+.part-strip .part-words { flex: 1 1 280px; min-width: 0; }
+.part-strip .part-btn { align-self: center; margin-top: 0; }
+.take-part { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1.25rem; }
+.part-panel { gap: 1rem; padding: 2rem; border-radius: 1.75rem; }
+.part-panel p { font-size: inherit; }
+.part-panel .part-icon { width: 56px; height: 56px; border-radius: 1rem; }
+.part-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .375rem; }
+.part-panel li { position: relative; padding-left: 1.625rem; }
+.part-panel li::before { content: ""; position: absolute; left: .125rem; top: .4em; width: .875rem; height: .4375rem; border: solid var(--take); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); transform-origin: center; }
+.part-do { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: auto; padding-top: .25rem; }
+.part-do .part-btn { margin-top: 0; align-self: auto; }
+.part-advertise a:not(.btn) { color: var(--us-ink); text-decoration: underline; }
+
+@media (max-width: 800px) {
+  .ad-row { margin-inline: -.75rem; padding: 1.125rem .75rem; border-radius: 0; }
+  .part-panel { padding: 1.25rem; }
+  .part-strip .part-words { flex-basis: 200px; }
+  .part-head { gap: .625rem; }
+  .part:not(.part-panel) .part-icon { width: 44px; height: 44px; border-radius: .75rem; }
+}
+
+/* The form of a direct ad: the shops as rows, each with what it costs and,
+   once ticked, its lists. */
+.shop-row { border: 1px solid var(--bs-border-color); border-radius: .875rem; padding: .75rem 1rem; }
+.shop-row + .shop-row { margin-top: .5rem; }
+.shop-row.is-closed { background: #f8fafc; }
+.shop-row > .form-check { display: flex; gap: .6rem; margin: 0; padding-left: 0; }
+.shop-row > .form-check .form-check-input { float: none; margin-left: 0; flex: none; }
+.shop-row .form-check-label { flex: 1; }
+.shop-row details { margin: .5rem 0 0 1.7rem; }
+.shop-row summary { color: var(--bs-link-color); font-size: .875rem; }
+.shop-row .lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .25rem .75rem; margin-top: .5rem; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .875rem; counter-reset: step; }
+.steps li { position: relative; padding-left: 2.375rem; counter-increment: step; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--us-ink); color: #fff; font-size: .8125rem; font-weight: 700; }
+.steps b, .steps span { display: block; }
+.steps span { color: var(--bs-secondary-color); font-size: .875rem; }
+.queue { --bs-list-group-active-bg: #DBEAFE; --bs-list-group-active-border-color: #BFDBFE; --bs-list-group-active-color: var(--us-ink); }
+.stays { position: sticky; top: 88px; }
+.found { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: .75rem 1.5rem; }
+.found li { display: grid; grid-template-columns: auto 1fr; gap: .625rem; }
+.found .badge { align-self: start; min-width: 3.5rem; }
+.found span.d-block { color: var(--bs-secondary-color); font-size: .875rem; overflow-wrap: anywhere; }
 .where { border: 1px solid #e2e8f0; border-radius: .75rem; padding: .75rem 1rem; margin-bottom: .75rem; }
 .where legend { float: none; width: auto; font-size: 1rem; font-weight: 700; padding: 0 .4rem; margin: 0; }
 .where.is-closed { background: #f8fafc; }
@@ -270,3 +351,79 @@ footer { border-top: 1px solid var(--bs-border-color); padding: 1.75rem 0; color
 .news-thumb { float: right; width: 160px; margin: 0 0 .5rem 1rem; }
 .news-thumb img { width: 160px; height: auto; border-radius: .4rem; display: block; }
 @media (max-width: 560px) { .news-thumb { width: 96px; } .news-thumb img { width: 96px; } }
+
+/* Ratings and reviews (reviews/), after the design's MarketProduct page. The
+   stars are one drawn shape in every browser, filled to the tenth: 4.6 is
+   not five. */
+.rate, .rate-links a > span, .star-pick .star { --star-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.8l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.8l-6.3 3.4L7 14.1 1.8 9.2l7.1-.9z'/%3E%3C/svg%3E"); forced-color-adjust: none; }
+.rate { --star: 1.0625rem; --rating: 0; display: inline-block; flex: none; width: calc(var(--star) * 5); height: var(--star); vertical-align: -.125em;
+  background: linear-gradient(90deg, #F59E0B calc(var(--rating) * 20%), #CBD5E1 0); -webkit-mask: var(--star-shape) 0 0 / var(--star) var(--star) repeat-x; mask: var(--star-shape) 0 0 / var(--star) var(--star) repeat-x; }
+.rate.lg { --star: 1.5rem; }
+.rate.one { width: var(--star); --star: .9375rem; }
+.rated { display: inline-flex; align-items: center; gap: .25rem; white-space: nowrap; }
+.rated b { color: var(--us-ink); font-weight: 700; }
+a.rated { color: var(--bs-secondary-color); min-height: 2.75rem; }
+.reviews { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.rating-card .card-body { display: grid; gap: 1rem; padding: 1.375rem; }
+.rating-big { font: 800 3rem/1 var(--us-title); letter-spacing: -.02em; color: var(--us-ink); font-variant-numeric: tabular-nums; }
+.rating-rows { list-style: none; margin: 0; padding: 0; font-size: .8125rem; }
+.rating-rows a, .rating-rows .row-none { display: grid; grid-template-columns: 2.75rem 1fr 2.5rem; align-items: center; gap: .625rem; padding: .3125rem .375rem; margin-inline: -.375rem; border-radius: .5rem; color: var(--bs-body-color); }
+.rating-rows a:hover, .rating-rows a[aria-current] { background: var(--us-soft); text-decoration: none; }
+.rating-rows a:hover .rating-bar, .rating-rows a[aria-current] .rating-bar { background: #fff; }
+.rating-rows a > :last-child, .rating-rows .row-none > :last-child { text-align: right; color: var(--bs-secondary-color); font-variant-numeric: tabular-nums; }
+.rating-rows .rating-bar { height: 10px; border-radius: 50rem; }
+.rating-rows .rating-bar span { border-radius: 50rem; }
+.review { display: grid; gap: .5rem; padding: 1.25rem 0; scroll-margin-top: 96px; }
+.review + .review { border-top: 1px solid var(--us-soft); }
+.review:target { box-shadow: -1.25rem 0 0 -1rem var(--us-accent); }
+.review-by { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; font-size: .8125rem; }
+.review-by b { color: var(--us-ink); font-weight: 600; }
+.review-by .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-weight: 700; font-size: .75rem; }
+.tint-0 { background: #DBEAFE; color: #1D4ED8; } .tint-1 { background: #FCE7F3; color: #BE185D; } .tint-2 { background: #FEF3C7; color: #92400E; }
+.review-by .bought { color: #15803D; font-weight: 600; }
+.review-text { margin: 0; max-width: 70ch; overflow-wrap: anywhere; }
+.review-text.is-cut { display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.review-reply { max-width: 70ch; padding: .75rem .875rem; border-radius: .75rem; background: #F8FAFC; font-size: .8125rem; overflow-wrap: anywhere; }
+.review-reply p { margin: .25rem 0 0; }
+.review-do { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; font-size: .8125rem; color: var(--bs-secondary-color); border: 0; padding: 0; }
+.review-do .btn { --bs-btn-font-size: .8125rem; --bs-btn-padding-x: .875rem; --bs-btn-padding-y: .3125rem; }
+.review-do a:not(.btn) { color: var(--bs-secondary-color); padding-block: .375rem; }
+/* Before the first one: five stars to choose from, each a link to the form with that many chosen. */
+.rate-first { display: grid; justify-items: center; gap: .5rem; text-align: center; padding: 2.5rem 1.5rem; border-radius: 1.75rem; background: linear-gradient(135deg, #FFFBEB, #FEF3C7); }
+.rate-first h3 { font-size: 1.375rem; margin: 0; }
+.rate-first p { margin: 0; max-width: 46ch; color: #57534E; }
+.rate-first .btn { margin-top: .5rem; }
+.rate-links { display: flex; margin: .5rem 0; }
+.rate-links a { padding: .375rem; }
+.rate-links a > span, .star-pick .star { display: block; width: 2.5rem; height: 2.5rem; background: #CBD5E1; -webkit-mask: var(--star-shape) center / contain no-repeat; mask: var(--star-shape) center / contain no-repeat; transition: background-color .12s, transform .12s; }
+.rate-links a > span { background: #E7CF8F; }
+.rate-links:hover a > span, .rate-links a:focus-visible > span, .rate-links a:has(~ a:focus-visible) > span { background: #F59E0B; }
+.rate-links a:hover ~ a > span { background: #E7CF8F; }
+.rate-links a:hover > span, .star-pick label:hover .star { transform: scale(1.12); }
+.rate-links a:focus-visible { outline: 3px solid var(--us-ink); outline-offset: -2px; border-radius: .75rem; }
+/* The form's stars are five radio buttons: the arrow keys choose, and what is chosen is said in a word. */
+.review-page { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 2rem; align-items: start; max-width: 980px; margin-inline: auto; }
+.review-page .card-body { padding: 1.75rem; }
+.review-help { padding: 1.25rem 1.375rem; border-radius: 1.25rem; background: var(--us-admin-ground); font-size: .875rem; }
+.review-help ul { margin: .75rem 0 0; padding-left: 1.125rem; display: grid; gap: .5rem; }
+.star-pick { display: grid; justify-items: center; gap: .25rem; padding: 1.25rem 1rem 1rem; border-radius: 1.25rem; background: linear-gradient(135deg, #FFFBEB, #FEF3C7); }
+.star-pick .stars-row { display: flex; }
+.star-pick label { position: relative; padding: .375rem; cursor: pointer; }
+.star-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.star-pick .star { width: 3rem; height: 3rem; background: #E7CF8F; }
+.star-pick label:has(input:checked) .star, .star-pick label:has(~ label input:checked) .star { background: #F59E0B; }
+.star-pick .stars-row:hover label .star { background: #F59E0B; }
+.star-pick .stars-row label:hover ~ label .star { background: #E7CF8F; }
+.star-pick label:has(input:focus-visible) { outline: 3px solid var(--us-ink); outline-offset: -2px; border-radius: .75rem; }
+.star-words { font: 800 1.0625rem var(--us-title); color: #92400E; min-height: 1.6em; }
+.star-words span { display: none; }
+.star-pick:not(:has(input:checked)) .star-words :nth-child(1), .star-pick:has([value="1"]:checked) .star-words :nth-child(2), .star-pick:has([value="2"]:checked) .star-words :nth-child(3),
+.star-pick:has([value="3"]:checked) .star-words :nth-child(4), .star-pick:has([value="4"]:checked) .star-words :nth-child(5), .star-pick:has([value="5"]:checked) .star-words :nth-child(6) { display: inline; }
+@media (max-width: 991px) {
+  .reviews, .review-page { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+}
+@media (max-width: 480px) {
+  .star-pick .star, .rate-links a > span { width: 2.25rem; height: 2.25rem; }
+  .review-page .card-body { padding: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { .rate-links a > span, .star-pick .star { transition: none; } .rate-links a:hover > span, .star-pick label:hover .star { transform: none; } }

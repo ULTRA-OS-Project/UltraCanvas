@@ -1,17 +1,5 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
-# Version: 1.5.4 - WebAssembly builds keep the XAR plugin (zlib only): the Vector plugin reads .xar there too
-# Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
-# Version: 1.5.2 - core/UltraCanvasSlideShowPlayer.cpp: the slide show player and the presenter view
-# Version: 1.5.1 - an iOS, tvOS, visionOS or watchOS configure stops with a message naming the
-#                  missing backend
-# Version: 1.5.0 - ultracanvas-module-link-probes: every module archive linked on its
-#                  own, whole, with no core, so an undeclared dependency fails here
-# Version: 1.4.9 - uc-net links UltraCanvasTextUtils, so a program that links UltraNet
-#                  without the core (ultradbadmin-relay) resolves Trim and Base64Encode
-# Version: 1.4.8 - the static link cycle between the core and UltraRTC is declared, so a static build links
-# Version: 1.4.7
-# Last Modified: 2026-11-01
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -59,7 +47,7 @@ if (BUILD_DEMO_APP)
     # The shipping and CI configuration is a SHARED core on every desktop
     # platform: one libUltraCanvas.so / .dylib / .dll that every application in
     # the suite loads, with the UI-free modules (UltraNet, UltraWin, UltraCrypt,
-    # UltraVault, UltraDatabase, UltraMessage, NetworkMonitor, VirtualFS) folded
+    # UltraVault, UltraDatabase, UltraMessage, NetworkMonitor, AudioFX, VirtualFS) folded
     # into it whole - see "MODULE HOMES" below. A static core gives each of the
     # ~20 applications its own copy of the framework and the modules: on macOS
     # that was every .app carrying the whole framework, and on Linux and Windows
@@ -595,6 +583,11 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
     # screenshot button. Not REQUIRED: without it the capture is compiled
     # out (__has_include) and says why.
     find_library(SCREENCAPTUREKIT_FRAMEWORK ScreenCaptureKit)
+    # ServiceManagement's SMAppService (macOS 13+) makes a program from the
+    # Mac App Store its own login item (OS/MacOS/UltraCanvasMacOSLoginItem.mm):
+    # in the App Sandbox no LaunchAgent can be written. Not REQUIRED: without
+    # it (__has_include) a sandboxed program cannot start at sign-in.
+    find_library(SERVICEMANAGEMENT_FRAMEWORK ServiceManagement)
     # A recording reads ScreenCaptureKit's stream of one area: its frames
     # are CoreMedia sample buffers holding CoreVideo pixel buffers. The
     # video backend links both as well, but only when video is enabled.
@@ -666,6 +659,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEvent.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasConfig.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUtils.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLaunchScreen.cpp
         # Kept out of UltraCanvasUtils.cpp so that file stays linkable on
         # its own; this one needs UltraCanvasJSON for the Dropbox
         # configuration. (The plain text helpers live in the
@@ -686,6 +680,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLocalisationEditor.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUIElement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextInput.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextInput_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasClipboard.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasClipboardDib.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAccessibility.cpp
@@ -697,6 +692,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDirtyRectManager.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_Markdown.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMarkdownInlineFormat.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMarkdownLineFormat.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasInlineMath.cpp
         # Spell checking. The per-platform backend that defines
         # CreateNativeSpellCheckBackend() is picked up by the
@@ -704,6 +701,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # it lands in the build twice.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextArea_SpellCheck.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellChecker.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckSpacing.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckCommonWords.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpellCheckDialogs.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemLanguage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/SpellCheckLanguageNames.cpp
@@ -750,6 +749,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasListSelection.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTabbedContainer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasButton.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasKeyShortcut.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasShortcutInput.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBreadcrumb.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLabel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextSelection.cpp
@@ -767,6 +768,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasToolbarLayout.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasToolGroupButton.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScrollbar.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScrollbarPainter.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSmoothScroll.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSlider.cpp
         # Tone curve model + interactive curve editor (Curves dialog, image tools)
@@ -804,6 +806,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasHostedApps.cpp
         # Choosing an area of the screen over a frozen capture (UltraSnip, ChatCube)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScreenAreaPicker.cpp
+        # A screen drawn as a monitor, a laptop or a tablet, and its name
+        # (the choices of a screen in UOS-Settings, UltraSnip and ChatCube)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScreenPicture.cpp
         # A slippy map from OpenStreetMap's tiles: the element, a map drawn
         # into any rectangle, a map picture (ChatCube's locations)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMapView.cpp
@@ -821,6 +826,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # desktop that is the only one in its session; backend
         # OS/Linux/UltraCanvasLinuxSystemPower.cpp, by the platform glob.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSystemPower.cpp
+        # A program's own icon in the notification area (tray, menu bar);
+        # backends OS/<Platform>/UltraCanvas*TrayIcon.*, by the platform
+        # glob; this is the shared half and the fallback.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTrayIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBusyIndicator.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorPicker.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasColorSwatchBar.cpp
@@ -878,6 +887,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # Pictures a view keeps drawing (album, slideshow) follow a file
         # saved over: checked on a worker, never on the paint path.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasImageFileWatch.cpp
+        # ... and are decoded there too, for a view that scrolls (album).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPictureDecodeQueue.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasModalDialog.cpp
         # The page an application shows with nothing open: title, hint, the
         # entries opened last, the open action, the app's own new-thing fields.
@@ -892,6 +903,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettingsDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppLookChoice.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTabDesign.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasThemeFollow.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppearanceSettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSettingsWatcher.cpp
@@ -968,6 +980,10 @@ set(ULTRACANVAS_CORE_SOURCES
         # ExtractText: the words in a file (documents, PDF, spreadsheets,
         # pictures through text recognition, recordings through speech to text).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderText.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderConvert.cpp
+        # LoadPicture: any file - bitmap, layered image, drawing, 3D model -
+        # as a picture of the size a place needs.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderPicture.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSupportedFormats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaCodecRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNewDocumentDialog.cpp
@@ -1007,9 +1023,17 @@ set(ULTRACANVAS_CORE_SOURCES
         # application describes itself with. Docs/Modules/UltraScript/README.md.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptValue.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptParser.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptEnglish.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptReading.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptWriter.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptObject.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptLibrary.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExecutor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptRecorder.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExchange.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptInterface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptApplications.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScriptWindow.cpp
 
         # eBook foundation: chapter-oriented engine interface + ZIP/DEFLATE
         # container access (format engines register themselves here).
@@ -1067,6 +1091,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/IODeviceManager/UltraCanvasIODeviceWatcherFallback.cpp
 
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudio.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioFXBridge.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioDevices.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioPlayer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAudioRecorder.cpp
@@ -1172,9 +1197,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasBubbleChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSTFT.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasSpectrogram.cpp
-        # Vendored KissFFT (BSD-3-Clause) - real-input FFT for the spectrogram
-        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c
+        # (The FFT of the spectrogram, KissFFT, is compiled into uc-audiofx.)
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasArcDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasAdjacencyDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasAdjacencyMatrix.cpp
@@ -1226,6 +1249,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasTreeMapElement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasFlowChartPalette.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasGaugeDiagramElement.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasGaugeClockDesigns.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasCompositorDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasRequirementModel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasRequirementDiagram.cpp
@@ -1290,6 +1314,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetChartIO.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetChartGallery.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPicture.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPivot.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPivotIO.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPivotDialog.cpp
@@ -1388,6 +1413,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPresentationPpt.cpp
         # ... and a slide drawn as a picture from what it reads (previews)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPptxSlideRender.cpp
+        # DrawingML's 187 preset shapes (ECMA-376's definitions): outlines and
+        # text rectangles for a shape's size and adjust values
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDrawingMLPresets.cpp
         # ... and the slides as a document's pages, for the page views (UltraViewer)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPresentationPages.cpp
         # UCRichDocument: the block/run document model + its Markdown/HTML/plain
@@ -1632,9 +1660,10 @@ set(UC_WIDGET_Album_PLUGIN
     ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Widgets/UltraCanvasAlbumPlugin.cpp)
 set(UC_WIDGET_Album_HEADER   "UltraCanvasAlbum.h")
 set(UC_WIDGET_Album_REGISTER "RegisterAlbumElement")
-set(UC_WIDGET_Album_ANCHOR_INCLUDES "UltraCanvasImageFileWatch.h" "UltraCanvasImageAnimation.h" "UltraCanvasVideoHoverPreview.h" "UltraCanvasVideoThumbnail.h" "UltraCanvasMenu.h")
+set(UC_WIDGET_Album_ANCHOR_INCLUDES "UltraCanvasImageFileWatch.h" "UltraCanvasPictureDecodeQueue.h" "UltraCanvasImageAnimation.h" "UltraCanvasVideoHoverPreview.h" "UltraCanvasVideoThumbnail.h" "UltraCanvasMenu.h")
 set(UC_WIDGET_Album_ANCHORS
     "&UltraCanvasImageFileWatch::SetDrawnImages"
+    "&UltraCanvasPictureDecodeQueue::Find"
     "&UCImageAnimationController::GetCurrentFramePixmap"
     "&UltraCanvasVideoHoverPreview::Begin"
     "&CaptureVideoThumbnailPixmap"
@@ -2143,14 +2172,19 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ULTRACANVAS_WAYLAND)
     # desktops), which it carries only from 1.39, and the window capture
     # (ext-foreign-toplevel-list, ext-image-capture-source,
     # ext-image-copy-capture: a taskbar's window pictures), from 1.37, and
-    # ext-idle-notify (UltraCanvasSystemPower's idle time), from 1.27.
+    # ext-idle-notify (UltraCanvasSystemPower's idle time), from 1.27, and
+    # wlr-screencopy (the screen's picture with the mouse pointer, for a
+    # recording), which it does not carry. xdg-output says where a monitor
+    # lies, which wlroots leaves out of wl_output.
     set(_ultracanvas_wayland_protocols
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml
+        ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/staging/xdg-activation/xdg-activation-v1.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/staging/ext-session-lock/ext-session-lock-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/wlr-layer-shell-unstable-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/wlr-screencopy-unstable-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-workspace-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-foreign-toplevel-list-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-image-capture-source-v1.xml
@@ -2176,6 +2210,7 @@ set(ULTRACANVAS_LIBSPECIFIC_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/StbRasterDecode.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/RenderContextCairo.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/UCTextLayout.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/TextEngineLock.cpp
         # UltraCanvasPdfSurface: PDF output through the render context.
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/UltraCanvasPdfSurfaceCairo.cpp
         # Standalone QOI codec — dependency free, always compiled so qoi_encode/
@@ -2232,6 +2267,21 @@ if(ULTRACANVAS_ENABLE_AUDIO)
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioCodecsAAC.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/Mp4AudioDemux.cpp
     )
+    # The system's own decoder, for AAC (.m4a, .aac) and whatever else no
+    # library here reads: Media Foundation on Windows, AudioToolbox on macOS and
+    # iOS, MediaCodec on Android. Part of the system, so nothing is added to a
+    # package. Linux has GStreamer for it, further down, once the video section
+    # has found it.
+    if(ULTRACANVAS_PLATFORM STREQUAL "Windows")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderWindows.cpp)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderApple.cpp)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderAndroid.cpp)
+    endif()
     # On iOS miniaudio's Core Audio backend talks to AVAudioSession, so the
     # file that holds its implementation is Objective-C++ there (miniaudio.h,
     # "macOS and iOS"); ARC, as the rest of the iOS backend.
@@ -2260,7 +2310,8 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     # required. Linking one in imposes that library's terms on the resulting
     # binary, which is why this is opt-out-by-default: the libraries are used
     # only when the build host already has them. A build with neither still
-    # plays M4A wherever the GStreamer plugins below are installed.
+    # plays M4A through the system's decoder (Windows, macOS, iOS), and on
+    # Linux wherever GStreamer's AAC plugin is installed.
     find_package(PkgConfig)
     if(PkgConfig_FOUND)
         pkg_check_modules(UC_FLAC flac)
@@ -2268,6 +2319,20 @@ if(ULTRACANVAS_ENABLE_AUDIO)
         pkg_check_modules(UC_OPUSENC libopusenc)
         pkg_check_modules(UC_OPUSFILE opusfile)
         pkg_check_modules(UC_FDKAAC fdk-aac)
+    endif()
+    # vcpkg's libopusenc (the macOS packages) comes without a pkg-config file:
+    # the library was built and bundled for nothing, and the Mac apps could not
+    # save Opus. Look for the files then.
+    if(NOT UC_OPUSENC_FOUND)
+        find_library(UC_OPUSENC_LIBRARY opusenc)
+        find_library(UC_OPUS_LIBRARY opus)
+        find_path(UC_OPUSENC_INCLUDE_DIR opusenc.h PATH_SUFFIXES opus)
+        if(UC_OPUSENC_LIBRARY AND UC_OPUS_LIBRARY AND UC_OPUSENC_INCLUDE_DIR)
+            get_filename_component(UC_OPUSENC_LIBRARY_DIRS "${UC_OPUSENC_LIBRARY}" DIRECTORY)
+            set(UC_OPUSENC_INCLUDE_DIRS "${UC_OPUSENC_INCLUDE_DIR}")
+            set(UC_OPUSENC_LIBRARIES opusenc opus)
+            set(UC_OPUSENC_FOUND TRUE)
+        endif()
     endif()
     find_library(UC_MP3LAME_LIBRARY mp3lame)
     find_path(UC_MP3LAME_INCLUDE_DIR lame/lame.h)
@@ -2302,6 +2367,7 @@ if(ULTRACANVAS_ENABLE_VIDEO)
         if(GSTREAMER_FOUND)
             list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
                 ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/VideoBackendGStreamer.cpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/GStreamerStart.cpp
             )
             set(ULTRACANVAS_VIDEO_BACKEND_FOUND ON)
             message(STATUS "Video backend: GStreamer (${GSTREAMER_VERSION})")
@@ -2485,7 +2551,7 @@ else()
 endif()
 
 # ===== MODULE HOMES =====
-# The UI-free modules (UltraNet, UltraWin, UltraCrypt, UltraVault,
+# The UI-free modules (UltraNet, UltraWin, UltraCrypt, UltraVault, AudioFX,
 # NetworkMonitor, UltraDatabase, UltraMessage, and VirtualFS from its own
 # directory) are each built as a static archive, and where that archive's
 # code ends up depends on the core:
@@ -2998,11 +3064,13 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux")
     if(XFIXES_FOUND)
         target_include_directories(${ULTRACANVAS_LIB_NAME} PRIVATE ${XFIXES_INCLUDE_DIRS})
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${XFIXES_LIBRARIES})
-        set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraCanvasLinuxClipboard.cpp
+        set_property(SOURCE
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraCanvasLinuxClipboard.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraCanvasLinuxDesktopShell.cpp
             APPEND PROPERTY COMPILE_DEFINITIONS ULTRACANVAS_HAS_XFIXES=1)
-        message(STATUS "  XFixes: ${XFIXES_VERSION} (clipboard change notification)")
+        message(STATUS "  XFixes: ${XFIXES_VERSION} (clipboard change notification, the pointer in a recording)")
     else()
-        message(STATUS "  XFixes: not found - clipboard changes are noticed by comparing the text")
+        message(STATUS "  XFixes: not found - clipboard changes are noticed by comparing the text, a recording has no mouse pointer on X11")
     endif()
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
             ${X11_LIBRARIES}
@@ -3176,6 +3244,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework CoreText"
             "-framework Security"
             "-framework UniformTypeIdentifiers"
+            "-framework PhotosUI"
             "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
@@ -3213,7 +3282,8 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
                 ${UNIFORMTYPEIDENTIFIERS_FRAMEWORK})
     endif()
     foreach(_uc_wireless_fw COREWLAN_FRAMEWORK IOBLUETOOTH_FRAMEWORK CORELOCATION_FRAMEWORK DISKARBITRATION_FRAMEWORK
-                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK)
+                            SCREENCAPTUREKIT_FRAMEWORK COREMEDIA_FRAMEWORK COREVIDEO_FRAMEWORK
+                            SERVICEMANAGEMENT_FRAMEWORK)
         if(${_uc_wireless_fw})
             target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${${_uc_wireless_fw}})
         endif()
@@ -3459,10 +3529,15 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     if(ULTRACANVAS_PLATFORM STREQUAL "Linux")
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC dl pthread m)
     elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
-        # Nothing to add: bionic bundles pthread and the maths functions, and
-        # miniaudio reaches AAudio and OpenSL ES through dlopen rather than a
-        # link line - `dl` is already on the Android platform link list above.
-        # Playback needs no manifest permission; capture needs RECORD_AUDIO.
+        # Nothing to add for miniaudio: bionic bundles pthread and the maths
+        # functions, and it reaches AAudio and OpenSL ES through dlopen rather
+        # than a link line - `dl` is already on the Android platform link list
+        # above. Playback needs no manifest permission; capture needs
+        # RECORD_AUDIO. mediandk is the NDK's, for the system decoder; the
+        # video backend links it too, but it can be off.
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC mediandk)
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE=1)
+        message(STATUS "Audio codec: system decoder (MediaCodec)")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
         find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
         find_library(COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
@@ -3472,6 +3547,13 @@ if(ULTRACANVAS_ENABLE_AUDIO)
             ${COREAUDIO_FRAMEWORK}
             ${COREFOUNDATION_FRAMEWORK}
         )
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE=1)
+        message(STATUS "Audio codec: system decoder (AudioToolbox)")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Windows")
+        # The video backend links these too, but it can be off
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC mfplat mfreadwrite mfuuid ole32)
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_MF_AUDIO_DECODE=1)
+        message(STATUS "Audio codec: system decoder (Media Foundation)")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
         # No run-time linking on iOS (miniaudio links Core Audio directly
         # there); AVFoundation for the audio session. Named as the iOS link
@@ -3480,6 +3562,8 @@ if(ULTRACANVAS_ENABLE_AUDIO)
             "-framework AudioToolbox"
             "-framework CoreAudio"
             "-framework AVFoundation")
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE=1)
+        message(STATUS "Audio codec: system decoder (AudioToolbox)")
     endif()
 
     # Optional codec libraries found above. The ULTRACANVAS_HAS_* defines are
@@ -3537,14 +3621,15 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     endif()
 
     # Catch-all decode through the media framework already linked for video.
-    # This is what makes M4A (AAC *and* ALAC), WMA and AIFF play on a desktop
-    # that has the GStreamer plugins but no AAC development library, so it is
-    # wired up whether or not one of the two above was found.
+    # This is what makes M4A (AAC *and* ALAC) and WMA play on a desktop that has
+    # the GStreamer plugins but no AAC development library, so it is wired up
+    # whether or not one of the two above was found.
     if(GSTREAMER_FOUND AND ULTRACANVAS_ENABLE_VIDEO AND ULTRACANVAS_VIDEO_BACKEND_FOUND)
         target_compile_definitions(${ULTRACANVAS_LIB_NAME}
                                    PRIVATE ULTRACANVAS_HAS_GST_AUDIO_DECODE=1)
-        message(STATUS "Audio codec: platform decode fallback (GStreamer ${GSTREAMER_VERSION})")
-    elseif(NOT (UC_FAAD_LIBRARY AND UC_FAAD_INCLUDE_DIR) AND NOT UC_FDKAAC_FOUND)
+        message(STATUS "Audio codec: system decoder (GStreamer ${GSTREAMER_VERSION})")
+    elseif(NOT (UC_FAAD_LIBRARY AND UC_FAAD_INCLUDE_DIR) AND NOT UC_FDKAAC_FOUND
+           AND NOT ULTRACANVAS_PLATFORM MATCHES "^(Windows|MacOS|iOS|Android)$")
         message(STATUS "Audio codec: AAC/M4A decode unavailable (install libfaad-dev, "
                        "fdk-aac, or the GStreamer plugins)")
     endif()
@@ -3629,7 +3714,7 @@ target_include_directories(UltraCanvasBase32 PUBLIC
 target_compile_features(UltraCanvasBase32 PUBLIC cxx_std_20)
 set_target_properties(UltraCanvasBase32 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Cryptographic services (Masterfile_modules.md §8). Deliberately free of any
+# Cryptographic services (Masterfile_modules.md §7). Deliberately free of any
 # UI dependency so headless consumers — UltraVault, UltraDatabase, tools — can
 # link it without pulling in the widget layer.
 # The archive is uc-crypt; UltraCrypt is its home (see "MODULE HOMES").
@@ -3639,6 +3724,10 @@ add_library(uc-crypt STATIC
     # Argon2id with more than one lane (libsodium's has one): LibreOffice's
     # ODF 1.4 encryption uses four
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptArgon2.cpp
+    # ML-KEM-768 (FIPS 203): the vendored mlkem-native as one C file, and what
+    # wraps it. ChatCube Direct's messages are sealed with it and X25519.
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptMlKem.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraCryptKem.cpp
     # HOTP / TOTP (RFC 4226 / 6238) and the otpauth:// URI: UltraAuthenticator
     # shows the codes, ChatCube Direct checks them at sign-in.
     ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCrypt/UltraOtp.cpp
@@ -3647,6 +3736,7 @@ set_target_properties(uc-crypt PROPERTIES OUTPUT_NAME "UltraCrypt")
 target_include_directories(uc-crypt PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include/ultracanvas/include>)
+target_include_directories(uc-crypt PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/mlkem-native)
 target_compile_features(uc-crypt PUBLIC cxx_std_20)
 set_target_properties(uc-crypt PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # The secure Base32 decoder delegates to the shared codec in UltraCanvasBase32.
@@ -3734,7 +3824,8 @@ endif()
 # UltraWin). UI-free and free of the core, so a headless engine links it as
 # it links UltraVault; the shared core absorbs it whole below.
 add_library(uc-localisation STATIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisation.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisationOrder.cpp)
 set_target_properties(uc-localisation PROPERTIES OUTPUT_NAME "UltraLocalisation")
 target_include_directories(uc-localisation PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -3749,6 +3840,41 @@ endif()
 _ultracanvas_module_home(UltraLocalisation uc-localisation)
 if(NOT ULTRACANVAS_BUILD_SHARED)
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC UltraLocalisation)
+endif()
+
+# Effects on decoded sound (Docs/Modules/AudioFX/README.md): float buffers,
+# one function per effect. UI-free, links nothing and needs no installed
+# library, so it is in every build on every platform; the core's
+# UltraCanvasAudioFXBridge.cpp turns its buffers into UCAudio and back.
+add_library(uc-audiofx STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXBuffer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDelay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDistortion.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXDynamics.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXFilters.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXLoudness.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXModulation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXNoise.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTempo.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/AudioFX/AudioFXTime.cpp
+    # Vendored KissFFT (BSD-3-Clause), a real-input FFT: for the noise
+    # reduction and the time stretch here, and the core's spectrogram
+    # (Plugins/Charts/UltraCanvasSTFT.cpp).
+    ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fft.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/FFT/kiss_fftr.c)
+set_target_properties(uc-audiofx PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    OUTPUT_NAME "AudioFX")
+target_include_directories(uc-audiofx PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include/ultracanvas/include>)
+target_compile_features(uc-audiofx PUBLIC cxx_std_20)
+if(WIN32)
+    target_compile_definitions(uc-audiofx PRIVATE NOMINMAX)
+endif()
+_ultracanvas_module_home(AudioFX uc-audiofx)
+if(NOT ULTRACANVAS_BUILD_SHARED)
+    target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC AudioFX)
 endif()
 
 # System-wide network activity (Docs/Modules/NetworkMonitor/README.md): the
@@ -3982,6 +4108,7 @@ if(ULTRACANVAS_ENABLE_NET)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetCookieJar.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetDns.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetUrl.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetSiteIcon.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetMime.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetOAuth2.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraNet/UltraNetOAuth2Apps.cpp
@@ -4598,6 +4725,13 @@ if(ULTRACANVAS_ENABLE_DATABASE)
         else()
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmongoc)")
         endif()
+        # DuckDB is found by the running program, not by the build: its driver
+        # is always there and says so when the library is not
+        # (UltraDatabaseDuckdb.h). It takes dlopen, no more.
+        if(NOT EMSCRIPTEN)
+            target_link_libraries(uc-database PRIVATE ${CMAKE_DL_LIBS})
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + DuckDB (at run time)")
+        endif()
         # A server connection's `credentials` is an UltraVault key ("vault:…"),
         # never a literal password, so the drivers read it from the vault.
         # Without this link and define every password login refuses with
@@ -4665,7 +4799,7 @@ if(TARGET UltraCrypt)
 endif()
 
 # ===== BUILD ULTRAMESSAGE LIBRARY (Phase 1: channel + journal) =====
-# The per-user message channel (Masterfile_modules.md §13): broker, local
+# The per-user message channel (Masterfile_modules.md §12): broker, local
 # socket / named pipe transport, subscriptions, recorded delivery, request /
 # reply and the journal on UltraDatabase. UI-free like UltraDatabase and
 # UltraVault, so tools and the test suite link it headless; an UltraCanvas
@@ -5002,7 +5136,7 @@ foreach(_archive uc-im uc-rtc)
 endforeach()
 _ultracanvas_absorb_modules(
     uc-net uc-win ${_ultracanvas_optional_archives} uc-message uc-networkmonitor
-    uc-database uc-vault uc-crypt uc-localisation VirtualFS)
+    uc-database uc-vault uc-crypt uc-localisation uc-audiofx VirtualFS)
 
 # ===== EVERY MODULE ARCHIVE LINKS ON ITS OWN (STATIC CORE) =====
 # With a STATIC core, a module's public name resolves to its archive alone, so
@@ -5085,7 +5219,7 @@ if(NOT ULTRACANVAS_BUILD_SHARED AND NOT CMAKE_VERSION VERSION_LESS 3.24)
     # Every archive the core absorbs, and the two text-utility archives -
     # which are what uc-net was missing.
     foreach(_archive uc-net uc-win uc-im uc-rtc uc-message uc-networkmonitor
-                     uc-database uc-vault uc-crypt uc-localisation VirtualFS
+                     uc-database uc-vault uc-crypt uc-localisation uc-audiofx VirtualFS
                      UltraCanvasTextUtils UltraCanvasBase32)
         _ultracanvas_module_link_probe(${_archive})
     endforeach()
@@ -5100,15 +5234,36 @@ endif()
 if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDatabase AND TARGET UltraVault)
     set(_ultraim_direct_dir ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/UltraIM/direct)
     add_library(UltraIMDirectCore STATIC
+        ${_ultraim_direct_dir}/DirectAccount.cpp
+        ${_ultraim_direct_dir}/DirectCloudFiles.cpp
         ${_ultraim_direct_dir}/DirectCrypto.cpp
+        ${_ultraim_direct_dir}/DirectDevices.cpp
+        ${_ultraim_direct_dir}/DirectLinking.cpp
+        ${_ultraim_direct_dir}/DirectLinkDevices.cpp
+        ${_ultraim_direct_dir}/DirectDevicesOut.cpp
+        ${_ultraim_direct_dir}/DirectSpareKey.cpp
+        ${_ultraim_direct_dir}/DirectHistory.cpp
+        ${_ultraim_direct_dir}/DirectOwnHistory.cpp
+        ${_ultraim_direct_dir}/DirectOwnFiles.cpp
+        ${_ultraim_direct_dir}/DirectOwnState.cpp
+        ${_ultraim_direct_dir}/DirectSpareDevices.cpp
+        ${_ultraim_direct_dir}/DirectWordList.cpp
+        ${_ultraim_direct_dir}/DirectFileSeal.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
+        ${_ultraim_direct_dir}/DirectKeys.cpp
+        ${_ultraim_direct_dir}/DirectOwnDevices.cpp
+        ${_ultraim_direct_dir}/DirectPeerDevices.cpp
         ${_ultraim_direct_dir}/DirectPeople.cpp
+        ${_ultraim_direct_dir}/DirectRatchet.cpp
         ${_ultraim_direct_dir}/DirectRoster.cpp
+        ${_ultraim_direct_dir}/DirectSessions.cpp
         ${_ultraim_direct_dir}/DirectStore.cpp
         ${_ultraim_direct_dir}/DirectRelayClient.cpp
         ${_ultraim_direct_dir}/DirectCalls.cpp
         ${_ultraim_direct_dir}/DirectLan.cpp
+        ${_ultraim_direct_dir}/DirectLargeFiles.cpp
         ${_ultraim_direct_dir}/DirectLinks.cpp
+        ${_ultraim_direct_dir}/DirectPuzzle.cpp
         ${_ultraim_direct_dir}/DirectProvider.cpp)
     set_target_properties(UltraIMDirectCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_compile_features(UltraIMDirectCore PUBLIC cxx_std_20)
@@ -5966,14 +6121,16 @@ set(_uc_export_targets
     UltraCanvasBase32
     UltraCrypt
     UltraVault
-    UltraLocalisation)
+    UltraLocalisation
+    AudioFX)
 # A static core keeps the JSON engine in its interface (consumers link the
 # archive themselves, see the uc-yyjson link above); a shared one folds it in.
-# The module homes (UltraCrypt, UltraVault, UltraLocalisation, UltraDatabase) are exported either
+# The module homes (UltraCrypt, UltraVault, UltraLocalisation, AudioFX,
+# UltraDatabase) are exported either
 # way; on a static core they name their archives, which then go along, while
 # on a shared core they name the core, which has already absorbed them.
 if(NOT ULTRACANVAS_BUILD_SHARED)
-    list(APPEND _uc_export_targets uc-yyjson uc-crypt uc-vault uc-localisation)
+    list(APPEND _uc_export_targets uc-yyjson uc-crypt uc-vault uc-localisation uc-audiofx)
     if(TARGET uc-database)
         list(APPEND _uc_export_targets uc-database)
     endif()

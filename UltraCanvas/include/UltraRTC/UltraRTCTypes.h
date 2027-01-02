@@ -1,7 +1,5 @@
 // include/UltraRTC/UltraRTCTypes.h
 // UltraRTC - types of the real-time communication API (WebRTC peers, data channels)
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -130,6 +128,45 @@ struct UltraRtcVideoConfig {
     int height = 480;
     int fps = 24;
     int bitrateKbps = 700;
+};
+
+// The devices an application chose for its calls (UltraRtc_SetPreferredDevices):
+// ids as UltraCanvasAudioDevices::ListInputDevices / ListOutputDevices and
+// UltraCanvasVideoDevices::ListCameras give them. "" = the system's default.
+// The name beside each id is the one the device is listed with (may be ""):
+// it finds the device again where the system gave it another id since - ALSA
+// numbers its cards, and Linux its cameras, as they come.
+struct UltraRtcDevices {
+    std::string microphone;
+    std::string speaker;
+    std::string camera;
+    std::string microphoneName;
+    std::string speakerName;
+    std::string cameraName;
+};
+
+// What became of one kind of device when the choice changed
+// (UltraRtc_SetPreferredDevices). Of several tracks', the last of these.
+enum class UltraRtcDeviceMove {
+    NotInUse,       // no track wanted one, or the one in use is the choice already
+    Moved,          // the chosen device is in use
+    FellBack,       // it would not open: the system's default is in use
+    Kept,           // neither opened: the one before goes on
+    Lost            // nothing opened: the track is without one, until the next call finds one
+};
+
+struct UltraRtcDevicesMoved {
+    UltraRtcDeviceMove microphone = UltraRtcDeviceMove::NotInUse;
+    UltraRtcDeviceMove speaker = UltraRtcDeviceMove::NotInUse;
+    UltraRtcDeviceMove camera = UltraRtcDeviceMove::NotInUse;
+};
+
+// The devices of a call that stopped working while it goes on
+// (UltraRtc_GetSilentDevices): a headset that was unplugged, a Bluetooth one
+// out of reach.
+struct UltraRtcSilentDevices {
+    bool microphone = false;    // in use, and delivers nothing any more: nobody hears us
+    bool speaker = false;       // in use, and plays nothing of what arrives any more
 };
 
 // ============================================================================

@@ -18,18 +18,6 @@
 // resources are the bundle's share/ (core/UltraCanvasConfig.cpp's
 // exeDir + "/share/"), so path-based resource, settings and font code works
 // unchanged. See Docs/UltraCanvas/iOSPortInvestigation.md 3.2 (option A).
-// Version: 1.8.0 - Apple's edit menu (UIEditMenuInteraction) and the standard edit actions; Command with X, C, V
-//                  or A goes to the text system while a field is edited
-// Version: 1.7.0 - resizable on iPad (no UIRequiresFullScreen): the scene's smallest size is the smallest iPhone's
-// Version: 1.6.1 - a size change reaches every window, not only the one on screen
-// Version: 1.6.0 - autocorrection: the focused text before the caret is the keyboard's document; field kinds pick the keyboard
-// Version: 1.5.0 - the safe area and the keyboard: the frame inside them, the status bar and home indicator shown
-// Version: 1.4.0 - an iPad's trackpad or mouse (indirect-pointer touches, hover, scrolling) and the pointer's shape
-// Version: 1.3.0 - UITextInput: composition (marked text) and the hardware keyboard through the text system while editing
-// Version: 1.2.0 - the UIScene lifecycle: a scene delegate owns the window and the foreground events
-// Version: 1.1.0 - the view takes the software keyboard (UIKeyInput) and hardware keys
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -44,6 +32,8 @@
 #include <string>
 #include <sys/stat.h>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 // Provided by the application (its main() under a different name).
 extern "C" int ultracanvas_app_main(int argc, char** argv);
@@ -980,6 +970,57 @@ static NSString* const kEditMenuIdentifier = @"UltraCanvasEditMenu";
 - (void)runApplication;
 @end
 
+// ===== FILES FROM ANOTHER APP =====
+//
+// An app whose Info.plist names document types (CFBundleDocumentTypes) is
+// offered for them in the Files app and in share sheets. The file is copied
+// into the app's temporary folder, as the document picker's copies are: the
+// right to read the original ends with this call, and iOS never empties the
+// Documents/Inbox folder it puts copies of its own into.
+
+namespace {
+    std::string CopyOfOpenedFile(NSURL* url) {
+        if (!url.isFileURL) return {};
+        NSFileManager* files = [NSFileManager defaultManager];
+        NSString* folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"UltraCanvasOpened-%@", [NSUUID UUID].UUIDString]];
+        if (![files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:nil]) {
+            return {};
+        }
+        NSURL* target = [NSURL fileURLWithPath:
+                [folder stringByAppendingPathComponent:url.lastPathComponent]];
+        const BOOL scoped = [url startAccessingSecurityScopedResource];
+        __block BOOL copied = NO;
+        NSError* error = nil;
+        // Coordinated: a file still in iCloud Drive is fetched first
+        [[[NSFileCoordinator alloc] initWithFilePresenter:nil]
+                coordinateReadingItemAtURL:url
+                                   options:0
+                                     error:&error
+                                byAccessor:^(NSURL* readable) {
+            copied = [files copyItemAtURL:readable toURL:target error:nil];
+        }];
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        if (!copied) {
+            debugOutput << "UltraCanvas iOS: a file another app opened with this one could not be read"
+                        << std::endl;
+            return {};
+        }
+        if ([url.path containsString:@"/Documents/Inbox/"]) [files removeItemAtURL:url error:nil];
+        const char* path = target.path.fileSystemRepresentation;
+        return path ? std::string(path) : std::string();
+    }
+
+    void TakeOpenedFiles(NSSet<UIOpenURLContext*>* contexts) {
+        std::vector<std::string> paths;
+        for (UIOpenURLContext* context in contexts) {
+            std::string path = CopyOfOpenedFile(context.URL);
+            if (!path.empty()) paths.push_back(std::move(path));
+        }
+        UltraCanvas::UltraCanvasApplicationBase::DeliverOpenFiles(std::move(paths));
+    }
+}
+
 @interface UltraCanvasiOSSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow* window;
 @end
@@ -1015,6 +1056,12 @@ static NSString* const kEditMenuIdentifier = @"UltraCanvasEditMenu";
         auto* delegate = (UltraCanvasiOSAppDelegate*)[UIApplication sharedApplication].delegate;
         [delegate performSelector:@selector(runApplication) withObject:nil afterDelay:0];
     }
+    // The file the app was started with; it waits for the application.
+    TakeOpenedFiles(connectionOptions.URLContexts);
+}
+
+- (void)scene:(UIScene*)scene openURLContexts:(NSSet<UIOpenURLContext*>*)URLContexts {
+    TakeOpenedFiles(URLContexts);
 }
 
 - (void)sceneDidEnterBackground:(UIScene*)scene {

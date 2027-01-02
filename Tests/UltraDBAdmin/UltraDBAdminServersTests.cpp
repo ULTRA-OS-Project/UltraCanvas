@@ -21,10 +21,6 @@
 // The servers of Tests/UltraDatabase/test_mssql.h, from ULTRADB_TEST_MSSQL_*
 // and ULTRADB_TEST_MONGO_*; without them the live parts SKIP, unless _REQUIRED
 // is set.
-// Version: 0.4.0 - the Documents tab's pages and count through the async calls, on their read session
-// Version: 0.3.0 - the import in batches; a validation rule's refusal is not a duplicate
-// Version: 0.2.0 - the Documents tab's export and import
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnections.h"
 #include "DbAdminDocuments.h"
@@ -32,6 +28,7 @@
 #include "DbAdminOperations.h"
 #include "DbAdminRoutines.h"
 #include "DbAdminSearch.h"
+#include "DbAdminSequence.h"
 #include "DbAdminSqlScript.h"
 #include "DbAdminStructureEdit.h"
 #include "DbAdminTablePager.h"
@@ -350,6 +347,63 @@ void TestMssqlLive() {
     for (const char* sql : {"DROP TABLE IF EXISTS dbo.dba_items2", "DROP TABLE IF EXISTS dbo.dba_copy",
                             "DROP PROCEDURE IF EXISTS dbo.dba_proc"})
         Exec(c, sql);
+    UltraDb_CloseConnection(c);
+}
+
+void TestMssqlSequences() {
+    Section("SQL Server: sequences (live)");
+    const std::string c = MssqlConnection("dbadmin-mssql-sequences");
+    if (c.empty()) return;
+    const SqlEngine e = SqlEngine::SqlServer;
+    auto clear = [&c]() {
+        for (const char* sql : {"DROP SEQUENCE IF EXISTS dbo.dba_seq", "DROP SEQUENCE IF EXISTS dbo.dba_seq2",
+                                "DROP SEQUENCE IF EXISTS [dba schema].[a ]]seq]", "DROP SCHEMA IF EXISTS [dba schema]"})
+            Exec(c, sql);
+    };
+    clear();
+    Check(Exec(c, "CREATE SEQUENCE dbo.dba_seq AS int START WITH 8 INCREMENT BY 2 MAXVALUE 20 CYCLE CACHE 5"), "one made");
+    Check(Exec(c, "CREATE SCHEMA [dba schema]") &&
+              Exec(c, "CREATE SEQUENCE [dba schema].[a ]]seq] AS decimal(38, 0) START WITH 12345678901234567890123456789"),
+          "another, wider than 64 bits, in a schema of its own");
+
+    std::vector<UltraDbObjectSummary> objects;
+    bool listed = false;
+    Check(UltraDb_ListObjects(c, "dbo", objects).success, "the schema listed");
+    for (const auto& object : objects)
+        listed = listed || (object.name == "dba_seq" && object.kind == UltraDbObjectKind::Sequence);
+    Check(listed, "the tree lists it as a sequence");
+
+    UltraDbResultSet state;
+    UltraDbResult read = ReadSequence(c, e, "dbo", "dba_seq", state);
+    Check(read.success && state.Size() == 1, "its state, a row: " + read.message);
+    if (state.Size() == 1) {
+        const auto row = state.Row(0);
+        Check(row["current_value"].AsString() == "8" && row["start_value"].AsString() == "8" &&
+                  row["increment"].AsString() == "2" && row["maximum_value"].AsString() == "20",
+              "from 8 to 20 by 2: " + row["current_value"].AsString() + ", " + row["maximum_value"].AsString());
+        Check(row["is_cycling"].AsInt64() == 1 && row["cache_size"].AsInt64() == 5 && row["data_type"].AsString() == "int",
+              "it cycles, caches 5, counts ints");
+    }
+    Check(Scalar(c, "SELECT NEXT VALUE FOR dbo.dba_seq") == 8 && Scalar(c, "SELECT NEXT VALUE FOR dbo.dba_seq") == 10,
+          "two values drawn");
+    read = ReadSequence(c, e, "dbo", "dba_seq", state);
+    Check(read.success && state.Size() == 1 && state.Row(0)["current_value"].AsString() == "10", "and it is at 10");
+
+    read = ReadSequence(c, e, "dba schema", "a ]seq", state);
+    Check(read.success && state.Size() == 1 &&
+              state.Row(0)["current_value"].AsString() == "12345678901234567890123456789",
+          "the wide one, every digit: " + (state.Size() == 1 ? state.Row(0)["current_value"].AsString() : read.message));
+    Check(ReadSequence(c, e, "dbo", "a ]seq", state).code == UltraDbResultCode::NotFound, "none of that name in dbo");
+
+    OperationPlan plan;
+    std::string error;
+    Check(RenameObjectPlan(e, "dbo", "dba_seq", UltraDbObjectKind::Sequence, "dba_seq2", plan, error) && Run(c, plan) &&
+              ReadSequence(c, e, "dbo", "dba_seq2", state).success,
+          "renamed: " + error);
+    Check(Run(c, DropObjectPlan(e, "dbo", "dba_seq2", UltraDbObjectKind::Sequence)) &&
+              ReadSequence(c, e, "dbo", "dba_seq2", state).code == UltraDbResultCode::NotFound,
+          "dropped");
+    clear();
     UltraDb_CloseConnection(c);
 }
 
@@ -705,6 +759,7 @@ int main() {
     std::printf("UltraDBAdmin SQL Server and MongoDB tests\n\n");
     TestMssqlDialect();
     TestMssqlLive();
+    TestMssqlSequences();
     TestDocumentHelpers();
     TestDocumentFiles();
     TestDocumentsLive();

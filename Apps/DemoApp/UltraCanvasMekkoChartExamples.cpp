@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasMekkoChartExamples.cpp
 // Mekko (Marimekko) chart demo for the UltraCanvas Demo App
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  chart, the controls and features in a card beside the
-//                  Bar-Mekko chart, buttons as wide as their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasMekkoChart.h"

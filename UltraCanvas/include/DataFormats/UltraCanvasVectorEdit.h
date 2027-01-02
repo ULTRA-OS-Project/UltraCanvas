@@ -11,19 +11,6 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
-// Version: 1.5.0 - VectorHistory::LastEditJoined: whether the edit reported was joined to the step
-//                  before it (coalesced, or made in a group) rather than a step of its own
-// Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
-// Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
-// Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
-//                  redo, a cancelled edit (the document as it was) or a clear
-// Version: 1.2.1 - ConvertToPath keeps the element's effects
-// Version: 1.2.0 - PaintBounds / OwnPaintBounds: the box an element paints, its line
-//                  included; the selection's bounds, align, distribute and ElementsIn use it
-// Version: 1.1.0 - SnapToPixels / SnapToPixel: shapes onto the pixel grid of
-//                  the size an icon is shown at
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -177,6 +164,13 @@ public:
     void Redo();
     void Clear();
     size_t UndoCount() const { return undoStack.size(); }
+
+    // The document before and after the step Undo would take back: what a
+    // listener compares to know what was done (a script recorder does). They
+    // are the history's own snapshots, to read only; null when there is no
+    // step. A coalesced edit keeps the `before` it had.
+    std::shared_ptr<const VectorDocument> BeforeLastStep() const { return undoStack.empty() ? nullptr : undoStack.back().before; }
+    std::shared_ptr<const VectorDocument> AfterLastStep() const { return undoStack.empty() ? nullptr : undoStack.back().after; }
 
     void SetMemoryLimit(size_t bytes) { memoryLimit = bytes; Trim(); }
     size_t GetMemoryLimit() const { return memoryLimit; }

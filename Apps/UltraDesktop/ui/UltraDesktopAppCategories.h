@@ -26,11 +26,6 @@
 //
 // No UI in here: the window (UltraDesktopAppStarter) asks GroupApplications
 // for the groups and draws each as a card of tiles or as a group box.
-// Version: 0.3.0 - the suite has 21 applications; with AppGroupingOptions::suite,
-//                  Recent leaves the suite's applications to the suite's group
-// Version: 0.2.0 - the Pinned and ULTRA OS app suite groups (AppGroupingOptions::
-//                  pinned, ::suite; UltraOSSuiteIndex, IsCategoryGroup)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -133,7 +128,7 @@ struct AppGroupingOptions {
     // A category with more applications than this is split into its
     // sub-categories; 0 never splits.
     size_t splitAbove = 8;
-    // Lower-case words an application's name, generic name or comment must
+    // Words an application's name, generic name or comment must
     // contain to be listed; "" lists every application.
     std::string filter;
     // A Start-menu folder holding at least this many applications (on the
@@ -164,7 +159,8 @@ struct AppGroupingOptions {
 std::vector<AppGroup> GroupApplications(const std::vector<UltraCanvas::UCDesktopEntry>& apps,
                                         const AppGroupingOptions& options);
 
-// What GroupApplications matches `filter` against, lower-cased.
-bool MatchesAppFilter(const UltraCanvas::UCDesktopEntry& entry, const std::string& lowerFilter);
+// Whether GroupApplications keeps the application for this `filter`
+// (UltraLocalisation::ContainsText).
+bool MatchesAppFilter(const UltraCanvas::UCDesktopEntry& entry, const std::string& filter);
 
 } // namespace UltraDesktop

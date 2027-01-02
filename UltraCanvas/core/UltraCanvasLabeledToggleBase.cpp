@@ -1,12 +1,5 @@
 // UltraCanvasLabeledToggleBase.cpp
 // Shared layout/event/label/focus plumbing for checkbox, radio, and switch.
-// Version: 1.4.0 - SetLabelWrap: the label wraps at the toggle's width, the indicator level with
-//                 its first line; min-content is the longest word
-// Version: 1.3.1 - the label is centred on its capitals, level with the box or dot
-// Version: 1.3.0 - a press focuses the toggle; Space activates it and Enter is left
-//                 to the window (a dialog's default button)
-// Version: 1.2.0 - accessible name, toggle state and action
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLabeledToggleBase.h"
@@ -176,13 +169,16 @@ namespace UltraCanvas {
 
     void UltraCanvasLabeledToggleBase::DrawFocusRingShape(IRenderContext* ctx) {
         const auto& base = GetBaseVisualStyle();
+        const float width = base.FocusRingWidth();
+        const float radius = GetIndicatorCornerRadius();
         Rect2Dd focusRect(
-                indicatorRect.x - base.focusRingWidth,
-                indicatorRect.y - base.focusRingWidth,
-                indicatorRect.width + 2 * base.focusRingWidth,
-                indicatorRect.height + 2 * base.focusRingWidth);
-        ctx->DrawFilledRectangle(focusRect, base.focusRingColor,
-                                 base.focusRingWidth, base.focusRingColor, 0.0f);
+                indicatorRect.x - width,
+                indicatorRect.y - width,
+                indicatorRect.width + 2 * width,
+                indicatorRect.height + 2 * width);
+        // Around the box, not over it: what is in the box is its state.
+        ctx->DrawFilledRectangle(focusRect, Colors::Transparent, width, base.focusRingColor,
+                                 radius > 0.0f ? radius + width : 0.0f);
     }
 
     Size2Df UltraCanvasLabeledToggleBase::MeasureOwnContent(std::optional<float> definiteContentWidth,

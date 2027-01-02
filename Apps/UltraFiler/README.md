@@ -50,7 +50,8 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   offers it too), Eject RAM disc for a RAM disc, Configure / Remove drive for
   an FTP server or cloud account, and Refresh drives. Then come Back / Forward history (per tab), Up, Refresh, the Split
   view toggle (see below), clickable breadcrumb path (each segment's dropdown
-  lists sibling folders), folder tree with lazy expansion, and the History
+  lists sibling folders; a right-click offers Open folder, Open in new tab and
+  Copy path, beside the segments for the folder shown), folder tree with lazy expansion, and the History
   toggle (see below).
 - **The desktop's look.** The window is light or dark as the desktop is -
   Windows' and macOS' light or dark mode, the desktop's theme on Linux - or
@@ -106,7 +107,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   and like the centered **Scan sub folder** button the folder display shows
   when nothing in the folder matches — scans the current folder and everything
   under it for names containing the text (case-insensitive, up to 20 000
-  matches).
+  matches). What was typed comes before the button: its words are shown only
+  while they and the whole text fit the field, and turn into an icon where
+  they do not - in a narrow window, with a long text, or in a language with
+  longer words.
   The scan runs on a worker thread and its matches appear **while it walks**,
   in batches, so the window stays usable and results can be opened before it
   finishes; the status bar counts matches and scanned folders as they come in.
@@ -132,7 +136,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   done in it** — a file opened there, or something created, pasted, dropped in
   or out, renamed, duplicated, deleted, packed or extracted; browsing through
   a folder does not put it in the list. An entry whose file has meanwhile been
-  deleted drops out of the list.
+  deleted drops out of the list. One whose drive is not connected - a USB stick
+  pulled out, a network drive switched off - is only left out, and is back in
+  its place when the drive is.
   **What other programs used is listed too.** A document saved from a word
   processor, a download, a picture a messenger wrote were never opened
   through UltraFiler, so its own record cannot hold them - the system's list
@@ -183,7 +189,13 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   bookmark on click. The entries are check items whose flag shows whether the
   selection is pinned there right now; Pin is enabled while something is
   still unpinned, Unpin while something is pinned. Entries keep the order
-  they were pinned in and drop out when their path disappears from disk.
+  they were pinned in, and drop out when what they lead to is deleted. An
+  entry whose drive is not connected - a USB stick pulled out, a network
+  drive switched off - stays, greyed out, in the view and in the tree's
+  **Pinned** section, and is back the moment the drive is; until then a
+  double-click says why it does not open, and its context menu has **Copy
+  path** and **Unpin**. The same goes for a file that was deleted while
+  UltraFiler was not running: it cannot be told from one whose drive is away.
   Right-clicking the folder tree opens its context menu: **Copy** /
   **Delete** (with confirmation) / **Paste** act on the folder under the
   cursor — Paste only when a folder is under the cursor and the clipboard
@@ -413,14 +425,16 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
     reply, or a cloud service's HTTP status), the likely cause, the last
     steps and the diagnostics chain; its *Message log* tab lists every step
     of every connection the way an FTP client does
-    (`12:03:04  Response: 227 Entering Passive Mode (...)`). *Copy* takes
+    (`12:03:04  Response: 227 Entering Passive Mode (...)`). Both are in
+    the user's language; what a server or service sent, the commands and
+    libcurl's words stay as they came. *Copy* takes
     the tab on show for a mail to whoever runs the server; passwords never
     appear (`PASS ********`). A folder that could not be listed keeps its
     error on the status line. The log is in memory only (the last 200
     connections).
   - **Cloud drives log their requests too.** On a Dropbox, OneDrive, Google
-    Drive, Nextcloud or WebDAV drive the message log lists each request the
-    drive makes and the service's answer, with how long it took
+    Drive, Nextcloud, WebDAV or Cloudflare R2 drive the message log lists
+    each request the drive makes and the service's answer, with how long it took
     (`Request:  POST https://api.dropboxapi.com/2/files/list_folder`,
     `Response: 409 Conflict - path/not_found (0.31 s)`), when the sign-in
     was renewed or the renewal refused, which page of a long folder is being
@@ -574,8 +588,8 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   a picture, a drawing: the **mouse wheel** over it zooms about the pointer,
   and so does **Ctrl+wheel**; over a PDF, **Shift+wheel** scrolls the page
   and turns pages at its edges. A touchpad's two-finger scroll zooms by
-  how far the fingers moved on Windows and macOS, and elsewhere in steps
-  down to a third the size of a wheel notch's. The zoom reached stands at
+  how far the fingers moved on Windows, macOS, Wayland and the web, and on
+  X11 in steps down to a third the size of a wheel notch's. The zoom reached stands at
   the right of the bar under the preview, beside Details. From the keyboard, **Ctrl++**
   and **Ctrl+-** step in and out and **Ctrl+0** goes back to the fit (Cmd on
   a Mac), wherever the focus is - it stays in the file display after the
@@ -706,7 +720,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   order mark, so Excel opens non-ASCII names correctly. The semicolon is
   what a spreadsheet set up for a decimal comma expects (German Excel opens
   the file with a double-click); one set up for `,` asks for the separator
-  in its import dialog.
+  in its import dialog. All of these texts are in the user's language - the
+  column names, *Type*'s words, the counts, the proposed file names - while
+  the dates keep the form shown here in every language.
 - **Extras > Open prompt** (in the file context menu's Extras submenu):
   starts the operating system's command line program
   in the folder of the active tab, detached from UltraFiler (closing the file
@@ -714,9 +730,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   platform default — `%COMSPEC%` (cmd.exe) on Windows, Terminal.app on macOS,
   `$TERMINAL` or the first installed terminal emulator on Linux.
 - **Extras > Open location** (in the file context menu's Extras submenu):
-  opens, in the active tab, the folders a user is sent to and cannot easily
-  find. The list is built per platform (`UltraFilerLocations.h`), in two
-  blocks:
+  opens the folders a user is sent to and cannot easily find. Every entry -
+  a folder of the list, a typed location, a *Recent* one - opens in a new
+  tab, so the active tab stays on its folder. The list is built per platform
+  (`UltraFilerLocations.h`), in two blocks:
   - *UltraCanvas*: **Crash dumps** (`%LOCALAPPDATA%\UltraCanvas\CrashDumps`,
     or `ULTRACANVAS_CRASH_DUMP_DIR`; Windows only, where the crash reporter
     writes minidumps), **Settings**, **UltraFiler settings** and **Cache**.
@@ -769,7 +786,7 @@ the first time the new version runs.
 |---|---|
 | Display > Display mode | Whether UltraFiler is light or dark: **As the system says** (the default) follows the desktop - and UOS-Settings' Look page - and switches with it while UltraFiler runs; **Light mode** and **Dark mode** keep it in that look whatever the desktop says, with the desktop's accent colour, fonts and high contrast still applied. The change shows at once, in the main window and in an open settings window. Stored as `display.mode` (`system` / `light` / `dark`) |
 | Display > Treeview | The folder tree's colours: the row background of the drive entries and the highlight of the selected folder, each picked with `UltraCanvasColorPicker`. And its width: **Auto** (the default) fits the tree to the rows it shows, 10 px wider than the longest, and fits it again as branches open and close and drives come and go - up to 600 px, never squeezing the file display below its minimum, and following the window as it is resized; **Fixed width** keeps it at the pixels set beside it (100–600, 280 to start with). Dragging the divider still resizes the tree for the moment |
-| Display > Tab style | How the window's tab strip draws its tabs: **Modern** (the default since 1.71.0), each tab a capsule floating in a blue-grey strip, the open one white with a blue outline and the others plain text until the pointer is over them; **Simple modern**, flat tabs with a blue line under the open one; or **Classic**, the rounded tabs joined to the page that every release before 1.71.0 drew. The choice dresses every tab strip UltraFiler shows - the window's own, the History and Favorites views' and the Connection log window's - and shows at once on the open window; the tabs behave the same under all three |
+| Display > Tab style | How the window's tab strip draws its tabs, picked from the framework's designs (`UltraCanvasTabDesign`), each shown by an example strip: **Filled capsule**, the open tab a capsule in the accent colour; **Outlined capsule** (the default; "Modern" until 1.107.59), the open one white with an accent outline and the others plain text until the pointer is over them; **Boxes**, every tab outlined and the open one tinted; **Line below** (was "Simple modern"), flat tabs with an accent line under the open one; **Line above**, the same with the line over it; or **Rounded tabs** (was "Classic"), joined to the page. A settings file with one of the three old names keeps its look. The choice dresses every tab strip UltraFiler shows - the window's own, the History and Favorites views' and the Connection log window's - and shows at once on the open window; the tabs behave the same under all of them |
 | Display > New tab | **Display options** — what the **"+"** at the end of the tab strip opens: **Show current folder** (the default), **Show Home folder**, or **Show Computer** (the Computer page, with the Home folder behind it in the tab). Only the "+" follows this; a tab opened on a named folder — the containing folder of a search result, an entry of the History or Favorites view — still opens on that folder |
 | Display > Home folder | What the Home folder shows, in the folder tree and the file display alike: **Show all content**, or **Show only predefined folders** (Desktop, Documents, Downloads, Music, Pictures, Videos, resolved through the platform). Defaults: curated on Windows — a profile there carries a dozen system folders — show all on Linux and macOS |
 | Display > Files | **Show hidden files** — whether the file displays list what the platform calls hidden: a dot name everywhere, the hidden attribute on Windows (`NTUSER.DAT`, the profile junctions), the hidden flag on macOS. Off by default, as every file manager ships. It is what each folder display *starts* with: one display can still be switched on its own (its **Display > Hidden files** context-menu entry, or the Home folder's **Show hidden files** button) without changing the setting. Showing hidden files also shows the Home folder whole, whatever *Display > Home folder* says; the folder tree leaves hidden folders out either way |
@@ -794,6 +811,7 @@ program in the field right away to check the path.
 ```bash
 UltraFiler                  # opens the home folder
 UltraFiler /path/to/folder  # opens a specific folder
+UltraFiler Docs Pictures    # opens each folder in a tab
 ```
 
 One UltraFiler runs per user. Starting it again while it is running opens the
@@ -825,4 +843,18 @@ Built by the top-level CMake project when `BUILD_ULTRAFILER_APP` is `ON`
 
 ```bash
 mkdir build && cd build && cmake .. && make UltraFiler
+```
+
+On Linux, `make install` also places `UltraFiler.desktop` in
+`share/applications` and the app icon in the `hicolor` icon theme. That puts
+UltraFiler in the application menu and registers it as a file manager
+(`Categories=...FileManager`, `MimeType=inode/directory`): a desktop without
+another one opens folders in it, and so does *Open folder* in the other
+UltraCanvas applications, with the file you were viewing selected. The
+portable package registers it with `./add-to-menu.sh`. Where another file
+manager is the default, it stays
+so until you change it:
+
+```bash
+xdg-mime default UltraFiler.desktop inode/directory
 ```

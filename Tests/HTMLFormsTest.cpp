@@ -3,9 +3,8 @@
 // sends (FormSubmission's encodings), the widgets the builder makes and where
 // they sit, the entry list a FormController collects, submitting by button
 // and by Enter, reset, radio groups, disabled controls, and what was typed
-// carried across a rebuild (Save / Restore). Headless.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
+// carried across a rebuild (Save / Restore), and what a control says by itself
+// in German. Headless.
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"
@@ -21,6 +20,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cmath>
 #include <filesystem>
@@ -438,6 +438,43 @@ void TestLabelClicks() {
 
 } // namespace
 
+void TestLabelWidths() {
+    std::printf("a button is as wide as its letters, not its bytes\n");
+    auto widthOf = [](const std::string& text) {
+        auto b = Build("<form><button>" + text + "</button></form>");
+        auto buttons = b->All<UltraCanvasButton>();
+        return buttons.empty() ? -1.f : b->RectOf(buttons[0]).width;
+    };
+    const float latin = widthOf("Absenden");
+    const float cyrillic = widthOf("\xD0\xA1\xD0\xB1\xD1\x80\xD0\xBE\xD1\x81\xD0\xB8\xD1\x82\xD1\x8C");
+    Check(latin > 40.f && std::abs(cyrillic - latin) < latin * 0.15f,   // a button never gets narrower than its text
+          "eight Cyrillic letters like eight Latin ones: " + std::to_string(cyrillic) + " and " + std::to_string(latin));
+    const float two = widthOf("ab"), kanji = widthOf("\xE9\x80\x81\xE4\xBF\xA1");
+    Check(kanji > two && kanji < 2.f * two, "two kanji are wider than two letters");
+}
+
+// Submit, Reset and a file field's texts when the page names none.
+void TestOwnTexts() {
+    std::printf("a control's own texts, in German\n");
+    const std::string form = "<form><input type='submit'><input type='reset'><input type='file' name='a'>"
+                             "<input type='file' name='b' multiple></form>";
+    auto texts = [&form](bool& chosen) {
+        auto b = Build(form);
+        std::string out;
+        for (auto* button : b->All<UltraCanvasButton>()) out += (out.empty() ? "" : "|") + button->GetText();
+        chosen = b->LabelRect("Keine Datei ausgew").width > 0.f && b->LabelRect("Keine Dateien ausgew").width > 0.f;
+        return out;
+    };
+    bool german = false;
+    UltraLocalisation::SetFolders(std::string(UC_MEDIA_DIR) + "/locale/", "");
+    Check(UltraLocalisation::Load("de", ""), "the German catalogue loads");
+    const std::string de = texts(german);
+    Check(de == "Absenden|Zur\xC3\xBC" "cksetzen|Datei ausw\xC3\xA4hlen|Dateien ausw\xC3\xA4hlen" && german, de);
+    UltraLocalisation::Load("en", "");
+    const std::string en = texts(german);
+    Check(en == "Submit|Reset|Choose file|Choose files", en);
+}
+
 int main() {
     TestEncodings();
     TestWidgets();
@@ -448,6 +485,8 @@ int main() {
     TestFileEncodings();
     TestFileUploads();
     TestLabelClicks();
+    TestLabelWidths();
+    TestOwnTexts();
     if (g_failures) {
         std::printf("%d check(s) failed\n", g_failures);
         return 1;

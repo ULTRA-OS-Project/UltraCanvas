@@ -13,7 +13,6 @@
 #   ultraai-serveradmin     the window when started plainly, the commands
 #                           when given one.
 #
-# Version: 0.1.0
 # Author: UltraAI Module
 
 add_library(UltraAIServerAdminCore STATIC

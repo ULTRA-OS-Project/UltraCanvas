@@ -14,7 +14,8 @@
 #   --keep        leave the relay, Bob and the data folders running and in
 #                 place afterwards (to drive the app further by hand)
 #
-# Writes signin.png, empty.png (signed in, no conversation open),
+# Writes signin.png, terms.png and rules.png (the terms, and the house rules
+# all ticked), empty.png (signed in, no conversation open),
 # chat.png (the conversation with Bob), message-menu.png (a message of ours
 # right-clicked: Reply, Edit, Copy text, Delete), reply-bar.png (Bob's
 # message answered: the bar over the field), reply.png (the reply sent, the
@@ -38,32 +39,6 @@
 # (ChatCubeWindow.cpp: Build*): a change to the sign-in card or the sidebar
 # moves them, and the pictures then show where the clicks landed.
 #
-# Version: 0.1.19 - the group made by ticking Bob in the form's Members (the ID field is under it now)
-# Version: 0.1.18 - group-menu.png: Members a row lower (Mute in the chat's menu)
-# Version: 0.1.17 - the chat list four rows higher (one row of buttons: Group and Add messenger);
-#                  add-messenger.png and account-window.png: that button's menu and the sign-in window
-# Version: 0.1.16 - the messages a row higher (the kinds moved into the search row)
-# Version: 0.1.15 - feature-menu.png: the + menu; Screenshot is behind the + by default
-# Version: 0.1.14 - screenshot-picker.png and screenshot-staged.png: the screenshot button (xinput drag)
-# Version: 0.1.13 - the composer clicked at its centre, y 623 (one row high now, y 601 to 646)
-# Version: 0.1.12 - the chat list a row lower again (a fifth row: IRC)
-# Version: 0.1.11 - the chat list a row lower again (a fourth row: Signal)
-# Version: 0.1.10 - the chat list a row lower again (a third row of network buttons: Mattermost, Zulip)
-# Version: 0.1.9 - Members a row lower in the group's menu (Group settings... above it)
-# Version: 0.1.8 - the chat list a row lower (a second row of network buttons: Telegram, Mastodon)
-# Version: 0.1.7 - the messages a row lower (the filter chips over the chat)
-# Version: 0.1.6 - message-menu.png, reply.png, edit.png, edited.png and search.png: a message's menu,
-#                  a reply, an edit and the search in a chat
-# Version: 0.1.5 - no extra click after the menus: Escape reaches a menu's own window now (UltraCanvas 1.23.0
-#                  application, 1.9.1 X11 window), so the menus close and the next click lands
-# Version: 0.1.4 - the relay in the settings file (Settings > Networks > Relay; the card has no field for it
-#                  now), the card's fields where they are now; menu.png and group-menu.png, the chat
-#                  list's right-click menu (xinput rclick and move)
-# Version: 0.1.3 - the relay offers recovery (an outbox file): profile.png shows the confirmation rows
-# Version: 0.1.2 - the card's fields 21 pixels higher ("Recover my ChatCube ID" under the button)
-# Version: 0.1.1 - the e-mail and phone on the sign-in card; profile.png, the Edit profile window
-# Version: 0.1.0
-# Last Modified: 2026-12-12
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -117,9 +92,10 @@ cleanup() {
 trap cleanup EXIT
 
 # A relay of our own - offering recovery, its e-mail and SMS to an outbox
-# file, so Edit profile shows the confirmation rows - and Bob, who answers
-# everything.
+# file, so Edit profile shows the confirmation rows, and letting an ID chat
+# whose address nobody confirmed - and Bob, who answers everything.
 CHATCUBE_RELAY_PORT=$port CHATCUBE_RELAY_DB="$work/relay.sqlite3" CHATCUBE_RELAY_OUTBOX="$work/outbox.jsonl" \
+CHATCUBE_RELAY_REQUIRE_EMAIL=0 \
 CHATCUBE_RELAY_RECOVERY_KEY="$(head -c 32 /dev/urandom | base64)" "$relay" > "$work/relay.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 1 50); do
@@ -149,8 +125,16 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     app=$!
     sleep 5
     import -window root "$OUT/signin.png"
-    # The sign-in card: the name, the e-mail, the phone, the button.
-    "$XINPUT" click 499 254 type "Alice Park" click 499 296 type "alice@example.org" \
+    # A new ID, in four steps: the name and Enter (Next); the terms, their box
+    # and Continue; the house rules, each ticked by a click on its card (two
+    # columns of four), and Continue; the e-mail, the phone and the button.
+    "$XINPUT" click 499 341 type "Alice Park" key Return sleep 1200 click 300 433 sleep 400
+    import -window root "$OUT/terms.png"
+    "$XINPUT" click 864 649 sleep 1000
+    for y in 208 294 380 467; do "$XINPUT" click 250 $y sleep 150 click 700 $y sleep 150; done
+    import -window root "$OUT/rules.png"
+    "$XINPUT" click 864 649 sleep 1200
+    "$XINPUT" click 499 296 type "alice@example.org" \
         click 499 338 type "+49 151 2345 6789" click 499 471 sleep 4000
     import -window root "$OUT/empty.png"
     # The sidebar: the add-a-contact pill, then the first conversation row,
@@ -185,10 +169,11 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     import -window root "$OUT/menu.png"
     "$XINPUT" key Escape sleep 600
     # A group with Bob (the Group button, its name and members, Enter), then
-    # its menu with Members and the items for Bob open by hovering.
+    # its menu - it is the first row, above Bob - with Members and the items
+    # for Bob open by hovering.
     "$XINPUT" click 57 111 sleep 800 click 158 151 type "ULTRA OS questions" \
         click 28 209 sleep 300 click 158 248 key Return sleep 3000
-    "$XINPUT" rclick 160 227 sleep 1200 move 230 366 sleep 1200 move 420 366 move 470 394 sleep 1200
+    "$XINPUT" rclick 160 161 sleep 1200 move 230 301 sleep 1200 move 420 301 move 470 329 sleep 1200
     import -window root "$OUT/group-menu.png"
     "$XINPUT" key Escape sleep 300 key Escape sleep 300 key Escape sleep 600
     # Add messenger: its menu (the networks not connected yet), then the first
@@ -198,7 +183,7 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     import -window root "$OUT/add-messenger.png"
     "$XINPUT" click 200 148 sleep 2000
     import -window root "$OUT/account-window.png"
-    "$XINPUT" click 499 132 key Escape sleep 800
+    "$XINPUT" click 499 272 key Escape sleep 800
     # The + beside the field: its menu (feature-menu.png); Screenshot in it
     # (behind the + by default): ChatCube hides, the frozen
     # screen to choose from (screenshot-picker.png), an area dragged, and the
@@ -215,4 +200,4 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     kill $app
     sleep 1
 '
-echo "screenshot.sh: $out/signin.png, empty.png, chat.png, message-menu.png, reply-bar.png, reply.png, edit.png, edited.png, search.png, menu.png, group-menu.png, add-messenger.png, account-window.png, feature-menu.png, screenshot-picker.png, screenshot-staged.png, profile.png (logs in $work)"
+echo "screenshot.sh: $out/signin.png, terms.png, rules.png, empty.png, chat.png, message-menu.png, reply-bar.png, reply.png, edit.png, edited.png, search.png, menu.png, group-menu.png, add-messenger.png, account-window.png, feature-menu.png, screenshot-picker.png, screenshot-staged.png, profile.png (logs in $work)"

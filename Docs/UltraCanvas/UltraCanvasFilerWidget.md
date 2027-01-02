@@ -109,6 +109,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
 - [File list (search results)](#file-list-search-results)
   - [Growing a file list while it is produced](#growing-a-file-list-while-it-is-produced)
   - [A file list read in the background](#a-file-list-read-in-the-background)
+  - [Entries that are not there now](#entries-that-are-not-there-now)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
@@ -427,9 +428,8 @@ the grid, the hover fill, the soft accent for the selection with the accent
 round it, the accent for the bars and the loading bar, the well with the
 accent for the rename editor; the muted ink on the hover and pressed fills
 for the hidden-items notice's gear (`toolGlyphColor`, `toolHoverColor`,
-`toolPressedColor`); the scroll bars as a veil over the well - the track a
-shade off it, the thumb the muted ink, the ink while it is dragged
-(`scrollbarTrackColor`, `scrollbarThumbColor`, `scrollbarThumbHeldColor`);
+`toolPressedColor`); the scroll bars as everywhere (`scrollbarStyle`, a
+[`ScrollbarStyle`](UltraCanvasScrollbarExamples.md): the theme's bar);
 the interface font at the body size, the
 small text at the caption size. The hover icon menu and the extension tag
 keep their dark overlays unless the theme names `filer.icon-menu`,
@@ -1282,8 +1282,26 @@ double-click, Enter, *Open with* the default application — downloads it first
 then opens it, through `onFileActivated` as any file; the entry the host
 receives has `notDownloaded` false. A file some other provider lists under
 its own name before fetching it (`FolderAccess::NeedsDownload`) is fetched the
-same way. A failure goes to `onError`. See
-[`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
+same way.
+
+*Open with* another application — one the system lists, an `AddOpenWithApp`
+entry, *Other application…* — fetches every selected file that is not here
+first, side by side (`FetchEntriesThen`), and hands them over once the last
+has arrived; such a file no longer switches the submenu's applications off.
+Copy, paste, a drop and a move fetch on the operation's worker
+(`FolderAccess::DownloadNow`): the file chosen, and every file inside a chosen
+folder, whose stand-in is copied as the file it stands for. The progress
+window names the file being fetched and its Cancel stops the wait. A failure
+goes to `onError`, or into the operation's problems.
+
+A thumbnail or text page of such a file downloads it first, on the thumbnail
+worker, when its stand-in records at most `SetPreviewDownloadLimit` bytes
+(default 50 MB; 0 downloads nothing for a preview). Only the tiles on screen
+and in the prefetch band ask, and a download stops when its tile scrolls away,
+the folder changes or the view closes - that tile asks again when it is back
+in view. A bigger file, or one that could not be delivered, keeps its type's
+icon until the folder is read again. A folder's own icon never downloads the
+pictures it shows. See [`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is
 held apart from the content thumbnails: the two have **separate memory
@@ -2192,6 +2210,8 @@ scrolls it into view, exactly as a click on it would (`onSelectionChanged`
 fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
+`SelectPaths(paths)` does it for several and returns how many of them are
+displayed; with none of them the selection is empty.
 
 `ActivateSelectedEntry()` opens the one selected entry as a double-click on it
 or Enter does, and returns `false` when not exactly one is selected. It is for
@@ -3501,6 +3521,33 @@ true)` shows it from the top with nothing selected - for a view that is being
 opened - and still keeps the thumbnails. While a name is being typed the
 update waits for the rename to end. `Refresh()` reads the list from the disk
 again, as it does after `ShowFileList()`.
+
+### Entries that are not there now
+
+A list of bookmarks holds entries on a USB stick that is pulled out or a
+network drive that is switched off. The host can keep them on display: an
+entry with `FilerEntry::unavailable` set is drawn greyed out and can be
+selected, but not opened, copied, dragged, renamed or deleted - each attempt
+calls `onUnavailableUsed(entry)` instead, for the host to say why. Its context
+menu has *Copy path* and what `extrasMenuProvider` returns. The widget does not
+look for such an entry on the disk, also not in `Refresh()`; the host hands
+over the list with `UpdateFileList()` when it is back. An entry read before
+keeps its icon and thumbnail with the flag set; for one that never was,
+`UnavailableEntry(path, isDirectory)` makes it from the path.
+
+```cpp
+std::vector<FilerEntry> list;
+for (const std::string& path : bookmarks) {
+    FilerEntry entry;
+    if (!UltraCanvasFilerWidget::StatEntryForPath(path, entry))
+        entry = UltraCanvasFilerWidget::UnavailableEntry(path, /*isDirectory=*/false);
+    list.push_back(std::move(entry));
+}
+filer->onUnavailableUsed = [](const FilerEntry& entry) {
+    UltraCanvasAlert::Info(entry.name + " is on a drive that is not connected.", "Bookmarks");
+};
+filer->UpdateFileList(std::move(list));
+```
 
 ## Name filter (filter-as-you-type)
 

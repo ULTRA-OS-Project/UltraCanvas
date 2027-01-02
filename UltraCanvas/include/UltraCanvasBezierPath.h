@@ -10,8 +10,6 @@
 // Proposed in Docs/UltraCanvas/UltraCanvasBezierEditorProposal.md; the
 // storage side is VectorStorage::PathData in core, so there is one path
 // type on disk and one in the editor.
-// Version: 1.0.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 #pragma once
 

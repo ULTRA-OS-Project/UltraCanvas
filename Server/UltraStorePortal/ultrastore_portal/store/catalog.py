@@ -20,9 +20,6 @@ The signing key is an Ed25519 seed (ULTRASTORE_PORTAL_SIGNING_SEED, or one
 made on the first publish and kept in the database); its public half is
 what a store compiles in (Apps/UltraStore/keys/) or learns from
 trusted_keys.
-
-Version: 0.2.0 - the pictures as WebP, with icon_variants and screenshot_variants (pictures.py)
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -33,6 +30,7 @@ import logging
 import os
 import shutil
 import time
+from datetime import timezone
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -129,6 +127,7 @@ def release_object(release: Release, app: App) -> dict:
     out = {"version": release.version, "channel": release.channel}
     if release.published_at:
         out["date"] = release.published_at.strftime("%Y-%m-%d")
+        out["published"] = release.published_at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # which of two of one day is newer
     if release.notes:
         out["notes"] = text_map(app, release.notes)
     if release.depends:
@@ -182,6 +181,8 @@ def app_object(app: App) -> dict:
         out["age_rating"] = app.age_rating
     if app.game_facts:
         out["game"] = app.game_facts
+    if app.rating_count:   # what people gave it (reviews/), as it was when this catalog was made
+        out["rating"] = {"average": f"{app.rating_avg:.1f}", "count": app.rating_count}
     for key in ("requires_account", "open_source", "featured"):
         if getattr(app, key):
             out[key] = True
@@ -221,6 +222,8 @@ def build_catalog(key: SigningKey) -> dict:
     if billing.selling():
         catalog["payment_url"] = settings.BASE_URL
         catalog["licence_key"] = billing.licence_key().public_hex
+    if settings.PROMOTE:   # where a store that draws its own pages asks for advertisements (api/promote.py)
+        catalog["promote_url"] = settings.BASE_URL + "/v1/promote"
     return catalog
 
 

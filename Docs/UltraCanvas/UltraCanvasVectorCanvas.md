@@ -151,6 +151,10 @@ history.onChanged = [&] {
 };
 ```
 
+`BeforeLastStep()` and `AfterLastStep()` are the document before and after
+the step Undo would take back - the history's own snapshots, to read only,
+null when there is none. Compared, they say what was done.
+
 An edit made with `coalesce` (the same label as the step before) grows that
 step instead of adding one; `LastEditJoined()` says so for the `Edit` just
 reported. A host that keeps its own list of the steps - a drawing of several

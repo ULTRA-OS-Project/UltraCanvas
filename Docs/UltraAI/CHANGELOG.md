@@ -1,3 +1,193 @@
+#### 2027-01-02 *0.1.51*
+- **Pictures are made on your own computer.** The Image Generation window now
+  offers FLUX.2 klein 4B (Apache-2.0) by itself on Windows, macOS and Linux,
+  Intel/AMD and ARM: it asks before the first download, 5 GB, or 2.7 GB where
+  the chat model Qwen3 4B is installed already. After that nothing typed leaves
+  the computer. Without a graphics card a picture of 512 x 512 takes about two
+  minutes on four processor cores.
+- The window that offers a model download shows the model's whole description;
+  a long one was cut off at the top and the bottom.
+
+#### 2027-01-02 *0.1.50*
+- **The *Endpoints* dialog behind *Settings* in the chat, the translator and the
+  agents speaks the system's language**, as the settings window does: every
+  label, hint, button and message. A label that needs two lines takes them, a
+  button is as wide as its text, and a long message wraps and is shown whole in
+  its tooltip. On a low screen the form scrolls.
+- **Why a server's model list did not come** ("The server answered with HTTP 401 -
+  check the API key") is said in the system's language, in both places.
+- **A lost connection is explained in the system's language** in every reply of a
+  provider and in the *Endpoints* dialog, no longer in the network library's
+  English.
+
+#### 2027-01-02 *0.1.49*
+- **Making pictures on this computer is built in, but not switched on yet.**
+  UltraAI can run FLUX.2 klein 4B (Apache-2.0) on stable-diffusion.cpp's
+  `sd-server`, so that nothing typed leaves the computer. The builds of that
+  engine are not published yet: until they are, the Image Generation window
+  offers no model of its own and says so. An `sd-server` of your own works
+  already.
+- **The Image Generation window is new.** It shows the picture, and a rough one
+  after every step while it is made; it changes a picture you open, or the one
+  just made, as you describe ("make it winter"); it goes back and forth through
+  the pictures made, saves in every picture format of the save dialog, and
+  works with the cloud services and ComfyUI as before. `UltraAIApp --images`
+  opens it.
+- **Pictures are marked as made or changed by AI**, for programs to read (XMP,
+  IPTC `DigitalSourceType`), with the model's name and without the prompt. The
+  mark stays when the window saves as PNG, JPEG, WebP, AVIF or TIFF.
+- A file two local models share is downloaded once, and the Local models page
+  says so.
+- A model download that loses its connection goes on by itself where it
+  stopped. Only the third failure in a row stops it.
+- The window that offers a model download no longer cuts off its buttons, and
+  says why a download failed.
+- For developers: `IImageGen` on the `local` provider (create, edit, inpaint,
+  reference pictures, progress, cancel), the `stable-diffusion-cpp` provider
+  for an `sd-server` of your own, and `LocalModelFile::role` for models of
+  several parts.
+
+#### 2027-01-01 *0.1.48*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.1.47*
+- **Hosted Qwen has a provider of its own, `qwen-cloud`** (Alibaba Cloud
+  Model Studio, the DashScope API; `UltraAIQwenCloud.h`,
+  `ULTRAAI_ADAPTER_QWENCLOUD`): chat, embeddings, images (`qwen-image`:
+  making and editing), speech synthesis (one-shot and streamed) and speech
+  recognition of a recording. The key is `ai.qwen-cloud.api_key`; `baseUrl`
+  chooses the region. Tested against scripted answers, not yet against the
+  live service.
+- **The local catalogue has Qwen for pictures and larger Qwen models**:
+  Qwen3-VL 2B, 4B and 8B, Qwen3 14B, Qwen3.6 35B A3B, Qwen4 35B A3B (for 64 GB
+  of memory), Qwen3.8 27B and Qwen3 Coder 30B A3B, offered in the chat,
+  programming and pictures topics. The topics' defaults have not changed.
+- **The local engine is llama.cpp b13171**, for Qwen4, which b11669 cannot
+  read. A computer that has the older one downloads it again (about 13 to
+  39 MB) with the next model it starts.
+- **The Local models page sets the disk limit**: 20 GB as before, up to 500 GB,
+  or none. An install that ran into it named a setting that was nowhere to be
+  found, and the largest models need more than 20 GB on their own.
+- OpenAI-compatible servers: a base URL that ends in `/v1` works as well, and
+  a streamed tool call keeps its id and name when the server sends them empty
+  after the first part, as hosted Qwen does.
+- **A prompt with a byte that is not UTF-8 no longer throws** (one read from
+  an old text file, for example): the byte is sent as the replacement
+  character. This holds for the OpenAI, Anthropic, MiniMax, ElevenLabs,
+  ComfyUI and hosted Qwen adapters, and for batches.
+- **Muse Glimmer 1.5 30B, Meta's open model for programming and tools, is in
+  the local catalogue** (15.7 GB, in the chat and programming topics). It
+  thinks briefly before it answers. Text only: reading pictures needs a newer
+  engine than the one UltraAI brings.
+- A catalogue may set how long a model thinks (`--reasoning-effort`).
+- **Qwen4 on Ollama is asked with `draft_num_predict` 0**, through the `qwen`
+  provider and through `openai` with an Ollama address: its drafting layers
+  could push the model off the graphics card and slow it down. The option
+  `draft_num_predict` sets another number, for any model. Ollama ignores it on
+  `/v1/chat/completions`, so these requests go to its own `/api/chat`.
+- **An endpoint has a field for it**, *Tokens drafted ahead*, in the settings
+  and in the Endpoints dialog of the chat, the translator and the agents: 0
+  to 64, or empty for the rule above. Only an Ollama server is sent it.
+
+#### 2027-01-01 *0.1.46*
+- **Any picture, drawing or 3D model in the chat.** *Attach* offered six picture types, one of which (BMP) the services refuse. It now offers everything FileLoader makes a picture of, and what the models do not read is sent as a PNG or JPEG made of it. PDFs and texts are still sent as documents.
+
+#### 2026-12-31 *0.1.45*
+- **Offline translation (`marian`) has Japanese and Chinese**: ja, zh-Hans and
+  zh-Hant, each to and from English and so to and from any other of the 30.
+  - The engine reads models with one vocabulary for reading and another for
+    writing.
+  - `GuessMarianLanguage` tells them apart by their characters, sentences end
+    at "。", and "19時" and "八点三刻" are read as times. An "am" or "p.m." that
+    only the model says is taken away.
+  - `MarianLanguageOf` gives the code of a language for a system's tag:
+    "zh-Hant" for `zh_TW`, "de" for `de-AT`.
+  - The files are in a new release, `translation-models-r3`.
+
+#### 2026-12-31 *0.1.44*
+- **Offline translation (`marian`) has 21 more languages**, 27 with English: ar,
+  ca, cs, da, el, fi, he, hi, hu, id, it, ko, nb, nl, pl, ro, sv, th, tr, uk
+  and vi, each to and from English and so between any two.
+  - Their clock times are read (`MarianClockPhrases`): "half acht", "v půl osmé"
+    and "साढ़े सात बजे" are 7:30. Without this about half came out wrong.
+  - `GuessMarianLanguage` knows 41 languages, and counts the same person's other
+    messages unless the message speaks against them.
+  - The files are in a new release, `translation-models-r2`; applications
+    already out go on reading `-r1`.
+
+#### 2026-12-29 *0.1.43*
+- **The translator's languages are in the order of the interface's language**: a
+  name that begins with an accent is with its letter and no longer after "Z".
+
+#### 2026-12-28 *0.1.42*
+- **Share with the Ultra AI Pool while UltraAI is closed.** *Settings > Ultra
+  AI Pool > Share this computer > Share also while UltraAI is closed* (asked
+  once, when sharing is first started) lets a small program without a window
+  share the computer from sign-in to sign-out. It follows what is changed in
+  UltraAI, which shows what it does and starts it again when it has died. It
+  ends when sharing is stopped, the pool is left, the entry in the computer's
+  startup list is switched off or UltraAI is removed.
+- **Your own AI always comes first.** While an AI works for you, in UltraAI or
+  another program built on it, or in Ollama, and for five minutes after, the
+  pool gets nothing from the computer: neither the local models nor your AI
+  services. An answer to the pool that is being written breaks off at once,
+  and its model's memory is freed.
+- **The sharing page's status followed no longer** once the settings window had
+  been closed and opened again; it does.
+
+#### 2026-12-27 *0.1.41*
+- **Offline translation with small models.** A new opt-in
+  provider, `marian` (`ULTRAAI_ADAPTER_MARIAN`), translates between German,
+  English, French, Portuguese, Russian and Spanish on the device with the
+  models Firefox uses, 32 to 44 MB for one direction, about 20 ms a message: no
+  chat model, no server, no account. The engine is UltraAI's own and links no
+  library; two languages besides English go through it. Links, mentions and emoji in a message stay as they are.
+  - Clock times are written in digits before a model reads them ("halb drei",
+    "half past two", "las dos y media", "duas e meia", "deux heures et demie"
+    and "в половине третьего" are 2:30, "2:30 pm" is 14:30), because the models get them wrong by an hour otherwise.
+  - Ordinary sentences come out well; slang and set phrases often do not.
+    `Docs/Modules/UltraAI/OfflineTranslation.md` has the measurements.
+  - Nothing is turned on or downloaded without the user asking for it; the same
+    page has the rule for applications.
+  - `scripts/fetch_translation_models.py` fetches the models of the languages
+    named, and
+    `ultraai_marian_translate` translates standard input with them.
+  - `GuessMarianLanguage` finds out which language a short message is in, or
+    says that it is not clear; an empty `sourceLanguage` uses it.
+  - `UltraAIMarianModels.h` lets an application fetch and remove a language:
+    a cut-off download goes on where it stopped, and every file is checked.
+    The models come from a release of the UltraCanvas repository, and from
+    another copy when that cannot be reached; when a server says "too many
+    requests", the download waits and asks again.
+  - `scripts/fetch_translation_models.py --copy` makes the folder for a copy of
+    the models on a server of your own.
+  - ChatCube is the first application with it.
+
+#### 2026-12-26 *0.1.40*
+- **Ultra AI Pool: lend your computer's AI to universities and schools that
+  cannot pay for it.** *Settings > Ultra AI Pool > Share this computer* joins a
+  pool and offers what you tick: the local models, an Ollama or LM Studio on
+  this computer, or an AI service whose terms allow it, with a daily limit. By
+  default it answers only while nobody uses the computer and while it is
+  plugged in. Questions come as text alone, without who asks; no port is
+  opened, and an API key never leaves the computer.
+- **The pool's capacity and map.** *Settings > Ultra AI Pool > Capacity and
+  map* shows the computers and AI services connected, tokens a second, answers
+  today, the offers and the universities and schools on a world map, and the
+  last 24 hours.
+- **The pool's server** (`Server/UltraAIPool`): approves donors and
+  institutions, gives each institution a daily allowance and access keys,
+  hands questions to the fastest free computer without letting a large
+  university keep a small one waiting, and has a chat page for students'
+  phones in five languages. Questions and answers are never written down.
+- **Laptops without a graphics card run models on their GPU.** The memory a
+  GPU inside the processor borrows from the system now counts, so a laptop
+  with 32 GB is recommended models its GPU can hold. Before, only a card's own
+  memory did, and such a laptop was told that every model runs on the CPU.
+
 #### 2026-12-16 *0.1.39*
 - **The dashboard's remaining 142 English texts are translated** in all 30
   languages: the colibri page, the endpoint dialogs, the translation and

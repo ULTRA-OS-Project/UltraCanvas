@@ -10,42 +10,6 @@
 // toolbar's right end the view group: normal, the slide sorter, the notes,
 // the fitted slide and the zoom.
 //
-// Version: 0.15.0 - Insert > Picture takes every picture type this build reads (LoadOfficePicture): a type a
-//                   deck does not keep (WebP, HEIC, TGA ...) is stored as PNG, a file that is no picture is
-//                   refused; pictures dropped on the slide and pasted are the slide editor's
-// Version: 0.14.0 - Insert table is a button opening a grid under it (UltraCanvasTableSizePicker): the pointer
-//                   lights the rows and columns, a click puts a table of that size in the middle of the slide;
-//                   the list of six fixed sizes is gone
-// Version: 0.13.0 - Insert > Chart (a column chart of sample figures, its data open to type over); the
-//                   selected chart's type (the Chart panel, the Format bar); the Table panel's cell fill
-//                   and No fill
-// Version: 0.12.0 - the Slide panel's background colour (the slide's own, else the white it is drawn on)
-// Version: 0.11.0 - the tools are one table (UltraOfficeTools.h) the command tabs and the view group are
-//                   built from, with no change to what they show; the panels' own tools in it too: the
-//                   selected shapes' position, size, rotation, fill, outline colour and width, and the
-//                   transition's duration
-// Version: 0.10.0 - the Text tab's font list is the framework's UltraCanvasFontPicker: every installed
-//                   font, each in itself, the deck's fonts and the recent ones on top, a family's styles
-//                   beside it; it shows the selected text's font
-// Version: 0.9.0 - Text and Arrange fit beside the view group at 1280 px: narrower font and size lists,
-//                  the shapes' alignment and distribution one slot (a tool group), group and ungroup as icons
-// Version: 0.8.0 - the view group (normal, slide sorter, notes, fit the slide, zoom out, the zoom level,
-//                  zoom in) replaces the View tab; a new deck's slide size and the show's monitors from
-//                  the settings
-// Version: 0.7.0 - an Arrange tab with group / ungroup, align and distribute; a Format tab with crop,
-//                  reset crop and the chart's data (a small spreadsheet in a dialog, also on a
-//                  double-click); a View tab with the slide sorter and the notes pane under the slide
-//                  (rich text, a splitter, one step on leaving it); a menu on a right-click
-// Version: 0.6.0 - a deck is read through UltraCanvasFileLoader::LoadPresentation: PowerPoint 97-2003
-//                  (.ppt, .pps, .pot) opens too
-// Version: 0.5.0 - Cut, Copy and Paste on the Home bar: cells, charts and text from the other kinds
-// Version: 0.4.0 - the show is UltraCanvasSlideShowPlayer (transitions, the presenter view); a
-//                  transition picker
-// Version: 0.3.0 - formatted text in place (the rich editor), a Text tab, tables (insert, cells, rows,
-//                  columns)
-// Version: 0.2.0 - editing: UltraCanvasSlideEdit, text in place, the show, PDF and print
-// Version: 0.1.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -60,7 +24,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePicture
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPresentationPrint.h"
@@ -293,6 +257,7 @@ private:
     std::shared_ptr<UltraCanvasContainer> content_;
     std::shared_ptr<UltraCanvasSplitPane> split_;
     std::shared_ptr<UltraCanvasSlideEdit> edit_;
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // a picture still loading checks it
     std::shared_ptr<NotesRichText> notes_;
     std::shared_ptr<UltraCanvasContainer> notesPane_;   // the split pane's lower pane, while shown
     bool notesShown_ = false;
@@ -1129,8 +1094,9 @@ private:
 
     // ===== THE CHART'S DATA =====
 
-    // The chart's categories and series in a small spreadsheet; OK puts them
-    // into the chart (one step), its kind and look kept.
+    // The chart's categories and series in a small spreadsheet
+    // (ShowChartDataDialog); OK puts them into the chart (one step), its kind
+    // and look kept.
     void EditChartData(int shape) {
         CloseText(true);
         CommitNotes();
@@ -1139,60 +1105,15 @@ private:
             slide->shapes[static_cast<size_t>(shape)].kind != PptxShapeKind::Chart)
             return;
         const int slideIndex = Editor().GetCurrentSlide();
-        const RichChart before = slide->shapes[static_cast<size_t>(shape)].chart;
-        const std::vector<std::vector<std::string>> rows = UCSlideDeckEditor::ChartDataRows(before);
-        DialogConfig config;
-        config.title = Tr("Chart data");
-        config.dialogType = DialogType::Information;
-        config.buttons = DialogButtons::OKCancel;
-        config.defaultButton = DialogButton::OK;
-        // Enter finishes a cell, as in a sheet, and a letter typed into a cell
-        // is no button's mnemonic (the dialog takes the grid for no text field).
-        config.activateDefaultOnEnter = false;
-        config.useButtonMnemonics = false;
-        config.showIcon = false;
-        config.width = 660;
-        config.height = 440;
-        auto dialog = UltraCanvasDialogManager::CreateDialog(config);
-        if (!dialog) return;
-        dialog->SetMessageVisible(false);
-        auto sheet = CreateSpreadsheetElement("office-chart-data", 620.0f, 300.0f);
-        sheet->size.width = CSSLayout::Dimension::Px(620);
-        sheet->size.height = CSSLayout::Dimension::Px(300);
-        sheet->SetShowSheetTabs(false);
-        size_t columns = 0;
-        for (size_t r = 0; r < rows.size(); ++r) {
-            columns = std::max(columns, rows[r].size());
-            for (size_t c = 0; c < rows[r].size(); ++c) {
-                const std::string& text = rows[r][c];
-                double number = 0;
-                if (r > 0 && c > 0 && TryParseFloat(text, number)) sheet->SetCellValue(static_cast<int>(r), static_cast<int>(c), number);
-                else if (!text.empty()) sheet->SetCellValue(static_cast<int>(r), static_cast<int>(c), text);
-            }
-        }
-        sheet->SetActiveCell(1, 1);
-        dialog->AddDialogElement(sheet);
-        // The dialog owns the sheet for as long as it is open: raw.
-        UltraCanvasSpreadsheet* raw = sheet.get();
-        const size_t lastRow = rows.size() + 40, lastColumn = columns + 16;
-        UltraCanvasDialogManager::ShowDialog(dialog, [this, raw, shape, slideIndex, before, lastRow, lastColumn](DialogResult result) {
-            if (result != DialogResult::OK) { edit_->SetFocus(true); return; }
-            raw->StopEditing(true);
-            std::vector<std::vector<std::string>> grid(lastRow, std::vector<std::string>(lastColumn));
-            for (size_t r = 0; r < lastRow; ++r)
-                for (size_t c = 0; c < lastColumn; ++c) {
-                    const SpreadsheetCell* cell = raw->GetCellIfExists(static_cast<int>(r), static_cast<int>(c));
-                    if (!cell) continue;
-                    grid[r][c] = cell->GetValueType() == CellValueType::Number
-                                     ? FormatFloatClassic(raw->GetCellNumber(static_cast<int>(r), static_cast<int>(c)), 12)
-                                     : raw->GetCellText(static_cast<int>(r), static_cast<int>(c));
-                }
-            if (slideIndex < 0 || slideIndex >= Editor().GetSlideCount()) return;
-            if (Editor().GetCurrentSlide() != slideIndex) Editor().SetCurrentSlide(slideIndex);
-            Editor().SetShapeChart(shape, UCSlideDeckEditor::ChartWithDataRows(before, grid));
-            Editor().Select({shape});
-            edit_->SetFocus(true);
-        }, window_);
+        ShowChartDataDialog(window_, slide->shapes[static_cast<size_t>(shape)].chart,
+            [this, shape, slideIndex](const RichChart& chart) {
+                if (slideIndex < 0 || slideIndex >= Editor().GetSlideCount()) return;
+                if (Editor().GetCurrentSlide() != slideIndex) Editor().SetCurrentSlide(slideIndex);
+                Editor().SetShapeChart(shape, chart);
+                Editor().Select({shape});
+                edit_->SetFocus(true);
+            },
+            [this]() { edit_->SetFocus(true); });
     }
 
     // ===== THE CONTEXT MENU =====
@@ -1384,22 +1305,26 @@ private:
         CloseText(true);
         FileDialogOptions opts;
         opts.title = Tr("Insert picture");
-        UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Pictures"), {MediaFormatCategory::Bitmap});
+        UltraCanvasFileLoader::AddPictureLoadTypes(opts);
         opts.parentWindow = window_;
         UltraCanvasWindowBase* window = window_;
-        UltraCanvasFileLoader::OpenFileDialog(opts, [this, window](DialogResult result, const std::string& path) {
-            if (result != DialogResult::OK || path.empty()) return;
-            // Any picture type this build reads, as a dropped or pasted one
-            // comes in: kept in its type where a deck carries it, stored as
-            // PNG where it does not (WebP, HEIC, AVIF ...).
-            OfficePicture picture;
-            if (!LoadOfficePicture(path, OfficePictureUse::Slide, picture)) {
-                UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
-                return;
-            }
-            Editor().InsertPicture(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
-                                   picture.widthPx, picture.heightPx, picture.title);
-            edit_->SetFocus(true);
+        const std::weak_ptr<bool> alive = alive_;
+        UltraCanvasFileLoader::OpenFileDialog(opts, [this, window, alive](DialogResult result, const std::string& path) {
+            if (result != DialogResult::OK || path.empty() || alive.expired()) return;
+            // Any file that can be looked at as a picture, as a dropped or
+            // pasted one comes in: kept in its type where a deck carries it,
+            // made a PNG or JPEG where it does not (HEIC, DXF, STL ...).
+            LoadOfficePictureInBackground(path, OfficePictureUse::Slide, [this, window, alive](bool read, OfficePicture& picture) {
+                if (alive.expired()) return;
+                if (!read) {
+                    UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
+                    return;
+                }
+                CloseText(true);
+                Editor().InsertPicture(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                       picture.widthPx, picture.heightPx, picture.title);
+                edit_->SetFocus(true);
+            });
         });
     }
 

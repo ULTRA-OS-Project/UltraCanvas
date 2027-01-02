@@ -23,7 +23,6 @@
 // escaped as the listing cache is, at most kRemoteThumbnailSourcesMax of them,
 // the oldest dropped first. Header-only and free of UltraCloud and of the
 // filer widget, so Tests/FilerRemoteCacheTest.cpp checks it on any build.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

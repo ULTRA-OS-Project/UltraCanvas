@@ -1,38 +1,5 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
-// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
-//                  IsTouchHeld: a finger's hold that an element took is still down
-// Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
-//                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
-// Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
-//                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
-// Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
-//                  scrolls it, and flings on when let go (HandleTouchScroll)
-// Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
-//                  (UltraCanvasInstalledFonts.h)
-// Version: 1.19.1 - iOS: the UIKit backend in OS/iOS; fontconfig paths compiled for iOS too
-// Version: 1.20.0 - the application's own look (GetAppLook / SetAppLook): light or dark for this
-//                  application alone, kept in Appearance.<App>.conf and applied over the host
-// Version: 1.19.0 - Appearance.conf over the host, the settings watcher (a change reaches a running application)
-// Version: 1.18.0 - under FollowHost, Light and Dark the elements follow the theme by default
-// Version: 1.17.0 - the theme policy (SetThemePolicy / SetThemeProvider): the theme built
-//                  from the host at start and on every host change, a window's ground from it
-// Version: 1.16.0 - GetHostAppearance: the desktop's look (dark, contrast, accent, fonts,
-//                  text scale) from the platform, refreshed on its change event, the
-//                  ULTRACANVAS_HOST_APPEARANCE override; the system fonts served from it
-// Version: 1.15.0 - SetSystemFontStyle / SetDefaultMonospacedFontStyle pin the system fonts
-// Version: 1.14.0 - UltraCanvasApplication is the Wayland backend under ULTRACANVAS_DISPLAY_WAYLAND
-// Version: 1.13.0 - RunAfterMainLoop(): the platform's step once the main loop has ended
-// Version: 1.12.0 - GenerateBitmapScalingConfig: fontconfig's bitmap-font scaling rules
-// Version: 1.12.0 - DestroyWindows(), so a window is destroyed while its application lives
-// Version: 1.11.0 - CloseAllWindows(), and ULTRACANVAS_CLOSE_AFTER_MS for a test that must end
-// Version: 1.10.0 - GenerateFontAliasConfig: the generic family aliases as a fontconfig document
-// Version: 1.9.0 - ClosingEndsApplication: whether a window's close ends Run()
-// Version: 1.8.1 - IsKeyPressed checks the key code against the table (KeyStateCount)
-// Version: 1.8.0 - keys aimed at a blocked window go to the modal
-// Version: 1.7.0 - a theme change reaches every window
-// Version: 1.6.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -44,6 +11,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasTimer.h"
+#include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasFocusHistory.h"
 #include "UltraCanvasHostAppearance.h"
 #include <atomic>
@@ -261,6 +229,9 @@ namespace UltraCanvas {
         std::vector<std::function<void()>> postedTasks_;
         std::mutex                         postedTasksMutex_;
 
+        std::function<void(const std::vector<std::string>&)> openFilesHandler_;
+        void HandOverOpenFiles();
+
         // File-descriptor watches (see FdWatchType). Registered via AddFdWatch();
         // the platform event loop folds these fds into its native wait primitive
         // (Linux: the select() in CollectAndProcessNativeEvents) and calls
@@ -277,6 +248,11 @@ namespace UltraCanvas {
 
         std::vector<std::shared_ptr<UltraCanvasWindowBase>> windows;
         int themeHandler = 0;   // UltraCanvasTheme change handler, installed by Initialize
+        ThemeShape laidOutShape_;   // the theme's shape the windows are laid out with
+        // Scrollbars that show only while their view is pointed at
+        // (ThemeScrollbar::alwaysShown false): draws the views again that the
+        // pointer went out of or into. Nothing where bars always show.
+        void RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered);
         std::vector<std::weak_ptr<UltraCanvasWindowBase>> activeModalWindows;
 
         // Non-owning references to transient UI state. Stored as weak_ptr so a
@@ -345,6 +321,9 @@ namespace UltraCanvas {
             std::deque<std::pair<std::chrono::steady_clock::time_point, Point2Di>> samples;
         };
         TouchScrollState touchScroll;
+        // The whole steps in the measured wheel travel, one count per axis
+        UltraCanvasWheelSteps wheelStepsVertical;
+        UltraCanvasWheelSteps wheelStepsHorizontal;
         struct TouchFlingState {
             TimerId timer = InvalidTimerId;
             UltraCanvasUIElement* scroller = nullptr;
@@ -466,6 +445,23 @@ namespace UltraCanvas {
         // A null `task` is silently ignored.
         void PostToUIThread(std::function<void()> task);
 
+        // ===== FILES FROM ANOTHER APP =====
+        // A phone starts an application with no command line: a file reaches
+        // it when another app opens it with this one or shares it with it
+        // (Android's ACTION_VIEW and ACTION_SEND, iOS's "Open in"), at the
+        // start as well as while it runs. The handler is given the files on
+        // the UI thread: UTF-8 paths of copies in the application's own
+        // storage, which it may read at any time. Files that arrive before
+        // there is a handler wait for it. Which kinds of file an application
+        // is offered for is in its package - the intent filters of its
+        // AndroidManifest.xml, CFBundleDocumentTypes in its Info.plist. On a
+        // desktop the files are on the command line, and nothing calls this.
+        using OpenFilesHandler = std::function<void(const std::vector<std::string>& paths)>;
+        void SetOpenFilesHandler(OpenFilesHandler handler);
+        // For the platform's half: the files that have arrived. Any thread,
+        // also before the application is there.
+        static void DeliverOpenFiles(std::vector<std::string> paths);
+
         void RegisterWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);
         bool IsWindowRegistered(UltraCanvasWindowBase* window);
         void UnregisterWindow(UltraCanvasWindowBase* window);
@@ -474,6 +470,15 @@ namespace UltraCanvas {
         // True when the event is swallowed; a key aimed at a blocked window is
         // redirected to the modal (targetWindow changed) and not swallowed
         bool HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow);
+        // The window `window` is the title bar of, where title bars are
+        // windows of their own (an embedded window manager's:
+        // UltraCanvasEmbeddedWindowFrame); nullptr for any other window. A
+        // modal window's title bar is part of it: presses on it are not
+        // blocked. The backend that makes the title bars answers.
+        virtual UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) {
+            (void)window;
+            return nullptr;
+        }
         bool HasActiveModalWindow();
         UltraCanvasWindowBase* GetCurrentModalWindow();
         void RegisterModalWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);
@@ -504,6 +509,13 @@ namespace UltraCanvas {
         bool DispatchEventToElement(UltraCanvasUIElement* elem, UCEvent event);
 
         bool HandleEventWithBubbling(UltraCanvasUIElement* elem, const UCEvent &event);
+        // A wheel event that measured its travel (UCEvent::wheelNotches), for
+        // the element under the pointer and the ones around it: each is
+        // offered the travel (OnWheelTravel) and, when `steps` - the whole
+        // steps the travel has completed - is not 0, a MouseWheel event with
+        // those steps. See UltraCanvasUIElement::OnWheelTravel.
+        bool DispatchMeasuredWheel(UltraCanvasUIElement* elem, const UCEvent& event, int steps);
+        bool DispatchWheelTravelToElement(UltraCanvasUIElement* elem, UCEvent event);
         void RegisterEventLoopRunCallback(std::function<void()> callback);
 
         // Timer API - timers fire on the main thread
@@ -561,7 +573,8 @@ namespace UltraCanvas {
         // *after* the platform part of the application has already gone. A
         // window's destructor closes its popups and releases OS resources
         // (X11 unmaps through the display reached from the platform
-        // application), so running it then is a use-after-free.
+        // application), so running it then is a use-after-free. Stops the
+        // watch on the settings folder with them, for the same reason.
         void DestroyWindows();
         UltraCanvasUIElement* GetFocusedElement();
         UltraCanvasUIElement* GetHoveredElement() { return hoveredElement; }

@@ -4,19 +4,6 @@
 // airbrush, eraser, clone, smudge, dodge, burn), fill, gradient, the lines
 // (line, polyline, arrow, curve), shapes (rectangle, ellipse), text, zoom
 // and pan.
-// Version: 1.3.3 - a hint under the controls keeps its quiet grey when the look changes (the theme's faint ink under a dark look)
-// Version: 1.3.2 - every text a person reads goes through Tr / TrF: tool names and hints,
-//                  option labels and their items, status messages and undo labels
-// Version: 1.3.1 - no UltraCanvasApplication.h: its font list went with the Text tool's options
-// Version: 1.3.0 - the Text tool's options moved to the window's text bar
-// Version: 1.2.1 - the Text tool's Font and Align lists give the keyboard back to the text
-//                  when they close without a choice
-// Version: 1.2.0 - Text types on the canvas into a text layer; painting on a
-//                  text layer asks to rasterize it; Move moves a text as text
-// Version: 1.1.1 - AddCaption: the hints under a tool's options are quiet grey, not bold
-// Version: 1.1.0 - Polyline, Arrow and Curve
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraPaintTools.h"
@@ -100,6 +87,7 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
     slider->SetStep(step);
     slider->SetValue(value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    slider->SetFocusOnClick(false);   // the canvas keeps the keys: [ and ], Return, Space + drag
     slider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(slider);
     auto val = CreateLabel(id + "-value", 0, 0, 40, kRowH, FormatValue(value, integer));

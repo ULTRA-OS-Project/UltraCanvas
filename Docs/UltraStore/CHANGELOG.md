@@ -1,3 +1,317 @@
+#### 2027-01-02 *0.1.61*
+- **A lost connection is explained in the system's language** - while the
+  catalogue, a picture or a download is fetched and while paying, no longer in
+  the network library's English.
+
+#### 2027-01-01 *0.1.60*
+- **Making an account, the confirmation link again and a new password have
+  limits that hold, and a price for asking often (UltraShield).** The three
+  pages take an address from anybody and mail it; each was limited to a few
+  an hour for one address and one of the portal's worker processes - nine in
+  practice, none from the next address, and nothing against mailing one
+  person all day or filling the table with accounts. They are now counted in
+  the database, the same for every worker:
+  - five mails a day to one address, whichever page and whoever asks;
+  - a network's first five requests of an hour are free, so a person who
+    makes an account notices nothing;
+  - after that each costs the browser a computing puzzle - the one ChatCube's
+    relay asks before it makes an ID - a tenth of a second to start and double
+    the work each time the network's requests double. The page's script asks
+    for it, solves it and sends the form; a browser without scripts is told
+    that it needs them, and only then;
+  - sixty requests an hour for one network at most.
+  It is a price, not proof of a person. Adds migration
+  `accounts.0004_counted`, `POST /account/shield/`, and request limits for
+  these pages in `deploy/nginx.conf`.
+- **Signing in is counted in the database too, and guessing at one account
+  from many places costs something.** The ten tries in a quarter of an hour
+  were for one address and one worker process; they are for the network now,
+  and the same for every worker. An account that has had five wrong passwords
+  in an hour - from anywhere - costs every further try the puzzle, harder as
+  the wrong ones go on. It is never locked: a stranger's guesses cannot keep
+  the owner out, whose browser computes for a moment. A network that gets
+  twenty passwords wrong in an hour, whichever accounts, pays the same, and
+  at two hundred waits for the hour. The second step of a sign-in and the
+  sign-in of the team's applications are counted the same way; the latter's
+  limit had only held because the old counter was not undone with a refused
+  request.
+- **An affiliate's phone code has limits that hold.** Every text is the
+  operator's money, and the only limit was three an hour for one address and
+  one of the portal's worker processes - nine in practice, and none at all
+  from the next address. The texts that went out are now written down and
+  counted in the database: three in a day to one number whichever profile
+  asks, ten in thirty days for one profile, and 100 in 24 hours all together
+  (`TEXTS_PER_DAY`), past which the store sends none, writes it into the audit
+  log and mails `TEXTS_ALERT_EMAIL` once a day. A text the gateway did not
+  take is not counted. `POST /v1/affiliates/me/phone` answers `429` when a
+  limit is used up. Adds migration `affiliates.0007_texts_sent`.
+- **The pass a ChatCube relay takes for a paid plan** (`POST
+  /v1/chatcube/plan-pass`). A ChatCube relay texts the code that confirms a
+  phone number only for a ChatCube ID whose owner pays for a plan - every SMS
+  is its operator's money - and it knows no accounts. The account says it: a
+  token signed with the key of the identity tokens, good for ten minutes,
+  naming the ChatCube ID the account vouches for, the last paid day, and the
+  account under a name of its own for the relays (not its number, and not
+  what any other service is told). The relay checks it against `/oauth/jwks`
+  alone; the portal keeps nothing. An account that pays for nothing is
+  answered `402 plan_required` with the page where it can.
+
+#### 2026-12-31 *0.1.59*
+- **The portal's catalog says how high each picture is** (`height` in `icon_variants` and `screenshot_variants`), so a page made from it keeps the picture's place
+  while it loads.
+- **A release in the catalog says the moment it came out** (`published`) beside its day, so the newer of two of one day is known; the portal writes it.
+
+#### 2026-12-31 *0.1.58*
+- **An app has ratings and reviews** (`Server/UltraStorePortal` 0.34.0, its README's *Ratings and reviews*). A signed-in person gives an app one to five
+  stars and, if they like, a line and a text, once for each app, and changes or deletes them later. The app's page shows the average, how many gave how many
+  stars and the most helpful reviews; `/apps/<id>/reviews/` has all of them; the cards show the stars, and a list sorts by *Best rated*. While nobody has
+  rated an app its page asks for the first review.
+  - An app only for buyers is reviewed by who paid for it, and a buyer is marked; the publisher and the store's staff do not review.
+  - The publisher answers in the console (*Reviews*); anybody reports a review; the operator takes one off the page with a reason its writer reads, and puts it
+    back. The figures are counted from the reviews and typed nowhere.
+  - The signed catalog carries an app's `rating` (average, count), brought up to date once a day by `ultrastore-portal reviews maintain`, a part of the daily
+    timer. **After the update: `migrate`**, as with every one.
+- **The desktop store shows an app's stars** on its card and on its page, with *Reviews* leading to the marketplace's page (`Catalog.h` 0.10.0: `Rating`). A
+  rating in a catalog that is none is ignored and the app stays.
+- **The portal tells search engines what its pages are** (`web/seo.py`, the README's *What a search engine reads*). The store's pages were titled *ULTRA OS*
+  and had no canonical link, searches and filtered lists were indexed as pages of their own, and the sitemap left out the categories, the shops, the products
+  and the news.
+  - The store's pages are *UltraStore* in the title and have a description each; every public page names its one address; searches, filtered and empty lists,
+    unlisted apps and the pages of an account carry `noindex`.
+  - `/sitemap.xml` lists everything that is public, each with the day it last changed.
+  - An app's page says what it is as structured data - name, category under Google's name for it, systems, version, price, publisher - and its rating and
+    reviews when it has some. None is claimed for an app nobody reviewed.
+
+#### 2026-12-30 *0.1.57*
+- **The operator sees who uses how much cloud storage** (portal 0.32.0), on
+  `/operator/storage/accounts/`: every account with what it keeps and what it
+  may keep, the largest first, and lists of those that are nearly full, over
+  their limit or stopped. Names of files are not shown.
+- **One account can get an amount of its own**, more or less than everybody
+  has free, for good or until a day. What somebody pays for is not taken away.
+- **An account can be stopped from storing anything new.** Its files stay and
+  can be fetched, moved and deleted; the person gets the reason by mail, on the
+  storage page and in the application that wanted to store a file.
+  The mail and the page name support@ultraos.eu for questions
+  (`ULTRASTORE_PORTAL_SUPPORT_EMAIL`).
+- Every such change needs a reason and stands in the audit log.
+- **The cloud storage has its first offers**: Mini 20 GB for 0.99 EUR a month,
+  Basic 100 GB for 2.49, Plus 500 GB for 9.99, Premium 1 TB for 19.99,
+  Business 2 TB for 35.99 and Business Pro 10 TB for 179.99, beside the
+  5 GB everybody has. They show once a storage is connected; a size a portal
+  already offered keeps its price.
+- **An offer has a name**, on the storage page, in the order, on the invoice
+  and in `GET /v1/storage/plans`; the operator sets it with the prices.
+- **What the cloud storage earns and what it costs** (portal 0.32.0): for any
+  range of days the portal reckons the income, the VAT in it, refunds, the
+  payment provider's part, the cost of every storage hoster and the result,
+  and holds them against the range before. The team sees it in the new
+  application UltraCloud Admin.
+- **Hosters and their prices are kept with the day they begin**, so the past
+  keeps the price it had. Cloudflare R2's Standard prices are there from the
+  start, with the higher storage price of 2027.
+- **How much the bucket holds is written down once a day**, and the requests
+  to it are counted: that is what the cost is reckoned from.
+- **Storage plans have a first and a last day** (portal 0.33.0), so a new
+  price is prepared before its day: the plan there is ends, and one of the
+  same size begins on the next day. On one day a size is sold once.
+- **The team makes, changes, ends and deletes the plans in UltraCloud
+  Admin**, as on the operator's page: the name, the size, the price a month
+  and a year, the days, whether it is offered - and the free storage, the
+  currency and ChatCube's file sizes. Whoever has a plan keeps what was
+  bought; a plan somebody bought cannot be deleted.
+
+#### 2026-12-29 *0.1.56*
+- **What you buy follows you to your other machines.** Signed in, the store
+  fetches the licences of the apps your account bought, checks them and
+  keeps them as if they had been bought on the machine: they renew, download
+  and can be cancelled there.
+- **Your purchases** on the account's page: everything the account bought,
+  on any machine and in every shop, what became of it since, and the
+  purchase's own page with the receipt.
+- **Add to your account** puts what was bought on this machine without
+  signing in onto the account. It is a button, not automatic: the purchase
+  may be somebody else's.
+- `UltraStore account` works with the UltraAccount: `signin` (in the
+  browser), `signout`, `me`, `purchases`, `sync`, `add`.
+- Removed: the sign-in and account pages of the earlier account service, the
+  *Account service* setting and the catalog's `account_url`. That service
+  has been gone since 2026-12-02; its leftover session file is deleted when
+  the store opens.
+
+#### 2026-12-28 *0.1.55*
+- **Affiliates earn 30 % on ULTRA OS software and 10 % on ULTRA OS hardware**
+  (portal 0.30.0), on every sale; everything else stays at 5 % and whatever
+  its publisher adds. The 5 % come out of the store's fee as before, the rest
+  out of the ULTRA OS Project's own proceeds. The rates and the publishers
+  they are for are settings.
+- **Hardware can be advertised.** The affiliates' product list has the paid
+  products of every shop now, not the apps alone, and a purchase through the
+  marketplace's basket earns the affiliate whose link led to it: the basket
+  dropped the link until now. Delivery charges are not part of a commission.
+- **The affiliate programme has an application of its own**, UltraAffiliates,
+  signed in with the UltraAccount. The portal answers it under
+  `/v1/affiliates/` with the new scope `affiliate`.
+- **Whoever changes where their money goes is mailed, and payouts wait**: a
+  publisher's owner and an affiliate alike, for the bank details and the
+  Skrill address, wherever they were changed. The mail goes to the account's
+  own address, shows the old and the new details with all but the last four
+  digits hidden, and says what to do if it was somebody else. For seven days
+  (`ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS`) no payout is made to the new
+  details; one that was due in them is made up by the daily maintenance. The
+  operator's payout pages list who waits, and
+  a payout that was made without details is not marked paid before the days
+  are over. The change is in the audit log.
+- **Erasing an account takes the affiliate's Skrill address with it.** The
+  bank details went already, the address stayed in the emptied profile.
+- **Timers, ready to be switched on** (`Server/UltraStorePortal/deploy/`):
+  `ultrastore-portal-daily.timer` starts the new `ultrastore-portal maintain`,
+  every module's daily work in one run - commissions approved, payouts that
+  waited made up, recurring payments ended, accounts erased, uploads and old
+  rows tidied up - and `ultrastore-portal-payouts.timer` makes last month's
+  payouts out on the first (`maintain --monthly`). A part that fails keeps no
+  other from running. The operator's first page says when nothing has run for
+  two days, and what failed. Timers of one's own for the single commands are
+  to be switched off for these.
+- **A commission on hardware is approved 30 days after its delivery**, no
+  longer after the payment: a parcel that comes late can still be sent back
+  when the old 30 days were over. The affiliate reads *waiting for delivery*
+  until the seller marks it delivered; one that was sent and is never marked
+  delivered counts as delivered 30 days after it was sent
+  (`ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS`), and a return that is asked
+  for has 30 days before the commission is approved. Software counts from the
+  payment as before.
+- **A seller's share of goods is paid out by the same rule**: 30 days after
+  the delivery, no longer after the payment, so nobody is paid for a parcel
+  that is still under way. *Sales* in the developer console says which share
+  waits for a delivery, and *Deliveries* what marking a parcel starts. What is
+  given back of goods whose share was not paid out yet waits with that share
+  and no longer comes off what other sales brought. Apps, media and trade
+  offers count from the payment as before.
+- **What was never marked sent is never paid out**, neither the seller's
+  share nor an affiliate's commission: nobody is paid for goods they did not
+  ship. *Sales* says *not marked sent* beside such a share, *Deliveries* that
+  it is not paid out, and a seller who forgot is paid once they mark it.
+  Goods refunded before they were sent are settled with the refund.
+- **A seller can give a tracking link** with the carrier and the number, when
+  they mark a parcel sent or later, and change or remove it while the parcel
+  is on its way. The buyer's order page has *Follow the parcel* and says which
+  site the link leads to; only https addresses are taken.
+- **The buyer is told how far the parcel is**: a mail when it is sent, when a
+  tracking link comes or changes, when it was delivered and when a return is
+  refunded, each with the link and the page of the purchase.
+- **The UltraStore application shows it too.** Signed in, *Your parcels* on
+  the account's page lists what was bought and how far it is, with *Follow
+  the parcel* and *Your purchase*; what is new is marked, and the number of
+  news stands beside the name in the header. Whoever is signed in from before
+  signs in once more to allow it.
+- **Sellers get a mail when goods are sold**: what was bought, for how much and
+  the page to send it from, one mail for everything of theirs in a basket. It
+  goes to the shop's support address, its owner and its developers.
+- **Sellers are reminded of parcels they did not mark as sent**, three days
+  after the payment and then every week, in one mail for all of them. A
+  product that promises a longer delivery gets that time first; the store sets
+  the days or switches the reminder off.
+- **Goods can be bought again**: whoever had bought one while signed in read
+  *You own this. The file is on your order page* and could not buy another.
+- **Deliveries lists first what waits for the seller**: goods asked to be
+  taken back, then parcels to send, then those on their way.
+- **Signing in once more in UltraStore goes to the account the person is
+  signed in at**, no longer always to the built-in address.
+- **Goods bought without the basket are on the Deliveries page** as well,
+  so they can be marked sent; those sold before the update are added.
+- **A parcel whose money went back before it was sent cannot be marked sent**
+  any more; the seller reads *Refunded: do not send it*.
+- **A parcel is marked sent and delivered once.** A second *Delivered* moved
+  the day, and with it the buyer's days to send the goods back.
+
+#### 2026-12-28 *0.1.54*
+- **The store portal texts an affiliate's code through BudgetSMS** (portal
+  0.29.0). The operator sets the account in
+  `ULTRASTORE_PORTAL_BUDGETSMS_USERNAME`, `_USERID` and `_HANDLE`; `_FROM` is
+  the sender the text shows (`UltraStore`). They take the place of
+  `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL` and `_TOKEN`, which are not read any
+  more. A text BudgetSMS refused says so on the affiliate's page, and the
+  reason is in the portal's log.
+
+#### 2026-12-28 *0.1.53*
+- **UltraStore shows advertisements.** *Sponsored* tiles on Discover, in a
+  search's results, in a category's list and at the foot of an app's page: an
+  app by its own card, a direct ad by a picture, a headline and the website it
+  leads to. Each is marked, *Why this ad?* says who pays and why it is there,
+  and *Hide this ad* puts it away for good - remembered on your machine, the
+  store is not told. What is shown is chosen from the page alone, asked
+  without saying who asks. An app you have already is not advertised to you.
+- **The portal's `POST /v1/promote/decide` takes `skip`**, the apps a short
+  list on the page shows already, so that the place goes to another one.
+- **Every shop invites to publish in it, and to advertise in it** (portal
+  0.26.0). Two offers, kept apart. *Publish or sell here* is a dashed card in
+  the shop's colour and in its own words - *Publish your app*, *Sell your
+  products*, *Release your music* - at the end of a list and at the foot of the
+  front page. *Advertise with UltraAds* is there while advertising is switched
+  on: *Your ad here* where a place in a front page's Sponsored row is not
+  taken, a line under a list with the least a click costs, and a panel at the
+  foot of the front page.
+- **Direct ads: somebody without a shop advertises.** An own picture, headline,
+  text and link - to any website - for the front pages and the lists of the
+  shops one ticks, never among search results. The operator looks at each one
+  under *Ads to confirm* and confirms it, asks for a change or refuses it;
+  confirmed, it appears by itself from its first day while there is a balance.
+  A new picture, text or address waits again.
+- **The operator opens the shops' places for advertisements** on the
+  Advertising page, a whole shop at once or one by one; until now the pages
+  offered no way to. A game's advertisement appears in the games shop as well.
+- An advertisement's *Not this one again* reads *Hide this ad*, and an app's
+  icon no longer stands away from the edge of its card.
+- **A new product is looked at once** (portal 0.27.0). A merchant sends a new
+  product to the store; the operator sees on the review queue what a buyer
+  would see and releases it, or asks for a change with a reason. Released, it
+  is its merchant's: edits, *Take down* and *Publish* need no second look. The
+  switch *Look at new products first* on the review queue turns this off. What
+  is in a shop today stays there.
+- **The advertisement of a product waits for the operator too**, under *Ads to
+  confirm* beside the direct ads. A new name, summary, cover or maker waits
+  again; the price does not. An app's advertisement needs no second look, its
+  releases are reviewed.
+- **An advertising policy is prepared**, and the operator reads, changes and
+  puts it in force at *Advertising*, *Policy*. Until then the review queue says
+  that none is in force. From then on nobody advertises without accepting it.
+- **The portal tells the team's applications what waits**
+  (`GET /v1/operators/waiting`): ads, releases of apps, products, publishers,
+  affiliates and reports. UltraStoreAdmin warns from it.
+
+#### 2026-12-28 *0.1.52*
+- **The cloud storage hands a file to somebody without an account** (portal
+  0.25.0), for ChatCube's large files. ChatCube encrypts the file before it
+  stores it; the receiver's ChatCube fetches it with a word from the message.
+  It is a request between programs, not a link for a browser, and it ends when
+  the file or the account is deleted.
+- **How large such a file may be is the operator's to set**, on
+  `/operator/storage/`: 2 GB with a paid storage plan, none without one, until
+  it is changed. The storage page names it with the offers.
+- **A file that was reported can be stopped** by administrators and support:
+  nobody fetches it any more, and its account cannot share it again.
+
+#### 2026-12-25 *0.1.51*
+- **On Linux an installed app is in the application menu**, with its icon, and is
+  offered under *Open with* for the files it reads. Apps installed before get
+  their entry when the store next refreshes its catalog. Removing an app takes
+  its entry out; an entry you changed or deleted yourself is left that way.
+
+#### 2026-12-24 *0.1.50*
+- **The cloud storage keeps files** (portal 0.24.0). An account's folders and
+  files are held in an object storage behind the store - Cloudflare R2 first,
+  or any other with the S3 API, by changing the settings - and an application
+  stores and fetches them through links for one file each. The storage's own
+  key never leaves the server.
+- **The amount an account has is binding**: a file that does not fit is refused
+  before it is sent, uploads on their way count, and nothing is deleted when an
+  amount runs out. The storage page and the account's page say how much is
+  used, and the page for closing an account says that its files go with it.
+- **Nothing is sold before there is a storage**: the offers show once one is
+  connected and `ultrastore-portal storage check` can be asked whether it does
+  what it must.
+
 #### 2026-12-24 *0.1.49*
 - **The store can change its payment service.** It sells through Stripe now;
   Skrill stays available, and a subscription bought through the one before

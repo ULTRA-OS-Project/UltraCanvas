@@ -3,29 +3,6 @@
 With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
-
-Version: 0.22.0 - the profile says how much cloud storage the account has
-Version: 0.12.0 - the second factor: a sign-in with the password of an account
-                  that has one goes on to its code (signin_code), also when a
-                  closed account comes back; the account's page for setting
-                  it up, turning it off and new recovery codes (two_factor_page)
-Version: 0.11.0 - a sign-up a service's request started says so in the mailed
-                  link: opened where the browser cannot go back by itself
-                  (another browser, half an hour later), it says where to
-                  sign in instead of leaving the person in the store
-Version: 0.10.0 - several accounts signed in on one browser: signing in
-                  as someone else adds an account, `choose` picks the one to go
-                  on with; signing up while signed in, and with a way back
-                  (`next`) that the mailed link follows in the browser that
-                  signed up
-Version: 0.9.0 - the recovery keys applications left with the account, on its
-                 page, each with *Remove*
-Version: 0.8.0 - closing the account, deleting it, taking a deletion back,
-                 and reactivating a closed one from the sign-in page
-                 (accounts/closure.py)
-Version: 0.4.0 - the account at an address of its own; signing in again when
-                 a service asks for it; the services a person let in
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -36,8 +13,9 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.contrib.auth import get_user_model, views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.core.mail import send_mail
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -49,11 +27,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.conf import settings
 
 from .. import qr
-from ..accounts import closure, two_factor
+from ..accounts import closure, shield, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
 from .forms import ClosedAccountResetForm, CodeForm, EmailForm, LeaveForm, PasswordForm, ProfileForm, SignInForm, SignUpForm
-from .utils import too_many
+from .utils import client_address
 
 User = get_user_model()
 BACKEND = "django.contrib.auth.backends.ModelBackend"
@@ -115,11 +93,12 @@ def signup(request):
     was going, and the mailed link, opened in it, goes on from there."""
     target = _next(request)
     form = SignUpForm(request.POST or None)
-    if request.method == "POST":
-        if too_many(request, "signup", 10, 3600):
-            form.add_error(None, "Too many sign-ups from this address. Try again in an hour.")
-        elif form.is_valid():
-            email = form.cleaned_data["email"]
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"]
+        door = _at_the_door(request, "signup", email)
+        if not door.open:
+            form.add_error(None, door.refused)
+        else:
             existing = User.objects.filter(email=email).first()
             # The answer is the same whether the address has an account or
             # not: only its owner learns which, by mail.
@@ -149,7 +128,28 @@ def signup(request):
     below = [("Already have an account?", "Sign in", _with_next(reverse("account:signin"), target, **({"reauth": "1"} if signed_in else {})))]
     if sessions.accounts(request):
         below.insert(0, ("Signed in here already?", "Choose an account", _with_next(reverse("account:choose"), target)))
-    return render(request, "form_page.html", {"form": form, "title": "Create an account", "submit": "Create account", "lead": lead, "below": below})
+    return render(request, "form_page.html", {"form": form, "title": "Create an account", "submit": "Create account", "lead": lead, "below": below,
+                                              "shield": "signup"})
+
+
+def _at_the_door(request, door: str, email: str):
+    """A request to make an account, to have the link mailed again or to
+    reset a password: counted, and with the puzzle's solution when its
+    network has to bring one (accounts/shield.py)."""
+    return shield.enter(door, email, client_address(request), request.POST.get("shield_challenge", ""), request.POST.get("shield_nonce", ""))
+
+
+@never_cache
+@require_POST
+def shield_ask(request):
+    """What the page's script asks before it sends one of those forms: the
+    puzzle this request will need - `{bits: 0}` for none, which is the rule."""
+    door = request.POST.get("door", "")
+    email = request.POST.get("email", "").strip().lower()
+    if door not in (*shield.DOORS, shield.SIGN_IN) or not 3 <= len(email) <= 254 or "@" not in email:
+        return JsonResponse({"bits": 0})          # the form says what is wrong with it
+    answer = shield.ask_sign_in(email, client_address(request)) if door == shield.SIGN_IN else shield.ask(door, email, client_address(request))
+    return JsonResponse(answer.puzzle or {"bits": 0})
 
 
 def verify(request, token: str):
@@ -204,22 +204,25 @@ def verify(request, token: str):
 def resend(request):
     form = EmailForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        if not too_many(request, "resend", 5, 3600):
+        door = _at_the_door(request, "resend", form.cleaned_data["email"])
+        if door.open:
             user = User.objects.filter(email=form.cleaned_data["email"], email_verified=False, is_active=True).first()
             if user:
                 # Asked for again in the browser that registered: the new
                 # link names the same service the first one did.
                 made = request.session.get(SIGNED_UP) or {}
                 send_verification(user, _service_of(str(made.get("next") or "")) if made.get("user") == user.pk else None)
-        return render(request, "account/check_mail.html", {"email": form.cleaned_data["email"]})
-    return render(request, "form_page.html", {"form": form, "title": "Send the confirmation link again", "submit": "Send the link"})
+            return render(request, "account/check_mail.html", {"email": form.cleaned_data["email"]})
+        form.add_error(None, door.refused)
+    return render(request, "form_page.html", {"form": form, "title": "Send the confirmation link again", "submit": "Send the link", "shield": "resend"})
 
 
 class SignIn(auth_views.LoginView):
     template_name = "form_page.html"
     authentication_form = SignInForm
     redirect_authenticated_user = True
-    extra_context = {"title": "Sign in", "submit": "Sign in"}
+    extra_context = {"title": "Sign in", "submit": "Sign in", "shield": shield.SIGN_IN}
+    judged = False      # this request's password was looked at
 
     def dispatch(self, request, *args, **kwargs):
         # A service asked for the password again (prompt=login, max_age), or
@@ -262,17 +265,30 @@ class SignIn(auth_views.LoginView):
         return HttpResponseRedirect(self.get_success_url())
 
     def post(self, request, *args, **kwargs):
-        if too_many(request, "signin", 10, 900, key=request.POST.get("username", "").strip().lower()):
+        # Counted before the password is looked at - for the network at this
+        # account, and with the puzzle an account that has had wrong passwords
+        # costs every further try (accounts/shield.py).
+        door = shield.sign_in(request.POST.get("username", ""), client_address(request),
+                              request.POST.get("shield_challenge", ""), request.POST.get("shield_nonce", ""))
+        if not door.open:
             form = self.get_form()
             form.is_valid()
-            form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+            form.add_error(None, door.refused)
             return self.form_invalid(form)
+        self.judged = True
         # A closed account does not sign in; its owner, with the right
         # password, is offered it back.
         closed = closure.closed_account(request.POST.get("username", ""), request.POST.get("password", ""))
         if closed is not None:
             return render(request, "account/reactivate.html", {"token": closure.reactivation_token(closed), "erase_after": closed.erase_after})
         return super().post(request, *args, **kwargs)
+
+
+    def form_invalid(self, form):
+        # A wrong password counts against the account, wherever it came from.
+        if self.judged and form.has_error(NON_FIELD_ERRORS, code="invalid_login"):
+            shield.sign_in_failed(self.request.POST.get("username", ""), client_address(self.request))
+        return super().form_invalid(form)
 
 
 def _owe_second_factor(request, user, target: str):
@@ -293,9 +309,9 @@ def signin_code(request):
         return redirect("account:signin")
     form = CodeForm(request.POST or None)
     if request.method == "POST":
-        if too_many(request, "signin-code", 10, 900, key=str(user.pk)):
+        if shield.tries("signin-code", str(user.pk), client_address(request), 10, shield.QUARTER):
             form.is_valid()
-            form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+            form.add_error(None, shield.TOO_MANY_TRIES)
         elif form.is_valid():
             if two_factor.check(user, form.cleaned_data["code"]):
                 del request.session[SECOND_FACTOR]
@@ -339,11 +355,13 @@ class PasswordReset(auth_views.PasswordResetView):
     subject_template_name = "mail/password_reset_subject.txt"
     success_url = reverse_lazy("account:password_reset_done")
     extra_context = {"title": "Reset the password", "submit": "Mail me the link",
-                     "lead": "We mail a link to the address, good for two days."}
+                     "lead": "We mail a link to the address, good for two days.", "shield": "reset"}
 
     def form_valid(self, form):
-        if too_many(self.request, "reset", 5, 3600):
-            return redirect(self.success_url)
+        door = _at_the_door(self.request, "reset", form.cleaned_data["email"])
+        if not door.open:
+            form.add_error(None, door.refused)
+            return self.form_invalid(form)
         self.extra_email_context = {"base_url": hosts.account_root(), "brand": hosts.brand()}   # the link under the account's root, whatever host was asked
         return super().form_valid(form)
 
@@ -384,11 +402,13 @@ def profile(request):
         messages.success(request, "Saved.")
         return redirect("account:profile")
     from ..affiliates import services as affiliates
+    from ..storage import files, objects
     from ..storage import services as storage
     from ..storage.models import size_text
     paid = storage.purchases(request.user)
     return render(request, "account/profile.html", {
-        "storage_url": hosts.store_url("storage:home") if paid or storage.offers() else "", "storage_limit": size_text(storage.limit_gigabytes(paid)),
+        "storage_url": hosts.store_url("storage:home") if paid or objects.connected() else "", "storage_limit": size_text(storage.limit_gigabytes(request.user, paid)),
+        "storage_used": files.usage(request.user).used,
         "form": form, "console_url": hosts.store_url("console:home"), "services": provider.services_of(request.user),
         "two_factor": two_factor.is_on(request.user),
         "recovery_keys": recovery.keys_of(request.user), "others": [entry["user"] for entry in sessions.accounts(request) if not entry["current"]],
@@ -408,7 +428,7 @@ def two_factor_page(request):
         action = request.POST.get("action", "")
         if action == "enable":
             code = CodeForm(request.POST, prefix="code")
-            if too_many(request, "two-factor", 10, 900, key=str(user.pk)):
+            if shield.tries("two-factor", str(user.pk), client_address(request), 10, shield.QUARTER):
                 code.is_valid()
                 code.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
             elif code.is_valid():
@@ -417,7 +437,7 @@ def two_factor_page(request):
                     code.add_error("code", "That is not the code the app shows now. Check the clock of the phone, and try the next code.")
         elif action in ("setup", "disable", "codes"):
             password = PasswordForm(request.POST, user=user, prefix="password")
-            if too_many(request, "two-factor", 10, 900, key=str(user.pk)):
+            if shield.tries("two-factor", str(user.pk), client_address(request), 10, shield.QUARTER):
                 password.is_valid()
                 password.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
             elif password.is_valid():
@@ -458,7 +478,7 @@ def leave(request):
     refused = closure.refusal(user)
     form = LeaveForm(request.POST or None, user=user, closed_days=settings.ACCOUNT_CLOSED_DAYS, grace_days=settings.ACCOUNT_DELETION_GRACE_DAYS)
     if request.method == "POST" and not refused:
-        if too_many(request, "leave", 5, 900, key=str(user.pk)):
+        if shield.tries("leave", str(user.pk), client_address(request), 5, shield.QUARTER):
             form.is_valid()
             form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
         elif form.is_valid():
@@ -469,7 +489,10 @@ def leave(request):
             closure.request_deletion(user)
             messages.success(request, f"The account will be deleted on {date_format(user.erase_after, 'j F Y')}. Until then you can keep it, from this page.")
             return redirect("account:profile")
-    return render(request, "account/leave.html", {"form": form, "refused": refused, "state": user.state, "erase_after": user.erase_after})
+    from ..storage import files
+
+    return render(request, "account/leave.html", {"form": form, "refused": refused, "state": user.state, "erase_after": user.erase_after,
+                                                  "stored": files.usage(user).used})
 
 
 @login_required

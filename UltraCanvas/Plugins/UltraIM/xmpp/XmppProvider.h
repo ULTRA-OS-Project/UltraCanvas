@@ -67,11 +67,6 @@
 // someone not yet among the contacts is added and asked back; an invitation
 // to a room is accepted and the room bookmarked.
 //
-// Version: 0.3.1 - reactions (XEP-0444): reactors_, ApplyReactions
-// Version: 0.3.0 - XmppTimings::pingTimeoutMs: TCP pings a silent server (XEP-0199)
-// Version: 0.2.0 - the TCP binding: STARTTLS, direct TLS, DNS SRV, the endpoint kept; SetTlsOptions
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -171,6 +166,13 @@ public:
     // One's own messages (a correction).
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A file's words only until it is up: its message is the file's address,
+    // which other programs do not take a correction of.
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.lateWords = true;
+        return support;
+    }
     // For everyone, one's own (a retraction): XMPP has no "for me".
     UltraIMResult DeleteMessage(const std::string& conversationId, const std::string& messageId,
                                 UltraIMDeleteScope scope) override;

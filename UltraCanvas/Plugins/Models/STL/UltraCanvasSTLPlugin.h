@@ -2,8 +2,6 @@
 // STL 3D model loader/saver plugin for the UltraCanvas graphics plugin system.
 // Registers STL with the graphics plugin registry so it is available through
 // FileLoader / LoadGraphicsFile, and exposes a saver API for writing STL.
-// Version: 1.0.0
-// Last Modified: 2026-06-21
 // Author: UltraCanvas Framework
 #pragma once
 

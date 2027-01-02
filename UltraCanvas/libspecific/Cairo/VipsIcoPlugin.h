@@ -15,8 +15,6 @@
 // once after VIPS_INIT (UCImageRaster::InitializeImageSubsysterm), so
 // new_from_file / write_to_file - and so PixelFX, UCImageRaster and the
 // export encoder - take .ico like any other format.
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,55 +2,6 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
-// Version: 1.17.0 - for libraries whose thumbnails are made on demand: onThumbnailNeeded asks for the ones
-//                  coming into view, SetItemThumbnail brings one; a video's length and a heart on a tile
-//                  (AlbumItem::badgeText, favourite)
-// Version: 1.16.0 - for phones: items grouped under section headers, the current one pinned at the top
-//                  (AlbumItem::section, SetItemSections); a finger-sized scroll handle naming where it
-//                  is (fastScrollHandle, fastScrollLabel); hold a tile, then drag, to select
-//                  (holdToSelect, BeginSelecting / EndSelecting / SelectAll, onSelectingChanged)
-// Version: 1.15.0 - a two-finger pinch changes the items per row (AlbumConfig::pinchItemsPerRow, off by
-//                  default; onItemsPerRowPinched), the photo between the fingers staying there; a
-//                  second finger landing ends the first one's press without a click
-// Version: 1.14.0 - a finger's drag scrolls the album and flings it on (CanScrollByTouch / ScrollByTouch);
-//                  a drag that starts on its scrollbar, or on a tile in an edit mode, keeps its own meaning
-//                  (ClaimsTouchDrag); GetScrollPosition
-// Version: 1.13.0 - FromTheme sets the interface font's family; the SetConfig rule and the constructor tail
-// Version: 1.12.0 - Make/Register descriptor: "album" in the element registry, bundled or as a runtime module
-// Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
-// Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
-// Version: 1.9.0
-// Last Modified: 2026-12-22
-// V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
-//   default) — a Video item with no thumbnailPath now has its cover extracted
-//   from the clip itself on a background thread and cached in memory, so video
-//   tiles show a real frame without the app pre-generating poster files (which
-//   is impossible where the media sits in a read-only, code-signed bundle such
-//   as a macOS .app, and where video tiles therefore only ever showed the
-//   placeholder).
-// V1.6.1: Hover previews stop when a tile is activated (click / double-click /
-//   action) and only run while the album's window is the focused window, so
-//   they never play alongside a full player opened in another window.
-// V1.6.0: Hover animation preview (AlbumConfig::animationHoverPreview) —
-//   resting the cursor on a tile whose bitmap is an animated image (GIF,
-//   animated WebP) plays the animation in place of its static first frame,
-//   sharing the video preview's dwell delay / duration / loop knobs (backed
-//   by UCImageAnimationController).
-// V1.5.0: Hover video preview (AlbumConfig::videoHoverPreview) — resting the
-//   cursor on a Video tile plays a short muted preview of the clip in place of
-//   its static thumbnail (dwell delay, duration, loop, start offset and mute
-//   are configurable; backed by UltraCanvasVideoHoverPreview).
-// V1.4.0: The self-rendered scrollbar is now interactive — its thumb can be
-//   dragged and a click on the track jumps the thumb to the cursor (previously
-//   only the mouse wheel scrolled the album).
-// V1.3.0: AlbumItem::linkIconPath draws an icon (e.g. a YouTube badge) before
-//   the subtitle link text.
-// V1.2.0: AlbumActionIconBackground (round / square / rounded-square) plus
-//   actionIconBgColor for the action-icon backing.
-// V1.1.0: AlbumActionAnchor (8 image / text-block corners) for action-icon
-//   placement; AlbumConfig::imageCornerRadius for square / rounded image
-//   corners independent of the tile frame; AlbumItem::link + onLinkClicked for
-//   a clickable subtitle (link-styled) row.
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -58,9 +9,11 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasTimer.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasImageFileWatch.h"
+#include "UltraCanvasPictureDecodeQueue.h"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -219,6 +172,11 @@ namespace UltraCanvas {
         // Justified / Masonry so the layout can run without decoding every image.
         double aspectRatio = 0.0;
 
+        // What the thumbnail's shorter side was made for, in pixels, where the
+        // app makes thumbnails in several sizes (onSharperThumbnailNeeded).
+        // 0 = the only size there is.
+        int thumbnailSide = 0;
+
         // Promote this item in the Mosaic layout (spans a 2x2 block). The first
         // featured item wins; if none is flagged, item 0 is treated as featured.
         bool featured = false;
@@ -274,6 +232,19 @@ namespace UltraCanvas {
         int   pinchMinItemsPerRow = 3;
         int   pinchMaxItemsPerRow = 7;
 
+        // The Uniform Grid with one item per row, as a pinch can leave it:
+        // each picture in its own proportions (its aspectRatio, no taller than
+        // the view), in place of the grid's cell. Opt-in.
+        bool  wholeAtOnePerRow    = false;
+
+        // Pictures are decoded on worker threads, to the screen's own pixels,
+        // the ones a scroll reaches next beforehand; a tile stays quiet until
+        // its picture is there. Without it each is decoded in the paint that
+        // first draws it, which a scroll through many shows as a stutter.
+        // Give the items their aspectRatio: a layout that has to ask the
+        // files still reads them where it stands. Opt-in.
+        bool  decodeInBackground  = false;
+
         int   gap          = 8;         // spacing between tiles (px)
         int   outerPadding = 12;        // padding around the whole album (px)
 
@@ -297,7 +268,7 @@ namespace UltraCanvas {
         bool  showBorder   = true;
         Color borderColor  = Color(208, 208, 214, 255);
         float borderWidth  = 1.0f;
-        float cornerRadius = 6.0f;        // tile (frame / background) corner radius
+        float cornerRadius = 6.0f;        // of a tile (own corners: a picture's frame)
         // Image corner rounding, independent of the tile frame:
         //   < 0  -> follow cornerRadius (the image inherits the tile rounding)
         //   == 0 -> square image corners
@@ -346,8 +317,11 @@ namespace UltraCanvas {
         int   sectionSpacing       = 8;     // px between a section and the next header
         bool  stickySectionHeaders = true;  // the current one stays at the top while scrolling
 
+        // ----- Scrolling -----
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
+
         // ----- Fast scrolling -----
-        // In place of the thin scrollbar, a handle a finger can take hold of
+        // In place of the scrollbar, a handle a finger can take hold of
         // (the layouts that scroll down). It shows while the album scrolls and
         // for fastScrollHideMs after (0 = always), and while it is dragged a
         // label beside it says where: what fastScrollLabel answers, or the
@@ -358,7 +332,7 @@ namespace UltraCanvas {
         // The theme's roles over a config's own layout (the sizes, the mode,
         // the gaps stay): the panel behind the grid, the raised surface for a
         // tile, hairlines, ink and muted ink for the captions, the accent for
-        // links and the selection
+        // links and the selection, the scrollbar's own
         static AlbumConfig FromTheme(const UltraCanvasTheme& theme, const AlbumConfig& base);
         static AlbumConfig FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, AlbumConfig()); }
         static AlbumConfig FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
@@ -468,7 +442,8 @@ namespace UltraCanvas {
         // The thumbnail asked for by onThumbnailNeeded is there: the tile draws
         // `path` from now on. The layout stays as it is, so set the item's
         // aspectRatio beforehand for a layout that follows it.
-        void SetItemThumbnail(size_t index, const std::string& path);
+        // `side`: see AlbumItem::thumbnailSide.
+        void SetItemThumbnail(size_t index, const std::string& path, int side = 0);
 
         // Groups the items anew (days, months, years) without replacing them:
         // `sectionOf` is asked once for each, and what is selected stays so.
@@ -509,6 +484,13 @@ namespace UltraCanvas {
         // paint: note the index and return, change nothing in the album.
         std::function<void(size_t)> onThumbnailNeeded;
 
+        // A tile in view is drawn a good deal larger than its thumbnail was
+        // made for (AlbumItem::thumbnailSide, where that is set): its index,
+        // and the shorter side it is drawn at in the screen's pixels. The
+        // thumbnail it has stays until SetItemThumbnail brings another. Asked
+        // at every paint, from inside it, as onThumbnailNeeded is.
+        std::function<void(size_t, int side)> onSharperThumbnailNeeded;
+
         // ===== EVENTS =====
         std::function<void(size_t)> onItemClicked;        // single click / tap
         // The left button pressed on a tile, before anything is decided:
@@ -532,6 +514,9 @@ namespace UltraCanvas {
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the pictures, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         // The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent
         void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(AlbumConfig::FromTheme(theme, GetConfig())); }
 
@@ -550,6 +535,12 @@ namespace UltraCanvas {
         // How far the content is scrolled, in pixels: x for the Filmstrip,
         // y for the other layouts.
         Point2Di GetScrollPosition() const { return Point2Di(scrollOffsetX, scrollOffsetY); }
+
+        // What the last paint showed: the pictures drawn, and with
+        // decodeInBackground those still being decoded (the view's and the
+        // ones prepared around it).
+        size_t GetDrawnImageCount() const { return drawnImages.size(); }
+        size_t GetPicturesWaiting() const { return decoder ? decoder->Waiting() : 0; }
 
     private:
         // ===== STATE =====
@@ -580,6 +571,10 @@ namespace UltraCanvas {
         // react to resize; instead EnsureLayout() reflows when this changes.
         int  lastAreaW = -1;
         int  lastAreaH = -1;
+        // The scrollbar's room that was left free, where the album scrolls and
+        // its padding is narrower; and the gutter the tiles were laid out for.
+        int  scrollbarRoom = 0;
+        int  lastGutter = -1;
 
         // Scrolling — handled manually so the self-render is independent of the
         // container's child-driven scrollbars (the album has no child elements).
@@ -591,14 +586,13 @@ namespace UltraCanvas {
         UltraCanvasSmoothScroll scrollAnimX;
         UltraCanvasSmoothScroll scrollAnimY;
 
-        // Scrollbar drag state: while the thumb is grabbed, `scrollbarGrabOffset`
-        // is the distance from the cursor to the thumb's leading edge so the thumb
-        // tracks the cursor without jumping.
-        bool draggingScrollbar = false;
-        int  scrollbarGrabOffset = 0;
+        PaintedScrollbar scrollbar;
 
-        // The fast-scroll handle (config.fastScrollHandle) shows until this
-        // one-shot fires.
+        // The fast-scroll handle (config.fastScrollHandle): held or not, the
+        // distance from the pointer to its top then, and whether it shows -
+        // until this one-shot fires.
+        bool draggingHandle = false;
+        int  handleGrabOffset = 0;
         bool    fastScrollShown = false;
         TimerId fastScrollHideTimerId = InvalidTimerId;
 
@@ -726,6 +720,7 @@ namespace UltraCanvas {
         void InvalidateAlbumLayout();
         void EnsureLayout();
         void RecomputeLayout();
+        void LayoutTiles();           // for the room as it is
         Rect2Di ContentBounds() const;     // inner rect (local) minus outer padding
         int  ResolveColumnCount(int availWidth) const;
         // Layouts whose tile size follows from a number of columns.
@@ -764,28 +759,33 @@ namespace UltraCanvas {
         void   BindScrollAnimators();
         void   CancelScrollAnimations();
 
-        // Scrollbar geometry (vertical for the scrolling layouts, horizontal for
-        // the filmstrip), shared by the renderer and the event handler so a click
-        // hits exactly what is drawn. `active` is false when nothing overflows.
-        struct ScrollbarGeom {
-            bool    active = false;
-            bool    horizontal = false;
-            Rect2Di track;   // clickable track region
-            Rect2Di thumb;   // draggable thumb
-            int     travel = 0;   // pixels the thumb can move
+        // The scrollbar: down the right side for the scrolling layouts, along
+        // the bottom for the filmstrip; none where the handle stands for it.
+        void   LayoutScrollbar();
+        bool   HoldsScrollbar() const { return draggingHandle || scrollbar.IsHeld(); }
+        // The finger-sized handle in its place.
+        struct FastScrollHandle {
+            bool    active = false;   // the album has one now
+            bool    shown = false;    // it hides while nothing scrolls
+            Rect2Di rect;
+            int     travel = 0;       // pixels it can move
             int     maxScroll = 0;
-            bool    handle = false;   // the finger-sized handle, not the thin bar
-            bool    shown = true;     // the handle hides while nothing scrolls
+            // A little larger than drawn: the tiles above and below stay theirs.
+            bool Hit(const Point2Di& p) const {
+                return active && shown && Rect2Di(rect.x - 12, rect.y - 4, rect.width + 16, rect.height + 8).Contains(p);
+            }
         };
-        ScrollbarGeom ScrollbarGeometry() const;
-        // The thin visual track widened into a target a pointer can hit.
-        static Rect2Di ScrollbarHitRect(const ScrollbarGeom& g);
+        bool   UsesFastScrollHandle() const;
+        FastScrollHandle FastScrollHandleNow() const;
         // Keeps the fast-scroll handle up for a while after a scroll.
         void   NoteScrolled();
         void   CancelFastScrollTimer();
         std::string FastScrollLabelText() const;
-        // Map a thumb leading-edge pixel back to a scroll offset and apply it.
-        void   ScrollThumbTo(int thumbLeadPx);
+        // A press on the scrollbar or the handle: the thumb is held, the track
+        // turns a page. False where the press is on neither.
+        bool   PressScrollbar(const Point2Di& local);
+        // The view where the held thumb or handle is, at this point.
+        void   ScrollToPointer(const Point2Di& local);
 
         // ===== HOVER PREVIEWS (video + animated image) =====
         // React to a hovered-item change: arm the matching preview for a newly
@@ -829,7 +829,7 @@ namespace UltraCanvas {
         void DrawIconGlyph(IRenderContext* ctx, const AlbumAction* action,
                            const Rect2Di& button);
         void DrawScrollbar(IRenderContext* ctx);
-        void DrawFastScrollHandle(IRenderContext* ctx, const ScrollbarGeom& g);
+        void DrawFastScrollHandle(IRenderContext* ctx, const FastScrollHandle& handle);
         void DrawSectionHeaders(IRenderContext* ctx, const Rect2Di& bounds);
         void DrawSectionHeader(IRenderContext* ctx, const SectionLayout& section, const Rect2Di& at);
         void DrawCheckMark(IRenderContext* ctx, const TileLayout& tile);
@@ -874,9 +874,29 @@ namespace UltraCanvas {
         // so it is destroyed first: its worker is joined before any other
         // member goes.
         std::vector<UltraCanvasImageFileWatch::DrawnImage> drawnImages;
+
+        // ===== PICTURES DECODED IN THE BACKGROUND =====
+        // config.decodeInBackground. What the paint in progress misses is
+        // collected and handed over when it ends.
+        std::unique_ptr<UltraCanvasPictureDecodeQueue> decoder;
+        std::vector<UltraCanvasPictureDecodeQueue::Request> wantedPictures;
+        double pixelScale = 0.0;       // while painting so: the screen's pixels in a unit; else 0
+        int lastPaintedOffset = 0;     // which way the album was scrolled last
+        bool scrolledBack = false;
+        // On whole pixels of the screen while pixelScale is set, else as it is.
+        Rect2Dd OnPixels(const Rect2Di& rect) const;
+        float PictureZoom() const;
+        UltraCanvasPictureDecodeQueue::Request PictureRequest(const AlbumItem& item, const std::string& path,
+                                                              const Rect2Di& rect, float zoom) const;
+        // True when the tile is painted, false where its file cannot be read.
+        bool DrawDecodedPicture(IRenderContext* ctx, const AlbumItem& item, const std::string& path,
+                                const Rect2Di& rect, float zoom);
+        void DrawQuietTile(IRenderContext* ctx, const Rect2Di& rect);
+        void AskForSharperThumbnail(const AlbumItem& item, const Rect2Di& rect);
         UltraCanvasImageFileWatch imageFileWatch{[this]() {
             // A new picture can have a new shape, which the aspect-driven
             // layouts (Justified / Masonry) are built from.
+            if (decoder) decoder->Clear();
             InvalidateAlbumLayout();
             RequestRedraw();
         }};

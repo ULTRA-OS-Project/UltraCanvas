@@ -1,14 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
-// Version: 0.10.0 - a MongoDB connection through a relay keeps to its own sessions: the relay offers one database
-// Version: 0.9.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.8.0 - SearchName / RegisterSearch; RegisterDatabaseReads
-// Version: 0.7.0 - BrowseName, registered and closed with the others
-// Version: 0.6.0 - SQL Server connections (EngineOf)
-// Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
-// Version: 0.4.0 - SSH tunnels: the bastion in the list, its secrets in the vault
-// Version: 0.3.0 - EngineOf
-// Version: 0.2.0 - auto-commit per connection
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnections.h"
 
@@ -18,6 +8,7 @@
 #include <UltraVault/UltraVault.h>
 #include <UltraVault/UltraVaultDeviceKeyVault.h>
 #endif
+#include <UltraDatabase/UltraDatabaseDuckdb.h>
 #include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
@@ -75,6 +66,10 @@ JSONValue ToJson(const ConnectionSpec& s) {
     o.Set("production", s.production);
     o.Set("autoCommit", s.autoCommit);
     if (s.IsRelay()) o.Set("relayEngine", s.relayEngine);
+    if (s.driver == "duckdb") {
+        o.Set("duckdbLibrary", s.duckdbLibrary);
+        o.Set("duckdbFiles", s.duckdbFiles);
+    }
     if (s.UsesTunnel()) {
         o.Set("sshHost", s.sshHost);
         o.Set("sshPort", s.sshPort);
@@ -109,6 +104,8 @@ ConnectionSpec FromJson(const JSONValue& o) {
     s.hasSshPassphrase = o["hasSshPassphrase"].GetBoolean(false);
     s.sshHostKey       = o["sshHostKey"].GetString();
     s.relayEngine      = o["relayEngine"].GetString();
+    s.duckdbLibrary    = o["duckdbLibrary"].GetString();
+    s.duckdbFiles      = o["duckdbFiles"].GetBoolean(false);
     return s;
 }
 
@@ -187,12 +184,13 @@ SqlEngine EngineOf(const ConnectionSpec& spec) {
     return spec.IsSqlite()      ? SqlEngine::Sqlite
            : spec.IsMysql()     ? SqlEngine::MySql
            : spec.IsSqlServer() ? SqlEngine::SqlServer
+           : spec.IsDuckdb()    ? SqlEngine::DuckDb
                                 : SqlEngine::Postgres;
 }
 
 std::string Describe(const ConnectionSpec& spec) {
     if (spec.IsRelay()) return TrF("{0} on {1}", spec.database, spec.host);
-    if (spec.IsSqlite()) {
+    if (spec.IsFileEngine()) {
         const std::string file = PathToUtf8(PathFromUtf8(spec.database).filename());
         return file.empty() ? spec.database : file;
     }
@@ -382,6 +380,11 @@ UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& nam
     cfg.user     = spec.user;
     cfg.tls      = spec.tls;
     cfg.readOnly = spec.readOnly;
+    if (spec.driver == "duckdb") {
+        // Each session of plain ":memory:" would be a database of its own.
+        if (spec.database == ":memory:") cfg.database += spec.id;
+        if (spec.duckdbFiles) cfg.options["enable_external_access"] = "true";
+    }
     // Only the vault key travels; the driver reads the password itself.
     if (spec.hasPassword) cfg.credentials = std::string("vault:") + kKeyPrefix + spec.id;
     if (spec.UsesTunnel()) {
@@ -404,6 +407,14 @@ UltraDbResult RegisterSession(const ConnectionSpec& spec, const std::string& nam
 
 UltraDbResult ConnectionStore::Register(const ConnectionSpec& spec) const {
     CloseDatabaseSessions(spec);
+    if (spec.driver == "duckdb" && UltraDb_DuckdbVersion().empty()) {
+        // One library serves the whole program: the one this connection
+        // names, else one another does, else what the driver finds.
+        std::string library = spec.duckdbLibrary;
+        for (const ConnectionSpec& other : specs_)
+            if (library.empty() && other.driver == "duckdb") library = other.duckdbLibrary;
+        UltraDb_SetDuckdbLibrary(library);
+    }
     UltraDbResult result = RegisterSession(spec, RegisteredName(spec));
     if (result) result = RegisterSession(spec, ConsoleName(spec));
     if (!result) return result;

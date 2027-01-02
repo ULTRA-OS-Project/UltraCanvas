@@ -1,18 +1,12 @@
 // Tests/UltraWebDownloadsTest.cpp
 // UltraWeb's downloads (Apps/UltraWeb/host/UltraWebDownloads): bytes saved
-// through a part file, a local file copied, sizes shown dot-decimal, and an
-// http download streamed to disk from a loopback server - whole, a 404 that
+// through a part file, a local file copied, and an http download streamed to disk from a loopback server - whole, a 404 that
 // leaves no file, a cancelled one that leaves no part file either, and one
 // whose server stops sending, which ends as a stall rather than hanging.
 // Then the downloads list (host/UltraWebDownloadList) and its panel
 // (ui/UltraWebDownloadsPanel): states, sizes, the buttons each row offers
-// and what they do.
+// and what they do - and all of it in German, from the shipped catalogues.
 // The http part needs POSIX sockets and is skipped on Windows.
-// Version: 1.2.0 - a stalled download ends
-// Version: 1.2.0 - speed, time left, long names
-// Version: 1.1.0 - the downloads list and panel
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "host/UltraWebDownloadList.h"
@@ -20,10 +14,14 @@
 #include "ui/UltraWebDownloadsPanel.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTheme.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <deque>
@@ -110,11 +108,6 @@ void TestSaveBytesAndCopy(const std::filesystem::path& dir) {
     StartDownload("file://" + source, copy, Post, nullptr, [&](bool good, const std::string&) { finished = true; ok = good; });
     Pump([&] { return finished; });
     Check(ok && ReadAll(PathFromUtf8(copy)) == "local file", "a file:// download copies the file");
-
-    Check(ByteSize(12) == "12 bytes" && ByteSize(1) == "1 byte", "bytes");
-    Check(ByteSize(2048) == "2 KB", "kilobytes");
-    Check(ByteSize(int64_t(1536) * 1024) == "1.5 MB", "megabytes, dot-decimal");
-    Check(ByteSize(int64_t(3) * 1024 * 1024 * 1024) == "3.0 GB", "gigabytes");
 }
 
 void TestList() {
@@ -128,10 +121,10 @@ void TestList() {
     Check(list.Entries().size() == 2 && list.Entries()[0].id == big, "newest first");
     Check(list.RunningCount() == 1, "one running");
     Check(DownloadList::Describe(*list.Find(saved)) == "Saved - 2 KB", "a saved one: " + DownloadList::Describe(*list.Find(saved)));
-    Check(DownloadList::Describe(*list.Find(big)) == "Starting ...", "nothing yet");
+    Check(DownloadList::Describe(*list.Find(big)) == "Starting\xE2\x80\xA6", "nothing yet");
 
     list.Progress(big, int64_t(5) * 1024 * 1024, int64_t(20) * 1024 * 1024);
-    Check(DownloadList::Describe(*list.Find(big)) == "5.0 MB of 20.0 MB (25%)", "progress: " + DownloadList::Describe(*list.Find(big)));
+    Check(DownloadList::Describe(*list.Find(big)) == "5 MB of 20 MB (25%)", "progress: " + DownloadList::Describe(*list.Find(big)));
     Check(!changes.empty() && changes.back() == std::make_pair(big, true), "progress is reported as progress only");
     list.Progress(big, 3 * 1024, -1);
     Check(DownloadList::Describe(*list.Find(big)) == "3 KB so far", "no total: " + DownloadList::Describe(*list.Find(big)));
@@ -172,12 +165,12 @@ void TestSpeedAndNames() {
     const int64_t mb = 1024 * 1024;
     now += 500;
     list.Progress(id, mb / 2, 20 * mb);
-    Check(list.Find(id)->bytesPerSecond == 0 && DownloadList::Describe(*list.Find(id)) == "512 KB of 20.0 MB (2%)",
+    Check(list.Find(id)->bytesPerSecond == 0 && DownloadList::Describe(*list.Find(id)) == "512 KB of 20 MB (2%)",
           "no speed before a second has passed: " + DownloadList::Describe(*list.Find(id)));
     now += 500;
     list.Progress(id, 2 * mb, 20 * mb);
     Check(list.Find(id)->bytesPerSecond == 2 * mb, "2 MB in the first second: 2 MB/s");
-    Check(DownloadList::Describe(*list.Find(id)) == "2.0 MB of 20.0 MB (10%) - 2.0 MB/s, 9 s left",
+    Check(DownloadList::Describe(*list.Find(id)) == "2 MB of 20 MB (10%) - 2 MB/s, 9 s left",
           "speed and time left: " + DownloadList::Describe(*list.Find(id)));
     now += 1000;
     list.Progress(id, 3 * mb, 20 * mb);
@@ -193,7 +186,7 @@ void TestSpeedAndNames() {
     const int unsized = list.Add("http://x/s", "s", "/d/s");
     now += 1000;
     list.Progress(unsized, mb, -1);
-    Check(DownloadList::Describe(*list.Find(unsized)) == "1.0 MB so far - 1.0 MB/s", "no size: speed, no time left");
+    Check(DownloadList::Describe(*list.Find(unsized)) == "1 MB so far - 1 MB/s", "no size: speed, no time left");
 
     Check(DownloadList::Ellipsize("short.zip", 36) == "short.zip", "a short name stays");
     const std::string longName = "ultracanvas-nightly-build-linux-x86_64-2026-10-14-snapshot.tar.gz";
@@ -226,13 +219,13 @@ void TestPanel() {
     const auto* savedRow = panel.RowFor(saved);
     Check(runRow && savedRow, "a row for each");
     if (!runRow || !savedRow) return;
-    Check(runRow->name->GetText() == "b.iso" && runRow->state->GetText() == "Starting ...", "name and state");
+    Check(runRow->name->GetText() == "b.iso" && runRow->state->GetText() == "Starting\xE2\x80\xA6", "name and state");
     Check(runRow->cancel && !runRow->open && !runRow->remove, "a running one can be cancelled, nothing else");
     Check(savedRow->open && savedRow->showFolder && savedRow->remove && !savedRow->cancel, "a saved one: open, show folder, remove");
     Check(!panel.ClearButton()->IsDisabled(), "something to clear");
 
     list.Progress(running, 512 * 1024, 1024 * 1024);
-    Check(panel.RowFor(running) == runRow && runRow->state->GetText() == "512 KB of 1.0 MB (50%)",
+    Check(panel.RowFor(running) == runRow && runRow->state->GetText() == "512 KB of 1 MB (50%)",
           "progress rewrites the state in place: " + runRow->state->GetText());
 
     int cancelled = 0;
@@ -405,6 +398,82 @@ void TestHttp(const std::filesystem::path& dir) {
 
 } // namespace
 
+// WCAG's contrast of two opaque colours: 4.5 and up is readable text.
+double Contrast(const Color& a, const Color& b) {
+    auto luminance = [](const Color& c) {
+        auto channel = [](int v) {
+            const double s = v / 255.0;
+            return s <= 0.03928 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+    };
+    const double x = luminance(a), y = luminance(b);
+    return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+}
+
+// What a row says reads in the light and the dark looks, and follows a look
+// changed while the panel stands.
+void TestLooks() {
+    std::printf("the panel's colours in each look\n");
+    DownloadList list;
+    UltraWebDownloadsPanel panel(list, Post);
+    list.onChanged = [&](int id, bool progressOnly) { panel.Update(id, progressOnly); };
+    const int running = list.Add("http://x/a.iso", "a.iso", "/d/a.iso");
+    const int failed = list.Add("http://x/b.iso", "b.iso", "/d/b.iso");
+    list.Finish(failed, false, "why");
+    Pump([] { std::lock_guard<std::mutex> guard(g_lock); return g_tasks.empty(); }, 2);
+    for (const UltraCanvasTheme& look : { UltraCanvasTheme::Dark(), UltraCanvasTheme::DarkHighContrast(),
+                                          UltraCanvasTheme::LightHighContrast(), UltraCanvasTheme::Light() }) {
+        UltraCanvasTheme::SetCurrent(look);
+        for (const int id : { running, failed }) {
+            const auto* row = panel.RowFor(id);
+            const double contrast = row ? Contrast(row->state->GetStyle().textColor, look.roles.ground) : 0.0;
+            Check(contrast >= 4.5, look.name + (id == running ? ", a running one: " : ", a failed one: ") +
+                                       std::to_string(contrast) + " to 1");
+        }
+    }
+}
+
+// The same list and panel in German, as the shipped catalogues have it.
+void TestInGerman(const std::filesystem::path& dir) {
+    std::printf("in German\n");
+    UltraLocalisation::SetFolders(std::string(UC_MEDIA_DIR) + "/locale/", "");
+    Check(UltraLocalisation::Load("de", "UltraWeb"), "the German catalogues load");
+
+    DownloadList list;
+    int64_t now = 1000;
+    list.clock = [&] { return now; };
+    const int64_t mb = 1024 * 1024;
+    const int id = list.Add("http://x/big.iso", "big.iso", "/d/big.iso");
+    auto says = [&](const std::string& expected) {
+        const std::string text = DownloadList::Describe(*list.Find(id));
+        Check(text == expected, "\"" + text + "\"");
+    };
+    says("Wird gestartet \xE2\x80\xA6");
+    now += 1000;
+    list.Progress(id, mb * 3 / 2, 20 * mb);
+    says("1,5 MB von 20 MB (7\xC2\xA0%) - 1,5 MB/s, noch 13 s");
+    Check(DownloadList::TimeLeft(3900 * 1000, 1000) == "noch 1 Std. 5 Min.", "hours and minutes");
+
+    UltraWebDownloadsPanel panel(list, Post);
+    const auto* row = panel.RowFor(id);
+    Check(row && row->cancel && row->cancel->GetText() == "Abbrechen", "the row's button");
+    Check(panel.ClearButton()->GetText() == "Abgeschlossene entfernen", "and the panel's");
+    // A button is as wide as its text: the German one is longer than the English.
+    Check(panel.ClearButton()->size.width.isAuto(), "the button takes its text's width");
+
+    list.Finish(id, false, "cancelled");
+    says("Abgebrochen");
+
+    bool finished = false;
+    std::string error;
+    StartDownload("ftp://x/a.zip", PathToUtf8(dir / "a.zip"), Post, nullptr,
+                  [&](bool, const std::string& why) { finished = true; error = why; });
+    Pump([&] { return finished; });
+    Check(error == "UltraWeb l\xC3\xA4" "dt nur http, https und lokale Dateien herunter", "a refusal: " + error);
+    UltraLocalisation::Load("en", "UltraWeb");
+}
+
 int main() {
 #ifndef _WIN32
     std::signal(SIGPIPE, SIG_IGN);   // a client that hangs up must not end the test
@@ -417,6 +486,8 @@ int main() {
     TestList();
     TestSpeedAndNames();
     TestPanel();
+    TestLooks();
+    TestInGerman(dir);
 #ifndef _WIN32
     TestHttp(dir);
 #else

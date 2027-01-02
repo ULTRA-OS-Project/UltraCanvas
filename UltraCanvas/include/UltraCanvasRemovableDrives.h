@@ -69,13 +69,6 @@
 // after one consent prompt, without restarting this one.
 // CloseHoldersAsAdministrator closes, the same way, a program this process
 // may not close itself (DriveHolder::canCloseAsAdministrator).
-// Version: 1.1.0 - ListDriveHolders, CloseHolder, CloseFileManagerWindows, ForceRemove /
-//                  CanForceRemove: the steps after a refused removal;
-//                  AdministratorWouldSeeMore, CanLookAsAdministrator /
-//                  ListDriveHoldersAsAdministrator; DriveHolder::isService,
-//                  canClose, canCloseAsAdministrator; CloseHoldersAsAdministrator
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASREMOVABLEDRIVES_H

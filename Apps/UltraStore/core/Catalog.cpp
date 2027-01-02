@@ -1,15 +1,5 @@
 // Apps/UltraStore/core/Catalog.cpp
 // catalog.json in and out (Catalog.h), through UltraCanvasJSON.
-// Version: 0.8.0 - the picture variants; a price set on a free entry is kept
-// Version: 0.6.2 - account_url
-// Version: 0.6.1 - market_url
-// Version: 0.6.0 - categories from one fixed list: StoreCategories, CategoryId, CheckCategories; read case-insensitively
-// Version: 0.5.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.5.0 - payment_url, licence_key
-// Version: 0.4.0 - codes
-// Version: 0.3.0 - trusted_keys
-// Version: 0.2.0 - ParseComponent / SerializeComponent for the admin backend
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Catalog.h"
 
@@ -178,6 +168,7 @@ Result<Release> ReadRelease(const JSONValue& v, const std::string& where, bool r
         return Result<Release>::Failure(ErrorCode::ParseError, Tr("A release's channel is neither stable nor beta"), where + ": " + r.channel);
     }
     r.date = v.Get("date").GetString();
+    r.published = v.Get("published").GetString();
     r.notes = ReadText(v.Get("notes"));
     for (const JSONValue& d : v.Get("depends").GetElements()) {
         Dependency dep;
@@ -195,6 +186,22 @@ Result<Release> ReadRelease(const JSONValue& v, const std::string& where, bool r
         r.packages.push_back(std::move(p.Value()));
     }
     return Result<Release>::Succeed(std::move(r));
+}
+
+// A rating is an extra: one that is none - out of range, or of nobody - is
+// left out, and the app stays in the store.
+Rating ReadRating(const JSONValue& v) {
+    Rating rating;
+    if (!v.IsObject()) return rating;
+    const std::string average = v.Get("average").GetString();
+    const int64_t count = v.Get("count").GetInteger(0);
+    const bool shaped = average.size() == 3 && average[0] >= '1' && average[0] <= '5' && average[1] == '.' && average[2] >= '0' && average[2] <= '9' &&
+                        (average[0] < '5' || average[2] == '0');
+    if (shaped && count > 0) {
+        rating.average = average;
+        rating.count = count;
+    }
+    return rating;
 }
 
 Result<Component> ReadComponent(const JSONValue& v, ComponentKind defaultKind, const std::string& where, bool requireUrls) {
@@ -278,6 +285,7 @@ Result<Component> ReadComponent(const JSONValue& v, ComponentKind defaultKind, c
     c.requiresAccount = v.Get("requires_account").GetBoolean(false);
     c.openSource = v.Get("open_source").GetBoolean(false);
     c.featured = v.Get("featured").GetBoolean(false);
+    c.rating = ReadRating(v.Get("rating"));
     c.sourceUrl = v.Get("source_url").GetString();
     c.supportUrl = v.Get("support_url").GetString();
     c.privacyUrl = v.Get("privacy_url").GetString();
@@ -311,6 +319,7 @@ JSONValue WriteRelease(const Release& r) {
     o.Set("version", r.version);
     o.Set("channel", r.channel.empty() ? std::string("stable") : r.channel);
     if (!r.date.empty()) o.Set("date", r.date);
+    if (!r.published.empty()) o.Set("published", r.published);
     if (!r.notes.Empty()) o.Set("notes", WriteText(r.notes));
     if (!r.depends.empty()) {
         JSONValue deps = JSONValue::MakeArray();
@@ -391,6 +400,12 @@ JSONValue WriteComponent(const Component& c) {
     if (c.requiresAccount) o.Set("requires_account", true);
     if (c.openSource) o.Set("open_source", true);
     if (c.featured) o.Set("featured", true);
+    if (!c.rating.Empty()) {
+        JSONValue rating = JSONValue::MakeObject();
+        rating.Set("average", c.rating.average);
+        rating.Set("count", c.rating.count);
+        o.Set("rating", std::move(rating));
+    }
     if (!c.sourceUrl.empty()) o.Set("source_url", c.sourceUrl);
     if (!c.supportUrl.empty()) o.Set("support_url", c.supportUrl);
     if (!c.privacyUrl.empty()) o.Set("privacy_url", c.privacyUrl);
@@ -405,6 +420,10 @@ JSONValue WriteComponent(const Component& c) {
 }
 
 } // namespace
+
+double Rating::Value() const {
+    return Empty() || average.size() != 3 ? 0.0 : (average[0] - '0') + (average[2] - '0') / 10.0;   // "4.6", whatever the locale's comma
+}
 
 ComponentKind ParseComponentKind(std::string_view text) {
     if (text == "runtime") return ComponentKind::Runtime;
@@ -686,10 +705,10 @@ Result<Catalog> ParseCatalog(const std::string& jsonText) {
     if (!catalog.marketUrl.empty() && catalog.marketUrl.rfind("https://", 0) != 0 && catalog.marketUrl.rfind("http://", 0) != 0) {
         return Result<Catalog>::Failure(ErrorCode::ParseError, "The marketplace service is an http(s) URL", catalog.marketUrl);
     }
-    catalog.accountUrl = root.Get("account_url").GetString();
-    if (!catalog.accountUrl.empty() && catalog.accountUrl.rfind("https://", 0) != 0 && catalog.accountUrl.rfind("http://", 0) != 0) {
-        return Result<Catalog>::Failure(ErrorCode::ParseError, Tr("The account service is an http(s) URL"), catalog.accountUrl);
-    }
+    // Advertisements are no reason to refuse a catalog: an address that is
+    // none is taken for a store that shows none.
+    catalog.promoteUrl = root.Get("promote_url").GetString();
+    if (catalog.promoteUrl.rfind("https://", 0) != 0 && catalog.promoteUrl.rfind("http://", 0) != 0) catalog.promoteUrl.clear();
     catalog.licenceKey = root.Get("licence_key").GetString();
     if (!catalog.licenceKey.empty()) {
         std::vector<uint8_t> bytes;
@@ -766,7 +785,7 @@ std::string SerializeCatalog(const Catalog& catalog) {
     if (!catalog.paymentUrl.empty()) root.Set("payment_url", catalog.paymentUrl);
     if (!catalog.licenceKey.empty()) root.Set("licence_key", catalog.licenceKey);
     if (!catalog.marketUrl.empty()) root.Set("market_url", catalog.marketUrl);
-    if (!catalog.accountUrl.empty()) root.Set("account_url", catalog.accountUrl);
+    if (!catalog.promoteUrl.empty()) root.Set("promote_url", catalog.promoteUrl);
     if (!catalog.codes.empty()) {
         JSONValue codes = JSONValue::MakeArray();
         for (const PromoCode& c : catalog.codes) codes.Append(WriteCode(c));

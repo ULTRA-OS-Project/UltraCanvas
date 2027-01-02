@@ -1,6 +1,5 @@
 // Apps/UltraStoreAdmin/core/PageFrame.cpp
 // The frame of the pages the publish folder carries (PageFrame.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PageFrame.h"
 

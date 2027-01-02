@@ -1,20 +1,18 @@
 """A text message to a phone: the code that proves an affiliate's number.
 
-The portal has no provider of its own. With TEXT_GATEWAY_URL set, a text
-is one HTTPS POST to it - `to` and `text` as form fields, the bearer token
-TEXT_GATEWAY_TOKEN - which is what the gateways of the SMS providers take,
-or a few lines in front of one. Without it nothing can be sent: on a
-developer's machine and in the tests the text is kept in `outbox`, and in
-production the affiliate's number is confirmed by the operator at the
+It goes through BudgetSMS (its "HTTP API Specification"): one GET with the
+account (BUDGETSMS_USERNAME, _USERID, _HANDLE), the sender (BUDGETSMS_FROM),
+the number and the text. The answer's text says how it went - "OK <id>" or
+"ERR <code>" - not its HTTP status. Without the account nothing can be sent:
+on a developer's machine and in the tests the text is kept in `outbox`, and
+in production the affiliate's number is confirmed by the operator at the
 review instead.
-
-Version: 0.10.0
 """
 
 from __future__ import annotations
 
+import http.client
 import logging
-import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -23,28 +21,50 @@ from django.conf import settings
 log = logging.getLogger(__name__)
 outbox: list[tuple[str, str]] = []   # (number, text): what a developer's machine and the tests "sent"
 
+BUDGETSMS_URL = "https://api.budgetsms.net/sendsms/"
+# The errors the operator can do something about; the others are in chapter 11
+# of the specification.
+BUDGETSMS_ERRORS = {
+    "1001": "the account has not enough credit",
+    "1002": "wrong username, userid or handle",
+    "1003": "the account is not active",
+    "1004": "the account does not allow this server's IP address",
+}
+
 
 class TextError(Exception):
-    pass
+    """Its words are for the person who asked for the text; why it failed is in the log."""
 
 
 def can_send() -> bool:
-    return bool(settings.TEXT_GATEWAY_URL) or settings.DEBUG or settings.RUNNING_TESTS
+    return bool(settings.BUDGETSMS_HANDLE) or settings.DEBUG or settings.RUNNING_TESTS
 
 
 def send_text(number: str, text: str) -> None:
-    if not settings.TEXT_GATEWAY_URL:
+    if not settings.BUDGETSMS_HANDLE:
         if not (settings.DEBUG or settings.RUNNING_TESTS):
             raise TextError("The store cannot send text messages yet")
         outbox.append((number, text))
         log.info("Text to %s: %s", number, text)
         return
-    request = urllib.request.Request(
-        settings.TEXT_GATEWAY_URL, data=urllib.parse.urlencode({"to": number, "text": text}).encode(),
-        headers={"Authorization": f"Bearer {settings.TEXT_GATEWAY_TOKEN}"} if settings.TEXT_GATEWAY_TOKEN else {})
+    shown = f"…{number[-2:]}"   # the log is not private
+    query = urllib.parse.urlencode({
+        "username": settings.BUDGETSMS_USERNAME, "userid": settings.BUDGETSMS_USERID, "handle": settings.BUDGETSMS_HANDLE,
+        "from": settings.BUDGETSMS_FROM, "to": "".join(c for c in number if c.isdigit()), "msg": text})
+    failed = TextError("The text could not be sent. Check the number, or try again later.")
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:   # noqa: S310 - the operator's own configured https address
-            if response.status >= 300:
-                raise TextError(f"The text gateway answered {response.status}")
-    except (urllib.error.URLError, OSError) as error:
-        raise TextError(f"The text could not be sent: {error}") from error
+        with urllib.request.urlopen(f"{BUDGETSMS_URL}?{query}", timeout=15) as response:   # noqa: S310 - a fixed https address
+            answer = response.read(200).decode("utf-8", "replace").split()
+    except (OSError, http.client.HTTPException) as error:
+        log.warning("Text to %s not sent: %s", shown, error)
+        raise failed from error
+    result, detail = (answer + ["", ""])[:2]
+    if result == "OK":
+        # The id is what BudgetSMS asks for when a text did not arrive.
+        log.info("Text to %s handed to BudgetSMS, id %s", shown, detail)
+        return
+    if result == "ERR":
+        log.warning("Text to %s not sent: BudgetSMS error %s (%s)", shown, detail, BUDGETSMS_ERRORS.get(detail, "see its error codes"))
+    else:
+        log.warning("Text to %s not sent: BudgetSMS answered neither OK nor ERR", shown)
+    raise failed

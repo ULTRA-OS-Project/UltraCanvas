@@ -51,8 +51,6 @@
 //           }
 //   }
 //
-// Version: 0.2.0 - the server's status, for a monitor (UltraDb_ServerStatus)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

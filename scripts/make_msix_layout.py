@@ -125,6 +125,7 @@ NOTIFICATION_ACTIVATORS = {
     "UltraToDo": "org.ultraos.ultratodo",
     "UltraFeedback": "org.ultraos.ultrafeedback",
     "ChatCube": "org.ultraos.chatcube",
+    "ultrastoreadmin": "org.ultraos.ultrastoreadmin",   # never in the public package; the check pairs it with its folder
 }
 # The argument Windows starts the program with for a click; the program sees
 # it (UltraCanvas::IsNotificationActivationArgument) and opens no file for it.
@@ -158,8 +159,7 @@ def notification_activator_class_id(app_id: str) -> str:
 #   - a program with a desktop entry (Apps/*/*.desktop, which the Linux menus
 #     read too), named as the entry names it, described by its Comment= and
 #     drawn with its Icon= from media/appicon/;
-#   - a GUI-subsystem program without one (Texter, UltraCanvasDemo,
-#     UltraFiler), under its own name;
+#   - a GUI-subsystem program without one, under its own name;
 #   - never a console program without one (ultramsg, videofx): that is a
 #     command-line tool. Nor a console companion (<App>.com): the entry
 #     starts the .exe.
@@ -341,9 +341,9 @@ def render_pngs(magick: List[str], source: str,
     """Render `source` centred on transparent squares, one per output.
 
     Each output is (path, size, fill): `fill` is the share of the square the
-    icon may take. The icons are not all square (Demo.png is 847x917), so they
-    are fitted, not stretched. One ImageMagick run per icon, not per file:
-    process start-up is what costs on Windows.
+    icon may take. The icons are not all square (UltraCanvas.png is
+    945x1024), so they are fitted, not stretched. One ImageMagick run per
+    icon, not per file: process start-up is what costs on Windows.
     """
     cmd = magick + [source, "-strip", "-background", "none"]
     for path, size, fill in outputs:
@@ -410,7 +410,8 @@ def copy_dist(dist: str, layout: str) -> None:
 #     table names - the LaTeX module, libvips' loaders, libheif's codecs,
 #     ImageMagick's coders and their configuration - with theirs;
 #   - the media the framework and the application read (APP_MEDIA), not the
-#     demo's samples, videos and 3D scenes;
+#     demo's samples, videos and 3D scenes - but for the demo itself, which
+#     shows them, with its documentation and source pages (APP_RESOURCES);
 #   - cacert.pem (HTTPS) and UltraCanvas-Package.ini (which build this is).
 #   - the companions (scripts/companion_programs.txt): the programs of the
 #     suite every application starts by name, beside its .exe where
@@ -423,7 +424,11 @@ def copy_dist(dist: str, layout: str) -> None:
 #     AppUserModelID, and its toast activator is declared with it - started
 #     as a plain process it ran under the application that started it, its
 #     toasts headed with that one's name, and a click on one after it quit
-#     reached no activator.
+#     reached no activator. Not in the package for the Microsoft Store
+#     (--store): Partner Center refuses any <Application> with
+#     AppListEntry="none", beside a visible one too ("specifies a headless
+#     app"), unless Microsoft gave the product the HeadlessAppBypass waiver.
+#     There a companion is only a file, and starts as that plain process.
 # Not the other programs: an application that starts another one of the suite
 # (UltraDesktop its applications, UOS-Settings the tools) does not find it in
 # a package of its own.
@@ -435,11 +440,25 @@ def copy_dist(dist: str, layout: str) -> None:
 # windows show).
 APP_MEDIA = ["fonts", "icons", "appicon", "lib", "locale", "emoji", "microtex", "docs"]
 
+# What an application reads under Resources/ beyond APP_MEDIA, by the
+# program's name: folders, copied whole. The demo's pages show the samples
+# under media/, the documentation under Docs/ and the page's own source
+# ("View Source"); without these its package opened to empty pages.
+# test_make_msix_layout.py holds this list against the paths the demo's
+# sources name.
+APP_RESOURCES = {
+    "UltraCanvasDemo": ["media", "Docs", "DemoApp"],
+}
+
 # A plug-in family only its own application loads, by the program's name:
 # ChatCube's network providers and TDLib, some tens of megabytes.
 PLUGIN_FAMILY_OWNER = {"UltraIM": "ChatCube"}
 
 APP_FILES = ["cacert.pem", "UltraCanvas-Package.ini"]
+
+# The notices of the bundled libraries and fonts, which go with every copy: a
+# dist/ without them is not packaged.
+NOTICES = "THIRD_PARTY_LICENSES.md"
 APP_MODULE_FOLDERS = ["lib", "etc"]
 
 COMPANION_LIST = os.path.join(REPO_ROOT, "scripts", "companion_programs.txt")
@@ -491,7 +510,18 @@ def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
     for name in APP_FILES:
         if os.path.isfile(os.path.join(dist, name)):
             shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
+    if not os.path.isfile(os.path.join(dist, NOTICES)):
+        fail(f"{dist}/ has no {NOTICES}, which every package carries - run package-win.sh again")
+    shutil.copy2(os.path.join(dist, NOTICES), os.path.join(layout, NOTICES))
+    resources = APP_RESOURCES.get(exe, [])
+    for name in resources:
+        source = os.path.join(dist, "Resources", name)
+        if not os.path.isdir(source):
+            fail(f"{source} is not there, which {exe} shows - run package-win.sh again")
+        shutil.copytree(source, os.path.join(layout, "Resources", name))
     for name in APP_MEDIA:
+        if "media" in resources:
+            break   # copied whole above
         source = os.path.join(dist, "Resources", "media", name)
         if os.path.isdir(source):
             shutil.copytree(source, os.path.join(layout, "Resources", "media", name))
@@ -702,6 +732,10 @@ def main() -> None:
                         help="declare the restricted capability allowElevation, so UltraFiler's "
                              "'Delete as administrator' works from the package (the Store grants "
                              "it only on request)")
+    parser.add_argument("--store", action="store_true",
+                        help="the package goes to the Microsoft Store, which refuses an "
+                             "application hidden from the Start menu: with --app, a companion "
+                             "(UltraFeedback) is only a file of the package, not an application")
     parser.add_argument("--unsigned-test", action="store_true",
                         help=f"add {UNSIGNED_PUBLISHER_OID} to the Publisher, so Windows 11 "
                              "installs the unsigned package with Add-AppxPackage -AllowUnsigned")
@@ -738,7 +772,8 @@ def main() -> None:
                  "(a GUI program, or one with a desktop entry)")
         if args.app_display_name:
             apps[0].display_name = args.app_display_name
-        add_companions(apps, everything, companion_programs(args.app))
+        if not args.store:
+            add_companions(apps, everything, companion_programs(args.app))
     elif args.app_display_name:
         fail("--app-display-name names the application of --app")
     for app in apps:

@@ -3,11 +3,6 @@
 // Loads OCR-demo.png by default and lets the user open an alternative
 // image via the native file dialog. Recognised text is shown in a
 // read-only text area.
-// Version: 0.3.0 - the shared page look (UltraCanvasDemoPageKit): the two
-//                  cards in a wrapping row, labels and buttons sized to their text
-// Version: 0.2.0 - Open offers FileLoader's picture types
-// Version: 0.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

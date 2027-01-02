@@ -4,9 +4,6 @@
 // was given. The default is the media viewer's own ten minutes, zero ("never")
 // survives a save, and a hand-edited value is brought into the range or, when
 // it is not a number, left at what was there. Works in a temporary folder.
-// Version: 1.1.0 - playback.autoreplay
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraViewerSettings.h"

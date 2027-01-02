@@ -1,7 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsCursor.cpp
 // Win32 cursor management implementation
-// Version: 1.2.0 - image cursors kept per screen scaling; magnifier from its picture
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 // The image header goes before windows.h, as in UltraCanvasWindowsWindow.cpp.

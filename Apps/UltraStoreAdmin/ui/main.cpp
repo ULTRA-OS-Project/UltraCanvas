@@ -4,7 +4,6 @@
 // (UltraCanvasSingleInstance.h): a second start brings the running window
 // forward. The commands never initialise the application, so they run on a
 // headless machine and in CI.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 #include "Commands.h"
@@ -12,6 +11,7 @@
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasConfig.h"
+#include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
 
@@ -41,7 +41,9 @@ void OnSignal(int) {
 } // namespace
 
 int main(int argc, char** argv) {
-    const std::vector<std::string> args(argv + 1, argv + argc);
+    std::vector<std::string> args;
+    for (int i = 1; i < argc; ++i)
+        if (!IsNotificationActivationArgument(argv[i])) args.push_back(argv[i]);   // Windows adds one when a click on a notification starts it
     std::string storeDir = UltraStoreAdmin::DefaultAdminStoreDir();
     bool window = args.empty();
     if (args.size() == 2 && args[0] == "--store") {

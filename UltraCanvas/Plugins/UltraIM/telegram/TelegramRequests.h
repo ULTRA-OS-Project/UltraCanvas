@@ -2,25 +2,6 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
-// Version: 0.1.12 - reactions: AddReaction, RemoveReaction, GetAvailableReactions; ReadMessage
-// Version: 0.1.11 - a media message in the layout of the TDLib in use: from 1.8.65 the file and its details
-//                   in an object of their own (inputPhoto, inputVideo, inputDocument, inputVoiceNote);
-//                   NestedMediaFor, SetNestedMedia
-// Version: 0.1.10 - SendPhoto takes the picture's size (inputMessagePhoto's width and height)
-// Version: 0.1.9 - GetChatHistory: onlyLocal, what the database holds without the network
-// Version: 0.1.8 - the proxy TDLib connects through: AddProxy, DisableProxy, GetProxies, RemoveProxy;
-//                  SetNetworkAvailable
-// Version: 0.1.7 - GetSupergroupMembers (a page of them, the recent ones first)
-// Version: 0.1.6 - a group after it is made: SetChatTitle, AddChatMembers, RemoveChatMember, LeaveChat,
-//                  DeleteChatHistory, GetBasicGroupFullInfo
-// Version: 0.1.5 - SearchChatMessages
-// Version: 0.1.5 - SendVoiceNote (inputMessageVoiceNote: an Ogg Opus recording and its length)
-// Version: 0.1.4 - SendVideo and SendDocument take a preview picture (inputThumbnail)
-// Version: 0.1.3 - DownloadFile; SendPhoto, SendVideo, SendDocument (a local file with a caption)
-// Version: 0.1.2 - RequestQrCode
-// Version: 0.1.1 - ResendCode
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -126,6 +107,9 @@ TdObject SendVoiceNote(int64_t chatId, const std::string& localPath, int32_t dur
 // as it stands, and updateFile follows as it comes in.
 TdObject DownloadFile(int32_t fileId, int32_t priority);
 TdObject EditText(int64_t chatId, int64_t messageId, const std::string& text);
+// The words with a picture, a video or a file, which editMessageText refuses
+// ("" takes them away).
+TdObject EditCaption(int64_t chatId, int64_t messageId, const std::string& caption);
 // An emoji given to a message as this account's reaction, or taken back. The
 // paid one (Telegram Stars) is neither: TDLib has a request of its own for it.
 TdObject AddReaction(int64_t chatId, int64_t messageId, const std::string& emoji);
@@ -160,6 +144,21 @@ TdObject DeleteChatHistory(int64_t chatId);
 TdObject GetBasicGroupFullInfo(int64_t basicGroupId);
 // A supergroup's members, `limit` (up to 200) from `offset`, and how many there are (chatMembers).
 TdObject GetSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limit);
+// A member out and kept out (banChatMember for good: no return by a link or
+// on their own until unbanned); unbanned, they may come back - the status
+// set to left takes them off the list; a supergroup's banned, a page of them.
+TdObject BanChatMember(int64_t chatId, int64_t userId);
+TdObject UnbanChatMember(int64_t chatId, int64_t userId);
+TdObject GetBannedSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limit);
+// A chat, or the messages named in it, reported to Telegram's moderators: the
+// option chosen ("" at first; Telegram's own id, base64, as it gave it) and
+// the words it asked for. Answered by what it needs next (ReportChatResult).
+// Someone blocked (the main block list: no messages, no calls from them) or
+// unblocked; the people blocked, a page of them (messageSenders).
+TdObject SetUserBlocked(int64_t userId, bool blocked);
+TdObject GetBlockedUsers(int32_t offset, int32_t limit);
+TdObject ReportChat(int64_t chatId, const std::string& optionId, const std::vector<int64_t>& messageIds,
+                    const std::string& text);
 TdObject Close();
 
 } // namespace Request

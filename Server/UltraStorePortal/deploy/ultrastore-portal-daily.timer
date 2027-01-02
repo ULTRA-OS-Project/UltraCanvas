@@ -1,0 +1,12 @@
+# systemctl enable --now ultrastore-portal-daily.timer
+[Unit]
+Description=UltraStore portal, the daily maintenance
+
+[Timer]
+# The portal's day is UTC's.
+OnCalendar=*-*-* 02:20:00 UTC
+# A server that was off at the time runs it when it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

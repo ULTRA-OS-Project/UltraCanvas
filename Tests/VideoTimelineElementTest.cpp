@@ -9,10 +9,6 @@
 // change to its model and feeds it back. With ULTRACANVAS_SCREENSHOT_DIR set
 // it also writes the window as video-timeline.ppm. Needs a display; skips
 // itself without one (runs under Xvfb).
-// Version: 1.0.3 - the close-gap button
-// Version: 1.0.2 - the carried drop's feedback
-// Version: 1.0.1
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"

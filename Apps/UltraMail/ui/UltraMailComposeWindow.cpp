@@ -1,36 +1,4 @@
 // Apps/UltraMail/ui/UltraMailComposeWindow.cpp
-// Version: 0.16.0 - spell checking: the Spelling button, suggestions on a right
-//                   click; AllowClose asks whether to keep an unsent message
-// Version: 0.15.0 - the formatted body is a white page in either look (Theme::StyleMessagePaper);
-//                   the attachments column follows a change of the look
-// Version: 0.14.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.13.0 - Send, the attach buttons and Cancel on top; every
-//                   formatting tool in one row; Font and Size show the text
-//                   at the cursor; the attachments under the body or in a
-//                   column at its right (SetAttachmentsRight)
-// Version: 0.12.0 - the formatting tools and the body share one framed card
-//                   (the tools on a tinted strip on top); Send, Attach file and
-//                   Cloud link carry icons, Plain text | Formatted too
-// Version: 0.11.1 - the body editor shows no missing-fonts notice
-// Version: 0.11.0 - a recipient suggestion's right-click menu: Edit contact,
-//                   Delete address, Set as SPAM
-// Version: 0.10.1 - the cloud link picker gets the shared cloud service
-// Version: 0.10.0 - To / Cc / Bcc complete names and addresses from the address book
-// Version: 0.9.0 - a Bcc toggle beside Cc shows the Bcc row; a draft with blind
-//                  copies (a mailto: link's bcc) opens with it shown, so none is
-//                  sent without being seen
-// Version: 0.8.0 - Quote + / Quote − in the formatting toolbar
-// Version: 0.7.0 - one view per compose window: what answers after the window
-//                  closed holds the view weakly
-// Version: 0.6.0 - the full formatting toolbar (UltraMailFormatBar) and the
-//                  Plain text | Formatted switch
-// Version: 0.5.0 - a formatted draft is edited in a rich text editor with a B /
-//                  I / U / list row
-// Version: 0.4.0 - flex layout that follows the window: label · input rows,
-//                  a body that takes the remaining height, an attachment row
-//                  shown only while there are attachments, and a bottom
-//                  toolbar (Send primary, Attach…, Cancel on the right).
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailComposeWindow.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -48,6 +16,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <ctime>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -134,8 +103,8 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     Theme::FitToLabel(cloudBtn, 120);
     Theme::StyleSecondary(cloudBtn);
     Theme::SetButtonIcon(cloudBtn, "cloud");
-    cloudBtn->SetTooltip(cloud_ ? "Upload a file to cloud storage, or pick one, and put its share link into the message"
-                                : "Cloud storage is not set up in this application");
+    cloudBtn->SetTooltip(cloud_ ? Tr("Upload a file to cloud storage, or pick one, and put its share link into the message")
+                                : Tr("Cloud storage is not set up in this application"));
     cloudBtn->onClick = [this]() { ChooseCloudLink(); };
     toolbar->AddChild(cloudBtn);
 
@@ -160,6 +129,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     root_->AddChild(Theme::MakeDivider("cTopRule"));
 
     // Header fields: a quiet label beside a full-width input.
+    captions_.clear();
     auto addField = [this](const std::string& id, const std::string& caption,
                            const std::shared_ptr<UltraCanvasTextInput>& input)
                            -> std::shared_ptr<UltraCanvasContainer> {
@@ -169,8 +139,8 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Lbl", caption, Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions_.push_back(label);
         Theme::StyleInput(input);
         row->AddChild(input);
         input->layoutItem.SetFlexGrow(1);
@@ -213,12 +183,12 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     to_ = makeRecipientField("cTo");
     to_->SetText(Join(draft_.to));
     to_->SetPlaceholder(Tr("recipient@example.com, …"));
-    addField("cTo", "To", to_);
+    addField("cTo", Tr("To"), to_);
 
     cc_ = makeRecipientField("cCc");
     cc_->SetText(Join(draft_.cc));
     cc_->SetPlaceholder(Tr("Optional"));
-    auto ccRow = addField("cCc", "Cc", cc_);
+    auto ccRow = addField("cCc", Tr("Cc"), cc_);
 
     // Blind copies: the Bcc toggle at the end of the Cc row shows their row.
     // A draft that has some (a mailto: link's bcc, a reopened draft) opens
@@ -227,7 +197,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     bcc_ = makeRecipientField("cBcc");
     bcc_->SetText(Join(draft_.bcc));
     bcc_->SetPlaceholder(Tr("Hidden from the other recipients"));
-    bccRow_ = addField("cBcc", "Bcc", bcc_);
+    bccRow_ = addField("cBcc", Tr("Bcc"), bcc_);
     const bool showBcc = !draft_.bcc.empty();
     bccRow_->SetVisible(showBcc);
 
@@ -248,7 +218,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     subject_ = CreateTextInput("cSubj", 0, 0, 0, Theme::kControlHeight);
     subject_->SetText(draft_.subject);
     subject_->SetPlaceholder(Tr("Subject"));
-    addField("cSubj", "Subject", subject_);
+    addField("cSubj", Tr("Subject"), subject_);
 
     // Security: off, or a method to sign and/or encrypt with. A reply to
     // encrypted mail comes here encrypted (Composer::Reply).
@@ -261,15 +231,16 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
         row->layout.SetFlexRow()
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        auto label = Theme::MakeLine("cSecureLbl", "Security", Theme::kControlHeight,
+        auto label = Theme::MakeLine("cSecureLbl", Tr("Security"), Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions_.push_back(label);
         secureMethod_ = CreateSegmentedControl("cSecure", 0, 0, 90.0f * (methods.size() + 1),
                                                Theme::kControlHeight);
         Theme::StyleSegmented(secureMethod_);
-        secureMethod_->AddSegment("Off");
+        secureMethod_->AddSegment(Tr("Off"));
         for (const std::string& m : methods) secureMethod_->AddSegment(m);
+        Theme::FitToLabel(secureMethod_, 90.0f * (methods.size() + 1));
         secureMethod_->SetTooltip(Tr("Sign and encrypt the message with S/MIME (a certificate) or "
                                   "OpenPGP (a key in GnuPG)"));
         int chosen = 0;
@@ -282,14 +253,15 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
                               const std::string& tip) {
             auto box = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 90.0f, Theme::kControlHeight, text);
             box->SetFontSize(Theme::SizeBody());
+            Theme::FitToLabel(box, 90);
             box->SetChecked(checked);
             box->SetTooltip(tip);
             row->AddChild(box);
             return box;
         };
-        signBox_ = makeBox("cSign", "Sign", chosen > 0 ? draft_.sign : true,
+        signBox_ = makeBox("cSign", Tr("Sign"), chosen > 0 ? draft_.sign : true,
                            Tr("Signed: the recipient can check that it is from you and unchanged"));
-        encryptBox_ = makeBox("cEncrypt", "Encrypt", chosen > 0 && draft_.encrypt,
+        encryptBox_ = makeBox("cEncrypt", Tr("Encrypt"), chosen > 0 && draft_.encrypt,
                               Tr("Encrypted: only the recipients (and you) can read it; every "
                                  "recipient needs a certificate or key"));
         auto sync = [this]() {
@@ -355,8 +327,9 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
         style.iconSize = Theme::kButtonIcon;
         mode_->SetStyle(style);
     }
-    mode_->AddSegment("Plain text", Theme::MailIcon("plain-text"));
-    mode_->AddSegment("Formatted", Theme::MailIcon("formatted"));
+    mode_->AddSegment(Tr("Plain text"), Theme::MailIcon("plain-text"));
+    mode_->AddSegment(Tr("Formatted"), Theme::MailIcon("formatted"));
+    Theme::FitToLabel(mode_, 200);
     mode_->SetTooltip(Tr("Plain text, or formatted text (sent as HTML with a plain-text version)"));
     mode_->onSegmentSelected = [this](int segment) {
         if (!switchingMode_) SetFormatted(segment == 1);
@@ -403,6 +376,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     spelling_ = std::make_shared<ComposeSpelling>();
     spelling_->SetFormatted(formatted_);
     spelling_->Attach(body_, rich_, spellBtn, parent_);
+    spelling_->CheckSubject(subject_);
     ShowMode();
 
     // Attachment chips under the body, or in a column at its right
@@ -462,7 +436,9 @@ void ComposeView::PlaceAttachments() {
 }
 
 void ComposeView::Resize(float width, float height) {
-    if (root_) root_->SetElementSize(Size2Df(width, height));
+    if (!root_) return;
+    root_->SetElementSize(Size2Df(width, height));
+    Theme::FitCaptions(captions_, kLabelWidth);   // in its window now, so its texts can be measured
 }
 
 void ComposeView::RefreshAttachments() {
@@ -537,10 +513,16 @@ void ComposeView::SetFormatted(bool formatted, bool ask) {
         parent_);
 }
 
-void ComposeView::InsertLink(const std::string& name, const std::string& url) {
+void ComposeView::InsertLink(const std::string& name, const std::string& url, int64_t expiresAt) {
+    // In front of the address, which can be some hundred characters long. The
+    // month as a word: whoever reads this may write their dates another way.
+    const std::string label = expiresAt <= 0 ? name
+        : TrF("{0} (link works until {1})", name,
+              UltraLocalisation::FormatDateTime(static_cast<std::time_t>(expiresAt),
+                                                UltraLocalisation::DateStyle::Long));
     if (formatted_ && rich_) {
         // At the caret, the address as a link.
-        rich_->InsertText(name + ": ");
+        rich_->InsertText(label + ": ");
         UCRichDocumentEditor& editor = rich_->GetEditor();
         const RichDocPosition start = editor.GetCaret();
         rich_->InsertText(url);
@@ -553,7 +535,7 @@ void ComposeView::InsertLink(const std::string& name, const std::string& url) {
     if (!body_) return;
     std::string text = body_->GetText();
     if (!text.empty() && text.back() != '\n') text += "\n";
-    text += "\n" + name + ": " + url + "\n";
+    text += "\n" + label + ": " + url + "\n";
     body_->SetText(text);
 }
 
@@ -566,7 +548,7 @@ void ComposeView::ChooseFileToAttach() {
             auto self = weak.lock();
             if (!self || result != DialogResult::OK || path.empty()) return;
             if (!self->AttachFile(path))
-                UltraCanvasDialogManager::ShowError("Could not read " + path, Tr("Attach file"),
+                UltraCanvasDialogManager::ShowError(TrF("Could not read {0}", path), Tr("Attach file"),
                                                     nullptr, self->parent_);
         });
 }
@@ -582,7 +564,8 @@ void ComposeView::ChooseCloudLink() {
     // service until it ends, even after this window has closed.
     UltraCloud::ShowCloudLinkPicker(parent_, cloud_,
         [weak = weak_from_this()](const UltraCloud::CloudLinkPick& pick) {
-            if (auto self = weak.lock()) self->InsertLink(pick.entry.name, pick.link.url);
+            if (auto self = weak.lock())
+                self->InsertLink(pick.entry.name, pick.link.url, pick.link.expiresAt);
         });
 }
 

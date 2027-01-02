@@ -14,11 +14,6 @@
 // Embedded by UltraCanvasMediaViewer as the display for MediaKind::Font, and
 // usable on its own - a font manager, or a font picker that wants to show
 // coverage rather than just a family name.
-// Version: 1.2.0 - a press in the grid takes the keyboard focus, so the arrows work after a click
-// Version: 1.1.0 - FontViewerStyle::FromTheme, ApplyTheme: the viewer follows the theme; a SetStyle by hand stops
-//                  the following
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASFONTVIEWER_H
@@ -129,6 +124,9 @@ namespace UltraCanvas {
         // ===== ELEMENT =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the glyphs, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
         // Resizing re-flows the grid: the column count comes from the width,
         // so the scroll range and every cell position move with it. Both
@@ -184,6 +182,7 @@ namespace UltraCanvas {
         // not resize us does not re-place it.
         float reflowedWidth = -1.0f;
         float reflowedHeight = -1.0f;
+        int reflowedBar = -1;      // the scrollbar's width it was flowed for
 
         int cellSize = 56;
         int scrollOffsetY = 0;

@@ -1,10 +1,9 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.cpp
 // A spiral plot on the chart engine.
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -18,9 +17,7 @@ constexpr double kArcStep = 3.0 * kPi / 180.0;     // a point at least every 3 d
 constexpr double kColorBarHeight = 46.0;
 
 std::string Fixed(double v, int decimals) {
-    char buffer[48];
-    std::snprintf(buffer, sizeof(buffer), "%.*f", std::clamp(decimals, 0, 6), v);   // locale-ok: display text
-    return buffer;
+    return ChartNumber(v, std::clamp(decimals, 0, 6));
 }
 
 } // namespace

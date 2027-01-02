@@ -1,7 +1,5 @@
 # Tests/CMakeLists.txt
 # UltraCanvas Test Applications
-# Version: 1.0.0
-# Last Modified: 2026-01-30
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -314,6 +312,7 @@ if(TARGET UltraCanvas AND TARGET UltraNet)
     target_include_directories(UltraWebDownloadsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_uw_dir})
     target_compile_features(UltraWebDownloadsTest PRIVATE cxx_std_20)
     target_link_libraries(UltraWebDownloadsTest PRIVATE UltraNet UltraCanvas)
+    target_compile_definitions(UltraWebDownloadsTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(UltraWebDownloadsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -393,6 +392,8 @@ endif()
 
 add_executable(FileLockTest ${FILE_LOCK_SOURCES})
 target_include_directories(FileLockTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+# FileLockText goes through Tr; UltraLocalisation is UI-free.
+target_link_libraries(FileLockTest PRIVATE UltraLocalisation)
 target_compile_features(FileLockTest PRIVATE cxx_std_20)
 if(ULTRACANVAS_HAS_NATIVE_FILE_LOCK)
     target_compile_definitions(FileLockTest PRIVATE ULTRACANVAS_HAS_NATIVE_FILE_LOCK)
@@ -604,7 +605,9 @@ add_executable(PortableDevicesTest
 )
 target_include_directories(PortableDevicesTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
 target_compile_features(PortableDevicesTest PRIVATE cxx_std_20)
-target_link_libraries(PortableDevicesTest PRIVATE Threads::Threads)
+# What a build without a backend answers goes through Tr; UltraLocalisation is
+# UI-free.
+target_link_libraries(PortableDevicesTest PRIVATE Threads::Threads UltraLocalisation)
 set_target_properties(PortableDevicesTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
@@ -683,6 +686,8 @@ message(STATUS "  Building SpellCheckerTest...")
 add_executable(SpellCheckerTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpellCheckerTest.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasSpellChecker.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckSpacing.cpp
+    ${ULTRACANVAS_CORE_DIR}/SpellCheckCommonWords.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckLanguageNames.cpp
     ${ULTRACANVAS_CORE_DIR}/SpellCheckBackendHunspell.cpp
     ${ULTRACANVAS_ROOT}/UltraCanvas/OS/WASM/UltraCanvasSpellCheckSupport.cpp
@@ -742,6 +747,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TextAreaSpellCheckTest")
 else()
     message(STATUS "  TextAreaSpellCheckTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXT INPUT SPELL CHECK RUNTIME TEST =====
+# A one-line field: marks, the menu by mouse and key, words corrected as they
+# are typed. Has a dictionary of its own; skips itself when there is no DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextInputSpellCheckTest...")
+    add_executable(TextInputSpellCheckTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextInputSpellCheckTest.cpp
+    )
+    target_include_directories(TextInputSpellCheckTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextInputSpellCheckTest PRIVATE cxx_std_20)
+    target_link_libraries(TextInputSpellCheckTest PRIVATE UltraCanvas)
+    set_target_properties(TextInputSpellCheckTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextInputSpellCheckTest COMMAND TextInputSpellCheckTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextInputSpellCheckTest")
+else()
+    message(STATUS "  TextInputSpellCheckTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== RICH TEXT EDIT ELEMENT TEST =====
@@ -912,6 +938,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FontChangeRepaintTest")
 else()
     message(STATUS "  FontChangeRepaintTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== PARTIAL REPAINT TEST =====
+# What an element asks to have drawn again covers everything it draws, also at a
+# fraction of a pixel: the frame of a change leaves the screen a frame of
+# everything would, headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building PartialRepaintTest...")
+    add_executable(PartialRepaintTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/PartialRepaintTest.cpp
+    )
+    target_include_directories(PartialRepaintTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PartialRepaintTest PRIVATE cxx_std_20)
+    target_link_libraries(PartialRepaintTest PRIVATE UltraCanvas)
+    set_target_properties(PartialRepaintTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PartialRepaintTest COMMAND PartialRepaintTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PartialRepaintTest")
+else()
+    message(STATUS "  PartialRepaintTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== FONT COVERAGE TEST =====
@@ -1334,6 +1382,56 @@ else()
     message(STATUS "  KanbanFileDropTest skipped (UltraCanvas or charts not present)")
 endif()
 
+# ===== ULTRADESKTOP CARD CONTENT TEST =====
+# What a paste brings to the Sticker board: the clipboard read into files, a
+# text or a picture, a text split into a note, the files the board keeps for
+# itself. Headless, over a clipboard of its own.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopCardContentTest...")
+    add_executable(UltraDesktopCardContentTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopCardContentTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCardContent.cpp
+    )
+    target_include_directories(UltraDesktopCardContentTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopCardContentTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopCardContentTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopCardContentTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopCardContentTest COMMAND UltraDesktopCardContentTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopCardContentTest")
+else()
+    message(STATUS "  UltraDesktopCardContentTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP APPLICATION MEMORY TEST =====
+# The order of the Task Manager's Memory page: by name, processes or memory,
+# either way round. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopApplicationMemoryTest...")
+    add_executable(UltraDesktopApplicationMemoryTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopApplicationMemoryTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopApplicationMemory.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
+    )
+    target_include_directories(UltraDesktopApplicationMemoryTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopApplicationMemoryTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopApplicationMemoryTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopApplicationMemoryTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopApplicationMemoryTest COMMAND UltraDesktopApplicationMemoryTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopApplicationMemoryTest")
+else()
+    message(STATUS "  UltraDesktopApplicationMemoryTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== EMBEDDED WINDOW MANAGER TEST =====
 # The in-program window manager (Android's desktop mode, MobilePC):
 # placement, stacking bands, focus, title bars kept with their windows,
@@ -1526,16 +1624,50 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== KEY SHORTCUT TEST =====
+# Key combinations as text and from key events (KeyShortcut), the field that
+# takes one by its being pressed (UltraCanvasShortcutInput, no window), and
+# UltraDesktop's shortcuts: what they come with, chosen, across a save, taken
+# twice, and let go while UOS-Settings asks for a new one.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building KeyShortcutTest...")
+    add_executable(KeyShortcutTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/KeyShortcutTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(KeyShortcutTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(KeyShortcutTest PRIVATE cxx_std_20)
+    target_link_libraries(KeyShortcutTest PRIVATE UltraCanvas)
+    set_target_properties(KeyShortcutTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME KeyShortcutTest COMMAND KeyShortcutTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: KeyShortcutTest")
+else()
+    message(STATUS "  KeyShortcutTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ULTRADESKTOP WIDGET FEEDS TEST =====
 # What the desktop's widgets read, with no network: Open-Meteo's forecast and
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
-# Yahoo Finance's chart answer and the symbols a person types; the request
-# addresses in a comma-decimal locale; the widget settings across a save;
-# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for.
+# Yahoo Finance's chart answer, the symbols a person types and the stock
+# indexes' closes with their days; the request addresses in a comma-decimal
+# locale; the widget settings across a save;
+# Open-Meteo's air quality answer, the system monitor's readings and what the memory is used for;
+# the news feeds the board offers. ctest runs it with no network; by hand,
+# `UltraDesktopWidgetFeedsTest --check-sources [text]` reads those feeds from their publishers.
 if(TARGET UltraCanvas)
     message(STATUS "  Building UltraDesktopWidgetFeedsTest...")
     add_executable(UltraDesktopWidgetFeedsTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthTiles.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
@@ -1544,7 +1676,12 @@ if(TARGET UltraCanvas)
         ${ULTRACANVAS_INCLUDE_DIR}
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
     target_compile_features(UltraDesktopWidgetFeedsTest PRIVATE cxx_std_20)
-    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraCanvas)
+    # UltraClipboardHistory: the folding the countries are ordered by.
+    target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraClipboardHistory UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopWidgetFeedsTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopWidgetFeedsTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
     set_target_properties(UltraDesktopWidgetFeedsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -1553,6 +1690,64 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
 else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP EARTH MOVIE TEST =====
+# The Earth card's kept pictures as a video file, made by VideoFX and read back
+# by it. By hand, `UltraDesktopEarthMovieTest --movie <collection> <view> <file>`
+# makes one of a real collection.
+if(TARGET UltraCanvas AND TARGET VideoFXUltraCanvasFormats)
+    message(STATUS "  Building UltraDesktopEarthMovieTest...")
+    add_executable(UltraDesktopEarthMovieTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopEarthMovieTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthMovie.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthTiles.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
+    )
+    target_include_directories(UltraDesktopEarthMovieTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopEarthMovieTest PRIVATE cxx_std_20)
+    target_compile_definitions(UltraDesktopEarthMovieTest PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+    target_link_libraries(UltraDesktopEarthMovieTest PRIVATE VideoFXUltraCanvasFormats UltraCanvas VideoFX::VideoFX)
+    # Beside VideoFX's DLL, so Windows finds it.
+    set_target_properties(UltraDesktopEarthMovieTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${VIDEOFX_RUNTIME_DIR})
+    add_test(NAME UltraDesktopEarthMovieTest COMMAND UltraDesktopEarthMovieTest
+             WORKING_DIRECTORY ${VIDEOFX_RUNTIME_DIR})
+    message(STATUS "    Test registered: UltraDesktopEarthMovieTest")
+endif()
+
+# ===== ULTRADESKTOP RADIO TEST =====
+# The widget board's radio with no internet and no sound card: Radio Browser's
+# answer, playlists, the titles between the sound, and the player against a
+# station on this machine. By hand, `UltraDesktopRadioTest --check-radio DE`
+# asks the directory for a country's stations and plays the first of them.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_AUDIO)
+    message(STATUS "  Building UltraDesktopRadioTest...")
+    add_executable(UltraDesktopRadioTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopRadioTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
+    )
+    target_include_directories(UltraDesktopRadioTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopRadioTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopRadioTest PRIVATE UltraCanvas)
+    if(TARGET UltraNet)
+        target_link_libraries(UltraDesktopRadioTest PRIVATE UltraNet)
+        target_compile_definitions(UltraDesktopRadioTest PRIVATE ULTRADESKTOP_HAVE_NET=1)
+    endif()
+    set_target_properties(UltraDesktopRadioTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopRadioTest COMMAND UltraDesktopRadioTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopRadioTest")
 endif()
 
 # ===== ULTRA OS NEWS ADMIN CLIENT TEST =====
@@ -1569,6 +1764,22 @@ if(TARGET UltraNewsAdminCore)
     message(STATUS "    Test registered: UltraNewsAdminClientTest")
 else()
     message(STATUS "  UltraNewsAdminClientTest skipped (UltraNewsAdminCore target not present)")
+endif()
+
+# ===== ULTRACLOUD ADMIN CLIENT TEST =====
+# UltraCloud Admin's client against the store's answers, with no network: the
+# figures of a range, the hosters' prices, the ranges and the numbers typed.
+if(TARGET UltraCloudAdminCore)
+    message(STATUS "  Building UltraCloudAdminClientTest...")
+    add_executable(UltraCloudAdminClientTest ${CMAKE_CURRENT_SOURCE_DIR}/UltraCloudAdminClientTest.cpp)
+    target_include_directories(UltraCloudAdminClientTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraCloudAdminClientTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraCloudAdminClientTest PRIVATE UltraCloudAdminCore)
+    set_target_properties(UltraCloudAdminClientTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME UltraCloudAdminClientTest COMMAND UltraCloudAdminClientTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraCloudAdminClientTest")
+else()
+    message(STATUS "  UltraCloudAdminClientTest skipped (UltraCloudAdminCore target not present)")
 endif()
 
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
@@ -1785,6 +1996,30 @@ else()
     message(STATUS "  PopupOwnWindowTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
+# ===== WINDOW EXPOSE TEST =====
+# What the screen shows of a window after something was in front of it: another
+# program's window taken away or moved across, a menu, a tooltip, the window
+# unmapped and mapped again, the last pixels of a scaled one - and what it draws
+# while a screen saver window is up. Reads the X server's screen, so X11 only.
+# Skips without DISPLAY. CMAKE_DL_LIBS: libXss is loaded where it is installed.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building WindowExposeTest...")
+    add_executable(WindowExposeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WindowExposeTest.cpp
+    )
+    target_include_directories(WindowExposeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WindowExposeTest PRIVATE cxx_std_20)
+    target_link_libraries(WindowExposeTest PRIVATE UltraCanvas ${CMAKE_DL_LIBS})
+    set_target_properties(WindowExposeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WindowExposeTest COMMAND WindowExposeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WindowExposeTest")
+else()
+    message(STATUS "  WindowExposeTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
 # ===== WINDOW SHUTDOWN TEST =====
 # A window that is never closed, only destroyed: the application destroys its
 # windows before its own platform half goes (DestroyWindows), and each platform
@@ -1903,6 +2138,30 @@ else()
     message(STATUS "  TouchScrollTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SLIDER KEYBOARD TEST =====
+# A slider takes the keyboard focus, on a press and by Tab, and is moved by the
+# keys its documentation names, in every style; with two handles Tab goes from
+# the one to the other and then on; beside a canvas a drag leaves the canvas
+# its keys (SetFocusOnClick). Opens a window, so it skips itself without a
+# DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SliderKeyboardTest...")
+    add_executable(SliderKeyboardTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SliderKeyboardTest.cpp
+    )
+    target_include_directories(SliderKeyboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SliderKeyboardTest PRIVATE cxx_std_20)
+    target_link_libraries(SliderKeyboardTest PRIVATE UltraCanvas)
+    set_target_properties(SliderKeyboardTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SliderKeyboardTest COMMAND SliderKeyboardTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SliderKeyboardTest")
+else()
+    message(STATUS "  SliderKeyboardTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TOUCH HOLD TEST =====
 # A finger resting on one spot gets what a right click gets there (the
 # application's TouchHoldFired): a context menu opens and the finger's release
@@ -1953,8 +2212,8 @@ endif()
 # ===== CHATCUBE LINKS TEST =====
 # Which parts of a message's words ChatCube shows as links, and what each
 # opens (Apps/ChatCube/ui/ChatCubeLinks.cpp): http, https and www. addresses,
-# where they end, none inside a longer word and no other scheme. Plain C++,
-# no window.
+# where they end, none inside a longer word and no other scheme; and which
+# parts are not spell checked. Plain C++, no window.
 message(STATUS "  Building ChatCubeLinksTest...")
 add_executable(ChatCubeLinksTest
     ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeLinksTest.cpp
@@ -1969,12 +2228,60 @@ add_test(NAME ChatCubeLinksTest COMMAND ChatCubeLinksTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: ChatCubeLinksTest")
 
+# ===== CHATCUBE CLOUD TEST =====
+# ChatCube's large files through the ULTRA OS Cloud
+# (Apps/ChatCube/ui/ChatCubeCloud.cpp): signing in and out, what may go and
+# why not, storing, fetching, deleting what is old - against a stand-in for
+# the service. Opens no window, contacts nothing.
+if(TARGET ChatCube AND TARGET UltraCloud)
+    message(STATUS "  Building ChatCubeCloudTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeCloudTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeCloudTest.cpp
+        ${_cc_ui}/ChatCubeCloud.cpp
+    )
+    target_include_directories(ChatCubeCloudTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_definitions(ChatCubeCloudTest PRIVATE CHATCUBE_HAVE_ULTRACLOUD=1 CHATCUBE_CLOUD_SIGN_IN=1)
+    target_compile_features(ChatCubeCloudTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeCloudTest PRIVATE UltraCloud UltraCanvas UltraIM UltraNet)
+    set_target_properties(ChatCubeCloudTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeCloudTest COMMAND ChatCubeCloudTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeCloudTest")
+else()
+    message(STATUS "  Skipping ChatCubeCloudTest (ChatCube or UltraCloud not in this build)")
+endif()
+
+# ===== CHATCUBE MARKDOWN TEST =====
+# A message written in Markdown as ChatCube shows it
+# (Apps/ChatCube/ui/ChatCubeMarkdown.cpp): what reads as Markdown and what
+# stays plain, the words without their marks, each style where its words
+# are, and which links open. Plain C++, no window.
+message(STATUS "  Building ChatCubeMarkdownTest...")
+add_executable(ChatCubeMarkdownTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeMarkdownTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeMarkdown.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui/ChatCubeLinks.cpp
+)
+target_include_directories(ChatCubeMarkdownTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+target_compile_features(ChatCubeMarkdownTest PRIVATE cxx_std_20)
+set_target_properties(ChatCubeMarkdownTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME ChatCubeMarkdownTest COMMAND ChatCubeMarkdownTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: ChatCubeMarkdownTest")
+
 # ===== CHATCUBE QUOTE TEST =====
 # A reply's quote in ChatCube and the message it answers
 # (Apps/ChatCube/ui/ChatCubeViews.cpp, MessageListModel): found among those
 # shown, or kept for its quote when it is older; older history put before what
-# is shown; what stands for a message without words. The sources beside the
-# model are what its delegate paints with. Opens no window.
+# is shown; what stands for a message without words; the date floating at the
+# top of the messages. The sources beside the model are what its delegate
+# paints with. Opens no window.
 if(TARGET ChatCube)
     message(STATUS "  Building ChatCubeQuoteTest...")
     set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
@@ -1984,6 +2291,7 @@ if(TARGET ChatCube)
         ${_cc_ui}/ChatCubeTheme.cpp
         ${_cc_ui}/ChatCubeControls.cpp
         ${_cc_ui}/ChatCubeLinks.cpp
+        ${_cc_ui}/ChatCubeMarkdown.cpp
         ${_cc_ui}/ChatCubeLocationWindow.cpp
         ${_cc_ui}/ChatCubeLottie.cpp
     )
@@ -1999,6 +2307,124 @@ if(TARGET ChatCube)
     message(STATUS "    Test registered: ChatCubeQuoteTest")
 else()
     message(STATUS "  Skipping ChatCubeQuoteTest (ChatCube not in this build)")
+endif()
+
+# ===== CHATCUBE RULES TEST =====
+# What the owner of a ChatCube ID agrees to (Apps/ChatCube/ui/ChatCubeRules.cpp):
+# every house rule can be reported, by the names the relay takes
+# (Server/ChatCubeRelay/chatcube_relay/reports.py); the terms and the privacy
+# declaration as the reader shows them; when newer ones are to be accepted.
+# Opens no window.
+if(TARGET ChatCube)
+    message(STATUS "  Building ChatCubeRulesTest...")
+    set(_cc_app ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube)
+    include(${_cc_app}/cmake/ChatCubeLegalTexts.cmake)
+    chatcube_legal_texts(_cc_legal_texts)
+    add_executable(ChatCubeRulesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeRulesTest.cpp
+        ${_cc_app}/ui/ChatCubeRules.cpp
+        ${_cc_legal_texts}
+    )
+    target_include_directories(ChatCubeRulesTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_app}/ui)
+    target_compile_features(ChatCubeRulesTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeRulesTest PRIVATE UltraCanvas)
+    set_target_properties(ChatCubeRulesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeRulesTest COMMAND ChatCubeRulesTest ${CMAKE_CURRENT_SOURCE_DIR}/..)
+    unset(_cc_app)
+    message(STATUS "    Test registered: ChatCubeRulesTest")
+else()
+    message(STATUS "  Skipping ChatCubeRulesTest (ChatCube not in this build)")
+endif()
+
+# ===== CHATCUBE TRANSLATION TEST =====
+# Messages translated on this device (Apps/ChatCube/ui/ChatCubeTranslation.cpp):
+# no language is fetched unasked; a message waits for one that is, and is
+# given up when the download fails or is cancelled; broken models are an error;
+# what of a message is translated. The download address is one where nobody
+# listens; with ULTRAAI_TEST_MARIAN_MODELS set to a folder with models, a
+# message is translated too. Opens no window.
+if(TARGET ChatCube AND TARGET UltraAI_AdapterMarian)
+    message(STATUS "  Building ChatCubeTranslationTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeTranslationTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeTranslationTest.cpp
+        ${_cc_ui}/ChatCubeTranslation.cpp
+        ${_cc_ui}/ChatCubeMarkdown.cpp
+        ${_cc_ui}/ChatCubeLinks.cpp
+    )
+    target_include_directories(ChatCubeTranslationTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_definitions(ChatCubeTranslationTest PRIVATE CHATCUBE_HAS_TRANSLATION=1)
+    target_compile_features(ChatCubeTranslationTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeTranslationTest PRIVATE UltraAI_AdapterMarian UltraCanvas UltraIM)
+    set_target_properties(ChatCubeTranslationTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeTranslationTest COMMAND ChatCubeTranslationTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeTranslationTest")
+else()
+    message(STATUS "  Skipping ChatCubeTranslationTest (ChatCube or UltraAI's translator not in this build)")
+endif()
+
+# ===== CHATCUBE SOUNDS TEST =====
+# ChatCube's sounds and devices without a sound card
+# (Apps/ChatCube/ui/ChatCubeSounds.cpp, ChatCubeCallDevices.cpp): each event's
+# own sound is a WAV that is heard and neither clipped nor clicking, the ring
+# and the calling tone end in their pause; a choice survives the settings
+# file; a chosen device is found by id, then by name; the calls get the
+# devices chosen; playing with no sound card returns at once. Opens no window.
+if(TARGET ChatCube AND TARGET UltraRTC)
+    message(STATUS "  Building ChatCubeSoundsTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeSoundsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeSoundsTest.cpp
+        ${_cc_ui}/ChatCubeSounds.cpp
+        ${_cc_ui}/ChatCubeCallDevices.cpp
+    )
+    target_include_directories(ChatCubeSoundsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_features(ChatCubeSoundsTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeSoundsTest PRIVATE UltraCanvas UltraRTC)
+    set_target_properties(ChatCubeSoundsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeSoundsTest COMMAND ChatCubeSoundsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeSoundsTest")
+else()
+    message(STATUS "  Skipping ChatCubeSoundsTest (ChatCube or UltraRTC not in this build)")
+endif()
+
+# ===== CHATCUBE SPELLING TEST =====
+# The message field's spelling (Apps/ChatCube/ui/ChatCubeSpelling.cpp): marks,
+# the language found or chosen and what the status line says of it, and the
+# Auto-correct box. Has two dictionaries of its own; skips itself when there is
+# no DISPLAY.
+if(TARGET ChatCube)
+    message(STATUS "  Building ChatCubeSpellingTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeSpellingTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeSpellingTest.cpp
+        ${_cc_ui}/ChatCubeSpelling.cpp
+        ${_cc_ui}/ChatCubeLinks.cpp
+        ${_cc_ui}/ChatCubeControls.cpp
+        ${_cc_ui}/ChatCubeTheme.cpp
+    )
+    target_include_directories(ChatCubeSpellingTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_features(ChatCubeSpellingTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeSpellingTest PRIVATE UltraCanvas)
+    set_target_properties(ChatCubeSpellingTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeSpellingTest COMMAND ChatCubeSpellingTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeSpellingTest")
+else()
+    message(STATUS "  Skipping ChatCubeSpellingTest (ChatCube not in this build)")
 endif()
 
 # ===== OPEN URL TEST =====
@@ -2046,6 +2472,25 @@ if(TARGET UltraCanvas)
 else()
     message(STATUS "  VideoPlayerFullScreenTest skipped (UltraCanvas target not present)")
 endif()
+
+# ===== VIDEO RECORDER CLOSE TEST =====
+# A camera closed while it delivers a frame, or before its recording is
+# finished, on threads of its own as Apple's does. The recorder's source with a
+# camera of the test's: no library, no platform backend, no real camera.
+message(STATUS "  Building VideoRecorderCloseTest...")
+add_executable(VideoRecorderCloseTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/VideoRecorderCloseTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../UltraCanvas/core/UltraCanvasVideoRecorder.cpp
+)
+target_include_directories(VideoRecorderCloseTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(VideoRecorderCloseTest PRIVATE cxx_std_20)
+target_link_libraries(VideoRecorderCloseTest PRIVATE Threads::Threads)
+set_target_properties(VideoRecorderCloseTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME VideoRecorderCloseTest COMMAND VideoRecorderCloseTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: VideoRecorderCloseTest")
 
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
@@ -2380,6 +2825,8 @@ if(TARGET UltraCanvas)
     message(STATUS "  Building UltraScriptTest...")
     add_executable(UltraScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptSyntaxTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptExchangeTest.cpp
     )
     target_include_directories(UltraScriptTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(UltraScriptTest PRIVATE cxx_std_20)
@@ -2394,6 +2841,30 @@ else()
     message(STATUS "  UltraScriptTest skipped (UltraCanvas target not present)")
 endif()
 
+# Scripts that control another application, over a private message bus: the
+# permission, a real window's elements and menus, and what an application adds
+# (UltraCanvasScriptBridge.h, UltraScript/UltraScriptInterface.h). Runs under
+# Xvfb, skips without a display or without UltraMessage.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building UltraScriptApplicationsTest...")
+    add_executable(UltraScriptApplicationsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraScriptApplicationsTest.cpp
+    )
+    ultracanvas_single_instance(UltraScriptApplicationsTest)
+    target_include_directories(UltraScriptApplicationsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraScriptApplicationsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraScriptApplicationsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraScriptApplicationsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraScriptApplicationsTest COMMAND UltraScriptApplicationsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(UltraScriptApplicationsTest PROPERTIES TIMEOUT 180)
+    message(STATUS "    Test registered: UltraScriptApplicationsTest")
+else()
+    message(STATUS "  UltraScriptApplicationsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ARTCREATOR SCRIPT TEST =====
 # UltraScript on ArtCreator's real window: what a script draws and changes,
 # its one undo step, a failed one's rollback, the commands it may run, and the
@@ -2403,10 +2874,11 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
     message(STATUS "  Building ArtCreatorScriptTest...")
     add_executable(ArtCreatorScriptTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorScriptTest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ArtCreatorScriptRecorderTest.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorWindow.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorCommands.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScript.cpp
-        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptWindow.cpp
+        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPages.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorTools.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorDialogs.cpp
@@ -2430,6 +2902,13 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
     )
     add_test(NAME ArtCreatorScriptTest COMMAND ArtCreatorScriptTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # Every script of the test once more, written in the other syntaxes.
+    foreach(syntax Natural Classic)
+        add_test(NAME ArtCreatorScriptTest${syntax} COMMAND ArtCreatorScriptTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+        set_tests_properties(ArtCreatorScriptTest${syntax} PROPERTIES
+            ENVIRONMENT "ULTRASCRIPT_TEST_SYNTAX=${syntax}")
+    endforeach()
     message(STATUS "    Test registered: ArtCreatorScriptTest")
 else()
     message(STATUS "  ArtCreatorScriptTest skipped (UltraCanvas target not present)")
@@ -2566,6 +3045,32 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: DropdownKeyboardTest")
 else()
     message(STATUS "  DropdownKeyboardTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SPACE WITH A MODIFIER TEST =====
+# Super+Space (the next keyboard layout), Ctrl+Space and Alt+Space leave the
+# focused element alone; Space alone still ticks, opens and picks. Every
+# element that acts on Space.
+# Opens a window, so it skips itself without a DISPLAY.
+# Uses these widgets' typed API: only with them compiled into the core (ULTRACANVAS_WIDGETS).
+get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
+if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in AND "VectorCanvas" IN_LIST uc_widgets_in AND
+   "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building SpaceWithModifierTest...")
+    add_executable(SpaceWithModifierTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpaceWithModifierTest.cpp
+    )
+    target_include_directories(SpaceWithModifierTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpaceWithModifierTest PRIVATE cxx_std_20)
+    target_link_libraries(SpaceWithModifierTest PRIVATE UltraCanvas)
+    set_target_properties(SpaceWithModifierTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpaceWithModifierTest COMMAND SpaceWithModifierTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpaceWithModifierTest")
+else()
+    message(STATUS "  SpaceWithModifierTest skipped (needs the core with ProfilePicture, VectorCanvas and MediaViewer in it)")
 endif()
 
 # ===== SPINNER DROPDOWN TEST =====
@@ -2730,6 +3235,48 @@ add_test(NAME TexterMarkdownSpellRangesTest COMMAND TexterMarkdownSpellRangesTes
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: TexterMarkdownSpellRangesTest")
 
+# ===== MARKDOWN LINE FORMAT TEST =====
+# UltraCanvasMarkdownLineFormat.h: list, quote and heading markers switched on,
+# off and for one another, as the buttons of UltraTexter's Markdown toolbar do.
+# It has no framework dependency, so the test builds from that one source file.
+message(STATUS "  Building MarkdownLineFormatTest...")
+
+add_executable(MarkdownLineFormatTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/MarkdownLineFormatTest.cpp
+    ${ULTRACANVAS_CORE_DIR}/UltraCanvasMarkdownLineFormat.cpp
+)
+target_include_directories(MarkdownLineFormatTest PRIVATE
+    ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(MarkdownLineFormatTest PRIVATE cxx_std_20)
+set_target_properties(MarkdownLineFormatTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME MarkdownLineFormatTest COMMAND MarkdownLineFormatTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: MarkdownLineFormatTest")
+
+# ===== MARKDOWN INLINE FORMAT TEST =====
+# UltraCanvasMarkdownInlineFormat.h: what is read as bold, italic, ... in a
+# Markdown line, and what switching one on and off does to it, over every
+# selection of a set of lines. No window: it runs without a display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MarkdownInlineFormatTest...")
+    add_executable(MarkdownInlineFormatTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MarkdownInlineFormatTest.cpp
+    )
+    target_include_directories(MarkdownInlineFormatTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MarkdownInlineFormatTest PRIVATE cxx_std_20)
+    target_link_libraries(MarkdownInlineFormatTest PRIVATE UltraCanvas)
+    set_target_properties(MarkdownInlineFormatTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MarkdownInlineFormatTest COMMAND MarkdownInlineFormatTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MarkdownInlineFormatTest")
+else()
+    message(STATUS "  MarkdownInlineFormatTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== LANGUAGE DETECT TEST =====
 # DetectLanguageFromContent (UltraCanvasLanguageDetect.h): the language of text
 # with no file name, as UltraTexter uses for a paste into a new tab. It has no
@@ -2853,6 +3400,21 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraCanvasThemeTest")
 endif()
 
+# ===== VAULT APPS THEME TEST =====
+# UltraPassword's and UltraAuthenticator's colours (their Theme.h) under the
+# four looks without a display: every text readable on its surface, an open
+# window following a change.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building VaultAppsThemeTest...")
+    add_executable(VaultAppsThemeTest ${CMAKE_CURRENT_SOURCE_DIR}/VaultAppsThemeTest.cpp)
+    target_include_directories(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/UltraPassword)
+    target_link_libraries(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(VaultAppsThemeTest PRIVATE cxx_std_20)
+    set_target_properties(VaultAppsThemeTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME VaultAppsThemeTest COMMAND VaultAppsThemeTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VaultAppsThemeTest")
+endif()
+
 # ===== HOST APPEARANCE TEST =====
 # UltraCanvasHostAppearance.h without a display: the default, the raw-value
 # conversions of the Windows backend, the ULTRACANVAS_HOST_APPEARANCE
@@ -2892,12 +3454,38 @@ if(TARGET UltraLocalisation)
     set_target_properties(UltraLocalisationTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     add_test(NAME UltraLocalisationTest COMMAND UltraLocalisationTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: UltraLocalisationTest")
+
+    # The order of names: accents with their letter, each language's own letters,
+    # numbers by value, and that it is an order at all.
+    message(STATUS "  Building TextOrderTest...")
+    add_executable(TextOrderTest ${CMAKE_CURRENT_SOURCE_DIR}/TextOrderTest.cpp)
+    target_include_directories(TextOrderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(TextOrderTest PRIVATE UltraLocalisation)
+    target_compile_features(TextOrderTest PRIVATE cxx_std_20)
+    set_target_properties(TextOrderTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME TextOrderTest COMMAND TextOrderTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextOrderTest")
+endif()
+
+# ===== GROUP BOX TITLE TEST =====
+# A title too long for its box ends in an ellipsis before the frame or the
+# first button at its right. Drawn without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GroupBoxTitleTest...")
+    add_executable(GroupBoxTitleTest ${CMAKE_CURRENT_SOURCE_DIR}/GroupBoxTitleTest.cpp)
+    target_include_directories(GroupBoxTitleTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(GroupBoxTitleTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(GroupBoxTitleTest PRIVATE cxx_std_20)
+    set_target_properties(GroupBoxTitleTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME GroupBoxTitleTest COMMAND GroupBoxTitleTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GroupBoxTitleTest")
 endif()
 
 # ===== DATE PICKER LANGUAGE TEST =====
 # The calendar view's weekday and month names follow the language: from
 # the standard set at construction, again on a switch, never once the
-# application set its own. Builds the view without showing it; no display.
+# application set its own; the hints of the date, range and time pickers
+# too. Nothing is shown; no display.
 if(TARGET UltraCanvas)
     message(STATUS "  Building DatePickerLanguageTest...")
     add_executable(DatePickerLanguageTest ${CMAKE_CURRENT_SOURCE_DIR}/DatePickerLanguageTest.cpp)
@@ -3043,7 +3631,8 @@ endif()
 # Text measured and drawn on five threads at once, in offscreen contexts of
 # their own - the UI thread and the Filer's thumbnail workers - must not
 # crash (UltraFiler's access violation in cairo's glyph lookup, when every
-# context shared one cache of Pango layouts). Headless.
+# context shared one cache of Pango layouts; ChatCube's inside FreeType, when
+# cairo closed a font file another thread was reading). Headless.
 if(TARGET UltraCanvas)
     message(STATUS "  Building TextRenderThreadsTest...")
     add_executable(TextRenderThreadsTest ${CMAKE_CURRENT_SOURCE_DIR}/TextRenderThreadsTest.cpp)
@@ -3342,6 +3931,8 @@ if(TINYXML2_TEST_FOUND AND TARGET uc-crypt)
         ${ULTRACANVAS_SRC_DIR}/Plugins/Documents/Word/UltraCanvasWordDocumentIO.cpp
         ${ULTRACANVAS_SRC_DIR}/Plugins/Documents/Word/UltraCanvasOdtFormat.cpp
         ${ULTRACANVAS_SRC_DIR}/Plugins/Documents/Word/UltraCanvasDocxFormat.cpp
+        # an SVG picture's PNG copy without the image pipeline
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfficeSvgPngCopyStandIn.cpp
         ${ULTRACANVAS_SRC_DIR}/core/UltraCanvasDrawingML.cpp
         ${ULTRACANVAS_SRC_DIR}/core/UltraCanvasOdfChart.cpp
         ${ULTRACANVAS_SRC_DIR}/Plugins/Documents/Word/UltraCanvasDocLegacyFormat.cpp
@@ -3493,6 +4084,7 @@ if(TINYXML2_TEST_FOUND AND TARGET uc-crypt)
         ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins/Documents/Word/UltraCanvasWordDocumentIO.cpp
         ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins/Documents/Word/UltraCanvasOdtFormat.cpp
         ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins/Documents/Word/UltraCanvasDocxFormat.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/OfficeSvgPngCopyStandIn.cpp
         ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasDrawingML.cpp
         ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasOdfChart.cpp
         ${ULTRACANVAS_ROOT}/UltraCanvas/Plugins/Documents/Word/UltraCanvasDocLegacyFormat.cpp
@@ -3823,6 +4415,22 @@ else()
     message(STATUS "  ListViewScrollTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== LIST HEADER CLICKS TEST =====
+# Quick clicks on a column heading (the second arrives as a double-click) in the
+# list view and the file display, and the order of names in them and in a tree.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ListHeaderClicksTest...")
+    add_executable(ListHeaderClicksTest ${CMAKE_CURRENT_SOURCE_DIR}/ListHeaderClicksTest.cpp)
+    target_include_directories(ListHeaderClicksTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(ListHeaderClicksTest PRIVATE UltraCanvas)
+    target_compile_features(ListHeaderClicksTest PRIVATE cxx_std_20)
+    set_target_properties(ListHeaderClicksTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ListHeaderClicksTest COMMAND ListHeaderClicksTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ListHeaderClicksTest")
+else()
+    message(STATUS "  ListHeaderClicksTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== LIST SORT/FILTER PROXY TEST =====
 # Sorting, filtering and - above all - the row mapping of
 # UltraCanvasListSortFilterProxy, because a proxy row mistaken for a source row
@@ -3836,6 +4444,7 @@ add_executable(ListSortFilterProxyTests
 target_include_directories(ListSortFilterProxyTests PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
+target_link_libraries(ListSortFilterProxyTests PRIVATE UltraLocalisation)
 target_compile_features(ListSortFilterProxyTests PRIVATE cxx_std_20)
 set_target_properties(ListSortFilterProxyTests PROPERTIES
     OUTPUT_NAME "ListSortFilterProxyTests"
@@ -5741,6 +6350,8 @@ target_include_directories(ChartEngineTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(ChartEngineTest PRIVATE cxx_std_20)
+# The numbers on the axes, in the person's regional format.
+target_link_libraries(ChartEngineTest PRIVATE UltraLocalisation)
 set_target_properties(ChartEngineTest PROPERTIES
     OUTPUT_NAME "ChartEngineTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -5791,7 +6402,7 @@ target_include_directories(TernaryModelTest PRIVATE
 )
 target_compile_features(TernaryModelTest PRIVATE cxx_std_20)
 # The CSV reads and writes numbers through the locale-independent helpers.
-target_link_libraries(TernaryModelTest PRIVATE UltraCanvasTextUtils)
+target_link_libraries(TernaryModelTest PRIVATE UltraCanvasTextUtils UltraLocalisation)
 set_target_properties(TernaryModelTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
@@ -5979,6 +6590,21 @@ if(TARGET UltraCanvasEPSPlugin)
     )
     add_test(NAME EPSProbeTest COMMAND EPSProbeTest)
     message(STATUS "    Test registered: EPSProbeTest")
+endif()
+
+# Small PostScript programs that ask for too much - memory, stack, work - or
+# change what is being read: each has to end, with its warning.
+if(TARGET UltraCanvasEPSPlugin)
+    message(STATUS "  Building EPSLimitsTest...")
+    add_executable(EPSLimitsTest ${CMAKE_CURRENT_SOURCE_DIR}/EPSLimitsTest.cpp)
+    target_include_directories(EPSLimitsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EPSLimitsTest PRIVATE cxx_std_20)
+    target_link_libraries(EPSLimitsTest PRIVATE UltraCanvasEPSPlugin UltraCanvas)
+    set_target_properties(EPSLimitsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME EPSLimitsTest COMMAND EPSLimitsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(EPSLimitsTest PROPERTIES TIMEOUT 300)
+    message(STATUS "    Test registered: EPSLimitsTest")
 endif()
 
 # Round-trips a VectorDocument through the Vector plugin's EPS writer and the
@@ -6915,6 +7541,25 @@ if(ULTRACANVAS_ENABLE_CHARTS)
 else()
     message(STATUS "  SpreadsheetChartDrawTest skipped (charts not present)")
 endif()
+# ===== SPREADSHEET PICTURE TEST =====
+# Pictures on a sheet (UltraCanvasSpreadsheetPicture.h): placed at a cell,
+# drawn on an off-screen raster where they stand, selected, moved, resized
+# (a corner keeps the proportions), deleted and undone, printed, and kept by
+# .xlsx (xdr:pic and xl/media) and .ods (draw:image and Pictures/) beside a
+# chart - Excel's one-cell anchor and LibreOffice's frame in a cell too. No
+# window.
+message(STATUS "  Building SpreadsheetPictureTest...")
+add_executable(SpreadsheetPictureTest ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetPictureTest.cpp)
+target_include_directories(SpreadsheetPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(SpreadsheetPictureTest PRIVATE cxx_std_20)
+target_link_libraries(SpreadsheetPictureTest PRIVATE UltraCanvas)
+set_target_properties(SpreadsheetPictureTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME SpreadsheetPictureTest COMMAND SpreadsheetPictureTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set_tests_properties(SpreadsheetPictureTest PROPERTIES TIMEOUT 300)
+message(STATUS "    Test registered: SpreadsheetPictureTest")
 # ===== SPREADSHEET PIVOT TEST =====
 # Pivot tables (UltraCanvasSpreadsheetPivot.h) without a display: sums,
 # counts, averages and the other summaries against hand-worked values;
@@ -6978,6 +7623,7 @@ if(TARGET UltraCanvasVectorPlugin)
     target_compile_features(DWGReaderTest PRIVATE cxx_std_20)
     target_compile_definitions(DWGReaderTest PRIVATE
         DWG_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/DataFormats"
+        DWG_SAMPLES_DIR="${ULTRACANVAS_ROOT}/media/vector/DWG"
     )
     target_link_libraries(DWGReaderTest PRIVATE UltraCanvasVectorPlugin UltraCanvas)
     set_target_properties(DWGReaderTest PROPERTIES
@@ -7204,6 +7850,11 @@ target_include_directories(FilerConnectionLogTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
 )
 target_compile_features(FilerConnectionLogTest PRIVATE cxx_std_20)
+# The log's own words go through Tr; UltraLocalisation is UI-free. The test
+# reads the shipped catalogues, for the log in every language.
+target_link_libraries(FilerConnectionLogTest PRIVATE UltraLocalisation)
+target_compile_definitions(FilerConnectionLogTest PRIVATE
+    ULTRACANVAS_LOCALE_DIR="${ULTRACANVAS_ROOT}/media/locale")
 set_target_properties(FilerConnectionLogTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
@@ -7235,7 +7886,7 @@ message(STATUS "")
 
 # ===== FILER VOLUME SPACE TEST =====
 # The Computer page's drive cards: the used share the pie chart is cut by
-# and the "free of" line under it (Apps/UltraFiler/UltraFilerVolumeSpace.h).
+# (Apps/UltraFiler/UltraFilerVolumeSpace.h).
 # Header-only, so the test needs no library - it runs on any build.
 message(STATUS "  Building FilerVolumeSpaceTest...")
 add_executable(FilerVolumeSpaceTest
@@ -7545,6 +8196,7 @@ if(TARGET UltraCanvas)
     target_include_directories(OfficeClipboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(OfficeClipboardTest PRIVATE cxx_std_20)
     target_link_libraries(OfficeClipboardTest PRIVATE UltraCanvas)
+    target_compile_definitions(OfficeClipboardTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(OfficeClipboardTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -7893,6 +8545,91 @@ else()
     message(STATUS "  TextAreaMarkdownSelectionTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== TEXTAREA RESIZE WRAP TEST =====
+# A text area that changes its width breaks its lines anew: after a resize it
+# looks, pixel for pixel, like an area made at that size. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaResizeWrapTest...")
+    add_executable(TextAreaResizeWrapTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaResizeWrapTest.cpp
+    )
+    target_include_directories(TextAreaResizeWrapTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaResizeWrapTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaResizeWrapTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaResizeWrapTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaResizeWrapTest COMMAND TextAreaResizeWrapTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaResizeWrapTest")
+else()
+    message(STATUS "  TextAreaResizeWrapTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKDOWN LIST TOGGLE TEST =====
+# ToggleMarkdownLineFormat on the selected lines of a text area, and the first
+# of two rows selected upwards showing its bullet. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkdownListToggleTest...")
+    add_executable(TextAreaMarkdownListToggleTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkdownListToggleTest.cpp
+    )
+    target_include_directories(TextAreaMarkdownListToggleTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkdownListToggleTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkdownListToggleTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkdownListToggleTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkdownListToggleTest COMMAND TextAreaMarkdownListToggleTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkdownListToggleTest")
+else()
+    message(STATUS "  TextAreaMarkdownListToggleTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKDOWN INLINE FORMAT TEST =====
+# Bold, italic, code blocks and links as UltraTexter's Markdown toolbar makes
+# them in a text area: no sample text in a line that has text, the selection
+# on its letters in any script, one undo. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkdownInlineFormatTest...")
+    add_executable(TextAreaMarkdownInlineFormatTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkdownInlineFormatTest.cpp
+    )
+    target_include_directories(TextAreaMarkdownInlineFormatTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkdownInlineFormatTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkdownInlineFormatTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkdownInlineFormatTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkdownInlineFormatTest COMMAND TextAreaMarkdownInlineFormatTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkdownInlineFormatTest")
+else()
+    message(STATUS "  TextAreaMarkdownInlineFormatTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TEXTAREA MARKDOWN CHECKBOX TEST =====
+# The boxes of a task list in Markdown view: drawn, ticked by a click, left
+# alone by a drag and in a read-only area. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TextAreaMarkdownCheckboxTest...")
+    add_executable(TextAreaMarkdownCheckboxTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TextAreaMarkdownCheckboxTest.cpp
+    )
+    target_include_directories(TextAreaMarkdownCheckboxTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TextAreaMarkdownCheckboxTest PRIVATE cxx_std_20)
+    target_link_libraries(TextAreaMarkdownCheckboxTest PRIVATE UltraCanvas)
+    set_target_properties(TextAreaMarkdownCheckboxTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TextAreaMarkdownCheckboxTest COMMAND TextAreaMarkdownCheckboxTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TextAreaMarkdownCheckboxTest")
+else()
+    message(STATUS "  TextAreaMarkdownCheckboxTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TEXTAREA MARKDOWN CARET LINE TEST =====
 # The caret's line in Markdown view formatted like the rendered lines (a
 # heading's size, dimmed markup, a table row under its columns). Skips without
@@ -8020,6 +8757,27 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     message(STATUS "    Test registered: ClipboardTargetsTest")
 else()
     message(STATUS "  ClipboardTargetsTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
+# ===== LAUNCH AT LOGIN TEST =====
+# The startup entry a program writes on Linux and the BSDs, also after an
+# update replaced the program's file while it runs. Needs no display.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    message(STATUS "  Building LaunchAtLoginTest...")
+    add_executable(LaunchAtLoginTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchAtLoginTest.cpp
+    )
+    target_include_directories(LaunchAtLoginTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(LaunchAtLoginTest PRIVATE cxx_std_20)
+    target_link_libraries(LaunchAtLoginTest PRIVATE UltraCanvas)
+    set_target_properties(LaunchAtLoginTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchAtLoginTest COMMAND LaunchAtLoginTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchAtLoginTest")
+else()
+    message(STATUS "  LaunchAtLoginTest skipped (UltraCanvas target not present, or no XDG autostart)")
 endif()
 
 # ===== EXIT DURING WARM-UP TEST =====
@@ -8212,8 +8970,9 @@ endif()
 # ===== WINDOW CURRENT DESKTOP TEST =====
 # A window asked to come forward (RaiseAndFocus) asks first to be moved to
 # the virtual desktop in view, with the window it belongs to, and says where
-# it is (IsOnCurrentDesktop, MoveToCurrentDesktop). The test plays the window
-# manager on a display without one. Skips without DISPLAY.
+# it is (IsOnCurrentDesktop, MoveToCurrentDesktop); one hidden on another
+# desktop is gone from it (Hide). The test plays the window manager on a
+# display without one. Skips without DISPLAY.
 if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
     message(STATUS "  Building WindowCurrentDesktopTest...")
     add_executable(WindowCurrentDesktopTest
@@ -8237,7 +8996,8 @@ endif()
 # manager's frame and GetContentScreenOrigin the content's, a position read and
 # set again leaves the window where it is, a move reaches onWindowMove and
 # GetConfig(), a resize alone does not. With or without a window manager.
-# Skips without DISPLAY.
+# On two monitors of different scales (Xvfb's screen split in two) a window
+# has its size in the pixels of the one it is placed on. Skips without DISPLAY.
 if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
     message(STATUS "  Building WindowPositionX11Test...")
     add_executable(WindowPositionX11Test
@@ -8245,7 +9005,7 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     )
     target_include_directories(WindowPositionX11Test PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(WindowPositionX11Test PRIVATE cxx_std_20)
-    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas)
+    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas X11 Xrandr)
     set_target_properties(WindowPositionX11Test PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -8399,6 +9159,34 @@ endif()
 
 message(STATUS "")
 
+# ===== WHEEL TRAVEL DISPATCH TEST =====
+# A wheel event that measured its travel (UCEvent::wheelNotches) - a fraction
+# of a notch from a touchpad - through the application's dispatch: an element
+# that counts steps gets whole steps and never a fraction, one that takes
+# travel (OnWheelTravel) gets every event, a scroll view scrolls by the share
+# of a notch, and a step-counting element and the view around it do not both
+# answer one swipe. Opens a window, so it skips itself without a DISPLAY; run
+# it under xvfb-run.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building WheelTravelDispatchTest...")
+    add_executable(WheelTravelDispatchTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WheelTravelDispatchTest.cpp
+    )
+    target_include_directories(WheelTravelDispatchTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WheelTravelDispatchTest PRIVATE cxx_std_20)
+    target_link_libraries(WheelTravelDispatchTest PRIVATE UltraCanvas)
+    set_target_properties(WheelTravelDispatchTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WheelTravelDispatchTest COMMAND WheelTravelDispatchTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WheelTravelDispatchTest")
+else()
+    message(STATUS "  WheelTravelDispatchTest skipped (UltraCanvas target not present)")
+endif()
+
+message(STATUS "")
+
 # ===== FILER FOLDER PREVIEW / NAME ENCODING / HOST ICONS / SHORTCUT TESTS =====
 # Defined in FilerTests.cmake, which the top level also includes on its own
 # (ULTRACANVAS_BUILD_FILER_TESTS) where BUILD_TESTS is off - the Windows row.
@@ -8447,6 +9235,8 @@ if(TARGET UltraCanvas)
     # The launcher this repository ships, checked with the same reader.
     target_compile_definitions(DesktopEntryTest PRIVATE
         ULTRAPAINT_DESKTOP_FILE="${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaint.desktop"
+        ULTRAFILER_DESKTOP_FILE="${ULTRACANVAS_ROOT}/Apps/UltraFiler/UltraFiler.desktop"
+        ANCHORPOINT_CLI_DESKTOP_FILE="${ULTRACANVAS_ROOT}/Apps/AnchorPoint/anchorpoint-cli.desktop"
     )
     set_target_properties(DesktopEntryTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -8479,6 +9269,55 @@ endif()
 
 message(STATUS "")
 
+# ===== SCREEN PICTURE TEST =====
+# A screen as every chooser shows it (core/UltraCanvasScreenPicture.cpp):
+# monitor, laptop or tablet, its name, its size in words, the picture. No
+# display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ScreenPictureTest...")
+    add_executable(ScreenPictureTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScreenPictureTest.cpp
+    )
+    target_include_directories(ScreenPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScreenPictureTest PRIVATE cxx_std_20)
+    target_link_libraries(ScreenPictureTest PRIVATE UltraCanvas)
+    set_target_properties(ScreenPictureTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScreenPictureTest COMMAND ScreenPictureTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScreenPictureTest")
+endif()
+
+message(STATUS "")
+
+# ===== UOS-SETTINGS PICTURES TEST =====
+# The drawings UOS-Settings' choices are made by (Apps/UOSSettings/ui/
+# UOSSettingsPictures.cpp): readable, of one size, no two of a setting alike;
+# and UltraDesktop's shipped wallpapers by their names. No display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UOSSettingsPicturesTest...")
+    add_executable(UOSSettingsPicturesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UOSSettingsPicturesTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UOSSettings/ui/UOSSettingsPictures.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UOSSettingsPicturesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UOSSettings/ui
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UOSSettingsPicturesTest PRIVATE cxx_std_20)
+    target_link_libraries(UOSSettingsPicturesTest PRIVATE UltraCanvas)
+    set_target_properties(UOSSettingsPicturesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UOSSettingsPicturesTest COMMAND UOSSettingsPicturesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UOSSettingsPicturesTest")
+endif()
+
+message(STATUS "")
+
 # ===== ULTRASNIP CAPTURE TEST =====
 # UltraSnip's pure helpers (Apps/UltraSnip/ui/UltraSnipCapture.cpp and the
 # framework's ScreenArea in core/UltraCanvasScreenAreaPicker.cpp): the
@@ -8501,6 +9340,31 @@ if(TARGET UltraCanvas)
     add_test(NAME UltraSnipCaptureTest COMMAND UltraSnipCaptureTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: UltraSnipCaptureTest")
+endif()
+
+message(STATUS "")
+
+# ===== ULTRASNIP SOUND TEST =====
+# How a recording's sound is laid along its clock (Apps/UltraSnip/ui/
+# UltraSnipSound.cpp, SoundMixer): late chunks, pauses, drifting sound cards.
+# No sound device.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraSnipSoundTest...")
+    add_executable(UltraSnipSoundTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraSnipSoundTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui/UltraSnipSound.cpp
+    )
+    target_include_directories(UltraSnipSoundTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui)
+    target_compile_features(UltraSnipSoundTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraSnipSoundTest PRIVATE UltraCanvas)
+    set_target_properties(UltraSnipSoundTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraSnipSoundTest COMMAND UltraSnipSoundTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraSnipSoundTest")
 endif()
 
 message(STATUS "")
@@ -8843,6 +9707,103 @@ else()
     message(STATUS "  OffscreenRenderTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== MARKDOWN DISPLAY TEST =====
+# UltraCanvasMarkdownDisplay drawn offscreen at its parent's corner and away
+# from it: the same picture in both places, its blocks one under the other,
+# wrapped again for another width, its scrollbar where it is pressed.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MarkdownDisplayTest...")
+    add_executable(MarkdownDisplayTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MarkdownDisplayTest.cpp
+    )
+    target_include_directories(MarkdownDisplayTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MarkdownDisplayTest PRIVATE cxx_std_20)
+    target_link_libraries(MarkdownDisplayTest PRIVATE UltraCanvas)
+    set_target_properties(MarkdownDisplayTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MarkdownDisplayTest COMMAND MarkdownDisplayTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MarkdownDisplayTest")
+else()
+    message(STATUS "  MarkdownDisplayTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCROLLBAR SHAPE TEST =====
+# Every element that scrolls, drawn offscreen in the light, dark and
+# high-contrast looks at each of the three widths: its bar measured in the
+# picture, then pressed and dragged; the painter on fractional scales; the
+# settings from Appearance.conf to the theme.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ScrollbarShapeTest...")
+    add_executable(ScrollbarShapeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScrollbarShapeTest.cpp
+    )
+    target_include_directories(ScrollbarShapeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScrollbarShapeTest PRIVATE cxx_std_20)
+    target_link_libraries(ScrollbarShapeTest PRIVATE UltraCanvas)
+    # A lean core builds the album as a module: its bar is left out there.
+    get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
+    if("Album" IN_LIST uc_widgets_in)
+        target_compile_definitions(ScrollbarShapeTest PRIVATE UC_TEST_HAS_ALBUM=1)
+    else()
+        target_compile_definitions(ScrollbarShapeTest PRIVATE UC_TEST_HAS_ALBUM=0)
+    endif()
+    set_target_properties(ScrollbarShapeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScrollbarShapeTest COMMAND ScrollbarShapeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScrollbarShapeTest")
+else()
+    message(STATUS "  ScrollbarShapeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== CONTROL SHAPE TEST =====
+# The controls of a form in a window, light and dark, under each choice of
+# corners: their corners and the line around the one with the keyboard measured
+# in the picture against a frame drawn by itself; the one row height of the
+# lists they open. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ControlShapeTest...")
+    add_executable(ControlShapeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ControlShapeTest.cpp
+    )
+    target_include_directories(ControlShapeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ControlShapeTest PRIVATE cxx_std_20)
+    target_link_libraries(ControlShapeTest PRIVATE UltraCanvas)
+    set_target_properties(ControlShapeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ControlShapeTest COMMAND ControlShapeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ControlShapeTest")
+else()
+    message(STATUS "  ControlShapeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SPREADSHEET THEME TEST =====
+# UltraCanvasSpreadsheet drawn offscreen under the light, dark and high-contrast
+# themes: its sheet, headers, bars and hints from the theme, the document's own
+# colours fitted to a dark sheet and readable there, print and PDF on white paper.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpreadsheetThemeTest...")
+    add_executable(SpreadsheetThemeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetThemeTest.cpp
+    )
+    target_include_directories(SpreadsheetThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpreadsheetThemeTest PRIVATE cxx_std_20)
+    target_link_libraries(SpreadsheetThemeTest PRIVATE UltraCanvas)
+    set_target_properties(SpreadsheetThemeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpreadsheetThemeTest COMMAND SpreadsheetThemeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpreadsheetThemeTest")
+else()
+    message(STATUS "  SpreadsheetThemeTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== MATRIX DIAGRAM RENDER TEST =====
 # UltraCanvasMatrixDiagram drawn offscreen in the L, T, X and Y shapes, with its
 # hit test swept over the whole element: every cell of every panel must be
@@ -9145,6 +10106,27 @@ else()
     message(STATUS "  HistogramChartRenderTest skipped (UltraCanvas or charts not present)")
 endif()
 
+# ===== DONUT CENTRE RENDER TEST =====
+# The number and the caption in a donut's hole, drawn offscreen: a caption too
+# wide for the hole is left out and the number stays.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_CHARTS)
+    message(STATUS "  Building DonutCenterRenderTest...")
+    add_executable(DonutCenterRenderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/DonutCenterRenderTest.cpp
+    )
+    target_include_directories(DonutCenterRenderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(DonutCenterRenderTest PRIVATE cxx_std_20)
+    target_link_libraries(DonutCenterRenderTest PRIVATE UltraCanvas)
+    set_target_properties(DonutCenterRenderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME DonutCenterRenderTest COMMAND DonutCenterRenderTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: DonutCenterRenderTest")
+else()
+    message(STATUS "  DonutCenterRenderTest skipped (UltraCanvas or charts not present)")
+endif()
+
 # ===== BUSY INDICATOR RENDER TEST =====
 # UltraCanvasBusyIndicator drawn offscreen, at rest: the DualRing's inner arc
 # in secondArcColor and the DotRing's NoFade / Fade / FadeRandomColor dots.
@@ -9164,6 +10146,53 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: BusyIndicatorRenderTest")
 else()
     message(STATUS "  BusyIndicatorRenderTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== GAUGE CLOCK DESIGNS TEST =====
+# The gauge element's clock designs drawn offscreen at a time that stands
+# still: their ids, 12 and 24 hours, the seconds on and off.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building GaugeClockDesignsTest...")
+    add_executable(GaugeClockDesignsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/GaugeClockDesignsTest.cpp
+    )
+    target_include_directories(GaugeClockDesignsTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(GaugeClockDesignsTest PRIVATE cxx_std_20)
+    target_link_libraries(GaugeClockDesignsTest PRIVATE UltraCanvas)
+    set_target_properties(GaugeClockDesignsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME GaugeClockDesignsTest COMMAND GaugeClockDesignsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: GaugeClockDesignsTest")
+else()
+    message(STATUS "  GaugeClockDesignsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP CLOCK TEST =====
+# The toolbar's clock: its settings (and an older file's clockStyle), the date
+# without its year in seventeen regions, its parts on each kind of bar.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopClockTest...")
+    add_executable(UltraDesktopClockTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopClockTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopToolbarClock.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UltraDesktopClockTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopClockTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopClockTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopClockTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopClockTest COMMAND UltraDesktopClockTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopClockTest")
+else()
+    message(STATUS "  UltraDesktopClockTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== WAVE SEPARATOR RENDER TEST =====
@@ -9336,6 +10365,7 @@ if(UNIX)
     add_executable(ProcessRunnerTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessRunnerTest.cpp
         ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
         ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
     )
     target_include_directories(ProcessRunnerTest PRIVATE
@@ -9352,6 +10382,30 @@ if(UNIX)
     message(STATUS "    Test registered: ProcessRunnerTest")
 else()
     message(STATUS "  ProcessRunnerTest skipped (POSIX only)")
+endif()
+
+# ===== LAUNCH SCREEN TEST =====
+# The monitor a program is started from, handed on in its environment
+# (UltraCanvasLaunchScreen). POSIX only: it starts real programs.
+if(UNIX)
+    message(STATUS "  Building LaunchScreenTest...")
+    add_executable(LaunchScreenTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchScreenTest.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
+    )
+    target_include_directories(LaunchScreenTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_CORE_DIR}
+    )
+    target_compile_features(LaunchScreenTest PRIVATE cxx_std_20)
+    set_target_properties(LaunchScreenTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchScreenTest COMMAND LaunchScreenTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchScreenTest")
 endif()
 
 # ===== mDNS NAME TEST =====
@@ -9574,6 +10628,51 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: AppLookChoiceTest")
 else()
     message(STATUS "  AppLookChoiceTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TAB DESIGN TEST =====
+# The looks of UltraCanvasTabDesign.h: the open tab stands out in each of them
+# in the light, dark and high contrast themes, nothing of the design before
+# stays on the strip, and the gallery of examples a settings page picks one
+# from. Skips without DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building TabDesignTest...")
+    add_executable(TabDesignTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/TabDesignTest.cpp
+    )
+    target_include_directories(TabDesignTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(TabDesignTest PRIVATE cxx_std_20)
+    target_link_libraries(TabDesignTest PRIVATE UltraCanvas)
+    set_target_properties(TabDesignTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME TabDesignTest COMMAND TabDesignTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: TabDesignTest")
+else()
+    message(STATUS "  TabDesignTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCRIPT WINDOW TEST =====
+# The Script Editor any application opens (UltraCanvasScriptWindow): a script
+# that ends at once and one that goes on, Stop, files, the draft. Runs under
+# Xvfb, skips without a display.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building ScriptWindowTest...")
+    add_executable(ScriptWindowTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScriptWindowTest.cpp
+    )
+    target_include_directories(ScriptWindowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScriptWindowTest PRIVATE cxx_std_20)
+    target_link_libraries(ScriptWindowTest PRIVATE UltraCanvas)
+    set_target_properties(ScriptWindowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScriptWindowTest COMMAND ScriptWindowTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScriptWindowTest")
+else()
+    message(STATUS "  ScriptWindowTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== GO TO LINE DIALOG TEST =====
@@ -9830,7 +10929,7 @@ message(STATUS "    Test registered: IODeviceManagerTest")
 # DeviceExplorer's model (Apps/DeviceExplorer/ui/DeviceExplorerModel.cpp):
 # grouping, filter and property sections over fake devices registered with
 # the manager. Needs no UI library, so it builds with the same sources as
-# IODeviceManagerTest plus the model.
+# IODeviceManagerTest plus the model; the order of names is UltraLocalisation's.
 message(STATUS "  Building DeviceExplorerModelTest...")
 add_executable(DeviceExplorerModelTest
     ${CMAKE_CURRENT_SOURCE_DIR}/DeviceExplorerModelTest.cpp
@@ -9852,7 +10951,7 @@ target_include_directories(DeviceExplorerModelTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/DeviceExplorer/ui
 )
 target_compile_features(DeviceExplorerModelTest PRIVATE cxx_std_20)
-target_link_libraries(DeviceExplorerModelTest PRIVATE Threads::Threads)
+target_link_libraries(DeviceExplorerModelTest PRIVATE Threads::Threads UltraLocalisation)
 set_target_properties(DeviceExplorerModelTest PROPERTIES
     OUTPUT_NAME "DeviceExplorerModelTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -9894,6 +10993,7 @@ add_executable(IODevicePrinterTest
     # PathFromUtf8 - which exists so that a path a user's own files live under
     # opens on Windows too, whatever the active code page.
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+    ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(IODevicePrinterTest PRIVATE
@@ -10104,6 +11204,44 @@ add_test(NAME AudioStreamingTest COMMAND AudioStreamingTest
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 
+# ===== AUDIO RECORDER START TEST =====
+# The recorder against a device that delivers before its Start has returned.
+# The recorder's own sources with the test's backend: no UltraCanvas library
+# (whose backend they would find) and no sound device.
+message(STATUS "  Building AudioRecorderStartTest...")
+add_executable(AudioRecorderStartTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/AudioRecorderStartTest.cpp
+    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasAudioRecorder.cpp
+    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasAudioDevices.cpp
+)
+target_include_directories(AudioRecorderStartTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(AudioRecorderStartTest PRIVATE cxx_std_20)
+target_link_libraries(AudioRecorderStartTest PRIVATE Threads::Threads)
+set_target_properties(AudioRecorderStartTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME AudioRecorderStartTest COMMAND AudioRecorderStartTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+
+# ===== AUDIO STREAM DECODER TEST =====
+# MP3 decoded as it comes in (UCAudioStreamDecoder), as an internet radio
+# needs it. The audio backend is used, but no sound device is opened.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioStreamDecoderTest...")
+    add_executable(AudioStreamDecoderTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AudioStreamDecoderTest.cpp
+    )
+    target_link_libraries(AudioStreamDecoderTest PRIVATE UltraCanvas)
+    target_compile_features(AudioStreamDecoderTest PRIVATE cxx_std_20)
+    set_target_properties(AudioStreamDecoderTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioStreamDecoderTest COMMAND AudioStreamDecoderTest
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+endif()
+
 # ===== MEDIA VIEWER TOOLS TEST =====
 # The viewer's second toolbar row offers only what the shown file takes: no
 # colour sliders or Curves for a drawing, a document, a 3D model, video or
@@ -10225,6 +11363,27 @@ else()
     message(STATUS "  MediaViewerDetailsFactsTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# ===== AUDIOFX BRIDGE TEST =====
+# UltraCanvasAudioFXBridge: UCAudio to an AudioFX buffer and back in every
+# sample type, a WAV written and read under a Thai-and-emoji name, and the
+# envelope handed to the waveform element. (The effects themselves are
+# AudioFXTests, in the top-level CMakeLists.txt.)
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioFXBridgeTest...")
+    add_executable(AudioFXBridgeTest ${CMAKE_CURRENT_SOURCE_DIR}/AudioFXBridgeTest.cpp)
+    target_include_directories(AudioFXBridgeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AudioFXBridgeTest PRIVATE cxx_std_20)
+    target_link_libraries(AudioFXBridgeTest PRIVATE UltraCanvas)
+    set_target_properties(AudioFXBridgeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioFXBridgeTest COMMAND AudioFXBridgeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AudioFXBridgeTest")
+else()
+    message(STATUS "  AudioFXBridgeTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== AUDIO FILE INFO TEST =====
 # ReadAudioFileInfo: a sound file's facts and tags from its headers - MP3
 # (ID3v2 / v1, Xing / LAME), FLAC, Ogg Opus / Vorbis, WAVE, AIFF, M4A, ADTS -
@@ -10315,6 +11474,25 @@ else()
     message(STATUS "  MediaViewerSwipeTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# A video's end: the viewer moves on to the next clip on the UI thread.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_VIDEO AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerVideoEndTest...")
+    add_executable(MediaViewerVideoEndTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerVideoEndTest.cpp
+    )
+    target_include_directories(MediaViewerVideoEndTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerVideoEndTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerVideoEndTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerVideoEndTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerVideoEndTest COMMAND MediaViewerVideoEndTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerVideoEndTest")
+else()
+    message(STATUS "  MediaViewerVideoEndTest skipped (UltraCanvas target not present, no video, or MediaViewer not compiled in)")
+endif()
+
 # The viewer's layout for a phone: Back, the caption, the menu, a tap that hides them.
 if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "  Building MediaViewerPhoneLayoutTest...")
@@ -10332,6 +11510,25 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerPhoneLayoutTest")
 else()
     message(STATUS "  MediaViewerPhoneLayoutTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# The path bar's right-click menu: Open folder, in the file manager.
+if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerPathMenuTest...")
+    add_executable(MediaViewerPathMenuTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerPathMenuTest.cpp
+    )
+    target_include_directories(MediaViewerPathMenuTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerPathMenuTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerPathMenuTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerPathMenuTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerPathMenuTest COMMAND MediaViewerPathMenuTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerPathMenuTest")
+else()
+    message(STATUS "  MediaViewerPathMenuTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
 # MediaViewerWordDocumentTest - a .odt / .docx / .doc opens in the document
@@ -10459,6 +11656,76 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerSaveTest")
 else()
     message(STATUS "  MediaViewerSaveTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# ===== FILE LOADER: A FILE SAVED AS A SIMILAR TYPE =====
+# AddConversionSaveTypes / ConvertFile: what each kind of file is offered in a
+# Save dialog, and each type written and read back - documents, pages, text,
+# decks, sheets, e-books, 3D models, layered images. With every format plugin
+# this build has, as an application registers them. Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FileLoaderConvertTest...")
+    add_executable(FileLoaderConvertTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderConvertTest.cpp
+    )
+    target_include_directories(FileLoaderConvertTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderConvertTest PRIVATE cxx_std_20)
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(FileLoaderConvertTest PRIVATE
+            ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+    endif()
+    target_link_libraries(FileLoaderConvertTest PRIVATE UltraCanvas)
+    target_compile_definitions(FileLoaderConvertTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media"
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(FileLoaderConvertTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderConvertTest COMMAND FileLoaderConvertTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderConvertTest")
+else()
+    message(STATUS "  FileLoaderConvertTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ANY FILE AS A PICTURE FOR A PLACE =====
+# UltraCanvasFileLoader::LoadPicture, a desktop's background from whatever the
+# person picked: a photo, drawings, a PDF page, a layered image, 3D models, at
+# exactly the size asked for; the Open dialog's types for it. Headless. By
+# hand, `FileLoaderPictureTest <file> <width> <height> <out.png>` writes one.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FileLoaderPictureTest...")
+    add_executable(FileLoaderPictureTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderPictureTest.cpp
+    )
+    target_include_directories(FileLoaderPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderPictureTest PRIVATE cxx_std_20)
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(FileLoaderPictureTest PRIVATE
+            ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+        # Its cases of the plugins' formats, where every plugin is built
+        set(_uc_picture_plugins TRUE)
+        foreach(_uc_plugin Vector Models CDR XAR EPS)
+            if(NOT TARGET UltraCanvas${_uc_plugin}Plugin)
+                set(_uc_picture_plugins FALSE)
+            endif()
+        endforeach()
+        if(_uc_picture_plugins)
+            target_compile_definitions(FileLoaderPictureTest PRIVATE UC_ALL_FORMATS=1)
+        endif()
+    endif()
+    target_link_libraries(FileLoaderPictureTest PRIVATE UltraCanvas)
+    target_compile_definitions(FileLoaderPictureTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media"
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(FileLoaderPictureTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderPictureTest COMMAND FileLoaderPictureTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderPictureTest")
+else()
+    message(STATUS "  FileLoaderPictureTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== NODE DIAGRAM: NO OVERLAPS, CARD NODES =====
@@ -10891,6 +12158,51 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TreeViewScrollButtonsTest")
 else()
     message(STATUS "  TreeViewScrollButtonsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== COLUMNS TREE ALIGNMENT TEST =====
+# A column's title and cells of UltraCanvasColumnsTreeView are on the side the
+# column is aligned to, also in Arabic and Hebrew. Read from the pixels, drawn
+# without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColumnsTreeAlignmentTest...")
+    add_executable(ColumnsTreeAlignmentTest ${CMAKE_CURRENT_SOURCE_DIR}/ColumnsTreeAlignmentTest.cpp)
+    target_include_directories(ColumnsTreeAlignmentTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(ColumnsTreeAlignmentTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(ColumnsTreeAlignmentTest PRIVATE cxx_std_20)
+    set_target_properties(ColumnsTreeAlignmentTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ColumnsTreeAlignmentTest COMMAND ColumnsTreeAlignmentTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColumnsTreeAlignmentTest")
+endif()
+
+# ===== COLUMNS TREE SORT HEADER TEST =====
+# A click on a column's title of UltraCanvasColumnsTreeView, and the sort
+# triangle beside it. Events and pixels, without a window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColumnsTreeSortHeaderTest...")
+    add_executable(ColumnsTreeSortHeaderTest ${CMAKE_CURRENT_SOURCE_DIR}/ColumnsTreeSortHeaderTest.cpp)
+    target_include_directories(ColumnsTreeSortHeaderTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(ColumnsTreeSortHeaderTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(ColumnsTreeSortHeaderTest PRIVATE cxx_std_20)
+    set_target_properties(ColumnsTreeSortHeaderTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME ColumnsTreeSortHeaderTest COMMAND ColumnsTreeSortHeaderTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColumnsTreeSortHeaderTest")
+endif()
+
+# ===== HARDWARE INFO PANEL TEST =====
+# UltraCanvasHardwareInfoPanel follows a change of the language, with its
+# column widths and opened rows as they were. No window; no display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building HardwareInfoPanelTest...")
+    add_executable(HardwareInfoPanelTest ${CMAKE_CURRENT_SOURCE_DIR}/HardwareInfoPanelTest.cpp)
+    target_include_directories(HardwareInfoPanelTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_link_libraries(HardwareInfoPanelTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_definitions(HardwareInfoPanelTest PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_SOURCE_DIR}/media/locale")
+    target_compile_features(HardwareInfoPanelTest PRIVATE cxx_std_20)
+    set_target_properties(HardwareInfoPanelTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME HardwareInfoPanelTest COMMAND HardwareInfoPanelTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: HardwareInfoPanelTest")
 endif()
 
 # ===== TREE VIEW REBUILD SCROLL TEST =====

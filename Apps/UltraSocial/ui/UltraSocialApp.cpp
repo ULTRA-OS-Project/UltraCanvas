@@ -1,19 +1,9 @@
 // Apps/UltraSocial/ui/UltraSocialApp.cpp
-// Version: 0.4.0 - a dark look: the window's ground is the look's, and
-//                  changes with it
-// Version: 0.3.0 - set up as standard: the servers and app registrations
-//                  sign-in uses come from Settings (the gear on the start
-//                  page and in the toolbar), not from every add-account form
-// Version: 0.2.0 - UltraMail's first-run start page; the compose view fills
-//                  and follows the window; the account wizard's client id
-//                  reaches the connector; the data folder is made private
-//                  and the database is ultrasocial.db
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialApp.h"
 
 #include "UltraSocialComposer.h"
+#include "UltraSocialPictures.h"
 #include "UltraSocialConnector.h"
 #include "UltraSocialPaths.h"
 #include "UltraSocialPublisher.h"
@@ -29,6 +19,7 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"           // OpenURL
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
 #include <ctime>
@@ -74,6 +65,11 @@ bool UltraSocialApp::Initialize(const std::string& dataDir) {
     signInSettings_ = LoadSignInSettings(vault_);
 
     store_.ListAccounts(accounts_);
+
+    // The pictures made for posts that have been sent, cancelled or never
+    // posted - only when the queue could be read, which names the others.
+    std::vector<OutboxEntry> queued;
+    if (store_.ListOutbox(queued)) PrunePictures(dataDir, queued);
     return true;
 }
 
@@ -167,12 +163,6 @@ std::tm LocalTime(int64_t epochSeconds) {
     return local;
 }
 
-std::string FormatTime(const std::tm& when, const char* format) {
-    char stamp[32];
-    std::strftime(stamp, sizeof stamp, format, &when);
-    return stamp;
-}
-
 } // namespace
 
 void UltraSocialApp::RefreshScheduled() {
@@ -185,7 +175,7 @@ void UltraSocialApp::RefreshScheduled() {
         item.id       = entry.id;
         item.network  = entry.network;
         item.handle   = HandleFor(entry.accountId);
-        item.when     = FormatTime(LocalTime(entry.scheduledAt), "%d.%m. %H:%M");
+        item.when     = UltraLocalisation::FormatDateTime(static_cast<std::time_t>(entry.scheduledAt));
         item.attempts = entry.attempts;
         item.lastError = entry.lastError;
         items.push_back(item);
@@ -215,7 +205,8 @@ void UltraSocialApp::RefreshHistory() {
             const std::tm when = LocalTime(entry.createdAt);
             const bool sameDay = when.tm_year == today.tm_year &&
                                  when.tm_yday == today.tm_yday;
-            item.when = FormatTime(when, sameDay ? "%H:%M" : "%d.%m.");
+            item.when = sameDay ? UltraLocalisation::FormatTime(when)
+                                : UltraLocalisation::FormatDate(when);
         }
         items.push_back(item);
     }
@@ -261,8 +252,8 @@ void UltraSocialApp::HandleOpenSettings() {
                          [this](const SignInSettings& edited) {
         if (!SaveSignInSettings(vault_, edited)) {
             UltraCanvasDialogManager::ShowError(
-                "Could not save the settings: the credential vault is not "
-                "available.", "Settings", nullptr, window_.get());
+                Tr("Could not save the settings: the credential vault is not "
+                   "available."), Tr("Settings"), nullptr, window_.get());
             return;
         }
         // Read back, so a field left empty shows its standard value again.
@@ -299,20 +290,20 @@ void UltraSocialApp::HandleWizardSubmit(const WizardInput& input) {
         RunOnUiThread([this, result, account, credentials, input]() {
             if (!result) {
                 UltraCanvasDialogManager::ShowError(
-                    result.message, "Sign-in failed", nullptr, window_.get());
+                    result.message, Tr("Sign-in failed"), nullptr, window_.get());
                 return;
             }
             if (!vault_.Store(account.accountId, credentials)) {
                 UltraCanvasDialogManager::ShowError(
-                    "Could not save the account's credentials.",
-                    "Sign-in failed", nullptr, window_.get());
+                    Tr("Could not save the account's credentials."),
+                    Tr("Sign-in failed"), nullptr, window_.get());
                 return;
             }
             store_.UpsertAccount(account);
             RememberRegistration(input);
             Refresh();
             UltraCanvasDialogManager::ShowInformation(
-                "Connected " + account.handle + ".", "Account added",
+                TrF("Connected {0}.", account.handle), Tr("Account added"),
                 nullptr, window_.get());
         });
     }).detach();
@@ -320,15 +311,25 @@ void UltraSocialApp::HandleWizardSubmit(const WizardInput& input) {
 
 void UltraSocialApp::HandleAddMedia() {
     FileDialogOptions options;
-    options.title = "Attach image";
+    options.title = Tr("Attach image");
     options.parentWindow = window_.get();
-    options.filters = {
-        FileFilter("Images", {"png", "jpg", "jpeg", "gif", "webp"})};
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(
         options, [this](DialogResult result, const std::string& path) {
-            if (result == DialogResult::OK && !path.empty()) {
-                composeView_.AddMedia(path);
-            }
+            if (result != DialogResult::OK || path.empty()) return;
+            // On a worker: a large 3D model takes seconds to draw.
+            std::thread([this, path, dataDir = dataDir_]() {
+                std::string media, error;
+                const bool ok = PreparePicture(path, dataDir, media, error);
+                RunOnUiThread([this, ok, media, error]() {
+                    if (ok) {
+                        composeView_.AddMedia(media);
+                    } else {
+                        UltraCanvasDialogManager::ShowError(
+                            error, Tr("Attach image"), nullptr, window_.get());
+                    }
+                });
+            }).detach();
         });
 }
 
@@ -338,14 +339,14 @@ void UltraSocialApp::HandlePost() {
     const std::vector<std::string> targetIds = composeView_.SelectedAccountIds();
 
     if (draft.text.empty() && draft.media.empty()) {
-        UltraCanvasDialogManager::ShowInformation("Write something first.",
-                                              "Nothing to post", nullptr,
+        UltraCanvasDialogManager::ShowInformation(Tr("Write something first."),
+                                              Tr("Nothing to post"), nullptr,
                                               window_.get());
         return;
     }
     if (targetIds.empty()) {
-        UltraCanvasDialogManager::ShowInformation("Select at least one account.",
-                                              "Nothing to post", nullptr,
+        UltraCanvasDialogManager::ShowInformation(Tr("Select at least one account."),
+                                              Tr("Nothing to post"), nullptr,
                                               window_.get());
         return;
     }
@@ -386,11 +387,11 @@ void UltraSocialApp::HandlePost() {
             composeView_.SetBusy(false);
             if (allOk) {
                 composeView_.ClearAfterPost();
-                UltraCanvasDialogManager::ShowInformation(report, "Posted",
+                UltraCanvasDialogManager::ShowInformation(report, Tr("Posted"),
                                                           nullptr, window_.get());
             } else {
                 UltraCanvasDialogManager::ShowError(report,
-                                                    "Posting finished with errors",
+                                                    Tr("Posting finished with errors"),
                                                     nullptr, window_.get());
             }
         });
@@ -401,21 +402,21 @@ void UltraSocialApp::HandlePostLater() {
     const PostDraft draft = composeView_.CollectDraft();
     const std::vector<std::string> targetIds = composeView_.SelectedAccountIds();
     if (draft.text.empty() && draft.media.empty()) {
-        UltraCanvasDialogManager::ShowInformation("Write something first.",
-                                                  "Nothing to schedule", nullptr,
+        UltraCanvasDialogManager::ShowInformation(Tr("Write something first."),
+                                                  Tr("Nothing to schedule"), nullptr,
                                                   window_.get());
         return;
     }
     if (targetIds.empty()) {
-        UltraCanvasDialogManager::ShowInformation("Select at least one account.",
-                                                  "Nothing to schedule", nullptr,
+        UltraCanvasDialogManager::ShowInformation(Tr("Select at least one account."),
+                                                  Tr("Nothing to schedule"), nullptr,
                                                   window_.get());
         return;
     }
 
     // Date + time picker dialog.
     DialogConfig config;
-    config.title      = "Post later";
+    config.title      = Tr("Post later");
     config.width      = 400;
     config.height     = 220;
     config.dialogType = DialogType::Custom;
@@ -455,8 +456,8 @@ void UltraSocialApp::HandlePostLater() {
     row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     auto hintLabel = Theme::MakeWrapped("plHint",
-        "The post goes out when UltraSocial is running at (or after) "
-        "this local time.");
+        Tr("The post goes out when UltraSocial is running at (or after) "
+           "this local time."));
     dialog->AddChild(hintLabel);
 
     auto buttonRow = CreateContainer("plButtons", 0, 0, 0, 36);
@@ -464,11 +465,11 @@ void UltraSocialApp::HandlePostLater() {
                      .SetFlexGap(10)
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttonRow->AddStretchSpacer(1);
-    auto scheduleBtn = Theme::MakeButton("plSchedule", "Schedule", true, "clock-five.svg",
+    auto scheduleBtn = Theme::MakeButton("plSchedule", Tr("Schedule"), true, "clock-five.svg",
                                          110.0f, 28.0f);
     scheduleBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::OK); };
     buttonRow->AddChild(scheduleBtn);
-    auto cancelBtn = Theme::MakeButton("plCancel", "Cancel", false, "", 80.0f, 28.0f);
+    auto cancelBtn = Theme::MakeButton("plCancel", Tr("Cancel"), false, "", 80.0f, 28.0f);
     cancelBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttonRow->AddChild(cancelBtn);
     dialog->AddChild(buttonRow);
@@ -491,7 +492,7 @@ void UltraSocialApp::HandlePostLater() {
             std::time_t at = std::mktime(&when);
             if (at == -1) {
                 UltraCanvasDialogManager::ShowError(
-                    "That date/time could not be understood.", "Post later",
+                    Tr("That date/time could not be understood."), Tr("Post later"),
                     nullptr, window_.get());
                 return;
             }

@@ -6,16 +6,15 @@
 // Built from the application's own sources. The settings folder is the
 // test's own (XDG_CONFIG_HOME in a temporary folder).
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"
-#include "ArtCreatorScriptWindow.h"
+#include "ArtCreatorSettings.h"
 #include "ArtCreatorWindow.h"
 #include "DisplayRequired.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasScriptWindow.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -25,17 +24,22 @@
 #include <iterator>
 #include <string>
 #include <system_error>
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 using namespace UltraCanvas;
 
-namespace {
+static int failures = 0;
 
-int failures = 0;
-
+// Also ArtCreatorScriptRecorderTest.cpp's, which is part of this test.
 void Check(bool ok, const std::string& what) {
     if (!ok) ++failures;
     std::cerr << (ok ? "  ok: " : "FAIL: ") << what << std::endl;
 }
+void TestRecorder(UltraCanvasApplication& app);
+
+namespace {
 
 int Skip(const char* reason) {
     if (DisplayTest::DisplayRequired()) {
@@ -51,9 +55,20 @@ struct Bench {
     std::shared_ptr<ArtCreatorWindow> editor;
     std::shared_ptr<UltraCanvasWindowBase> window;
     std::string lines;
+    UltraScriptSyntax syntax = UltraScriptSyntax::Modern;
+    int untranslated = 0;
 
     UltraScriptResult Run(const std::string& script) {
         lines.clear();
+        // Every script of this test in another syntax, one after the other
+        // in ctest: what it does and says has to stay.
+        if (syntax != UltraScriptSyntax::Modern && UltraScriptParser::SyntaxOf(script) == UltraScriptSyntax::Modern) {
+            const auto w = ArtCreatorScriptHost::Translate(script, UltraScriptSyntax::Modern, syntax);
+            if (w.success && std::getenv("ULTRASCRIPT_SHOW")) std::cerr << "=====\n" << w.text;
+            if (w.success) return editor->RunScript(w.text, [this](const std::string& line) { lines += line + "\n"; });
+            ++untranslated;
+            std::cerr << "  not in " << UltraScriptSyntaxName(syntax) << ": " << script << "   " << w.errorMessage << std::endl;
+        }
         return editor->RunScript(script, [this](const std::string& line) { lines += line + "\n"; });
     }
     // The script's value is this text.
@@ -91,9 +106,106 @@ struct Bench {
     bool Unsaved() const { return window->GetWindowTitle().rfind("*", 0) == 0; }
 };
 
-std::shared_ptr<ArtCreatorScriptWindow> ScriptWindow(UltraCanvasApplication& app) {
-    for (const auto& w : app.GetWindows()) if (auto s = std::dynamic_pointer_cast<ArtCreatorScriptWindow>(w)) return s;
+std::shared_ptr<UltraCanvasScriptWindow> ScriptWindow(UltraCanvasApplication& app) {
+    for (const auto& w : app.GetWindows()) if (auto s = std::dynamic_pointer_cast<UltraCanvasScriptWindow>(w)) return s;
     return nullptr;
+}
+
+// What a script of another application does here: the names it finds are those
+// of UltraScriptApplications::Visitor, asked for as the message bus would.
+struct FromOutside : IUltraScriptTransport {
+    struct Connection : IUltraScriptConnection {
+        UltraScriptVisit visit;
+        std::shared_ptr<UltraScriptProgramObject> program = std::make_shared<UltraScriptProgramObject>("ArtCreator");
+        std::unique_ptr<UltraScriptExporter> exporter;
+        JSONValue root;
+        bool begun = false;
+        Connection() {
+            visit.from = "Tester";
+            visit.names = std::make_shared<UltraScriptEnvironment>();
+            UltraScriptApplications::Visitor()(visit);
+            program->AddNames(*visit.names);
+            exporter = std::make_unique<UltraScriptExporter>(program);
+            exporter->onUse = [this](const IUltraScriptable& object, const std::string& member) {
+                if (begun || (&object == program.get() && !program->IsOfTheApplication(member))) return std::string();
+                const std::string refusal = visit.begin();
+                begun = refusal.empty();
+                return refusal;
+            };
+            root = exporter->Root();
+        }
+        const JSONValue& Root() const override { return root; }
+        bool Ask(const std::string& verb, const JSONValue& arguments, JSONValue& reply, std::string& error) override {
+            return exporter->Answer(verb, arguments, reply, error);
+        }
+        bool End(bool keep, std::string&) override { if (begun) visit.end(keep); return true; }
+    };
+    bool IsThisApplication(const std::string&) const override { return false; }
+    std::string Find(const std::string& name) const override { return name == "ArtCreator" ? name : std::string(); }
+    std::shared_ptr<IUltraScriptConnection> Connect(const std::string&, std::string&) override { return std::make_shared<Connection>(); }
+    void Prepare(const std::vector<std::string>&, Progress, Done done) override { done(std::string()); }
+    std::vector<UltraScriptPermission> Permissions() const override { return allowed; }
+    bool Revoke(const UltraScriptPermission& p) override {
+        return std::erase_if(allowed, [&](const auto& a) { return a.caller == p.caller && a.target == p.target; }) > 0;
+    }
+    std::vector<UltraScriptPermission> allowed;
+};
+
+UltraScriptResult RunOutside(const std::string& script, UltraScriptSyntax syntax = UltraScriptSyntax::Modern) {
+    UltraScriptEnvironment names;
+    UltraScriptApplications others("Tester");
+    others.AddTo(names);
+    UltraScriptResult result = UltraScriptExecutor(names).Execute(script, syntax);
+    others.End(result);
+    return result;
+}
+
+void TestFromOutside(Bench& b) {
+    std::cerr << "\n-- from another application --" << std::endl;
+    const auto outside = std::make_shared<FromOutside>();
+    UltraScriptApplications::SetTransport(outside);
+    ArtCreatorScriptHost::ServeOthers();
+    b.Is("app.run(\"page.new\"); document.shapes.length", "0");
+    const auto is = [](const std::string& script, const std::string& wanted, UltraScriptSyntax syntax = UltraScriptSyntax::Modern) {
+        const UltraScriptResult r = RunOutside(script, syntax);
+        Check(r.success && r.valueText == wanted, script + " -> " + wanted + (r.success ? r.valueText == wanted ? "" : " (it gave " + r.valueText + ")" : " (" + r.ErrorText() + ")"));
+    };
+    is("const art = application(\"ArtCreator\"); const d = art.document; const c = d.circle(100, 100, 20); c.fill = \"red\"; c.name = \"sun\"; for (let i = 0; i < 3; i++) d.rectangle(art.mm(i), 0, 5, 5); d.shapes.length + \" \" + d.shape(\"sun\").fill", "4 #FF0000");
+    b.Is("document.shape(\"sun\").width", "40");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "one undo step");
+    b.Is("document.shapes.length", "0");
+    Check(b.Click("edit.redo"), "and Redo");
+    {
+        const UltraScriptResult r = RunOutside("const d = application(\"ArtCreator\").document; d.shape(\"sun\").x = 300; d.circle(1, 1, 1); d.shape(\"moon\")");
+        Check(!r.success && r.errorMessage.find("There is no shape called moon") != std::string::npos, "it can fail: " + r.ErrorText());
+    }
+    b.Is("round(document.shape(\"sun\").x) + \" \" + document.shapes.length", "80 4");
+    is("application(\"ArtCreator\").run(\"edit.select-all\"); application(\"ArtCreator\").document.selection.length", "4");
+    is("tell application \"ArtCreator\"\n  set fill of shape \"sun\" of document to \"blue\"\n  fill of shape \"sun\" of document\nend tell", "#0000FF", UltraScriptSyntax::Natural);
+    is("tell application \"ArtCreator\"\n  tell document\n    make circle at 50, 50, 5\n    number of shapes\n  end tell\nend tell", "5", UltraScriptSyntax::Classic);
+    {
+        const UltraScriptResult r = RunOutside("application(\"ArtCreator\").run(\"file.open\")");
+        Check(!r.success && r.errorMessage.find("no access to files") != std::string::npos, "with the limits of a script of its own: " + r.ErrorText());
+    }
+    // A script here that names itself.
+    b.Is("application(\"ArtCreator\").document.shapes.length", "5");
+    b.Fails("application(\"Attic\")", "Attic is not running");
+
+    // Script > Script Permissions.
+    outside->allowed = { { "ArtCreator", "/opt/ArtCreator", "UltraPaint", "a", "p" }, { "UltraPaint", "", "ArtCreator", "p", "a" } };
+    Check(b.Click("script.permissions"), "Script > Script Permissions");
+    std::shared_ptr<UltraCanvasScriptPermissionsWindow> list;
+    for (const auto& w : b.app.GetWindows()) if (auto p = std::dynamic_pointer_cast<UltraCanvasScriptPermissionsWindow>(w)) list = p;
+    Check(list && list->FindChildById("script-permission-text-2") && !list->FindChildById("script-permission-text-3"), "lists them");
+    if (list) {
+        if (auto* remove = dynamic_cast<UltraCanvasButton*>(list->FindChildById("script-permission-remove-1"))) remove->DoAccessibleAction();
+        for (int i = 0; i < 5; ++i) b.app.RunOnce();
+        Check(outside->allowed.size() == 1 && outside->allowed[0].from == "UltraPaint" && !list->FindChildById("script-permission-text-2"), "and takes one back");
+        list->Close();
+    }
+    UltraScriptApplications::SetTransport(nullptr);
+    UltraScriptApplications::SetVisitor(nullptr);
+    for (int i = 0; i < 5; ++i) b.app.RunOnce();
 }
 
 } // namespace
@@ -107,7 +219,7 @@ int main() {
     if (!display || !*display) return Skip("there is no DISPLAY");
 
     std::error_code ec;
-    const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / "ultracanvas-artcreatorscript-test";
+    const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / ("ultracanvas-artcreatorscript-test-" + std::to_string(getpid()));
     std::filesystem::remove_all(root, ec);
     std::filesystem::create_directories(root, ec);
     setenv("XDG_CONFIG_HOME", root.c_str(), 1);
@@ -118,6 +230,8 @@ int main() {
     if (!editor || app.GetWindows().empty()) return Skip("the window did not open");
     app.StartTimer(10, true, [](TimerId) {});   // RunOnce waits for the next event: one is always near
     Bench b{app, editor, app.GetWindows().front(), {}};
+    if (const char* wanted = std::getenv("ULTRASCRIPT_TEST_SYNTAX"))
+        for (const auto x : { UltraScriptSyntax::Natural, UltraScriptSyntax::Classic }) if (std::string(wanted) == UltraScriptSyntaxName(x)) b.syntax = x;
 
     std::cerr << "\n-- the drawing --" << std::endl;
     b.Is("document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length + \" \" + document.layers.length", "1 1 0 1");
@@ -153,6 +267,36 @@ int main() {
     b.Fails("while (true) document.circle(1, 1, 1);", "at most");
     b.Is("document.shapes.length", "5");
 
+    std::cerr << "\n-- the drawing's undo list --" << std::endl;
+    b.Fails("app.run(\"page.delete\")", "cannot delete a page");
+    Check(b.Click("page.new"), "a page added with the menu");
+    b.Is("document.circle(10, 10, 5); document.pageNumber = 1; document.pageCount + \" \" + document.shapes.length", "2 5");
+    b.Fails("app.run(\"page.new\"); document.circle(20, 20, 5); app.run(\"page.move-up\"); document.pageNumber = 9;", "There is no page 9");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "a script that failed left nothing to undo: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length", "2 2 0");
+    b.Fails("app.run(\"page.new\"); document.circle(20, 20, 5); document.pageNumber = 9;", "There is no page 9");
+    Check(b.LabelOf("edit.undo") == "Undo New Page", "what was undone before it still is: " + b.LabelOf("edit.undo"));
+    Check(b.Click("edit.redo"), "and can be redone");
+    b.Is("document.pageCount + \" \" + document.shapes.length", "2 1");
+    b.Is("document.pageNumber = 1; document.circle(30, 30, 5); app.run(\"page.duplicate\"); document.circle(40, 40, 5); app.run(\"page.move-down\"); document.circle(50, 50, 5); "
+         "document.pageCount + \" \" + document.pageNumber + \" \" + document.shapes.length", "3 3 8");
+    Check(b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "a script that changed pages and shapes is one step: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageNumber = 1; const first = document.shapes.length; document.pageNumber = 2; document.pageCount + \" \" + first + \" \" + document.shapes.length", "2 5 1");
+    Check(b.LabelOf("edit.redo") == "Redo Run Script" && b.Click("edit.redo"), "Redo as well: " + b.LabelOf("edit.redo"));
+    b.Is("document.pageNumber = 1; const first = document.shapes.length; document.pageNumber = 3; document.pageCount + \" \" + first + \" \" + document.shapes.length", "3 6 8");
+    Check(b.Click("edit.undo") && b.Click("edit.undo") && b.LabelOf("edit.undo") == "Undo New Page" && b.Click("edit.undo"), "and what was done before it can still be undone: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "1 5");
+    // What was done on a page goes with it and comes back with it.
+    Check(b.Click("page.new"), "another page");
+    b.Is("document.circle(10, 10, 5); document.shapes.length", "1");
+    Check(b.Click("edit.undo") && b.Click("edit.undo") && b.Click("edit.redo") && b.LabelOf("edit.redo") == "Redo Run Script" && b.Click("edit.redo"), "a new page and what is on it, undone and redone: " + b.LabelOf("edit.redo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "2 1");
+    Check(b.Click("page.delete") && b.LabelOf("edit.undo") == "Undo Delete Page" && b.Click("edit.undo") && b.LabelOf("edit.undo") == "Undo Run Script" && b.Click("edit.undo"), "a page deleted and brought back: what was done on it can still be undone: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "2 0");
+    Check(b.Click("edit.redo") && b.Click("edit.redo") && b.LabelOf("edit.undo") == "Undo Delete Page" && b.Click("edit.undo") && b.Click("edit.undo"), "and with Redo as well: " + b.LabelOf("edit.undo"));
+    Check(b.LabelOf("edit.undo") == "Undo New Page" && b.Click("edit.undo"), "down to the page itself: " + b.LabelOf("edit.undo"));
+    b.Is("document.pageCount + \" \" + document.shapes.length", "1 5");
+
     std::cerr << "\n-- shapes --" << std::endl;
     b.Is("app.run(\"edit.select-all\"); app.run(\"edit.delete\"); document.shapes.length", "0");
     b.Is("const r = document.rectangle(10, 20, 100, 50, 8); [r.kind, r.x, r.y, r.width, r.height, r.centerX, r.centerY, r.cornerRadius].join(\" \")", "rectangle 10 20 100 50 60 45 8");
@@ -171,6 +315,17 @@ int main() {
     b.Is("[document.polygon([[0, 0], [10, 0], point(5, 8)]).kind, document.polyline([[0, 0], [10, 10]]).fill, document.line(0, 0, 20, 0).width].join(\" \")", "polygon null 20");
     b.Is("const e = document.rectangle(5, 5, 10, 10).convertToPath(); e.kind", "path");
     b.Is("const t = document.text(\"Hello\", 20, 60, 18); t.bold = true; t.text += \" there\"; t.fontFamily = \"Sans\"; [t.kind, t.text, t.fontSize, t.bold, t.italic, t.fontFamily].join(\"|\")", "text|Hello there|18|true|false|Sans");
+    // A text is as wide as it is drawn, not so many letters: its middle can be
+    // put somewhere. Which font "Sans" is, and so the width, is the machine's:
+    // 259 in Inter, 268.3 in DejaVu Sans, where every letter counted as 0.6 of
+    // the size made it 268.8 in all of them.
+    b.Is("const narrow = document.text(\"iiiiiiii\", 20, 60, 40); const wide = document.text(\"WWWWWWWW\", 20, 120, 40); const r = narrow.width * 2 < wide.width; narrow.delete(); wide.delete(); r", "true");
+    b.Is("const t = document.text(\"Emma and Jonas\", 100, 150, 32); t.fontFamily = \"Sans\"; const w = t.width; t.centerX = 300; const c = document.text(\"Emma and Jonas\", 300, 200, 32); c.fontFamily = \"Sans\"; c.align = \"center\";\n"
+         "const r = [round(t.centerX), abs(t.x - c.x) < 0.01, w > 130 && w < 400].join(\" \"); t.delete(); c.delete(); r", "300 true true");
+    // And as tall as a line of its font, the same for every word: its middle can
+    // be put somewhere, and names side by side keep one baseline.
+    b.Is("const t = document.text(\"Emma\", 100, 150, 100); t.fontFamily = \"Sans\"; const u = document.text(\"anna\", 400, 150, 100); u.fontFamily = \"Sans\"; t.centerY = 300; u.centerY = 300;\n"
+         "const r = [round(t.centerY), abs(t.y - u.y) < 0.01, abs(t.height - u.height) < 0.01, t.height > 80 && t.height < 200].join(\" \"); t.delete(); u.delete(); r", "300 true true true");
     b.Is("const a = document.rectangle(0, 0, 10, 10); const c = document.rectangle(20, 0, 10, 10); const g = document.group([a, c]); g.fill = \"blue\";\n"
          "const same = g.fill == kids(g)[1].fill; const parts = g.ungroup(); [same, parts.length, parts[0].fill, parts[1].fill].join(\" \");\nfunction kids(group) { return group.shapes; }\n"
          "[same, parts.length, parts[0].fill, parts[1].fill].join(\" \")", "true 2 #0000FF #0000FF");
@@ -209,7 +364,7 @@ int main() {
     b.Fails("app.run(\"file.quit\")", "no access to files");
     b.Fails("app.run(\"edit.undo\")", "one undo step itself");
     b.Fails("app.run(\"script.editor\")", "opens a window");
-    b.Fails("app.run(\"page.delete\")", "opens a window");
+    b.Fails("app.run(\"page.rename\")", "opens a window");
     {
         // Every command run() takes, one after the other, on a drawing with
         // something selected: none opens a window or leaves the script.
@@ -226,6 +381,8 @@ int main() {
     b.Fails("const s = document.shapes[0]; document.pageNumber = 1; document.selection = [s]", "on another page");
     b.Is("document.pageNumber", "2");
 
+    TestFromOutside(b);
+
     std::cerr << "\n-- the script window --" << std::endl;
     Check(b.Click("script.editor"), "Script > Script Editor");
     auto script = ScriptWindow(app);
@@ -238,7 +395,13 @@ int main() {
         script->SetScript("log(\"one\");\nlgo(\"two\");\n");
         script->Run();
         Check(script->GetOutput().find("one\n") == 0 && script->GetOutput().find("Did you mean log?") != std::string::npos, "an error stands under what was written: " + script->GetOutput());
-        auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("acs-code"));
+        auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("script-code"));
+        script->UpdateAndRender();
+        for (const char* id : { "script-code", "script-output" }) {
+            const auto* area = script->FindChildById(id);
+            const Rect2Df at = area ? area->GetBoundsInWindow() : Rect2Df();
+            Check(area && at.x == 0 && at.width == static_cast<float>(script->GetWidth()), std::string(id) + " goes from edge to edge of the editor: " + std::to_string(at.x) + ", " + std::to_string(at.width) + " of " + std::to_string(script->GetWidth()));
+        }
         // The message of any line in view, wherever its marker is drawn.
         const auto marked = [&]() {
             script->UpdateAndRender();
@@ -254,6 +417,36 @@ int main() {
         Check(script->GetOutput() == "= 42\n" || script->GetOutput() == "= 42", "a value is shown: " + script->GetOutput());
         b.Click("script.editor");
         Check(ScriptWindow(app) == script, "the menu brings the open one forward");
+
+        // The list of syntaxes.
+        const std::string modern = "// The sun\nlet sun = document.circle(100, 100, 30);\nsun.fill = \"gold\";\nsun.toFront();\nlog(sun.width);\n";
+        auto* list = dynamic_cast<UltraCanvasDropdown*>(script->FindChildById("script-syntax"));
+        const auto saved = [&]() { ArtCreatorSettings s; s.Load(); return s.scriptSyntax; };
+        script->SetScript(modern);
+        Check(list && list->GetSelectedIndex() == 0 && script->GetSyntax() == UltraScriptSyntax::Modern, "the list says Modern");
+        if (list) list->SetSelectedIndex(1);
+        Check(script->GetScript() == "-- The sun\nset sun to make circle at 100, 100, 30 in document\nset fill of sun to \"gold\"\nbring sun to front\nlog width of sun\n",
+              "Natural chosen, the script is written in it: " + script->GetScript());
+        script->Run();
+        Check(script->GetOutput().rfind("60", 0) == 0, "and runs: " + script->GetOutput());
+        Check(saved() == UltraScriptSyntax::Natural, "the choice is kept");
+        script->ChooseSyntax(UltraScriptSyntax::Classic);
+        Check(script->GetScript().find("tell sun\n    set fill to \"gold\"\n    bring to front\n") != std::string::npos && list && list->GetSelectedIndex() == 2, "Classic: " + script->GetScript());
+        script->ChooseSyntax(UltraScriptSyntax::Modern);
+        Check(script->GetScript() == modern, "and back as it was: " + script->GetScript());
+        script->SetScript("let a = 1;\nlet b = ;\n");
+        script->ChooseSyntax(UltraScriptSyntax::Natural);
+        Check(script->GetScript() == "let a = 1;\nlet b = ;\n" && script->GetSyntax() == UltraScriptSyntax::Modern && script->GetOutput().find("Line 2") != std::string::npos && !marked().empty(),
+              "one with an error stays, and says why: " + script->GetOutput());
+        script->SetScript("set x to 5\nlog x");
+        Check(script->GetSyntax() == UltraScriptSyntax::Natural, "one opened is known by its lines");
+        script->SetScript("");
+        script->ChooseSyntax(UltraScriptSyntax::Classic);
+        Check(script->GetScript().empty() && saved() == UltraScriptSyntax::Classic, "an empty editor takes any");
+        script->TakeRecorded("const sun = document.shape(\"Sun\");\nsun.x = 5;\nsun.y = 6;\n");
+        Check(script->GetScript().find("tell sun\n    set x to 5\n") != std::string::npos, "a recorded script comes in the syntax chosen: " + script->GetScript());
+        script->ChooseSyntax(UltraScriptSyntax::Modern);
+
         script->SetScript("// kept\n");
         script->Close();
         script.reset();
@@ -276,15 +469,16 @@ int main() {
         std::ifstream in(ARTCREATOR_SCRIPTING_DOC, std::ios::binary);
         const std::string doc((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         int examples = 0;
-        for (size_t at = doc.find("```js\n"); at != std::string::npos; at = doc.find("```js\n", at)) {
-            const size_t end = doc.find("```", at += 6);
+        for (const std::string fence : { "```js\n", "```applescript\n" })
+        for (size_t at = doc.find(fence); at != std::string::npos; at = doc.find(fence, at)) {
+            const size_t end = doc.find("```", at += fence.size());
             const std::string example = doc.substr(at, end - at);
             const auto r = b.Run(example);
             ++examples;
             Check(r.success, "runs: " + example.substr(0, example.find('\n')) + (r.success ? "" : "   " + r.ErrorText()));
             at = end;
         }
-        Check(examples >= 4, "all of them");
+        Check(examples >= 6, "all of them");
     }
 
     std::cerr << "\n-- the reference --" << std::endl;
@@ -293,8 +487,16 @@ int main() {
         Check(reference.find(word) != std::string::npos, std::string("names ") + word);
     Check(ArtCreatorScriptHost::DictionaryXml().find("<") == 0, "and there is the dictionary's XML");
 
-    std::cerr << failures << " failure(s)" << std::endl;
+    const std::string sentences = ArtCreatorScriptHost::ReferenceText(UltraScriptSyntax::Natural);
+    for (const char* words : {"line width: real", "move ... by dx, dy", "move ... to x, y", "bring ... to front", "make circle at centerX, centerY, radius", "make text text at x, y, [size]",
+                              "make new layer name", "clear selection of ...", "rotate ... by degrees, [about]", "move ... to layer", "run id of ..."})
+        Check(sentences.find(words) != std::string::npos, std::string("in Natural it says ") + words);
+
+    Check(b.untranslated <= 1, "every script but the one with a slip was written in the other syntax");
     script.reset();
+    if (b.syntax == UltraScriptSyntax::Modern) TestRecorder(app);
+
+    std::cerr << failures << " failure(s)" << std::endl;
     b.window.reset();
     b.editor.reset();
     editor.reset();

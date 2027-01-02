@@ -1,9 +1,6 @@
 // UltraAI/runtime/src/LocalRuntimeHardware.cpp
 // This machine as the runtime sees it, and the pure decisions made from it:
 // which bundle, how a model fits, what to put on the engine's command line.
-// Version: 0.2.0 - whisper-server's command line
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -114,6 +111,32 @@ uint64_t TotalMemoryFallback() {
 
 } // namespace
 
+bool IsIntegratedGpuName(const std::string& vendor, const std::string& model) {
+    auto lower = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return text;
+    };
+    const std::string v = lower(vendor), m = lower(model);
+    if (v.find("amd") == std::string::npos && v.find("advanced micro") == std::string::npos) return false;
+    // AMD names the graphics inside a processor "... Graphics" - "Radeon(TM)
+    // Graphics", "Radeon 780M Graphics", "Radeon 8060S Graphics" - and gives
+    // its cards a product line: RX, Pro, VII, Instinct.
+    if (m.find("graphics") == std::string::npos) return false;
+    for (const char* card : {" rx ", " pro ", " pro(", " wx ", "instinct", "firepro"}) {
+        if (m.find(card) != std::string::npos) return false;
+    }
+    return true;
+}
+
+uint64_t SharedGpuMemory(bool integrated, uint64_t reported, uint64_t systemMemory) {
+    if (!integrated) return 0;
+    // Half the memory is what Windows lends a GPU by default and about what
+    // Intel's Linux drivers do; neither says so where the inventory looks.
+    const uint64_t shared = reported ? reported : systemMemory / 2;
+    return systemMemory ? std::min(shared, systemMemory) : shared;
+}
+
 ModelFit ComputeFit(const LocalModelInfo& model, const HardwareProfile& hardware) {
     if (!model.sizeBytes && !model.memoryBytes && !model.gpuMemoryBytes) return ModelFit::Unknown;
     // What the GPU would need: the stated figure, else 1.2 x the files,
@@ -186,6 +209,42 @@ std::vector<std::string> BuildEngineArgs(const EngineInfo& engine, const LocalMo
                                          const std::string& accelerator, int port,
                                          const std::string& apiKeyFileUtf8,
                                          const HardwareProfile& hardware) {
+    if (engine.id == "sd-server") {
+        // stable-diffusion.cpp's server, with names of its own. No note in
+        // the pictures: it would hold the prompt and this computer's paths
+        // (the adapter marks them as made by AI instead).
+        std::vector<std::string> args = {
+            "--listen-ip", "127.0.0.1",
+            "--listen-port", std::to_string(port),
+            "--api-key-file", apiKeyFileUtf8,
+            "--disable-image-metadata",
+        };
+        auto give = [&](const char* option, const std::string& path) {
+            args.push_back(option);
+            args.push_back(path);
+        };
+        std::string textEncoder, vae;
+        for (const auto& f : model.files) {
+            if (f.role == "textencoder") textEncoder = model.installedPath + "/" + f.name;
+            if (f.role == "vae") vae = model.installedPath + "/" + f.name;
+        }
+        // The diffusion model with its parts beside it, or everything in one file.
+        if (!model.primaryFile.empty()) {
+            give(textEncoder.empty() && vae.empty() ? "--model" : "--diffusion-model", model.primaryFile);
+        }
+        if (!textEncoder.empty()) give("--llm", textEncoder);
+        if (!vae.empty()) give("--vae", vae);
+        // The last step, from the model's picture to pixels, in one piece and
+        // without the large helper the engine picks for a processor: for a
+        // megapixel 7 GB in all instead of 10, in less time, the same picture.
+        if (accelerator == "cpu" || (accelerator.empty() && hardware.accelerators == std::vector<std::string>{"cpu"})) {
+            give("--conv-direct", "auto,vae=on");
+        }
+        for (const std::string& a : ThreadArgs(hardware)) args.push_back(a);
+        for (const std::string& a : engine.defaultArgs) args.push_back(a);
+        for (const std::string& a : model.engineArgs) args.push_back(a);
+        return args;
+    }
     std::vector<std::string> args = {
         "--host", "127.0.0.1",
         "--port", std::to_string(port),
@@ -232,6 +291,10 @@ std::vector<std::string> BuildEngineArgs(const EngineInfo& engine, const LocalMo
     return args;
 }
 
+std::string EngineHealthPath(const std::string& engineId) {
+    return engineId == "sd-server" ? "/v1/models" : "/health";
+}
+
 std::string BundleFolderName(const EngineBundleInfo& bundle) {
     return bundle.version + "-" + bundle.platform + "-" + bundle.accelerator;
 }
@@ -242,7 +305,7 @@ std::string BundleFolderName(const EngineBundleInfo& bundle) {
 
 uint64_t HardwareProfile::LargestGpuMemoryBytes() const {
     uint64_t largest = 0;
-    for (const Gpu& g : gpus) largest = std::max(largest, g.videoMemoryBytes);
+    for (const Gpu& g : gpus) largest = std::max(largest, g.UsableMemoryBytes());
     return largest;
 }
 
@@ -294,7 +357,14 @@ HardwareProfile HardwareProfile::Detect() {
         gpu.model            = g.model;
         gpu.videoMemoryBytes = g.videoMemoryBytes;
         gpu.discrete         = g.kind == UltraCanvas::GPUKind::Discrete;
+        const bool integrated = g.kind == UltraCanvas::GPUKind::Integrated ||
+            (g.kind == UltraCanvas::GPUKind::Unknown && local_detail::IsIntegratedGpuName(g.vendor, g.model));
+        gpu.sharedMemoryBytes = local_detail::SharedGpuMemory(integrated, g.sharedMemoryBytes, hw.memoryBytes);
         hw.gpus.push_back(std::move(gpu));
+    }
+    for (const UltraCanvas::NPUInfo& n : UltraCanvas::UltraCanvasHardwareInfo::ListNPUs()) {
+        const std::string name = n.model.empty() ? n.vendor : n.model;
+        if (!name.empty()) hw.npus.push_back(name);
     }
 #endif
     if (!hw.logicalCores) {

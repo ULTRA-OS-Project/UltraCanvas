@@ -1,9 +1,8 @@
 // Plugins/Charts/UltraCanvasSpectrogram.cpp
 // Audio spectrogram element (STFT in front of the heatmap element).
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasSpectrogram.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 #include <algorithm>
 #include <cmath>
@@ -102,19 +101,12 @@ namespace UltraCanvas {
         // Time labels (columns) and frequency labels (rows).
         std::vector<std::string> colLabels(r.frames);
         std::vector<std::string> rowLabels(r.bins);
-        char buf[32];
         for (int f = 0; f < r.frames; ++f) {
-            std::snprintf(buf, sizeof(buf), "%.2f", r.TimeAtFrame(f));
-            colLabels[f] = buf;
+            colLabels[f] = ChartNumber(r.TimeAtFrame(f), 2);
         }
         for (int b = 0; b < r.bins; ++b) {
             double hz = r.FrequencyAtBin(b);
-            if (hz >= 1000.0) {
-                std::snprintf(buf, sizeof(buf), "%.1fk", hz / 1000.0);
-            } else {
-                std::snprintf(buf, sizeof(buf), "%.0f", hz);
-            }
-            rowLabels[b] = buf;
+            rowLabels[b] = hz >= 1000.0 ? ChartNumber(hz / 1000.0, 1) + "k" : ChartNumber(hz, 0);
         }
         SetColumnLabels(colLabels);
         SetRowLabels(rowLabels);

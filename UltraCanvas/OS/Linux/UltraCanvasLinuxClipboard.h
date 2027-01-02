@@ -13,9 +13,6 @@
 // A copy too large for one X request travels in pieces (ICCCM INCR), both
 // ways: one read from another program is followed piece by piece, and one
 // served from here is sent that way above IncrChunkSize().
-// Version: 1.4.1 - the file URI helpers forward to UltraCanvasLinuxUriList
-// Version: 1.4.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -49,9 +46,6 @@ namespace UltraCanvas {
         Atom atomString;
         Atom atomTextPlain;
         Atom atomTextPlainUtf8;
-        Atom atomImagePng;
-        Atom atomImageJpeg;
-        Atom atomImageBmp;
         Atom atomTextUriList;
         Atom atomApplicationOctetStream;
         Atom atomGnomeCopiedFiles;   // x-special/gnome-copied-files ("copy\n<uris>" / "cut\n<uris>")
@@ -230,6 +224,8 @@ namespace UltraCanvas {
         // ===== FORMAT VALIDATION =====
         bool IsTextFormat(Atom target);
         bool IsImageFormat(Atom target);
+        // What the owner of `selection` says it can hand over, by name.
+        std::vector<std::string> OfferedTargets(Atom selection);
         bool IsFileFormat(Atom target);
 
         // ===== DATA CONVERSION =====

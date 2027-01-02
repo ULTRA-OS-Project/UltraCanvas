@@ -1,8 +1,5 @@
 // Tests/UltraMail/test_messagefilter.cpp
 // "Show emails ▸" filters of the message list.
-// Version: 0.3.0 - the filter panel's conditions (MessageCriteria)
-// Version: 0.2.0 - the account bar's first counter: New today
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"
@@ -152,13 +149,15 @@ TEST(criteria_subject_takes_the_shown_subject) {
     c.subject = "invoice march";
     REQUIRE(CriteriaMatch(c, m, "A", "Your March invoice"));
     REQUIRE(!CriteriaMatch(c, m, "A", "Your April invoice"));
-    // The caller's comparison is used when given.
-    int asked = 0;
-    REQUIRE(CriteriaMatch(c, m, "A", "x", [&](const std::string&, const std::string&) {
-        ++asked;
-        return true;
-    }));
-    REQUIRE_EQ(asked, 2);
+    // In capitals or not, in every script; an accent may be left out.
+    for (const char* typed : {"übersetzung", "ÜBERSETZUNG", "ubersetzung"}) {
+        c.subject = typed;
+        REQUIRE(CriteriaMatch(c, m, "A", "Ihre Übersetzung"));
+    }
+    c.subject = "привет";
+    REQUIRE(CriteriaMatch(c, m, "A", "Привет"));
+    c.subject = "übung";
+    REQUIRE(!CriteriaMatch(c, m, "A", "Ubung"));
 }
 
 TEST(criteria_dates_are_from_inclusive_until_exclusive) {

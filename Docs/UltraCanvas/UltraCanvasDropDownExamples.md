@@ -141,10 +141,10 @@ struct DropdownStyle {
 
     // Dimensions
     float borderWidth = 1.0f;
-    float cornerRadius = 2.0f;
+    float cornerRadius = ThemeRadius::Control;   // the theme's, or a number of pixels
     float paddingLeft = 8.0f;
     float paddingRight = 20.0f;
-    float itemHeight = 24.0f;
+    float itemHeight = 0.0f;   // 0: UltraCanvasTheme::RowHeight(); RowHeight() is the height either way
     float maxItemWidth = 400;
     int maxVisibleItems = 8;       // -1 = show every item
     float arrowSize = 8.0f;
@@ -419,6 +419,8 @@ dropdown, drawn with `focusBorderColor`.
 - **Return** (open): Chooses the highlighted item and closes the list (toggles
   it in multi-selection mode)
 - **Space** (open, multi-selection): Toggles the highlighted item
+- Space with Super, Ctrl or Alt held does nothing here: it is a shortcut, the
+  next keyboard layout most of all
 - **Escape**: Closes the list and keeps the chosen item
 - **Tab / Shift+Tab**: Move the focus on; an open list closes
 - `onKeyDown` sees every key the focused dropdown gets first; returning true

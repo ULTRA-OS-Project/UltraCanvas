@@ -4,17 +4,6 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
-// Version: 0.8.1 - MediaVariant::height (a variant's "height", optional)
-// Version: 0.8.0 - icon_variants / screenshot_variants: a picture at fixed sizes and browser formats, for the web store
-// Version: 0.7.2 - account_url: the account service the store signs in to
-// Version: 0.7.1 - market_url: the marketplace service the app page reports a problem to
-// Version: 0.7.0 - categories from one fixed list (StoreCategories), read case-insensitively
-// Version: 0.6.0 - featured: the admin's pick for the store's hero and Editor's picks
-// Version: 0.5.0 - payment_url and licence_key: the payment service the store buys through
-// Version: 0.4.0 - codes: the discount and affiliate codes the store applies
-// Version: 0.3.0 - schema 2: trusted_keys, the keys that may sign the next catalogs
-// Version: 0.2.0 - ParseComponent / SerializeComponent for the admin backend
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -62,6 +51,7 @@ struct Release {
     LocalizedText notes;
     std::vector<Dependency> depends;
     std::vector<Package> packages;
+    std::string published; // "2026-10-01T14:26:37Z", for the order of two releases of one day; empty: the catalog says the day only
 };
 
 // ===== COMMERCIAL TERMS =====
@@ -153,6 +143,16 @@ struct GameFacts {
     }
 };
 
+// What the people who use an app gave it, as the marketplace counted their
+// reviews (Server/UltraStorePortal, reviews/). Nobody types it: it comes with
+// the marketplace's app object or it is not there.
+struct Rating {
+    std::string average;                  // "4.6", out of five
+    int64_t count = 0;
+    bool Empty() const { return count <= 0 || average.empty(); }
+    double Value() const;                 // 4.6; 0 when Empty()
+};
+
 struct Component {
     ComponentKind kind = ComponentKind::App;
     std::string id;
@@ -187,6 +187,7 @@ struct Component {
     bool openSource = false;              // sourceUrl shows where
     bool featured = false;                // the admin's pick: the store's hero and its Editor's picks
     std::string sourceUrl, supportUrl, privacyUrl;
+    Rating rating;                        // an app's stars; Empty() until somebody reviewed it
     std::vector<std::string> tags;        // free-form, for search ("accounting", "german")
     std::vector<Release> releases;        // newest first after parsing
 
@@ -256,10 +257,10 @@ struct Catalog {
     // portal (POST /v1/reports), as the earlier Server/UltraStoreMarket,
     // removed 2026-12-04, took them; empty when there is none.
     std::string marketUrl;
-    // The account service (the earlier Server/UltraStoreAccount, removed
-    // from the repository 2026-12) the store signs in to;
-    // empty when the publisher runs none (the store then has no Sign in).
-    std::string accountUrl;
+    // The service that says which advertisements the store's pages show
+    // (Promote.h; the UltraStore portal's /v1/promote); empty when the store
+    // shows none.
+    std::string promoteUrl;
     std::vector<Publisher> publishers;
     std::vector<Component> apps;        // kind == App
     std::vector<Component> components;  // kind == Runtime or Library

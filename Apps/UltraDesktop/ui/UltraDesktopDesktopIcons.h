@@ -27,12 +27,6 @@
 //     where they were dropped (TakeFiles).
 //   - The folder is read again when it changes (Refresh, from the desktop's
 //     timer), so a file saved to the Desktop elsewhere appears too.
-// Version: 0.4.0 - F2 / Rename: an icon's name edited in place, the file renamed
-// Version: 0.3.0 - the keyboard: Delete, Ctrl+A, Enter, Escape
-// Version: 0.2.0 - several icons selected (Ctrl+click, Shift+click, a rubber
-//                  band from the wallpaper), moved together, and dragged out
-//                  to another program as a native file drag
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -86,9 +80,10 @@ public:
 
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
     bool AcceptsFocus() const override { return IsVisible(); }
-    // The layer answers only where an icon is, or while a drag or a rubber
-    // band is under way. Presses that still reach it between the icons are
-    // the wallpaper's: a rubber band, the desktop's menu, a drop.
+    // The layer answers only where an icon or the field of a name being
+    // changed is, or while a drag or a rubber band is under way. Between the
+    // icons the wallpaper is pressed (UltraDesktopWindow::BuildWorkArea): a
+    // rubber band, the desktop's menu, a drop.
     bool Contains(const UltraCanvas::Point2Df& point) override;
 
 private:
@@ -144,7 +139,6 @@ private:
     std::set<std::string> bandBase_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> band_;
     bool rightPressPending_ = false;
-    bool rightOnGround_ = false;
     // The rename under way: the icon's name and the field over its label.
     std::string renaming_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> renameField_;   // a right press on the wallpaper between the icons

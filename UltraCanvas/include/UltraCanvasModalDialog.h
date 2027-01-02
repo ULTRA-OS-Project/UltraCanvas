@@ -1,38 +1,6 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
-// Version: 3.17.0 - FileDialogConfig::picturePixels: the Settings of a picture type show what the file
-//                  will look like
-// Version: 3.16.2 - AutoSizeToContent: the widened width sticks and maxWidth caps it.
-// Version: 3.16.1 - The file dialog has a minimize button too.
-// Version: 3.16.0 - The file dialog: Home and Computer buttons before Up (ShowDrivesMenu), the home
-//                  folder when nothing is given or remembered, resizable and maximizable.
-// Version: 3.15.0 - The redesigned alert: a round badge tinted in the type colour with a drawn
-//                  glyph (media/icons/dialog/), an optional heading above the message
-//                  (DialogConfig::heading, SetHeading), the buttons at the trailing edge with
-//                  the default answer last and in the accent, the footer on a band of its own
-//                  under a hairline; type colours for light and dark (GetTypeColor, "dialog.*" roles)
-// Version: 3.14.0 - InputDialogConfig::iconAboveInput: a picture centred above the input field (the
-//                  Unlock dialog's lock), in the dialog's text colour; ShowInputDialog(config, ...)
-// Version: 3.13.0 - SetStyle: a change of type sizes only keeps the dialog following the theme, and
-//                  ApplyTheme keeps the sizes set; OnThemeChanged keeps the message on the panel
-// Version: 3.12.0 - DestructiveOutlineStyle: a destructive answer beside the default one follows the
-//                  theme (its button surface, the danger colour)
-// Version: 3.11.0 - SetMessageVisible: a dialog whose elements say what its message says keeps the
-//          message and details as text it answers with, without showing them a second time
-// Version: 3.10.2 - An input dialog wraps its prompt and grows to fit it (it was one line with an
-//                  ellipsis in a window of fixed height); the prompt is shown once
-// Version: 3.10.1 - DialogConfig is no longer alwaysOnTop: a dialog stayed above every other
-//                  application's windows on X11, macOS and Windows; it is kept above its parent
-//                  (WM_TRANSIENT_FOR, the owner window, a child window on macOS)
-// Version: 3.10.0 - FromTheme sets the message and details sizes; the SetStyle rule; a dialog that follows
-//                   by default takes the theme once built (a file dialog again after its browser)
-// Version: 3.9.1 - The dialog enums and FileFilter moved to UltraCanvasDialogTypes.h
-//                  (included here), so UltraCanvasFilerWidget.h no longer includes this header
-// Version: 3.9.0 - ModalDialogStyle::FromTheme; ApplyTheme colours the dialog's surface, message
-//                  and footer buttons (by role) from the theme, so a dialog can follow it
-// Version: 3.8.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -133,7 +101,7 @@ namespace UltraCanvas {
         float buttonWidth = 84.0f;
         float buttonHeight = 32.0f;
         float buttonAreaHeight = 56.0f;
-        float buttonCornerRadius = 7.0f;
+        float buttonCornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         // Colors
         Color headingTextColor = Color(27, 31, 36);
@@ -741,7 +709,9 @@ namespace UltraCanvas {
         // Native dialogs are BLOCKING - callbacks are invoked immediately before return.
         // UltraCanvasFileLoader's file dialogs (open, open multiple, save,
         // select folder) follow the same setting: native when it is on, the
-        // UltraCanvasFileDialog below when it is off.
+        // UltraCanvasFileDialog below when it is off - and native in the
+        // macOS App Sandbox either way (RunsInMacAppSandbox), where only the
+        // system's panels reach the person's files.
         static void SetUseNativeDialogs(bool useNative);
         static bool GetUseNativeDialogs();
 

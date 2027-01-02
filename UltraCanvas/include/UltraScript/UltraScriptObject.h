@@ -22,11 +22,10 @@
 // The executor checks and converts every value by the declared types before a
 // setter or a command sees it. What goes wrong is said with call.Fail(...);
 // nothing throws.
-// Version: 1.0.0 - classes, objects, functions, the environment and the dictionary
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "UltraScript/UltraScriptParser.h"
 #include "UltraScript/UltraScriptValue.h"
 
 #include <functional>
@@ -73,6 +72,9 @@ struct UltraScriptTypeRef {
     UltraScriptType type = UltraScriptType::Any;
     std::string className;
     bool orNull = false;
+    // Of which program its objects are (IUltraScriptable::GetScriptOrigin): a
+    // Shape of another program is no Shape to a command of this one.
+    const void* origin = nullptr;
 
     UltraScriptTypeRef() = default;
     UltraScriptTypeRef(UltraScriptType t) : type(t) {}
@@ -107,6 +109,11 @@ struct UltraScriptCommand {
     std::vector<UltraScriptParameter> parameters;
     UltraScriptTypeRef result = UltraScriptType::Void;
     std::function<UltraScriptValue(IUltraScriptable&, UltraScriptCall&)> run;
+    // How Natural and Classic scripts are written, not what they may say:
+    // the word in front of the values (move sun "by" 10, 20), and whether the
+    // name is what it makes (make circle at 100, 100, 50).
+    std::string word;
+    bool makes = false;
 };
 
 class UltraScriptClass {
@@ -157,6 +164,10 @@ public:
         commands.push_back(std::move(c));
         return *this;
     }
+
+    // Of the command just added: see UltraScriptCommand.
+    UltraScriptClassOf& Spoken(std::string word) { commands.back().word = std::move(word); return *this; }
+    UltraScriptClassOf& Making(std::string word) { commands.back().makes = true; return Spoken(std::move(word)); }
 };
 
 // ===== OBJECTS =====
@@ -169,6 +180,9 @@ public:
     // Whether `other` stands for the same thing: an object a script asks for
     // twice is two of these. Decides ==.
     virtual bool IsSameScriptObject(const IUltraScriptable& other) const { return this == &other; }
+    // Null for an object of this program. One that stands for an object of
+    // another program (UltraScriptExchange.h) names the connection it came by.
+    virtual const void* GetScriptOrigin() const { return nullptr; }
 };
 
 // ===== FUNCTIONS =====
@@ -214,7 +228,9 @@ public:
     // The dictionary as XML, in the specification's form.
     std::string DictionaryXml(const std::string& applicationName) const;
     // The same to read: a heading per class, a line per name.
-    std::string DictionaryText() const;
+    // For Natural and Classic with the words sentences are made of: line
+    // width, move ... by dx, dy, make circle at centerX, centerY, radius.
+    std::string DictionaryText(UltraScriptSyntax syntax = UltraScriptSyntax::Modern) const;
 
 private:
     std::vector<Global> globals;
@@ -229,6 +245,14 @@ std::vector<UltraScriptFunction> UltraScriptStandardLibrary();
 
 // "name(shape, dx, [dy])".
 std::string UltraScriptSignature(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber = false);
+
+// Checks `arguments` against what is declared and converts them. False with
+// what is wrong with them in `error`; whoever runs a command does this first.
+bool UltraScriptAcceptArguments(const std::string& name, const std::vector<UltraScriptParameter>& parameters, bool anyNumber,
+                                std::vector<UltraScriptValue>& arguments, std::string& error);
+
+// A value in a message: the text "abc", the list [1, 2], Shape "Sun", null.
+std::string UltraScriptDescribe(const UltraScriptValue& value);
 
 // The name in `known` a person probably meant by `wrong`; empty when none is
 // close.

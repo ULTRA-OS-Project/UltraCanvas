@@ -2,14 +2,12 @@
 // Small helpers shared by the module's own sources (not public API): JSON in
 // and out, RFC 3339 dates, query-string building, and what an upload tells
 // CloudService about itself (UploadReport).
-// Version: 0.5.0 - LocalFileDates / GiveFileDates, ParseRfc3339 / ParseHttpDate:
-//                  a transfer keeps the file's dates
-// Version: 0.4.0 - UploadReport
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include <DataFormats/UltraCanvasJSON.h>
+#include <UltraCloud/UltraCloudTypes.h>
+#include <UltraNet/UltraNetResultText.h>
 #include <UltraNet/UltraNetUrl.h>
 
 #include <cstdint>
@@ -25,7 +23,19 @@
 #include "../../UltraCanvas/include/UltraCanvasFileTimes.h"   // a file's dates across a transfer
 
 namespace UltraCloud {
+
+// For the module's own sources: every text a failure may show is a TrBoth.
+using UltraCanvas::Tr;
+using UltraCanvas::TrBoth;
+using UltraCanvas::TrF;
+
 namespace internal {
+
+// "upload /x: the storage is full (HTTP 507)": what was being done and why it
+// did not work.
+inline LocalisedText Failed(const LocalisedText& what, const LocalisedText& why) {
+    return TrBoth("{0}: {1}", what, why);   // French writes a space before the colon
+}
 
 using UltraCanvas::JSONValue;
 
@@ -125,6 +135,14 @@ inline int64_t ParseRfc3339(const std::string& text) {
             t -= (text[at] == '+' ? 1 : -1) * static_cast<int64_t>(oh * 3600 + om * 60);
     }
     return t;
+}
+
+// When a new share link ends (ShareLink::expiresAt). `said` is the date in the
+// service's answer: it is the one that counts, since the service can set an end
+// nobody asked for, or an earlier one. A year before 1970 (Graph's 0001) is
+// "never". Without such a date, what was `asked` for.
+inline int64_t LinkEnd(const JSONValue& said, int64_t asked) {
+    return said.IsString() ? ParseRfc3339(said.GetString()) : asked;
 }
 
 // "Wed, 03 Sep 2026 10:00:00 GMT" (RFC 1123, HTTP's Last-Modified); 0 when not.

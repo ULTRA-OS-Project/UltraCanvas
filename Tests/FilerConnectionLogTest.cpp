@@ -7,9 +7,9 @@
 // A failed FTP connection used to leave one line in the status bar and no
 // way to see the server's reply or the step it got to; what the report must
 // carry for that is checked here - and, for a cloud drive, that its requests
-// and HTTP statuses are not read as FTP's commands and replies.
-// Version: 1.1.0
-// Last Modified: 2026-10-09
+// and HTTP statuses are not read as FTP's commands and replies. Last, the log
+// in every language UltraFiler ships: the labels line up whatever their words
+// and script, and nothing of the English wording is left.
 // Author: UltraCanvas Framework
 #include "UltraFilerConnectionLog.h"
 
@@ -186,7 +186,10 @@ int main() {
               "an empty report says so");
         RemoteLogSession fine;
         fine.operation = "Open folder";
-        log.Finish(log.Begin(fine), false, "", "", "");
+        const auto first = log.Begin(fine);
+        Check(!Contains(RenderRemoteErrorsMarkdown(log.Snapshot()), "worked"),
+              "a first connection still under way is not counted as one that worked");
+        log.Finish(first, false, "", "", "");
         Check(Contains(RenderRemoteErrorsMarkdown(log.Snapshot()), "No errors"),
               "a log without failures says none failed");
 
@@ -370,12 +373,85 @@ int main() {
     std::printf("Formatting\n");
     {
         Check(FormatRemoteLogDuration(850) == "850 ms", "milliseconds");
-        Check(FormatRemoteLogDuration(31234) == "31.2 s", "seconds with a tenth, a dot");
+        Check(FormatRemoteLogDuration(31234) ==
+                      "31" + UltraLocalisation::DecimalSeparator() + "2 s",
+              "seconds with a tenth, behind the person's decimal mark");
         Check(FormatRemoteLogDuration(245000) == "4 min 05 s", "minutes");
         Check(EscapeRemoteLogMarkdown("a|b *c* $5 [x]") == "a\\|b \\*c\\* \\$5 \\[x\\]",
               "table and emphasis characters are escaped");
         Check(FenceSafe("x ``` y") == "x ''' y", "a fence inside a code block is defused");
         Check(FormatRemoteLogClock(0).size() == 8, "a clock is HH:MM:SS");
+    }
+
+    std::printf("Columns\n");
+    {
+        Check(TextColumns("Status:") == 7, "a letter takes one cell");
+        Check(TextColumns("\xC3\x9C" "bersicht") == 9, "an umlaut one, not two bytes");
+        Check(TextColumns("\xE7\x8A\xB6\xE6\x85\x8B:") == 5, "a CJK character two");
+        Check(TextColumns("\xE0\xB8\x97\xE0\xB8\xB5\xE0\xB9\x88") == 1,
+              "a Thai vowel and tone mark none of their own");
+        Check(TextColumns("a\xFF" "b\xE7") == 4, "a byte that is no UTF-8 one, and no overrun");
+        Check(PadColumnsRight("ab", 4) == "ab  " && PadColumnsLeft("ab", 4) == "  ab" &&
+                      PadColumnsRight("abcde", 4) == "abcde",
+              "padding fills up to the width and cuts nothing off");
+        // "3 bytes" in Arabic: the marks take no cell, and are there only for
+        // a right-to-left text.
+        const std::string bytes = "3 \xD8\xA8\xD8\xA7\xD9\x8A\xD8\xAA";
+        Check(ColumnText("3 B") == "3 B" && ColumnLine("a  3 B") == "a  3 B" &&
+                      LeftToRightBeside("/pub", "Open folder") == "/pub",
+              "a left-to-right line gets no mark");
+        Check(ColumnText(bytes) == kRightToLeftMark + bytes + kRightToLeftMark + kLeftToRightMark &&
+                      TextColumns(ColumnText(bytes)) == TextColumns(bytes) && TextColumns(bytes) == 6,
+              "a right-to-left column is closed off, in as many cells");
+        Check(ColumnLine("12:00  " + bytes) == kLeftToRightMark + ("12:00  " + bytes) &&
+                      ColumnLine("a.txt  " + bytes) == "a.txt  " + bytes,
+              "a line it would turn runs left to right all the same");
+        Check(LeftToRightBeside("/pub", bytes) ==
+                      std::string(kLeftToRightMark) + "/pub" + kLeftToRightMark,
+              "a path behind it keeps its slash in front");
+    }
+
+    std::printf("In every language\n");
+    {
+        using K = RemoteLogLine::Kind;
+        RemoteConnectionLog log;
+        AddTimedOutListing(log);
+        RemoteLogSession throttled;
+        throttled.http = true;
+        // As CloudFailureText writes it: the translated sentence, then
+        // UltraCloud's own words.
+        throttled.error = "... (list /: the service is limiting requests - it asks to wait 30 s)";
+
+        const std::string english = RemoteFailureHint(throttled);
+        const std::string englishReport = RenderRemoteErrorsMarkdown(log.Snapshot());
+        UltraLocalisation::SetFolders(ULTRACANVAS_LOCALE_DIR, "");
+        int languages = 0;
+        for (const std::string& language : UltraLocalisation::AvailableLanguages()) {
+            if (language == "en" || !UltraLocalisation::Load(language, "UltraFiler")) continue;
+            ++languages;
+            const RemoteLogLabels labels;
+            const std::size_t width = TextColumns(labels.step);
+            bool aligned = width > 1;
+            for (const K kind : {K::Step, K::Command, K::Response, K::Error})
+                for (const bool http : {false, true})
+                    aligned = aligned && TextColumns(labels.Of(kind, http)) == width &&
+                              labels.Of(kind, http).back() == ' ';
+            Check(aligned, (language + ": the labels are of one width").c_str());
+
+            const std::string report = RenderRemoteErrorsMarkdown(log.Snapshot());
+            Check(report != englishReport && !Contains(report, "Likely cause") &&
+                          !Contains(report, "newest first") && !Contains(report, "Error class"),
+                  (language + ": the report is translated").c_str());
+            Check(Contains(report, "*" + EscapeRemoteLogMarkdown(Tr("Message log")) + "*"),
+                  (language + ": it names the tab as the window does").c_str());
+            Check(Contains(report, "Connection timed out after 30 seconds"),
+                  (language + ": what the server and libcurl said stays as it came").c_str());
+            const std::string hint = RemoteFailureHint(throttled);
+            Check(!hint.empty() && hint != english,
+                  (language + ": a throttled Google Drive keeps its hint").c_str());
+        }
+        Check(languages >= 29, "every shipped language was looked at");
+        UltraLocalisation::Reset();
     }
 
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "PASSED", failures,

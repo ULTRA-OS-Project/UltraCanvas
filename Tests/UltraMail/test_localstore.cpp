@@ -3,13 +3,6 @@
 // schema/migrations, accounts, folders, message upserts, the needs-answer
 // eligibility rules, flag updates, and the per-account status rollup that
 // drives the info-tile bar.
-// Version: 0.6.0 - the inbox keeps its role after ClearAccountMail; Open repairs
-//                  a store where it lost it
-// Version: 0.5.0 - the protocol of the incoming server (schema 12)
-// Version: 0.4.0 - the verified sender domain with the verdict; ListStaleVerdicts
-// Version: 0.3.0 - WeighSentRecipients
-// Version: 0.2.0 - the needs-answer rules (age, people written to)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 
@@ -142,6 +135,28 @@ TEST(accounts_roundtrip) {
     REQUIRE_EQ(accs.size(), (size_t)1);
     REQUIRE_EQ(accs[0].email, std::string("erika@example.com"));
     REQUIRE_EQ(accs[0].shortName, std::string("erika"));
+}
+
+TEST(folder_download_choice_is_kept_with_the_account) {
+    LocalStore s = FreshStore("folderdl");
+    AddAccountWithInbox(s, "erika", "erika@example.com", "erika");
+    AddAccountWithInbox(s, "max", "max@example.com", "max");
+    auto choice = [&](size_t i) {
+        std::vector<Account> accs;
+        REQUIRE(s.ListAccounts(accs).success);
+        return accs.at(i).folderDownload;
+    };
+    // What accounts did before there was a choice.
+    REQUIRE(choice(0) == FolderDownload::InboxOnly);
+    REQUIRE(s.SetAccountFolderDownload("erika", FolderDownload::Ask).success);
+    REQUIRE(choice(0) == FolderDownload::Ask);
+    REQUIRE(s.SetAccountFolderDownload("erika", FolderDownload::AllFolders).success);
+    REQUIRE(choice(0) == FolderDownload::AllFolders);
+    REQUIRE(choice(1) == FolderDownload::InboxOnly);
+    // Saving the account's servers, or adding the address again, keeps it.
+    AddAccountWithInbox(s, "erika", "erika@example.com", "erika");
+    REQUIRE(choice(0) == FolderDownload::AllFolders);
+    REQUIRE(!s.SetAccountFolderDownload("", FolderDownload::Ask).success);
 }
 
 TEST(folders_roundtrip) {

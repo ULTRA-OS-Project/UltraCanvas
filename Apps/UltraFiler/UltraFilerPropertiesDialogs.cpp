@@ -6,12 +6,6 @@
 // matrix (special bits like setuid are preserved), reduced to a single
 // "Read-only" switch on Windows, where only the write bits map onto the
 // filesystem attribute.
-// Version: 1.1.1 - the buttons name every state's colour: a disabled one is not a light grey block in dark
-// Version: 1.1.0 - the colours are the theme's (UltraFilerLook.h)
-// Version: 1.0.3 - the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
-// Version: 1.0.2 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.0.1 - Read-only works on a name outside the Windows code page
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 
 #include "UltraFilerPropertiesDialogs.h"
@@ -21,9 +15,9 @@
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasFileLock.h"
+#include "UltraCanvasFormLayout.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasShellLink.h"
-#include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -33,6 +27,7 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -51,16 +46,7 @@ namespace {
     std::shared_ptr<AccessState> g_accessState;
 
     std::string FormatTime(std::time_t t) {
-        if (t == 0) return "-";
-        std::tm tmv{};
-#ifdef _WIN32
-        localtime_s(&tmv, &t);
-#else
-        localtime_r(&t, &tmv);
-#endif
-        char buf[32];
-        std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tmv);
-        return buf;
+        return t == 0 ? std::string("-") : UltraLocalisation::FormatDateTime(t);
     }
 
     std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id,
@@ -82,58 +68,64 @@ namespace {
                                                   std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(kFontSize);
-        b->SetCornerRadius(4.0f);
         b->SetColors(Look().button, Look().hover, Look().pressed, Look().panel);
         b->SetTextColors(Look().ink, Look().ink, Look().ink, Look().inkFaint);
         b->SetBorder(1.0f, Look().border);
+        // As wide as its caption in the user's language, never narrower than
+        // `width`.
+        b->size.width = CSSLayout::Dimension::Auto();
+        CSSLayout::BoxConstraints limits =
+                b->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(static_cast<float>(width));
+        b->boxConstraints = limits;
         if (onClick) b->SetOnClick(std::move(onClick));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         return b;
     }
 
-    // "Label:   value" row of the detail grid.
-    std::shared_ptr<UltraCanvasContainer> MakeDetailRow(const std::string& id,
-                                                        const std::string& label,
-                                                        const std::string& value) {
-        auto row = std::make_shared<UltraCanvasContainer>(id);
-        row->layout.SetFlexRow().SetFlexGap(8)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Start);
-        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
-                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        row->size.height = CSSLayout::Dimension::Px(20);
-
+    // "Label:   value" row of the detail grid, whose label column is as wide
+    // as the longest label in the user's language.
+    void AddDetailRow(const std::shared_ptr<UltraCanvasContainer>& grid,
+                      const std::string& id,
+                      const std::string& label,
+                      const std::string& value) {
         auto name = MakeLabel(id + "-l", label);
         name->SetTextColor(Look().inkMuted);
-        name->SetAlignment(TextAlignment::Right, VerticalAlignment::Top);
-        name->size.width = CSSLayout::Dimension::Px(90);
-        row->AddChild(name);
+        name->SetAlignment(TextAlignment::Right, VerticalAlignment::Middle);
+        name->size.height = CSSLayout::Dimension::Px(20);
 
         auto val = MakeLabel(id + "-v", value);
-        val->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        row->AddChild(val);
-        return row;
+        val->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+        val->size.height = CSSLayout::Dimension::Px(20);
+        // A long path is cut off at the window's edge, not a reason to widen
+        // the column.
+        CSSLayout::BoxConstraints limits =
+                val->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.minWidth = CSSLayout::Dimension::Px(0);
+        val->boxConstraints = limits;
+        AddFormRow(grid, name, val);
     }
 
     // The attribute flags, spelled out ("D" alone says little in a dialog).
     std::string DescribeFlags(const FilerEntry& e) {
         std::string flags;
-        auto add = [&flags](const char* f) {
+        auto add = [&flags](const std::string& f) {
             if (!flags.empty()) flags += ", ";
             flags += f;
         };
-        if (e.isDirectory) add("Directory");
-        if (e.isSymlink)   add("Symlink");
-        if (e.isReadOnly)  add("Read-only");
-        if (e.isHidden)    add("Hidden");
-        if (e.isArchive)   add("Archive");
+        if (e.isDirectory) add(Tr("Directory"));
+        if (e.isSymlink)   add(Tr("Symbolic link"));
+        if (e.isReadOnly)  add(Tr("Read-only"));
+        if (e.isHidden)    add(Tr("Hidden"));
+        if (e.isArchive)   add(TrC("file attribute", "Archive"));
         return flags.empty() ? "-" : flags;
     }
 
     std::string DescribeSize(const FilerEntry& e) {
         if (e.isDirectory) return "-";
-        std::string s = FormatFileSize(e.size);
+        std::string s = UltraLocalisation::FormatFileSize(e.size);
         if (e.size >= 1024)
-            s += " (" + std::to_string(e.size) + " bytes)";
+            s += " (" + TrN("{n} byte", "{n} bytes", static_cast<long long>(e.size)) + ")";
         return s;
     }
 
@@ -214,8 +206,23 @@ namespace {
         {fs::perms::group_read,  fs::perms::group_write,  fs::perms::group_exec},
         {fs::perms::others_read, fs::perms::others_write, fs::perms::others_exec},
     };
-    constexpr const char* kPermRowLabels[3] = {"Owner", "Group", "Others"};
-    constexpr const char* kPermColLabels[3] = {"Read", "Write", "Execute"};
+    // Whose permission a row is.
+    std::string PermissionRowLabel(int row) {
+        switch (row) {
+            case 0:  return TrC("file permissions", "Owner");
+            case 1:  return TrC("file permissions", "Group");
+            default: return TrC("file permissions", "Others");
+        }
+    }
+
+    // What a column permits.
+    std::string PermissionColumnLabel(int column) {
+        switch (column) {
+            case 0:  return TrC("file permissions", "Read");
+            case 1:  return TrC("file permissions", "Write");
+            default: return TrC("file permissions", "Execute");
+        }
+    }
 #endif
 
     void ApplyAccess(AccessState* st) {
@@ -295,32 +302,34 @@ void UltraFilerPropertiesDialogs::ShowAttributes(
         lock = ProbeFileLock(entries.front().path, true);
     const int height = single ? ((shortcut ? 400 : 280) + (lock.InUse() ? 26 : 0))
                               : 380;
-    auto window = MakeDialogWindow(parent, "Attributes - UltraFiler", 460, height);
+    auto window = MakeDialogWindow(parent, Tr("Attributes") + " - UltraFiler", 460, height);
     if (!window) return;
     auto content = AddDialogFrame(window, "ufl-attr");
 
+    auto details = CreateFormGrid("ufl-attr-details", 6.0f, 8.0f);
+    content->AddChild(details);
     if (single) {
         const FilerEntry& e = entries.front();
-        content->AddChild(MakeDetailRow("ufl-attr-name", "Name:", e.name));
-        content->AddChild(MakeDetailRow("ufl-attr-type", "Type:", e.typeName));
-        content->AddChild(MakeDetailRow("ufl-attr-loc", "Location:",
-                PathToUtf8(PathFromUtf8(e.path).parent_path())));
-        content->AddChild(MakeDetailRow("ufl-attr-size", "Size:", DescribeSize(e)));
+        AddDetailRow(details, "ufl-attr-name", Tr("Name:"), e.name);
+        AddDetailRow(details, "ufl-attr-type", Tr("Type:"), e.typeName);
+        AddDetailRow(details, "ufl-attr-loc", Tr("Location:"),
+                PathToUtf8(PathFromUtf8(e.path).parent_path()));
+        AddDetailRow(details, "ufl-attr-size", Tr("Size:"), DescribeSize(e));
         if (e.compressedSize > 0) {
-            content->AddChild(MakeDetailRow("ufl-attr-csize", "Compressed:",
-                    FormatFileSize(e.compressedSize)));
+            AddDetailRow(details, "ufl-attr-csize", Tr("Compressed:"),
+                    UltraLocalisation::FormatFileSize(e.compressedSize));
         }
-        content->AddChild(MakeDetailRow("ufl-attr-created", "Created:",
-                FormatTime(e.createdTime)));
-        content->AddChild(MakeDetailRow("ufl-attr-modified", "Modified:",
-                FormatTime(e.modifiedTime)));
-        content->AddChild(MakeDetailRow("ufl-attr-flags", "Attributes:",
-                DescribeFlags(e)));
+        AddDetailRow(details, "ufl-attr-created", Tr("Created:"),
+                FormatTime(e.createdTime));
+        AddDetailRow(details, "ufl-attr-modified", Tr("Modified:"),
+                FormatTime(e.modifiedTime));
+        AddDetailRow(details, "ufl-attr-flags", Tr("Attributes:"),
+                DescribeFlags(e));
         if (!e.info.empty() && !e.isShortcut)
-            content->AddChild(MakeDetailRow("ufl-attr-info", "Info:", e.info));
+            AddDetailRow(details, "ufl-attr-info", Tr("Info:"), e.info);
         if (lock.InUse()) {
-            content->AddChild(MakeDetailRow("ufl-attr-inuse", "In use:",
-                    FileLockText(lock)));
+            AddDetailRow(details, "ufl-attr-inuse", Tr("In use:"),
+                    FileLockText(lock));
         }
         // A shortcut: what it starts, and how. Read here rather than carried
         // on the entry — the file display only needs the target, and this is
@@ -328,24 +337,24 @@ void UltraFilerPropertiesDialogs::ShowAttributes(
         UCShellLink link;
         if (e.isShortcut && ReadShellLink(e.path, link)) {
             if (!link.targetPath.empty())
-                content->AddChild(MakeDetailRow("ufl-attr-target", "Target:",
-                        link.targetPath));
+                AddDetailRow(details, "ufl-attr-target", Tr("Target:"),
+                        link.targetPath);
             if (!link.arguments.empty())
-                content->AddChild(MakeDetailRow("ufl-attr-args", "Arguments:",
-                        link.arguments));
+                AddDetailRow(details, "ufl-attr-args", Tr("Arguments:"),
+                        link.arguments);
             if (!link.workingDirectory.empty())
-                content->AddChild(MakeDetailRow("ufl-attr-workdir", "Start in:",
-                        link.workingDirectory));
+                AddDetailRow(details, "ufl-attr-workdir", Tr("Start in:"),
+                        link.workingDirectory);
             if (!link.description.empty())
-                content->AddChild(MakeDetailRow("ufl-attr-comment", "Comment:",
-                        link.description));
+                AddDetailRow(details, "ufl-attr-comment", Tr("Comment:"),
+                        link.description);
             // Where the target is on THIS machine, when that is not simply
             // the Windows path above — the answer that says whether the
             // shortcut still works here.
-            content->AddChild(MakeDetailRow("ufl-attr-resolved", "Points to:",
+            AddDetailRow(details, "ufl-attr-resolved", Tr("Points to:"),
                     link.hostTargetPath.empty()
-                            ? std::string("not found on this system")
-                            : link.hostTargetPath));
+                            ? Tr("not found on this system")
+                            : link.hostTargetPath);
         }
     } else {
         size_t files = 0, folders = 0;
@@ -354,12 +363,13 @@ void UltraFilerPropertiesDialogs::ShowAttributes(
             if (e.isDirectory) ++folders;
             else { ++files; bytes += e.size; }
         }
-        std::string counts = std::to_string(entries.size()) + " items (" +
-                std::to_string(files) + (files == 1 ? " file, " : " files, ") +
-                std::to_string(folders) + (folders == 1 ? " folder)" : " folders)");
-        content->AddChild(MakeDetailRow("ufl-attr-items", "Selection:", counts));
-        content->AddChild(MakeDetailRow("ufl-attr-size", "Total size:",
-                FormatFileSize(bytes) + " (files only)"));
+        const std::string counts =
+                TrN("{n} item", "{n} items", static_cast<long long>(entries.size())) + " (" +
+                TrN("{n} file", "{n} files", static_cast<long long>(files)) + ", " +
+                TrN("{n} folder", "{n} folders", static_cast<long long>(folders)) + ")";
+        AddDetailRow(details, "ufl-attr-items", Tr("Selection:"), counts);
+        AddDetailRow(details, "ufl-attr-size", Tr("Total size:"),
+                TrF("{0} (files only)", UltraLocalisation::FormatFileSize(bytes)));
 
         // The per-item list scrolls; the detail rows above stay put.
         auto list = std::make_shared<UltraCanvasContainer>("ufl-attr-list");
@@ -374,7 +384,7 @@ void UltraFilerPropertiesDialogs::ShowAttributes(
         for (size_t i = 0; i < entries.size() && i < kMaxListed; ++i) {
             const FilerEntry& e = entries[i];
             std::string line = e.name + "  -  " + e.typeName;
-            if (!e.isDirectory) line += ", " + FormatFileSize(e.size);
+            if (!e.isDirectory) line += ", " + UltraLocalisation::FormatFileSize(e.size);
             if (!e.attributes.empty()) line += "  [" + e.attributes + "]";
             auto item = MakeLabel("ufl-attr-item-" + std::to_string(i), line);
             item->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -382,8 +392,9 @@ void UltraFilerPropertiesDialogs::ShowAttributes(
             list->AddChild(item);
         }
         if (entries.size() > kMaxListed) {
-            list->AddChild(MakeLabel("ufl-attr-item-more", "... and " +
-                    std::to_string(entries.size() - kMaxListed) + " more"));
+            list->AddChild(MakeLabel("ufl-attr-item-more", "... " +
+                    TrN("and {n} more", "and {n} more",
+                        static_cast<long long>(entries.size() - kMaxListed))));
         }
         content->AddChild(list);
     }
@@ -410,7 +421,7 @@ void UltraFilerPropertiesDialogs::ShowAccess(
 #else
     const int height = 260;
 #endif
-    auto window = MakeDialogWindow(parent, "Access - UltraFiler", 400, height);
+    auto window = MakeDialogWindow(parent, Tr("Access") + " - UltraFiler", 440, height);
     if (!window) return;
     auto content = AddDialogFrame(window, "ufl-acc");
 
@@ -419,10 +430,12 @@ void UltraFilerPropertiesDialogs::ShowAccess(
     state->onApplied = std::move(onApplied);
 
     const FilerEntry& first = entries.front();
-    std::string caption = entries.size() == 1
-            ? "Permissions of \"" + first.name + "\":"
-            : "Permissions of " + std::to_string(entries.size()) +
-              " items (shown: \"" + first.name + "\"):";
+    const std::string caption = entries.size() == 1
+            ? TrF("Permissions of \"{0}\":", first.name)
+            : LocalisationDetail::Substitute(
+                      TrN("Permissions of {n} item (shown: \"{0}\"):",
+                          "Permissions of {n} items (shown: \"{0}\"):",
+                          static_cast<long long>(entries.size())), {first.name});
     content->AddChild(MakeLabel("ufl-acc-caption", caption));
 
 #ifdef _WIN32
@@ -437,36 +450,35 @@ void UltraFilerPropertiesDialogs::ShowAccess(
     std::error_code ec;
     const fs::perms current = fs::status(PathFromUtf8(first.path), ec).permissions();
 
+    // One column for whose permission it is and one per permission, each as
+    // wide as its longest caption in the user's language.
+    auto matrix = std::make_shared<UltraCanvasContainer>("ufl-acc-matrix", 0, 0, 0, 0);
+    matrix->layout.SetGrid();
+    matrix->layout.SetGridColumns(std::vector<CSSLayout::GridTrackSize>(4));
+    matrix->layout.SetGridGap(4.0f, 16.0f);
+    matrix->layout.SetGridAlignItems(CSSLayout::AlignItems::Center);
+    matrix->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
+                      .SetAlignSelf(CSSLayout::AlignSelf::Start);
+    DisableScrollbars(matrix);
     for (int r = 0; r < 3; ++r) {
-        auto row = std::make_shared<UltraCanvasContainer>(
-                std::string("ufl-acc-row-") + kPermRowLabels[r]);
-        row->layout.SetFlexRow().SetFlexGap(10)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
-                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        row->size.height = CSSLayout::Dimension::Px(26);
-
-        auto name = MakeLabel(std::string("ufl-acc-lbl-") + kPermRowLabels[r],
-                              kPermRowLabels[r]);
+        auto name = MakeLabel("ufl-acc-lbl-" + std::to_string(r), PermissionRowLabel(r));
         name->SetTextColor(Look().inkMuted);
-        name->size.width = CSSLayout::Dimension::Px(56);
-        row->AddChild(name);
+        matrix->AddChild(name);
 
         for (int c = 0; c < 3; ++c) {
             const bool checked =
                     !ec && (current & kPermMatrix[r][c]) != fs::perms::none;
             auto box = UltraCanvasCheckbox::CreateCheckbox(
                     "ufl-acc-" + std::to_string(r) + std::to_string(c),
-                    -1, -1, 88, 22, kPermColLabels[c], checked);
+                    -1, -1, -1, 22, PermissionColumnLabel(c), checked);
             box->SetFontSize(kFontSize);
-            box->size.width  = CSSLayout::Dimension::Px(88);
+            box->size.width  = CSSLayout::Dimension::Auto();
             box->size.height = CSSLayout::Dimension::Px(22);
-            box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             state->boxes[r][c] = box;
-            row->AddChild(box);
+            matrix->AddChild(box);
         }
-        content->AddChild(row);
     }
+    content->AddChild(matrix);
 #endif
 
     auto buttonRow = std::make_shared<UltraCanvasContainer>("ufl-acc-buttons");

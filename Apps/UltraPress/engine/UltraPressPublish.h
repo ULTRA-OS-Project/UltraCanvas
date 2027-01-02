@@ -4,10 +4,6 @@
 // any web host serves - one shadow page per published page, sitemap.xml,
 // robots.txt, feed.xml, the media, an .htaccess with the cache rules - and
 // the starter site a new site begins from.
-// Version: 0.9.0 - PublishOptions::output and enforceBudgets, PublishResult::warnings and sizeReport (UltraPressSite.h)
-// Version: 0.5.1 - the output mirrors the site: stale files removed
-// Version: 0.1.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

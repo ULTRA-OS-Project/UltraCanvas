@@ -3,9 +3,6 @@
 // framework (SDK prefix or a sibling checkout), a main.cpp with one window,
 // CMakePresets.json pointing at the prefix, the assistant's instruction file and
 // a README. The files are the ones Docs/GettingStarted.md walks through.
-// Version: 0.2.0 - RepointPresets / RepointProjectSdk: move a project to another SDK
-// Version: 0.1.1 - the instruction file is the chosen assistant's (CLAUDE.md, AGENTS.md, GEMINI.md)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

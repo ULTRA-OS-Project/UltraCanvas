@@ -1,27 +1,28 @@
 # UltraAI Local Runtime — models on this computer, nothing to install
 
-**Version:** 0.4.0
-**Last Modified:** 2026-11-15
+**Version:** 0.8.0
+**Last Modified:** 2027-01-01
 
 ## Overview
 
-The local runtime runs language, embedding and speech-to-text models on the
-user's own machine the way LocalAI's galleries do, without the user
-installing anything: the inference engine (llama.cpp's `llama-server`, or
-whisper.cpp's `whisper-server` for speech) and the model files are
-downloaded on demand, verified, started as a loopback process, shared
+The local runtime runs language, embedding, speech-to-text and picture
+models on the user's own machine the way LocalAI's galleries do, without the
+user installing anything: the inference engine (llama.cpp's `llama-server`,
+whisper.cpp's `whisper-server` for speech, or stable-diffusion.cpp's
+`sd-server` for pictures) and the model files are downloaded on demand, verified, started as a loopback process, shared
 between every UltraCanvas application that wants the same model, and
 stopped when nothing has used them for a while. The `local` provider serves
-`ITextLLM`, `IEmbeddings` and `ISpeechToText` through it and ranks first in
-the module's local-first routing, so an application that leaves
+`ITextLLM`, `IEmbeddings`, `ISpeechToText` and `IImageGen` through it and
+ranks first in the module's local-first routing, so an application that leaves
 `providerId` empty gets a model on this computer whenever one is installed
 or can be.
 
 Header: `UltraAILocalRuntime.h` (the runtime) and `UltraAILocal.h` (the
 provider). Design: [`../../Research/UltraAILocalRuntimeDesignProposal.md`](../../Research/UltraAILocalRuntimeDesignProposal.md);
 this document is phase 1 of its plan (chat and embeddings over
-`llama-server`) and the speech-to-text part of phase 3 (`whisper-server`),
-with text to speech, images and the supervisor process still to come. Built in-tree only
+`llama-server`) and the speech-to-text and picture parts of phase 3
+(`whisper-server`, `sd-server`), with text to speech and the supervisor
+process still to come. Built in-tree only
 (`ULTRAAI_LOCAL_RUNTIME`, default ON): it needs UltraNet, UltraCrypt and
 VirtualFS, which live in the shared core.
 
@@ -55,14 +56,15 @@ recommends and ask.
 
 | Part | What it is | Where |
 |---|---|---|
-| **Engine gallery** | An index of prebuilt engine bundles: one per (engine, platform, accelerator), with URL, SHA-256 and size. The copy shipped with the framework is llama.cpp's release b11669 for Linux, macOS and Windows on x64 and arm64, CPU and Vulkan (Metal on macOS), hashed on 2026-10-20, and whisper.cpp's server v1.9.0 for Linux, macOS and Windows on x64 and arm64 - upstream's CPU builds for Linux and Windows x64, and the rest (Metal on Apple silicon, CPU on Intel Macs, Windows on ARM, Vulkan) built here (*Engines built here*), hashed on 2026-11-13. There is no default gallery address: `RefreshGallery()` fetches a model server's when the settings name one (`galleryUrl`), and does nothing otherwise. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/index.json` |
+| **Engine gallery** | An index of prebuilt engine bundles: one per (engine, platform, accelerator), with URL, SHA-256 and size. The copy shipped with the framework is llama.cpp's release b13171 for Linux, macOS and Windows on x64 and arm64, CPU and Vulkan (Metal on macOS), hashed on 2026-12-31, and whisper.cpp's server v1.9.0 for Linux, macOS and Windows on x64 and arm64 - upstream's CPU builds for Linux and Windows x64, and the rest (Metal on Apple silicon, CPU on Intel Macs, Windows on ARM, Vulkan) built here (*Engines built here*), hashed on 2026-11-13. stable-diffusion.cpp's server (master-1352-400a530) is built here for every platform. There is no default gallery address: `RefreshGallery()` fetches a model server's when the settings name one (`galleryUrl`), and does nothing otherwise. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/index.json` |
 | **Model catalogue** | The short curated list: models with capability, engine, licence, files, memory needs and features. Shipped with the framework; a model server's replaces it. It is what `Recommend()` and the topics choose from. A model whose engine has no build for this platform (and is not installed or overridden) is left out of `ListModels`. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/catalogue.json` |
-| **Catalogue sources** | The wider list, downloaded as LocalAI downloads its galleries: each source is an index at an address - a LocalAI model gallery, or a `catalogue.json` of ours - whose models the two engines can run are offered beside the curated ones. LocalAI's own gallery is the source a new installation starts with. See *Catalogue sources*. | `RefreshCatalogueSources`, `ListCatalogueSources`, `<root>/catalogues/<source id>.json` |
+| **Catalogue sources** | The wider list, downloaded as LocalAI downloads its galleries: each source is an index at an address - a LocalAI model gallery, or a `catalogue.json` of ours - whose models `llama-server` and `whisper-server` can run are offered beside the curated ones. LocalAI's own gallery is the source a new installation starts with. See *Catalogue sources*. | `RefreshCatalogueSources`, `ListCatalogueSources`, `<root>/catalogues/<source id>.json` |
 | **Hugging Face** | A live search of huggingface.co's repositories and the list of one repository's runnable files (GGUFs, whisper.cpp models) with size, hash, quantisation and fit. See *Hugging Face*. | `SearchHuggingFace`, `ListHuggingFaceFiles` |
 | **User models** | A GGUF the user has (`AddModelFile`, used in place) or a Hugging Face file (`AddHuggingFaceModel`, downloaded; with the further parts of a split GGUF and a vision projector when asked); for `"speechtotext"`, a whisper.cpp ggml `.bin`, served by `whisper-server`. | `<root>/user-models.json` |
-| **Installs** | Background jobs on the runtime's worker: download to a `.part` file (resumed when one exists), verify the SHA-256 through UltraCrypt, move into place; an engine bundle is unpacked through VirtualFS and gets a `bundle.json`; a model gets its `model.json` last, so a half-installed model never counts as installed. | `InstallModel`, `InstallEngine`, `Cancel`, `ListJobs` |
+| **Installs** | Background jobs on the runtime's worker: download to a `.part` file (resumed when one exists), verify the SHA-256 through UltraCrypt, move into place; a transfer that breaks is taken up again where it stopped, twice, before the install fails; a file another installed model has - the same SHA-256 - is linked or copied from there, checked, and not downloaded again (`LocalModelInfo::sharedBytes`); an engine bundle is unpacked through VirtualFS and gets a `bundle.json`; a model gets its `model.json` last, so a half-installed model never counts as installed. | `InstallModel`, `InstallEngine`, `Cancel`, `ListJobs` |
 | **Supervision** | `Ensure(modelId)` starts the model's engine on a free loopback port (`llama-server` with `--api-key-file`), waits for `/health`, and records it in `runtime.json` — shared between processes under a lock file — so a second application finds the running engine instead of starting its own. Idle engines are stopped by `StopIdle()` (run by every `Ensure`). A model whose engine died twice in a row is marked and not retried until it is stopped or reinstalled. | `Ensure`, `Touch`, `StopIdle`, `StopModel`, `StopAll`, `ListRunning` |
-| **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with dedicated memory, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the GPU's memory), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
+| **Lending** | An engine started for others - an [Ultra AI Pool](Pool.md), inside an `OwnUse::LentScope` - is recorded as lent. The owner's own `Ensure` of that model takes it over; for another model it is stopped first, so that its memory is free, and a load for others that is under way gives way (`Cancelled` / `"own-use"`). | `StopLent`, `RunningEngineInfo::lent` |
+| **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with the memory they can use, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the memory the GPU can use: a card's own; for the GPU inside a processor, the system memory it may borrow - as the system reports it, half the computer's memory where it reports nothing, as on Windows), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
 
 ### Storage
 
@@ -102,7 +104,7 @@ on Windows, `~/Library/Application Support` on macOS, `$XDG_DATA_HOME` or
 | `catalogueSources` | LocalAI's model gallery | where the wider list of models is downloaded from: `{id, name, url, enabled}` each (see *Catalogue sources*). A settings file written before the sources existed keeps the default; one that lists them, even none, is taken at its word |
 | `trustedKeys` | `[]` | Ed25519 public keys (hex) the gallery's documents must be signed with; pinned from `keys.json` on the first refresh (see *Signed galleries*) |
 | `idleMinutes` | 15 | stop an engine nobody used for this long (0 stops at the next sweep) |
-| `diskCapBytes` | 20 GB | an install that would exceed it fails with `QuotaExceeded` |
+| `diskCapBytes` | 20 GB | an install that would exceed it fails with `QuotaExceeded`; 0 is no limit. *Disk limit* on UltraAI's Local models page sets it |
 | `startTimeoutSeconds` | 0 | how long a start may take; 0 scales it with the model's size (about 100 MB/s plus 20 s, at least 30 s) |
 
 ### The engine's command line
@@ -128,6 +130,18 @@ process of the user's can reach it there. Auto picks Metal on Apple
 silicon and Vulkan on Windows with a GPU; on Linux the CPU build, as the
 Vulkan builds (glibc 2.39) are optional and run only when chosen.
 
+For `sd-server`: `--listen-ip 127.0.0.1 --listen-port <free> --api-key-file
+<root>/runtime.key --disable-image-metadata` (the engine's own note in a
+picture would hold the prompt and this computer's paths), the model as
+`--diffusion-model` with its parts by their `role` - `--llm` (`textencoder`)
+and `--vae` (`vae`) - or as `--model` when one file holds everything, then
+`--threads`, the gallery's arguments (`--weight-residency-ttl 120`: the
+weights leave the memory two minutes after the last picture) and the
+model's. A CPU build also gets `--conv-direct auto,vae=on`: the last step,
+from the model's picture to pixels, then takes 2 GB for a megapixel instead
+of 5, in less time, and the picture is the same. Its health is asked at
+`/v1/models`.
+
 Engines reach their libraries through their own folder (`$ORIGIN` on
 Linux, the bundle's layout on macOS and Windows), so a bundle runs from
 wherever it was unpacked.
@@ -138,8 +152,8 @@ wherever it was unpacked.
 variable `ULTRAAI_LOCAL_ENGINE_LLAMA_SERVER`, names a folder holding (or
 the path of) a `llama-server` executable; the runtime uses it instead of a
 bundle and downloads no engine. A developer's own CUDA build, or a test's
-fake engine. `ULTRAAI_LOCAL_ENGINE_WHISPER_SERVER` does the same for
-`whisper-server`.
+fake engine. `ULTRAAI_LOCAL_ENGINE_WHISPER_SERVER` and `ULTRAAI_LOCAL_ENGINE_SD_SERVER`
+do the same for `whisper-server` and `sd-server`.
 
 ---
 
@@ -160,7 +174,7 @@ Every build but Windows Vulkan (a hosted Windows runner has no Vulkan
 loader) is started with the runtime's own command line and must transcribe
 whisper.cpp's `samples/jfk.wav` sent to `/v1/audio/transcriptions` with the
 tiny model; Linux Vulkan runs on Mesa's software device. A pull request that
-changes the workflow or `scripts/whisper_gallery_entries.py` runs every build
+changes the workflow or `scripts/engine_gallery_entries.py` runs every build
 and test without publishing.
 
 To publish: Actions → *whisper-server* → *Run workflow* with the
@@ -173,6 +187,25 @@ not marked *latest*, carries the archives, `SHA256SUMS` and
 server's seed (`Server/UltraAIModelServer/ultraai_models/seed/index.json`).
 The engine's `version` stays the whisper.cpp tag.
 
+`.github/workflows/sd-server.yml` does the same for stable-diffusion.cpp's
+server, for every platform the runtime knows: Linux and Windows on x64 and
+ARM (CPU and Vulkan), macOS on Apple silicon (Metal) and Intel (CPU).
+Upstream publishes builds too, but not for every platform, and with parts
+UltraAI has no use for (a web page, WebP and video output, OpenSSL). The CPU
+part comes in variants for the processors' generations, and the engine picks
+the best one at start; the Linux CPU builds are made on Ubuntu 22.04 and need
+glibc 2.35. Each row starts the server with the runtime's own command line and
+makes a small picture with FLUX.2 klein 4B (`scripts/sd_server_smoke_test.py`),
+which must show the red apple that was asked for and is kept with the run. The
+Linux Vulkan rows make it on Mesa's software device, the Windows ones on the
+processor (no Vulkan there), the Metal one on a virtual Mac's device: none has
+run on a real graphics unit. Publishing is the same: Actions → *sd-server* →
+*Run workflow*, and the entries of `sd-server.gallery.json` go to the
+`sd-server` engine in `LocalRuntimeBuiltinData.cpp` and to the model server's
+seed; the ones there now are of `sd-server-master-1352-400a530-r1`. A model
+whose engine has no build for the computer's platform is not offered (except
+with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
+
 ## The gallery index
 
 `index.json`, format version 1:
@@ -183,15 +216,15 @@ The engine's `version` stays the whisper.cpp tag.
   "published": "2026-10-20",
   "engines": [{
     "id": "llama-server",
-    "version": "b11669",
+    "version": "b13171",
     "license": "MIT",
     "executable": "llama-server",
     "serves": ["textllm", "embeddings"],
     "defaultArgs": ["--jinja"],
     "bundles": [
-      {"platform": "linux-x64",   "accel": "cpu",    "url": "https://...", "sha256": "...", "size": 17851611},
-      {"platform": "linux-x64",   "accel": "vulkan", "url": "https://...", "sha256": "...", "size": 30497889},
-      {"platform": "macos-arm64", "accel": "metal",  "url": "https://...", "sha256": "...", "size": 12191582, "minOs": "13.3"},
+      {"platform": "linux-x64",   "accel": "cpu",    "url": "https://...", "sha256": "...", "size": 23947989},
+      {"platform": "linux-x64",   "accel": "vulkan", "url": "https://...", "sha256": "...", "size": 36947787},
+      {"platform": "macos-arm64", "accel": "metal",  "url": "https://...", "sha256": "...", "size": 17281988, "minOs": "13.3"},
       {"platform": "win-x64",     "accel": "cuda12", "url": "https://...", "sha256": "...", "size": 254000000, "optional": true}
     ]
   }]
@@ -220,7 +253,8 @@ finds it by name, breadth first.
     "engine": "llama-server",
     "license": "Apache-2.0",
     "files": [{"name": "Qwen3-4B-Q4_K_M.gguf", "url": "https://huggingface.co/.../resolve/main/...", "sha256": "", "size": 2497000000},
-              {"name": "vision.gguf", "url": "https://...", "projector": true}],
+              {"name": "vision.gguf", "url": "https://...", "projector": true},
+              {"name": "text.gguf", "url": "https://...", "role": "textencoder"}],
     "homepage": "https://huggingface.co/Qwen/Qwen3-4B-GGUF",
     "requires": {"memoryBytes": 4000000000, "gpuMemoryBytes": 3500000000},
     "features": {"contextWindow": 32768, "tools": true, "vision": false, "embeddingDimensions": 0},
@@ -239,15 +273,19 @@ against that hash only. `requires` drives the fit; without it, 1.2 x the
 files' size stands in. `tags` holding `recommended` puts a model first in
 `Recommend()` for its capability. A file marked `"projector": true` is the
 model's vision projector (`--mmproj`); one named `mmproj*.gguf` is that
-without saying so. A file's `name` is a plain file name: an install refuses
+without saying so. A file's `role` says which part of a picture model it is:
+`"textencoder"`, `"vae"`, or none for the model itself. A file's `name` is a plain file name: an install refuses
 one with a separator in it, whatever catalogue it came from.
 
-The built-in catalogue (2026-12-02): Qwen3 4B, 1.7B and 8B for chat,
-Gemma 3 4B with vision, Gemma 4 E2B, E4B and 12B for translation, Qwen3
-Embedding 0.6B and Nomic Embed Text v1.5 for embeddings. The file names and
-sizes of the 2026-10-21 entries were checked against the Hugging Face
-repositories on that date; their hashes are still read from the tree API at
-install time.
+The built-in catalogue (2027-01-01): Qwen3 4B, 1.7B, 8B and 14B, Qwen3.6 35B
+A3B, Qwen4 35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B and Muse
+Glimmer 1.5 30B for source code, Qwen3-VL 2B, 4B and 8B and Gemma 3 4B for
+pictures, Gemma 4 E2B, E4B and 12B for translation, Qwen3 Embedding 0.6B and
+Nomic Embed Text v1.5 for embeddings, Whisper Base, Small and Large v3 Turbo
+for speech to text, and FLUX.2 klein 4B for making pictures. The file names
+and sizes of the 2026-10-21 entries were
+checked against the Hugging Face repositories on that date; their hashes are
+still read from the tree API at install time.
 
 The Gemma 4 entries (Apache-2.0, `ggml-org/gemma-4-*-it-GGUF`, Q4_0) carry
 their SHA-256, taken from the downloaded files on 2026-12-02. They start
@@ -265,11 +303,86 @@ length. Measured with llama.cpp b11669 on 4 CPU threads (no GPU), context
 They are offered in the `translation` topic after its default; the default
 has not changed.
 
+The Qwen3-VL and larger Qwen entries (Apache-2.0) carry their SHA-256 too.
+On 2026-12-31 each was loaded with llama.cpp b13171 without a GPU, context
+8192, and asked for a translation, a tool call and, where it looks at
+pictures, the text in one. "Holds" is the memory the engine keeps for itself:
+
+| Model | Files | Holds | Looks at pictures |
+|---|---|---|---|
+| Qwen3-VL 2B | 1.6 GB | 2.8 GB | yes |
+| Qwen3-VL 4B | 3.0 GB | 4.6 GB | yes |
+| Qwen3-VL 8B | 5.8 GB | 7.1 GB | yes |
+| Qwen3 14B | 9.0 GB | 10.2 GB | no |
+| Qwen3.8 27B | 17.7 GB | about 20 GB | yes |
+| Qwen3 Coder 30B A3B | 18.0 GB | about 19 GB | no |
+| Qwen3.6 35B A3B | 21.2 GB | about 22 GB | yes |
+| Qwen4 35B A3B | 33.5 GB | about 35 GB | yes |
+
+The last four are larger than the memory of the computer they were tried on
+(15 GB), which read them from the disk; their figure is the files plus what
+the engine held beside them.
+
+Qwen3, Qwen3.6, Qwen3.8 and Qwen4 think before they answer, which takes time
+without a GPU; Qwen3-VL Instruct and Qwen3 Coder answer at once. The entries
+are offered in the `chat`, `code` and `vision` topics after each topic's
+default, and no default has changed.
+
+Qwen4 35B A3B is `ggml-org`'s conversion, in three parts: the engine is
+started on the first and finds the others beside it. It is for a computer with
+64 GB of memory, and it is larger than the default disk limit of 20 GB, so
+raise that first (*Disk limit* on the Local models page, or `diskCapBytes`).
+
+A GGUF newer than the engine may not load on it: llama.cpp b11669, which the
+gallery had until 2026-12-31, does not know Qwen4's vocabulary, so the gallery
+moved to b13171. A computer that has the older engine downloads the new one
+with the next model it starts. b13171 is also the last build upstream made for
+Intel Macs.
+
+Muse Glimmer 1.5 30B (Meta, Apache-2.0) is Meta's own 4-bit file, 15.7 GB,
+with a pinned hash; it is offered in the `chat` and `code` topics. Loaded with
+b13171 on 2027-01-01 without a GPU, context 8192, it translated a sentence and
+called a tool, and held about 16.3 GB in all. Three things to know about it:
+
+- **Text only.** Meta's file for pictures needs llama.cpp b13489 or later,
+  which has no build for Intel Macs; b13171 refuses to start with it. The
+  entry therefore leaves it out and has no `vision`.
+- **It always thinks first**, and there is no "off". The entry starts it with
+  `--reasoning-effort low`; left alone it uses the longest setting, `xhigh`.
+  The levels are `low`, `medium`, `high` and `xhigh`. Even on `low` a
+  one-sentence translation took about 110 tokens of thinking, so it is a
+  model for a GPU with 24 GB; without one, a smaller model answers sooner.
+- **Meta's usage policy** (`USAGE_POLICY.md` beside the model) comes on top of
+  the licence, and says that the model is not meant for people under 18.
+
+FLUX.2 klein 4B (Black Forest Labs, Apache-2.0) makes and changes pictures in
+four steps. It is three files, 5.35 GB, all with pinned hashes: the model in
+4 bits, Qwen3 4B as the reader of the description - the same file as the chat
+model's, downloaded once - and Black Forest Labs' small decoder, which needs
+less memory than the full one. Measured on 2027-01-01 with `sd-server`
+master-1352 on 4 CPU threads, no GPU:
+
+| Work | Time | Peak memory |
+|---|---|---|
+| a picture of 512 x 512 | 1:25 to 1:50 | 6 GB |
+| a picture of 1024 x 1024 | 6 to 7 minutes | 7 GB |
+| a part of a 512 x 512 picture made anew | 3:20 | 6.5 GB |
+
+A graphics card makes it many times faster; no figure is given here, because
+none was measured. Three things to know about it:
+
+- **There is no filter.** The engine makes what it is asked for, as far as the
+  model goes; an application for the public adds its own.
+- **Every picture is marked as made or changed by AI**, for programs to read
+  ([`Adapters.md`](Adapters.md), *`stable-diffusion-cpp`*).
+- **Pictures over two megapixels are decoded in tiles**, which can show as
+  faint lines in a plain sky.
+
 ---
 
 ## Catalogue sources
 
-The curated catalogue is twelve models. Everything else comes from where
+The curated catalogue is twenty-two models. Everything else comes from where
 LocalAI gets it: a **gallery index** downloaded from an address, and the
 files themselves from Hugging Face. `LocalRuntimeSettings::catalogueSources`
 lists the indexes; a new installation has one, LocalAI's own
@@ -301,8 +414,8 @@ rt.SetSettings(settings);                      // persisted; Refresh downloads i
   `catalogue.json` documents; a list is a LocalAI model gallery, in YAML or
   JSON, with each entry's `url` / `files` / `overrides` at the top
   (`gallery/index.yaml`) or under `model` (`gallery/models/index.yaml`).
-- **A LocalAI entry becomes a model when one of the two engines can run
-  it**: every file a GGUF and the backend `llama-cpp` (or none, with a
+- **A LocalAI entry becomes a model when `llama-server` or `whisper-server`
+  can run it**: every file a GGUF and the backend `llama-cpp` (or none, with a
   language-model template) makes a `llama-server` model - embeddings when
   the entry says so (`embeddings: true`, the use case, the tag), with its
   `pooling:` option and a context of at most 8192; a `whisper` entry with
@@ -319,8 +432,9 @@ rt.SetSettings(settings);                      // persisted; Refresh downloads i
   the model's own folder; the SHA-256 it gives is verified as any other;
   and the engine arguments of a third party's `catalogue.json` are cut down
   to `--ctx-size`, `--pooling`, `--embeddings`, `--jinja`, `--parallel`,
-  `--batch-size`, `--ubatch-size`, `--reasoning-format` and `--reasoning` - an engine also
-  takes arguments that name files to read and write.
+  `--batch-size`, `--ubatch-size`, `--reasoning-format`, `--reasoning` and
+  `--reasoning-effort` - an engine also takes arguments that name files to read
+  and write.
 - **Its models are never picked on their own.** `Recommend()`, the topics
   and `NewModels()` look at the curated catalogue; a source's model is
   used once the user has installed it. An installed one is `Remove`d like a
@@ -447,8 +561,8 @@ then (and for a mirror that publishes none).
 
 `models` is the server's order, best first; the one marked `default` is
 the server's choice (the first one when none is marked). The built-in
-topics are `chat`, `code`, `translation`, `summary`, `vision` and
-`search`.
+topics are `chat`, `code`, `translation`, `summary`, `vision`, `images`
+(making pictures) and `search`.
 
 The user's side is `TopicPreferences`, kept in `topic-preferences.json`:
 
@@ -609,8 +723,13 @@ LocalRuntime::Instance().SetSettings(s);
 
 ## Limits (0.1.0)
 
-- Chat, embeddings and speech to text: image generation and text-to-speech
-  engines are still to come.
+- `sd-server`'s Vulkan builds compute wrongly on a graphics unit that works in
+  groups of four (`warp size: 4` in the engine's log): the picture has shapes
+  and the wrong colours. Mesa's software device on ARM does, and so may old
+  Mali units; the acceleration "CPU" is right there. Found on 2027-01-01 with
+  `master-1352-400a530`.
+- Chat, embeddings, speech to text and pictures: a text-to-speech engine is
+  still to come.
 - `whisper-server` comes from whisper.cpp's own release archives (CPU
   builds for Linux and Windows x64) and from this repository's release
   `whisper-server-v1.9.0-r1` for the rest (*Engines built here*, above).

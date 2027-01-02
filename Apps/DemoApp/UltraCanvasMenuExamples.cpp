@@ -1,12 +1,5 @@
 // Apps/DemoApp/UltraCanvasMenuExamples.cpp
 // Implementation of all component example creators
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, buttons as wide as their text, the popup list a
-//                  column of labels sized to their text
-// Version: 1.1.1 - the Dark and Flat demo menus open anchored to their buttons
-// Version: 1.1.0 - flat icons of media/icons/menu/ instead of emoji in the labels
-// Version: 1.0.2
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -1,11 +1,5 @@
 // Apps/UltraVideo/UltraVideoInspector.cpp
 // The inspector's three tabs (UltraVideoInspector.h).
-// Version: 0.8.0 - a title's colour goes to the window first (onTitleColour)
-// Version: 0.7.0 - an overlay clip's effects rows; every slider's drag one undo step
-// Version: 0.6.0 - a video clip's Keep faces in shot (the Fill crop around them)
-// Version: 0.5.0 - the tabs, dropdowns, fields, sliders, switches, buttons and labels follow the theme
-// Version: 0.4.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraVideoInspector.h"
 #include "UltraVideoMapping.h"
@@ -129,6 +123,7 @@ void Inspector::Edit(const std::string& label, std::function<void(Document&)> ed
 // the release, with or without a last value, closes the step.
 void Inspector::MergeSliderDrags() {
     for (const std::shared_ptr<Slider>& s : sliders) {
+        s->SetFocusOnClick(false);   // the arrow keys go on stepping the playhead
         const std::function<void(float)> changed = s->onValueChanged;
         if (!changed) continue;
         const std::string key = "slider:" + s->GetIdentifier();

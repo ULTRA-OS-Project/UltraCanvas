@@ -12,8 +12,6 @@
 // A library of its own (VideoFXUltraCanvasText) beside VideoFX, which stays
 // free of UltraCanvas: an application that does video without UltraCanvas's
 // text, or a VideoFX built on its own, never loads the framework.
-// Version: 0.1.0 - from UltraVideo's titles (UltraVideoTitles 0.1.0)
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

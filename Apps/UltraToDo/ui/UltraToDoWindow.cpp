@@ -1,18 +1,9 @@
 // Apps/UltraToDo/ui/UltraToDoWindow.cpp
 // See UltraToDoWindow.h.
-// Version: 0.9.0 - two displays, switched in the top bar: Full, or Compact (two lines a task, the
-//                  attached files as mini thumbnails); the main buttons white and bold (StylePrimary)
-// Version: 0.8.0 - the marker is a small ring gauge (compact CircularRing); the time left beside it
-// Version: 0.7.0 - the settings page (Ctrl+,): Simple, or with task supervision (Start, the blinking)
-// Version: 0.6.0 - the urgency marker and time left in the button line; blinking; Start / Pause
-// Version: 0.5.0 - the columns filled one after the other; Attach, Edit and Delete as icons with tooltips
-// Version: 0.4.0 - the list in columns when the window is wide enough (LayoutColumns)
-// Version: 0.3.0 - Done on every task moves it to the history (To do | History); Reopen brings it back
-// Version: 0.2.0 - the panels' pastel is their border, their fill a faint tint of it
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraToDoWindow.h"
 
+#include "ClipboardFiles.h"
 #include "SettingsDialog.h"
 #include "TaskDialog.h"
 #include "ToDoFormat.h"
@@ -23,14 +14,12 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasFileLoader.h"
-#include "UltraCanvasFilerWidget.h"        // RenderFileThumbnail
-#include "UltraCanvasHostFileIcons.h"      // LoadHostFileIconPixmap
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasLaunchAtLogin.h"
 #include "UltraCanvasModalDialog.h"
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 #include "UltraCanvasSegmentedControl.h"
-#include "UltraCanvasNativeFileIcons.h"    // NativeFileIconThreadScope
 #include "UltraCanvasNotificationActivation.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTheme.h"
@@ -43,7 +32,6 @@
 #endif
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <iostream>
 
@@ -59,26 +47,19 @@ namespace UltraToDo {
 namespace {
 const char* const kAppId = "org.ultraos.ultratodo";
 constexpr unsigned kTickMs = 15000;      // how often reminders and alarms are looked for
+// The computer's startup list knows UltraToDo by this name.
+const char* const kStartupId = "org.ultraos.UltraToDo";
+// The ULTRA OS desktop, drawing the notifications nothing else does
+// (UltraCanvasNotificationToastHost).
+const char* const kToastHostId = "org.ultraos.notifications";
+// Ticks further apart than this: the computer slept in between.
+constexpr int64_t kSleepGapSeconds = 5 * 60;
+constexpr size_t kWarningLines = 8;          // the tasks the daily check names in its dialog
+constexpr int kMinWidth = 620;                // the top bar with its longest texts, Quit among them
+constexpr float kViewMinWidth = 200.0f;      // "To do" / "History"
+constexpr size_t kPanelSignals = 2;          // the reminders and alarms a task's panel names
+constexpr size_t kNoticeLines = 3;           // and above the list, which shows them anyway
 constexpr int kTicksPerRefresh = 4;      // the "start in ..." texts follow the clock once a minute
-
-std::string WindowTitle() {
-    return std::string("UltraToDo ") + ULTRATODO_VERSION;
-}
-
-// A file's picture, made the way the Filer's tiles make theirs - a photo or
-// a drawing itself, a PDF's first page, a document's first lines - or the
-// type's icon. On a worker thread: it decodes and renders.
-std::shared_ptr<UCPixmap> MakeThumbnail(const std::string& path, int width, int height) {
-    std::error_code ec;
-    if (fs::exists(PathFromUtf8(path), ec)) {
-        if (auto picture = RenderFileThumbnail(path, width, height, 2.0f)) return picture;
-        NativeFileIconThreadScope scope;
-        if (auto icon = LoadHostFileIconPixmap(path, false, height)) return icon;
-    }
-    if (auto image = UCImage::GetFresh(NormalizePath(GetResourcesDir() + "media/icons/document.svg")))
-        return image->GetPixmap(height, height, ImageFitMode::Contain, 2.0f);
-    return nullptr;
-}
 
 std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float height) {
     auto row = CreateContainer(id, 0, 0, 0, height);
@@ -89,31 +70,82 @@ std::shared_ptr<UltraCanvasContainer> MakeRow(const std::string& id, float heigh
 } // namespace
 
 UltraToDoWindow::UltraToDoWindow(UltraCanvasApplication& app)
-    : app_(app), store_(ToDoStore::DefaultFolder()) {}
+    : app_(app), store_(ToDoStore::DefaultFolder()), thumbnails_(app) {}
 
 UltraToDoWindow::~UltraToDoWindow() {
     if (timer_) app_.StopTimer(timer_);
     if (blinkTimer_) app_.StopTimer(blinkTimer_);
-    if (thumbTimer_) app_.StopTimer(thumbTimer_);
+    if (lockListener_) RemoveSessionLockListener(lockListener_);
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
-    for (auto& job : jobs_) job.second.wait();
     DisconnectBus();
 }
 
-bool UltraToDoWindow::Create() {
+std::string UltraToDoWindow::WindowTitle() const {
+    return board_ ? std::string(kBoardTitle) : std::string("UltraToDo ") + ULTRATODO_VERSION;
+}
+
+bool UltraToDoWindow::Create(const std::optional<BoardArea>& board) {
     settings_ = ToDoSettings::Load(store_.Folder());
     if (!store_.Load(loadError_))
         std::cerr << "UltraToDo: " << loadError_ << "\n";
+    store_.ClearPasted();   // what a paste left behind when the program was ended
 
+    if (!BuildWindow(board)) return false;
+    if (board) PlaceBoard(*board);   // before it is shown, or the window manager chooses the screen
+    themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
+
+    // A click on a notification after the broker's host has gone (Windows,
+    // the Action Center) comes here; elsewhere this does nothing.
+    RegisterNotificationActivator(kAppId, [this](const NotificationActivation& click) {
+        const auto fields = DecodeNotificationQuery(click.launch);
+        const auto task = fields.find("task");
+        PresentTask(task == fields.end() ? std::string() : task->second);
+    });
+
+    // Unlocked again: the user is back (locked, a waking computer waits for that).
+    lockListener_ = AddSessionLockListener([this](bool locked) {
+        locked_ = locked;
+        if (!locked) CheckTasks(CheckReason::Return, NowSeconds());
+    });
+
+    lastTick_ = NowSeconds();
+    timer_ = app_.StartTimer(kTickMs, true, [this](TimerId) { Tick(); });
+    return true;
+}
+
+bool UltraToDoWindow::BuildWindow(const std::optional<BoardArea>& board) {
+    if (window_ && !board_) window_->GetWindowSize(windowWidth_, windowHeight_);
+    const std::optional<BoardArea> before = board_;
+    board_ = board;
     WindowConfig config;
     config.title = WindowTitle();
-    config.width = 760;
-    config.height = 820;
-    config.minWidth = 480;
-    config.minHeight = 420;
+    if (board) {
+        config.type = WindowType::Borderless;
+        config.width = board->width;
+        config.height = board->height;
+        config.minWidth = 200;
+        config.minHeight = 150;
+        config.resizable = false;
+        config.minimizable = false;
+        config.maximizable = false;
+    } else {
+        config.width = windowWidth_;
+        config.height = windowHeight_;
+        config.minWidth = kMinWidth;
+        config.minHeight = 420;
+    }
     config.backgroundColor = Theme::PageBackground();
-    window_ = CreateWindow(config);
-    if (!window_) return false;
+    const std::shared_ptr<UltraCanvasWindow> made = CreateWindow(config);
+    if (!made) {
+        board_ = before;
+        return false;
+    }
+    const std::shared_ptr<UltraCanvasWindow> old = window_;
+    // What points into the old window's panels goes before they do.
+    blinking_.clear();
+    panels_.clear();
+    window_ = made;
+    shown_ = false;
     UltraCanvasWindow* window = window_.get();
     window->layout.SetFlexColumn().SetFlexGap(Theme::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     window->SetPadding(Theme::kPagePadding);
@@ -125,13 +157,18 @@ bool UltraToDoWindow::Create() {
     notice_->SetPadding(8, 14, 8, 14);
     notice_->layoutItem.SetFlexShrink(0);
     notice_->SetVisible(false);
+    if (!noticeText_.empty()) SetNotice(noticeText_, noticePastel_);
     window->AddChild(notice_);
 
     list_ = CreateScrollableContainer("todo.list", 0, 0, 0, 0);
     // A column of rows, each with columns_ panels side by side (Rebuild).
     list_->layout.SetFlexColumn().SetFlexGap(Theme::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     list_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    list_->SetShowHorizontalScrollbar(false);
+    // The upright bar only while the tasks do not fit - on a board they often
+    // do - and never one across.
+    ContainerStyle scrolling = list_->GetContainerStyle();
+    scrolling.autoShowHorizontalScrollbar = false;
+    list_->SetContainerStyle(scrolling);
     // Room for the scrollbar on the right and for the panels' borders.
     list_->SetPadding(2, 16, 2, 2);
     window->AddChild(list_);
@@ -139,12 +176,27 @@ bool UltraToDoWindow::Create() {
     window->onWindowResize = [this](int width, int) { LayoutColumns(width); };
 
     ApplyLook();
-    themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
     window->InstallEventFilter("ultratodo-keys", [this](const UCEvent& event) { return OnKey(event); },
                                {UCEventType::KeyDown});
+    // Where the pointer is: a paste goes to the task under it.
+    window->InstallEventFilter("ultratodo-pointer", [this](const UCEvent& event) {
+        pointer_ = Point2Df(static_cast<float>(event.pointerWindow.x), static_cast<float>(event.pointerWindow.y));
+        return false;
+    }, {UCEventType::MouseMove});
+    window->InstallEventFilter("ultratodo-drop", [this](const UCEvent& event) {
+        if (event.droppedFiles.empty()) return false;
+        // A dialog is open over the window: it takes files itself.
+        // The history's finished tasks take none.
+        const AttachableFiles dropped = FilesAmong(event.droppedFiles);
+        if (!history_ && UltraCanvasDialogManager::GetActiveDialogCount() == 0 &&
+            (!dropped.files.empty() || dropped.folders > 0))
+            TakeFiles(dropped, Point2Df(static_cast<float>(event.pointerWindow.x),
+                                        static_cast<float>(event.pointerWindow.y)));
+        return true;
+    }, {UCEventType::Drop});
     window->onWindowClosing = [this]() {
-        if (keepRunning_) {
+        if (keepRunning_ || board_) {
             // In the background: the window goes, the reminders stay.
             window_->Hide();
             shown_ = false;
@@ -154,18 +206,25 @@ bool UltraToDoWindow::Create() {
         return true;
     };
 
-    // A click on a notification after the broker's host has gone (Windows,
-    // the Action Center) comes here; elsewhere this does nothing.
-    RegisterNotificationActivator(kAppId, [this](const NotificationActivation& click) {
-        const auto fields = DecodeNotificationQuery(click.launch);
-        const auto task = fields.find("task");
-        PresentTask(task == fields.end() ? std::string() : task->second);
-    });
-
-    timer_ = app_.StartTimer(kTickMs, true, [this](TimerId) { Tick(); });
     Rebuild();
-    CheckNotices(NowSeconds());
+    if (old) {
+        old->onWindowClosing = nullptr;
+        old->Close();
+    }
     return true;
+}
+
+void UltraToDoWindow::Begin(bool background) {
+    SetKeepRunning(background || StartsWithComputer());
+    if (background) {
+        // As the user signs in: at the first tick, when the desktop is there
+        // to show a notification.
+        signInCheck_ = true;
+        return;
+    }
+    Show();
+    // From the loop, so that a dialog opens over a window that is there.
+    app_.PostToUIThread([this]() { CheckTasks(CheckReason::Start, NowSeconds()); });
 }
 
 void UltraToDoWindow::Show() {
@@ -177,6 +236,8 @@ void UltraToDoWindow::Show() {
 void UltraToDoWindow::Present() {
     if (!window_) return;
     if (!shown_) {
+        // Hidden as a board, whose place is the desktop's to say: the window.
+        if (board_) ChangeWindow(std::nullopt);
         Rebuild();
         Show();
     }
@@ -184,9 +245,53 @@ void UltraToDoWindow::Present() {
     window_->RaiseAndFocus();
 }
 
+void UltraToDoWindow::PresentWindow() {
+    if (board_) ChangeWindow(std::nullopt);
+    Present();
+}
+
+// ----- the board -----
+
+bool UltraToDoWindow::ChangeWindow(const std::optional<BoardArea>& board) {
+    if (UltraCanvasDialogManager::GetActiveDialogCount() > 0) return false;
+    return BuildWindow(board);
+}
+
+void UltraToDoWindow::PlaceBoard(const BoardArea& area) {
+    board_ = area;
+    window_->SetWindowSize(area.width, area.height);
+    window_->SetWindowPosition(area.x, area.y);
+}
+
+void UltraToDoWindow::ShowBoard(const BoardArea& area) {
+    if (!window_) return;
+    if (!board_ && !ChangeWindow(area)) {
+        Present();   // the window, with the dialog over it
+        return;
+    }
+    PlaceBoard(area);
+    if (!shown_) {
+        Rebuild();
+        Show();
+        PlaceBoard(area);   // a window manager may place a window it has not seen itself
+    }
+    if (window_->IsMinimized()) window_->Restore();
+    window_->RaiseAndFocus();
+}
+
+void UltraToDoWindow::MoveBoard(const BoardArea& area) {
+    if (window_ && board_ && shown_) PlaceBoard(area);
+}
+
+void UltraToDoWindow::HideBoard() {
+    if (!window_ || !board_ || !shown_) return;
+    window_->Hide();
+    shown_ = false;
+}
+
 void UltraToDoWindow::SetKeepRunning(bool keep) {
     keepRunning_ = keep;
-    if (quit_) quit_->SetVisible(keep);
+    if (quit_) quit_->SetVisible(keep || board_);
 }
 
 void UltraToDoWindow::PresentTask(const std::string& taskId) {
@@ -246,10 +351,16 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildTopBar() {
 
     // The open tasks, or the history of the finished ones; the counts are
     // set by UpdateSummary.
-    view_ = CreateSegmentedControl("todo.view", 0, 0, 240, Theme::kControlHeight);
+    view_ = CreateSegmentedControl("todo.view", 0, 0, kViewMinWidth, Theme::kControlHeight);
     view_->AddSegment(Tr("To do"));
     view_->AddSegment(Tr("History"));
-    view_->SetSelectedIndex(0);
+    view_->SetSelectedIndex(history_ ? 1 : 0);
+    // As wide as its texts, which are longer in some languages.
+    view_->SetWidthMode(SegmentWidthMode::FitContent);
+    view_->size.width = CSSLayout::Dimension::Auto();
+    CSSLayout::BoxConstraints viewLimits = view_->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    viewLimits.minWidth = CSSLayout::Dimension::Px(kViewMinWidth);
+    view_->boxConstraints = viewLimits;
     view_->layoutItem.SetFlexShrink(0);
     view_->SetTooltip(Tr("The tasks to do, or the history of the finished ones (Ctrl+H)"));
     view_->onSegmentSelected = [this](int index) {
@@ -261,8 +372,13 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildTopBar() {
     quit_ = Theme::MakePill("todo.quit", Tr("Quit"), 64);
     quit_->SetTooltip(Tr("Stop UltraToDo running in the background, and its reminders with it (Ctrl+Q)"));
     quit_->onClick = [this]() { app_.RequestExit(); };
-    quit_->SetVisible(keepRunning_);
+    quit_->SetVisible(keepRunning_ || board_);
     bar->AddChild(quit_);
+    if (board_) {
+        auto close = Theme::MakeIconButton("todo.close", "desktop/titlebar-close.svg", Tr("Close"));
+        close->onClick = [this]() { HideBoard(); };
+        bar->AddChild(close);
+    }
     return bar;
 }
 
@@ -294,15 +410,10 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildPanel(const ToDoTask
     head->AddChild(mark);
     panel->AddChild(head);
 
-    // ----- planned end, estimate, latest start; reminder and alarm -----
+    // ----- planned end, estimate, latest start; reminders and alarms -----
     std::string schedule = ScheduleText(task, now);
-    if (!task.done && task.HasDue()) {
-        std::string signals;
-        if (task.reminderMinutes != kNoReminder)
-            signals = TrF("Reminder {0}", FormatMoment(ReminderTimeOf(task), true, now));
-        if (task.alarm) signals += (signals.empty() ? "" : "   ·   ") + Tr("Alarm at the planned end");
-        if (!signals.empty()) schedule += (schedule.empty() ? "" : "\n") + signals;
-    }
+    const std::string signals = SignalsText(task, now, kPanelSignals);
+    if (!signals.empty()) schedule += (schedule.empty() ? "" : "\n") + signals;
     if (!schedule.empty())
         panel->AddChild(Theme::MakeWrapped(id + ".schedule", schedule, Theme::SizeSmall(), Theme::InkMuted()));
 
@@ -389,7 +500,7 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildCompactPanel(const T
         image->layoutItem.SetFlexShrink(0);
         const std::string taskId = task.id, file = attachment.file;
         image->onClick = [this, taskId, file]() { OpenAttachment(taskId, file); };
-        RequestThumbnail(store_.AttachmentPath(task.id, attachment.file), image.get());
+        thumbnails_.Request(store_.AttachmentPath(task.id, attachment.file), image);
         info->AddChild(image);
     }
     panel->AddChild(info);
@@ -446,7 +557,8 @@ void UltraToDoWindow::AddButtons(const std::shared_ptr<UltraCanvasContainer>& ro
     const std::string taskId = task.id;
     if (!task.done) {
         auto attach = Theme::MakeIconButton(id + ".attach", "paperclip.svg",
-                                            Tr("Attach documents or pictures to the task"));
+                                            Tr("Attach documents or pictures to the task - or drop them on it, "
+                                               "or paste them with Ctrl+V while the pointer is on it"));
         attach->onClick = [this, taskId]() { AttachTo(taskId); };
         row->AddChild(attach);
         auto edit = Theme::MakeIconButton(id + ".edit", "edit.svg", Tr("Edit the task"));
@@ -509,7 +621,7 @@ std::shared_ptr<UltraCanvasContainer> UltraToDoWindow::BuildAttachments(const To
         image->SetTooltip(TrF("Open {0}", attachment.name));
         const std::string taskId = task.id, file = attachment.file;
         image->onClick = [this, taskId, file]() { OpenAttachment(taskId, file); };
-        RequestThumbnail(store_.AttachmentPath(task.id, attachment.file), image.get());
+        thumbnails_.Request(store_.AttachmentPath(task.id, attachment.file), image);
         tile->AddChild(image);
 
         auto name = Theme::MakeLine(fileId + ".name", attachment.name, 16, Theme::SizeSmall(), Theme::InkMuted());
@@ -525,8 +637,8 @@ void UltraToDoWindow::Rebuild() {
     if (!list_) return;
     const int64_t now = NowSeconds();
     const int scroll = list_->GetVerticalScrollPosition();
-    waiting_.clear();
     blinking_.clear();
+    panels_.clear();
     list_->ClearChildren();
 
     // The history is the finished tasks, the latest finished first (the
@@ -536,6 +648,7 @@ void UltraToDoWindow::Rebuild() {
         if (task.done != history_) continue;
         panels.push_back(settings_.Compact() ? BuildCompactPanel(Supervision(task), now)
                                              : BuildPanel(Supervision(task), now));
+        if (!task.done) panels_.emplace_back(task.id, panels.back().get());
     }
     // Column by column: the first column is filled from the top with the
     // most urgent tasks, then the next, each holding the same number (the
@@ -646,7 +759,16 @@ void UltraToDoWindow::ApplyLook() {
 }
 
 bool UltraToDoWindow::OnKey(const UCEvent& event) {
-    if (event.type != UCEventType::KeyDown || !event.ctrl) return false;
+    if (IsPasteKey(event)) {
+        if (!history_) TakeFiles(FilesOnClipboard(store_.PastedFolder(), /*textFirst=*/false), pointer_);
+        return true;
+    }
+    if (event.type != UCEventType::KeyDown) return false;
+    if (board_ && event.virtualKey == UCKeys::Escape) {
+        HideBoard();   // as the desktop's other boards
+        return true;
+    }
+    if (!event.ctrl) return false;
     auto is = [&event](char lower, UCKeys key) {
         return event.character == lower || event.character == lower - 32 || event.virtualKey == key;
     };
@@ -676,11 +798,18 @@ bool UltraToDoWindow::OnKey(const UCEvent& event) {
 // ===========================================================================
 // Changing the tasks
 // ===========================================================================
-void UltraToDoWindow::NewTask() {
+TaskDialogFiles UltraToDoWindow::DialogFiles(const std::vector<std::string>& attach) {
+    TaskDialogFiles files;
+    files.attach = attach;
+    files.pasteFolder = store_.PastedFolder();
+    files.thumbnails = &thumbnails_;
+    files.onClosed = [this]() { store_.ClearPasted(); };
+    return files;
+}
+
+void UltraToDoWindow::NewTask(const std::vector<std::string>& files) {
     ToDoTask fresh;
-    fresh.alarm = false;
-    fresh.reminderMinutes = 15;
-    TaskDialog::Show(window_.get(), fresh, [this](TaskDialogResult& result) {
+    TaskDialog::Show(window_.get(), fresh, DialogFiles(files), [this](TaskDialogResult& result) {
         const std::string id = store_.Put(result.task, NowSeconds());
         std::string error;
         for (const std::string& path : result.attach)
@@ -688,14 +817,19 @@ void UltraToDoWindow::NewTask() {
         markedTask_.clear();
         Save();
         Rebuild();
+        OfferStartup();
     });
 }
 
 void UltraToDoWindow::EditTask(const std::string& id) {
     const ToDoTask* task = store_.Find(id);
     if (!task) return;
-    TaskDialog::Show(window_.get(), *task, [this](TaskDialogResult& result) {
+    TaskDialogFiles files = DialogFiles();
+    files.pathOf = [this, id](const std::string& file) { return store_.AttachmentPath(id, file); };
+    TaskDialog::Show(window_.get(), *task, std::move(files), [this](TaskDialogResult& result) {
         const std::string id = result.task.id;
+        // What came due while the dialog was open, by the times the task had.
+        CheckTasks(CheckReason::Clock, NowSeconds());
         // The attachment list is the store's: what the dialog took off goes
         // first, what it added is copied in after.
         if (const ToDoTask* current = store_.Find(id)) result.task.attachments = current->attachments;
@@ -706,6 +840,7 @@ void UltraToDoWindow::EditTask(const std::string& id) {
             if (!store_.AddAttachment(id, path, error)) std::cerr << "UltraToDo: " << error << "\n";
         Save();
         Rebuild();
+        OfferStartup();
     });
 }
 
@@ -730,12 +865,9 @@ void UltraToDoWindow::SetDone(const std::string& id, bool done) {
     const std::string title = task->title;
     Save();
     // Where the task went, on the line above the list.
-    if (notice_) {
-        notice_->SetText(done ? TrF("\"{0}\" is done and in the history.", title)
-                              : TrF("\"{0}\" is back in the list of tasks to do.", title));
-        Theme::ApplyPanel(notice_, done ? Theme::Mint() : Theme::Sky());
-        notice_->SetVisible(true);
-    }
+    SetNotice(done ? TrF("\"{0}\" is done and in the history.", title)
+                   : TrF("\"{0}\" is back in the list of tasks to do.", title),
+              done ? Theme::Mint() : Theme::Sky());
     Rebuild();
 }
 
@@ -744,12 +876,8 @@ void UltraToDoWindow::SetStarted(const std::string& id, bool started) {
     if (!task || !store_.SetStarted(id, started, NowSeconds())) return;
     const std::string title = task->title;
     Save();
-    if (notice_) {
-        notice_->SetText(started ? TrF("\"{0}\" is in progress.", title)
-                                 : TrF("\"{0}\" is paused.", title));
-        Theme::ApplyPanel(notice_, started ? Theme::Mint() : Theme::Sky());
-        notice_->SetVisible(true);
-    }
+    SetNotice(started ? TrF("\"{0}\" is in progress.", title) : TrF("\"{0}\" is paused.", title),
+              started ? Theme::Mint() : Theme::Sky());
     Rebuild();
 }
 
@@ -790,13 +918,58 @@ ToDoTask UltraToDoWindow::Supervision(const ToDoTask& task) const {
 }
 
 void UltraToDoWindow::OpenSettings() {
-    SettingsDialog::Show(window_.get(), settings_, [this](const ToDoSettings& chosen) {
+    const bool startsNow = StartsWithComputer();
+    SettingsDialog::Show(window_.get(), settings_, startsNow, [this, startsNow](const ToDoSettings& chosen, bool start) {
         settings_ = chosen;
+        settings_.startupAsked = true;   // the choice was there to be made
         std::string error;
         if (!settings_.Save(store_.Folder(), error))
             UltraCanvasDialogManager::ShowError(TrF("The settings could not be saved: {0}", error), Tr("Settings"),
                                                 nullptr, window_.get());
+        if (start != startsNow) SetStartWithComputer(start);
         Rebuild();
+    });
+}
+
+bool UltraToDoWindow::StartsWithComputer() const {
+    return LaunchAtLoginAvailable() && IsLaunchAtLoginEnabled(kStartupId);
+}
+
+void UltraToDoWindow::SetStartWithComputer(bool start) {
+    LaunchAtLoginEntry entry;
+    entry.id = kStartupId;
+    entry.displayName = "UltraToDo";
+    entry.iconName = "UltraToDo";
+    entry.arguments = {"--background"};
+    std::string error;
+    if (!SetLaunchAtLogin(entry, start, error)) {
+        UltraCanvasDialogManager::ShowError(error, Tr("Settings"), nullptr, window_.get());
+        return;
+    }
+    // Closing the window leaves it running from now on, as after a start
+    // with the computer - or ends it again.
+    SetKeepRunning(start);
+}
+
+void UltraToDoWindow::OfferStartup() {
+    if (settings_.startupAsked || !settings_.dailyCheck || !LaunchAtLoginAvailable()) return;
+    const auto& tasks = store_.Tasks();
+    if (std::none_of(tasks.begin(), tasks.end(), [](const ToDoTask& task) { return !task.done && task.HasDue(); }))
+        return;
+    settings_.startupAsked = true;
+    std::string error;
+    if (!settings_.Save(store_.Folder(), error)) std::cerr << "UltraToDo: " << error << "\n";
+    if (StartsWithComputer()) return;
+    // After the task dialog, whose Save brought us here, has gone.
+    app_.PostToUIThread([this]() {
+        UltraCanvasDialogManager::ShowConfirmation(
+            Tr("Start UltraToDo with the computer, in the background? It can then remind you of your tasks and warn "
+               "you of overdue ones without its window being open."),
+            Tr("Start UltraToDo with the computer"),
+            [this](bool confirmed) {
+                if (confirmed) SetStartWithComputer(true);
+            },
+            window_.get());
     });
 }
 
@@ -824,15 +997,47 @@ void UltraToDoWindow::AttachTo(const std::string& id) {
     options.parentWindow = window_.get();
     UltraCanvasFileLoader::OpenMultipleFilesDialog(
         options, [this, id](DialogResult result, const std::vector<std::string>& paths) {
-            if (result != DialogResult::OK || paths.empty()) return;
-            std::string error, errors;
-            for (const std::string& path : paths)
-                if (!store_.AddAttachment(id, path, error)) errors += error + "\n";
-            Save();
-            Rebuild();
-            if (!errors.empty())
-                UltraCanvasDialogManager::ShowError(errors, Tr("Attach files"), nullptr, window_.get());
+            if (result == DialogResult::OK && !paths.empty()) AttachFiles(id, paths);
         });
+}
+
+void UltraToDoWindow::AttachFiles(const std::string& id, const std::vector<std::string>& paths) {
+    const ToDoTask* task = store_.Find(id);
+    if (!task) return;
+    const std::string title = task->title;
+    std::string error, errors, names;
+    for (const std::string& path : paths) {
+        if (store_.AddAttachment(id, path, error))
+            names += (names.empty() ? "" : ", ") + PathToUtf8(PathFromUtf8(path).filename());
+        else
+            errors += error + "\n";
+    }
+    Save();
+    if (!names.empty()) SetNotice(TrF("Attached to \"{0}\": {1}", title, names), Theme::Mint());
+    Rebuild();
+    if (!errors.empty()) UltraCanvasDialogManager::ShowError(errors, Tr("Attach files"), nullptr, window_.get());
+}
+
+void UltraToDoWindow::TakeFiles(const AttachableFiles& found, const Point2Df& at) {
+    const std::string problem = found.Problem();
+    if (!problem.empty()) SetNotice(problem, Theme::Peach());
+    if (found.files.empty()) return;
+    // The list - with the element the event is for - is rebuilt after it.
+    app_.PostToUIThread([this, id = TaskAt(at), files = found.files]() {
+        if (id.empty()) {
+            NewTask(files);
+            return;
+        }
+        AttachFiles(id, files);
+        store_.ClearPasted();
+    });
+}
+
+std::string UltraToDoWindow::TaskAt(const Point2Df& at) const {
+    if (!list_ || !list_->ContainsInWindow(at)) return {};
+    for (const auto& [id, panel] : panels_)
+        if (panel->ContainsInWindow(at)) return id;
+    return {};
 }
 
 void UltraToDoWindow::OpenAttachment(const std::string& taskId, const std::string& file) {
@@ -855,50 +1060,135 @@ bool UltraToDoWindow::Save() {
 // ===========================================================================
 void UltraToDoWindow::Tick() {
     const int64_t now = NowSeconds();
-    CheckNotices(now);
+    const bool woke = now - lastTick_ > kSleepGapSeconds;
+    lastTick_ = now;
+    CheckReason reason = CheckReason::Clock;
+    if (signInCheck_) reason = CheckReason::SignIn;
+    else if (woke && !locked_) reason = CheckReason::Return;   // locked: nobody is there yet
+    signInCheck_ = false;
+    CheckTasks(reason, now);
     if (++ticks_ % kTicksPerRefresh == 0 && shown_) Rebuild();
 }
 
-void UltraToDoWindow::CheckNotices(int64_t now) {
+bool UltraToDoWindow::WarnNow(CheckReason reason, int64_t now) const {
+    if (!settings_.dailyCheck) return false;
+    switch (reason) {
+        case CheckReason::Clock:  return DailyCheckDue(store_.LastCheck(), now);
+        case CheckReason::Start:  return NewDay(store_.LastCheck(), now);
+        case CheckReason::SignIn: return true;
+        case CheckReason::Return: return ReturnCheckDue(store_.LastCheck(), now);
+    }
+    return false;
+}
+
+void UltraToDoWindow::CheckTasks(CheckReason reason, int64_t now) {
+    // Nothing to check - and nothing to save: an empty list may be a task
+    // file that could not be read, which is not to be written over.
+    if (store_.Tasks().empty()) return;
     std::vector<ToDoTask> tasks;
     for (const ToDoTask& task : store_.Tasks()) tasks.push_back(Supervision(task));
+
+    const bool check = WarnNow(reason, now);
+    std::vector<ToDoTask> warned;
+    if (check) {
+        warned = TasksToWarnOf(tasks, now);
+        store_.SetLastCheck(now);
+    }
     const std::vector<ToDoNotice> due = DueNotices(tasks, now);
-    if (due.empty()) return;
+    if (!check && due.empty()) return;
     std::vector<std::pair<ToDoTask, ToDoNotice>> given;
     for (const ToDoNotice& notice : due) {
-        const ToDoTask* task = store_.Find(notice.taskId);
-        if (!task) continue;
-        given.emplace_back(*task, notice);
-        store_.MarkGiven(notice);
+        store_.MarkGiven(notice.taskId, now);
+        // The warning names the task: its reminder or alarm says no more.
+        if (std::any_of(warned.begin(), warned.end(),
+                        [&notice](const ToDoTask& task) { return task.id == notice.taskId; }))
+            continue;
+        if (const ToDoTask* task = store_.Find(notice.taskId)) given.emplace_back(*task, notice);
     }
     Save();
-    Announce(given, now);
+    if (warned.empty() && given.empty()) return;
+    Announce(warned, given, now);
     Rebuild();
 }
 
-void UltraToDoWindow::Announce(const std::vector<std::pair<ToDoTask, ToDoNotice>>& notices, int64_t now) {
-    if (notices.empty()) return;
-    std::string text;
-    bool alarm = false;
+void UltraToDoWindow::Announce(const std::vector<ToDoTask>& warned,
+                               const std::vector<std::pair<ToDoTask, ToDoNotice>>& notices, int64_t now) {
+    std::string line, alarms;
+    bool overdue = false, seen = true;
+    if (!warned.empty()) {
+        for (const ToDoTask& task : warned) overdue = overdue || UrgencyOf(task, now) == ToDoUrgency::Overdue;
+        const std::string body = WarningText(warned, now, kWarningLines);
+        seen = PostDesktopNotification(WarningTitle(), body, /*critical=*/true, warned.front().id);
+        line = WarningTitle() + ":\n" + WarningText(warned, now, kNoticeLines);
+    }
     for (const auto& [task, notice] : notices) {
-        PostDesktopNotification(task, notice, now);
-        if (!text.empty()) text += "\n";
-        text += NoticeText(task, notice.kind, now);
-        alarm = alarm || notice.kind == ToDoNoticeKind::Alarm;
+        const bool alarm = notice.signal.kind == ToDoNoticeKind::Alarm;
+        const std::string text = NoticeText(task, notice.signal, now);
+        seen = PostDesktopNotification(alarm ? TrF("Alarm: {0}", task.title) : TrF("Reminder: {0}", task.title), text,
+                                       alarm, task.id) && seen;
+        line += (line.empty() ? "" : "\n") + text;
+        if (alarm) alarms += (alarms.empty() ? "" : "\n") + text;
     }
     // In the window as well: a line above the list that stays until the
-    // next one, and - for an alarm - a dialog that waits to be answered.
-    if (notice_) {
-        notice_->SetText(text);
-        const Color pastel = alarm ? Theme::Rose() : Theme::Peach();
-        Theme::ApplyPanel(notice_, pastel);
-        notice_->SetVisible(true);
+    // next one, and - for the daily warning and an alarm - a dialog that
+    // waits to be answered.
+    SetNotice(line, overdue || !alarms.empty() ? Theme::Rose() : Theme::Peach());
+    markedTask_ = warned.empty() ? notices.front().second.taskId : warned.front().id;
+    auto dialogs = [this, alarms, warned, now]() {
+        if (!alarms.empty()) UltraCanvasDialogManager::ShowWarning(alarms, Tr("Task alarm"), nullptr, window_.get());
+        if (!warned.empty()) ShowWarningDialog(warned, now);
+    };
+    unseen_ = nullptr;
+    if (shown_) {
+        dialogs();
+        return;
     }
-    markedTask_ = notices.front().second.taskId;
-    if (alarm && shown_) UltraCanvasDialogManager::ShowWarning(text, Tr("Task alarm"), nullptr, window_.get());
+    unseen_ = std::move(dialogs);
+    if (!seen) ShowUnseen();   // else the bus says whether anything shows it (NotOnScreen)
 }
 
-bool UltraToDoWindow::PostDesktopNotification(const ToDoTask& task, const ToDoNotice& notice, int64_t now) {
+void UltraToDoWindow::ShowUnseen() {
+    if (shown_ || !unseen_) return;
+    const auto dialogs = std::move(unseen_);
+    unseen_ = nullptr;
+    Present();
+    dialogs();
+}
+
+void UltraToDoWindow::NotOnScreen() {
+#ifdef ULTRATODO_HAVE_ULTRAMESSAGE
+    std::vector<std::string> hosts;
+    if (endpoint_ != 0 && UltraMsg_ResolveApp(static_cast<UltraMsgHandle>(endpoint_), kToastHostId, hosts) &&
+        !hosts.empty())
+        return;
+#endif
+    ShowUnseen();
+}
+
+void UltraToDoWindow::ShowWarningDialog(const std::vector<ToDoTask>& warned, int64_t now) {
+    if (auto earlier = warning_.lock()) earlier->CloseDialog(DialogResult::Cancel);
+    DialogConfig config;
+    config.title = WarningTitle();
+    config.message = WarningText(warned, now, kWarningLines) + "\n\n" +
+                     Tr("This warning comes back every day until the tasks are marked done.");
+    config.dialogType = DialogType::Warning;
+    config.buttons = DialogButtons::OK;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    warning_ = dialog;
+    UltraCanvasDialogManager::ShowDialog(dialog, nullptr, window_.get());
+}
+
+void UltraToDoWindow::SetNotice(const std::string& text, const Color& pastel) {
+    noticeText_ = text;
+    noticePastel_ = pastel;
+    if (!notice_) return;
+    notice_->SetText(text);
+    Theme::ApplyPanel(notice_, pastel);
+    notice_->SetVisible(!text.empty());
+}
+
+bool UltraToDoWindow::PostDesktopNotification(const std::string& summary, const std::string& body, bool critical,
+                                              const std::string& taskId) {
 #ifdef ULTRATODO_HAVE_ULTRAMESSAGE
     if (busFailed_) return false;
     if (endpoint_ == 0 || !UltraMsg_IsConnected(static_cast<UltraMsgHandle>(endpoint_))) {
@@ -906,7 +1196,7 @@ bool UltraToDoWindow::PostDesktopNotification(const ToDoTask& task, const ToDoNo
         UltraMsgConnectOptions options;
         options.appId = kAppId;
         options.displayName = "UltraToDo";
-        options.deliverOnUIThread = false;   // its one subscription runs on the bus thread
+        options.deliverOnUIThread = false;   // its subscriptions run on the bus thread
         UltraMsgResult error;
         const UltraMsgHandle handle = UltraMsg_Connect(options, &error);
         if (handle == UltraMsgInvalidHandle) {
@@ -932,34 +1222,44 @@ bool UltraToDoWindow::PostDesktopNotification(const ToDoTask& task, const ToDoNo
                                app_.PostToUIThread([this, taskId]() { PresentTask(taskId); });
                            },
                            subscribe);
+        // The bus takes a notification whether or not this desktop has a
+        // service that shows it, and says which one does in the copy it
+        // delivers (body.displayed).
+        subscribe.includeOwn = true;
+        UltraMsg_Subscribe(handle, UltraMsgTopics::SystemNotification,
+                           [this](const UltraMsgMessage& m) {
+                               if (m.envelope.from.appId != kAppId || m.body.Find("displayed")) return;
+                               app_.PostToUIThread([this]() { NotOnScreen(); });
+                           },
+                           subscribe);
     }
     UltraMessage::SystemNotification n;
     n.appId = kAppId;
     n.appName = "UltraToDo";
     n.category = "x-ultraos.todo";
-    n.summary = notice.kind == ToDoNoticeKind::Alarm ? TrF("Alarm: {0}", task.title)
-                                                     : TrF("Reminder: {0}", task.title);
-    n.body = NoticeText(task, notice.kind, now);
+    n.summary = summary;
+    n.body = body;
     n.icon = NormalizePath(GetResourcesDir() + "media/appicon/UltraToDo.png");
-    n.urgency = notice.kind == ToDoNoticeKind::Alarm ? "critical" : "normal";
+    n.urgency = critical ? "critical" : "normal";
     n.actions = {{"default", Tr("Open")}};
-    n.launch = EncodeNotificationQuery({{"task", task.id}});
-    JSONValue body = UltraMessage::MakeSystemNotification(n);
-    body.Set("desktopEntry", "UltraToDo");
+    n.launch = EncodeNotificationQuery({{"task", taskId}});
+    JSONValue message = UltraMessage::MakeSystemNotification(n);
+    message.Set("desktopEntry", "UltraToDo");
     std::string messageId;
     const UltraMsgResult r = UltraMsg_Post(static_cast<UltraMsgHandle>(endpoint_),
-                                           UltraMsgTopics::SystemNotification, body, {}, &messageId);
+                                           UltraMsgTopics::SystemNotification, message, {}, &messageId);
     if (!r) {
         DisconnectBus();
         return false;
     }
     std::lock_guard<std::mutex> lock(postedMutex_);
-    posted_[messageId] = task.id;
+    posted_[messageId] = taskId;
     return true;
 #else
-    (void)task;
-    (void)notice;
-    (void)now;
+    (void)summary;
+    (void)body;
+    (void)critical;
+    (void)taskId;
     return false;
 #endif
 }
@@ -969,48 +1269,6 @@ void UltraToDoWindow::DisconnectBus() {
     if (endpoint_ != 0) UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
 #endif
     endpoint_ = 0;
-}
-
-// ===========================================================================
-// Thumbnails
-// ===========================================================================
-void UltraToDoWindow::RequestThumbnail(const std::string& path, UltraCanvasImageElement* image) {
-    const auto made = thumbnails_.find(path);
-    if (made != thumbnails_.end()) {
-        image->LoadFromPixmap(made->second);
-        return;
-    }
-    const bool running = waiting_.count(path) > 0 ||
-                         std::any_of(jobs_.begin(), jobs_.end(), [&path](const auto& job) { return job.first == path; });
-    waiting_[path].push_back(image);
-    if (running) return;
-    const int width = static_cast<int>(Theme::kThumbWidth), height = static_cast<int>(Theme::kThumbHeight);
-    jobs_.emplace_back(path, std::async(std::launch::async, [path, width, height]() {
-                           return MakeThumbnail(path, width, height);
-                       }));
-    if (!thumbTimer_) thumbTimer_ = app_.StartTimer(150, true, [this](TimerId) { PollThumbnails(); });
-}
-
-void UltraToDoWindow::PollThumbnails() {
-    for (auto it = jobs_.begin(); it != jobs_.end();) {
-        if (it->second.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
-            ++it;
-            continue;
-        }
-        std::shared_ptr<UCPixmap> picture = it->second.get();
-        thumbnails_[it->first] = picture;
-        const auto waiting = waiting_.find(it->first);
-        if (waiting != waiting_.end()) {
-            for (UltraCanvasImageElement* image : waiting->second) image->LoadFromPixmap(picture);
-            waiting_.erase(waiting);
-        }
-        it = jobs_.erase(it);
-    }
-    if (jobs_.empty() && thumbTimer_) {
-        app_.StopTimer(thumbTimer_);
-        thumbTimer_ = 0;
-    }
-    if (window_) window_->RequestRedraw();
 }
 
 } // namespace UltraToDo

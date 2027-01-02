@@ -19,7 +19,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasFlowChartExamples](../../UltraCanvas/UltraCanvasFlowChartExamples.md)
 - [UltraCanvasAutoCompleteExamples](../../UltraCanvas/UltraCanvasAutoCompleteExamples.md)
 - [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
-- [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
+- [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 
 ## Creating it
 
@@ -59,6 +59,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onFocusLost` | `std::function<void()> onFocusLost` | _Focus lost_ |
 | `onCleared` | `std::function<void()> onCleared` | _Cleared_ |
 | `onRightClick` | `std::function<bool(const UCEvent&)> onRightClick` | A right press in the field, before the field acts on it: true when the caller took it (opened a menu at event.pointerWindow), and then neither the caret nor the selection moves. Unset, it is a press like any other. |
+| `onPrepareSpellCheck` | `std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck` | Before each spell check, with a copy of the default options and the text: what to leave out of it (SpellCheckOptions::shouldSkipRange). |
 | `onPasswordVisibilityChanged` | `std::function<void(bool)> onPasswordVisibilityChanged` | Fired whenever the password mask is toggled (by the eye button or code). |
 
 **Inherited callbacks:**
@@ -84,6 +85,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowPlaceholderAlways` | `void SetShowPlaceholderAlways(bool show)` |  |
 | `SetCompletionHint` | `void SetCompletionHint(const std::string& hint)` | What the field proposes after the user's own text - the arguments and the closing bracket a formula still lacks - painted right behind the text in the placeholder colour. Never part of GetText(), and the caret never enters it: typing goes on in front of it. Nothing in password mode. Set it again as the text changes; … |
 | `SetTextMarks` | `void SetTextMarks(std::vector<TextInputMark> marks)` | Wavy marks under parts of the text, for whoever checks it: the spelling of a cell being edited. The offsets are those of the text at the moment of the call; the caller sets them again when the text changes. Not painted in password mode. |
+| `SetSpellCheckEnabled` | `void SetSpellCheckEnabled(bool enabled)` | Only a field of words is checked: Text, Search and Custom, not Password, Email, URL, numbers and dates, nor one whose formatter writes the text differently, nor one the user cannot change. |
+| `SetAutoCorrectEnabled` | `void SetAutoCorrectEnabled(bool enabled)` | Whether a misspelled word is corrected here once it has been typed. On by default, and in force while the field is spell checked and the user has correcting switched on: UltraCanvasSpellChecker::SetAutoCorrectEnabled, one switch for the program. Undo takes a correction back. |
 | `SetShowClearButton` | `void SetShowClearButton(bool show)` | TextInputType::Search turns it on; a call here is the caller's own choice, which a later change of type leaves alone. |
 | `SetClearButtonText` | `void SetClearButtonText(const std::string& text)` | A word on the clear button ("Reset", "Clear") instead of the cross: it becomes a small button inside the right end of the field, as wide as the word. It behaves exactly as the cross does - shown while there is text, and a click empties the field and calls onTextChanged and onCleared. An empty text puts the cross back. |
 | `SetShowPasswordToggle` | `void SetShowPasswordToggle(bool show)` | In-field eye button, on by default. Ignored unless the input is in password mode, so it is safe to switch on before SetInputType(). |
@@ -120,6 +123,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsShowPlaceholderAlways` | `bool IsShowPlaceholderAlways() const` |  |
 | `GetCompletionHint` | `const std::string& GetCompletionHint() const` |  |
 | `GetTextMarks` | `const std::vector<TextInputMark>& GetTextMarks() const` |  |
+| `IsSpellCheckEnabled` | `bool IsSpellCheckEnabled() const` |  |
+| `IsAutoCorrectEnabled` | `bool IsAutoCorrectEnabled() const` |  |
+| `GetSpellErrors` | `const std::vector<SpellError>& GetSpellErrors() const` | The misspelled words, in text order; the offsets are into GetText(). |
+| `GetSpellErrorAtPosition` | `const SpellError* GetSpellErrorAtPosition(int x, int y)` | The one at a point of the field, or nullptr. |
 | `GetTextPositionAt` | `size_t GetTextPositionAt(const Point2Di& point)` | The byte offset in GetText() nearest to a point of the field (element- local coordinates), as a click there would place the caret. |
 | `GetTextPositionBounds` | `Rect2Df GetTextPositionBounds(size_t bytePosition) const` | The other way round: the box of the character at a byte offset of GetText(), as it is drawn, in element-local coordinates - no width behind the last one. Outside the field when the text is scrolled away. Empty while the field is on no window. |
 | `IsShowClearButton` | `bool IsShowClearButton() const` |  |
@@ -142,6 +149,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `DrawsTextComposition` | `bool DrawsTextComposition() const override` | An input method's composition is shown in the field, underlined, at the caret (TextComposition events), not in a window of its own. It is not part of GetText(), fires no onTextChanged and leaves no undo step; the committed text then arrives as typing. A password field leaves the composing to the input method's own … |
 | `Validate` | `ValidationResult Validate()` |  |
+| `RunSpellCheck` | `void RunSpellCheck()` | Checks the text again, for when onPrepareSpellCheck would answer differently. |
+| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the error's text, as one undo step. False when it is no longer there, or the replacement would be longer than the field allows. |
+| `OpenSpellSuggestions` | `bool OpenSpellSuggestions()` | Opens the menu at the misspelled word nearest to the caret with its first entry highlighted; called again, at the one before. False without one. |
 | `TogglePasswordVisibility` | `void TogglePasswordVisibility()` |  |
 | `SelectAll` | `void SelectAll()` |  |
 | `Copy` | `void Copy()` | Copy the current selection (non-destructive, works even when read-only). |
@@ -264,7 +274,7 @@ Methods: `NoFormat`, `Phone`, `Currency`, `Date`, `Custom`
 | `invalidBorderColor` | `Color invalidBorderColor = Color(244, 67, 54, 255)` |  |
 | `warningBorderColor` | `Color warningBorderColor = Color(255, 152, 0, 255)` |  |
 | `borderWidth` | `int borderWidth = 1` | Dimensions |
-| `borderRadius` | `int borderRadius = 4` |  |
+| `borderRadius` | `int borderRadius = static_cast<int>(ThemeRadius::Control)` | or a number of pixels |
 | `paddingLeft` | `int paddingLeft = 8` |  |
 | `paddingRight` | `int paddingRight = 8` |  |
 | `paddingTop` | `int paddingTop = 2` |  |
@@ -291,6 +301,7 @@ Methods: `Default`, `FromTheme`, `Material`, `Flat`, `Outlined`, `Underlined`
 | `selectionStart` | `size_t selectionStart` |  |
 | `selectionEnd` | `size_t selectionEnd` |  |
 | `timestamp` | `std::chrono::steady_clock::time_point timestamp` |  |
+| `autoCorrected` | `std::string autoCorrected` | The edit that followed this state was the spell checker's: the word it replaced, for undoing it to say that the word was meant. Else empty. |
 
 ### struct `TextInputMark`
 

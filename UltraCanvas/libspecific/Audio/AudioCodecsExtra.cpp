@@ -4,10 +4,8 @@
 // encode+decode), libopusenc (Opus encode), opusfile (Opus decode) and
 // LAME (MP3 encode). Each is compile-gated on the ULTRACANVAS_HAS_* define
 // its CMake detection sets; anything missing degrades to false / null.
-// The AAC (M4A) and platform-media decode routes TryDecode falls through to
-// live in AudioCodecsAAC.cpp.
-// Version: 0.2.0
-// Last Modified: 2026-09-06
+// The AAC (M4A) and system decoder routes TryDecode falls through to live in
+// AudioCodecsAAC.cpp, AudioDecoderWindows.cpp and AudioDecoderApple.cpp.
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO
@@ -545,9 +543,9 @@ std::shared_ptr<UCAudio> TryDecode(const std::string& path) {
     // AAC (M4A / raw .aac) through the dedicated decoder libraries, which are
     // cheaper than spinning up a media pipeline. See AudioCodecsAAC.cpp.
     if (auto audio = TryDecodeAac(path)) return audio;
-    // Last resort for everything else miniaudio cannot read - ALAC, WMA, AIFF,
-    // an M4A whose AAC profile the library above declined - handed to whatever
-    // the platform media plugins can decode.
+    // Last resort for everything else miniaudio cannot read - AAC in a build
+    // without one of those libraries, ALAC, WMA, an M4A whose AAC profile the
+    // library above declined - handed to the system's own decoder.
     return TryDecodePlatform(path);
 }
 

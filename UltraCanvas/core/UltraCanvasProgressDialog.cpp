@@ -1,15 +1,6 @@
 // core/UltraCanvasProgressDialog.cpp
 // Implementation of the modal progress window.
 // See UltraCanvasProgressDialog.h for the contract.
-// Version: 2.2.0 - time left from the whole run so far (EstimateSecondsLeft, CombinedProgress)
-//                  rather than from the last three seconds' speed
-// Version: 2.1.0 - Run in background (ProgressDialogOptions::onBackground)
-// Version: 2.0.0 - the transfer layout: route chips, the strip of figures, the percentage alone in
-//                  the ring, Pause / Resume; plain labels refreshed at most four times a second
-// Version: 1.2.0 - the ring's colours are the theme's (accent, line, ink), again on a theme change
-// Version: 1.1.0 - the Cancel button goes through Tr
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProgressDialog.h"
@@ -509,18 +500,18 @@ namespace UltraCanvas {
         // The source a plain chip, the destination the accent's.
         if (fromChip) {
             fromChip->SetBackgroundColor(roles.well);
-            fromChip->SetBorders(1.0f, roles.line, 5.0f);
+            fromChip->SetBorders(1.0f, roles.line, ThemeRadius::Control);
             fromChip->RequestRedraw();
         }
         if (toChip) {
             toChip->SetBackgroundColor(roles.accentSoft);
-            toChip->SetBorders(1.0f, roles.accentSoft, 5.0f);
+            toChip->SetBorders(1.0f, roles.accentSoft, ThemeRadius::Control);
             if (toChipText) toChipText->SetTextColor(roles.accent);
             toChip->RequestRedraw();
         }
         if (strip) {
             strip->SetBackgroundColor(roles.well);
-            strip->SetBorders(1.0f, roles.line, 8.0f);
+            strip->SetBorders(1.0f, roles.line, ThemeRadius::Surface);
             bool first = true;
             for (auto& cell : stripCells) {
                 if (!cell) continue;

@@ -1,7 +1,6 @@
 // OS/MSWindows/AppEntry/UltraCanvasWindowsAttachConsole.cpp
 // Attaches a GUI-subsystem application to the console of the prompt it was
 // started from, before main() runs.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 //
 // Compiled into each Windows GUI-subsystem executable by

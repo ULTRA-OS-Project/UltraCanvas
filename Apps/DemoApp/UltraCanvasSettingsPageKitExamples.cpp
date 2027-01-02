@@ -6,8 +6,6 @@
 // pages that use every control the kit makes: radios, a checkbox, a slider
 // with its value, a colour box, a button row, and a scrolling list of
 // checkboxes. The page beside it says what the kit is and where it is used.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"
@@ -220,10 +218,10 @@ namespace {
         auto d = std::make_shared<SampleDialog>();
         d->status = status;
         if (!d->Create(parent, Tr("Sample application - Settings"))) return;
-        d->AddSection(kPageLook, Tr("Look"));
+        d->AddSection(kPageLook, Tr("Look"), "settings/appearance.svg");
         d->AddTreeNode(kPageLook, kPageTheme, Tr("Theme"));
         d->AddTreeNode(kPageLook, kPageText, Tr("Text"));
-        d->AddSection(kPageFiles, Tr("Files"));
+        d->AddSection(kPageFiles, Tr("Files"), "settings/files.svg");
         d->AddTreeNode(kPageFiles, kPageFormats, Tr("File formats"));
         d->AddPage(kPageTheme, BuildThemePage(d.get()));
         d->AddPage(kPageText, BuildTextPage(d.get()));

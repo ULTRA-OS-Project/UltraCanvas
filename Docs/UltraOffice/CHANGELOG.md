@@ -1,3 +1,57 @@
+#### 2027-01-01 *0.21.0*
+- **SVG pictures in .docx, .xlsx and .pptx files now show in older Office
+  versions and in other programs.** UltraOffice saves a PNG copy beside each
+  SVG picture, as Office does. Excel, Word and PowerPoint 2016 and later still
+  draw the SVG.
+
+#### 2027-01-01 *0.20.0*
+- **Insert > Picture takes any picture, drawing or 3D model**, in documents,
+  spreadsheets and presentations: DXF, CorelDRAW, Xara, Illustrator, a PDF's first
+  page, STL, OBJ, STEP ... besides the photo types. What Word, Excel, PowerPoint
+  and LibreOffice do not show is made a PNG or JPEG.
+  - Such a file dropped on a document or a slide, or copied in a file manager and
+    pasted, becomes a picture there; UltraOffice said it could not open it.
+- A camera's raw file (NEF, DNG, ARW ...) inserted as a picture is shown by the
+  other office programs: it was stored as the TIFF it starts like.
+- A large HEIC photo makes a much smaller file: it is stored as JPEG, not PNG.
+
+#### 2026-12-30 *0.19.0*
+- **Another edition of UltraOffice can add to its File menu.**
+  `UltraOfficeExtension.h`: a feature in a source file of its own adds entries
+  that work on the open document, and the build can set the name in the
+  title. UltraOffice itself has none and is unchanged.
+
+#### 2026-12-29 *0.18.0*
+- **A document's chart has its figures to edit.** The Chart panel (and the
+  Layout tab) has *Chart data*: the selected chart's categories and series
+  in a small spreadsheet, as a slide's chart has it. OK gives the chart the
+  figures typed, as one undo step, and keeps its type, title and legend. A
+  double-click on the chart and its right-click menu open it too. Before, a
+  double-click on a chart opened an empty text box in its place.
+- **Table properties keep a Word table's lines.** Turning on the header row
+  of a table with a thick frame round thin inner lines, or changing its
+  width or alignment, no longer gives every line the first cell's width and
+  colour or every cell the first cell's padding. A width, colour or padding
+  chosen in the dialog still goes to the whole table.
+- **Pictures in spreadsheets.** Insert > Picture puts a picture file at the
+  active cell, named by its file; click it to select it, drag it or its
+  handles to move and resize it, and Delete removes it - or *Delete picture*
+  while it is selected. Copy, cut and paste take pictures to and from other
+  programs, and a workbook saved as .xlsx or .ods keeps them.
+
+#### 2026-12-28 *0.17.0*
+- **Settings > Tab style:** six looks for the tabs of the open files, each shown
+  by an example - a line below the open tab (as until now, on a strip that sets
+  it apart more), a line above it, a filled or an outlined capsule, boxes,
+  rounded tabs. A pick shows at once; *Restore defaults* brings the line back.
+- The Settings window is a little taller, so that all of them are in view.
+
+#### 2026-12-27 *0.16.0*
+- **A space in the wrong place is corrected as you type.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", in documents and
+  spreadsheets, with *Correct Spelling as You Type* on; Ctrl+Z takes it back. The
+  suggestions of a marked word (F7, right-click) offer both words put right.
+
 #### 2026-12-23 *0.15.0*
 - **Documents check spelling.** *Check spelling* on the Review tab, or in the
   Review panel, underlines the misspelled words (off until you switch it on, then

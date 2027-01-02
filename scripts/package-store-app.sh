@@ -19,8 +19,8 @@
 #   --runtime           org.ultraos.runtime at the framework's version: the
 #                       core library and what the loader resolves for it, the
 #                       plug-in families every app may load (all but UltraIM)
-#                       with theirs, the run-time modules of libvips, libheif
-#                       and ImageMagick, and the media the framework loads -
+#                       with theirs, the run-time modules of libvips, libheif,
+#                       GStreamer and ImageMagick, and the media the framework loads -
 #                       laid out like the suite, at the top of the archive.
 #   <App> --on-runtime  the app without what that runtime carries, its release
 #                       depending on org.ultraos.runtime@<framework version>:
@@ -30,13 +30,15 @@
 #
 #   Linux    dist/UltraCanvas-Linux-<fw>-<arch>/  ->  dist-store/<id>-<v>-linux-<arch>.tar.xz
 #            <App>/<App>             the launcher (lib/ on the path, the module folders
-#                                    of libvips, libheif and ImageMagick) - the entry
+#                                    of libvips, libheif, GStreamer, ImageMagick) - the entry
 #            <App>/bin/<App>         the executable
 #            <App>/bin/UltraFeedback the programs it starts by name (COMPANIONS below)
 #            <App>/bin/Plugins/...   the plug-in families it loads (below)
 #            <App>/lib/              what the loader resolves inside the suite's lib/
 #            <App>/share/media/      the media the framework loads (MEDIA below)
 #            <App>/share/<App>/      the application's own data, where the suite has it
+#            <App>/share/applications/  its desktop entry, which the store puts into the
+#                                    application menu (ApplicationMenu.h), made its own machine's
 #            The runtime: lib/, bin/Plugins/, share/media/, etc/ at the top.
 #   Windows  dist/ (package-win.sh)                ->  dist-store/<id>-<v>-windows-<arch>.zip
 #            <App>/<App>.exe and .com, UltraFeedback.exe (COMPANIONS below), the
@@ -51,6 +53,10 @@
 #            --notarize) there; this script zips it as it is.
 #            An app on macOS is always on its own: `open` passes no
 #            environment, so neither --runtime nor --on-runtime applies.
+#
+# THIRD_PARTY_LICENSES.md, the notices of the libraries and fonts carried, is
+# in every package: in <App>/, at the top of the runtime, in the Resources/ of
+# a macOS bundle.
 #
 # Companions: the programs the application starts by name that have to be
 # beside its executable - UltraFeedback, behind "Report a problem" - as
@@ -102,12 +108,6 @@
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
-# Version: 1.3.0 - --installer: the Windows installer of the application on
-#                  its own, from the same folder as the archive
-# Version: 1.2.0 - the companions (UltraFeedback) beside the application
-# Version: 1.1.0 - the runtime (--runtime) and an app on it (--on-runtime);
-#                  macOS from package-macos.sh --store-app
-# Version: 1.0.0 - the first version: Linux and Windows
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 
@@ -305,11 +305,23 @@ esac
 
 # ── Shared helpers ──────────────────────────────────────────────────────────
 
+# With $3 = "app" the translations are the application's and its companions'
+# alone (scripts/locale_bundle.py), not every application's: a runtime, which
+# many applications share, keeps them all.
 copy_media() {
-    local from="$1" to="$2" m
+    local from="$1" to="$2" for="${3:-}" m py c
     mkdir -p "$to"
     for m in "${MEDIA[@]}"; do
-        if [ -d "$from/$m" ]; then
+        if [ "$m" = "locale" ] && [ "$for" = "app" ] && [ -d "$from/$m" ]; then
+            py="$(command -v python3 || command -v python || true)"
+            if [ -z "$py" ]; then
+                echo "Error: python3 is needed to package $APP's translations (scripts/locale_bundle.py)" >&2
+                exit 1
+            fi
+            set -- --app "$APP"
+            for c in $COMPANIONS; do set -- "$@" --app "$c"; done
+            "$py" "$SCRIPT_DIR/locale_bundle.py" "$@" --locale "$from/$m" --out "$to/$m"
+        elif [ -d "$from/$m" ]; then
             cp -R "$from/$m" "$to/$m"
         else
             echo "  Warning: $from/$m is not in the suite package"
@@ -440,10 +452,12 @@ copy_plugins() {
 
 # copy_modules DEST: the modules the libraries in DEST/lib open at run time,
 # which ldd cannot see - libvips' loaders and libheif's codec plug-ins
-# (HEIC, AVIF, JPEG XL), ImageMagick's coders behind libvips' magick loader
-# - with their layout, where the launcher points libvips (VIPSHOME), libheif
-# (LIBHEIF_PLUGIN_PATH) and ImageMagick (MAGICK_*) at them, when the library
-# that opens them is in DEST/lib; then their own closure.
+# (HEIC, AVIF, JPEG XL), GStreamer's (every audio and video codec),
+# ImageMagick's coders behind libvips' magick loader - with their layout,
+# where the launcher points libvips (VIPSHOME), libheif (LIBHEIF_PLUGIN_PATH)
+# and ImageMagick (MAGICK_*) at them and the core points GStreamer at the ones
+# beside it, when the library that opens them is in DEST/lib; then their own
+# closure.
 copy_modules() {
     local dest="$1" d rel
     local dirs=() modules=()
@@ -461,6 +475,10 @@ copy_modules() {
         mkdir -p "$dest/lib/libheif"
         cp -a "$SOURCE/lib/libheif/plugins" "$dest/lib/libheif/"
         dirs+=("$dest/lib/libheif/plugins")
+    fi
+    if has_lib 'libgstreamer-1.0.so*' && [ -d "$SOURCE/lib/gstreamer-1.0" ]; then
+        cp -a "$SOURCE/lib/gstreamer-1.0" "$dest/lib/"
+        dirs+=("$dest/lib/gstreamer-1.0")
     fi
     if [ "${#dirs[@]}" -gt 0 ]; then
         mapfile -t modules < <(elf_files "${dirs[@]}")
@@ -596,7 +614,7 @@ if [ "$OS" = "linux" ]; then
         if [ -z "$EXCLUDE" ]; then
             echo "  $COLLECTED libraries from the suite's lib/"
             mkdir -p "$PKG/share"
-            copy_media "$SOURCE/share/media" "$PKG/share/media"
+            copy_media "$SOURCE/share/media" "$PKG/share/media" app
         else
             echo "  $COLLECTED libraries the runtime does not carry"
         fi
@@ -606,6 +624,15 @@ if [ "$OS" = "linux" ]; then
             cp -R "$SOURCE/share/$own" "$PKG/share/$own"
             echo "  The application's own data: share/$own"
         done < <(own_data_folder "$SOURCE/share")
+        # Its icon is in share/media/appicon, the runtime's or its own.
+        MENU_ENTRY="$(grep -lxF "TryExec=$APP" "$SOURCE"/share/applications/*.desktop 2>/dev/null | head -1 || true)"
+        if [ -n "$MENU_ENTRY" ]; then
+            mkdir -p "$PKG/share/applications"
+            cp "$MENU_ENTRY" "$PKG/share/applications/"
+            echo "  Its desktop entry: share/applications/$(basename "$MENU_ENTRY")"
+        else
+            echo "  Warning: no desktop entry for $APP in $SOURCE/share/applications - the store makes one from the catalog"
+        fi
         CHECK_PATH="$PKG/lib${EXCLUDE:+:$EXCLUDE/lib}"
         ENTRY="$APP/$APP"
         RUN=("$PKG/$APP")
@@ -748,7 +775,7 @@ elif [ "$OS" = "windows" ]; then
                 [ -f "$dll" ] && [ -f "$EXCLUDE/$(basename "$dll")" ] && rm -f "$dll"
             done
         else
-            copy_media "$SOURCE/Resources/media" "$PKG/Resources/media"
+            copy_media "$SOURCE/Resources/media" "$PKG/Resources/media" app
         fi
         # The CA bundle the bundled libcurl verifies HTTPS against: beside the
         # executable, where UltraNet looks for it.
@@ -809,10 +836,21 @@ else
         fi
         echo "  Beside it: Contents/MacOS/$companion"
     done
+    # The notices are in the bundle, under its signature: package-macos.sh put
+    # them there.
+    if [ ! -f "$PKG/$APP.app/Contents/Resources/THIRD_PARTY_LICENSES.md" ]; then
+        echo "Error: $APP.app has no Contents/Resources/THIRD_PARTY_LICENSES.md - cut it again with ./package-macos.sh --store-app $APP" >&2
+        exit 1
+    fi
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$PKG/$APP.app/Contents/Info.plist" 2>/dev/null || true)
     ENTRY="$APP.app"
     RUN=("$PKG/$APP.app/Contents/MacOS/$APP")
     FORMAT="zip"
+fi
+
+# The third-party notices, on Linux and Windows at the top of the package.
+if [ "$OS" != "macos" ]; then
+    cp "$PROJECT_DIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
 fi
 
 # ── An application that answers --version runs from inside the package ─────

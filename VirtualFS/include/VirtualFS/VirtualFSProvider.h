@@ -1,7 +1,5 @@
 // VirtualFS/include/VirtualFSProvider.h
 // Provider interface for archive format plugins
-// Version: 1.0.0
-// Last Modified: 2026-01-10
 // Author: ULTRA OS Framework
 #pragma once
 

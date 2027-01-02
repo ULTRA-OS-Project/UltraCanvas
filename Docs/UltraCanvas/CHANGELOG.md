@@ -1,3 +1,2588 @@
+#### 2027-01-02 *0.9.841*
+- **`.ppt`: stars, ribbons, curved arrows, waves and scrolls keep their adjust
+  values.** A star's inner corners (4, 8, 16, 24 and 32 points), a ribbon's
+  middle band (ribbon, ribbon2 and the curved ellipse ribbons, with their
+  curve's depth), a curved arrow's body and head (right, left, up, down), a
+  wave's height and sideways shift (wave, double wave) and a scroll's roll
+  (vertical, horizontal) are read from MS-ODRAW's adjust values as
+  DrawingML's, so they are drawn - and written to `.pptx` / `.odp` - as the
+  deck shows them, not at the preset's defaults.
+
+#### 2027-01-02 *0.9.840*
+- **Damaged Word files no longer crash or stall the program that opens them.**
+  The readers of .docx and of the .doc of Word 97-2003 are now fuzzed: fed
+  damaged files by the hundred thousand, and a few thousand in every build.
+  What that found, and what reading on from there found, is fixed.
+  - **.doc:** a page of formatting was read past the end of the file, and a
+    file of 1 KB could ask for 34 GB. Groups inside groups, notes that share
+    one text, styles based on one another by the thousand and fields inside
+    fields each filled the memory, overflowed the stack or took seconds.
+  - **.docx:** a list level or a column span of 2147483647 asked for gigabytes,
+    as did a very long link or header that many parts of the document have a
+    copy of. A text of a million spaces took seconds, and a hundred tables
+    inside one another could overflow a thread's stack.
+  - Documents read as before. The limits are far past what Word writes: nine
+    list levels, 1024 columns to a cell, 8 KB for a link's target, 40 tables
+    inside one another.
+- **For code:** `BuildTableGrid` keeps a table's grid in proportion to its
+  cells: one that claims a vast grid gets fewer columns, and `OriginOf` is
+  false for a cell past them. `kRichTableMaxColumnSpan` is the widest span a
+  reader takes from a file.
+- **For tests:** `DocxReaderFuzz` and `DocReaderFuzz` in `Tests/Fuzz`, their
+  seeds written as the file's parts one after the other (`FuzzParts.h`), so a
+  mutation lands in the document and not in its zip.
+
+#### 2027-01-02 *0.9.839*
+- **Auto-correct no longer changes the first words of a text in another
+  language.** With the English dictionary in use, a German text that began with
+  *danke* or *bitte* got *dance* or *bite*: that a text is in another language
+  was known only after three unknown words. Where languages are detected
+  (`SpellLanguageDetectionOptions::enabled`), a word that another installed
+  dictionary knows now stays as typed while the text has no more than
+  `minimumWords` words.
+- **The language of a short text is found as it is typed.** A search for the
+  language that ran while a word was half written found none, and was not
+  repeated until the text had grown by half, so a short message could stay
+  marked as misspelled from end to end. It is now repeated once that word is
+  whole.
+- **The mouse pointer in a screen capture.** `UltraCanvasDesktopShell::CaptureScreenArea`
+  takes `withPointer`, and `CanCapturePointer()` says where that works: Windows,
+  macOS, X11 with XFixes, Wayland compositors with `wlr-screencopy` (labwc, Sway,
+  Hyprland). On those compositors the area is now copied from the compositor into
+  memory instead of cropped out of the portal's screenshot file.
+- **Recording what the computer plays.** `AudioCaptureConfig::source =
+  AudioCaptureSource::SystemOutput` records the default output instead of a
+  microphone, on Windows and on Linux with PulseAudio or PipeWire;
+  `UltraCanvasAudioDevices::CanCaptureSystemOutput()` says whether it can.
+- **All microphones, all cameras, switched off and on.** `ReadAudioInput` /
+  `SetAudioInputsMuted` and `ReadCameras` / `SetCamerasOff` in
+  `UltraCanvasDesktopShell`, on Linux and Windows. A camera's switch may ask for
+  the administrator's password on Linux, so call it off the UI thread.
+- **VideoFX: a recording with a sound track.** `VideoFXFrameRecorder::PushAudio`
+  takes interleaved float samples beside the frames; AAC in MP4 and Matroska,
+  Opus in WebM.
+- **`UltraVault::DeviceKeyVault::ListNames()` lists what an application's vault holds, by name.** An application could only ask for an account it still knows, so the secrets of one it had forgotten stayed in the vault for good. Another module's entries in the same file are not listed.
+
+#### 2027-01-02 *0.9.838*
+- **Why a network call failed is said in the person's language in more cases**:
+  a refused access, a file on this computer that cannot be read or written, a
+  bare HTTP status, an answer that is too large, a protocol that is not
+  installed, a new or changed SSH key (`UltraNet_ResultText`).
+- **`UltraNet_FailureText(result)`** is that reason as one string that is never
+  empty, **`UltraNet_FailureText(response)`** the same for an async request, and
+  **`UltraNet_SignInText(result)`** is the one for a sign-in in the browser.
+  `UltraNetResponse::transferCode` is new: the code that goes with
+  `transferError`, which had only English words.
+- The proxy test and a document that is fetched from a web address use them.
+- **The open and save dialogs of the audio and video players and recorders, and
+  those `UltraCanvasFileLoader` gives a title, are in the person's language** -
+  the title and the file types.
+- **A file type names its pattern once.** A description that already held it came
+  out twice ("MP4 video (*.mp4) (*.mp4)"): `FileFilter::ToDisplayString()` adds
+  the pattern only to a description that has none.
+
+#### 2027-01-02 *0.9.837*
+- **Windows: a crash report says which thread crashed and what the others were doing.** A crash in code that is right is often another thread's doing - it closed or freed what this one was reading - and the report showed the crashed thread alone. It now names it (the interface's, or a background one, with its name) and says where every other thread was: at work, waiting, or crashed in the same moment.
+  - The whole report is also written as text, `<app>-<date>-<time>-<pid>.txt` beside the crash dump, with up to 48 callers of every thread. The message box keeps to what fits on a screen.
+  - The call stack in the box reaches the program's own functions: past ten callers it goes on with the program's own ones. A crash in FreeType ended inside Pango before, sixteen callers down, without the function that drew the text.
+  - Threads that crash in the same moment make one report. Their reports went through the same buffers to the same file before, and the program could hang.
+- **An application no longer crashes when it draws text on two threads at once.** ChatCube ended in an access violation in `libfreetype-6.dll` while its file dialog was being resized: the dialog's thumbnail workers drew document pages while the window measured its labels. Cairo keeps ten font files open for the whole process, and to open another it can close one that a second thread is about to read.
+  - Text is now laid out, drawn and freed by one thread at a time (`TextEngineLock`), and the UI thread goes before the workers. This covers every application with a file dialog, a file list with thumbnails, or any other worker that draws text.
+  - `FillText` and `StrokeText` leave the context's font as it was.
+  - `TextRenderThreadsTest` draws with more font files than cairo keeps open, on threads that come and go, and through SVG drawings with text.
+
+#### 2027-01-02 *0.9.836*
+- **Slides: every preset shape as the standard draws it, with its own adjust values.**
+  New `UltraCanvasDrawingMLPresets.h`: DrawingML's 187 preset shapes worked
+  out from ECMA-376's definitions (`presetShapeDefinitions.xml`, compiled in
+  by `scripts/generate_drawingml_presets.py`) for a shape's size and adjust
+  values - its paths (filled, shaded darker or lighter, stroked) and its text
+  rectangle. `RenderPptxSlide` / `DrawPptxSlide` draw every preset shape with
+  it - stars, callouts, ribbons, action buttons, curved arrows, gears,
+  clouds, brackets and the rest now have their real outlines instead of
+  rough ones or a box, a can's top and a cube's sides are shaded - and lay
+  out every preset's text in its text rectangle (a star's, a callout's box,
+  a chevron's, not only the dozen listed before).
+- **Decks keep a shape's adjust values** (`PptxShape::adjustValues`): a
+  rounded rectangle's corner, an arrow's head and shaft, a callout's tail, a
+  connector's bend are drawn where the file puts them, not at the preset's
+  defaults. The `.pptx` reader and writer read and write `a:avLst`; the
+  `.odp` reader takes LibreOffice's `draw:modifiers` of an `ooxml-<preset>`
+  shape; the `.odp` writer writes a preset as LibreOffice does - its name,
+  its adjust values, its exact outline, shaded parts and text area, its mirroring - so a deck saved as
+  `.odp` keeps its presets (before, they became freeforms of their rough
+  outline); the `.ppt` reader turns MS-ODRAW's adjust values of the shape
+  types whose features match (rounded rectangles, triangles,
+  parallelograms, hexagons, octagons, crosses, pentagon arrows, chevrons,
+  block arrows, wedge callouts) into DrawingML's.
+
+#### 2027-01-01 *0.9.835*
+- **One set of corners.** Buttons, fields, dropdowns, spinners, date and time
+  pickers, tag inputs and segmented controls stand in a form with the same
+  corners, 4 px; they had 0, 3, 4 and 5. Menus, opened lists, tooltips, dialogs
+  and cards have 8 px, checkboxes, swatches and the highlight of a row 3.
+  - The person's *Corners* (UOS-Settings > Appearance > Look, `corners=` in
+    `Appearance.conf`) now shapes all of them: *Square* is 0, *Round* 8, 12 and
+    5 px, at once, in every running application.
+  - A dropdown, a text field, an auto-complete and a spinner draw the radius
+    their styles declare; it was read by nobody. A spinner's field and buttons
+    are one frame.
+  - A list opened by a dropdown, an auto-complete or a font list is a panel
+    like a menu's, with room round its rows.
+- **One line round what has the keyboard.** 2 px, along the control's own
+  corners, in the theme's focus colour; it was 1 px on fields and pickers, a
+  second square frame inside a dropdown, half transparent on checkboxes. A
+  segmented control, which took the keyboard and did not say so, shows it, a
+  date and a time picker do while their field is typed in, and a dialog's main
+  button keeps a pixel between the line and its face of the same colour.
+- **One height for the rows of an opened list.** Dropdown, auto-complete, font
+  list and menu have 28 px at 12 pt, growing with the text; they had 24, 26 and
+  28, and a menu opened from a menu bar the bar's 32.
+- A segmented control's border lies inside it; half of it was cut off.
+- **For code:** `cornerRadius` and `borderRadius` of a style are
+  `ThemeRadius::Control`, `Surface` or `Mark` unless a number is set; read them
+  through `ThemeCorners`. An `itemHeight` of 0 is the theme's row; read it
+  through `RowHeight()`. `UltraCanvasControlFrame.h` (`DrawControlFrame`,
+  `DrawFocusLine`) draws the frame and the line, and
+  `UltraCanvasListView::SetOpenedLook` an opened list's panel.
+  `CheckboxStyle::Standard` follows `cornerRadius` too.
+- `scripts/check_ui_reuse.py` finds a style whose corners start at a number and
+  a focus line stroked by hand; `ControlShapeTest` measures both.
+- **A damaged Word file could fill the memory of the program that opened it.**
+  An arc in a drawn shape (`a:arcTo`) is drawn as one curve for every quarter
+  turn, and the file's angle had no limit: a .docx of 1 KB could ask for
+  thousands of millions of curves, or for more than an `int` counts
+  (undefined). An arc of more than two turns is now drawn once round plus what
+  is left over: the same ellipse, ending at the same place, so what follows it
+  stays where it was. One up to two turns is drawn as before. It is the fault
+  the OpenDocument Drawing reader had.
+- **ChatCube Direct: the history from another device comes whole.** A
+  linked device could report it as finished with the older messages of a
+  chat missing:
+  - `HandleHistoryAnswer` gave the pending question up before it had written
+    down where the chat goes on. The worker, woken in between, asked for the
+    same page again, and the second answer - which does not get on - ended
+    the chat. Nothing is asked now while an answer is written down, and a
+    chat goes on from the place that was asked for.
+  - An answer to `UltraIMHistoryScope::Recent` that came after `Everything`
+    was asked for could end the first chat for both. An answer now counts
+    only for the request it belongs to.
+
+#### 2027-01-01 *0.9.834*
+- **What changed in a source file is kept beside it, in `FileHistory/`, not in its head.** Every change used to write a `// Version:` line at the top of each file it touched, so any two pull requests that touched one file conflicted there. A change now adds one small file of notes, `FileHistory/pending/<change>.md`; the numbers and dates are added on `main`, as for the changelogs.
+  - `scripts/file_history.py` shows a file's history, writes a note, and checks both; it replaces `scripts/check_version_history.py`.
+  - `scripts/merge_main.py` turns the lines an older branch wrote into such notes.
+
+#### 2027-01-01 *0.9.833*
+- **A DuckDB cursor whose query fails says why, and never that it was
+  cancelled.** DuckDB 1.5 stops its other workers with the connection's own
+  interrupt when a row cannot be computed, and a reader that looked at that
+  moment was told "Interrupted!", the error lost: one failing query in twenty,
+  reported as `Cancelled`, so an export or a comparison in UltraDBAdmin ended as
+  if someone had stopped it. The driver takes an interrupt nobody asked for as
+  a failed query and runs it again, its rows dropped, to read the error; one
+  that took more than five seconds to fail answers that the reason is lost.
+- **A damaged LibreOffice drawing could fill the memory or stop the program
+  that opened it.** An arc in a custom shape (the enhanced path's `G`) is
+  drawn as one curve for every quarter turn, and the file's angle had no
+  limit: 1e10 degrees made more than a hundred million curves, and 1e14
+  degrees are more quarter turns than an `int` counts (undefined; found by the
+  fuzzer on `main`). An arc of more than two turns is now drawn once round
+  plus what is left over (`BoundedSweep`): the same ellipse, ending at the
+  same place, so what follows it stays where it was. One up to two turns is
+  drawn as before.
+  - The same conversion without a check, in the same reader
+    (`UltraCanvasODGReader.cpp`): a picture fill with tiles of 1e-13 cm (now
+    stretched, with the note it already gave for too many tiles) and a hatched
+    shape of 1e308 cm (now without its lines). An arc of 1e308 degrees, which
+    is no number any more in radians, is left out.
+
+#### 2027-01-01 *0.9.832*
+- **DXF import: a page the file declares off the origin is its own again.**
+  The reader measures a drawing under a plain flip and then compares it with
+  the page `$EXTMIN` / `$EXTMAX` declare, but it had set `$EXTMIN` to zero
+  before measuring, so the declared page was compared from the origin. A page
+  from (100, 100) was taken as starting at (0, 0), with the drawing 100 units
+  in; a page from (1000, 2000), or below the origin, was refused and the
+  drawing's own outline used. The declared corner is now kept aside and
+  compared. `media/vector/DXF/women-body.dxf` now gets its declared
+  18.85 x 26.67 cm page.
+- **DXF import: what a limit cut short has a warning line of its own.** An
+  INSERT array past 4096 cells, the block reference budget, a block nested too
+  deep or inside itself, and a polyface past 200,000 faces were listed under
+  "unsupported entity types skipped". They are now reported as
+  `DXF import: limits reached: ...`; the unsupported line names only what the
+  reader does not read.
+- **An SVG picture in a .docx, .xlsx or .pptx file showed nothing in Excel,
+  Word or PowerPoint before 2016, or in other programs that draw no SVG.**
+  The writers kept only the SVG, which the picture named directly. Now they
+  keep it as Office does: a PNG copy, which the picture names and every
+  program draws, and the SVG in the picture's extension (`asvg:svgBlip`),
+  which Office 2016 and later draw instead.
+  - In a sheet or a slide the copy is drawn as large as the picture is shown,
+    at 192 pixels an inch; in a document, at its own size at that density
+    and at least 1,024 pixels on its longer side.
+  - The readers take the SVG where a picture's extension names one, so a
+    file read and saved again keeps one SVG and one copy; where the SVG's part
+    is missing, they read the PNG.
+  - `OfficeSvgPngCopy` (`UltraCanvasOfficeClipboard.h`) draws the copy;
+    `DrawingMLSvgBlipExtension` and `DrawingMLSvgBlipRelId`
+    (`UltraCanvasDrawingML.h`) write and read the extension.
+
+#### 2027-01-01 *0.9.831*
+- **UltraCanvasMediaViewer: files iCloud has not put on the device (iOS).**
+  A folder's files that iCloud keeps only as a hidden `.Name.icloud`
+  stand-in are in the viewer's list under their own names, so the arrow
+  keys, a swipe and the slideshow reach them. The one reached is downloaded
+  under the loading ring (`name · loading` in the info bar) and shown when
+  it is here; one that cannot come says why. Neighbours are not fetched
+  ahead, and the slideshow waits for a file on its way. `GetLoadingPath()`
+  names the file while it downloads, and `onFileDownloaded` tells a host
+  that lists the folder when a file has come.
+
+#### 2027-01-01 *0.9.830*
+- **UltraIM: the history from another device is the owner's to give**
+  (plug-in interface 32). `UltraIMHistoryState::asks` lists the account's
+  devices that ask this one for the messages from before they were linked
+  and wait (`UltraIMHistoryAsk`), `UltraIM_AnswerHistoryAsk` is the owner's
+  answer, and on the device that asked `awaitsApproval`, `approvalDeviceId`
+  and `refused` say where that stands. ChatCube Direct gives what was
+  written since a device was linked whenever it asks, and what was written
+  before unasked only on the main device, to a device it linked a moment
+  ago - see `Docs/Modules/UltraIM/README.md`.
+
+#### 2027-01-01 *0.9.829*
+- **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
+- `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.
+- `RenderMeshFramed` (UltraCanvasModelRaster.h): a view of a 3D model enlarged and centred until the model as seen fills the picture, where the viewer's framing goes by the sphere around it and leaves a flat or long model small.
+- Drawings rendered on worker threads take one shared turn (`LockVectorDrawing`), whether the file manager's thumbnails or `LoadPicture` asks.
+- **Office pictures and the profile picture: any file that can be looked at** -
+  `LoadOfficePicture` reads drawings, layered images, a PDF's first page and 3D
+  models besides the bitmap types, stored as PNG, or as JPEG where the PNG would be
+  large (`UltraCanvasFileLoader::LoadPictureAs`). `IsOfficePictureFile` names them,
+  so a document and a slide take them dropped and pasted too; a PDF is still a
+  document to open. `UltraCanvasProfilePicture` offers them all and draws them for
+  its crop dialog.
+  - `LoadOfficePictureInBackground` and `UltraCanvasFileLoader::LoadInBackground`:
+    the file read on a worker thread, the picture handed over on the UI thread.
+- `LoadOfficePicture`: a camera's raw file is converted; it was kept as the TIFF it
+  starts like, which no office program shows.
+- **Clock design `Lcd`** (`GaugeClockDesign`, id `lcd`): a digital watch's dark
+  segments on a grey-green display - the twelfth design of `SetClockDesign`.
+- `SevenSegments` is readable at a taskbar's 44 pixels: a lighter red, the
+  segments on whole pixels, the unlit ones left out, PM as a dot.
+- **FileLoader: any file as a picture file its receiver shows** - `UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, error)` gives a picture for a mail, a website, a post or an AI model in one of the few types it takes: a file of such a type byte for byte (an animated GIF stays one), anything else - HEIC, TIFF, a drawing, a PDF's first page, a 3D model - as PNG or JPEG, within the pixels and the bytes the receiver allows. What a file is, its bytes say, not its name.
+- **The box of a text in a vector drawing is as tall as the lines of its fonts,
+  the capitals in its middle.** `VectorText::GetBoundingBox` took a line as 1.2 of
+  the size, 1.0 of it above the baseline, in every font. The renderer now measures
+  the line with the width (`VectorStorage::TextRunMeasurer` fills a
+  `TextRunExtent`): the font's descent below the baseline, and as much above its
+  capitals. A letter that reaches past that, a capital with two accents, makes the
+  box taller, so it is not left out where only that part is in view. An empty line
+  has its height, and a program with the model and no renderer keeps the estimate.
+
+#### 2027-01-01 *0.9.828*
+- **The callbacks of `UltraCanvasVideoRecorderElement` come on the UI thread.**
+  `onError`, `onSaved` and the state changes came on the camera's own thread,
+  so an application that changed a label there, as the demo app and
+  UltraAuthenticator did, could crash when a camera failed.
+- **`UltraCanvasVideoRecorder` reports a camera that fails while it opens
+  once**, from `Open` on its caller's thread, not a second time from the
+  camera's.
+- **The camera list of `UltraCanvasVideoRecorderElement` in the person's
+  language.** "Default camera", "(default)" and "No camera found" were always
+  English. The selector is wider on a wide bar, so a longer camera name is
+  shown whole. `GetCameraLabel` returns the text by value.
+- **`Otp::Result::problem`** says what is wrong with a setup code or key
+  (`NotOtpAuth`, `MigrationUri`, `SecretNotBase32`, `SecretTooShort`), so that
+  an application can tell the person in their language; `message` stays the
+  English text for a log.
+- **A form with a note of several lines is as tall as it needs to be.** A
+  dialog asks a form for its height before it gives it its width, and the grid
+  under the form (`display: grid` with `fr` columns) counted a wrapping text as
+  one line then. The form came out too short, and its last field was cut off
+  or lay under what follows. It counts the lines at the width it will have. The
+  same holds for hints under a field, cards in equal columns and grids in HTML
+  pages.
+- **The password checklist and the strength meter were unreadable in a dark
+  look.** `UltraCanvasPasswordRuleLegend` and
+  `UltraCanvasPasswordStrengthMeter` never read the theme: dark grey text on a
+  dark panel, and a nearly white empty track. Both now follow it as every other
+  element does (`PasswordRuleLegendConfig::FromTheme`,
+  `StrengthMeterConfig::FromTheme`, `ApplyTheme`) - ink for the text, the
+  theme's red for an unmet rule, a quiet grey track; the colours of the
+  strength levels stay. A `SetConfig` that only sets the style or the sizes
+  keeps them following, one that chooses a colour stops it. The meter in
+  UltraPassword's vault and entry dialogs changes with it.
+- **DemoApp, *Text Input*: the page in a dark look.** The *Filter / Search* box
+  was white, with the typed text white on it; the text areas' frames were
+  brighter than the other fields'. They take the theme's field colours now, and
+  the *Search* button its accent.
+- **The password strength meter's text shows.** `UltraCanvasPasswordStrengthMeter`
+  drew "Weak (45%)" below its own edge in every meter lower than bar and text
+  together, so it was never seen. The text stands under the bar where there is
+  room, beside it in a low meter, and is left out where there is none
+  (`LayoutBar`); `GetContentHeight()` says how high the meter has to be for
+  the text under the bar. The round meter keeps its word inside the element
+  too. The words are translated ("Schwach", "Gut"); `GetStrengthLabel()` and
+  `onStrengthLevelChanged` keep the English ones. `SetStrength` brings the
+  word and the colour of its strength, not only the length of the bar.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the viewer, the
+  slide show, a diagram or a drawing.** Switching the keyboard layout with
+  Super+Space started or stopped the media viewer's slideshow, turned the page
+  of a presentation, folded the selected branch of a mind map or a repository
+  tree, clicked the selected cell of a performance matrix or a matrix diagram
+  (which changes the cell where it can be edited), took the whole screen in
+  the screen area picker, and gave UltraPaint's and ArtCreator's canvas the
+  hand that moves the page. With one of the three held, Space now goes on to
+  whoever the shortcut belongs to, as it does on buttons, lists and text
+  fields; Space alone works as before.
+  - In a slide show, Shift, Ctrl, Alt or Super pressed by itself no longer
+    counts as "any key" either: it ended a running transition, brought a black
+    or white screen back to the slide, and forgot a slide number half typed.
+- **Space scrolls an HTML page in the media viewer.** It started the
+  slideshow instead, and the page (an e-mail message or a saved web page as
+  well) stayed where it was. Space goes one page on and Shift+Space one back,
+  as in a browser; while a slideshow plays, Space still pauses it. The
+  slideshow button and its menu entry no longer say "(Space)" where the key is
+  not theirs - on such a page, and on a spreadsheet, where it never was.
+- **The media viewer goes on to the next clip on the UI thread when a video
+  ends.** With Auto-replay or in a slideshow, the end of a clip was handled on
+  the decoder's own thread: the viewer changed its window from there and closed
+  the decoder that was still reporting, which can end the program or leave it
+  hanging. What `UltraCanvasVideoPlayerElement` reports (`onEnded`) comes on the
+  UI thread now, so a listener may load the next clip or destroy the player. An
+  end that is no longer about the clip that is loaded does not come.
+
+#### 2027-01-01 *0.9.827*
+- **UltraIM: `UltraIM_CancelRecovery` gives up a recovery on the computer that
+  asked for it.** A recovery by the phone number is kept on disk while it
+  waits, and only the account's own devices could stop it. Provider plug-ins
+  have to be rebuilt (ABI 30: `IUltraIMProviderPlugin::CancelRecovery`).
+- **UltraIM: a phone number confirmed only with a paid plan, and an account
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.21.0).
+  `UltraIM_ShowPlanPass` hands a service the pass that says the account's
+  owner pays for a plan - a provider only carries it; the profile says
+  `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's
+  confirmed phone number in place of the address
+  (`UltraIMRecoveryChallenge::byPhone`, `waitSeconds`): the service hands the
+  account over only so long after the texted link was confirmed, the provider
+  keeps such a recovery across restarts (`UltraIM_GetPendingRecovery`), and
+  every device signed in to the account is told (`ProfileChange`,
+  `UltraIMAccountProfile::recoveryWaitingUntil`) and can stop it
+  (`UltraIM_StopRecovery`). See ChatCube's changelog for why.
+- **UltraCloud: `CloudService::GetPlanPass`** (`IPlanPassProvider`). A pass,
+  signed by the storage's service, that says an account pays for a plan and
+  vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
+  /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
+- **ChatCube Direct 0.22.0 solves a relay's puzzle before it gets an ID**
+  (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
+  UltraShield) that was asked for many IDs from one network answers `POST
+  /v1/register` with `428 puzzle_required`; the provider finds the nonce whose
+  `SHA-256(SHA-256(challenge) || nonce)` starts with the bits asked for, on
+  its worker thread, and registers again with it - once, for at most 32 bits,
+  and not past a shutdown. No change to the plug-in interface.
+- **OAuth callback 1.0.1** (`Server/OAuthCallback`): its rate limiter counts
+  by the address the proxy appended to `X-Forwarded-For` (the last), not by
+  the first, which the caller writes and could change with every request.
+- **A window that follows its content stopped doing so on X11.** With
+  `WindowConfig::autoResizeToContent`, the window manager's late report of the
+  size before the window's own resize was taken for a person dragging it, so
+  the next, taller content was cut off - the QR code in ChatCube's sign-in
+  windows. Such reports are now told apart (`UltraCanvasWindowBase::
+  HandleResizeEvent`). A size the window manager refuses is asked for a few
+  times and then given up.
+
+#### 2026-12-31 *0.9.826*
+- **UltraCanvas Demo: the About window fits a small screen.** A phone gives
+  the window its whole screen, whatever size it asked for; on one turned on
+  its side (or simply short) the OK button lay below the bottom edge, with
+  nothing to scroll. The text now scrolls above the OK button, which stays
+  in view, and its lines wrap to the window's width instead of being cut
+  (the dividers are as wide as the window, not 600 px).
+  - `UltraCanvasDemo --audit-layout` audits the About window as well
+    (`--audit-page about-window`): at its desktop size and at two a phone
+    gives it, 640x320 and 320x640, nothing may be cut and the OK button must
+    lie wholly inside the window - with texts 40% longer too (`--pseudo-loc`).
+  - The emulator test (`scripts/android-emulator-smoke.sh`) starts the demo
+    with its About window twice: once the display is turned on its side
+    while the window is open - both windows on the surface are resized in
+    place - and once it stays upright. A button not wholly on the screen
+    fails it (it pressed the back button instead before).
+- **Android desktop mode says in logcat what a window became**:
+  `desktop window '<title>': minimized | maximized | restored`,
+  `desktop window '<title>' closed, N window(s)`, and where the buttons of the
+  focused window's title bar are (`desktop title bar of '<title>': minimize
+  at X,Y maximize at X,Y close at X,Y px`, written when they moved).
+  `scripts/android-mobilepc-smoke.sh` uses them: with the desktop on the
+  phone's own screen it taps maximize twice, minimize, and close on the
+  window that then has the focus, and requires each to happen. The title
+  bar's buttons, which did nothing on Android until 0.9.662, had only a
+  Linux test.
+- **A window on a small screen can be closed.** The emulator test above found
+  three more faults in windows on a phone's 320-point screen, all in the
+  framework:
+  - **A long title squeezed the title bar's buttons.** The title asked for
+    its text's width and the buttons gave way: each a few points wide, and
+    past the bar's right edge. `UltraCanvasEmbeddedWindowFrame` now gives the
+    title what the buttons leave; the buttons keep their size.
+  - **Windows kept their place from the bigger output.** Cascaded on a TV,
+    they lay half past the phone's right edge when the desktop moved there,
+    their close buttons out of reach, and a window opened on the phone was
+    centred with the size it had asked for, not the one it got.
+    `UltraCanvasEmbeddedWindowManager` now puts a window it places wholly in
+    the work area where it fits, and brings every window onto the output when
+    `SetOutputSize` changes it; one too big to fit (UltraPaint's and
+    ArtCreator's smallest size is 900 points wide) has its title bar at the
+    top and its right end - the buttons - on the screen. A window re-maximized
+    into a new work area keeps the rectangle it is restored to (it was
+    replaced by the old maximized one).
+  - **A modal dialog's title bar was dead.** While a modal window is open the
+    application swallows every press not aimed at it - and with an embedded
+    window manager its title bar is a window of its own: the dialog could
+    not be closed by its close button, nor moved (MobilePC's question about
+    the phone's files). `UltraCanvasApplicationBase::WindowDecoratedBy` says
+    whose title bar a window is (the Android backend answers from its desktop
+    mode), and a modal window's own title bar is no longer blocked.
+  - `Tests/EmbeddedWindowFrameTest` and `Tests/EmbeddedWindowManagerTest`
+    cover all three.
+  - The emulator test closes a dialog that has the focus by its title bar's
+    close button before it presses the buttons of the window behind.
+- **Text in a drawing measured in millimetres or metres can be read.** Every
+  letter was set on a whole unit of the drawing: with letters 2.5 units high
+  some touched and others stood apart, and with letters half a unit high they
+  all lay on one spot. `VectorRenderer` now puts each letter where its font puts
+  it, at any size; ordinary text is spaced more evenly too. Words of one line,
+  and a centred or right-aligned text, follow the same exact widths.
+- **The box of a text in a vector drawing is as wide as the text is drawn.**
+  `VectorText::GetBoundingBox` took every character as 0.6 of the size: more than
+  twice too wide for "iiii", too narrow for "WWWW", so a text aligned, centred,
+  selected or clicked by its box was off. The renderer now measures each span as
+  it sets it - its font, weight, size and letter spacing - through
+  `VectorStorage::SetTextRunMeasurer`; widths are kept per thread until the fonts
+  change (`GetFontSetGeneration`). A text is measured at one size and its width
+  scaled, so a drawing with thousands of sizes costs no more than one with a
+  few. A program with the model and no renderer keeps
+  the estimate.
+- `IRenderContext::GetOrCreateDocumentTextLayout`: `CreateDocumentTextLayout`'s
+  layout out of the context's cache.
+
+#### 2026-12-31 *0.9.825*
+- **ChatCube Direct: a relay connection closed in the moment it was made was
+  not noticed.** The connection is read as soon as it is there, and a close that
+  was read before `RelayClient` had noted which connection it is on was not
+  matched to it: ChatCube showed "Connected" and nothing came in until it was
+  started again. The connection is noted before it is read now.
+  - A connection the relay closed, or that broke, was never given back to
+    UltraNet: each one kept two files open for as long as ChatCube ran.
+- **UltraSite: `SiteConfig::navbarMenu`** moves the search box, the links and the switches into a panel that a button in the navbar opens on a screen under 62 rem -
+  the browser's own popover, no script. `NavItem::button` draws one entry of the navbar as its button ("Sign in").
+- **UltraSite: `SiteConfig::noindex`** keeps a whole site out of search engines - a preview, a second copy - while its own search still finds every page.
+- Fixed in UltraSite: the link check took `/https://host/picture.webp` for an address elsewhere and said nothing; it is a path of the site, and reported as broken.
+
+#### 2026-12-31 *0.9.824*
+- **Applications start in Chinese on a Chinese system.** Linux and Windows call
+  the language `zh_TW` and `zh-CN`; the translations are named `zh-Hant` and
+  `zh-Hans`, and were not found, so everything was in English.
+
+#### 2026-12-31 *0.9.823*
+- **`UltraLocalisation::LanguageName(tag)`** gives a language's name in the
+  interface's language ("Italienisch" for `it` in German), for 31 languages; for
+  any other it is the language's own name. The demo app's *Tools > Translation*
+  uses it, and has the 27 languages and four more samples.
+
+#### 2026-12-31 *0.9.822*
+- **The Windows installers refuse a computer whose processor cannot run the
+  programs.** The arm64 setup installed on Intel and AMD computers without a
+  word, and Windows then refused every program with *This app can't run on your
+  PC*. It now says so before anything is installed and names the download that
+  fits; on Windows 11 with an ARM processor, the x86_64 setup points to the
+  arm64 one and can still be installed. The suite's installer and those of one
+  application on its own both check (`UltraCanvasCheckMachine.nsh`); a refusal
+  is exit code 216.
+- The suite's installer has a *Desktop Layout* page for UltraDesktop, and takes
+  `/LAYOUT=bars`, `dock` or `panel` when it runs silently (`/S`).
+- **The full Windows installer is on the release page**, beside the SDK and
+  UltraCanvasStart: `UltraCanvas-Setup-Windows-<version>-x86_64.exe`, and
+  `-arm64.exe`. Until now it was kept for seven days with its build, for people
+  signed in to GitHub.
+- The licence's copyright line, which setup shows, says 2027.
+- The release page and UltraCanvasStart's read-me say which processor an
+  archive is for.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the element that
+  has the focus.** Switching the keyboard layout opened a dropdown or a font
+  list, chose an entry of an open menu, a list, a sidebar or a calendar,
+  ticked a tree's row, picked a tool, flipped a filter chip and opened the
+  file dialog of an editable profile picture. Space alone does what it did,
+  and Ctrl+Space still adds a row to a tree's multi-selection. Buttons,
+  checkboxes, switches and radio buttons were already right.
+- **A key pressed with Super held types nothing** into a text field, a text
+  area and its hex view, the rich text editor, a tag input or a requirement
+  diagram's node being renamed: Super+Space typed a space, and Super with a
+  letter the letter. A text field, a tag input and that rename leave Ctrl and
+  Alt alone now too, as the others did - but not Option on a Mac, which makes
+  characters. `UCEvent::MayTypeText` is that rule, for an element of your own.
+- **UltraSite: a page's later change reaches the sitemap.** `Route::modified` (YYYY-MM-DD) is the `lastmod` when it is after `Route::date`, which stays the date
+  the post layout shows.
+
+#### 2026-12-31 *0.9.821*
+- **The macOS SDK is on start.ultraos.eu again.** Since 0.9.811 it was built
+  in a run of its own, joined the GitHub release and never reached the
+  website: the upload job had no condition, and GitHub skips such a job when
+  any job before it was skipped, as the Linux check is in a run that builds
+  macOS alone. The run ended green. UltraCanvasStart on a Mac found no
+  archive of any of those versions there. The next version built for macOS
+  is uploaded; the versions from 0.9.811 until then stay without one there.
+- **A version is built for macOS once.** When only applications get a new
+  version, the framework keeps its number and is released again from the
+  later commit; each of the two release builds started a macOS run of about
+  three hours (0.9.817 on 2026-12-30, with UltraDBAdmin 0.20 after it). The
+  earlier build now leaves it to the later one, unless that one failed. A
+  push that brings no new version releases the last one again and starts no
+  macOS run when that release has its macOS archives already.
+
+#### 2026-12-31 *0.9.820*
+- **A macOS release build no longer hangs on Apple's notary service.**
+  `package-macos.sh` waited without a limit for `notarytool`, which on
+  2026-12-30 sat for three hours at "initiating connection to the Apple
+  notary service", until GitHub ended the job after six; the macOS build of
+  every newer version waits behind such a run. A submit is now stopped after
+  30 minutes (`NOTARY_SUBMIT_LIMIT`; with Apple's verdict it takes up to 14)
+  and made again, up to three times in all, and a wait, a log and a ticket
+  lookup have limits too. An upload that stopped halfway is made again: its
+  submission already had an id, and the script would have waited on that for
+  a verdict that never comes. After a complete upload the wait goes on with
+  the same id, as before.
+- **The Markdown view was blank unless it stood in its parent's top left
+  corner, and its paragraphs lay on top of each other.** `UltraCanvasMarkdownDisplay`
+  placed its blocks in the parent's coordinates and drew them in its own.
+  Blocks, links, hit testing and the scrollbar are now all in the view's own
+  coordinates, one block under the other; a new width wraps the text again,
+  and a shorter text no longer stays scrolled past its end.
+  - `Tests/MarkdownDisplayTest.cpp` draws it at the corner and away from it.
+- **One scrollbar for every element.** The file view's bar - a round, dark
+  thumb on a faint track - is the only one now, 8 px wide instead of 6. The
+  text area, rich text edit, spreadsheet, Markdown view, album, calendar and
+  video timeline painted bars of their own in seven widths, some in greys no
+  theme reached; a rich text edit had a white one in dark mode.
+  - `UltraCanvasTheme` has a `shape` (`ThemeShape`, `ThemeScrollbar`): the
+    bar's width, distance, ends, and when it shows. A `ScrollbarStyle` that
+    states no size takes it each time the bar is drawn, so a change reaches
+    bars that exist.
+  - `UltraCanvasScrollbarPainter.h` draws every bar, sharp at 125 % and 175 %
+    display scaling. Its thumb reaches 3 : 1 on the track in every look.
+  - A click on the track turns a page everywhere; the file view, album,
+    spreadsheet and timeline jumped, the text elements did nothing. The thumb
+    is stronger while pointed at and while held, and a held one follows the
+    pointer outside the view too.
+- **The person chooses the scrollbar.** `Appearance.conf` takes `scrollbar=`
+  (`slim`, `normal`, `wide`), `scrollbarshow=` (`always`, `pointing`, `system`)
+  and `corners=` (`square`, `soft`, `round`), and `ULTRACANVAS_HOST_APPEARANCE`
+  the same. `HostAppearance` says whether the desktop hides scrollbars that
+  are not in use. Lines of the file this version does not know are kept.
+- **For code:** the room beside the content is `ScrollbarStyle::Gutter()`;
+  `trackSize` is 0 while the theme decides. The text area's `scrollbarWidth`,
+  `scrollbarCornerRadius`, `scrollbarThumbInset` and colours, the rich text
+  edit's and the Markdown view's `scrollbarWidth` and the scrollbar colours of
+  the file view, album, spreadsheet and timeline are one `scrollbarStyle`. An
+  application with a theme of its own calls `TakeHostShape` beside
+  `TakeHostFonts`.
+- `scripts/check_ui_reuse.py` finds a scrollbar drawn by hand and a layout that
+  guesses its width; `ScrollbarShapeTest` measures the bar of every element.
+- The hex view's marked line no longer runs on under the scrollbar.
+- **The SDK server names the newest version of each platform.**
+  `scripts/upload-sdk-website.sh` (0.6.0) writes `LATEST-<OS>-<arch>`
+  (`LATEST-MacOS-arm64`) beside `LATEST` for every archive it uploads, also
+  with `--keep-latest`, never back to an older version. `--latest <version>`
+  sets them with `LATEST`, and removes one that names a newer version when
+  `<version>` has no archive for that platform. The script has tests
+  (`scripts/tests/test_upload_sdk_website.py`), against a stand-in for `sftp`.
+- **A program that ends without having run its main loop no longer aborts now
+  and then.** The settings folder is watched on a thread of its own, and that
+  watch was stopped at the end of the main loop only. For an application that
+  never ran it (a test, a command-line call) a settings file changed at the
+  last moment was reported to an application half destroyed: "pure virtual
+  method called". The watch now ends with the windows
+  (`UltraCanvasApplicationBase::DestroyWindows()`), while the application is
+  still whole.
+- **The spreadsheet follows the theme.** `UltraCanvasSpreadsheet` was white in
+  dark mode. Its colours are now a `SpreadsheetStyle` with `FromTheme`; the
+  sheet, headers, formula bar, tabs, selection and hints follow a theme change,
+  and a theme can name the sheet's page (`spreadsheet.page`).
+  - What a cell states itself is fitted to a dark sheet so it stays readable:
+    black text in the ink, a white fill as the sheet, pale fills darker. The
+    file, printing and PDF export keep the document's own colours.
+  - `AdaptDocumentColorToPage` moved from `UltraCanvasRichTextEdit.h` to
+    `UltraCanvasTheme.h`; the rich text edit's header still brings it in.
+
+#### 2026-12-31 *0.9.819*
+- **A checkbox, a radio button or a switch with the keyboard focus no longer
+  looks ticked.** The focus ring was painted filled, half transparent, over the
+  control: an empty box had the colour of a marked one. It is the outline now
+  that the documentation describes, in the colour and width of
+  `focusRingColor` and `focusRingWidth`.
+- **ChatCube Direct: a provider shut down a second time kept its connection.**
+  After a shutdown, a new sign-in and another shutdown, the last one did
+  nothing: the connection to the relay stayed up while the provider was
+  destroyed, and an answer coming in at that moment hung the process or damaged
+  its memory. `Shutdown` now ends whatever is there, however often it is called.
+  (`DirectDeviceTests` hung on it now and then in CI.)
+- **UltraIM: reports and the end of an account on ChatCube Direct.** Plug-in
+  modules have to be rebuilt (ABI 28).
+  - `UltraIM_DeleteAccount` deletes an account at its service and on this device
+    (`UltraIMProviderInfo::accountDeletion`);
+    `UltraIMDeviceSafety::isDeletedAtService` says that it was deleted elsewhere.
+  - `UltraIM_AcceptTerms` keeps which version of the service's terms the owner
+    accepted; `UltraIMAccountProfile::acceptedTerms` is the last one.
+  - `UltraIM_Report` works for ChatCube Direct too, with relay 1.18.0.
+
+#### 2026-12-30 *0.9.818*
+- **`UltraCanvasDesktopShell::ReadAudioOutput` says what the sound is played
+  through.** `DesktopAudioOutput::headphones` is true for headphones, a headset
+  or earphones, `bluetooth` for an output connected by Bluetooth: from the
+  active port, the form factor and the bus on Linux (PulseAudio and PipeWire),
+  the endpoint's form factor and the sound card behind it on Windows, and the
+  device's name where they do not say headphones.
+- **UltraRTC: `UltraRtc_GetSilentDevices` tells of a headset unplugged during
+  a call** (API 0.5.0). No error says that a microphone or speaker in use is
+  gone; the call answers it now from the sound that stopped, two seconds after
+  the last: `UltraRtcSilentDevices` for the microphone and the speaker, cheap
+  enough to ask once a second.
+
+#### 2026-12-30 *0.9.817*
+- **iOS: a file iCloud has not put on the device is fetched before Open with
+  and before a copy.** *Open with* another application (one the system
+  lists, an `AddOpenWithApp` entry, *Other application…*) fetches every
+  selected file that is not here, side by side, and hands them over once the
+  last has arrived (`UltraCanvasFilerWidget::FetchEntriesThen`); such a file
+  no longer switches the submenu's applications off. Copy, paste, a drop and
+  a move fetch on the operation's worker: the file chosen - which was
+  skipped without a word - and every file inside a chosen folder, whose
+  hidden stand-in (`.Name.icloud`) is copied as the file it stands for
+  instead of as itself. The progress window names the file being fetched,
+  its Cancel stops the wait, and the count before a copy takes a stand-in at
+  its file's size. `UltraCanvasFolderAccess` 1.2.0 adds `DownloadNow` (the
+  coordinated read waited for on a worker, stopped by Cancel or after five
+  minutes) and `CloudPlaceholderPath`; `Download` is built on `DownloadNow`,
+  and its reasons are in the user's language. A folder's entries are now
+  read before they are copied, on every platform, so a copy that changes the
+  folder as it goes does not change what it copies.
+- **iOS: thumbnails of iCloud files not on the device.** A thumbnail or text
+  page of a file iCloud keeps as a stand-in downloads the file first, on the
+  thumbnail worker, when the stand-in records at most
+  `UltraCanvasFilerWidget::SetPreviewDownloadLimit` bytes (default 50 MB; 0
+  downloads nothing for a preview). Only tiles on screen or in the prefetch
+  band ask; a download stops when its tile scrolls away, the folder changes
+  or the view closes, and that tile asks again when it is back in view. A
+  bigger file, or one the provider could not deliver, keeps its type's icon
+  and is not retried until the folder is read again. A folder's own icon
+  never downloads the pictures it shows.
+
+#### 2026-12-30 *0.9.816*
+- **`UltraCanvasScriptWindow`: the Script Editor for every application with
+  scripts.** ArtCreator's moved into the library, with the list of script
+  permissions (`UltraCanvasScriptPermissionsWindow`) and the translations of
+  both. An application hands it what its scripts find and how one is run.
+  - New: a script may go on after `onRun` has returned - its lines show as
+    they come, and *Run* is *Stop* until it ends (`onStop`); `OpenFile`,
+    `ReadScript`, and a folder that *Open* and *Save As* begin in.
+  - Doc: `Docs/UltraCanvas/UltraCanvasScriptWindow.md`; tested by
+    `Tests/ScriptWindowTest.cpp`.
+- **`UltraCanvasFilerWidget::SelectPaths`** makes several entries the
+  selection, as `SelectPath` does for one.
+
+#### 2026-12-30 *0.9.815*
+- **Closing the camera could end the application on macOS and iOS**, as
+  closing a video could: at the end of a video call, or when a window with the
+  camera's picture was closed. The camera did not wait for the frame it was
+  just delivering, and the notice that a recording is finished could reach a
+  recorder that was gone, as for a recording broken off by closing its window.
+  Closing now waits for the frame and drops the notice.
+- **DXF / DWG import: the drawing is measured without being built.** The
+  page is the drawing's real extents, and to find them the reader built the
+  whole drawing a first time and threw it away. It now goes through the
+  drawing keeping only points, and measures a block once - every further
+  insert places the outline of the first. A drawing made of block references
+  reads in about half the time (a 230,000-element one in 0.49 s instead of
+  1.18 s) and never holds two copies; a drawing without blocks reads as fast
+  as before. The page comes out the same.
+- **DXF import: an INSERT array of more than 4096 cells says so.** It was,
+  and is, drawn once where it stands; the import now reports
+  `INSERT(array of more than 4096 cells, drawn once)` through the warning
+  callback.
+
+#### 2026-12-30 *0.9.814*
+- **A click on "Open with" opens the file in its default program again.** In the
+  file display (UltraFiler) that entry has a list of programs and an action of
+  its own. Pointing at it opens the list, which as the topmost popup got the
+  click on the entry and dropped it, so nothing happened. A click on such a row
+  now runs its action and closes the menu, in every menu and at any depth
+  (`MenuItemData::Submenu` with an `onClick`).
+- **The scrollbar of a long menu can be used again when its rows have
+  submenus.** The pointer over the scrollbar counted as over the row beside it
+  and opened that row's submenu; the submenu, as the topmost popup, then got
+  the press on the scrollbar and the wheel and did nothing with either, so the
+  list could not be moved with the mouse. The pointer over the scrollbar is now
+  over no row, and a press or the wheel over a menu reaches that menu with a
+  submenu open beside it. The submenu closes when the rows move; pointing at a
+  row opens one again.
+- **A notch of the wheel turns a long menu by a row.** The list glides there, and
+  the glide stopped at its first step, a quarter of a row on: the thumb it moved
+  reported a drag, which stops a glide.
+
+#### 2026-12-30 *0.9.813*
+- **UltraDatabase speaks DuckDB: `driver = "duckdb"`, for analytics on local
+  data.** DuckDB is an embedded engine like SQLite, built for questions about
+  millions of rows: a sum by group over two million took 5 ms where SQLite
+  took 700. SQLite stays the default for an application's own data, where
+  single inserts and look-ups are what counts and DuckDB is the slow one.
+  Queries, prepared statements, transactions, scripts, cursors, cancelling and
+  introspection all work as on the other engines.
+  - **Nothing is bundled and no build needs it.** The library is about 70 MB,
+    so the driver is in every build but the browser's and loads it at run time:
+    the one the application names (`UltraDb_SetDuckdbLibrary`, new header
+    `UltraDatabaseDuckdb.h`), the one `ULTRADATABASE_DUCKDB_LIBRARY` names, one
+    beside the program, or the system's. Without one a connection answers
+    `DriverNotFound` and says where it looked. DuckDB 1.4 or later.
+  - **SQL reaches its own database and nothing else.** DuckDB's SQL can read and
+    write any file and fetch extensions from the network; the driver turns that
+    off and locks the settings. An application that wants `read_csv` switches
+    `enable_external_access` on in the connection's options.
+  - **A `COMMIT` that saved nothing is an error.** DuckDB answers success to the
+    `COMMIT` of a transaction it had given up; here it fails, with the error
+    that ended the transaction.
+  - It works behind an UltraDBAdmin relay too.
+  - CI fetches DuckDB's own release (`scripts/ci-fetch-duckdb.sh`) and runs the
+    driver's tests on Linux, macOS and Windows, on Linux also against 1.4.
+    `UltraDatabaseTests <part of a name>` runs only the tests so named.
+
+#### 2026-12-30 *0.9.812*
+- **Another edition of an application can be built from the same sources.**
+  `UltraCanvasAppExtension.h` keeps the features an application's own
+  interface is implemented by: a source file the application does not know
+  registers itself, and is called where the application says so.
+  - New CMake variable `ULTRACANVAS_EXTRA_DIRS`: folders outside this
+    repository, added after everything of its own, with every target and
+    variable in reach. Empty by default.
+  - UltraPaint, ArtCreator, UltraOffice, UltraFiler and ChatCube have such an
+    interface. None registers a feature, so they behave as before.
+
+#### 2026-12-30 *0.9.811*
+- **Super+Space is no tap of the Super key any more (X11).** Under a window
+  manager that holds the Super key for itself (GNOME, Cinnamon, Xfce)
+  `UltraCanvasGlobalShortcut::Start("Super", ...)` took Super+Space - the next
+  keyboard layout - for the key pressed by itself, and did not notice the key
+  pressed by itself: an XInput 2.0 client gets no raw events during another
+  client's grab. It asks for XInput 2.2 now. Super+click and Super+wheel are
+  no tap either.
+- **UltraCanvasShortcutInput: a field that takes a keyboard shortcut by its
+  being pressed**, and **KeyShortcut**, a key combination as a value: read,
+  written, compared, and taken from a key event
+  ([doc](../UltraCanvasShortcutInput.md)).
+- **A focused button is not clicked by Space or Return with Super, Ctrl or Alt
+  held.** Switching the keyboard layout with Super+Space pressed whichever
+  button had the focus.
+- **A global shortcut can be any key a `KeyShortcut` names on Linux**
+  (`Super+Space`, `Ctrl+;`, `Super+PageUp`), not only the names X11 has for
+  them. `UltraCanvasGlobalShortcut::IsSessionManaged` says whether the session
+  gives the shortcuts out (Wayland).
+- **A letter key is its Latin letter with a layout that has none** (Linux):
+  with a Cyrillic or Greek layout active its `UCEvent::virtualKey` was
+  `Unknown`; it is the letter another of the person's layouts has on that key.
+
+#### 2026-12-30 *0.9.810*
+- **A colour picker without the alpha channel offers no transparent colour**:
+  `SetShowAlpha(false)` took the alpha slider away, but the small checkerboard
+  tile at the swatches stayed, and a click on it made the colour transparent -
+  in UltraFiler's settings, the palette editor, the smart home device control
+  and UltraPaint's *Adjust > Tint*. The tile is gone there, and the hex code is
+  `#RRGGBB`: an eight-digit code pasted in gives its colour alone. A picker with
+  the alpha channel is unchanged.
+- **A disabled Primary, Danger or Success button is quiet under a dark theme**:
+  the `ButtonStyles` presets kept the light window's light grey for it, so a
+  greyed-out *Apply* or *OK* was the loudest thing in a dark window. It is the
+  theme's panel with faint ink now; under a light theme nothing changes.
+- **`PixelFX::Colour::Tint(image, colour, strength)`** gives a picture the hue of
+  one colour and keeps the lightness of every pixel (Rec. 601 luma, as the
+  histogram's Luminosity counts it) and its alpha. Strength 1 leaves shades of
+  that colour, less a cast over the picture's own colours. UltraPaint's *Adjust >
+  Tint* is built on it.
+
+#### 2026-12-30 *0.9.809*
+- **The file display follows its folder again after a context menu.** Once
+  somebody had right-clicked in it, a file or folder that another program
+  added, changed or deleted no longer showed up until the folder was
+  refreshed by hand: the closed menu went on counting as an open one, which
+  holds refreshes back. UltraFiler and every application with a file display.
+- **A Git graph shows a commit above its parent also when both were made in
+  the same second.** `UltraCanvasGitRepository` ordered such commits by their
+  hash, so a parent that is itself the tip of a branch could come first.
+
+#### 2026-12-30 *0.9.808*
+- **A program started from another opens on the monitor it was started from.**
+  The first Standard window with neither a place nor a parent opened on the
+  primary monitor (Windows, macOS) or wherever the window manager put it (X11).
+  `LaunchDetachedProcess`, `ShellLaunchProcess`, `LaunchProgram` and
+  `LaunchApplication` now hand the program the monitor of the active window
+  (`UltraCanvasLaunchScreen.h`), and `Create()` centres the window there. A
+  desktop names the clicked monitor with `SetLaunchScreenProvider`. On Windows
+  a program of someone else's started through the shell is given the monitor too
+  (`SEE_MASK_HMONITOR`); whether it follows is its own choice. On Wayland the
+  compositor places windows, as before.
+- **A start handed to a running copy takes its monitor along**
+  (`UltraCanvasSingleInstance`): a hidden window opens there, and one that is
+  open moves there when the desktop asked for it.
+- `UltraCanvasWindowBase::MoveToScreenArea` and `MoveToScreenOfWindow` move an
+  open window to another monitor, a maximised one maximised.
+
+#### 2026-12-30 *0.9.807*
+- **UltraFiler's Thumbnails and Detail view settings open at once on Linux.** The
+  page lists every file type, and the list asked the system which sound files it
+  decodes: that starts GStreamer, over a second the first time on a computer. The
+  switches need the names only. `UltraCanvasFilerWidget::GetPreviewableFormats` now
+  takes them from the codec registry (`GetKnownMediaCodecs`, new) and the rest from
+  `UltraCanvasSupportedFormats::GetAllButAudio` (new); `.wma` and `.mka` have their
+  switch whether or not this computer plays them, as `.m4a` always had.
+- **An application built with the Linux SDK opens M4A and plays video.** The SDK
+  brought GStreamer without its codecs, which are plug-ins that fit one version, so
+  neither worked on a computer with a newer GStreamer or none. They are now in
+  the SDK's `lib/gstreamer-1.0/`, with the libraries only they need
+  (`scripts/sdk-bundle-deps.sh`), and CI opens a sound file of every format with
+  them in a clean Ubuntu 22.04 (`scripts/sdk-linux-clean-consumer.sh`).
+- **The core finds GStreamer's codecs beside itself** (`GStreamerStart.cpp`): a
+  `gstreamer-1.0` folder next to `libUltraCanvas.so`, in a package, a store
+  application or one built with the SDK, with no launcher and no variable set.
+  - It replaces `scripts/gstreamer-env.sh`, whose variables stayed set for every
+    program an application opened: a video player started from UltraFiler would
+    have looked for its codecs in the package's folder.
+  - `scripts/gstreamer-plugins.sh` holds the list of plug-ins for the packages and
+    the SDK.
+- **An application built with the Linux SDK no longer ends on Ubuntu 22.04 when it asks
+  which pictures it can read** ("undefined symbol: heif_init"). The core is built with
+  a newer libheif than that system has under the same name, and the SDK left out every
+  library whose name was there. `scripts/sdk-linux-clean-consumer.sh` now looks up
+  every function as well (`ldd -r`) and adds the library that has it.
+- **A damaged sound file or video no longer holds a Linux application up.** On a busy
+  computer GStreamer's `decodebin` loses the error now and then: opening the file then
+  waited ten seconds, a video's thumbnail eight, and now and then the call never came
+  back. The file is now read only once the pipeline stands (`StartReading`), and the
+  wait ends when none of its threads works any more (`StillReading`), in the video
+  player too, which reports the file as unreadable.
+- **The Linux packages carry `gst-plugin-scanner`**, with which GStreamer looks at a
+  new plug-in in a process of its own: without it one that crashes takes the
+  application with it. Ubuntu 22.04's pkg-config file names a folder it is not in, so
+  it was left out with a warning; now a build that does not find it stops.
+- **The Linux SDK carries an FFmpeg without its GPL parts.** It had Ubuntu's build,
+  which is under the GPL with x264, x265 and Xvid, and so was every application that
+  shipped the SDK's libraries. `scripts/ffmpeg-lgpl.sh` builds FFmpeg 4.4.9 under the
+  LGPL, with the same file names, and `scripts/sdk-bundle-deps.sh` puts it into the SDK
+  (`UC_SDK_FFMPEG`) with its licence and source in `licenses/FFmpeg/`. M4A, video and a
+  call's VP8 picture work as before; the packages keep Ubuntu's, with which UltraVideo
+  writes H.264.
+  - `scripts/sdk-linux-clean-consumer.sh` stops when a GPL build of FFmpeg, or an
+    encoder only that brings, is in the SDK.
+  - The SDK guide names what else in the core is under the GPL or the AGPL: MuPDF,
+    Poppler and Ubuntu's libvips.
+
+#### 2026-12-30 *0.9.806*
+- **UltraCloud speaks Cloudflare R2** (`R2Provider`, id `r2`): a bucket of
+  the person's own Cloudflare account, offered wherever an application adds a
+  cloud account - UltraFiler carries it as a drive, UltraMail shares a file
+  from it. It browses, uploads, downloads, deletes, renames and makes folders
+  and links.
+  - Every file goes into R2's Standard storage class, whatever the bucket's
+    default is.
+  - It signs in with the Access Key ID and the Secret Access Key of an R2 API
+    token. A link is the bucket's public address when it has one, otherwise a
+    signed one that ends after 7 days, R2's limit; `ShareLink::expiresAt` says
+    when.
+  - A file over 100 MiB goes up in parts, straight from the disk; what
+    arrives is checked against a SHA-256 of what was read, and an upload
+    called off leaves no parts behind.
+  - How to make the token and what to enter:
+    `Docs/Modules/UltraCloud/README.md`, *Cloudflare R2*.
+- **AWS Signature Version 4** for a service that speaks S3:
+  `AwsSignRequest` and `AwsPresignUrl` (`UltraCloudAwsSignature.h`).
+- **The add-account dialog's hint is there again after the provider is
+  changed.** Chosen from the list, *FTP / SFTP server* showed no hint at all;
+  now the hint and the *default account* switch lie under the form's rows and
+  are as tall as their text, in every language.
+- **UltraCloud says when a Nextcloud, Dropbox or OneDrive link ends, also when
+  the service decided it.** `ShareLink::expiresAt` was only ever the date the
+  application had asked for, so a link that ends because the server's
+  administrator, the Dropbox team or the organisation wants it so looked like
+  one that stays. It is now read from the service's answer, and an earlier
+  date than the one asked for counts.
+- **UltraNet names the length of a request without a body.** A PUT, POST or
+  PATCH with nothing in it went out without a `Content-Length`, which servers
+  such as Amazon S3 and Cloudflare R2 refuse (411). It says
+  `Content-Length: 0` now - synchronous, asynchronous and in a session -
+  unless the request names a length of its own.
+
+#### 2026-12-29 *0.9.805*
+- **Opening a microphone could crash the program, now and then.**
+  `UltraCanvasAudioRecorder::Start` started the device first and set up the
+  packetiser, the buffer and the frame count behind it - while the device's
+  own thread was already writing to them when it delivered at once. That
+  ended in a segmentation fault in one of four runs of the call engine's
+  test on a machine whose only sound device is ALSA's `null`, and the start
+  of a recording could be lost. Everything the device's thread writes is set
+  up before the device starts now, `Start` while recording begins again with
+  the device stopped in between, and a device that does not start leaves the
+  recording made before. `Tests/AudioRecorderStartTest.cpp` runs the recorder
+  against a device that delivers before its start has returned.
+- **Demo app: the spell checker page shows how a correction is chosen.** Two more
+  examples to click, in English, German, French and Spanish: "fliter" becomes
+  "filter" and not "flitter", because it has the same letters, and "wierd"
+  becomes "weird", which is more common than "wired".
+- **UltraRTC: a preferred device is found by its name, and a change answers
+  what came of it** (API 0.4.0). `UltraRtcDevices` has `microphoneName`,
+  `speakerName` and `cameraName` beside the ids: a device that is not there
+  under its id - ALSA numbers its cards, and Linux its cameras, as they come -
+  is looked for by the name it is listed with before the system's default is
+  used. `UltraRtc_SetPreferredDevices` returns `UltraRtcDevicesMoved`: for the
+  microphone, the speaker and the camera whether the one in use moved, fell
+  back to the default, was kept because neither opened, or was lost. A track
+  whose Start call failed, or that lost its device, is given one at the next
+  choice, or when the same one is set again and is there by now - so is one
+  whose device went silent because it was unplugged; it was forgotten, and
+  stayed without for the rest of the call.
+
+#### 2026-12-29 *0.9.804*
+- **UltraCanvasColumnsTreeView: Arabic and Hebrew column titles stood on the
+  wrong side.** A title or cell that starts with a right-to-left letter was drawn
+  at the opposite side of its column, away from the numbers under it. A column's
+  `alignment` is now the side its texts are on whatever their direction.
+- **`UltraCanvasColumnsTreeView` can be sorted by its columns.** A click on a
+  column's title calls the new `onHeaderClicked` with its index, and
+  `SetSortIndicator(column, ascending)` shows a small triangle beside the title
+  of the sorted column, as `UltraCanvasListView` does it. The owner sorts: the
+  cells are texts, and only it knows the numbers behind them.
+  `TreeColumnStyle::sortIndicatorSize` is the triangle's size.
+- **A click on the column titles of an `UltraCanvasColumnsTreeView` no longer
+  clears the selection.** It was taken for a click beside the rows.
+- **UltraCanvasHardwareInfo's report is in the interface's language**, in all 29
+  translations: the names of the rows, the titles, the notes on what cannot be
+  read, the words the system answers with, and the numbers. `BuildReport`,
+  `ToText` and `UltraCanvasHardwareInfoPanel` were English in every language.
+  `ToJSON` stays English.
+  - **`HardwareProperty::id`** is new, the same in every language: find a row by
+    it, not by `name`.
+  - **`HardwareSnapshot::warnings` holds `HardwareWarning`** - a `HardwareNote`
+    and the technical `detail` - where it held strings. The report shows one
+    sentence for each note; the JSON has the details as before.
+  - A kind of processor core and a USB controller are groups with rows of their
+    own. Two caches of one name (a hybrid processor's), and two memory modules
+    the firmware names alike, are told apart in the panel.
+  - `CPUInfo::emulation` is what the program was built for and what it runs on:
+    "x64 → ARM64".
+- **UltraCanvasHardwareInfo: the memory installed, apart from what the system can
+  use.** `MemoryInfo::installedBytes` is what the modules add up to
+  (`GetPhysicallyInstalledSystemMemory` on Windows, `hw.memsize` on macOS, the
+  device manager's database on Linux, which needs no root); `totalBytes` stays what the system can
+  use. The report's *Installed* row showed `totalBytes`, which on a machine with
+  built-in graphics is gigabytes less than what is in it: the rows are now
+  *Installed*, *Usable* and *Reserved for hardware*, and *Usable* alone where the
+  installed memory is not known. The JSON has `installedBytes`.
+- **Windows: the memory modules, slots and chassis type were missing** on every
+  machine whose firmware table has a record without strings before them, which is
+  usual. Such a record ends in two zero bytes; only one was skipped, so every
+  record behind it was read a byte off. The parser is shared now
+  (`HardwareInfoBackend::ParseSmbiosTable`) and tested.
+- **`UltraCanvasHardwareInfo::ListProcessMemory` and `GroupProcessMemory`**: the
+  memory each running process holds, and the same by application, on Linux,
+  Windows and macOS.
+- **Linux: the memory modules and slots without root.** The firmware's records
+  are for the administrator only, so everybody else saw no modules and no
+  installed memory. Both come from the device manager's database now
+  (`/run/udev/data/+dmi:id`, systemd 248 or later) when the records themselves
+  cannot be read.
+- **The text filter of a list ignores capitals in every script.** "über" found no
+  "Übersetzer" in a list behind `UltraCanvasListSortFilterProxy`, nor "привет" a
+  "Привет": only A to Z were taken alike. `GetFilterText()` now returns the text
+  as it was typed.
+- **Accents may be left out of a search**, for a keyboard that does not have them:
+  "uber" finds "Übersetzer", "strasse" finds "Straße". An accent that is typed has
+  to be there.
+- **`UltraLocalisation::ContainsText`** is that search for any other field, and
+  `StartsWithText` the same at the beginning of a text.
+- **The suggestions under a text field, the message centre and the translation
+  editor search this way too** (`UltraCanvasAutoComplete`, `UltraCanvasMessageCenter`,
+  `UltraCanvasLocalisationEditor`).
+- **Of two quick clicks on a column heading the second counts too**, in
+  `UltraCanvasListView` and in the Details view of `UltraCanvasFilerWidget`. The
+  list ignored it; the file display took it for a double-click on the file
+  scrolled under the heading, and opened that. In a list whose columns can be
+  resized, the second of two quick presses on a border now drags it.
+- **Names with accents are sorted with their letter.** "Übersetzer" came after
+  "Zoom" in every sorted list: names were compared by the codes of their
+  characters. They are now in the order of the interface's language - ü with u
+  in German, å ä ö after z in Swedish, ł after l in Polish - in
+  `UltraCanvasListSortFilterProxy`, `UltraCanvasTreeView`,
+  `UltraCanvasFilerWidget`, the folders of the file dialog, the alphabetical
+  list of tabs, the installed applications, the removable drives, the Wi-Fi
+  networks and Bluetooth devices, the message centre's messengers and Zulip's
+  contacts. Names without accents keep the order they had.
+- **`UltraLocalisation::CompareText` and `CompareNatural`** compare two names for
+  such a list; the second takes a number for what it is ("Part 2" before
+  "Part 10").
+- **QRreader, a new application** (`Apps/QRreader`, `BUILD_QRREADER`): reads
+  the QR code in a picture that is opened, dropped or pasted, shows where its
+  link goes and opens it. In the Linux, Windows and macOS packages; left out
+  of a build without zbar.
+- **`QRCodeUtils::ScanQRCodePicture`: a still picture read thoroughly.** The
+  scans for camera frames look once, against one threshold for the whole
+  picture, and missed codes at one pixel per module, light on dark, in a pale
+  print or in uneven light. The new one enlarges a small picture, brings a
+  large photo down (and tries again larger), reads it against its local
+  brightness and then as light on dark; QR codes only, corners in the
+  picture's own pixels. Takes a `UCImage`. `ScanQRCodeFile` and
+  `ScanQRCodeImage` are unchanged.
+- **`UltraCanvasZoomPanImage::GetShownImageRect`**: where the picture lies in
+  the element at the current zoom, for marks a subclass draws over it.
+- **A dashed border goes round its rounded corners.** The four sides were
+  stroked one by one along their straight parts, so every rounded drop zone
+  had gaps at its corners.
+- **Linux: a drop that brings no file ends the drag for the window.** A
+  picture dragged out of a web page is offered as its address: the window had
+  its `DragEnter` and `DragOver` and then heard nothing, so a drop highlight
+  stayed lit until the next drag. It gets a `DragLeave` now, on X11 and on
+  Wayland.
+- **QRreader is an Android and an iOS app as well** (`libQRreader.so`,
+  `QRreader.app`; `BUILD_QRREADER`). `android-build.yml` and `ios-build.yml`
+  build and package it and run it on an emulator and on a simulator, where it
+  must read a poster. zbar is in both sysroots now, from the macOS overlay
+  port, so the framework's QR code reader works on Android and iOS. The
+  Android app is attached to each release (`QRreader-Android-arm64.apk`).
+- **`UltraCanvasApplicationBase::SetOpenFilesHandler`**: the files another
+  app opens with this one or shares with it (`UltraCanvasApplication.h`).
+  Android's `ACTION_VIEW`, `ACTION_SEND` and `ACTION_SEND_MULTIPLE` and iOS's
+  "Open in" arrive as paths of copies, at the start and while the application
+  runs. An app names its file types in its manifest or `Info.plist`.
+- **`OpenAppSettings`** (`UltraCanvasUtils.h`): the app's own page in a
+  phone's settings, for a permission that was refused.
+- **iOS: opening a picture offers the photo library.** A file dialog whose
+  filters name JPEG asks *Photo library* or *Files*; the library is the
+  system's picker, which needs no permission and gives HEIC photos as JPEG.
+  Until now only the Files app could be reached, where a phone's photos are
+  not.
+- **Android: closing the camera no longer freezes the application.** It did
+  whenever a preview frame was just being read, in every application with a
+  camera (`VideoBackendAndroidCapture.cpp`).
+- **iOS: the camera's picture is upright** however the phone is held, in the
+  preview and in a recording.
+- **`UltraCanvasVideoRecorderElement` as a viewfinder**:
+  `VideoRecorderStyle::previewFit` (the camera filling the element) and
+  `cornerRadius`; without a record button, elapsed time and camera list there
+  is no bar. "Starting camera…" and "Camera off" are translated and centred.
+- **The camera's light and zoom**: `UltraCanvasVideoRecorder::HasTorch`,
+  `SetTorch`, `GetMaxZoom`, `SetZoom`, for the preview and a recording, on
+  Android and iOS (the light also on a Mac whose camera has one).
+  `UltraCanvasVideoRecorderElement` zooms with two fingers on the preview
+  (`onZoomChanged`, `VideoRecorderStyle::pinchZoomLimit`), in every
+  application with a camera. New icon `media/icons/flashlight.svg`.
+- **`SetCameraBackend`** (`IVideoBackend.h`): a test gives the application a
+  camera of its own.
+- **`RequestCameraPermission` answers on the UI thread** on every platform; on
+  macOS and iOS the callback ran on a thread of the system's.
+- **Pictures in spreadsheets.** A sheet holds pictures (PNG, JPEG, GIF, BMP,
+  TIFF, WebP, SVG, EMF, WMF) anchored to its cells, above them and under its
+  charts: `SpreadsheetPicture` in the new `UltraCanvasSpreadsheetPicture.h`,
+  kept by `SpreadsheetSheet::GetPictures`. The grid inserts one at the active
+  cell at its own size (`InsertPictureFromData`, `InsertPicture`), draws it,
+  and selects, moves, resizes (a corner keeps the proportions), deletes,
+  copies, cuts and pastes it - each an undo step
+  (`UndoActionType::PictureChange`); `onPictureSelectionChange` and
+  `onPicturesChange` tell the host. Pictures move with inserted rows and
+  columns, keep their size when columns are fitted under them after a load,
+  and print and export to PDF where they stand.
+- **.xlsx and .ods keep a sheet's pictures, with their alt text.** .xlsx
+  writes an `xdr:pic` in the drawing the sheet's charts share, the bytes in
+  `xl/media` with an image relationship and a `Default` content type; .ods a
+  `draw:frame` with a `draw:image` of `Pictures/`, listed in the manifest.
+  Excel's one-cell anchors and LibreOffice's frames anchored in a cell are
+  read too. LibreOffice opens both and shows the pictures where they stand.
+- **M4A opens on Windows, macOS, iOS and Android.** `.m4a`, `.m4b` and `.aac` - what
+  iPhones and iTunes write - go through the system's own decoder: Media
+  Foundation (`AudioDecoderWindows.cpp`), AudioToolbox
+  (`AudioDecoderApple.cpp`) and Android's MediaCodec
+  (`AudioDecoderAndroid.cpp`), as GStreamer does it on Linux. Apple Lossless in
+  `.m4a` comes with it on Windows, macOS and iOS, Windows Media Audio on Windows,
+  Matroska audio on Windows and Android. No library and no licence is added to
+  these packages.
+- **The Linux package plays M4A and video as unpacked, on every distribution.**
+  It brings the GStreamer it was built with (Ubuntu 22.04's, 1.20), and
+  GStreamer's codecs are plugins that load only into their own version or a newer
+  one. On a newer distribution none of the installed ones fitted, whatever was
+  installed; on Fedora, Arch and openSUSE it did not look where they are.
+  `package-linux.sh` now puts the matching plugins, gst-libav for AAC and H.264
+  among them, into `lib/gstreamer-1.0`, and the launchers read
+  `scripts/gstreamer-env.sh` to use them; `package-store-app.sh` carries them
+  into the UltraStore packages. The system's own plugins are used as well where
+  the version is the same.
+- **The list of audio formats is true for the computer it is read on.** Linux
+  offered `.m4a`, `.aac` and `.wma` in every open dialog and failed on each
+  file when GStreamer's `gst-libav` plugins were not installed. The codec
+  registry now asks the system's decoder, once, and only when somebody wants to
+  know whether a sound can be read: asking starts GStreamer, seconds the first
+  time on a computer, which a program that saves a picture or lists a folder
+  does not pay. What it does not decode is not offered, and the message names the
+  plugin package. AIFF was listed on Linux
+  only and is read everywhere (miniaudio).
+  - `AudioCodecs::PlatformDecodes`, `PlatformDecoderName` and `AacLibraryName`
+    replace `HasPlatformAudioDecoder`.
+  - Several threads asking the registry for the first time wait for the whole
+    list; one of them could see half of it.
+- **A sound file GStreamer cannot read fails at once**, not after ten seconds
+  with the window standing still: a cut-off `.m4a`, a format with no plugin.
+- **The Mac packages save Opus.** `libopusenc` was in them all along, but
+  vcpkg's comes without a pkg-config file and the build did not find it; it is
+  now looked for by its files too.
+- **Android and iOS open and save Ogg Vorbis and Opus**: libvorbis, opusfile and
+  libopusenc are in both sysroots, and both builds fail without them.
+- `Tests/AudioDecodeTest.cpp` holds the list to a sample file of every format,
+  on Linux, Windows and macOS (`ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS`,
+  `UC_AUDIO_EXPECT`), and the Linux package to its own plugins; the iOS check
+  opens and saves them in the simulator, and MobilePC's emulator test opens an
+  `.m4a` in UltraViewer (`UltraCanvasMediaViewer::GetSoundDuration`).
+- **Tables keep their own lines.** Changing a table's properties no longer
+  makes every line the first cell's width and colour, or every cell the first
+  cell's padding and alignment. Turning on the header row of a Word table with
+  a thick frame round thin inner lines, or with lines on some sides only,
+  keeps all of them. A width, colour, padding or alignment chosen in the Table
+  properties dialog still goes to every line or cell, and the other
+  properties stay as they were. `RichTableProperties` has the new
+  `borderWidthMixed`, `borderColorMixed`, `cellPaddingMixed` and
+  `verticalAlignMixed` flags.
+- **A double-click on a document's chart selects it.** Before, it opened the
+  chart's frame for words, an empty text box in the chart's place.
+  `UltraCanvasRichTextEdit::onChartActivated` gives the chart to the host,
+  which can open its data (UltraOffice's *Chart data*).
+
+#### 2026-12-29 *0.9.803*
+- **A label measures its text once per width.** A layout pass asks each label
+  for its size many times over - for a table cell its narrowest, its natural
+  and its final width, and again for every flex box and scrollbar pass around
+  it - and every answer shaped the text anew. `UltraCanvasLabel` now keeps
+  what it measured until the text, the font, the wrap or an inline image
+  changes. Laying out an HTML page of tables takes about a third of the time
+  (a 120-row table in UltraMail's reading pane: 290 ms before, 92 ms now).
+  `GetTextMeasurementCount()` counts the measurements, for a test.
+- `UCTextLayout` asks Pango for the font's ascent and descent only where it
+  uses them (centring a line in a font without a cap height), not at every
+  measurement.
+
+#### 2026-12-29 *0.9.802*
+- **`UltraCanvasVideoRecorder` keeps its state and its last error safe between
+  threads.** When a camera failed to open, the capture backend's thread and
+  the caller's both wrote the error at the same moment, without a lock.
+  `GetLastError()` returns a `std::string` now, not a reference to one that
+  the next error writes over.
+
+#### 2026-12-29 *0.9.801*
+- **Audio: a stream opens the device it names.** The miniaudio backend read
+  no stream's `deviceId`: `AudioCaptureConfig::deviceId`,
+  `AudioPlaybackConfig::deviceId` and
+  `UltraCanvasAudioPlayer::SetOutputDevice` were kept and never used, so
+  every player, recorder and call opened the system's default device
+  whatever was asked for. A stream now opens the device named, and one that
+  is not there (any more) opens nothing - `""` opens the default, as before.
+  `AudioDeviceInfo::id` is no longer the device's place in the list
+  (`"in:2"`, another device after anything was plugged in) but what the
+  system's own sound API calls it, behind `in:` / `out:` - a PulseAudio
+  source or sink, a WASAPI endpoint, a Core Audio UID, an ALSA device - so
+  it is the same after a restart and can be kept in a settings file.
+- **UltraRTC: the devices an application chose for its calls** (API 0.3.0).
+  `UltraRtc_SetPreferredDevices({microphone, speaker, camera})` sets what
+  `UltraRtc_StartMicrophone`, `UltraRtc_StartPlayback` and
+  `UltraRtc_StartCamera` open when their `deviceId` is `""` - the system's
+  default for a field left empty, and where the chosen device will not open
+  (unplugged since it was chosen): a call with the wrong microphone is
+  heard, one with none is not. A device in use that was started with `""`
+  moves to the new choice at once, so a call in progress goes on with it.
+  `UltraRtc_GetPreferredDevices` reads the choice back. Kept before
+  `UltraRtc_Initialize`, across `UltraRtc_Shutdown`, and in a build without
+  an engine. ChatCube's *Settings > Calls and sounds > Devices* is built on
+  it.
+- **Windows: a crashed program could hang instead of ending.** Writing the
+  crash dump stopped every other thread; when one of them was just allocating
+  memory or loading a library, the program waited for it for good, with no
+  report and an empty dump. A second process writes the dump now: the program
+  itself, started once more for only that. `CrashReporterTest` crashes a
+  program while four threads allocate without a pause.
+- **`package-macos.sh --mas-app`: each store app declares its encryption.**
+  `mas_export_compliance_of` holds the declaration: `true` or `false`, and
+  later the export compliance code App Store Connect issues. It is written
+  into the store bundle's Info.plist as `ITSAppUsesNonExemptEncryption` and
+  `ITSEncryptionExportComplianceCode`, so App Store Connect stops asking the
+  export questions for every build. `--mas-app` refuses an app without a
+  declaration.
+- **UltraRTC's module docs are compiled in CI.** The README's first example
+  called the reader's own `Signal`, `Decode` and `Show` without declaring
+  them, and the probe example of `ApiStatus.md` the test tool's macros; both
+  declare them now, and `Docs/Modules/UltraRTC` is on
+  `check_doc_examples.py`'s list of checked module docs
+  (`CHECKED_MODULE_DOCS`, `doc-examples.yml`).
+- **Closing a video could end the application on macOS and iOS.** The player
+  stopped asking for frames, but did not wait for the one being fetched on its
+  own thread, which went on with a player that was gone; an end-of-clip notice
+  still on its way did the same. Closing now waits for the frame and drops the
+  notice. The iOS check closes a video 25 times while it plays.
+- **A frame callback may ask the player for its position while the player is
+  being destroyed.** On macOS, iOS, Android and Windows on ARM that ended the
+  program.
+
+#### 2026-12-29 *0.9.800*
+- **A slider takes the keyboard focus: the arrow keys, Home, End and Page Up /
+  Down move it, as its documentation said all along.** `UltraCanvasSlider`
+  handled the keys but never accepted the focus (`AcceptsFocus()` was the
+  default, `false`), so no key ever reached it. Now a press or Tab gives it
+  the focus, in every style.
+  - The focus shows: a rim on the handle, on a knob's cap and a field's
+    outline, or a frame around a style with no handle
+    (`SliderVisualStyle::hasFocusRing`, `focusRingColor`; the theme's focus
+    role).
+  - `SetFocusOnClick(false)`, as on `UltraCanvasButton`: Tab reaches the
+    slider, but a press leaves the focus where it was. Set where the view
+    beside the slider has arrow keys of its own, which go on working after a
+    drag: the options, layer opacity and Adjust panel of UltraPaint, the
+    options and the display quality of ArtCreator, the inspector, zoom and
+    volume of UltraVideo, the media viewer's picture adjustments, the font
+    viewer's size, the audio player and recorder, and the zoom of the profile
+    picture's frame. `SetAcceptsFocus(false)` makes a slider no stop at all.
+  - Keys held with Ctrl, Alt or the command key pass the slider by, so
+    shortcuts like Alt+Left still reach the window.
+  - Two handles: Tab goes from the lower handle to the upper and then on to
+    the next element (it used to go round between the two for good); the handle
+    pressed last is the one the keys move; with none active both move and keep
+    their distance; Home, End and Page Up / Down work there too.
+    `GetActiveHandle()` says which handle is active.
+
+#### 2026-12-29 *0.9.799*
+- **Demo app: Tools > Translation.** A text on the left, its translation on the
+  right while you type, made on this computer: no server, no account. German,
+  English, French, Portuguese, Russian and Spanish, with an example for each.
+  - A language is downloaded once (about 65 MB) when you press its button, and
+    can be stopped, continued and removed there. ChatCube uses the same ones.
+  - Not on the browser's demo.
+- **Spell checker: a word with the same letters in another order is taken first.**
+  "fliter" becomes "filter" like "fitler" does ("flitter" was as close, so
+  nothing happened), and letters mixed up over a few places are corrected as you
+  type: "dymanic", "procotol", "envorinment".
+  - Of several words as close, the one that is far more common is meant: "wierd"
+    becomes "weird" and not "wired", "glas" becomes "glass". A rare word is no
+    longer put in where a common one is nearly as close: "fiter" stays marked,
+    with "fitter" and "filter" to choose from. The lists of common words have
+    5000 words for each of 27 languages now, 3000 before.
+  - Measured on misspellings people had corrected themselves: of 100 English ones
+    49 are put right while typing (44 before) and 6 wrongly (5); of typical
+    French slips 59 (51) and 4 (6), of German ones 36 (32) and 3 (3).
+  - `SpellCheckText::SortByCloseness` takes the language as a third parameter.
+
+#### 2026-12-29 *0.9.798*
+- **X11: windows no longer freeze while a screen saver window is up.** The
+  framework asked the X server for a backing store for every window, and the
+  server does not bring that copy to the screen while any program's saver
+  window - a screen locker's, for one - is up. Each window now has a picture
+  of its own on the server instead, as on the other platforms: frames are put
+  together in it and copied to the window, and a part that comes to light is
+  copied from it without anything being drawn again.
+- **UltraCanvasSystemPower: a screen saver timeout above 9 hours is put
+  back.** On X11, where the server had been started with such a one, serving
+  the idle inhibition ended the program with an X error; one above 18 hours
+  came back as a far shorter one.
+- **Test `WindowExposeTest`:** what the screen shows of a window after another
+  program's window, a menu or a tooltip was in front of it, and while a screen
+  saver window is up.
+
+#### 2026-12-29 *0.9.797*
+- **UltraIM: a message can be edited before it was sent.** `UltraIM_EditMessage`
+  takes one that is still being uploaded or not even handed to its provider yet
+  (`UltraIM_AnnounceMessage` says that it exists): the words go along when they
+  can, else they are kept and passed on as an edit once the network has the
+  message. `UltraIM_CanEditMessage` says whether a message can be changed now;
+  the new event `MessageEditFailed` brings an edit that was refused afterwards,
+  with the words that stand.
+  - Providers: `GetEditSupport()` (`UltraIMEditSupport`: captions, an outbox of
+    its own, words asked for when the file is up) and `UltraIM_WordsToSend`.
+    `ULTRAIM_PLUGIN_HOST_ABI_VERSION` is 27: modules built for 26 are skipped
+    until they are rebuilt.
+  - Captions of sent pictures and videos can be changed in Matrix, Telegram
+    (`editMessageCaption`), Signal (the file goes with the edit), Mastodon,
+    Mattermost, Zulip and ChatCube Direct. In Direct an edit no longer
+    overtakes the message it changes, and a large file still being stored
+    takes the new words along.
+  - An edit that Matrix, Telegram, Signal, Mastodon, Mattermost or Zulip
+    refuses is told; it was dropped without a word.
+- **UltraIM, Mastodon: a picture just sent lost its file on this device** when
+  the message before it in the chat had been edited: the next look at the server
+  replaced the record, and the picture was fetched again.
+
+#### 2026-12-29 *0.9.796*
+- **A touchpad scrolls by how far the fingers moved, and no longer steps
+  every widget once per event.** Where the platform measures the wheel's
+  travel (`UCEvent::wheelNotches`), a touchpad sends dozens of small events a
+  second. Each was a whole notch to every element: on Windows a short swipe
+  scrolled a list by pages, stepped a spinner many times and zoomed a diagram
+  out of sight. The application now sorts a measured event out before an
+  element sees it (`UltraCanvasApplicationBase::DispatchMeasuredWheel`):
+  - An element that moves by an amount overrides the new
+    `UltraCanvasUIElement::OnWheelTravel` and takes the travel as it comes.
+    `UltraCanvasContainer` (through `UltraCanvasScrollbar::ScrollByTravel`),
+    `UltraCanvasListView`, `UltraCanvasTreeView`, `UltraCanvasTextArea`,
+    `UltraCanvasFilerWidget`, `UltraCanvasAlbum`, `UltraCanvasFontViewer`,
+    `UltraCanvasPDFView` and the media viewer's picture do: a fraction of a
+    notch moves its share at once, a whole notch glides the distance it
+    always did.
+  - Every other element gets a `MouseWheel` event with whole steps in
+    `wheelDelta` - and `wheelNotches` 0 - each time the travel adds up to
+    one. `OnEvent` never sees a fraction, so code that counts steps is right
+    as it stands, in the framework, the plug-ins and the applications.
+  - The wheel climbs from the element under the pointer as before. Once an
+    element has taken a step event, the scroll view around it is no longer
+    offered the travel in between, so a chart that zooms by the notch does
+    not have its page scroll under it.
+  - A sideways wheel's travel goes on as whole steps.
+  - A window event filter for `MouseWheel` sees the travel as it comes
+    (`wheelNotches` not 0) and then the whole steps; one that counts steps
+    acts on the latter.
+  - New helpers in `UltraCanvasSmoothScroll.h`: `UltraCanvasWheelSteps` (the
+    whole steps in a stream of travel), `UltraCanvasSmoothScroll::MoveByTravel`,
+    and `UCEvent::WheelTravel()`. A class derived from `UltraCanvasContainer`
+    opts in with `ScrollByWheelTravel`.
+  - **Behaviour changes:** on Windows and macOS a touchpad swipe moves
+    step-counting elements once per notch of travel, not once per event; on
+    macOS a trackpad scrolls a container about 1.5 px per point (each point
+    was taken for a notch). A mouse wheel behaves as before everywhere.
+- **Wayland and the web pass the measured travel through.** Both added
+  smooth scrolling up into whole notches themselves, so a zoom there could
+  only go by the timing of the events. The Wayland layer now sends a frame's
+  axis value as `wheelNotches` (10 to a notch, as before; a wheel's discrete
+  step is one notch) and the web layer each wheel event's delta (100 px or 3
+  lines to a notch); the application does the adding up for the elements
+  that count steps, so they get the same notches as before.
+  - `UCEvent::wheelTouchpad` marks travel that came from fingers on a touch
+    surface, where the compositor says so (Wayland's axis source). Scrolling
+    keeps its notches; `UltraCanvasWheelZoomStep` takes a third of them
+    (`kTouchpadShare`), which is what the timing rule gave a dense stream.
+  - The PDF page and the picture now zoom by the travel on Wayland and the
+    web as on Windows and macOS. X11 reports wheel buttons and stays on the
+    timing rule.
+- **Media viewer: the Details panel and the note view stay dark under a
+  light theme.** Their text areas followed the application's theme, and a
+  light one coming round again showed the facts black on white inside the
+  dark frame.
+
+#### 2026-12-28 *0.9.795*
+- **CI: iOS is built only for a mobile app.** A push to `main` starts the iOS
+  build when it changes an app made for iPhone or iPad (today ChatCube) or
+  code only iOS apps are made of, no longer for every change to shared code,
+  `CMakeLists.txt` or DemoApp. It takes two of the few Macs GitHub gives the
+  project, and its waiting jobs held up the other builds. A pull request gets
+  it with the label `ci:ios`, for the same changes or when somebody asks for
+  an iOS build; it can still be started by hand on any branch.
+- **CI: a change to ChatCube starts no iOS build either.** The iOS build runs
+  on `main` only when code that nothing but an iOS app is made of changes, and
+  otherwise when it is asked for: with the label `ci:ios` on a pull request,
+  or by hand - as before ChatCube is published for iPhone or iPad.
+- **Programs of the Linux packages start with the computer.** Their entry in
+  the startup list named the program itself, which does not find the package's
+  libraries, so nothing started. It now names the package's launcher script,
+  and an UltraStore runtime with its library path (`UltraCanvasLaunchAtLogin`
+  1.1.0; ChatCube, UltraToDo).
+- `LaunchAtLoginEntry::background` for a program without a window (on macOS
+  started as itself, not through `open`), `LaunchAtLoginAvailable(entry)`, and
+  `LaunchAtLoginArguments(entry)` to start now what the entry starts at the
+  next sign-in.
+
+#### 2026-12-28 *0.9.794*
+- **Charts write their numbers in the person's regional format.** Axis
+  labels, value labels, legends and tooltips read `100,00` where the decimal
+  mark is a comma; they had a point in every language. All chart types, the
+  chart engine's and the older ones. Whole numbers stay ungrouped, but for the
+  histogram's pixel counts, which take the region's group mark as well.
+  - A legend interval in brackets is `[0,5; 1,5]` where the comma is the
+    decimal mark, so its two numbers stay apart.
+  - New: `Plugins/Charts/UltraCanvasChartNumber.h` - `ChartNumber`,
+    `ChartNumberShort`, `ChartNumberText` - for a chart's own formatter.
+- **UltraAffiliates is built and packaged with the other applications.** The
+  affiliate programme of the ULTRA OS store has a window of its own
+  (`Apps/UltraAffiliates`, `BUILD_ULTRAAFFILIATES`), with a changelog and a
+  version of its own (`Docs/UltraAffiliates/`). Its client's test,
+  `UltraAffiliatesClientTests`, runs with the others.
+
+#### 2026-12-28 *0.9.793*
+- **`UltraCanvasHardwareInfo::GetComputerForm`**: whether the computer is a
+  laptop, a tablet, an all-in-one or a desktop (`ComputerForm`), from the
+  chassis type each platform spells in its own way. On Windows an all-in-one
+  and a hand-held now have a chassis type at all; it was left empty.
+- **Eleven clock designs on the gauge element.** `UltraCanvasGaugeDiagramElement`
+  in `GaugeMode::AnalogClock` takes `SetClockDesign`: a station clock, a minimal
+  one, Roman numerals, rings and flaps - until now UltraDesktop's own - and, new,
+  a pilot's watch, a Bauhaus dial, a sky with the sun and the moon, a clock
+  radio's red segments and plain figures. `SetClockSeconds(false)` leaves the
+  seconds out, `SetClockHours` counts 12 or 24, `SetClockCompact` makes the
+  classic dial fill the element. `UltraCanvasGaugeClockDesigns.h` lists them with
+  their names and ids; the demo shows them on **Gauges > Clocks**.
+- **`UltraCanvasGalleryPicker::SetPictureBackground`**: the ground the pictures
+  lie on, white until set. A title wider than its tile is drawn smaller, not cut.
+- **`UltraCanvasDesktopShell::ListScreens` says what a monitor is called.**
+  `DesktopScreenInfo::model` is the monitor's own name (`DELL U2720Q`), where
+  `name` is only its connection (`DISPLAY2`, `HDMI-1`), and
+  `DesktopScreenInfo::builtIn` marks the computer's own panel. From the EDID on
+  X11 and Windows, the compositor's word on Wayland, the display's name in
+  System Settings on macOS; empty where the monitor does not say.
+- **`UltraCanvasHardwareInfo::GetComputerModelName`**: the computer's model as
+  its owner knows it - `XPS 13 9310`, `ThinkPad X1 Carbon Gen 9` instead of
+  Lenovo's type number `20XW004AGE` - empty for a board's placeholder.
+  `SystemInfo::productFamily` is new with it (Linux and Windows).
+- **`UltraCanvasScreenPicture`: a screen drawn as what it is.** A monitor on
+  its stand, a laptop with its keyboard or a tablet (`ScreenPicture::ShapeOf`,
+  `Make`), its name as a person knows it (`TitleOf`) and its size, resolution
+  and DPI in words (`MeasuresOf`, `LineOf`), for every place where a screen is
+  chosen. What the screen shows is the caller's, up to the real capture of it
+  (`Capture`). Moved out of UOS-Settings, which draws its screens with it as
+  UltraSnip and ChatCube now do.
+- **Kanban board: "+ Add card" in the user's language.** The line at the foot
+  of each column was English whatever the language.
+- **`UltraCanvasDesktopShell::ListScreens` says how large a monitor is.**
+  `DesktopScreenInfo::widthMillimetres` and `heightMillimetres` are the size the
+  monitor reports, `DiagonalInches()` and `Dpi()` what follows from it (27.0
+  inches and 163 DPI for 597 x 336 mm and 3840 x 2160), `pixelWidth` and
+  `pixelHeight` the resolution in the monitor's own pixels, also on a scaled
+  Wayland output and a Retina display. On Windows and X11 from the EDID, on
+  Wayland from the compositor, on macOS from Quartz. 0 where the monitor gives
+  no size, sends an aspect ratio in its place, or the platform made one up.
+- **Settings page kit: icons and cards.** `AddSection(id, text, iconFile)` puts
+  a coloured icon before a section's name, `MakeCard` makes the framed box of a
+  group of settings, and `SelectPage` scrolls the page's row into view - with
+  several sections open it could stay below the tree's edge.
+- **Gallery picker: small galleries as a choice.** A title that is wider than
+  its tile runs over several lines where the tile has room, `SetSpacing` and
+  `WidthFor(columns)` fit a gallery into a form, and a disabled gallery is
+  grayed out and takes no click or key.
+- **Colour swatch bar: a round "automatic" swatch.** It was drawn square
+  whatever `cornerRadius` said, so its corners stuck out of a round ring.
+- **Wayland: a window shown again after `Hide()` keeps its name.** The
+  compositor forgets a window's title, application id and size limits when it
+  is hidden; the window now says them again, so a program that goes to the
+  background and comes back is no nameless entry on a taskbar.
+- **X11: windows fit a second monitor of another scale.** On a laptop with a
+  170 DPI panel and a 93 DPI monitor beside it, a window made for the monitor
+  was sized with the laptop's scale: the desktop there left the right and the
+  bottom of the screen black, and a board on it was far too large. A window
+  placed before it is shown now has its size in the pixels of the monitor it
+  goes to.
+
+#### 2026-12-28 *0.9.792*
+- **Album widget: a scroll that never waits for a picture**
+  (`AlbumConfig::decodeInBackground`, off by default). Tiles are decoded on
+  worker threads to the screen's own pixels, the ones a scroll reaches next
+  beforehand, and copied instead of resampled. A thumbnail made for a tile far
+  out of view no longer repaints the album.
+- **New `UltraCanvasPictureDecodeQueue`**: that background decoding for any
+  view that scrolls through pictures.
+- **The photo library shares, deletes and marks favourites**
+  (`UltraCanvasPhotoLibrary::Perform`, `CanPerform`), on Android.
+- **Media viewer, phone layout: "Fit to screen"** in the menu, only while the
+  picture is enlarged or reduced (`IsZoomedToFit()`).
+- **Android: a frame reaches the screen with less work**, the copy no longer
+  checking each pixel for the log.
+- **Android apps built from `main` are signed with one fixed key**, so a new
+  version installs over the old one instead of asking to uninstall it first.
+  The key is kept in two repository secrets and never reaches a pull request;
+  `scripts/android-make-signing-key.sh` makes it. Until the secrets are set
+  every build is signed with a key of its own, as before.
+- **Each GitHub release carries UltraAlbum, ChatCube and MobilePC for
+  Android** (`<App>-Android-arm64.apk`), once the signing key is set.
+- **An app can be registered with Google's developer verification**: an
+  `adi-registration.properties` beside its manifest goes into the APK, where
+  Google looks for it. The packaging README says what to do and what an
+  account needs.
+- **Donut chart: the number in the middle no longer vanishes** where the
+  system has a wider font in place of Arial (Linux without the Liberation
+  fonts). A number a little too wide for the hole is drawn smaller, down to
+  three quarters of its size.
+- **Android: an application follows the phone's dark mode and text size**
+  (Settings, Display, Font size), at its start and when they are switched, as
+  it did on the desktops and on iOS. An app with a manifest of its own adds
+  `uiMode|fontScale` to `configChanges`; without them Android restarts it.
+- **The media viewer's phone layout uses the theme's text sizes.** Its header,
+  menu and bar were a third too large: sizes meant as screen units were taken
+  as points.
+- **The album widget's grid fills its width.** The rest of dividing it by the
+  columns was left empty at the right edge, up to six pixels with seven.
+- **Album widget: one item per row can show each picture whole**
+  (`AlbumConfig::wholeAtOnePerRow`), and a thumbnail drawn larger than it was
+  made for asks for a sharper one (`AlbumItem::thumbnailSide`,
+  `onSharperThumbnailNeeded`).
+
+#### 2026-12-28 *0.9.791*
+- **A Base64 text cut short could end the application.** `Base64Decode` threw
+  for two or three characters ending in `=` - `i==` as the picture of an
+  OpenDocument drawing (found by the fuzzer in CI), as an encoded word in an
+  e-mail's subject, or in a messenger's data. It now answers what is there.
+- **An EPS file could take all the memory there is.** An `.eps` is a program,
+  and one of 1.9 KB that saved a growing path in a loop used more than 12 GB
+  (found by the fuzzer in CI). What a program keeps - paths, saved states,
+  arrays, dictionaries, strings, names - is now limited to 256 MB; beyond that
+  it ends with a warning and what it has drawn so far is shown, as when it
+  runs out of operators.
+  - Copying large objects counts towards the operator budget, so a file of
+    such copies ends within seconds instead of running for hours.
+  - No longer a crash: procedures or arrays nested without end, two names
+    standing for each other, a procedure that holds itself, an array,
+    dictionary or procedure changed while it is being read, a color image
+    of no components, an image of no bits.
+  - A dictionary that holds itself, as many programs' prologs define, was
+    leaked every time the picture was drawn.
+  - `EPSLimitsTest` keeps each of these; 30 files from gnuplot, Graphviz,
+    Matplotlib, ImageMagick, Ghostscript and the repository draw exactly as
+    before.
+- **`UltraCanvasFilerWidget`: the hover strip's tips and what a *Compress* entry
+  stores with each file are translated** ("Copy to clipboard (Ctrl+C)",
+  "Each file: own modification time, own permissions; links as links").
+- **`FileLockText` answers in the user's language** ("In use by Firefox (1234)
+  (cannot be replaced)"): the padlock's hover text and the Attributes window of
+  UltraFiler.
+- **A cloud call's failure says why in the user's language.**
+  `UltraCloud::Result` carries the message twice: `message` in English, for a
+  log, a bug report and a test, and `localMessage`; `ShownMessage()` is the
+  one for a window. What a server said is in both, word for word.
+  - `TrBoth` / `LocalisedText` (UltraLocalisation) build such a pair;
+    `extract_ui_strings.py` collects its texts.
+  - `UltraNet_ResultText` (`UltraNetResultText.h`), `VirtualFSResultText`
+    (`UltraCanvasVirtualFSText.h`) and `UltraVault::UnlockStatusText`
+    (`UltraVaultText.h`) put a network, a file system and a vault result into
+    words; all three are header-only, so the modules still link no
+    translations.
+  - The messages of phones and cameras (`UltraCanvasPortableDevices`) are
+    translated.
+- **`UltraCanvasFilerWidget`: file types read as people write them, in every
+  language.** A type that is no format's own name has a whole description:
+  "Text File" instead of "Text Text", "Java Archive" instead of "Java Archive
+  Archive", "TrueType Font" instead of "TrueType Font Font", "Dynamic Link
+  Library", "Installer", "C++ Source".
+
+#### 2026-12-28 *0.9.790*
+- **GitHub keeps the releases of the newest versions only.** Every version of
+  `main` is a release of about 1 GB, and none was ever removed: 365 of them,
+  342 GB. Every six hours `.github/workflows/release-prune.yml`
+  (`scripts/prune_releases.py`) now deletes all but the newest five versions
+  and the newest two that begin a series (`x.y.0`). The tags stay, and so do
+  the releases that are not versions, whose files applications download
+  (`translation-models-r1`, `whisper-server-v1.9.0-r1`). A link to an older
+  version's release page or archive on GitHub no longer works; the SDK
+  website is not touched.
+- **UltraIM: an account's profile says when the link for its e-mail address or
+  the code for its phone number could not be sent.**
+  `UltraIMAccountProfile::emailLinkFailed` and `phoneCodeFailed`, and a
+  `ProfileChange` event when the service says so after a sign-in or a changed
+  address or number; `UltraIM_ResendContactCode` fails then. Plug-in interface
+  25: provider modules are rebuilt with the application.
+
+#### 2026-12-28 *0.9.789*
+- **pixman's source no longer comes from one server only, and an incomplete set
+  of the macOS libraries' sources is no longer kept as a complete one.**
+  `gitlab.freedesktop.org`, pixman's single address, sent a page in the
+  archive's place on pull request #1691, and the macOS build failed for want
+  of 800 KB. `scripts/vcpkg_seed_gnu_sources.py` now takes it from copies on
+  GitHub first, as freetype and fontconfig already: byte for byte the same
+  file, since vcpkg's SHA512 decides. The macOS, iOS and Android libraries all
+  use it.
+  - vcpkg ends a download-only run with success whatever is missing, so CI
+    saved its source cache without pixman, and no later run would have filled
+    the gap. `scripts/macos-deps.sh` now reads vcpkg's log, names the libraries
+    whose source is missing and fails, so only a complete set is saved.
+  - What the mirrors deliver goes into that source cache too, where vcpkg
+    would not have added it.
+- **The module registry lists only modules, and every module.**
+  `Masterfile_modules.md` no longer counts the plug-ins and NetworkMonitor as
+  modules of their own: both are now sections of the UltraCanvas entry (§1),
+  and the modules after them are renumbered (UltraNet §4 to AudioFX §20);
+  every reference to a registry section number in the docs and sources
+  follows. PixelFX (§21), IODeviceManager (§22, until now a part of the
+  UltraCanvas entry) and SmartHome (§23) are registered as modules of their
+  own.
+- **Every plug-in is named in the registry.** The old plug-in entry named
+  eight folders, one of which does not exist; §1's *Plug-ins section* now
+  describes all sixteen folders of `UltraCanvas/Plugins/` - elements,
+  file formats, module providers - with how each is reached and its docs.
+- **AGENTS.md lists every module** (it named seven of the twenty-three), with
+  its registry section, and the parts inside UltraCanvas an agent must not
+  rebuild: the plug-ins, NetworkMonitor and the framework services.
+- **New: `Docs/Modules/ModuleOverview.md`**, every ULTRA OS module besides
+  UltraCanvas in one table - a line each and its registry section - followed
+  by a section per module: purpose, what it offers, what it is built on, its
+  status and where its code and docs are.
+- **UltraDatabase's drivers are where the docs say.** The registry and the
+  module's README put the drivers "under `Plugins/UltraDatabase/`" behind an
+  `IDatabaseDriverPlugin`; that directory does not exist and the interface is
+  `IUltraDbDriverPlugin`. Every driver is compiled into the module from
+  `UltraCanvas/core/UltraDatabase/`; loadable driver plug-ins are planned.
+  The registry also listed asynchronous queries as planned - they are built
+  (`UltraDb_QueryAsync`); connection pooling is what is still to come.
+
+#### 2026-12-28 *0.9.788*
+- **`UltraCanvasPaintSurface`'s loupe crosshair meets the pixel at its centre.**
+  The diagonals run up to the corners of that image pixel, at whatever size it is
+  shown, and cover none of it. They stopped 8 view pixels from the centre at every
+  zoom. `SetLoupeCrosshair(show, gap)` counts `gap` from the pixel's corners now,
+  and its default is 0.
+- **`UltraCanvasRasterDocument::FlipSelection(horizontal)`** mirrors the active
+  layer's selected pixels inside the selection's bounds, and the selection with
+  them, as one undo step. It returns false without a selection or on a locked
+  layer. `FlipHorizontal` / `FlipVertical` still turn the whole image.
+- **A toolbar item removed while it was in the overflow menu was read after it
+  was freed.** `UltraCanvasToolbar` keeps the items that do not fit in a list of
+  their own, and `RemoveItem`, `RemoveItemAt` and `ClearItemBadge` left them in
+  it, so the next layout touched an element that no longer existed. An element
+  the program itself kept stayed hidden for good.
+- **Tab designs, and a gallery to pick one from.** `UltraCanvasTabDesign.h` has
+  six looks for a tab strip - filled capsule, outlined capsule, boxes, a line
+  below or above the open tab, rounded tabs - in the theme's colours, in every
+  one of which the open tab can be told at a glance, in a light, a dark and a
+  high contrast look. `ApplyTabDesign` puts one on a strip;
+  `CreateTabDesignPicker` is the control for a settings page, each design shown
+  by an example strip, and `MakeTabDesignPage` the whole page for a settings
+  window.
+- **`UltraCanvasTabbedContainer`:** the Modern style's line can sit at the
+  strip's outer edge (`SetActiveTabIndicatorEdge`), and the open tab's unsaved
+  dot can have a colour of its own (`SetActiveTabMarkerColor`) and its icon a
+  plate behind it (`SetActiveTabIconPlateColor`).
+- **`UltraCanvasGalleryPicker`:** screen readers read the picked tile and can
+  pick one; a gallery deeper in a scrolling page keeps the tile picked with the
+  keys in view.
+- **A web form's own texts are translated.** What a control says when the page
+  names nothing - "Submit", "Reset", "Choose file", "No file chosen" - and the
+  web view's error page were English in every language.
+- A button or a list in a web page is as wide as its letters: the width was
+  taken from the bytes, so Cyrillic or Arabic made it twice as wide as needed.
+
+#### 2026-12-28 *0.9.787*
+- **Text in a text area was cut off on the right after the window was made
+  smaller.** The area learned its new width but kept the line breaks of the
+  old one whenever a container resized it through `SetBounds`, as the tabs do;
+  only tables were sized again. Every line is now laid out again when the area
+  has another width than it was laid out for - a smaller or larger window, a
+  scrollbar that comes or goes, a wider line-number gutter - in plain text and
+  in Markdown, and the line at the top of the view stays there.
+  `TextAreaResizeWrapTest`.
+  - A new area whose text needed the scrollbar no longer runs its first frame's
+    lines underneath it.
+
+#### 2026-12-28 *0.9.786*
+- **UltraCloud: a stored file for somebody without an account**
+  (`CloudService::HandOver`, `FetchHandedOver`, `TakeBack`; the provider
+  interface `IHandOverProvider`): a word one copy of an application passes to
+  another, not a link for a browser. `StorageUsage::handOverBytes` is the
+  largest such file, `ResultCode::NotInPlan` the answer when the account's plan
+  has none of it. The ULTRA OS Cloud offers it.
+- **UltraCloud tells how far a transfer is** (`SetThreadTransferProgress`).
+- **UltraCloud: a slow upload is not lost when the sign-in runs out meanwhile.**
+  A file that took longer than the access token lasts was refused after it was
+  through, and had to be sent again. The token is now renewed and the service
+  asked once more.
+- **UltraCloud: two transfers at once no longer end a sign-in.** Both renewed
+  the token with the same refresh token, which a service may answer by ending
+  the sign-in; now one renews and the other waits for it. A renewal without a
+  network reads as "no network", no longer as "sign in again".
+- **UltraIM: a storage for files too large for a network**
+  (`IUltraIMFileStore`, `UltraIM_SetFileStore`), given by the application.
+  ChatCube Direct uses it for files over 64 MiB. Provider modules built before
+  this have to be built again (plug-in ABI 23).
+
+#### 2026-12-27 *0.9.785*
+- **A finished release build is no longer refused by GitHub (403).** The tag of
+  a version was made when its release build published, hours after the version's
+  commit. GitHub allows that only while a branch still has the same workflow
+  files as the commit, so a change to `build.yml` on `main` in between could
+  stop it: 0.9.730, 0.9.734, 0.9.735 and 0.9.764 were built on every platform
+  and never released. `changelog-fold.yml` now makes the tag together with the
+  version's commit, and the release build uses it.
+- **A release build that GitHub had no macOS machine for is tried again.** The
+  workflow that repeats such builds (`build-result.yml`) goes by the events
+  GitHub sends when a Build run ends, and GitHub sends none for a release
+  build, which `changelog-fold.yml` starts with the repository's own token: 20
+  of the 46 release builds that failed between 2026-11-26 and 2026-12-25 had
+  only lost their macOS job that way, and nobody repeated them.
+  `scripts/rerun_dropped_builds.py` now looks for them itself, whenever a
+  Build run ends and once an hour, and gives them the same six attempts.
+  - Only the newest dropped version is repeated, and none once a later build
+    of `main` has published: each version has the changes of those before it.
+  - GitHub's "Latest" release is the newest version, also when an older one
+    is made after it.
+
+#### 2026-12-27 *0.9.784*
+- **UltraIM: the earlier chats on a device that was linked** (plug-in
+  interface 23). `UltraIM_RequestHistory(provider, scope, cb)` asks another
+  of the account's devices for what was written before this one was linked
+  (`UltraIMHistoryScope::Everything`, `Recent`, or `Nothing` to call it
+  off), `UltraIM_GetHistoryState` says where that stands
+  (`UltraIMHistoryState`) and a `HistoryChange` event says when it changes
+  and which chat got earlier messages. `UltraIM_DownloadAttachment` fetches
+  the file of such a message from another device (`NotConnected`: none can
+  be reached; `NotFound`: none of those has it). `catchingUp` says that a
+  device which was away for long is fetching what it missed. Modules built
+  for interface 22 are skipped until they are rebuilt.
+
+#### 2026-12-27 *0.9.783*
+- **A donut's centre number no longer disappears with a long caption**: a
+  caption too wide for the hole took the number with it, so a word that is
+  longer in another language left the ring empty. The caption alone is left out
+  now (`UltraCanvasPieChartElement::SetCenterKPI`).
+- **What the file display says is in the user's language**: the info bar's
+  counts ("12 items", "5 files, 7 folders", "3 items selected", "4 MB total"),
+  "Loading folder...", an empty display ("Folder is empty!", "No entries", "No
+  matches for ..."), "3 items are hidden here" and what a delete reports
+  (`FilerDeleteResult::message`) of `UltraCanvasFilerWidget` were English in
+  every language. The texts are the framework's, so every application with a
+  file display has them.
+
+#### 2026-12-27 *0.9.782*
+- **`UCAudioStreamDecoder` decodes MP3 as it comes in.** `UCAudio` needs the
+  whole file; the new class (`UltraCanvasAudio.h`) pulls the bytes of a stream
+  that never ends through a function and gives float samples for
+  `UltraCanvasAudioPlayer`'s sink, which is what an internet radio needs.
+- **UltraNet: a proxy's answer is no longer taken for the server's.** For an
+  `https://` address behind a web proxy, `UltraNetHttpRequest::onHeaders` fired
+  for the "200" with which the proxy opens the tunnel and then not for the
+  server's own answer: a caller saw no content type, no length and never the
+  server's error, and the proxy's headers stood among the response's.
+- **A child drawn in a container's padding answers the pointer.** A container
+  that does not clip its children (`style.clipChildren = false`, as
+  `UltraCanvasCard`) draws one placed over its padding, but
+  `FindElementAtPoint` only looked inside the content box: the pointer over it
+  found the container, so neither the child's cursor nor its tooltip was shown -
+  the size grip in the corner of an UltraDesktop widget card kept the arrow.
+  What is drawn there is now found there; a container that clips is as before.
+- **The diagonal resize pointers on Linux.** `UCMouseCursor::SizeNWSE` and
+  `SizeNESW` take the theme's `nwse-resize` and `nesw-resize` (or the older
+  names a theme has instead), and the X cursor font's corners where it has
+  none. Both were one and the same upright shape, `XC_sizing`.
+
+#### 2026-12-27 *0.9.781*
+- **UltraIM: `UltraIM_FetchConversations` lists the chats of a `PeerToPeer`
+  network while it cannot connect.** Its chats are on the device, so an
+  application can show them with the relay out of reach; before, only a
+  connected network was asked.
+- **ChatCube Direct: a message written while the relay was out of reach is
+  sent once it is back.** Signing in again replaced the relay client and
+  cancelled what it had under way, and a message cancelled like that stayed
+  marked as being sent until the next start. The same relay is now tried
+  again with the same client, and one that is replaced leaves no marks
+  behind. The local network and its connections stay up through every try.
+
+#### 2026-12-27 *0.9.780*
+- **Demo app: Tools > Spell checker and auto-correction.** The page types
+  example mistakes into a field key by key - swapped letters, a space too early,
+  inside a word or missing, and a pair of the replacement list - so you see each
+  one corrected. A plain and a formatted text are there to try the marks and the
+  suggestions, with the switches, the dictionary and the replacement list above.
+  - Examples in English, German, French and Spanish, following the dictionary.
+  - What you add to the dictionary or the replacement list there stays in the
+    demo. Not on the browser's demo, which has no dictionaries.
+- **Demo app: the page shown comes back after a theme switch.** It stayed empty
+  until another page was picked.
+- **Fixed: a field that got the keyboard kept one or two sides of its border
+  grey.** An element the layout places at a fraction of a pixel is drawn at a
+  whole one, and what it asked to have drawn again could begin after its drawn
+  edge or end before it. `InvalidateRect` now asks for every pixel the element is
+  drawn on, in windows and in popups; so do moving and resizing.
+- **The spell checker puts a space right that is in the wrong place.** With
+  *Correct Spelling as You Type* on, "mor eintelligent" becomes "more
+  intelligent", "t he" "the" and "ofthe" "of the", in every element that corrects
+  as you type; one undo takes it back. The menu of a misspelled word (right-click
+  or F7) offers it first, also with correcting off.
+  - Decided by how common the words are, so "Walloons and" stays: lists of the
+    3000 most common words of 27 languages (`SpellCheckCommonWords.cpp`, from
+    FineWeb-2, ODC-BY). In other languages only two halves that both are no words
+    are put right.
+  - New: `SpellAutoCorrectOptions::correctSpaces` (on),
+    `BuildCorrectionMenuItems()`, whose callback is told what to replace - the
+    word, or it and its neighbour - and `SpellError::wordBefore` / `wordAfter`.
+    An `error` handed out by `QueueAutoCorrection` may cover two words.
+- **A field given a new text corrects its first words too.** Where the text
+  before had been mostly unknown words, taken for another language, a word typed
+  before the new text was checked was left as it was. It now waits for that check.
+- **One-line input fields can check spelling.** `UltraCanvasTextInput` has the
+  text area's two switches: `SetSpellCheckEnabled(true)` marks misspelled words
+  and offers what was meant on a right-click and on F7, and
+  `SetAutoCorrectEnabled()` says whether they are corrected as they are typed,
+  where the user has that on. `TextInputBuilder` has `SpellCheck()` and
+  `AutoCorrect()`. Off by default.
+  - Passwords never reach the checker; email, URL, number and date fields,
+    formatted, read-only and disabled ones are left alone.
+  - New: `onPrepareSpellCheck`, `GetSpellErrors()`, `ApplySpellSuggestion()`,
+    `OpenSpellSuggestions()`, `RunSpellCheck()`, and a `ShowEditMenu()` with
+    entries of the element's own above Cut, Copy and Paste.
+
+#### 2026-12-27 *0.9.779*
+- **AudioFX has a limiter and two equalisers.** `AudioFX_Limit` turns the volume
+  down shortly before a peak, so that no sample is above the ceiling and none is
+  cut off; with a gain in front it makes a track louder. `AudioFX_Equalize` takes
+  any number of bands (peak, shelves, passes, notch), and
+  `AudioFX_GetEqualizerCurve` gives the curve to draw. `AudioFX_GraphicEqualizer`
+  has ten bands an octave apart, and each gets exactly the gain its slider says,
+  however its neighbours are set. `AudioFX_HighShelf` is the treble control to go
+  with the bass.
+- **Demo, Audio FX:** limiter, treble boost, equalizer and graphic equalizer in the
+  playground, in every language. In a small window the page no longer cuts off the
+  player and the last options, and a value with a decimal comma ("0,45") is written
+  right: whole numbers read "6," before.
+- **AudioFX changes the tempo without the pitch, and has a gate.**
+  `AudioFX_ChangeTempo` makes a sound faster or slower, from a quarter of the
+  speed to four times, while voices and instruments keep their pitch and every
+  beat stays one beat at its own moment. Together with `AudioFX_ChangeSpeed` it
+  changes the pitch alone. `AudioFX_Gate` turns the pauses down and opens shortly
+  before the next sound, so that no word loses its beginning; what is between the
+  pauses is not touched.
+- **Demo, Audio FX:** *Gate* and *Tempo* in the playground, in every language, and
+  a note while an effect is working on a long track.
+- **AudioFX is a module every application can use.** The 18 effects that lived
+  inside the Demo's playground - gain, normalize, compressor, fades, low-pass,
+  high-pass, band-pass, bass shelf, echo, reverb, tremolo, flanger, vibrato,
+  saturation, bit crush, speed, reverse - are functions of the shared core now
+  (`AudioFX/AudioFX.h`, target `AudioFX`), on every platform and without any
+  third-party library. `AudioFXEffectChain` runs several in a row,
+  `AudioFX_GetWaveform` gives a waveform display its envelope, and
+  `UltraCanvasAudioFXBridge.h` loads, saves and plays through the framework's
+  own sound.
+  - Corrected on the way: a filter tuned above half the sample rate (15 kHz on a
+    16 kHz recording) no longer runs away into noise; bit crush keeps silence
+    silent instead of moving it to a constant level; speeding a sound up no
+    longer folds its treble back as tones that were never there; one broken
+    sample no longer ruins the rest of the track.
+  - Echo and reverb can add a tail (`tailSeconds`), so that they ring out after
+    the sound has ended.
+  - The Demo's *Audio FX* page runs the module; its documentation, diagram and
+    the module registry say what is built and what is planned.
+- **AudioFX measures loudness and reduces noise.** `AudioFX_MeasureLoudness` gives
+  the loudness as broadcasters and streaming services measure it (LUFS, ITU-R
+  BS.1770-4 and EBU R 128): the whole sound, its loudest moments, the range
+  between quiet and loud, and the true peak between the samples.
+  `AudioFX_NormalizeLoudness` brings a sound to a loudness without pushing a peak
+  above a limit. `AudioFX_ReduceNoise` makes steady noise quieter - hiss, a fan,
+  hum - after `AudioFX_LearnNoise` has heard it alone, or by finding it itself.
+  - KissFFT, which the spectrogram already uses, is compiled into the module.
+- **Demo, Audio FX:** *Match loudness*, *Noise reduction* and *Hiss test*
+  in the playground, in every language, and a line that says how loud the track
+  is before and after an effect.
+- **The application packages carry the third-party licence file.**
+  `THIRD_PARTY_LICENSES.md`, with the copyright lines of the bundled code, fonts
+  and libraries, was in the SDK alone. It is now at the top of the Linux and
+  Windows packages (the archive, the ZIP, the installer and the MSIX), in every
+  macOS app's `Contents/Resources/` and in the suite's folder, and in what is cut
+  out of those: UltraCanvasStart, the UltraStore packages and their runtime. A
+  packager that does not find the file stops.
+- **The lists of third-party sources match what the project uses.** The Demo's
+  *Dependencies & Third Party* page, `Docs/Dependencies.md`,
+  `THIRD_PARTY_LICENSES.md`, `master_dependencies.yaml` and the module overview
+  were compared with the build files, the vendored folders, the packages' library
+  lists and the hosts the applications ask.
+  - Added: the Firefox Translations models, llama.cpp and Moonshine Voice
+    (UltraAI), TDLib, signal-cli and vodozemac (UltraIM), libdatachannel and its
+    parts, Opus and FFmpeg (UltraRTC), the ODBC and MongoDB drivers, mlkem-native,
+    UltraNet's plug-in libraries, the audio codecs, spell checking, the fonts, the
+    servers' Python packages, and the online sources (OpenStreetMap, Open-Meteo,
+    NASA, EUMETSAT, Hugging Face, ...) with their terms.
+  - Corrected: AudioFX names KissFFT, the only library it uses; QOI is
+    Dominic Szablewski's code, not the framework's own; the CorelDRAW reader is
+    built on Windows; UltraNet's TLS is the system's on Windows and macOS; OCR
+    downloads its language data and has no ONNX engine.
+  - `THIRD_PARTY_LICENSES.md` has entries for what was bundled without one -
+    the Ubuntu fonts, miniaudio, miniz, qrcodegen, KissFFT, stb_image, QOI, curl,
+    the Rust crates, the UltraStore portal's Bootstrap and Dropzone - and a section
+    on the libraries the packages carry. `media/fonts/Ubuntu-LICENCE.txt` is the
+    Ubuntu Font Licence, which has to accompany the fonts.
+  - On the Demo page a purpose longer than its column wraps instead of ending in
+    "...", and the platform columns are wide enough for their longest line.
+
+#### 2026-12-26 *0.9.778*
+- **`check_locale_catalogues.py` fails on a key a catalogue holds twice.** Two
+  branches that each add the same text to a catalogue that is not in sorted
+  order merge without a conflict into a file with both lines. A JSON parser
+  keeps the later entry and says nothing, and so does `UltraLocalisation`, so
+  the earlier line is a translation nobody sees: 29 standard catalogues held
+  "Interlaced" and "RLE compression" twice, 9 of them with two different
+  translations, and no check said so. The finding names both texts;
+  `python3 scripts/locale_gaps.py dedupe` removes the earlier entry of every
+  such pair (the file otherwise as it was) and prints the pairs that
+  differed. The English catalogues are held to it too.
+- **A duplicate key cannot turn `main` red.** Each of two pull requests can
+  be clean and their merge still hold the same new text twice. So the check
+  fails a pull request for it, but on `main` reports it as a note
+  (`--duplicates note`, as `source-checks.yml` runs it on a push), and a new
+  workflow, `locale-dedupe.yml`, removes the earlier entry in a commit of
+  its own after any push to `main` that touches a catalogue - the way
+  `llms-regenerate.yml` writes what a merge leaves behind.
+  `scripts/merge_main.py` removes such keys too after merging `main` into a
+  branch, so the pull request that would bring the second copy is repaired
+  before it lands.
+- **The media viewer's information bar reads in the person's language.** Its
+  line was built from English literals: what the file is (VIDEO, FONT,
+  PRESENTATION, DRAWING, SHEET ... - 13 tags), "password-protected",
+  "unlocked", "page 3 / 12", "25 fps", "24-bit", "Mono" / "Stereo" / "4
+  channels", "no audio", "DAMAGED: cut short" with its four reasons, "cannot
+  decode - ...". They go through `Tr`, `TrC`, `TrN` and `TrF`, translated in
+  all 30 languages, and file sizes use `UltraLocalisation::FormatFileSize`
+  ("7,5 Mo" in French). "PDF" and "HTML" stay as they are. The Details pane
+  is unchanged.
+  - The sound-channel words have their own entries (`sound channels|Mono`):
+    the demo's "Mono" names a one-colour palette. "{0} fps", which UltraSnip
+    had alone, is a standard text now and its translations moved with it.
+- **The word for a font's face, checked against other software.** "Face 2"
+  for an unnamed face of a collection was compared, language by language,
+  with GNOME Fonts, LibreOffice's Character dialog and Qt's font dialog,
+  and then with Apple's Font Book help and Microsoft's font pages. 22 of 29
+  languages already used a word those do; Swedish, Polish, Greek, Japanese,
+  Korean and Norwegian now use their word for a font style ("Stil", "Styl",
+  "Στιλ", "スタイル", "스타일", "Stil"), as FontFinder's "Styles" row
+  already did. Danish "Snit" is on none of the pages read and stays until a
+  Danish reader decides.
+- **The video player's placeholder text is centred.** "Buffering..." was
+  drawn 50 px left of the stage's middle, which centred the English and
+  nothing longer.
+- **The whole media viewer reads in the person's language.** After the
+  information bar, the rest: the toolbar's tooltips and its dropdowns (the
+  slideshow transitions, "Fit"), the adjustment captions, the Details pane
+  (its headings, 57 row labels and their values), the mail view's own words
+  (From, To, Date, Attachments, Save), every error and note ("Failed to open
+  document: ...", "Saved: ...", the unlock and attachment dialogs), the
+  file-dialog filters, and the video player's "Buffering..." and "No video
+  loaded" - about 300 call sites, 197 new standard texts in all 30
+  languages. Sentences that were put together from pieces are one text
+  each, so a translator sees the sentence; counts take the language's
+  plural forms ("1 frame", not "1 frames"); sizes in the pane use
+  `FormatFileSize` like the bar. Format and codec names, units and the
+  file's own metadata stay as they are.
+  - A dropdown's callback no longer compares the chosen text with an
+    English literal: the transition box maps the choice by its position,
+    the zoom box compares with the translated "Fit".
+  - Words that mean something else elsewhere have their own entries
+    (`codec|Profile`, `book|Publisher`, `picture|Dimensions`, `work|Title`,
+    `details|Repair`, `size|{0} of {1}`). 27 texts the viewer now shares
+    with applications ("Saved: {0}", "Pages", "Gamma", "(no subject)" ...)
+    moved into the standard catalogue with each language's translation.
+- **The font viewer's ranges are named in the person's language.** The range
+  picker and UltraCharMap's detail pane showed the Unicode block in English
+  in every language ("Basic Latin (100)"). `FontCoverageRange` has a `label`
+  beside its `name`: the block's name from the standard catalogue (75
+  blocks, `Unicode block|Cyrillic`, in all 30 languages), a run of glyph
+  numbers through `TrF("Glyphs {0}-{1}")`, codepoints as they are. `name`
+  stays English for code that compares it. `UnicodeBlockName(codepoint)` and
+  `UnicodeBlockLabel(codepoint)` give the two for any codepoint.
+- **The block names were judged against GNOME Character Map's.** Its
+  translations are the work of GNOME's language teams and what Linux users
+  already see. Language by language, each difference was decided: GNOME's
+  name where it is the established one or ours was a calque or a wrong term
+  ("Spacing Modifiers" had become letters "with spaces" in several
+  languages, "pictographs" hieroglyphs in Chinese), ours where GNOME's is
+  dated or left in English. 261 of the 2,175 names changed, and FontFinder's
+  names for the same scripts follow in six languages.
+
+#### 2026-12-26 *0.9.777*
+- **`locale_gaps.py merge` no longer loses a translation to a key the
+  catalogue holds twice.** It rewrote the catalogue from its parsed form,
+  which keeps only the later of two entries with one key: adding one text to
+  the German standard catalogue replaced "Zeilensprung" with the
+  untranslated "Interlaced" the file held twice. `check` and `merge` now
+  refuse a language whose catalogue holds a key twice, name both entries and
+  leave the file untouched; once one of the two is removed, the merge goes
+  through.
+
+#### 2026-12-26 *0.9.776*
+- **Programs from the Mac App Store, in the App Sandbox
+  (`RunsInMacAppSandbox()`).**
+  - `UltraCanvasFileLoader`'s file dialogs are macOS's open and save panels
+    there, whatever `SetUseNativeDialogs` says. The framework's own dialog
+    lists the disk itself, and in the sandbox it would see only the
+    program's container.
+  - `OpenURL` hands the address to `NSWorkspace` instead of starting
+    `/usr/bin/open`.
+  - `SetLaunchAtLogin` makes the application the system's login item through
+    `SMAppService` (macOS 13 and later; the ServiceManagement framework is
+    linked when the SDK has it). A LaunchAgent would land in the container,
+    where launchd never reads it.
+- **`package-macos.sh --mas-app <App>`** cuts an app out of the suite for
+  the Mac App Store:
+  - the identifier of its App Store Connect record (`mas_record_id`),
+    checked with its case;
+  - the App Sandbox with the app's entitlements (`mas_sandbox_of` and the
+    device usage lines), first signed ad hoc and run in the sandbox;
+  - then the store's signature from `MAS_PROVISIONING_PROFILE`, and an
+    installer package in `dist-mas/`.
+  - `scripts/ios-profile.py` reads macOS profiles too: `--platform ios|macos`,
+    the `platforms` field.
+  - An app's own Bonjour service types go into its Info.plist
+    (`app_bonjour_services`).
+- **CI**: the macOS arm64 row builds ChatCube's store package. The
+  `mac-app-store` dispatch input signs it (the `MACOS_APPSTORE_*` secrets)
+  and uploads it to App Store Connect (`APPSTORE_API_*`).
+- **Many places on one map.** `UltraCanvasMapView::SetMarkers` draws a list of
+  `MapMarker` - a colour, a size, a circle or a diamond, a tooltip - over the
+  tiles, and `onMarkerClicked` says which one was clicked. `DrawMap` takes the
+  same list. UltraAI's Ultra AI Pool map uses it.
+- **Idle time and battery on Windows and macOS.**
+  `UltraCanvasSystemPower::GetIdleSeconds`, `IsIdleInhibited` and
+  `IsOnBattery` answered "not available" there; they now read the system.
+
+#### 2026-12-26 *0.9.775*
+- **UltraCanvasTrayIcon: a program's own icon in the notification area.** Until
+  now the framework could only *host* other programs' icons
+  (`UltraCanvasTrayHost`); a program that keeps running without a window had no
+  way to show one. `UltraCanvasTrayIcon` puts an icon in the system tray on
+  Windows (`Shell_NotifyIcon`, a pop-up menu on right click, back after
+  Explorer restarts), as a StatusNotifierItem with a dbusmenu on Linux and the
+  BSDs (KDE, Xfce, Cinnamon, MATE, LXQt, UltraDesktop, GNOME with the
+  AppIndicator extension; served on a thread of its own, and registered again
+  when the panel restarts) and in the macOS menu bar (`NSStatusItem`). A click
+  and the menu's entries - plain items, check marks, separators - call back on
+  the UI thread. Where there is no notification area `Show` says why.
+  - Tested by `TrayIconTest` against `UltraCanvasTrayHost` under
+    `dbus-run-session`. See `Docs/UltraCanvas/UltraCanvasTrayIcon.md`.
+
+#### 2026-12-26 *0.9.774*
+- **`UCRasterDocument::ExportToFile`** writes the file `SaveToFile` would, flat
+  or layered, as a copy: the document keeps its own file (`GetFilePath`) and its
+  unsaved changes.
+
+#### 2026-12-26 *0.9.773*
+- **CI: "Build result" no longer re-runs the build of a commit that a push
+  has replaced.** A build job GitHub never started is repeated at once - but
+  "at once" is when the status job gets its machine, and by then a push can
+  have made another commit the pull request's head. The re-run then joined
+  the branch's build queue and cancelled the new head's build, which was
+  left with no build at all (#1643, 2026-12-24). The pull request's head is
+  now read first: a replaced commit's run is left alone. On `main`, where
+  there is no pull request to ask, a run that a newer build has followed is
+  not repeated either, and says so in red.
+- **UltraIM: a device logged out with an authenticator's code** (plug-in
+  interface 22). `UltraIM_LogOutDevice` and `UltraIM_AskBackIn` take a
+  `code`: where the owner has a logout confirmed by an authenticator
+  (`UltraIMDeviceSafety::logOutByCode`) it is what the authenticator shows,
+  and the device is logged out - or let back in - at once; `NeedsInput`
+  asks for it, `AuthFailed` says it was wrong. `UltraIM_StartLogOutCodeSetup`
+  (the `otpauth://` link of a new key, to show as a QR code),
+  `UltraIM_FinishLogOutCodeSetup` (the first code) and
+  `UltraIM_RemoveLogOutCode` choose it on the main device
+  (`canSetLogOutCode`). Modules built for interface 21 are skipped until
+  they are rebuilt.
+
+#### 2026-12-26 *0.9.772*
+- **The file display can keep entries whose drive is not connected.**
+  `FilerEntry::unavailable` draws an entry of a file list greyed out; opening,
+  copying, renaming or deleting it calls `onUnavailableUsed` and does nothing
+  else. `UltraCanvasFilerWidget::UnavailableEntry()` makes one from a path.
+- **`VolumeIdOf(path)`** says which mounted volume a path is on, to tell a
+  deleted file from one whose drive is away.
+- **The file dialog does not wait for a network drive that is switched off.**
+  Folders pinned in UltraFiler are looked up side by side, one drive each, and
+  one that has not answered after 0.7 seconds is left out.
+
+#### 2026-12-26 *0.9.771*
+- **`UltraCanvasTextArea` shows checkboxes in Markdown task lists.** A click
+  ticks the item in the text (one undo step, `onTextChanged` as for typing);
+  a read-only area shows them only. `ToggleMarkdownCheckbox(line)` does it from a
+  program. `ApplyTheme` sets the `checkbox...` colours of `MarkdownHybridStyle`,
+  and `DrawCheckboxMark` in `UltraCanvasDrawnMarks.h` draws the box for any
+  element.
+- **`UltraCanvasTextArea::ToggleMarkdownInlineFormat` and
+  `HasMarkdownInlineFormat`**: what a Bold, Italic, Strike-through, Superscript
+  or Subscript button does to the selection or the word at the caret, and
+  whether it is shown pressed. With them `ToggleMarkdownCodeBlock` and
+  `InsertTextAroundSelection`. The rules are in
+  `UltraCanvasMarkdownInlineFormat.h`, which needs no text area.
+- **Markdown formats inside one another are shown** (`***both***`, italic in
+  bold, formats in a link's text). Underscores inside a word and stars with
+  spaces around them are no longer read as italic, and lists with `*`, `+` or a
+  number go on with a checkbox at Enter as `-` lists do.
+- **Links in a text area scrolled sideways** are found where they are shown.
+- **`UltraCanvasTextArea::ToggleMarkdownLineFormat` and
+  `HasMarkdownLineFormat`**: what a list, quote or heading button does to the
+  selected Markdown lines, and whether it is shown pressed. The markers are
+  switched on, off or for one another; `ApplyMarkdownLinePrefix`, which the
+  buttons of UltraTexter used, adds one at every call. The rules are in
+  `UltraCanvasMarkdownLineFormat.h`, which needs no text area.
+- **In Markdown mode, a selection over several lines shows the caret's line
+  rendered like the others.** It was the one line shown as source, so of two
+  selected list items one had a bullet and the other its `-`.
+
+#### 2026-12-26 *0.9.770*
+- **`UltraCanvasButton::SetFocusOnClick(false)`: a button a click does not
+  give the keyboard to.** A press always took the focus, so a toolbar beside
+  a list kept it after the click and the list's shortcuts stopped working -
+  in UltraFiler, Ctrl+V reached the Copy button just clicked instead of the
+  folder listing. With the switch off the click leaves the focus where it
+  was; Tab still reaches the button and Space / Enter still click it.
+  `SetAcceptsFocus(false)` stays the way to take a button out of the Tab
+  order altogether. On by default, so every other button behaves as before.
+- **Windows: the bytes the network received and sent are read.**
+  `NetworkInterfaceInfo::bytesReceived` and `bytesSent`, and with them
+  `DesktopDeviceActivity`'s totals, were always 0 there, so whoever showed a
+  rate showed none. They come from each adapter's 64-bit counters
+  (`GetIfEntry2`) now, as Linux and macOS already had theirs.
+  - `UltraCanvasHardwareInfo::RefreshSensors` reads them again on Windows,
+    and with them whether an adapter is connected.
+- **What went over the network is counted once.** `DesktopDeviceActivity`'s
+  `bytesReceived` and `bytesSent` summed every adapter, so with a VPN on, the
+  same bytes were in them twice: through the VPN and through the network card
+  under it. They are the hardware adapters' totals now, on every system.
+  - New: `UltraCanvasHardwareInfo::ListNetworkTraffic` lists every adapter's
+    totals and says which are hardware (`NetworkAdapterTraffic::hardware`),
+    `TotalNetworkTraffic` is their sum with each byte in it once.
+
+#### 2026-12-26 *0.9.769*
+- **ULTRA OS News Admin is out of the standard build**, and so out of the
+  Windows package and the SDK, with the team's other admin tools
+  (`ci:admin`, `.github/ci-apps.json`). On Windows it is a GUI program in a
+  release build, so no console window opens beside it.
+- **The website upload of an older version's release now uses the current
+  upload script.** The Build's `publish-sdk-website` job took
+  `scripts/upload-sdk-website.sh` from the commit being released (`sha`),
+  not from the commit the workflow runs from. A release of picked rows for
+  a version made before `--keep-latest` existed would have got that
+  version's copy of the script, which refuses the option. For example, the
+  macOS Intel archives added to 0.9.730: the script would have printed its
+  usage and stopped, and the Intel SDK would never have reached the
+  website. The job now checks out the script alone, from the workflow's own
+  commit (`github.workflow_sha`). The version still comes from the released
+  commit's changelog, through `publish-sdk`.
+- **Windows: nine more applications open no console window.** ChatCube,
+  UOS-Localisation, UltraAccount, UltraAlbum, UltraFeedback, UltraFeedback
+  Admin, UltraOffice, UltraToDo and UltraWin Manager were still console
+  programs in a release build, so a console window could open with them. They
+  are GUI programs now, like the other applications; `--help` and `--version`
+  still print at a prompt.
+- **Windows: a program that ended itself left no crash dump, no message and no
+  log line.** The crash reporter was told only of faults: `abort()` - an
+  exception nothing catches, a `std::thread` destroyed while it runs, a failed
+  `assert()`, a GLib fatal error such as a block of memory it cannot get - and
+  a corrupted heap go past it, and the window simply closed. ULTRA OS News
+  Admin and UltraDesktop were reported crashing without a dump to look at
+  afterwards. Both kinds now write the minidump and the report.
+  - An abort's report gives its reason: the text of the C++ exception, also of
+    one thrown on a worker thread, where the report used to say only where the
+    unwinder was.
+  - A stack overflow on the interface's thread has 128 KB kept back to be
+    reported in, in place of the few kilobytes Windows leaves by itself.
+  - Every report says how much memory the program and the whole system had in
+    use, which tells a system that ran out from any other crash.
+  - `CrashReporterTest`, on the Windows CI rows, crashes a program in each of
+    these ways and checks that each leaves one dump and one report.
+
+#### 2026-12-26 *0.9.768*
+- **The UltraCanvas icon shows on a dark background.** The cube's black
+  lines were drawn on transparency, so on a dark taskbar, launcher or
+  UltraDesktop bar only the coloured parts were left. The inside of the cube
+  is now white, up to the middle of its outer black lines, so those lines
+  are the white surface's border; at the outline's three gaps the white
+  stops short of the mouse, the user and the monitor, which stand on the
+  background as before. The symbol keeps its size. An application has one
+  icon on every platform, for light and dark alike, so the icon has to read
+  on both. The source is new, `media/appicon/UltraCanvas.svg`.
+  `UltraCanvas.png` and `Demo.png` are rendered from it at 945 x 1024 (they
+  were 847 x 917, the same shape), which is the icon of the demo app, the
+  Windows installer and MSIX package, and the Android and iOS launchers.
+
+#### 2026-12-25 *0.9.767*
+- **UltraIM: a device taken out of an account, and the spare key** (plug-in
+  interface 21). `UltraIM_RemoveDevice` (on the main device, optionally
+  asking the device to erase its history), `UltraIM_LeaveDevice` (a linked
+  device signs itself out), `UltraIM_LogOutDevice` (any device has another
+  logged out at the service at once, confirmed by the owner through a link
+  e-mailed to them), `UltraIM_LetDeviceBackIn` and `UltraIM_AskBackIn`;
+  `UltraIM_MakeSpareKey`, `UltraIM_GiveSpareKey`, `UltraIM_BecomeMainDevice`
+  and `UltraIM_DeleteSpareKey`: a copy of the account's key that only a
+  passphrase of six random words opens, kept by one linked device, which
+  becomes the main device with it. `UltraIM_GetDeviceSafety` says what the
+  device at hand can do; `UltraIMDevice::isLoggedOut` and `keepsSpareKey`;
+  the `AccountGone` event when the account is on a device no more.
+  Implemented by ChatCube Direct (relay 1.13 for the logout).
+
+#### 2026-12-25 *0.9.766*
+- **CI: a Windows row whose MSYS2 has no package keys makes them again.** MSYS2
+  makes its keyring the first time it starts, and nothing noticed when that
+  failed: the row then stopped at "key ... is unknown" five times over, before
+  a line was compiled. `scripts/ci-msys2-keyring.sh` looks at the keyring
+  before the first download and makes a new one when it is not whole.
+- **UltraCanvasLabel: text that shrinks to fit.** `LabelStyle::minFontSize` /
+  `SetMinFontSize`: a single line too wide for its box is drawn smaller, down
+  to this size, before it is cut with an ellipsis; `GetShownFontSize` says the
+  size drawn.
+- **UltraCanvasLabel: a size set by hand re-wraps the text.** After `SetSize`,
+  `SetWidth` or `SetBounds` a label kept the line breaks of its old width until
+  something else about it changed.
+- **UltraNet finds a website's icon** (`UltraNet/UltraNetSiteIcon.h`):
+  `UltraNet_FetchSiteIcon` reads a site's page for the best icon it names and
+  falls back to `/favicon.ico`. It was part of UltraMail's sender badges, which
+  use it from here now, as UltraDesktop's news cards do.
+- **UltraCanvasButton: a wrapped text and an automatic height.** With
+  `SetWrap(TextWrap::WrapWord)` and `size.height` set to `Auto` a button is as
+  tall as the lines its text takes; it had the height of one line and cut the
+  others off.
+- **UltraCanvasCard: a tile behind the icon** (`CardStyle::iconBackgroundColor`,
+  `iconPadding`, `iconCornerRadius`), for a logo that would not be seen on the
+  card's own colour.
+- **UltraIM: an account on several devices** (plug-in interface 20).
+  `UltraIM_FetchDevices`, `UltraIM_RenameDevice`, `UltraIM_StartDeviceLink`,
+  `UltraIM_JoinDeviceLink`, `UltraIM_ConfirmDeviceLink`,
+  `UltraIM_CancelDeviceLink`, `UltraIM_GetDeviceLink`; `UltraIMDevice`,
+  `UltraIMDeviceLink`, `UltraIMDeviceLinkRequest`; the `DeviceLinkChange` and
+  `DevicesChange` events; `UltraIMProviderInfo::deviceLinking`; the notices
+  `DeviceLinked`, `DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`.
+  A provider module has to be rebuilt.
+- **ChatCube Direct: a device is linked** (step 1c of
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). The pairing
+  (`DirectLinking.h`: a commitment, X25519, a six-digit number to compare or
+  a QR code's proof, sealed frames), carried through the relay
+  (`DirectLinkDevices.cpp`); a linked device knows its ID's public key alone
+  (`IsLinkedDevice`) and says so where the ID's key is needed; what the owner
+  writes goes to their other devices (`own` bodies, each confirmed), whom they
+  let in too, and a stranger's first words are passed on by the main device.
+- **ChatCube relay 1.12.0:** `POST /v1/link`, `/v1/link/join`,
+  `/v1/link/{id}`, `/v1/link/{id}/close` - a pairing for linking a device;
+  `GET /v1/devices` tells the owner each device's name and when it was last
+  connected, `PUT /v1/devices/{device}` names one. Database schema 11.
+
+#### 2026-12-25 *0.9.765*
+- **The MSIX guide says what `MSIX_IDENTITY_NAME` really is: the first part of
+  the identity name.** `package-win-msix.sh` adds `.<package name>` to it, but
+  the guide, the script's own help and its error message asked for Partner
+  Center's full *Package/Identity/Name*. A package built that way was called
+  `....UltraTexter.UltraTexter`, which is not the product's identity. The same
+  goes for the Actions variable `MSIX_TEXTER_IDENTITY_NAME`.
+
+#### 2026-12-25 *0.9.764*
+- **Three demo drawings that were other companies' designs are replaced by
+  our own.** The AI Artwork page showed a Star Wars figure, and the DWG and
+  DXF page a Star Wars ship and an Audi from a download site. A package that
+  carries `media/`, such as the demo's for the Microsoft Store, published them
+  with it.
+  - In their place: `lighthouse.ai` (line art in Illustrator's private data,
+    behind an empty PDF page), `cable-stayed-bridge.dxf` (LWPOLYLINEs and
+    LINEs, declared in metres) and `bicycle.dwg` (AutoCAD 2000, a wheel block
+    inserted twice). `media/vector/make_samples.py` writes all three.
+  - The fuzzing of the DWG reader takes its compressed R2013 drawing from
+    `media/3D/DWG` now.
+- **UltraCanvasDemo's own MSIX package opened to empty pages.**
+  `package-win-msix.sh --app UltraCanvasDemo` cut the demo down to the media
+  every application reads, leaving out what the demo is there to show.
+  - The package now has the complete `media/` (images, vector drawings, 3D
+    scenes, videos, sounds) and `Docs/` folders and the source files behind
+    *View Source*. The packages of other applications are unchanged.
+  - A test compares the package's list with the paths the demo's sources name,
+    so a page added later cannot be left without its files.
+- **The Microsoft Store refused the package of one application as "a headless
+  app".** `package-win-msix.sh --app <Program> --mode store` declared
+  UltraFeedback, the program behind *Report a problem*, as a second
+  application of the package, hidden from the Start menu
+  (`AppListEntry="none"`). Partner Center refuses any hidden application,
+  beside a visible one too, without a waiver from Microsoft.
+  - The Store package now declares only the application itself.
+    `UltraFeedback.exe` is still in it, and *Report a problem* starts it as a
+    plain process. Its notifications are then headed with the application's
+    name, and a click on one after it has quit does not start it again.
+  - The `test` and `signed` packages are unchanged.
+
+#### 2026-12-25 *0.9.763*
+- **CI no longer hangs on Docker Hub for its container images.** The *Linux
+  SDK on a clean Ubuntu 22.04* job took its image as the job's `container:`,
+  from Docker Hub alone; when Docker Hub turned the pull away (it limits by
+  address, and a hosted runner shares its address with thousands of others)
+  none of the job's steps ran and a build whose every row had passed read
+  red. `scripts/ci-pull-image.sh` (new) takes an image from the first of
+  several registries that answers - Microsoft's mirror, Amazon's copy,
+  Docker Hub - and goes round again after a pause when none did; the SDK job
+  starts its container from that image in a step, and the database tests'
+  MariaDB and MongoDB containers come the same way.
+  The UltraStore portal's tests start their MySQL and PostgreSQL the same
+  way, in a step instead of as `services:`; a test fails any workflow that
+  takes a job container, a service or a `docker run` image from Docker Hub
+  alone.
+
+#### 2026-12-25 *0.9.762*
+- **UltraIM, ChatCube Direct: everything is a device's** (step 1b of
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). The device signs in
+  with its own key (`LoginToRelay`, `EnrollDevice`), publishes its own prekeys,
+  and a copy is sealed for each device of its recipient, in a session between
+  the two devices: the outbox and the sessions are kept by a device's address
+  (`DeviceAddress`), an envelope names both devices (`fd`, `td`), and others'
+  device lists are read, followed and kept (`DirectPeerDevices.cpp`,
+  `DirectProvider::DevicesOf`). Nothing is sealed under the two IDs' one key
+  any more; an envelope from before is asked for again. The ID's key still
+  signs signalling, the local network's handshake and a group's entries. The
+  plug-in interface is unchanged.
+- **ChatCube relay 1.11.0:** `POST /v1/login` takes a device and its signature
+  (426 `upgrade_required` without one); the queue and the keys for new
+  sessions are per device; `POST /v1/devices` takes a list's first entry, and
+  a new main device after a recovery (`main_token`), with nobody signed in; a
+  device off the list is out at once. Database schema 10.
+
+#### 2026-12-25 *0.9.761*
+- **A press where an element does not answer goes to what lies under it.** An
+  element says with `Contains` where in its rectangle it answers, but the hit
+  test (`FindElementAtPoint`) looked at the rectangle alone: a transparent
+  layer took every press over the elements it lay on, and UltraDesktop's notes
+  kept the right click from the wallpaper. It now asks `Contains` too, in the
+  element's own coordinates.
+  - `UltraCanvasSeparator`, `UltraCanvasSpacer`, `UltraCanvasWaveSeparator` and
+    `UltraCanvasStrokePreview`, which answer nowhere, are now passed over as
+    their headers say: a press on one is handed straight to what it lies on.
+  - Every other element answers in its whole rectangle, as before.
+- **Linux: a window hidden while it is on another virtual desktop stays
+  hidden.** `Hide()` only unmapped the window. The window manager had already
+  done that when its desktop was left, so it learned nothing, kept the window,
+  and showed it again - black, as nothing painted it - when the person went
+  back to that desktop. The same held for a window hidden while minimized.
+  `Hide()` now withdraws the window (`XWithdrawWindow`), which the window
+  manager is told of. `WindowCurrentDesktopTest` covers it.
+
+#### 2026-12-25 *0.9.760*
+- **UltraScript controls other applications** (`Docs/Modules/UltraScript/README.md`,
+  *Other applications*): `application("UltraPaint")` in a script, and `tell
+  application "UltraPaint"` in the Natural and Classic syntaxes. Every
+  application with one copy per user (`ultracanvas_single_instance()`) can be
+  controlled without a change to it - its windows, buttons, fields, menus and
+  `open(path)` -, over UltraMessage, and **asks its user first**, once for each
+  application that wants to.
+  - An application gives scripts of others what its own find with
+    `UltraScriptApplications::SetVisitor`; such a script is one piece of work
+    there as well, kept or taken back as a whole.
+  - `UltraScriptInterface.h` stands on what elements tell assistive
+    technology, so an icon button with `SetAccessibleName()` can be scripted;
+    a field without a name goes by the label in front of it.
+    `UltraCanvasSingleInstance::SetScriptable(false)` keeps scripts out.
+- **UltraMessage keeps which application may control which**:
+  `UltraMsg_CheckPermission`, `UltraMsg_GrantPermission`,
+  `UltraMsg_ListPermissions`, `UltraMsg_RevokePermission`, and
+  `ultramsg permissions`. A permission is for one program file of the caller,
+  as the operating system reports it.
+- **A drop-down list, tabs and a text area take a value from assistive
+  technology** (`SetAccessibleValueText`): an item or a tab by its text, a
+  whole text as one undo step.
+
+#### 2026-12-25 *0.9.759*
+- **Removed: `UltraCanvas/OS/BSD/`.** The folder was never part of any build and
+  could not have been: its application source was missing, and its window
+  source included a header that no longer exists. Nothing changes for a BSD:
+  CMake picks the X11 backend in `OS/Linux/` there, as before.
+
+#### 2026-12-25 *0.9.758*
+- **CI: a build job GitHub had no machine for is tried up to six times, over
+  hours.** `build-result.yml` repeated such a job at once, twice, and then
+  left the pull request red with nothing of it wrong: on 2026-12-24 one
+  shortage of macOS machines used up every attempt of four pull requests. A
+  repeated job gets a machine about every second time, however long it
+  waited, so there are more attempts now, and they are spread: the first
+  repeat at once, the others 20, 40, 60 and 120 minutes after the drop before
+  them. Meanwhile "Build result" is pending and says when the next try is; no
+  runner is held for the wait. The new `scripts/rerun_dropped_builds.py`
+  starts what is due whenever a Build run ends, and once an hour. It leaves
+  alone a job that ran and failed, a commit that is no longer the head of an
+  open pull request, and a branch with another build going, which the re-run
+  would cancel.
+- **UltraIM, ChatCube Direct: every device has a key of its own, and an ID's
+  devices are a list the ID signs** (`DirectDevices.h`, `DirectOwnDevices.cpp`;
+  the design: `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`). A log like
+  a group's member list - `main`, `add`, `remove`, `leave` - begun at sign-in
+  with this device as the main one, kept in the record and in step with the
+  relay's copy. `DirectProvider::GetDeviceId`, `GetOwnDevices`. The
+  plug-in interface is unchanged; nothing is sealed for a device yet.
+- **ChatCube relay 1.10.0:** `GET` / `POST /v1/devices`,
+  `GET /v1/users/{id}/devices`, the `devices.update` push,
+  `CHATCUBE_RELAY_MAX_DEVICES`; database schema 9.
+
+#### 2026-12-25 *0.9.757*
+- **The portable Linux package can put its programs into the application menu.**
+  Run `./add-to-menu.sh` in the unpacked folder once: every program then has its
+  entry and icon in the menu, for you alone, and `./add-to-menu.sh --remove`
+  takes them out. Run it again after moving the folder or unpacking a newer
+  version. Programs already in the menu from elsewhere are left alone.
+  - `package-linux.sh` refuses to package a program without a desktop entry;
+    the demo (UltraCanvasDemo) has one now.
+  - `scripts/package-store-app.sh` puts the application's desktop entry into its
+    Linux package, for UltraStore's menu entry.
+- **Desktop entries with escaped characters are read correctly**
+  (`ReadDesktopEntry`): a program in a folder with a `$` or a quote in its name
+  starts, and so does AnchorPoint Receive, whose command is a line of shell.
+- **The path bars of the media viewer and the file dialogs have a right-click
+  menu: *Open folder* and *Copy path*.** *Open folder* opens the folder under
+  the pointer in the system's file manager; beside the nodes, both are for the
+  folder on show. In the media viewer the file being viewed is selected there.
+  - `BreadcrumbItem::contextMenuProvider` gives any breadcrumb item a
+    right-click menu, `FolderBreadcrumbOptions::folderMenu` every node of a
+    folder path, and `FolderPathMenu` is that menu ready made.
+  - `FileAssociations::ShowInFileManager()` opens the folder of a file with the
+    file selected: in Explorer, in Finder, and on Linux in UltraFiler or, over
+    D-Bus, in the desktop's own file manager.
+  - `FileAssociations::CanOpenFolders()` says whether the platform has a file
+    manager to open a folder in.
+- **On Linux a folder opens in the file manager.** `OpenWithDefaultApplication`
+  went by the folder's name, so one called `Holiday.jpg` opened in the picture
+  viewer. It takes the default set for folders, then an installed file manager,
+  then UltraFiler beside the program, then `xdg-open`; not just any program
+  that registers for folders. Where no program and no `xdg-open` is installed,
+  opening says so instead of doing nothing.
+- **The media viewer saves every kind of file, and converts it.** *Save as*
+  existed only for pictures, drawings, sounds and videos, as an icon at the far
+  end of the toolbar that a narrow window scrolled out of sight. A document, a
+  web page, a text file, a presentation, a PDF, a spreadsheet, an e-book, a 3D
+  model or a `.ucd` had no way to be saved at all.
+  - It now sits beside *Open* and *Print* for every file (greyed where there is
+    nothing to save), in the right-click menu and the phone menu, and on Ctrl+S.
+  - Its dialog offers the file's own type and the similar ones: a document, web
+    page, text or e-book as ODT, DOCX, PDF, HTML, Markdown or text; a
+    presentation as PPTX, ODP or PDF; a spreadsheet as ODS, XLSX, CSV, TSV or
+    PDF; a PDF as its text; a 3D model or a layered image as any other of its
+    kind.
+  - The same type is the file copied as it is; a sheet changed in the viewer is
+    saved with its changes; a protected file is not saved open without asking.
+  - `UltraCanvasMediaViewer::ShowSaveDialog()` is public.
+- **`UltraCanvasFileLoader` converts files.** `AddConversionSaveTypes(opts,
+  source)` gives a Save dialog the types a file can be saved as, and
+  `ConvertFile(source, target, error, password)` writes the one chosen, whatever
+  kind of file it is; also `GetConversionExtensions`, `CanConvertFile`,
+  `SaveSpreadsheet` and `CanSaveWithPassword`. 3D models go through
+  `ConvertModelFile` and `WritableModelExtensions` (`UltraCanvasModelPreview.h`),
+  which the Models plugin fills in.
+
+#### 2026-12-25 *0.9.756*
+- **UltraCanvasSystemPower: windows no longer stand still on a computer left
+  alone.** On X11, `ServeIdleInhibition` put a 1x1 screen saver window up
+  after 20 seconds without input, and while one is up the X server draws
+  nothing of 32-bit windows: UltraDesktop's clock, widgets and background
+  stopped until the mouse moved. The saver's state is now read without a
+  window, and a locker started later gets the user's own timeout back.
+
+#### 2026-12-24 *0.9.755*
+- **UltraCloud: uploading a file to get a link to it is refused before the
+  upload where the service has no links** (`CloudService::UploadAndShare`
+  against `ProviderCapabilities::shareLinks`: FTP and SFTP, the ULTRA OS
+  Cloud). It used to upload the file and fail then, leaving it there.
+- **UltraCloud speaks the ULTRA OS Cloud** (`UltraOsProvider`, id `ultraos`):
+  the storage of a person's ULTRA OS account, offered beside Dropbox,
+  Nextcloud and the others wherever an application adds a cloud account. It
+  signs in on the account's own page in the browser, stores and fetches files
+  of up to just under 5 GB straight from and to the disk, keeps their dates,
+  makes, renames and deletes folders, and says how full the account is;
+  `StorageUsage::moreUrl` is the page to get more. Links to share a file are
+  not there yet. It needs a store portal of 0.24.0 with a storage connected
+  (`Server/UltraStorePortal/README.md`, *Cloud storage*).
+
+#### 2026-12-24 *0.9.754*
+- **A program updated while it runs still starts with the computer (Linux).**
+  `SetLaunchAtLogin` wrote the program's path as the system names a replaced
+  file, "`<path> (deleted)`", so nothing was started at the next sign-in. It
+  names the path, where the update is; an entry already written that way reads
+  as off, so it can be switched on again. The location service is told the
+  program's right name in the same case.
+- **WebP, TIFF and GIF pictures are read from the clipboard on X11.**
+  `UltraCanvasClipboard::GetImage` asked for PNG, JPEG and bitmaps only, so a
+  picture another program offers in one of the other three could not be pasted
+  in any application. Of several formats the best is taken, PNG first.
+- **On Wayland `GetImage` names a picture's format by its MIME type**
+  (`image/png`, not `png`), as on every other platform.
+
+#### 2026-12-24 *0.9.753*
+- **The hints of the date, range and time pickers are translated.** An empty
+  `UltraCanvasDatePicker` said "Select a date", an empty
+  `UltraCanvasTimePicker` "Select time" and an `UltraCanvasDateRangePicker`
+  "Check-in" and "Check-out" in English in every language, unless the
+  application set hints of its own. They are in the person's language now
+  and follow a language switched while the field is there; what
+  `SetPlaceholder` or `SetFieldLabels` set stays as it is.
+- **A time picker shows the hint an application sets.**
+  `UltraCanvasTimePicker::SetPlaceholder` never reached the field, which kept
+  "Select time" whatever was set.
+- **An Arabic or Hebrew hint no longer touches the date picker's button.** It
+  starts at the right, and did so on the line beside the button. It keeps the
+  field's margin from it now, also in the range picker's fields.
+- **A group box's title that is too long ends in "…".** It was cut off in the
+  middle of a letter at the frame, and ran under a close button at its right.
+  It now stops before the frame or the first button, and pointing at it shows
+  the whole title as a tooltip (unless the box has one of its own).
+  `UltraCanvasGroupBox::GetShownTitle` tells what is drawn; `GetTitle` stays
+  the whole title.
+- **Kanban board: an application can bring its own card dialog.** `onAddCard`
+  and `onEditCard` decide what "+ Add card" and a double click on a card do;
+  answering false keeps the built-in editor.
+  - `GetColumnCaption` and `GetColumnButtonStyle` make an `UltraCanvasButton`
+    look like a column's header, for a dialog that asks for a column.
+  - `KanbanCard::link` keeps the file or the address a card stands for beside
+    its description (`SetCardLink`, saved in the JSON).
+  - The paste key works in the built-in editor and in a column's name;
+    `IsTyping` says whether one of them has the keyboard.
+- **`RenderFileThumbnail` gives a text page without empty sides.** A
+  spreadsheet, a Markdown or a plain text file came back as a page in the
+  middle of a box as wide as asked for, so a caller fitting it into another
+  box drew it smaller than a PDF's page.
+
+#### 2026-12-24 *0.9.752*
+- **UltraIM: the security code of two people.** `UltraIM_FetchSecurityCode`
+  (`UltraIMSecurityCode`), `UltraIM_SetContactVerified` and
+  `UltraIMConversation::isVerified`; ChatCube Direct answers them (store schema
+  8). The plug-in interface is version 19: provider modules have to be built
+  again.
+
+#### 2026-12-24 *0.9.751*
+- **Sharing the screen in a call (UltraIM plugin ABI 18, UltraRTC 0.2.0).**
+  `UltraRtc_SetVideoConfig` changes a video track's size, frame rate and bit
+  rate mid-call (a key frame at the new size; the receiver follows);
+  `UltraRtcApiStatus` probes it (41 entries).
+  `UltraIM_CanShareScreen`, `UltraIM_SetCallScreenShare` and
+  `UltraIM_SendCallScreenFrame` share an application's pictures of the
+  screen in a call, the camera paused; the other side gets `CallMediaChange`
+  with `UltraIMEvent::isScreenShare`. ChatCube Direct implements it, in video
+  calls and in voice calls both sides can show a screen in.
+- **UltraIM Telegram: bans.** `BlockGroupMember` bans a member of a Telegram
+  group (`banChatMember`), `UnblockGroupMember` lifts the ban, and
+  `FetchBlockedMembers` lists a supergroup's banned members.
+- **UltraIM: reporting to the moderators (plugin ABI 18).** `UltraIM_Report`
+  sends a chat, or messages in it, to the network's moderators, in the steps
+  the network asks for (`UltraIMReportState`: a reason, some words, the
+  messages). `UltraIMProviderInfo::reporting` says where it works. Telegram
+  implements it with `reportChat`.
+
+#### 2026-12-24 *0.9.750*
+- **macOS packaging: a signature that got no timestamp from Apple is tried
+  again.** Every signature of a release asks Apple's timestamp server, and
+  one "The timestamp service is not available." ended the run: 0.9.738 was
+  not released, with every platform's build and tests green.
+  `package-macos.sh` now signs again up to `SIGN_ATTEMPTS` times (default 8,
+  about six minutes), for the apps, their libraries and the disk images. Any
+  other signing error still ends the run at once.
+
+#### 2026-12-24 *0.9.749*
+- **UltraScript: the Natural and Classic syntaxes** (`Docs/Modules/UltraScript/README.md`),
+  English sentences like AppleScript's beside the Modern one. `UltraScriptParser`
+  reads all three and tells which a text is in; `UltraScriptWriter` writes a
+  script in another, comments included. A class says with `Spoken` and `Making`
+  how sentences are made of its commands. New in the library: `rangeTo`, a range
+  that includes its end.
+- **Syntax highlighting for AppleScript** (`.applescript`).
+
+#### 2026-12-24 *0.9.748*
+- UltraCrypt: key encapsulation with ML-KEM-768 (FIPS 203), which a quantum
+  computer does not break: `UltraCrypt_KemEncapsulate`,
+  `UltraCrypt_KemDecapsulate`, `UltraCrypt_GenerateKemKeyPair` and
+  `UltraCrypt_KemKeyPairFromSeed`, on the vendored mlkem-native in every
+  build. To be used together with X25519, never instead of it.
+- **UltraIM, ChatCube Direct: sessions with forward secrecy, post-quantum.** Every
+  message is sealed with a key of its own from a session (a start after PQXDH, the
+  Double Ratchet, ML-KEM-768 mixed in at the start and daily): envelope version 2,
+  store schema 7, `DirectRatchet`, `DirectSessions`, `DirectKeys`. ChatCubes and
+  relays from before are written to as they were. The plug-in interface is
+  unchanged.
+- **ChatCube relay 1.9.0:** `PUT /v1/prekeys`, `POST /v1/prekeys/query`; database
+  schema 8.
+- **`UltraScriptRecorder`: what a person does in an application, as an
+  UltraScript** (`Docs/Modules/UltraScript/README.md`). The application says
+  what each action came to; the recorder names the objects, writes loops, and
+  follows Undo and Redo. ArtCreator is the first with it.
+- **`VectorHistory::BeforeLastStep` / `AfterLastStep`**: the document before
+  and after the step Undo would take back, to see what was done.
+
 #### 2026-12-24 *0.9.747*
 - **PDF import joins words into lines.** `ImportPDFAsVectorDocument` /
   `ImportPDFAsVectorPages` made a span per word, pinned where the PDF put it,

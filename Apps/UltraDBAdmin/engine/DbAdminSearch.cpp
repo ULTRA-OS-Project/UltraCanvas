@@ -1,8 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminSearch.cpp
-// Version: 0.4.0 - SQL Server: CAST AS NVARCHAR(MAX)
-// Version: 0.3.0 - MySQL: CAST AS CHAR, '!' as the escape, BINARY for "is exactly"
-// Version: 0.2.0 - LikeEscaped shared with the Server tab
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSearch.h"
 
@@ -46,7 +42,7 @@ bool SearchQuery(SqlEngine engine, const UltraDbTableSchema& table, const std::s
     const std::vector<std::string> columns = SearchColumns(table);
     if (columns.empty()) return false;
     const bool mysql = engine == SqlEngine::MySql;
-    const std::string like = engine == SqlEngine::Postgres ? "ILIKE" : "LIKE";
+    const std::string like = engine == SqlEngine::Postgres || engine == SqlEngine::DuckDb ? "ILIKE" : "LIKE";
     // MySQL: '!' escapes, as a backslash in the statement's text means
     // something else under NO_BACKSLASH_ESCAPES; its LIKE ignores case by the
     // connection's collation, and BINARY makes "is exactly" mind it.

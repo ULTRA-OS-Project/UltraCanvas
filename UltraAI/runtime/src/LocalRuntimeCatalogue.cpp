@@ -1,12 +1,6 @@
 // UltraAI/runtime/src/LocalRuntimeCatalogue.cpp
 // The gallery index and the model catalogue: JSON in, structs out, and the
 // Hugging Face helpers. Formats: Docs/Modules/UltraAI/LocalRuntime.md.
-// Version: 0.3.0 - catalogue sources and the accelerator per engine in the
-//                  settings; a model's gallery, homepage and projector file;
-//                  the copy of a source's models
-// Version: 0.2.0 - trustedKeys, keys.json
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -90,6 +84,7 @@ bool ParseModel(const json& m, LocalModelInfo& out, std::string& outError) {
             file.sha256    = Str(f, "sha256");
             file.sizeBytes = U64(f, "size");
             file.projector = BoolOf(f, "projector");
+            file.role      = Str(f, "role");
             if (file.name.empty()) {
                 outError = "model \"" + out.id + "\" has a file without a \"name\"";
                 return false;
@@ -141,6 +136,7 @@ json ModelToJson(const LocalModelInfo& m) {
         if (!f.sha256.empty()) fj["sha256"] = f.sha256;
         if (f.sizeBytes) fj["size"] = f.sizeBytes;
         if (f.projector) fj["projector"] = true;
+        if (!f.role.empty()) fj["role"] = f.role;
         files.push_back(std::move(fj));
     }
     j["files"] = std::move(files);

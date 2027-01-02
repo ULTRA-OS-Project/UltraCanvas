@@ -1,12 +1,12 @@
 // Tests/MediaViewerToolsTest.cpp
 // The media viewer's toolbar offers only the view / edit tools the shown file
-// takes. A photo gets zoom, rotate / mirror, the colour adjustments, Curves
-// and Save as; a drawing is never offered colour sliders or a histogram; a
-// text file, a spreadsheet, a 3D model or a video gets none of them, because
-// its view brings its own controls; a recording the player opens gets only
-// Save as (another audio type), and so does a video the player opens - but
-// only where a converter writes some video type (VideoFX's, registered by the
-// application): a build without one offers no video Save as. And colour set on one photo
+// takes. A photo gets zoom, rotate / mirror, the colour adjustments and
+// Curves; a drawing is never offered colour sliders or a histogram; a text
+// file, a spreadsheet, a 3D model or a video gets none of them, because its
+// view brings its own controls. Save as is on the row for every file, live for
+// every one that opened (as itself or a similar type) and greyed for one that
+// did not, or that waits for its password - and for a video where no converter
+// writes any video type (VideoFX's, registered by the application). And colour set on one photo
 // must not tint the drawing browsed to next - with the sliders hidden there
 // would be no way to take it off.
 //
@@ -36,28 +36,6 @@
 //
 // Runs headless: the viewer, its toolbars and the image surface are built
 // and loaded without a window; only what decides visibility is checked.
-// Version: 1.14.0 - presentations open as their slides in the document view (pages, the info bar's
-//                  slide and speaker notes, search), the outline on request, the slide show
-// Version: 1.13.0 - presentations: .pptx / .odp / .fodp as their outline; a protected .pptx and
-//                  .odp unlocked like a PDF, the kept password opening the second
-// Version: 1.12.0 - FileAssociations::RunsCodeWhenOpened, what an attachment link will not open
-// Version: 1.11.0 - Outlook .msg messages, attachments listed with Open and Save
-// Version: 1.10.0 - Apple Mail .emlx; saved web pages (.mht) from their own parts
-// Version: 1.9.0 - e-mail messages (.eml) shown as the message
-// Version: 1.8.0 - HTML / XHTML pages rendered (MV_Web, IsHtmlFile); data XML stays text
-// Version: 1.7.0 - the Auto backdrop (ContrastingBackdropFor, the default, the strip's
-//                  auto swatch); the zoom box shows the zoom
-// Version: 1.6.0 - SetSettingsAction: the gear in the info bar
-// Version: 1.5.0 - forgotten, and the file locked again, on a session lock, ForgetPasswords
-//                  and idleness; IsUnlocked and "unlocked" in the info bar
-// Version: 1.4.0 - Unlock's passwords kept for the folder: back, the same password, another
-//                  folder, ForgetPasswords, SetRememberPasswords(false)
-// Version: 1.3.1 - the viewer's notes (a summary, a locked PDF) are its dark note view
-// Version: 1.3.0 - Unlock: a protected *.ucd and a protected PDF
-// Version: 1.2.0 - layered *.ucd images: full size; protected: the thumbnail
-// Version: 1.1.0 - one toolbar row; Details is in the info bar only
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"
@@ -160,12 +138,16 @@ void CheckToolbarMatches(UltraCanvasMediaViewer& viewer, const std::string& labe
     Check(transformOk, label + ": rotate / mirror buttons follow the tool set");
     Check(Shown(viewer, "mv_adjust") == t.colour && Shown(viewer, "mv_curves") == t.colour,
           label + ": adjustments and Curves follow the tool set");
-    Check(Shown(viewer, "mv_save") == t.save, label + ": Save as follows the tool set");
+    // Save as is on the row for every file, first in line with Open and Print,
+    // greyed where there is nothing to save.
+    UltraCanvasUIElement* save = viewer.FindChildById("mv_save");
+    Check(save && save->IsVisible() && save->IsDisabled() == !t.save,
+          label + ": Save as is on the toolbar, " + (t.save ? "live" : "greyed"));
     Check(Shown(viewer, "mv_unlock") == t.unlock && Shown(viewer, "MV_Unlock") == t.unlock,
           label + ": Unlock (toolbar and info bar) follows the tool set");
     Check(!viewer.FindChildById("mv_info"), label + ": Details is not on the toolbar");
     Check(Shown(viewer, "MV_Details"), label + ": Details is always offered (info bar)");
-    const bool edit = t.colour || t.save || t.unlock;
+    const bool edit = t.colour || t.unlock;
     Check(SeparatorShown(viewer, "mv_sep2") == (t.zoom || t.transform || edit) &&
           SeparatorShown(viewer, "mv_sep3") == (t.zoom && t.transform) &&
           SeparatorShown(viewer, "mv_sep4") == ((t.zoom || t.transform) && edit),
@@ -245,7 +227,7 @@ int main() {
     const bool svgShown = drawn && drawn->IsValid();
     if (!svgShown) std::cout << "\n(no SVG loader in this build)\n";
     Expect(*viewer, svg, svgShown, svgShown, false, svgShown);
-    Expect(*viewer, text,  false, false, false, false);
+    Expect(*viewer, text,  false, false, false, true);
     Check(Shown(*viewer, "MV_Text") && !Shown(*viewer, "MV_Note"),
           "notes.txt: a text file is on the text page, not in a note");
 
@@ -269,16 +251,16 @@ int main() {
           !UltraCanvasMediaViewer::IsHtmlFile(PathToUtf8(text)),
           "IsHtmlFile: .html and XHTML in .xml are pages; data XML and .txt are not");
     auto* web = dynamic_cast<UltraCanvasWebView*>(viewer->FindChildById("MV_Web"));
-    Expect(*viewer, page, false, false, false, false);
+    Expect(*viewer, page, false, false, false, true);
     Check(Shown(*viewer, "MV_Web") && !Shown(*viewer, "MV_Text"),
           "page.html: rendered in the page view, not shown as source text");
     Check(web && web->GetTitle() == "A page", "page.html: the page itself is loaded (its title)");
     Check(Has(InfoText(*viewer), "HTML"), "page.html: the info bar calls it HTML (" + InfoText(*viewer) + ")");
-    Expect(*viewer, xpage, false, false, false, false);
+    Expect(*viewer, xpage, false, false, false, true);
     Check(Shown(*viewer, "MV_Web") && !Shown(*viewer, "MV_Text"),
           "page.xml: XHTML in an .xml file is rendered too");
     Check(web && web->GetTitle() == "An XML page", "page.xml: the page itself is loaded (its title)");
-    Expect(*viewer, data, false, false, false, false);
+    Expect(*viewer, data, false, false, false, true);
     Check(Shown(*viewer, "MV_Text") && !Shown(*viewer, "MV_Web"),
           "data.xml: XML that is not a page stays text");
     Check(web && web->GetPage() == nullptr, "data.xml: the last page was let go");
@@ -314,7 +296,7 @@ int main() {
         "Content-Transfer-Encoding: base64\r\n\r\n"
         "JVBERi0xLjQK\r\n"
         "--outer--\r\n");
-    Expect(*viewer, mail, false, false, false, false);
+    Expect(*viewer, mail, false, false, false, true);
 #ifdef ULTRACANVAS_HAS_NET
     Check(UltraCanvasMediaViewer::IsMailMessageFile(PathToUtf8(mail)), "IsMailMessageFile: .eml is a message");
     Check(Shown(*viewer, "MV_Web") && !Shown(*viewer, "MV_Text"),
@@ -339,7 +321,7 @@ int main() {
         WriteFile(emlx, std::to_string(message.size()) + "\n" + message +
                         "<?xml version=\"1.0\"?>\n<plist version=\"1.0\"><dict><key>flags</key>"
                         "<integer>8590195713</integer></dict></plist>\n");
-        Expect(*viewer, emlx, false, false, false, false);
+        Expect(*viewer, emlx, false, false, false, true);
         Check(Shown(*viewer, "MV_Web") && web && web->GetTitle() == "From Apple Mail",
               "12345.emlx: shown as the message");
         Check(web && PageLabel(web, "Plain words from an emlx.") && !PageLabel(web, "plist"),
@@ -378,7 +360,7 @@ int main() {
             "Content-Location: https://example.org/articles/images/photo.png\r\n\r\n" + png + "\r\n"
             "--mht\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n"
             "Content-ID: <logo@mht>\r\n\r\n" + png + "\r\n--mht--\r\n");
-        Expect(*viewer, mht, false, false, false, false);
+        Expect(*viewer, mht, false, false, false, true);
         settle();
         Check(UltraCanvasMediaViewer::IsWebArchiveFile(PathToUtf8(mht)), "IsWebArchiveFile: .mht is a saved page");
         Check(Shown(*viewer, "MV_Web") && web && web->GetTitle() == "Saved article",
@@ -430,7 +412,7 @@ int main() {
         const std::vector<uint8_t> built = msg.Build();
         const fs::path outlook = dir / "notes.msg";
         WriteFile(outlook, std::string(built.begin(), built.end()));
-        Expect(*viewer, outlook, false, false, false, false);
+        Expect(*viewer, outlook, false, false, false, true);
         Check(UltraCanvasMediaViewer::IsMailMessageFile(PathToUtf8(outlook)), "IsMailMessageFile: an Outlook .msg");
         Check(Shown(*viewer, "MV_Web") && web && web->GetTitle() == "Outlook notes",
               "notes.msg: shown as the message");
@@ -461,13 +443,13 @@ int main() {
 
         const fs::path catalogue = dir / "strings.msg";
         WriteFile(catalogue, "$set 1\n1 Hello\n");
-        Expect(*viewer, catalogue, false, false, false, false);
+        Expect(*viewer, catalogue, false, false, false, true);
         Check(!UltraCanvasMediaViewer::IsMailMessageFile(PathToUtf8(catalogue)) && Shown(*viewer, "MV_Text"),
               "strings.msg: not a compound file - a text file, shown as text");
     }
 
-    Expect(*viewer, sheet, false, false, false, false);
-    Expect(*viewer, model, false, false, false, false);
+    Expect(*viewer, sheet, false, false, false, true);
+    Expect(*viewer, model, false, false, false, true);
     Expect(*viewer, video, false, false, false, false);
     Expect(*viewer, audio, false, false, false, false);
     // A recording the player opens is offered Save as - in every audio type
@@ -560,7 +542,7 @@ int main() {
         auto shown = viewer->GetSurface()->GetImage();
         Check(shown && shown->IsValid() && shown->GetWidth() == 400 && shown->GetHeight() == 300,
               "layered.ucd: shown at its full 400 x 300, not as its thumbnail");
-        Expect(*viewer, plain, true, false, false, false);
+        Expect(*viewer, plain, true, false, false, true);
         viewer->SetFiles({ PathToUtf8(plain) });
         Check(!viewer->IsUnlocked() && !Has(InfoText(*viewer), "unlocked"),
               "layered.ucd: not protected, so not marked unlocked (" + InfoText(*viewer) + ")");
@@ -701,11 +683,13 @@ int main() {
             {
                 const MediaViewerTools t = viewer->GetAvailableTools();
                 Check(t.zoom && !t.unlock, "pdf-aes256-locked.pdf: open, its pages zoom; Unlock goes away");
+                Check(t.save, "pdf-aes256-locked.pdf: open, it can be saved");
             }
             CheckToolbarMatches(*viewer, "pdf-aes256-locked.pdf unlocked");
             viewer->Next();   // sample.pdf: not protected
             Check(!viewer->IsLocked() && viewer->GetAvailableTools().zoom,
                   "sample.pdf: not protected, opens as before");
+            Check(viewer->GetAvailableTools().save, "sample.pdf: offers Save as");
             Check(!viewer->IsUnlocked() && Has(InfoText(*viewer), "PDF") && !Has(InfoText(*viewer), "unlocked"),
                   "sample.pdf: not protected, not marked unlocked");
             viewer->Previous();
@@ -767,6 +751,23 @@ int main() {
         Check(viewer->StartPresenting() && viewer->IsPresenting() && !viewer->GetTopBarsVisible() &&
                   !viewer->GetInfoBarVisible() && slides()->GetCurrentPage() == 1 && !slides()->GetShowThumbnailStrip(),
               "the slide show: the bars put away, from the first slide");
+        {
+            const auto space = [&viewer](bool UCEvent::* held) {
+                UCEvent e;
+                e.type = UCEventType::KeyDown;
+                e.virtualKey = UCKeys::Space;
+                if (held) e.*held = true;
+                viewer->OnEvent(e);
+            };
+            space(&UCEvent::meta);
+            space(&UCEvent::ctrl);
+            space(&UCEvent::alt);
+            Check(slides()->GetCurrentPage() == 1,
+                  "...Super+Space (the next keyboard layout), Ctrl+Space and Alt+Space stay on the slide");
+            space(nullptr);
+            Check(slides()->GetCurrentPage() == 2, "...Space alone goes on");
+            slides()->GoToPage(1);
+        }
         viewer->StopPresenting();
         Check(!viewer->IsPresenting() && viewer->GetTopBarsVisible() && viewer->GetInfoBarVisible(),
               "...and stopped: the bars back");
@@ -981,6 +982,12 @@ int main() {
               "text: nothing zooms, the zoom box is blank");
     }
 
+    viewer->SetFiles({ PathToUtf8(dir / "gone.txt") });
+    std::cout << "\nA file that is not there\n";
+    Check(!viewer->GetAvailableTools().save, "gone.txt: nothing to save");
+    CheckToolbarMatches(*viewer, "gone.txt");
+
+    viewer->SetFiles({ PathToUtf8(text) });
     viewer->CloseFile();
     {
         const MediaViewerTools t = viewer->GetAvailableTools();

@@ -29,7 +29,9 @@ removes it with everything inside after saying how much that is.
 **Password cards.** Selecting a group lists its passwords on the right as
 cards; selecting a password shows its card alone; typing in the search field
 searches title, website, user name, notes and single-sign-on provider across
-the whole vault (never the passwords themselves). A card shows the website
+the whole vault (never the passwords themselves); capitals make no difference,
+and accents may be left out. Groups and cards are in the order of their names in the
+interface's language. A card shows the website
 (with *Open*), the user name (*Copy*), the password masked (*Show*, *Copy*),
 notes, the group and the date it last changed. A copied password is cleared
 from the clipboard after 30 seconds if it is still there.
@@ -124,9 +126,10 @@ UltraPassword is light or dark as the desktop is - Windows' and macOS'
 light or dark mode, the desktop's theme on Linux - or as *Look* on
 UOS-Settings' Appearance page says, in the desktop's font and size: every
 colour and text size of its own (`ui/Theme.h`) is a role of the framework
-theme, read when a window is built; a change while UltraPassword runs
-reaches the elements that follow the theme at once and the rest at the
-next start. Every text it shows goes through `Tr` (UltraLocalisation): its
+theme, and an open window follows a change at once (`SetInk`, `SetFill`,
+`SetFrame` and the `Style…` helpers, on `UltraCanvasThemeFollow`). The
+*Theme* button chooses System, Light or Dark for UltraPassword alone. Every
+text it shows goes through `Tr` (UltraLocalisation): its
 own set is `media/locale/<lang>/UltraPassword.json` over the Security base
 set and the standard set, and UOS-Settings' Translations page edits them.
 
@@ -148,4 +151,6 @@ UltraCrypt (libsodium) and builds headless; the GUI is added when the
 framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
-Bitwarden layouts included) and the generator.
+Bitwarden layouts included) and the generator, and, with the GUI,
+`UltraPasswordCardTest`, which presses the password card's buttons in every
+language.

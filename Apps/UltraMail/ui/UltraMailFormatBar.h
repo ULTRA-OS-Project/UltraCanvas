@@ -14,12 +14,6 @@
 //     Plain text | Formatted).
 // Every tool acts on the editor the host names at the moment of the click,
 // then gives it the keyboard back.
-// Version: 0.4.0 - Options::singleRow; Sync shows the font and size at the
-//                  cursor; Text / Background colour switch
-// Version: 0.3.0 - icon-only tools in groups on a tinted strip; the quote
-//                  tools are in the paragraph row
-// Version: 0.2.0 - Quote + / Quote − (Options::quoteTools)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

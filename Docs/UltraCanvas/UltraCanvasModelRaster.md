@@ -43,6 +43,7 @@ if (IsModelGraphicsPath(path)) {
 |---|---|---|
 | `RenderMeshPreviewPixmap(mesh, w, h, scale)` | `UCPixmap` from the standard three-quarter pose | thumbnails and placeholders: the Filer's 3D tiles, the media viewer's non-GL still |
 | `RenderMeshPixmap(mesh, w, h, pose, colour, scale)` | `UCPixmap` from a pose and colour the caller chooses | an element drawing its own orbit without GL |
+| `RenderMeshFramed(mesh, w, h, fill, pose, colour)` | `UCPixmap` of the same view, enlarged and moved until the model as seen fills `fill` (0.8) of the picture and stands in its middle | a picture *of the model*: a desktop's background, a cover (`UltraCanvasFileLoader::LoadPicture`) |
 | `RasterizeMesh(mesh, options, error)` | `UCRasterLayer` | a viewer that already holds the mesh — the model is not parsed twice |
 | `RasterizeModelFile(path, options, error)` | `UCRasterLayer` named after the file | the whole path from a file to something editable |
 

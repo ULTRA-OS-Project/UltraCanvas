@@ -1,19 +1,5 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
-// Version: 0.1.5
-// Last Modified: 2026-11-10
-// V0.1.5: the camera list opens anchored to the camera selector: above it when there
-//   is no room below (a recorder at the foot of a window), never over it.
-// V0.1.4: CloseCamera() now clears the last preview frame so the surface shows
-//   "Camera off" after closing (instead of a frozen still). ShowSaveDialog() appends
-//   the recording format's extension when the chosen file name lacks/mismatches it
-//   (out -> out.mp4, out.ddd -> out.ddd.mp4).
-// V0.1.3: Forward the engine's onError to the element's onError so hosts can show
-//   camera/pipeline failures instead of leaving a stale status message.
-// V0.1.2: Add a frozen-still preview mode. OpenCamera(false) activates the camera
-//   but holds the first captured frame as a still; SetPreviewLive(true) (or
-//   starting a recording) switches to the moving feed. Lets a host show a still
-//   camera image on load and only go live on demand.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoRecorderElement.h"
@@ -21,10 +7,12 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasUtils.h"        // GetFileExtension
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -66,9 +54,13 @@ UltraCanvasVideoRecorderElement::UltraCanvasVideoRecorderElement(
 
 UltraCanvasVideoRecorderElement::~UltraCanvasVideoRecorderElement() {
     StopFrameTimer();
+    // While this element is still whole: closing the camera waits for its
+    // callbacks, and they use the element's own.
+    recorder.reset();
 }
 
 bool UltraCanvasVideoRecorderElement::OpenCamera(bool live) {
+    ++cameraTurn;
     previewLive = live;
     bool ok = recorder->Open();
     if (ok) StartFrameTimer();
@@ -85,6 +77,7 @@ void UltraCanvasVideoRecorderElement::SetPreviewLive(bool live) {
     RequestRedraw();
 }
 void UltraCanvasVideoRecorderElement::CloseCamera() {
+    ++cameraTurn;
     recorder->Close();
     StopFrameTimer();
     // Drop the last preview frame so the surface shows the "Camera off" placeholder
@@ -116,11 +109,11 @@ void UltraCanvasVideoRecorderElement::ToggleRecording() {
 
 void UltraCanvasVideoRecorderElement::ShowSaveDialog() {
     FileDialogOptions opts;
-    opts.SetTitle("Record Video To...")
-        .AddFilter("MP4 video (*.mp4)", "mp4")
-        .AddFilter("Matroska (*.mkv)", "mkv")
-        .AddFilter("WebM (*.webm)", "webm")
-        .AddFilter("All files (*.*)", "*")
+    opts.SetTitle(Tr("Record Video To..."))
+        .AddFilter(TrF("{0} Video", "MP4"), "mp4")
+        .AddFilter(TrF("{0} Video", "Matroska"), "mkv")
+        .AddFilter(TrF("{0} Video", "WebM"), "webm")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;
@@ -144,9 +137,13 @@ const VideoCaptureConfig& UltraCanvasVideoRecorderElement::GetConfig() const { r
 void UltraCanvasVideoRecorderElement::SetOutputPath(const std::string& path) { recorder->SetOutputPath(path); }
 void UltraCanvasVideoRecorderElement::SetCamera(const std::string& deviceId) { recorder->SetCamera(deviceId); }
 
+std::string UltraCanvasVideoRecorderElement::GetCameraLabel() const {
+    return currentCameraLabel.empty() ? Tr("Default camera") : currentCameraLabel;
+}
+
 void UltraCanvasVideoRecorderElement::SelectCamera(const std::string& deviceId,
                                                    const std::string& displayLabel) {
-    currentCameraLabel = displayLabel.empty() ? "Default camera" : displayLabel;
+    currentCameraLabel = displayLabel;
     recorder->SetCamera(deviceId);
     // SetCamera only takes effect on the next Open(); restart a running preview
     // so the switch is visible immediately (but never interrupt a recording).
@@ -162,21 +159,40 @@ void UltraCanvasVideoRecorderElement::SetStyle(const VideoRecorderStyle& s) {
     style = s; Relayout(); RequestRedraw();
 }
 
+// The camera reports on threads of its own; the element, its timer and whoever
+// listens to it belong to the UI thread. What is said there is passed on at
+// once, the rest with the event loop's next turn, if the element is still there.
+void UltraCanvasVideoRecorderElement::OnUIThread(std::function<void()> task) {
+    if (std::this_thread::get_id() == uiThread) {
+        task();
+        return;
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([here = std::weak_ptr<bool>(alive), task = std::move(task)]() {
+            if (here.lock()) task();
+        });
+}
+
 void UltraCanvasVideoRecorderElement::HookRecorderCallbacks() {
-    auto self = this;
-    recorder->onRecordingStateChanged = [self](VideoRecordingState st) {
-        if (st == VideoRecordingState::Idle || st == VideoRecordingState::Error)
-            self->StopFrameTimer();
-        self->RequestRedraw();
+    recorder->onRecordingStateChanged = [this](VideoRecordingState) {
+        OnUIThread([this]() {
+            // As it is by now: the camera may have been opened again
+            const VideoRecordingState now = recorder->GetState();
+            if (now == VideoRecordingState::Idle || now == VideoRecordingState::Error) StopFrameTimer();
+            RequestRedraw();
+        });
     };
-    recorder->onSaved = [self](const std::string& path) {
-        if (self->onSaved) self->onSaved(path);
+    recorder->onSaved = [this](const std::string& path) {
+        OnUIThread([this, path]() { if (onSaved) onSaved(path); });
     };
-    recorder->onPermissionChanged = [self](CameraPermission p) {
-        if (self->onPermissionChanged) self->onPermissionChanged(p);
+    recorder->onPermissionChanged = [this](CameraPermission permission) {
+        OnUIThread([this, permission]() { if (onPermissionChanged) onPermissionChanged(permission); });
     };
-    recorder->onError = [self](const std::string& msg) {
-        if (self->onError) self->onError(msg);
+    recorder->onError = [this](const std::string& message) {
+        // Of the camera that is open: one closed since has nothing more to say
+        OnUIThread([this, message, turn = cameraTurn.load()]() {
+            if (turn == cameraTurn && onError) onError(message);
+        });
     };
 }
 
@@ -260,10 +276,17 @@ void UltraCanvasVideoRecorderElement::UploadPreviewFrame() {
     haveFrame = true;
 }
 
-Rect2Di UltraCanvasVideoRecorderElement::FitContain(const Rect2Di& dst, int srcW, int srcH) {
-    if (srcW <= 0 || srcH <= 0) return dst;
-    double s = std::min(static_cast<double>(dst.width) / srcW,
-                        static_cast<double>(dst.height) / srcH);
+Rect2Di UltraCanvasVideoRecorderElement::FitPreview(const Rect2Di& dst, int srcW, int srcH, ImageFitMode fit) {
+    if (srcW <= 0 || srcH <= 0 || fit == ImageFitMode::Fill) return dst;
+    const double sx = static_cast<double>(dst.width) / srcW;
+    const double sy = static_cast<double>(dst.height) / srcH;
+    double s = 1.0;
+    switch (fit) {
+        case ImageFitMode::Cover:     s = std::max(sx, sy); break;
+        case ImageFitMode::NoScale:   break;
+        case ImageFitMode::ScaleDown: s = std::min({sx, sy, 1.0}); break;
+        default:                      s = std::min(sx, sy); break;
+    }
     int w = static_cast<int>(srcW * s), h = static_cast<int>(srcH * s);
     return Rect2Di(dst.x + (dst.width - w) / 2, dst.y + (dst.height - h) / 2, w, h);
 }
@@ -272,7 +295,7 @@ void UltraCanvasVideoRecorderElement::Relayout() {
     Rect2Df b = GetLocalBounds();
     videoRect = Rect2Di((int)b.x, (int)b.y, (int)b.width, (int)b.height);
 
-    int barH = style.controlBarHeight;
+    int barH = style.HasControlBar() ? style.controlBarHeight : 0;
     controlBarRect = Rect2Di(videoRect.x, videoRect.y + videoRect.height - barH,
                              videoRect.width, barH);
     int cy = controlBarRect.y + barH / 2;
@@ -287,7 +310,9 @@ void UltraCanvasVideoRecorderElement::Relayout() {
 
     int rightX = controlBarRect.x + controlBarRect.width - kPadding;
     if (style.showCameraSelect) {
-        cameraSelectRect = Rect2Di(rightX - kCamSelWidth, cy - 12, kCamSelWidth, 24);
+        // A wide bar has room for a longer camera name than a narrow one.
+        const int selWidth = std::clamp(controlBarRect.width / 3, kCamSelWidth, kCamSelWidth * 3 / 2);
+        cameraSelectRect = Rect2Di(rightX - selWidth, cy - 12, selWidth, 24);
         rightX = cameraSelectRect.x - kGap;
     } else {
         cameraSelectRect = Rect2Di();
@@ -315,22 +340,35 @@ std::string UltraCanvasVideoRecorderElement::FormatTime(double seconds) {
 void UltraCanvasVideoRecorderElement::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
     if (!ctx) return;
     Relayout();
+    ctx->PushState();
+    if (style.cornerRadius > 0.0f) {
+        ctx->ClipRoundedRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height),
+                                  style.cornerRadius, style.cornerRadius, style.cornerRadius, style.cornerRadius);
+    }
     DrawVideoSurface(ctx);
-    DrawControlBar(ctx);
+    if (style.HasControlBar()) DrawControlBar(ctx);
+    ctx->PopState();
 }
 
 void UltraCanvasVideoRecorderElement::DrawVideoSurface(IRenderContext* ctx) {
     ctx->DrawFilledRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height),
                              style.backgroundColor, 0.0f, Color(0, 0, 0, 0), 0);
     if (haveFrame && framePixmap && framePixmap->IsValid()) {
-        Rect2Di fit = FitContain(videoRect, frameW, frameH);
+        Rect2Di fit = FitPreview(videoRect, frameW, frameH, style.previewFit);
+        ctx->PushState();
+        ctx->ClipRect(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height));
         ctx->DrawPixmap(*framePixmap, Rect2Dd(fit.x, fit.y, fit.width, fit.height), ImageFitMode::Fill);
+        ctx->PopState();
     } else {
-        std::string msg = recorder->IsOpen() ? "Starting camera..." : "Camera off";
+        const std::string msg = recorder->IsOpen() ? Tr("Starting camera…") : Tr("Camera off");
         ctx->SetFontSize(14);
         ctx->SetTextPaint(Color(160, 160, 160));
-        ctx->DrawText(msg, Point2Dd(videoRect.x + videoRect.width / 2 - 50,
-                                    videoRect.y + videoRect.height / 2));
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x, videoRect.y, videoRect.width,
+                                         std::max(0, videoRect.height - controlBarRect.height)));
+        ctx->SetTextAlignment(TextAlignment::Left);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
     }
 
     // REC indicator (top-left) while recording
@@ -384,7 +422,7 @@ void UltraCanvasVideoRecorderElement::DrawControlBar(IRenderContext* ctx) {
         ctx->SetTextPaint(style.textColor);
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->DrawTextInRect(currentCameraLabel,
+        ctx->DrawTextInRect(GetCameraLabel(),
                             Rect2Dd(cameraSelectRect.x + 8, cameraSelectRect.y,
                                     cameraSelectRect.width - 8, cameraSelectRect.height));
         ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
@@ -399,15 +437,15 @@ void UltraCanvasVideoRecorderElement::OpenCameraPicker() {
     auto menu = std::make_shared<UltraCanvasMenu>(
         GetIdentifier() + ".CameraPicker", 0, 0, 220, 0);
     auto self = this;
-    menu->AddItem(MenuItemData("System default", [self]() {
-        self->SelectCamera("", "Default camera");
+    menu->AddItem(MenuItemData(Tr("Default camera"), [self]() {
+        self->SelectCamera("", "");
     }));
     if (cameras.empty()) {
-        menu->AddItem(MenuItemData("(no cameras found)", []() {}));
+        menu->AddItem(MenuItemData(Tr("No camera found"), []() {}));
     }
     for (const auto& cam : cameras) {
         std::string id = cam.id, display = cam.name;
-        menu->AddItem(MenuItemData(cam.name + (cam.isDefault ? "  (default)" : ""),
+        menu->AddItem(MenuItemData(cam.isDefault ? TrF("{0} (default)", cam.name) : cam.name,
             [self, id, display]() {
                 self->SelectCamera(id, display);
             }));
@@ -418,6 +456,27 @@ void UltraCanvasVideoRecorderElement::OpenCameraPicker() {
     PopupElementSettings settings;
     menu->OpenMenuAnchored(anchor, *window, settings, 0);
     cameraPopupMenu = menu;
+}
+
+bool UltraCanvasVideoRecorderElement::HandlePinch(const UCEvent& event) {
+    const double most = std::min(recorder->GetMaxZoom(), style.pinchZoomLimit);
+    if (most <= 1.0 || event.scale <= 0.0f) return false;
+    if (!pinching) {
+        // The fingers may have begun elsewhere and moved over the preview:
+        // the pinch counts from here.
+        pinching = true;
+        pinchBaseScale = event.scale;
+        pinchBaseZoom = recorder->GetZoom();
+        return true;
+    }
+    const double before = recorder->GetZoom();
+    const double wanted = std::clamp(pinchBaseZoom * event.scale / pinchBaseScale, 1.0, most);
+    // Each step is a message to the camera: none for what nobody can see, but
+    // always the two ends, where the fingers may stop just short
+    const bool atEnd = wanted == 1.0 || wanted == most;
+    if (wanted == before || (!atEnd && std::abs(wanted - before) < 0.01 * before)) return true;
+    if (recorder->SetZoom(wanted) && onZoomChanged) onZoomChanged(recorder->GetZoom());
+    return true;
 }
 
 bool UltraCanvasVideoRecorderElement::OnEvent(const UCEvent& event) {
@@ -439,6 +498,14 @@ bool UltraCanvasVideoRecorderElement::OnEvent(const UCEvent& event) {
             }
             return false;
         }
+        case UCEventType::TouchStart:
+        case UCEventType::TouchEnd:
+            // A finger landing or leaving starts the application's
+            // measurement again at 1.0: what follows is a new pinch.
+            pinching = false;
+            return false;
+        case UCEventType::PinchZoom:
+            return HandlePinch(event);
         default:
             return false;
     }

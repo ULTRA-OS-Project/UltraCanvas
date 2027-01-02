@@ -1,3 +1,94 @@
+#### 2027-01-01 *0.8.49*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.8.48*
+- **A text can be centred from top to bottom.** The height of its frame was a
+  guess, 1.2 times the size, and a word put in the middle of a card stood too
+  low. The frame now has as much room above the capitals as the font has below the
+  line they stand on, so capitals and figures are in its middle in every font.
+  *Align*, the height in the option bar, the handles and `centerY`, `y` and
+  `height` in a script use it. It is the same for every word of a font: names
+  centred side by side stay on one line.
+
+#### 2026-12-31 *0.8.47*
+- **A text is as wide as its letters, so centring one puts it in the middle.**
+  ArtCreator counted every letter as equally wide: "iiii" had the same frame as
+  "WWWW". The frame now follows the letters in the font they are drawn in, and
+  with it everything that uses it: *Align*, the width in the option bar, the
+  handles round a selected text, clicking one, and `centerX`, `x` and `width`
+  in a script.
+- **Letters are spaced evenly at every size.** Small letters stood too close
+  together or too far apart, because each one was put on a whole point.
+
+#### 2026-12-30 *0.8.46*
+- **The Script Editor is the framework's now** (`UltraCanvasScriptWindow`). It
+  looks and works as before; the output is emptied when a script starts.
+
+#### 2026-12-30 *0.8.45*
+- **Another edition of ArtCreator can add commands.** `ArtCreatorExtension.h`:
+  a feature in a source file of its own registers commands for the menus,
+  toolbars and shortcuts. ArtCreator itself has none and is unchanged.
+
+#### 2026-12-28 *0.8.44*
+- **You can see which drawing is open.** The tabs were all drawn flat on the same
+  ground; the open drawing's tab is now a capsule in the accent colour.
+- **Edit > Settings**, a settings window, with **Display > Tab style**: six looks
+  for the tabs, each shown by an example - filled capsule, outlined capsule,
+  boxes, a line below or above the open tab, rounded tabs. A pick shows at once
+  in every ArtCreator window and is kept.
+- **The zoom buttons moved from the toolbar to the right end of the status bar:**
+  zoom out, the zoom in percent, zoom in, *Fit Page*, *Fit Page Width* and *Actual
+  Size*. They stay there in a narrow window, and a click on them leaves the keys
+  with the canvas, so Space+drag pans at once. The toolbar's *Zoom* group is still
+  offered (right-click the toolbar), off by default.
+
+#### 2026-12-25 *0.8.43*
+- **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
+  *Other applications*). `application("UltraPaint")` opens files, chooses from
+  menus, fills in dialogs and presses buttons in any UltraCanvas application
+  that runs one copy at a time. One that is not running is started, after
+  asking; and each asks, once, whether ArtCreator may control it. *Script >
+  Script Permissions* lists what has been allowed and takes it back.
+- **Scripts of other applications draw in ArtCreator**, too, once you allow it:
+  they find the same `document` as a script of its own, in the window used
+  last. One undo step, and nothing left behind when the script fails.
+
+#### 2026-12-24 *0.8.42*
+- **Scripts in English sentences** (`Docs/ArtCreator/Scripting.md`, *The three
+  syntaxes*). A list in the Script Editor chooses between *Modern*, which reads
+  like JavaScript, *Natural* - `set fill of sun to "gold"`, `move sun by 10, 5`
+  - and *Classic*, the same in `tell` blocks. The script in the editor is
+  written in the one chosen and does the same; recorded scripts come in it, and
+  *Reference* shows its words. A script file runs in whichever it is written.
+
+#### 2026-12-24 *0.8.41*
+- **Script > Record Script writes a script of what you do**
+  (`Docs/ArtCreator/Scripting.md`, *Recording a script*). Draw, move, colour,
+  align, group, add layers and pages; *Stop Recording* opens the script in the
+  Script Editor. What was selected at the start is `selected` in it, so it
+  works on other shapes too; an undone step is not in it; what scripts have no
+  word for is noted in a comment. A red *Recording* and a *Stop Recording*
+  button stand in the status bar meanwhile.
+- **Scripts can say more**: gradients (`linearGradient`, `radialGradient`),
+  `shadow`, `feather`, `dash`, arrowheads, line profiles and brushes, a path's
+  `data`, a text's `underline`, `align`, `letterSpacing` and `lineSpacing`,
+  `scale` about a point, and `document.plainStyle` to draw the same whatever
+  the panels show. A line break in a text begins a new line of it.
+- **Fixed: Undo after dragging in the colour picker or on the gradient ramp**
+  went back to a colour passed on the way, not to the one before.
+- *Align > Centre on Page* is one undo step instead of two.
+- **A script is one undo step whatever it did**: the shapes on every page and
+  the pages it added or moved go together, and a script that fails leaves
+  nothing in the undo list and what could be redone before it still can.
+- **Fixed: what was done on a page could be lost to Undo and Redo.** A new
+  page undone and redone came back without what had been drawn on it, and
+  after bringing back a deleted page the steps made on it could no longer be
+  undone.
+- The Script Editor's text and output go from edge to edge of its window.
+
 #### 2026-12-24 *0.8.40*
 - **Page changes are undone with the edits.** A drawing keeps one undo list
   for all its pages, in the order things were done: adding, duplicating,

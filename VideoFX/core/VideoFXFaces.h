@@ -6,8 +6,6 @@
 //   gray ─ pyramid (x1.1 a step) ─ integral images ─ 20x20 window, every
 //   2nd pixel ─ 22 stages, most windows out after the first few features ─
 //   hits grouped: a face is a spot several windows agree on
-// Version: 0.6.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

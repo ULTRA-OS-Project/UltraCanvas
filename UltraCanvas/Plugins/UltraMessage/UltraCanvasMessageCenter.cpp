@@ -1,17 +1,5 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
-// Version: 0.4.1 - the detail as a mail; Open without an action brings the application in front;
-//                  the real unread count; icons on the buttons and the row menu
-// Version: 0.4.0 - a run of messages from one sender: the first row with the icon and the
-//                  name, the rest their text only; the list keeps its scroll place when the
-//                  rows are rebuilt; Delete and the right-click menu (Delete, Delete all from
-//                  this sender); the application's icon by its id when the message names none
-// Version: 0.3.0 - the row's application icon; the tree shows the chosen section only and groups
-//                  the chats by messenger; the tree takes the list's scrollbar; rows dismissed
-//                  elsewhere may stay (SetKeepRowsDismissedElsewhere); the tree keeps its place
-// Version: 0.2.0 - FromTheme / ApplyTheme; the texts through Tr
-// Version: 0.1.1 - a NoJournal notice is not a row: the feed lists what the journal holds
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "Plugins/UltraMessage/UltraCanvasMessageCenter.h"
@@ -47,10 +35,6 @@ std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return text;
-}
-
-bool ContainsNoCase(const std::string& haystack, const std::string& needleLower) {
-    return needleLower.empty() || Lower(haystack).find(needleLower) != std::string::npos;
 }
 
 std::string FirstLine(const std::string& text) {
@@ -581,7 +565,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasMessageCenter::MakeIconButton(cons
     button->SetIconPosition(ButtonIconPosition::Center);
     button->SetIconSize(17, 17);
     button->SetUseIconAsMask(true);
-    button->SetCornerRadius(6.0f);
     button->SetTooltip(name);
     FixedInRow(button);
     return button;
@@ -656,23 +639,10 @@ void UltraCanvasMessageCenter::ApplyStyle() {
         list_->SetStyle(st);   // stops its own following
         list_->SetBordersColor(theme.roles.lineStrong);
     }
-    // The sources' scrollbar is the list's: thin, with rounded ends.
     if (delegate_) delegate_->style = style_;
-    // Slim scrollbars with round ends, as a Mac draws them: the list's, the
-    // sources' and the text's.
-    ScrollbarStyle slim = ScrollbarStyle::FromTheme(theme, ScrollbarStyle::Minimal());
-    slim.trackColor = Color(0, 0, 0, 0);
-    slim.trackHoverColor = Color(0, 0, 0, 0);
-    slim.showTrackBorder = false;
-    if (list_) {
-        ListViewStyle st = list_->GetStyle();
-        st.scrollbarStyle = slim;
-        list_->SetStyle(st);
-    }
     if (sources_) {
         sources_->SetFollowTheme(false);
         sources_->ApplyTheme(theme);   // scrollbar, lines, the +/- boxes
-        if (list_) sources_->SetVerticalScrollbarStyle(list_->GetStyle().scrollbarStyle);
         sources_->SetBackgroundColor(style_.sidebar);
         sources_->SetSelectionColor(style_.rowSelected);
         // the chosen source sits on the soft selection: its text in ink,
@@ -700,14 +670,9 @@ void UltraCanvasMessageCenter::ApplyStyle() {
         st.lineHeight = 1.35f;
         st.showLineNumbers = false;
         st.placeholderColor = style_.textSecondary;
-        if (list_) {
-            const ScrollbarStyle& bar = list_->GetStyle().scrollbarStyle;
-            st.scrollbarWidth = static_cast<int>(bar.trackSize);
-            st.scrollbarCornerRadius = bar.trackSize / 2.0f;
-        }
         detailBody_->SetStyle(st);
         detailBody_->SetBackgroundColor(style_.background);
-        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, 6.0f);
+        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, ThemeRadius::Control);
     }
     if (status_) {
         status_->SetFontSize(style_.fontSize - 1);
@@ -1121,7 +1086,7 @@ void UltraCanvasMessageCenter::SetUnreadOnly(bool unreadOnly) {
 }
 
 void UltraCanvasMessageCenter::SetSearchText(const std::string& text) {
-    searchText_ = Lower(text);
+    searchText_ = text;
     if (search_ && search_->GetText() != text) search_->SetText(text);
     RebuildVisible();
 }
@@ -1133,9 +1098,9 @@ bool UltraCanvasMessageCenter::Matches(const MessageCenterEntry& entry) const {
     if (!serviceFilter_.empty() && entry.service != serviceFilter_) return false;
     if (unreadOnly_ && !entry.unread) return false;
     if (!searchText_.empty() &&
-        !ContainsNoCase(entry.title, searchText_) && !ContainsNoCase(entry.snippet, searchText_) &&
-        !ContainsNoCase(entry.body, searchText_) && !ContainsNoCase(entry.sender, searchText_) &&
-        !ContainsNoCase(entry.sourceTitle, searchText_))
+        !UltraLocalisation::ContainsText(entry.title, searchText_) && !UltraLocalisation::ContainsText(entry.snippet, searchText_) &&
+        !UltraLocalisation::ContainsText(entry.body, searchText_) && !UltraLocalisation::ContainsText(entry.sender, searchText_) &&
+        !UltraLocalisation::ContainsText(entry.sourceTitle, searchText_))
         return false;
     return true;
 }
@@ -1248,7 +1213,7 @@ void UltraCanvasMessageCenter::RebuildSources() {
             std::vector<std::pair<std::string, const Service*>> services;
             for (const auto& [key, service] : chatServices) services.push_back({key, &service});
             std::stable_sort(services.begin(), services.end(), [](const auto& a, const auto& b) {
-                return Lower(a.second->title) < Lower(b.second->title);
+                return UltraLocalisation::CompareText(a.second->title, b.second->title) < 0;
             });
             for (const auto& [key, service] : services) {
                 const std::string serviceId = "svc:" + std::to_string(section) + ":" + key;

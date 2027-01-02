@@ -1,18 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditorInfoFileStatistics.cpp
 // File statistics dialog for the text editor.
-// Version: 1.4.0 - sizes, counts, and the created and modified times, in the person's formats;
-//                  the status column fits "Saved" / "Unsaved" in the person's language;
-//                  as many rows as fit the monitor (at most 16); more files than fit scroll: the rows sit in a scrolling body under a fixed header
-// Version: 1.3.2 - Android (MobilePC) builds: no statx there, the creation time is "Not available"
-// Version: 1.3.2 - the status and the totals go through Tr / TrN
-// Version: 1.3.1 - a column is as wide as its translated header; the cells fill their columns
-// Version: 1.3.0 - the dialog's texts go through Tr / TrF / TrN
-// Version: 1.2.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
-// V1.2.0: Migrated from the removed legacy layout-manager API (CreateVBoxLayout /
-//   CreateGridLayout / GridRowColumnDefinition) to the CSS layout API — the dialog
-//   is a flex column and the table is a CSS grid.
 
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -282,7 +270,7 @@ void UltraCanvasTextEditor::OnInfoFileStatistics() {
     ContainerStyle bodyStyle = ContainerStyle::FromTheme();   // the theme's scrollbars
     bodyStyle.autoShowScrollbars = true;
     bodyStyle.autoShowHorizontalScrollbar = false;
-    const int scrollbarWidth = bodyScrolls ? bodyStyle.scrollbarStyle.trackSize : 0;
+    const int scrollbarWidth = bodyScrolls ? bodyStyle.scrollbarStyle.Gutter() : 0;
     const int tableWidth = gridWidth + scrollbarWidth;
 
     const int dialogWidth = tableWidth + dialogPadding * 2;

@@ -37,6 +37,31 @@ target_link_libraries(ultraai_test_adapter_shared PRIVATE UltraAI_AdapterShared)
 target_compile_features(ultraai_test_adapter_shared PRIVATE cxx_std_20)
 add_test(NAME ultraai.adapter_shared COMMAND ultraai_test_adapter_shared)
 
+# Whether the user's own AI works, from one process to another.
+find_package(Threads REQUIRED)
+add_executable(ultraai_test_own_use test_own_use.cpp)
+target_link_libraries(ultraai_test_own_use PRIVATE UltraAI_AdapterShared Threads::Threads)
+target_include_directories(ultraai_test_own_use PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/include")
+target_compile_features(ultraai_test_own_use PRIVATE cxx_std_20)
+add_test(NAME ultraai.own_use COMMAND ultraai_test_own_use)
+
+if(TARGET UltraAI_Pool)
+    # The pool worker against a pool played in the process.
+    find_package(Threads REQUIRED)
+    add_executable(ultraai_test_pool test_pool.cpp)
+    target_link_libraries(ultraai_test_pool PRIVATE UltraAI_Pool Threads::Threads)
+    target_include_directories(ultraai_test_pool PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/include")
+    target_compile_features(ultraai_test_pool PRIVATE cxx_std_20)
+    add_test(NAME ultraai.pool COMMAND ultraai_test_pool)
+    # A donor on the command line, for a trial against a real pool server:
+    # Server/UltraAIPool/tests/test_share.py runs it.
+    add_executable(ultraai_pool_share pool_share.cpp)
+    target_link_libraries(ultraai_pool_share PRIVATE UltraAI_Pool Threads::Threads)
+    target_compile_features(ultraai_pool_share PRIVATE cxx_std_20)
+endif()
+
 # Cassette support exists only when the vendored nlohmann/json was found
 # (same probe as _shared/CMakeLists.txt).
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party/nlohmann/json.hpp")
@@ -154,6 +179,33 @@ if(TARGET UltraAI_AdapterMoonshine)
     endif()
 endif()
 
+# The offline translator. It needs no library and no download, so its test is
+# built whether or not ULTRAAI_ADAPTER_MARIAN puts the adapter into
+# UltraAI_Core: that way every platform's CI compiles and runs it. The checks
+# on real models need the folder scripts/fetch_translation_models.py filled,
+# named by ULTRAAI_TEST_MARIAN_MODELS in the test's environment; without it
+# they say SKIP.
+if(NOT TARGET UltraAI_AdapterMarian)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../adapters/marian"
+                     "${CMAKE_CURRENT_BINARY_DIR}/adapter-marian" EXCLUDE_FROM_ALL)
+endif()
+add_executable(ultraai_test_marian_adapter test_marian_adapter.cpp)
+target_link_libraries(ultraai_test_marian_adapter PRIVATE UltraAI_Core UltraAI_AdapterMarian UltraAI_AdapterShared)
+target_include_directories(ultraai_test_marian_adapter PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../adapters/marian/src")
+target_compile_features(ultraai_test_marian_adapter PRIVATE cxx_std_20)
+if(ULTRAAI_ADAPTER_MARIAN)
+    target_compile_definitions(ultraai_test_marian_adapter PRIVATE ULTRAAI_TEST_MARIAN_REGISTERED=1)
+endif()
+add_test(NAME ultraai.marian_adapter COMMAND ultraai_test_marian_adapter)
+# Standard input translated line by line: a way to try the models. It links
+# UltraAI_Core, which it does not call, for the framework's link options
+# (--allow-shlib-undefined on Linux): the adapter links UltraNet privately, and
+# CMake hands on no link option of a private dependency.
+add_executable(ultraai_marian_translate marian_translate.cpp)
+target_link_libraries(ultraai_marian_translate PRIVATE UltraAI_Core UltraAI_AdapterMarian)
+target_compile_features(ultraai_marian_translate PRIVATE cxx_std_20)
+
 if(TARGET UltraAI_AdapterAnthropic)
     add_executable(ultraai_test_anthropic_adapter test_anthropic_adapter.cpp)
     target_link_libraries(ultraai_test_anthropic_adapter PRIVATE
@@ -242,6 +294,18 @@ if(TARGET UltraAI_AdapterQwen)
     add_test(NAME ultraai.qwen_adapter COMMAND ultraai_test_qwen_adapter)
 endif()
 
+if(TARGET UltraAI_AdapterQwenCloud)
+    add_executable(ultraai_test_qwencloud_adapter test_qwencloud_adapter.cpp)
+    target_link_libraries(ultraai_test_qwencloud_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterQwenCloud)
+    # The test inspects recorded request bodies with the same vendored
+    # nlohmann/json the adapter serializes with.
+    target_include_directories(ultraai_test_qwencloud_adapter PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
+    target_compile_features(ultraai_test_qwencloud_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.qwencloud_adapter COMMAND ultraai_test_qwencloud_adapter)
+endif()
+
 if(TARGET UltraAI_AdapterColibri)
     add_executable(ultraai_test_colibri_adapter test_colibri_adapter.cpp)
     target_link_libraries(ultraai_test_colibri_adapter PRIVATE
@@ -277,6 +341,16 @@ if(TARGET UltraAI_AdapterComfyUI)
         "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
     target_compile_features(ultraai_test_comfyui_adapter PRIVATE cxx_std_20)
     add_test(NAME ultraai.comfyui_adapter COMMAND ultraai_test_comfyui_adapter)
+endif()
+
+if(TARGET UltraAI_AdapterStableDiffusionCpp)
+    add_executable(ultraai_test_sdcpp_adapter test_sdcpp_adapter.cpp)
+    target_link_libraries(ultraai_test_sdcpp_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterStableDiffusionCpp)
+    target_include_directories(ultraai_test_sdcpp_adapter PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
+    target_compile_features(ultraai_test_sdcpp_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.sdcpp_adapter COMMAND ultraai_test_sdcpp_adapter)
 endif()
 
 # The local runtime and the `local` provider, tested against a fake engine

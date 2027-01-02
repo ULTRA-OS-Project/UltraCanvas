@@ -108,6 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetStyle` | `void SetStyle(const ButtonStyle& newStyle)` |  |
 | `SetThemeVariant` | `void SetThemeVariant(ButtonVariant variant)` | The button's part in the window for the theme (Standard unless set); a following button re-styles at once, so an active tool switches between Ghost and Selected with this alone |
 | `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
+| `SetFocusOnClick` | `void SetFocusOnClick(bool on)` | Whether a press with the mouse gives the button the keyboard (on by default). Off, the button still takes it from Tab, and Space / Enter still click it then, but a click leaves the focus where it was - a toolbar beside a list, whose shortcuts (Ctrl+V) have to keep reaching the list after the toolbar's Copy or Back was … |
 
 ## Queries
 
@@ -133,6 +134,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetIconImage` | `std::shared_ptr<UCImage> GetIconImage() const` | The icon the button shows, null without one: a toolbar's overflow menu draws the entry that stands in for the button with it. |
 | `GetStyle` | `ButtonStyle& GetStyle()` |  |
 | `GetThemeVariant` | `ButtonVariant GetThemeVariant() const` |  |
+| `GetFocusOnClick` | `bool GetFocusOnClick() const` |  |
 
 ## Other methods
 
@@ -226,7 +228,7 @@ A button's part in the window, which FromTheme maps the theme onto: Standard - t
 | `ellipsize` | `EllipsizeMode ellipsize = EllipsizeMode::EllipsizeEnd` | How a text that does not fit is shortened: from the right (the default), from the left, or in the middle - a path's first and last parts stay readable then. |
 | `wrap` | `TextWrap wrap = TextWrap::WrapNone` | Word wrap: the text breaks onto as many lines as its area holds, from the area's top, and the last line that fits ends in "…" when more is left (an application's name under its icon on a tile). WrapNone (the default) keeps it on one line. |
 | `iconSpacing` | `int iconSpacing = 4` | Space between icon and text |
-| `cornerRadius` | `float cornerRadius = 3.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `useIconAsMask` | `bool useIconAsMask = false` |  |
 | `iconMaskColor` | `Color iconMaskColor = Colors::Transparent` | Explicit tint applied when the icon is drawn as a mask. Transparent (the default) means "follow the current text color" so the icon tracks the button state; set an opaque color to override that. |
 | `backgroundGradient` | `std::vector<GradientStop> backgroundGradient` | Optional vertical background gradient, drawn over the state background (top = stop position 0.0, bottom = stop position 1.0). Used for state indicators such as the "unsaved" marker on a save button. Leave empty to disable. |

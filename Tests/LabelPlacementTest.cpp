@@ -7,8 +7,6 @@
 // Exercises the real solver with no UI stack and no link dependencies beyond
 // the one source file under test.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLabelPlacement.h"

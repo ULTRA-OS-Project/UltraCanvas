@@ -3,13 +3,6 @@ link before the first sign-in. A publisher's people and the operator's
 staff are the same kind of account; what one may do comes from the
 publisher memberships (store.PublisherMember) and, for the operator's
 staff, from is_staff and the role (roles.py).
-
-Version: 0.9.0 - the operator's role; the second factor (TwoFactor,
-                 two_factor.py) and the sign-ins of the team's applications
-                 (OperatorSession, operators.py); a new password ends those too
-Version: 0.8.0 - closed, deleting and erased (closure.py)
-Version: 0.4.0 - a new password ends every grant and sign-in (save)
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -188,3 +181,21 @@ class OperatorSession(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} since {self.created:%Y-%m-%d %H:%M}"
+
+
+class Counted(models.Model):
+    """One thing that happened and is counted: a request at one of the
+    account's doors for a network, a mail to an address, a puzzle handed out
+    (shield.py). In the database, so that every worker and every address
+    counts the same; the network and the address as keyed digests, never as
+    themselves; a row goes after two days."""
+
+    what = models.CharField(max_length=24)
+    key = models.CharField(max_length=64)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["what", "key", "at"])]
+
+    def __str__(self) -> str:
+        return f"{self.what} at {self.at:%Y-%m-%d %H:%M}"

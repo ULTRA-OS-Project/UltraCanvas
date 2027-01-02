@@ -16,17 +16,20 @@
 // The whole 60-byte header is the AEAD associated data. The plaintext is the
 // payload PasswordVault::Serialize writes.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "VaultFile.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraPassword {
 namespace {
@@ -65,17 +68,17 @@ uint32_t GetU32(const uint8_t* p) {
 
 VaultResult AuthFailure() {
     return VaultResult::Fail(VaultError::AuthenticationFailed,
-        "The vault could not be unlocked. The password may be wrong, or the "
-        "file may have been altered.");
+        Tr("The vault could not be unlocked. The password may be wrong, or the "
+           "file may have been altered."));
 }
 
 VaultResult KdfFailure(const UltraCryptResult& r) {
     if (r.code == UltraCryptResultCode::BackendUnavailable)
         return VaultResult::Fail(VaultError::BackendUnavailable,
-                                 "This build has no cryptography backend.");
+                                 Tr("This build has no cryptography backend."));
     return VaultResult::Fail(VaultError::OutOfMemory,
-        "The key could not be derived from the password - the computer may not "
-        "have enough free memory for the vault's Argon2id cost. (" + r.message + ")");
+        Tr("The key could not be derived from the password - the computer may not "
+           "have enough free memory for it.") + " (" + r.message + ")");
 }
 
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
@@ -144,7 +147,7 @@ VaultResult SealImage(const UltraCryptSecureBuffer& key, const std::vector<uint8
     UltraCryptAeadParams params;
     params.algorithm = UltraCryptAeadAlgorithm::XChaCha20Poly1305;
     if (!UltraCrypt_RandomBytes(params.nonce, kNonceSize))
-        return VaultResult::Fail(VaultError::IoError, "The system random generator failed.");
+        return VaultResult::Fail(VaultError::IoError, TrF("Encryption failed: {0}", "UltraCrypt_RandomBytes"));
     std::memcpy(header.data() + kOffNonce, params.nonce.data(), kNonceSize);
     params.associatedData = header;
 
@@ -154,7 +157,7 @@ VaultResult SealImage(const UltraCryptSecureBuffer& key, const std::vector<uint8
     std::vector<uint8_t> cipher;
     UltraCryptResult sealed = UltraCrypt_AeadSeal(key, params, plain.Data(), plain.GetSize(), cipher);
     if (!sealed)
-        return VaultResult::Fail(VaultError::IoError, "Encryption failed: " + sealed.message);
+        return VaultResult::Fail(VaultError::IoError, TrF("Encryption failed: {0}", sealed.message));
 
     image = std::move(header);
     image.insert(image.end(), cipher.begin(), cipher.end());
@@ -167,11 +170,11 @@ VaultResult OpenImage(const std::vector<uint8_t>& image, const UltraCryptSecureB
                       uint32_t& outIterations, uint32_t& outMemoryKiB,
                       PasswordVault& out) {
     if (image.size() < kHeaderSize + kTagSize || std::memcmp(image.data(), kMagic, kMagicSize) != 0)
-        return VaultResult::Fail(VaultError::NotAVault, "This is not an UltraPassword vault file.");
+        return VaultResult::Fail(VaultError::NotAVault, Tr("This is not an UltraPassword vault file."));
     if (image[kOffVersion] != kVersion || image[kOffKdfId] != kKdfArgon2id ||
         image[kOffAeadId] != kAeadXChaCha)
         return VaultResult::Fail(VaultError::UnsupportedVersion,
-            "This vault was written by a newer UltraPassword. Update the app to open it.");
+            Tr("This vault was written by a newer UltraPassword. Update the app to open it."));
 
     const uint32_t iterations = GetU32(image.data() + kOffIterations);
     const uint32_t memoryKiB  = GetU32(image.data() + kOffMemoryKiB);
@@ -203,7 +206,7 @@ VaultResult OpenImage(const std::vector<uint8_t>& image, const UltraCryptSecureB
     PasswordVault decoded;
     if (!decoded.Deserialize(plain))
         return VaultResult::Fail(VaultError::NotAVault,
-                                 "The vault decrypted, but its contents are damaged.");
+                                 Tr("The vault decrypted, but its contents are damaged."));
 
     out = std::move(decoded);
     outKey = std::move(key);
@@ -266,11 +269,11 @@ VaultResult VaultFile::Create(const std::string& path, const UltraCryptSecureBuf
     Close();
     if (!UltraCrypt_IsAvailable())
         return VaultResult::Fail(VaultError::BackendUnavailable,
-            "This build has no cryptography backend, so no vault can be created.");
+            Tr("This build has no cryptography backend."));
     if (password.IsEmpty())
-        return VaultResult::Fail(VaultError::InvalidArgument, "A master password is required.");
+        return VaultResult::Fail(VaultError::InvalidArgument, Tr("A master password is required."));
     if (Exists(path))
-        return VaultResult::Fail(VaultError::AlreadyExists, "A vault already exists at that location.");
+        return VaultResult::Fail(VaultError::AlreadyExists, Tr("A vault already exists at that location."));
 
     UltraCryptKdfParams kdf = cost;
     kdf.salt.clear();   // always a fresh salt
@@ -287,7 +290,7 @@ VaultResult VaultFile::Create(const std::string& path, const UltraCryptSecureBuf
     std::error_code ec;
     std::filesystem::create_directories(UltraCanvas::PathFromUtf8(path).parent_path(), ec);
     if (!WriteFileAtomically(path, image))
-        return VaultResult::Fail(VaultError::IoError, "The vault file could not be written.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The file could not be written."));
 
     path_ = path;
     key_ = std::move(key);
@@ -303,15 +306,15 @@ VaultResult VaultFile::Open(const std::string& path, const UltraCryptSecureBuffe
     Close();
     if (!UltraCrypt_IsAvailable())
         return VaultResult::Fail(VaultError::BackendUnavailable,
-                                 "This build has no cryptography backend.");
+                                 Tr("This build has no cryptography backend."));
     if (password.IsEmpty())
-        return VaultResult::Fail(VaultError::InvalidArgument, "Enter the master password.");
+        return VaultResult::Fail(VaultError::InvalidArgument, Tr("Enter the master password."));
 
     std::vector<uint8_t> image;
     if (!Exists(path))
-        return VaultResult::Fail(VaultError::NotFound, "The vault file does not exist.");
+        return VaultResult::Fail(VaultError::NotFound, Tr("The vault file does not exist."));
     if (!ReadWholeFile(path, image))
-        return VaultResult::Fail(VaultError::IoError, "The vault file could not be read.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The vault file could not be read."));
 
     VaultResult opened = OpenImage(image, password, key_, salt_, iterations_, memoryKiB_, out);
     if (!opened) { Close(); return opened; }
@@ -326,7 +329,7 @@ VaultResult VaultFile::Save(const PasswordVault& contents) {
     VaultResult sealed = SealImage(key_, salt_, iterations_, memoryKiB_, contents, image);
     if (!sealed) return sealed;
     if (!WriteFileAtomically(path_, image))
-        return VaultResult::Fail(VaultError::IoError, "The vault file could not be saved.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The vault file could not be saved."));
     return VaultResult::NoError();
 }
 
@@ -335,7 +338,7 @@ VaultResult VaultFile::ChangePassword(const UltraCryptSecureBuffer& newPassword,
                                       const UltraCryptKdfParams* cost) {
     if (!isOpen_) return VaultResult::Fail(VaultError::InvalidArgument, "No vault is open.");
     if (newPassword.IsEmpty())
-        return VaultResult::Fail(VaultError::InvalidArgument, "A master password is required.");
+        return VaultResult::Fail(VaultError::InvalidArgument, Tr("A master password is required."));
 
     UltraCryptKdfParams kdf;
     if (cost) {
@@ -356,7 +359,7 @@ VaultResult VaultFile::ChangePassword(const UltraCryptSecureBuffer& newPassword,
     VaultResult sealed = SealImage(key, kdf.salt, kdf.iterations, kdf.memoryKiB, contents, image);
     if (!sealed) return sealed;
     if (!WriteFileAtomically(path_, image))
-        return VaultResult::Fail(VaultError::IoError, "The vault file could not be saved.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The vault file could not be saved."));
 
     key_ = std::move(key);
     UltraCrypt_SecureZero(salt_.data(), salt_.size());
@@ -370,12 +373,12 @@ VaultResult VaultFile::ExportCopy(const std::string& destination, const Password
     if (!isOpen_) return VaultResult::Fail(VaultError::InvalidArgument, "No vault is open.");
     if (SamePath(destination, path_))
         return VaultResult::Fail(VaultError::InvalidArgument,
-                                 "Choose a different file - that is the open vault itself.");
+                                 Tr("Choose a different file - that is the open vault itself."));
     std::vector<uint8_t> image;
     VaultResult sealed = SealImage(key_, salt_, iterations_, memoryKiB_, contents, image);
     if (!sealed) return sealed;
     if (!WriteFileAtomically(destination, image))
-        return VaultResult::Fail(VaultError::IoError, "The export file could not be written.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The file could not be written."));
     return VaultResult::NoError();
 }
 
@@ -385,7 +388,7 @@ VaultResult VaultFile::ExportWithPassword(const std::string& destination,
                                           const UltraCryptKdfParams& cost) {
     if (!UltraCrypt_IsAvailable())
         return VaultResult::Fail(VaultError::BackendUnavailable,
-                                 "This build has no cryptography backend.");
+                                 Tr("This build has no cryptography backend."));
     if (password.IsEmpty())
         return VaultResult::Fail(VaultError::InvalidArgument, "An export password is required.");
     UltraCryptKdfParams kdf = cost;
@@ -399,7 +402,7 @@ VaultResult VaultFile::ExportWithPassword(const std::string& destination,
     VaultResult sealed = SealImage(key, kdf.salt, kdf.iterations, kdf.memoryKiB, contents, image);
     if (!sealed) return sealed;
     if (!WriteFileAtomically(destination, image))
-        return VaultResult::Fail(VaultError::IoError, "The export file could not be written.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The file could not be written."));
     return VaultResult::NoError();
 }
 
@@ -407,10 +410,10 @@ VaultResult VaultFile::ReadFile(const std::string& path, const UltraCryptSecureB
                                 PasswordVault& out) {
     if (!UltraCrypt_IsAvailable())
         return VaultResult::Fail(VaultError::BackendUnavailable,
-                                 "This build has no cryptography backend.");
+                                 Tr("This build has no cryptography backend."));
     std::vector<uint8_t> image;
     if (!ReadWholeFile(path, image))
-        return VaultResult::Fail(VaultError::IoError, "The file could not be read.");
+        return VaultResult::Fail(VaultError::IoError, Tr("The file could not be read."));
     UltraCryptSecureBuffer key;
     std::vector<uint8_t> salt;
     uint32_t iterations = 0, memoryKiB = 0;

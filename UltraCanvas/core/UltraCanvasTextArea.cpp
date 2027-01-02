@@ -1,61 +1,5 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
-// Version: 3.22.0 - error and warning markers are drawn (they were only kept)
-// Version: 3.21.0 - typing asks for the correction of the word it completed; F7, the context-menu key and
-//                 Shift+F10 open the context menu; undoing a correction keeps the word as typed
-// Version: 3.20.0 - a right press on an editable area nobody has a menu for opens the edit menu
-//                 (ShowEditContextMenu); a finger's press on the selection keeps it, its tremor
-//                 selects nothing
-// Version: 3.19.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and
-//                 register colours (black, unreadable on a dark ground, until now); ApplyLightTheme
-//                 puts them and the default colour back to black after the dark preset
-// Version: 3.18.1 - AppendText records no undo step and drops the history it made wrong: a
-//                  build log saved a full copy of its text per line appended, up to 100
-// Version: 3.18.0 - accessibility: in Markdown mode the text is read as rendered (markup gone,
-//                  list markers, cells between tabs, alt text), headings and list items as
-//                  attributes; spelling errors are misspelled runs; the text change is told
-//                  with the caret, at the end of the frame
-// Version: 3.17.0 - accessibility: GetAccessibleName, the text interface (AccessibleText) in
-//                  characters over the lines; SetText and RebuildText announce the text,
-//                  Render the caret and selection moves since the last frame
-// Version: 3.16.0 - a finger's drag scrolls the text, as far as the wheel can; one on a thumb is the thumb's
-// Version: 3.15.0 - the caret's line in Markdown is formatted like the rendered lines
-//                 (StyleMarkdownCaretLine, after the tables are sized)
-// Version: 3.14.2 - a selection or a search match paints inside a Markdown table's cells, and a
-//                 selected rule, picture or display formula is tinted across its row;
-//                 the empty ApplySelectionAttributes / ClearSelectionAttributes are gone
-// Version: 3.14.1 - GetActualLineLayout: the caret's layout only for the line it was laid
-//                 out for (a press moving the caret, then the release hit-tested
-//                 before a frame, missed the line)
-// Version: 3.14.0 - GetLineSpans: a subclass's own styled ranges on a plain line
-// Version: 3.13.1 - Render lays the lines out again when tables were sized before the visible width
-//                  was known (no word wrap: the first frame, a resize, a scrollbar)
-// Version: 3.13.0 - a right-click on a read-only or display-only area the host and the
-//                 spell checker leave alone opens Copy / Select All
-// Version: 3.12.1 - Markdown tables: the grid in the border colour on pixel centres, the
-//                 header fill meeting the rule under it
-// Version: 3.12.0 - hidden characters: spaces, tabs, no-break and zero-width
-//                 characters and line ends marked over the text (SetShowHiddenCharacters);
-//                 a tooltip over a mark gives the character's name and code
-// Version: 3.11.0 - auto-completion: a list of suggestions at the caret, chosen with the keys
-//                 or a click, replacing the word before the caret
-// Version: 3.10.0 - search matches marked in the line layouts and on the scrollbar,
-//                 re-found after edits (deferred in large documents)
-// Version: 3.9.1 - onFocusGained / onFocusLost fired after the area's own focus handling
-// Version: 3.9.0 - ApplyTheme
-// Version: 3.8.0 - an input method's composition is laid out in the caret's line
-//                 at the caret, underlined, with the caret inside it; the view
-//                 follows that caret. Composing over a selection replaces it;
-//                 committed text, an empty composition or losing the focus
-//                 ends it. It never enters the text, callbacks or undo stack.
-// Version: 3.7.5 - scrolling down to the caret puts a whole line at the top of
-//                 the view, not the tail of one (consoles that append); a line
-//                 ending at the viewport's top edge is not drawn
-// Version: 3.7.4 - list bullets "•" "◦" "▪" are drawn as shapes; an image placeholder
-//                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
-// Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
-//                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -162,8 +106,6 @@ namespace UltraCanvas {
         style.lineNumbersColor = {128, 128, 128, 255};
         style.lineNumbersBackgroundColor = {248, 248, 248, 255};
         style.currentLineHighlightColor = {255, 255, 0, 30};
-        style.scrollbarTrackColor = {128, 128, 128, 255};
-        style.scrollbarColor = {200, 200, 200, 255};
         style.textPadding = 5;
         style.showLineNumbers = false;
         style.highlightSyntax = false;
@@ -342,6 +284,14 @@ namespace UltraCanvas {
     std::string UltraCanvasTextArea::GetAccessibleName() const {
         // The placeholder says what belongs in the area when nothing else does.
         return GetAccessibleNameOverride().empty() ? placeholderText : GetAccessibleNameOverride();
+    }
+
+    bool UltraCanvasTextArea::SetAccessibleValueText(const std::string& text) {
+        if (isReadOnly || IsDisabled()) return false;
+        SelectAll();
+        if (!text.empty()) InsertText(text);
+        else DeleteSelection();
+        return true;
     }
 
     // The text as a screen reader moves through it, in characters (code
@@ -635,9 +585,12 @@ namespace UltraCanvas {
             if (auto* bulleted = dynamic_cast<UnorderedListItemLayout*>(line)) {
                 const auto& bullets = area.markdownStyle.nestedBulletCharacters;
                 const int depth = std::clamp(bulleted->listDepth - 1, 0, static_cast<int>(bullets.size()) - 1);
-                marker = bullets[static_cast<size_t>(depth)] + " ";
+                marker = line->checkbox ? std::string() : bullets[static_cast<size_t>(depth)] + " ";
             } else if (auto* numbered = dynamic_cast<OrderedListItemLayout*>(line)) {
                 marker = std::to_string(numbered->orderedItemNumber) + ". ";
+            }
+            if (line->checkbox && line->checkbox->drawn) {
+                marker += line->checkbox->checked ? "\xE2\x98\x91 " : "\xE2\x98\x90 ";   // a ticked or an empty box
             }
             const int markerLength = utf8_length(marker);
             shown.text = marker + line->layout->GetText();
@@ -1662,6 +1615,11 @@ namespace UltraCanvas {
 
 // ===== RENDERING METHODS =====
     void UltraCanvasTextArea::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+        // Another width of the scrollbars in the theme, or a style of its own
+        if (laidOutBarWidth != ScrollbarWidth()) {
+            isNeedRecalculateVisibleArea = true;
+            laidOutBarWidth = ScrollbarWidth();
+        }
         // to make line layouts need to know visibleArea.width so precalculate it here
         if (isNeedRecalculateVisibleArea && wordWrap) {
             ctx->PushState();
@@ -1676,24 +1634,14 @@ namespace UltraCanvas {
         UpdateLineLayouts(ctx);
 
         if (isNeedRecalculateVisibleArea) {
-            ctx->PushState();
             if (editingMode == TextAreaEditingMode::Hex) {
+                ctx->PushState();
                 CalculateHexLayout();
+                ctx->PopState();
             } else {
-                CalculateVisibleArea();
+                FitLinesToVisibleArea(ctx);
             }
-            ctx->PopState();
-            // Wrap width probably changed — let UpdateLineLayouts detect and reset.
             isNeedRecalculateVisibleArea = false;
-            // Tables are as wide as the visible area. Without word wrap the
-            // layouts above were built before it was measured (the first
-            // frame, a resize, a scrollbar coming or going): lay them out
-            // again at the width now known, or a table keeps the 100 px
-            // floor and wraps its header words.
-            if (tablesLaidOutWidth >= 0.0f && tablesLaidOutWidth != visibleTextArea.width) {
-                isNeedRebuildLineLayouts = true;
-                UpdateLineLayouts(ctx);
-            }
         }
 
         // A relayout (smaller font, wider wrap) can shrink the content below
@@ -1879,14 +1827,16 @@ namespace UltraCanvas {
     void UltraCanvasTextArea::DrawCurrentLineBackground(IRenderContext* context) {
         auto bounds = GetContentRect();
 
-        if (highlightCurrentLine && currentLine) {
+        const LineLayoutBase* caretLine = currentLine.get();
+        if (!caretLine && ShowsCaretLineRendered()) caretLine = lineLayouts[cursorPosition.lineIndex].get();
+        if (highlightCurrentLine && caretLine) {
             float highlightX = style.showLineNumbers ? computedLineNumbersWidth : 0;
             float highlightW = bounds.width - (style.showLineNumbers ? computedLineNumbersWidth : 0);
-            float highlightY = visibleTextArea.y + currentLine->bounds.y - verticalScrollOffset;
+            float highlightY = visibleTextArea.y + caretLine->bounds.y - verticalScrollOffset;
             context->PushState();
             context->ClipRect(visibleTextArea);
             context->SetFillPaint(style.currentLineHighlightColor);
-            context->FillRectangle(Rect2Dd(highlightX, highlightY, highlightW, currentLine->bounds.height));
+            context->FillRectangle(Rect2Dd(highlightX, highlightY, highlightW, caretLine->bounds.height));
             context->PopState();
         }
     }
@@ -1919,82 +1869,81 @@ namespace UltraCanvas {
         caret.Show(this, rectInWindow, style.cursorColor);
     }
 
-    void UltraCanvasTextArea::FillScrollbarRect(IRenderContext* context, const Rect2Dd& r) {
-        // The radius never exceeds half the short side, so a short thumb stays a pill.
-        const double radius = std::min<double>(style.scrollbarCornerRadius,
-                                               std::min(r.width, r.height) * 0.5);
-        if (radius > 0.0) context->FillRoundedRectangle(r, radius);
-        else              context->FillRectangle(r);
+    void UltraCanvasTextArea::LayoutScrollbars() {
+        const auto bounds = GetLocalBounds();
+        const bool vertical = IsNeedVerticalScrollbar(), horizontal = IsNeedHorizontalScrollbar();
+        const ScrollbarStyle& bar = style.scrollbarStyle;
+        if (!vertical) {
+            verticalBar.Hide();
+        } else {
+            const Rect2Dd strip = ScrollbarPainter::Strip(bounds, bar, false, horizontal);
+            // Hex mode scrolls by rows, the text views by the pixels of the
+            // built line layouts.
+            if (editingMode == TextAreaEditingMode::Hex)
+                verticalBar.Layout(bar, strip, false, hexMaxVisibleRows, hexTotalRows, hexFirstVisibleRow);
+            else
+                verticalBar.Layout(bar, strip, false, visibleTextArea.height, GetContentHeight(), verticalScrollOffset);
+        }
+        if (!horizontal) horizontalBar.Hide();
+        else horizontalBar.Layout(bar, ScrollbarPainter::Strip(bounds, bar, true, vertical), true,
+                                  visibleTextArea.width, maxLineWidth, horizontalScrollOffset);
     }
 
     void UltraCanvasTextArea::DrawScrollbars(IRenderContext* context) {
-        auto bounds = GetLocalBounds();
-        const int sbw = ScrollbarWidth();
-        const int in  = std::max(0, std::min(style.scrollbarThumbInset, (sbw - 1) / 2));
+        LayoutScrollbars();
+        verticalBar.Draw(context, style.scrollbarStyle, *this);
+        horizontalBar.Draw(context, style.scrollbarStyle, *this);
+        if (verticalBar.IsDrawn()) {
+            const Rect2Dd& track = verticalBar.Geometry().track;
+            DrawScrollbarSearchMarks(context, static_cast<int>(track.x), static_cast<int>(track.y),
+                                     static_cast<int>(track.width), static_cast<int>(track.height));
+        }
+    }
 
-        // Element-local coordinates: scrollbars hug the element's right/bottom edge at
-        // origin 0,0. (visibleTextArea already reserves the track.)
-        if (IsNeedVerticalScrollbar()) {
-            int scrollbarX = bounds.x + bounds.width - sbw;
-            int scrollbarHeight = bounds.height - (IsNeedHorizontalScrollbar() ? sbw : 0);
-
-            // Hex mode still uses row-index scrolling; text mode uses pixel content height
-            // derived from the built line layouts.
-            int thumbHeight, thumbY = bounds.y, maxThumbY;
-            if (editingMode == TextAreaEditingMode::Hex) {
-                int totalLines  = hexTotalRows;
-                int visibleLines = hexMaxVisibleRows;
-                int firstLine    = hexFirstVisibleRow;
-                thumbHeight = std::max(20, (visibleLines * scrollbarHeight) / std::max(1, totalLines));
-                maxThumbY = scrollbarHeight - thumbHeight;
-                if (totalLines > visibleLines && maxThumbY > 0) {
-                    thumbY = bounds.y + (firstLine * maxThumbY) / (totalLines - visibleLines);
-                }
+    bool UltraCanvasTextArea::PressScrollbars(const UCEvent& event) {
+        LayoutScrollbars();
+        for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar}) {
+            const ScrollbarPart part = bar->Press(event.pointer);
+            if (part == ScrollbarPart::Outside) continue;
+            if (part == ScrollbarPart::Thumb) {
+                if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
             } else {
-                int contentHeight = GetContentHeight();
-                int viewportH = visibleTextArea.height;
-                thumbHeight = std::max(20, (viewportH * scrollbarHeight) / std::max(1, contentHeight));
-                maxThumbY = scrollbarHeight - thumbHeight;
-                if (contentHeight > viewportH && maxThumbY > 0) {
-                    thumbY = bounds.y + (verticalScrollOffset * maxThumbY) / (contentHeight - viewportH);
-                }
+                const double page = part == ScrollbarPart::TrackBefore ? -bar->Page() : bar->Page();
+                if (bar == &horizontalBar) scrollAnimH.AnimateBy(page, 0.0, MaxHorizontalScroll());
+                else if (editingMode != TextAreaEditingMode::Hex) scrollAnimV.AnimateBy(page, 0.0, MaxVerticalScroll());
+                else hexFirstVisibleRow = std::clamp(hexFirstVisibleRow + static_cast<int>(page), 0,
+                                                     std::max(0, hexTotalRows - hexMaxVisibleRows));
             }
-
-            context->SetFillPaint(style.scrollbarTrackColor);
-            FillScrollbarRect(context, Rect2Dd(scrollbarX, bounds.y, sbw, scrollbarHeight));
-
-            verticalScrollThumb = {scrollbarX, thumbY, sbw, thumbHeight};
-
-            context->SetFillPaint(style.scrollbarColor);
-            FillScrollbarRect(context, Rect2Dd(scrollbarX + in, thumbY + in, sbw - 2 * in, thumbHeight - 2 * in));
-
-            DrawScrollbarSearchMarks(context, scrollbarX, bounds.y, sbw, scrollbarHeight);
+            RequestRedraw();
+            return true;
         }
+        return false;
+    }
 
-        if (IsNeedHorizontalScrollbar()) {
-            float scrollbarY = static_cast<float>(bounds.y + bounds.height - sbw);
-            float scrollbarWidth = static_cast<float>(bounds.width - (IsNeedVerticalScrollbar() ? sbw : 0));
+    bool UltraCanvasTextArea::DragScrollbars(const UCEvent& event) {
+        if (!verticalBar.IsHeld() && !horizontalBar.IsHeld()) return false;
+        // The view follows the held thumb exactly, so a glide in flight is
+        // dropped rather than fought.
+        scrollAnimV.Cancel();
+        scrollAnimH.Cancel();
+        if (horizontalBar.IsHeld()) horizontalScrollOffset = static_cast<float>(horizontalBar.OffsetAt(event.pointer));
+        else if (editingMode != TextAreaEditingMode::Hex) verticalScrollOffset = static_cast<float>(verticalBar.OffsetAt(event.pointer));
+        else hexFirstVisibleRow = static_cast<int>(std::lround(verticalBar.OffsetAt(event.pointer)));
+        RequestRedraw();
+        return true;
+    }
 
-            float thumbWidthRatio = static_cast<float>(visibleTextArea.width) / static_cast<float>(maxLineWidth);
-            float thumbWidth = std::max(20.0f, scrollbarWidth * thumbWidthRatio);
+    bool UltraCanvasTextArea::ReleaseScrollbars() {
+        const bool vertical = verticalBar.Release();
+        if (!horizontalBar.Release() && !vertical) return false;
+        RequestRedraw();
+        return true;
+    }
 
-            float maxThumbX = scrollbarWidth - thumbWidth;
-            float thumbX = static_cast<float>(bounds.x);
-
-            if (maxLineWidth > visibleTextArea.width && maxThumbX > 0) {
-                float scrollRatio = static_cast<float>(horizontalScrollOffset) /
-                                    static_cast<float>(maxLineWidth - visibleTextArea.width);
-                thumbX = static_cast<float>(bounds.x) + scrollRatio * maxThumbX;
-            }
-
-            context->SetFillPaint(style.scrollbarTrackColor);
-            FillScrollbarRect(context, Rect2Dd(static_cast<float>(bounds.x), scrollbarY, scrollbarWidth, sbw));
-
-            horizontalScrollThumb = {static_cast<int>(thumbX), static_cast<int>(scrollbarY), static_cast<int>(thumbWidth), sbw};
-
-            context->SetFillPaint(style.scrollbarColor);
-            FillScrollbarRect(context, Rect2Dd(thumbX + in, scrollbarY + in, thumbWidth - 2 * in, sbw - 2 * in));
-        }
+    bool UltraCanvasTextArea::PointAtScrollbars(const Point2Dd& point) {
+        const bool changed = verticalBar.PointAt(point);
+        if (horizontalBar.PointAt(point) || changed) RequestRedraw();
+        return verticalBar.Contains(point) || horizontalBar.Contains(point);
     }
 
     void UltraCanvasTextArea::DrawScrollbarSearchMarks(IRenderContext* context, int trackX, int trackY,
@@ -2106,13 +2055,12 @@ namespace UltraCanvas {
         // Hex mode delegates to its own handlers
         if (editingMode == TextAreaEditingMode::Hex) {
             switch (event.type) {
+                case UCEventType::MouseDoubleClick:
+                    return PressScrollbars(event);   // the second of two quick presses
                 case UCEventType::MouseDown:
                     return HandleHexMouseDown(event);
                 case UCEventType::MouseUp:
-                    if (isDraggingVerticalThumb) {
-                        isDraggingVerticalThumb = false;
-                        return true;
-                    }
+                    if (ReleaseScrollbars()) return true;
                     if (hexIsSelectingWithMouse) {
                         hexIsSelectingWithMouse = false;
                         hexSelectionAnchor = -1;
@@ -2121,6 +2069,9 @@ namespace UltraCanvas {
                     return true;
                 case UCEventType::MouseMove:
                     return HandleHexMouseMove(event);
+                case UCEventType::MouseLeave:
+                    PointAtScrollbars(Point2Dd(-1, -1));
+                    return false;
                 case UCEventType::KeyDown:
                     return HandleHexKeyDown(event);
                 case UCEventType::MouseWheel:
@@ -2149,6 +2100,7 @@ namespace UltraCanvas {
             case UCEventType::MouseMove:
                 return HandleMouseMove(event);
             case UCEventType::MouseLeave:
+                PointAtScrollbars(Point2Dd(-1, -1));
                 if (hiddenCharacterTooltipShown) {
                     UltraCanvasTooltipManager::HideTooltip();
                     hiddenCharacterTooltipShown = false;
@@ -2235,26 +2187,8 @@ namespace UltraCanvas {
     bool UltraCanvasTextArea::HandleMouseDown(const UCEvent& event) {
         if (!Contains(event.pointer)) return false;
 
-        // Scrollbar thumb dragging takes priority
-        // dragStartOffset is the pixel offset between the pointer and the thumb origin,
-        // stored as (global pointer) - (local thumb coordinate) so the drag math in
-        // HandleMouseMove (which mixes global pointer and local bounds) stays consistent.
-        if (IsNeedVerticalScrollbar() && verticalScrollThumb.Contains(event.pointer)) {
-            isDraggingVerticalThumb = true;
-            // local_thumb_y = pointerGlobal.y - GetYInWindow() - (pointer.y - verticalScrollThumb.y)
-            // We want newThumbY = pointerGlobal.y - dragStartOffset.y - GetYInWindow().
-            // Solve: dragStartOffset.y = pointerGlobal.y - GetYInWindow() - verticalScrollThumb.y
-            dragStartOffset.y = event.pointerGlobal.y - GetYInWindow() - verticalScrollThumb.y;
-            UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-            return true;
-        }
-
-        if (IsNeedHorizontalScrollbar() && horizontalScrollThumb.Contains(event.pointer)) {
-            isDraggingHorizontalThumb = true;
-            dragStartOffset.x = event.pointerGlobal.x - GetXInWindow() - horizontalScrollThumb.x;
-            UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-            return true;
-        }
+        // The scrollbars first
+        if (PressScrollbars(event)) return true;
 
         // --- Gutter click: dispatch to the subclass (e.g. toggle a breakpoint) ---
         if (style.showLineNumbers && editingMode != TextAreaEditingMode::Hex) {
@@ -2328,7 +2262,8 @@ namespace UltraCanvas {
             // which does its own hit test against an unmoved caret.
         }
 
-        // --- Markdown link/image click: intercept before cursor move ---
+        // --- A task's checkbox and a Markdown link/image: intercept before cursor move ---
+        if (PressCheckbox(event)) return true;
         if (editingMode == TextAreaEditingMode::MarkdownHybrid && HandleMarkdownClick(event.pointer.x, event.pointer.y)) {
             return true;
         }
@@ -2413,6 +2348,10 @@ namespace UltraCanvas {
 
     bool UltraCanvasTextArea::HandleMouseDoubleClick(const UCEvent& event) {
         if (!Contains(event.pointer)) return false;
+        if (PressScrollbars(event)) return true;   // the second of two quick presses
+
+        // The second press of two quick ones on a checkbox: one more tick.
+        if (PressCheckbox(event)) return true;
 
         LineColumnIndex clicked = PosToLineColumn({event.pointer.x, event.pointer.y});
         if (clicked.lineIndex < 0) return true;
@@ -2442,75 +2381,17 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasTextArea::HandleMouseMove(const UCEvent& event) {
-        // Scrollbar thumb dragging (pixel-based). The view follows the grabbed
-        // thumb exactly, so a glide in flight is dropped rather than fought.
-        if (isDraggingVerticalThumb || isDraggingHorizontalThumb) {
-            scrollAnimV.Cancel();
-            scrollAnimH.Cancel();
-        }
-        if (isDraggingVerticalThumb) {
-            auto bounds = GetLocalBounds();
-            float scrollbarHeight = bounds.height - (IsNeedHorizontalScrollbar() ? ScrollbarWidth() : 0);
-            float thumbHeight = verticalScrollThumb.height;
-            float maxThumbY = scrollbarHeight - thumbHeight;
-
-            float contentHeight = GetContentHeight();
-            float viewportH = visibleTextArea.height;
-
-            // Result is in element-local space; dragStartOffset was computed accordingly.
-            float newThumbY = event.pointerGlobal.y - dragStartOffset.y - GetYInWindow();
-            newThumbY = std::max(0.0f, std::min(newThumbY, maxThumbY));
-
-            if (maxThumbY > 0 && contentHeight > viewportH) {
-                verticalScrollOffset =
-                    (newThumbY * (contentHeight - viewportH)) / maxThumbY;
-                verticalScrollOffset = std::max(0.0f, std::min(verticalScrollOffset, contentHeight - viewportH));
-            }
-
-            RequestRedraw();
-            return true;
-        }
-
-        if (isDraggingHorizontalThumb) {
-            auto bounds = GetLocalBounds();
-            float scrollbarWidth = bounds.width - (IsNeedVerticalScrollbar() ? ScrollbarWidth() : 0);
-            float thumbWidth = horizontalScrollThumb.width;
-            float maxThumbX = scrollbarWidth - thumbWidth;
-
-            float newThumbX = static_cast<float>(event.pointerGlobal.x - dragStartOffset.x - GetXInWindow());
-            newThumbX = std::max(0.0f, std::min(newThumbX, maxThumbX));
-
-            if (maxThumbX > 0 && maxLineWidth > visibleTextArea.width) {
-                horizontalScrollOffset = (newThumbX / maxThumbX) *
-                                                          static_cast<float>(maxLineWidth - visibleTextArea.width);
-                horizontalScrollOffset = std::max(0.0f, std::min(horizontalScrollOffset, static_cast<float>(maxLineWidth - visibleTextArea.width)));
-            }
-
-            RequestRedraw();
-            return true;
-        }
+        if (DragScrollbars(event)) return true;
+        const bool overScrollbar = PointAtScrollbars(event.pointer);
 
         // --- Hidden characters: the code of the one under the pointer ---
         const bool overHiddenCharacter = !isSelectingText && UpdateHiddenCharacterTooltip(event);
         // --- Markers: what is wrong with the line under the pointer ---
         if (!overHiddenCharacter && !isSelectingText) UpdateMarkerTooltip(event);
 
-        // --- Scrollbar hover cursor --- (element-local coordinates)
         if (!isSelectingText) {
-            auto bounds = GetLocalBounds();
-            if (IsNeedVerticalScrollbar() &&
-                event.pointer.x >= bounds.width - ScrollbarWidth() && event.pointer.x <= bounds.width &&
-                event.pointer.y >= 0 && event.pointer.y <= bounds.height) {
-                SetMouseCursor(UCMouseCursor::SizeNS);
-                return true;
-            }
-            if (IsNeedHorizontalScrollbar() &&
-                event.pointer.y >= bounds.height - ScrollbarWidth() && event.pointer.y <= bounds.height &&
-                event.pointer.x >= 0 && event.pointer.x <= bounds.width) {
-                SetMouseCursor(UCMouseCursor::SizeWE);
-                return true;
-            }
-            SetMouseCursor(UCMouseCursor::Text);
+            SetMouseCursor(overScrollbar ? UCMouseCursor::Default : UCMouseCursor::Text);
+            if (overScrollbar) return true;
         }
 
         // --- Markdown hover: update cursor for links/images ---
@@ -2518,6 +2399,14 @@ namespace UltraCanvas {
             if (!HandleMarkdownHover(event)) {
                 SetMouseCursor(UCMouseCursor::Text);
             }
+        }
+
+        // A press on a checkbox dragged off it selects text from there.
+        if (pressedCheckboxLine >= 0) {
+            if (FindCheckboxAt(event.pointer, event.fromTouch) == pressedCheckboxLine) return true;
+            pressedCheckboxLine = -1;
+            selectionAnchor = PosToLineColumn(checkboxPressAt);
+            isSelectingText = true;
         }
 
         // --- Text drag selection ---
@@ -2553,10 +2442,11 @@ namespace UltraCanvas {
     bool UltraCanvasTextArea::HandleMouseUp(const UCEvent& event) {
         bool wasHandled = false;
 
-        // Finalize scrollbar dragging
-        if (isDraggingVerticalThumb || isDraggingHorizontalThumb) {
-            isDraggingVerticalThumb = false;
-            isDraggingHorizontalThumb = false;
+        if (ReleaseScrollbars()) return true;
+
+        if (pressedCheckboxLine >= 0) {
+            const int line = std::exchange(pressedCheckboxLine, -1);
+            if (FindCheckboxAt(event.pointer, event.fromTouch) == line) ToggleMarkdownCheckbox(line);
             return true;
         }
 
@@ -2626,12 +2516,11 @@ namespace UltraCanvas {
     bool UltraCanvasTextArea::ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const {
         (void)dx;
         (void)dy;
-        auto* self = const_cast<UltraCanvasTextArea*>(this);
         const Point2Df origin = GetPositionInWindow();
         const Point2Df local(static_cast<float>(pressInWindow.x) - origin.x,
                              static_cast<float>(pressInWindow.y) - origin.y);
-        return (self->IsNeedVerticalScrollbar() && verticalScrollThumb.Contains(local)) ||
-               (self->IsNeedHorizontalScrollbar() && horizontalScrollThumb.Contains(local));
+        return ScrollbarPainter::PartAt(verticalBar.Geometry(), local) == ScrollbarPart::Thumb ||
+               ScrollbarPainter::PartAt(horizontalBar.Geometry(), local) == ScrollbarPart::Thumb;
     }
 
     bool UltraCanvasTextArea::HandleMouseWheel(const UCEvent& event) {
@@ -2655,6 +2544,27 @@ namespace UltraCanvas {
         }
 
         RequestRedraw();
+        return true;
+    }
+
+    bool UltraCanvasTextArea::OnWheelTravel(const UCEvent& event) {
+        if (IsDisabled() || !IsVisible() || !Contains(event.pointer)) return false;
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (editingMode == TextAreaEditingMode::Hex) {
+            // Rows, one to a notch as HandleMouseWheel: a touchpad's
+            // fractions add up to whole ones.
+            const int rows = wheelRows.Add(travel, event.timestamp);
+            if (rows != 0) {
+                const int maxFirstRow = std::max(0, hexTotalRows - hexMaxVisibleRows);
+                hexFirstVisibleRow = std::clamp(hexFirstVisibleRow - rows, 0, maxFirstRow);
+                RequestRedraw();
+            }
+            return true;
+        }
+        // Three lines to a notch, as HandleMouseWheel; a touchpad's
+        // fraction moves its share of them as it comes.
+        if (scrollAnimV.MoveByTravel(-travel * 3.0, ScrollStepHeight(), 0.0, MaxVerticalScroll()))
+            RequestRedraw();
         return true;
     }
 
@@ -2817,8 +2727,9 @@ namespace UltraCanvas {
                 break;
         }
 
-        // Handle UTF-8 text input
-        if (!handled && !event.ctrl && !event.alt) {
+        // Handle UTF-8 text input; with Super held the key is a shortcut too
+        // (Super+Space: the next keyboard layout).
+        if (!handled && !event.ctrl && !event.alt && !event.meta) {
             std::string insertTxt = event.text;
             if (insertTxt.empty() && event.character != 0 && std::isprint(event.character)) {
                 std::string charStr(1, event.character);
@@ -2979,14 +2890,37 @@ namespace UltraCanvas {
             }
         }
 
-        // UpdateLineLayouts detects wrap-width changes via lineLayoutsWrapWidth and
-        // invalidates the cache automatically.
+        // UpdateLineLayouts lays the lines out again when they were laid out
+        // for another width (lineLayoutsWidth).
 
         if (!needVerticalScrollbar && IsNeedVerticalScrollbar()) {
             visibleTextArea.width -= ScrollbarWidth();
             if (!needHorizontalScrollbar && IsNeedHorizontalScrollbar()) {
                 visibleTextArea.height -= ScrollbarWidth();
             }
+        }
+    }
+
+    // The lines need the visible width to break at, and the width needs the
+    // lines: their height decides whether the scrollbar takes a strip of it.
+    // So the two are worked out in turn until they agree. Text gets no lower
+    // in a narrower area, so for text they always do. A picture does (it is
+    // scaled to the width), so a page can need the scrollbar at the full width
+    // and not beside it: back at a width it had just before, the area stays as
+    // narrow as its lines, or the scrollbar would cover their ends.
+    void UltraCanvasTextArea::FitLinesToVisibleArea(IRenderContext* ctx) {
+        float widthBefore = -1.0f;
+        // From another width to the full one, beside the scrollbar and back
+        // takes four turns; the bound is for a width that never settles.
+        for (int turn = 0; turn < 5; ++turn) {
+            CalculateVisibleArea();
+            if (!LinesAreAsWideAsTheArea() || lineLayoutsWidth == visibleTextArea.width) return;
+            if (visibleTextArea.width > lineLayoutsWidth && visibleTextArea.width == widthBefore) {
+                visibleTextArea.width = lineLayoutsWidth;
+                return;
+            }
+            widthBefore = lineLayoutsWidth;
+            UpdateLineLayouts(ctx);
         }
     }
 
@@ -3012,8 +2946,12 @@ namespace UltraCanvas {
         } else {
             CalculateVisibleArea();
         }
+        const float widthDrawn = lineLayoutsWidth;
         UpdateLineLayouts(ctx);
         ctx->PopState();
+        // Laid out for another width than the last frame: the next one works
+        // out again what of it the scrollbar takes.
+        if (lineLayoutsWidth != widthDrawn) isNeedRecalculateVisibleArea = true;
 
         return GetContentHeight();
     }
@@ -3739,8 +3677,7 @@ namespace UltraCanvas {
         style.searchHighlightColor = {160, 120, 0, 140};
         style.hiddenCharacterColor = {120, 120, 120, 200};
         style.cursorColor = {255, 255, 255, 255};
-        style.scrollbarTrackColor = {50, 50, 50, 255};
-        style.scrollbarColor = {100, 100, 100, 255};
+        style.scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Dark(), style.scrollbarStyle);
         style.lineNumbersColor = {160, 160, 160, 255};  // Match tab title brightness
 
         style.tokenStyles.keywordStyle.color = {0x4c, 0xbb, 0xc9, 255};
@@ -3777,10 +3714,7 @@ namespace UltraCanvas {
         style.lineNumbersColor = {128, 128, 128, 255};
         style.lineNumbersBackgroundColor = {248, 248, 248, 255};
         style.currentLineHighlightColor = {255, 255, 0, 30};
-        style.scrollbarTrackColor = {128, 128, 128, 255};
-        style.scrollbarColor = {200, 200, 200, 255};
-        style.scrollbarTrackColor = {128, 128, 128, 255};
-        style.scrollbarColor = {200, 200, 200, 255};
+        style.scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light(), style.scrollbarStyle);
 
         // Syntax highlighting colors
         style.tokenStyles.keywordStyle.color = {0, 0, 255, 255};
@@ -4367,7 +4301,7 @@ namespace UltraCanvas {
             listStyle.selectionBackgroundColor = theme.roles.accentSoft;
             listStyle.hoverBackgroundColor = theme.roles.hover;
             autoCompleteList->SetStyle(listStyle);
-            autoCompleteList->SetBorders(1, theme.roles.lineStrong);
+            autoCompleteList->SetOpenedLook(1, theme.roles.lineStrong);
             autoCompleteList->onItemClicked = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onItemActivated = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onPopupClosed = [this](ClosePopupReason) { autoCompleteOpen = false; };
@@ -4385,8 +4319,9 @@ namespace UltraCanvas {
         size_t longest = 0;
         for (const std::string& suggestion : suggestions) longest = std::max(longest, suggestion.size());
         const int rowHeight = autoCompleteList->GetStyle().rowHeight;
-        const int width = std::clamp(static_cast<int>(longest * style.fontStyle.fontSize * 0.62f) + 24, 160, 420);
-        const int height = static_cast<int>(std::min<size_t>(suggestions.size(), 10)) * rowHeight + 2;
+        const int width = std::clamp(static_cast<int>(longest * style.fontStyle.fontSize * 0.62f) + 32, 160, 420);
+        const int height = static_cast<int>(std::min<size_t>(suggestions.size(), 10)) * rowHeight +
+                           static_cast<int>(UltraCanvasListView::OpenedFrame(1));
         autoCompleteList->SetElementSize(Size2Df(static_cast<float>(width), static_cast<float>(height)));
         const Rect2Di caret = LineColumnToCursorPos(cursorPosition);
         const Point2Df origin = GetPositionInWindow();
@@ -4700,8 +4635,10 @@ namespace UltraCanvas {
             return Rect2Di::INVALID;
         }
         // make plain line for formatted line as plain line will be edited then
+        // (a caret line that stays rendered has its caret in the rendered text)
         std::unique_ptr<LineLayoutBase> tmplPLainLineLayoutPtr;
-        if (line->layoutType != LineLayoutType::PlainLine) {
+        if (line->layoutType != LineLayoutType::PlainLine &&
+            !(idx.lineIndex == cursorPosition.lineIndex && ShowsCaretLineRendered())) {
             tmplPLainLineLayoutPtr = MakePlainLineLayout(GetRenderContext(), idx.lineIndex);
             tmplPLainLineLayoutPtr->bounds.x = line->bounds.x;
             tmplPLainLineLayoutPtr->bounds.y = line->bounds.y;
@@ -4712,10 +4649,9 @@ namespace UltraCanvas {
 
         std::string layoutText = line->layout->GetText();
         int layoutCpCount = utf8_length(layoutText);
-        // After the temp-plain-line construction above, `line` always has an identity
+        // After the temp-plain-line construction above, `line` has an identity
         // cpMap, so SourceCpToVisibleCp returns idx.columnIndex unchanged for in-bounds
-        // queries — but we route through it anyway so any future caller passing a
-        // non-plain `line` would still work.
+        // queries; the rendered caret line of a selection maps through its own.
         int layoutCol = std::max(0, std::min(SourceCpToVisibleCp(line->cpMap, idx.columnIndex),
                                              layoutCpCount));
         // While composing, the caret is in the composition.
@@ -4804,21 +4740,36 @@ namespace UltraCanvas {
         return nullptr;
     }
 
+    bool UltraCanvasTextArea::ShowsCaretLineRendered() const {
+        if (editingMode != TextAreaEditingMode::MarkdownHybrid || isSelectingText || !preeditText.empty() ||
+            !HasSelection() || selectionStart.lineIndex == selectionEnd.lineIndex) return false;
+        // A line without a text layout of its own (a table row, a rule) has
+        // no place for a caret: it stays source.
+        const int caretLine = cursorPosition.lineIndex;
+        return caretLine >= 0 && caretLine < static_cast<int>(lineLayouts.size()) &&
+               lineLayouts[caretLine] && lineLayouts[caretLine]->layout;
+    }
+
     void UltraCanvasTextArea::UpdateLineLayouts(IRenderContext* ctx) {
         // Refresh the markdown-wide index (abbreviations / footnotes / anchors / backlinks)
         // before line layouts query it. Lazy — only reruns when content changed.
         if (editingMode == TextAreaEditingMode::MarkdownHybrid && isNeedRebuildLineLayouts) {
             RebuildMarkdownIndex();
         }
-        if (isNeedRebuildLineLayouts) {
+        // Lines laid out for another width have their breaks in the wrong places
+        // and the wrong heights: a resize (SetBounds tells only the visible area),
+        // a scrollbar that came or went, a gutter that grew.
+        const bool otherWidth = LinesAreAsWideAsTheArea() && lineLayoutsWidth != visibleTextArea.width;
+        lineLayoutsWidth = visibleTextArea.width;
+        // The lines above the view get other heights as well: the line at the
+        // top of it stays there.
+        if (otherWidth) RememberScrollAnchor();
+        if (isNeedRebuildLineLayouts || otherWidth) {
             for (auto& ll : lineLayouts) ll.reset();
             isNeedRebuildLineLayouts = false;
         }
 
         ReconcileLayoutState();
-
-        // If the wrap width changed (resize, word-wrap toggle), every cached layout's line-break
-        // positions and heights are stale. Invalidate the whole cache before rebuilding.
 
         lineLayouts.resize(lines.size());
 
@@ -4868,7 +4819,7 @@ namespace UltraCanvas {
             }
         }
 
-        if (cursorPosition.lineIndex >= 0 &&
+        if (cursorPosition.lineIndex >= 0 && !ShowsCaretLineRendered() &&
             !(isReadOnly && editingMode == TextAreaEditingMode::MarkdownHybrid)) {
             currentLine = MakePlainLineLayout(ctx, cursorPosition.lineIndex, /*withComposition=*/true);
             currentLineIndex = cursorPosition.lineIndex;
@@ -4883,7 +4834,6 @@ namespace UltraCanvas {
 
         // Pass 2: normalize per-table column widths. Updates each cell's layout wrap width,
         // finalBounds.x / width, and the row's finalBounds.height (so Pass 3 sees correct heights).
-        tablesLaidOutWidth = -1.0f;   // set again by every table sized
         for (auto [s, e] : tableSpans) {
             NormalizeTableGroupWidths(s, e);
         }
@@ -5388,6 +5338,15 @@ namespace UltraCanvas {
             }
         };
 
+        // A task list item's box; the caret's line has it as text.
+        auto drawCheckbox = [&]() {
+            if (!line->checkbox || !line->checkbox->drawn) return;
+            const Rect2Df& box = line->checkbox->bounds;
+            DrawCheckboxMark(ctx, Rect2Dd(layoutOrigin.x + box.x, layoutOrigin.y + box.y, box.width, box.height),
+                             line->checkbox->checked, markdownStyle.checkboxBorderColor,
+                             markdownStyle.checkboxCheckedColor, markdownStyle.checkboxCheckmarkColor);
+        };
+
         switch (line->layoutType) {
             case LineLayoutType::PlainLine:
             case LineLayoutType::MarkDownLine: {
@@ -5462,6 +5421,11 @@ namespace UltraCanvas {
                                          static_cast<int>(bullets.size()) - 1);
                 const std::string& bullet = bullets[bulletIdx];
                 int markerX = posOrigin.x + (depth - 1) * listIndentPx;
+                if (line->checkbox) {
+                    drawCheckbox();
+                    drawLayout();
+                    return;
+                }
                 const Point2Dd markerPos(static_cast<float>(markerX), static_cast<float>(posOrigin.y));
                 // The standard bullets are drawn: the bundled UI font has no
                 // "◦" or "▪", which showed as hex boxes where no fallback font
@@ -5488,6 +5452,7 @@ namespace UltraCanvas {
                 ctx->DrawText(numStr, Point2Dd(static_cast<float>(markerX),
                                                static_cast<float>(posOrigin.y)));
                 ctx->PopState();
+                drawCheckbox();
                 drawLayout();
                 return;
             }
@@ -5575,6 +5540,7 @@ namespace UltraCanvas {
                 // box with the alt text / url when the image is missing, invalid, or remote.
                 auto* il = dynamic_cast<ImageLineLayout*>(line);
                 if (!il) { drawLayout(); return; }
+                drawCheckbox();
                 Rect2Dd dst(static_cast<double>(layoutOrigin.x),
                             static_cast<double>(layoutOrigin.y),
                             static_cast<double>(line->bounds.width  - 2 * style.textPadding),
@@ -5659,10 +5625,12 @@ namespace UltraCanvas {
         style.cursorColor = r.ink;
         style.placeholderColor = r.inkFaint;
         style.hiddenCharacterColor = r.inkFaint;
-        style.scrollbarTrackColor = r.panel;
-        style.scrollbarColor = r.lineStrong;
+        style.scrollbarStyle = ScrollbarStyle::FromTheme(theme, style.scrollbarStyle);
         style.tokenStyles.defaultStyle.color = r.ink;
         style.tokenStyles.punctuationStyle.color = r.ink;
+        markdownStyle.checkboxBorderColor = r.lineStrong;
+        markdownStyle.checkboxCheckedColor = r.accent;
+        markdownStyle.checkboxCheckmarkColor = r.onAccent;
         RequestRedraw();
     }
 } // namespace UltraCanvas

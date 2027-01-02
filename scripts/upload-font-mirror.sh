@@ -58,7 +58,6 @@
 # The host key is checked against the known hosts and never accepted on
 # first sight.
 #
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

@@ -4,8 +4,6 @@
 // the camera through its input surface, an AAC encoder fed from an AAudio
 // input stream, and AMediaMuxer writing the MP4.
 //
-// Version: 1.1.0
-// Last Modified: 2026-10-17
 // Author: UltraCanvas Framework
 
 #include "VideoBackendAndroid.h"
@@ -58,6 +56,10 @@ struct CameraDescription {
     int32_t sensorOrientation = 0;
     std::vector<CameraMode> modes;   // YUV_420_888 output sizes
     std::vector<std::pair<int32_t, int32_t>> fpsRanges;
+    bool torch = false;               // a light beside it
+    double maxZoom = 1.0;
+    bool zoomByRatio = false;         // CONTROL_ZOOM_RATIO (Android 11 and later); else by the crop region
+    int32_t sensorWidth = 0, sensorHeight = 0;   // the active array, which the crop region is measured in
 };
 
 bool Describe(ACameraManager* manager, const char* id, CameraDescription& out) {
@@ -92,6 +94,25 @@ bool Describe(ACameraManager* manager, const char* id, CameraDescription& out) {
             out.modes.push_back(mode);
         }
     }
+    if (ACameraMetadata_getConstEntry(meta, ACAMERA_FLASH_INFO_AVAILABLE, &entry) == ACAMERA_OK && entry.count > 0) {
+        out.torch = entry.data.u8[0] == ACAMERA_FLASH_INFO_AVAILABLE_TRUE;
+    }
+    // The ratio also takes a phone from one lens to the next; an older Android
+    // has the crop of the one sensor.
+    if (ACameraMetadata_getConstEntry(meta, ACAMERA_CONTROL_ZOOM_RATIO_RANGE, &entry) == ACAMERA_OK && entry.count > 1) {
+        out.zoomByRatio = true;
+        out.maxZoom = entry.data.f[1];
+    } else if (ACameraMetadata_getConstEntry(meta, ACAMERA_SENSOR_INFO_ACTIVE_ARRAY_SIZE, &entry) == ACAMERA_OK &&
+               entry.count > 3) {
+        out.sensorWidth = entry.data.i32[2];
+        out.sensorHeight = entry.data.i32[3];
+        if (out.sensorWidth > 0 && out.sensorHeight > 0 &&
+            ACameraMetadata_getConstEntry(meta, ACAMERA_SCALER_AVAILABLE_MAX_DIGITAL_ZOOM, &entry) == ACAMERA_OK &&
+            entry.count > 0) {
+            out.maxZoom = entry.data.f[0];
+        }
+    }
+    out.maxZoom = std::max(1.0, out.maxZoom);
     ACameraMetadata_free(meta);
     return true;
 }
@@ -211,6 +232,10 @@ public:
             return false;
         }
         AImageReader_getWindow(previewReader, &previewWindow);
+        {
+            std::lock_guard<std::mutex> lock(readerMutex);
+            readerClosing = false;
+        }
         previewListener.context = this;
         previewListener.onImageAvailable = &AndroidCaptureSession::OnPreviewImage;
         AImageReader_setImageListener(previewReader, &previewListener);
@@ -235,7 +260,9 @@ public:
 
     void Close() override {
         if (recording) Stop();
-        CloseCamera();
+        CloseCamera();   // and the light goes out with it
+        torchOn = false;
+        zoom = 1.0;
         opened = false;
     }
     bool IsOpen() const override { return opened; }
@@ -343,6 +370,19 @@ public:
     }
     const VideoCaptureParams& GetParams() const override { return params; }
 
+    bool HasTorch() const override { return opened && camera.torch; }
+    bool SetTorch(bool on) override {
+        if (!HasTorch()) return !on;
+        torchOn = on;
+        return UpdateRequest();
+    }
+    double GetMaxZoom() const override { return opened ? camera.maxZoom : 1.0; }
+    bool SetZoom(double factor) override {
+        if (!opened) return false;
+        zoom = factor;
+        return UpdateRequest();
+    }
+
 private:
     void Fail(const std::string& message) {
         debugOutput << "Android capture: " << message << std::endl;
@@ -385,6 +425,34 @@ private:
             const int32_t range[2] = { fpsRange.first, fpsRange.second };
             ACaptureRequest_setEntry_i32(request, ACAMERA_CONTROL_AE_TARGET_FPS_RANGE, 2, range);
         }
+        return UpdateRequest();
+    }
+
+    // The light and the zoom belong to each picture asked for: the request the
+    // camera repeats is put again with them, in a session begun for a
+    // recording as well.
+    bool UpdateRequest() {
+        if (!session || !request) return false;
+        if (camera.torch) {
+            // The flash mode counts only with an exposure that leaves the flash alone
+            const uint8_t exposure = ACAMERA_CONTROL_AE_MODE_ON;
+            const uint8_t flash = torchOn ? ACAMERA_FLASH_MODE_TORCH : ACAMERA_FLASH_MODE_OFF;
+            ACaptureRequest_setEntry_u8(request, ACAMERA_CONTROL_AE_MODE, 1, &exposure);
+            ACaptureRequest_setEntry_u8(request, ACAMERA_FLASH_MODE, 1, &flash);
+        }
+        if (camera.maxZoom > 1.0) {
+            if (camera.zoomByRatio) {
+                const float ratio = static_cast<float>(zoom);
+                ACaptureRequest_setEntry_float(request, ACAMERA_CONTROL_ZOOM_RATIO, 1, &ratio);
+            } else {
+                // The middle of the sensor: left, top, width, height
+                const int32_t width = static_cast<int32_t>(std::lround(camera.sensorWidth / zoom));
+                const int32_t height = static_cast<int32_t>(std::lround(camera.sensorHeight / zoom));
+                const int32_t crop[4] = { (camera.sensorWidth - width) / 2, (camera.sensorHeight - height) / 2,
+                                          width, height };
+                ACaptureRequest_setEntry_i32(request, ACAMERA_SCALER_CROP_REGION, 4, crop);
+            }
+        }
         return ACameraCaptureSession_setRepeatingRequest(session, nullptr, 1, &request, nullptr) == ACAMERA_OK;
     }
 
@@ -409,6 +477,15 @@ private:
     }
 
     void CloseCamera() {
+        // AImageReader_delete waits for the listener's thread and holds the
+        // reader's own lock meanwhile; a listener that is just acquiring or
+        // freeing an image waits for that lock, and neither ever goes on. So
+        // the listener is done with the reader, and stays away from it, before
+        // anything is closed.
+        {
+            std::lock_guard<std::mutex> lock(readerMutex);
+            readerClosing = true;
+        }
         CloseCameraSession();
         if (device) { ACameraDevice_close(device); device = nullptr; }
         if (previewReader) {
@@ -432,14 +509,20 @@ private:
     // Camera YUV is full-range BT.601 (JFIF), whatever the resolution.
     static void OnPreviewImage(void* context, AImageReader* reader) {
         auto* self = static_cast<AndroidCaptureSession*>(context);
-        AImage* image = nullptr;
-        if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) return;
-        int64_t timestampNs = 0;
-        AImage_getTimestamp(image, &timestampNs);
-        const YuvColorInfo jfif{false, true};
-        UCVideoFramePtr frame = FrameFromYuvImage(image, self->FrameRotation(), self->mirror, jfif,
-                                                  static_cast<double>(timestampNs) / 1e9);
-        AImage_delete(image);
+        UCVideoFramePtr frame;
+        {
+            std::lock_guard<std::mutex> lock(self->readerMutex);
+            if (self->readerClosing) return;   // see CloseCamera
+            AImage* image = nullptr;
+            if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) return;
+            int64_t timestampNs = 0;
+            AImage_getTimestamp(image, &timestampNs);
+            const YuvColorInfo jfif{false, true};
+            frame = FrameFromYuvImage(image, self->FrameRotation(), self->mirror, jfif,
+                                      static_cast<double>(timestampNs) / 1e9);
+            AImage_delete(image);
+        }
+        // Without the lock: what the owner does with the frame is its own affair
         if (frame && self->onPreviewFrame) self->onPreviewFrame(std::move(frame));
     }
 
@@ -720,11 +803,15 @@ private:
     AImageReader* previewReader = nullptr;
     ANativeWindow* previewWindow = nullptr;   // owned by previewReader
     AImageReader_ImageListener previewListener{};
+    std::mutex readerMutex;        // held while the listener uses previewReader
+    bool readerClosing = false;    // guarded by readerMutex
     CameraDescription camera;
     CameraMode mode;
     std::pair<int32_t, int32_t> fpsRange{0, 0};
     bool mirror = false;
     bool opened = false;
+    bool torchOn = false;
+    double zoom = 1.0;
 
     // Recording
     AMediaCodec* videoEncoder = nullptr;

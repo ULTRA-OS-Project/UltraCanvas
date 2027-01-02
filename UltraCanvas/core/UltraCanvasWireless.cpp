@@ -3,13 +3,6 @@
 // lists come in, and the fallback backend for platforms with none. The
 // platform halves are OS/Linux/UltraCanvasLinuxWireless.cpp and
 // OS/MSWindows/UltraCanvasWindowsWireless.cpp.
-// Version: 1.3.0 - the reasons a call fails with are translated (Tr): they
-//   are shown to the person as they are, in a panel's status line and in a
-//   warning dialog
-// Version: 1.2.0 - SetPairingHandler tells the backend (PairingHandlerChanged)
-// Version: 1.1.0 - the pairing handler (SetPairingHandler, AskPairing)
-// Version: 1.0.0
-// Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWirelessBackend.h"
@@ -23,12 +16,6 @@
 namespace UltraCanvas {
 
 namespace {
-
-    std::string Lower(std::string text) {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    }
 
     // "aa:bb:cc:dd:ee:ff" or "AA-BB-..." -> "AA:BB:CC:DD:EE:FF"; "" when it
     // is not a Bluetooth address.
@@ -83,7 +70,7 @@ namespace {
                          [](const WirelessNetwork& a, const WirelessNetwork& b) {
                              if (a.connected != b.connected) return a.connected;
                              if (a.signalPercent != b.signalPercent) return a.signalPercent > b.signalPercent;
-                             return Lower(a.ssid) < Lower(b.ssid);
+                             return UltraLocalisation::CompareText(a.ssid, b.ssid) < 0;
                          });
     }
 
@@ -99,7 +86,7 @@ namespace {
                          [](const WirelessBluetoothDevice& a, const WirelessBluetoothDevice& b) {
                              if (a.paired != b.paired) return a.paired;
                              if (a.connected != b.connected) return a.connected;
-                             return Lower(a.name) < Lower(b.name);
+                             return UltraLocalisation::CompareText(a.name, b.name) < 0;
                          });
     }
 

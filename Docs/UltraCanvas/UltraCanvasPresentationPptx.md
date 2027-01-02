@@ -102,7 +102,7 @@ UCRichDocument outline = PptxPresentationToRichDocument(deck);
 | `PptxMaster` | `name`, `placeholders` (title, body, date, footer, number), `background` |
 | `PptxLayout` | `name` ("Title and Content"), `type` (`p:sldLayout/@type`: `title`, `obj`, `twoObj`, `titleOnly` ...), `masterIndex`, `placeholders` (each with its `placeholder` type and prompt text), `background` (empty: the master's) |
 | `PptxTransition` | `kind` (`PptxTransitionKind`: `NoTransition`, `Fade`, `Push`, `Wipe`, `Split`, `Cover`, `Zoom`), `durationSec`, `advanceOnClick`, `advanceAfterSec` (-1: never by itself) |
-| `PptxShape` | `kind` (`Title`, `Subtitle`, `Body`, `Text`, `Table`, `Picture`, `Connector`, `Chart`), `name`, `x` / `y` / `width` / `height` in EMU (`placeInherited` when from the layout or master), `rotationDeg`, `flipH` / `flipV`, `placeholder` (its type), `anchor`, `fontScale` (autofit), the text's `insetLeft` ... `insetBottom` (EMU, -1: PowerPoint's own), `wrap`, `textRotation` (90 / 270 for vertical text), `fill` (and a gradient's `gradientStops`, `gradientAngleDeg`, `gradientRadial`), `line`, `lineWidthPt`, `dash`, `arrowStart` / `arrowEnd`, `geometry` (the preset) or `customPath` (a freeform's outline, 0..1 across the box), `paragraphs`; a table's `rows` (cells, each a list of paragraphs), `cellStyles` (`PptxCellStyle` each), `columnWidths` and `rowHeights`; a picture's `pictureTarget` (its part, e.g. `ppt/media/image1.png`), `altText` and crop (`cropLeft` ... `cropBottom`, a share of the picture); a chart's `chart` (`RichChart`); `groupPath`, the groups it is in (ids, outermost first; empty: none) |
+| `PptxShape` | `kind` (`Title`, `Subtitle`, `Body`, `Text`, `Table`, `Picture`, `Connector`, `Chart`), `name`, `x` / `y` / `width` / `height` in EMU (`placeInherited` when from the layout or master), `rotationDeg`, `flipH` / `flipV`, `placeholder` (its type), `anchor`, `fontScale` (autofit), the text's `insetLeft` ... `insetBottom` (EMU, -1: PowerPoint's own), `wrap`, `textRotation` (90 / 270 for vertical text), `fill` (and a gradient's `gradientStops`, `gradientAngleDeg`, `gradientRadial`), `line`, `lineWidthPt`, `dash`, `arrowStart` / `arrowEnd`, `geometry` (the preset) with its `adjustValues` (`a:avLst`: a corner, an arrow's head, a callout's tail - `DrawingMLAdjustValue`; empty: the preset's defaults) or `customPath` (a freeform's outline, 0..1 across the box), `paragraphs`; a table's `rows` (cells, each a list of paragraphs), `cellStyles` (`PptxCellStyle` each), `columnWidths` and `rowHeights`; a picture's `pictureTarget` (its part, e.g. `ppt/media/image1.png`), `altText` and crop (`cropLeft` ... `cropBottom`, a share of the picture); a chart's `chart` (`RichChart`); `groupPath`, the groups it is in (ids, outermost first; empty: none) |
 | `PptxCellStyle` | a table cell's `fill`, `textColor` and `bold` (from the table style), its four borders (`color`, `widthPt`), `gridSpan` / `rowSpan`, `mergedAway` (covered by a merged cell), insets and `anchor` |
 | `PptxParagraph` | `runs`, `level` (0-based), `bullet`, `numbered`, `align`, `spaceBefore` / `spaceAfter` / `lineSpacing` (`PptxSpacing`: a share of a line or points), `marginLeft` and `indent` (EMU), `bulletChar`, `bulletFont`, `bulletColor`, `bulletSizePercent`, `numberScheme` (`a:buAutoNum`'s type) and `numberStartAt`; `Text()` joins the runs |
 | `PptxRun` | `text` (`"\n"` for a line break), `bold`, `italic`, `underline`, `strike`, `baseline` (per cent: > 0 superscript, < 0 subscript), `allCaps` / `smallCaps`, `highlight`, `hyperlink` (a URL, or `#slide3` for a jump within the deck), `sizePt`, `color` and `font` (resolved; 0 / empty when nothing says) |
@@ -155,8 +155,8 @@ reads a package already in memory.
   theme, with `lumMod`, `lumOff`, `tint` and `shade` applied. A shape with a
   fill or outline and no text is kept (a coloured bar, a circle).
 - A shape's turn and mirroring (`a:xfrm` `rot`, `flipH`, `flipV`), its
-  preset outline or its custom one (`a:custGeom`: lines, curves and arcs, as
-  one path), a gradient fill (`a:gradFill`: its stops, a linear angle or a
+  preset outline with its adjust values (`a:prstGeom`, `a:avLst`) or its
+  custom one (`a:custGeom`: lines, curves and arcs, as one path), a gradient fill (`a:gradFill`: its stops, a linear angle or a
   round one), its outline's dash (`a:prstDash`) and arrowheads (`headEnd`,
   `tailEnd`), and its text's insets, `wrap="none"` and vertical text
   (`vert`).
@@ -168,7 +168,10 @@ reads a package already in memory.
   cell's own fill, borders (`a:lnL` ...), margins and anchor; `gridSpan`,
   `rowSpan`, `hMerge` and `vMerge` for merged cells.
 - Pictures: their crop (`a:srcRect`), outline and outline shape. A picture
-  in a placeholder, or the picture an embedded object (OLE) shows, too.
+  in a placeholder, or the picture an embedded object (OLE) shows, too. An
+  SVG picture is read as its SVG (the blip's `asvg:svgBlip` extension), not
+  the PNG copy beside it, and written with both
+  ([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 - Charts (`c:chart` in a graphic frame): the chart part read by
   [UltraCanvasDrawingML](UltraCanvasDrawingML.md), as the `.docx` reader
   reads its charts - kind, series, categories, title, legend, axis ranges.
@@ -233,11 +236,14 @@ draws a slide of a deck read `withPictures` as a `UCPixmap`, `widthPx` wide
 and as high as the deck's slide shape: the background, then the shapes back
 to front, each turned and mirrored as it says:
 
-- outlines from `RichShape::ApplyPreset` (rectangles, rounded rectangles,
-  ellipses, triangles, arrows, stars, polygons, callouts, flowchart shapes,
-  bent and curved connectors) or the shape's custom path, in a solid or
-  gradient fill, outlined solid, dashed or dotted, with arrowheads on a
-  line's ends;
+- outlines of all 187 DrawingML presets as the standard defines them, for
+  the shape's size and adjust values
+  ([UltraCanvasDrawingMLPresets](UltraCanvasDrawingMLPresets.md): rounded
+  rectangles, arrows, stars, callouts, flowchart shapes, action buttons,
+  bent and curved connectors where their bends are ...), their lighter and
+  darker parts (a can's top, a cube's sides) shaded, or the shape's custom
+  path, in a solid or gradient fill, outlined solid, dashed or dotted, with
+  arrowheads on a line's ends;
 - pictures cropped as the deck crops them, clipped to their outline (a grey
   box with the description when one cannot be decoded); a Windows metafile
   (EMF, WMF - the picture a `.ppt` keeps of an OLE object or a chart) drawn
@@ -248,9 +254,9 @@ to front, each turned and mirrored as it says:
   their size on the slide and scaled; a build without the engine draws a box
   with the chart's title;
 - text in its box's insets - a preset shape's in the preset's text rectangle
-  (DrawingML's `a:rect`: inside an ellipse, a diamond, a triangle, a hexagon
-  or an octagon, a rounded rectangle's corners, a block arrow's shaft) - at
-  its sizes, colours and typefaces, aligned,
+  (DrawingML's `a:rect`, for the shape's size and adjust values: inside an
+  ellipse, a hexagon or a star, a rounded rectangle's corners, a block
+  arrow's shaft, a callout's box) - at its sizes, colours and typefaces, aligned,
   spaced and indented as its paragraphs say, the bullet in its character
   (a Wingdings or Symbol code drawn as the Unicode character it shows), colour
   and size hanging in the indent, numbers in their scheme; strike, super- and
@@ -318,8 +324,8 @@ package PowerPoint, LibreOffice and the reader open:
   with its placeholders naming the layout's (`p:ph` type and `idx`); a deck
   without (one made in memory, `PptxPresentationFromRichDocument`): one
   slide master and a "Title and Content" layout;
-- every shape kind at its place, turned and mirrored, in its preset or custom
-  outline, solid or gradient fill and line (width, dash, arrowheads);
+- every shape kind at its place, turned and mirrored, in its preset (with
+  its adjust values, `a:avLst`) or custom outline, solid or gradient fill and line (width, dash, arrowheads);
   titles, subtitles and content as placeholders (with their place written
   out, so they stand where they stood whatever layout they were read with);
 - text with its insets, wrap, vertical text, anchor and autofit scale;

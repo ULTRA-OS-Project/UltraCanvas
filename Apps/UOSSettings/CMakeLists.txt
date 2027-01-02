@@ -3,9 +3,6 @@
 # the system rather than to one application (first page: where the file
 # dialogs of all applications open).
 #
-# Version: 0.2.0 - the desktop's widget feeds (Desktop > Widgets searches for a place),
-#                  UltraNet for them (ULTRADESKTOP_HAVE_NET)
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)
@@ -13,14 +10,18 @@ if(NOT ULTRACANVAS_LIBRARY)
     return()
 endif()
 
-# The Desktop page reads and writes UltraDesktop's settings file through the
+# The pages about the desktop read and write UltraDesktop's settings file through the
 # desktop's own settings code (no UI in it), so the two programs cannot
 # disagree about the file - whether or not UltraDesktop itself is built.
 set(UOSSETTINGS_DESKTOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../UltraDesktop/ui)
 add_executable(UOSSettings
     main.cpp
     ui/UOSSettingsWindow.cpp
+    ui/UOSSettingsPictures.cpp
+    ui/UOSSettingsPictureChoice.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopSettings.cpp
+    ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopEarthTiles.cpp
+    ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWallpaperPictures.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWidgetFeeds.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).
@@ -39,6 +40,12 @@ target_include_directories(UOSSettings PRIVATE
 target_link_libraries(UOSSettings PRIVATE ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UOSSettings PRIVATE fmt::fmt)
+endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the wallpaper page offers and shows what the desktop does, drawings
+# and 3D models included (UltraCanvasFileLoader::LoadPicture).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UOSSettings PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 # Desktop > Widgets finds the weather's place by name through UltraNet,
 # where the build has it, as the desktop's own weather panel does.

@@ -1,30 +1,5 @@
 // Apps/Texter/UltraCanvasTextEditor.h
 // Complete text editor application with multi-file tabs, autosave, and enhanced features
-// Version: 2.12.0 - TextEditorConfig::spellAutoCorrect: misspelled words corrected while typing;
-//                   Spelling Suggestions (F7)
-// Version: 2.11.0 - TextEditorConfig::tabListOrder, SetTabListOrder, BuildTabListOrderMenuItems
-//                   (View > Tab List Order: the order of the tab bar's drop-down list);
-//                   onSharedSettingsChanged and ApplySharedSettings, so the tab list order and
-//                   the dark document background reach every open window at once
-// Version: 2.10.0 - LineCountOf: how many lines the tab holding a file has (a host that handed
-//                   Texter a file asks it - MobilePC's emulator test)
-// Version: 2.9.3 - ScreenPointFromEvent and ContentContainsScreenPoint: where a dragged-out tab
-//                  was let go, in the screen's own units, and whether that is over this window
-// Version: 2.9.2 - ToggleTheme sets the application's own look, not Appearance.conf
-// Version: 2.9.1 - Go to Line is the library's UltraCanvasGoToLineDialog (Texter's dialogs file is gone)
-// Version: 2.9.0 - the navigator beside a word-processing document (View > Navigator, F5):
-//                  TextEditorConfig::documentNavigator, DocumentTab::navigator, ApplyNavigator
-// Version: 2.8.0 - OpenDocumentFromPath asks for a protected document's password; DocumentTab::password
-// Version: 2.7.0 - darkDocumentBackground, SetDarkDocumentBackground, ApplyDocumentLook
-// Version: 2.6.0 - the status bar's spelling indicator: UpdateSpellLanguageIndicator, ShowSpellLanguageMenu
-// Version: 2.5.0 - the look is the framework theme's (the desktop's, Appearance.conf over it): ApplyDarkTheme / ApplyLightTheme,
-//                  TextEditorConfig::darkTheme, onThemeChanged and CreateDarkTextEditor retired; ToggleTheme writes Appearance.conf
-// Version: 2.4.0 - HasOpenFile: whether a file is open in one of this window's
-//                  tabs, so a file handed over by a second start is not
-//                  opened twice across windows
-// Version: 2.3.0 - DialogFileFilters: the Word Processing filter is FileLoader's text document types
-// Version: 2.2.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -433,14 +408,16 @@ namespace UltraCanvas {
 
         // ===== MARKDOWN TOOLBAR =====
         void UpdateMarkdownToolbarVisibility();
-        void InsertMarkdownSnippet(const std::string& prefix, const std::string& suffix,
-                                   const std::string& sampleText);
-        // Variant for line-prefix markdown syntax (lists, quote, headings): when
-        // text is selected, applies `prefix` to every line in the selection so each
-        // becomes its own list item / quote / heading. Falls back to insert-with-
-        // sample behavior when no selection exists.
-        void InsertMarkdownLinePrefix(const std::string& prefix,
-                                      const std::string& sampleText);
+        // Bold, italic and the like: for the selected text or the word at the
+        // caret, or off again. Only an empty line gets the sample text.
+        void ToggleMarkdownInline(MarkdownInlineFormat format, const std::string& sampleText);
+        // The selected text or the word at the caret becomes the title.
+        void InsertMarkdownLink();
+        void InsertMarkdownTable();
+        // Lists, quote and headings are formats of whole lines: switched on, or
+        // off again, for every selected line or the caret's. Only an empty line
+        // gets the sample text, selected to be typed over.
+        void ToggleMarkdownLine(MarkdownLineFormat format, const std::string& sampleText);
         bool IsMarkdownMode() const;
         // Routes a toolbar button to the markdown text of a Markdown tab or to
         // the rich document of a word-processing tab.

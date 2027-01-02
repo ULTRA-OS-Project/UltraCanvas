@@ -1,0 +1,29 @@
+#!/bin/sh
+# install-clean-up <root of the new system>
+#
+# Takes out of the new system what only the live medium needs - the live
+# scripts, the installer and what they brought along - and builds the
+# initramfs without them.
+set -eu
+
+root=${1:?the folder of the new system}
+
+in_target() { DEBIAN_FRONTEND=noninteractive chroot "$root" "$@"; }
+
+# Only what is installed: apt-get stops at a name it does not know.
+installed=
+for package in live-boot live-boot-doc live-boot-initramfs-tools live-config live-config-doc \
+               live-config-systemd live-tools calamares ultraos-installer; do
+    if in_target dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
+        installed="$installed $package"
+    fi
+done
+if [ -n "$installed" ]; then
+    # shellcheck disable=SC2086 # a list of names
+    in_target apt-get remove --purge -y $installed
+    in_target apt-get autoremove --purge -y
+fi
+in_target apt-get clean
+
+# The disks are known now (fstab, crypttab).
+in_target update-initramfs -u -k all

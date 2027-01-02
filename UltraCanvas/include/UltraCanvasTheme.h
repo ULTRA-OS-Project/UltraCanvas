@@ -23,16 +23,6 @@
 // roles, its fonts - from what UltraCanvasHostAppearance read; the
 // application's theme policy (ThemePolicy, UltraCanvasApplication) applies
 // it at start and on every host change.
-// Version: 1.7.0 - IsStockBlue / Accented: a style's stock blue read as the accent
-// Version: 1.6.0 - DeriveAccent: under a dark look accentSoft stands out from panel
-// Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent, never black on Windows blue
-// Version: 1.4.0 - ForDarkLook: a colour chosen for the light look, its lightness turned over
-// Version: 1.3.0 - TakeHostFonts: the host's fonts and scale onto a theme, for an Own provider
-// Version: 1.2.0 - ThemeFonts and ThemeTextRole; LightHighContrast / DarkHighContrast;
-//                  FromHost with DeriveAccent; ThemePolicy (T3 of the host theme proposal)
-// Version: 1.1.0 - change handlers (AddChangeHandler / RemoveChangeHandler), called after SetCurrent
-// Version: 1.0.0
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -79,6 +69,53 @@ struct ThemeFonts {
     ThemeFonts();          // the bundled Ubuntu 12 and Ubuntu Mono 12
 };
 
+// The one scrollbar (UltraCanvasScrollbarPainter.h), in logical pixels. A
+// layout keeps Gutter() free for it.
+struct ThemeScrollbar {
+    int thumb = 8;              // the bar itself, thumb and track
+    int inset = 2;              // to the edge, to the content, and at its two ends
+    int minThumb = 30;          // the thumb is never shorter
+    bool round = true;          // fully round ends; square under CornerStyle::Square
+    bool alwaysShown = true;    // false: while the pointer is over the view, and as it scrolls
+    int Gutter() const { return thumb + 2 * inset; }
+    bool operator==(const ThemeScrollbar&) const = default;
+};
+
+// What a style's corner radius says instead of a number while the theme
+// decides it: which kind of thing the corners belong to. It is looked up each
+// time it is drawn (ThemeShape::Corners), so a changed setting reaches what
+// is on the screen; a style that states a radius of 0 or more keeps it.
+namespace ThemeRadius {
+    inline constexpr float Control = -1.0f;   // what one presses or types into: button, field, dropdown, tag input
+    inline constexpr float Surface = -2.0f;   // what lies over the page: menu, opened list, tooltip, dialog, card
+    inline constexpr float Mark = -3.0f;      // what is small: checkbox, swatch, the highlight of a row
+}
+
+// The shape half of a look: what is not a colour and not a font.
+struct ThemeShape {
+    ThemeScrollbar scrollbar;
+    // The person's choice of corners; the scrollbar's ends follow it, and
+    // the three radii are what it stands for.
+    CornerStyle corners = CornerStyle::Soft;
+    float controlRadius = 4.0f;    // 0, 4 or 8 px: Square, Soft, Round
+    float surfaceRadius = 8.0f;    // 0, 8 or 12
+    float markRadius = 3.0f;       // 0, 3 or 5
+    float focusWidth = 2.0f;       // the line around what has the keyboard
+    // The radius a style means: one of ThemeRadius as this shape has it, a
+    // number of 0 or more as it is.
+    float Corners(float stated) const {
+        if (stated >= 0.0f) return stated;
+        return stated == ThemeRadius::Surface ? surfaceRadius : stated == ThemeRadius::Mark ? markRadius : controlRadius;
+    }
+    // The three radii of a choice of corners
+    void SetCorners(CornerStyle choice);
+    // 6, 8 or 12 px by host.scrollbarWidth, hidden while not in use by
+    // host.scrollbarShow (under AsDesktop, by host.overlayScrollbars); the
+    // corners by host.corners. Pure.
+    static ThemeShape FromHost(const HostAppearance& host);
+    bool operator==(const ThemeShape&) const = default;
+};
+
 // What the application's theme follows (UltraCanvasApplication::SetThemePolicy).
 enum class ThemePolicy {
     FollowHost,   // the default: FromHost(GetHostAppearance()), again on every host change
@@ -94,12 +131,17 @@ public:
     bool highContrast = false;          // the high-contrast variant: every ink at 7:1
     ThemeRoles roles;
     ThemeFonts fonts;
+    ThemeShape shape;
 
     // The size a text role gets, in points: the base size by the role's
     // ratio by the host's scale; and the font itself - the interface font
     // at that size, the monospace font for Mono.
     double FontSize(ThemeTextRole role) const;
     FontStyle Font(ThemeTextRole role) const;
+    // The height of a row in what a control opens - a menu, a dropdown's
+    // list, an auto-complete: the body text's line with 5 px above and
+    // below, so it grows with the text. 28 px at the bundled 12 pt.
+    int RowHeight() const;
 
     // Roles an element adds beyond the shared ones, by name
     // ("video-timeline.clip-video-edge"): the app sets them from its design,
@@ -124,8 +166,8 @@ public:
 
     // The theme a desktop asks for: Light() or Dark() by host.dark, the
     // high-contrast variant by host.highContrast, the accent roles derived
-    // from host.accent when it has one, the fonts and the text scale the
-    // host's; named "Host Light", "Host Dark", "Host Light High Contrast",
+    // from host.accent when it has one, the fonts, the text scale and the
+    // shape the host's; named "Host Light", "Host Dark", "Host Light High Contrast",
     // "Host Dark High Contrast".
     static UltraCanvasTheme FromHost(const HostAppearance& host);
 
@@ -146,6 +188,9 @@ public:
     // An Own provider calls it on the theme it built, so the application's
     // colours come with the desktop's fonts.
     void TakeHostFonts(const HostAppearance& host);
+    // The person's scrollbars and corners onto this theme (ThemeShape::
+    // FromHost); an Own provider calls it beside TakeHostFonts.
+    void TakeHostShape(const HostAppearance& host) { shape = ThemeShape::FromHost(host); }
 
     // One accent into the five accent roles, over the roles' surfaces:
     // `onAccent` is white on any accent white already reaches 3:1 on (the
@@ -193,5 +238,16 @@ public:
 private:
     std::unordered_map<std::string, Color> elementRoles;
 };
+
+// A colour a document states (for white paper) as it reads on `page` with
+// the view's `ink`: unchanged on a light page; on a dark one its lightness
+// is turned over and fitted between the page's and the ink's, its hue kept.
+Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink);
+
+// The radius a style means in the theme in force (ThemeShape::Corners), and
+// the same for a box of that size: never more than half its shorter side, so
+// a small button under round corners is a pill and not a knot.
+inline float ThemeCorners(float stated) { return UltraCanvasTheme::Current().shape.Corners(stated); }
+float ThemeCorners(float stated, double width, double height);
 
 } // namespace UltraCanvas

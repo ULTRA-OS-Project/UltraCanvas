@@ -7,8 +7,6 @@
 // rich text editor.
 //
 // Runs headless: only the elements' answers are checked, no window or bridge.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAccessibility.h"

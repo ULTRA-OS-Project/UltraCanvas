@@ -4,19 +4,6 @@
 // one, the last window worked in), and the files a later start hands over.
 // Its own header so that a host carrying Texter in its process (MobilePC,
 // Apps/MobilePC/MobilePCHostedApps.cpp) keeps the windows as main() does.
-// Version: 1.2.0 - the tab list order and the dark document background changed in one window
-//                  reach the others at once (onSharedSettingsChanged)
-// Version: 1.1.0 - LineCountOf: the lines of a file open in any of the windows
-// Version: 1.0.3 - the drop point's conversion and the test for a window's content are the
-//                  editor's (ScreenPointFromEvent, ContentContainsScreenPoint): the editor
-//                  asks them of itself too, so that a tab let go over its own window stays
-// Version: 1.0.2 - a dragged-out tab's drop point is turned into the windows' own screen units
-//                  before it is compared with them (at a display scale above 1 the drop missed
-//                  the window under it on X11 and Windows), and the window made for a tab
-//                  dropped on no window opens at the drop point
-// Version: 1.0.1 - FindEditorAtScreenPoint measures from the window's content, not its frame
-// Version: 1.0.0 - out of main.cpp, unchanged
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 

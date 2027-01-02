@@ -1,13 +1,5 @@
 """The portal's forms: what a person types, checked before it reaches the
 models.
-
-Version: 0.5.0 - a post of ULTRA OS News (NewsPostForm)
-Version: 0.4.0 - the second factor's code (CodeForm); the password given again (PasswordForm)
-Version: 0.3.0 - fields that show only while another field calls for them
-                 (DependentFieldsMixin); the icon is a form of its own,
-                 uploaded where it is chosen; a package's fields edited
-                 after the upload
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -20,6 +12,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.core.exceptions import ValidationError
 
+from ..billing import payouts
 from ..news.models import Post as NewsPost
 from ..store import constants
 from ..store.models import App, Package, Publisher, Release, Screenshot, TermsVersion
@@ -230,6 +223,12 @@ class PublisherProfileForm(forms.ModelForm):
         if not owner:
             for name in self.PAYOUT_FIELDS:
                 del self.fields[name]
+
+    def save(self, commit: bool = True, by=None) -> Publisher:
+        """Through payouts.save_details, so that where the money goes cannot
+        change without its owner being told."""
+        publisher = super().save(commit=False)
+        return payouts.save_details(publisher, list(self.fields), by) if commit else publisher
 
 
 class VatRateForm(forms.Form):

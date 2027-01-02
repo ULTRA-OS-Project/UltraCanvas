@@ -18,24 +18,6 @@
 // dialog - hold it weakly and find nothing to change.
 // A window closed with something written in it asks first whether to keep the
 // message in the Drafts folder (AllowClose, onSaveDraft).
-// Version: 0.12.0 - spell checking (UltraMailSpellCheck) and its button;
-//                   AllowClose: "Save this email into the Draft folder?"
-// Version: 0.11.0 - the Security row: Off | S/MIME | OpenPGP, Sign, Encrypt
-//                  (SetSecureMethods; the draft's secureMethod, sign, encrypt)
-// Version: 0.10.0 - SetAttachmentsRight, kPreferredWidth; the action row on top
-// Version: 0.9.0 - a right click on a recipient suggestion: Edit contact,
-//                  Delete address, Set as SPAM (editRecipientContact,
-//                  deleteRecipientAddress, markRecipientSpam)
-// Version: 0.8.1 - the cloud service is shared, and handed to the cloud link
-//                  picker as it is, so its uploads and sign-ins can hold it
-// Version: 0.8.0 - To / Cc / Bcc complete from the address book (suggestRecipients);
-//                  the Bcc toggle
-// Version: 0.7.0 - one view per window: owned by a shared_ptr, late dialog
-//                  answers hold it weakly
-// Version: 0.6.0 - the full formatting toolbar, and the Plain text | Formatted
-//                  switch
-// Version: 0.5.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -58,6 +40,7 @@
 
 #include <UltraCloud/UltraCloudService.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -93,8 +76,10 @@ public:
 
     // Add a local file to the draft's attachments (shown in the strip).
     bool AttachFile(const std::string& path);
-    // Put a share link into the body: "<name>: <url>" on its own line.
-    void InsertLink(const std::string& name, const std::string& url);
+    // Put a share link into the body: "<name>: <url>" on its own line, or
+    // "<name> (link works until <date and time>): <url>" for one that ends at
+    // `expiresAt` (seconds since 1970; 0: no end is known).
+    void InsertLink(const std::string& name, const std::string& url, int64_t expiresAt = 0);
     // Open the cloud link picker (what the "Cloud link…" button does).
     void OpenCloudLinkPicker() { ChooseCloudLink(); }
 
@@ -182,6 +167,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> to_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> cc_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> bcc_;
+    std::vector<std::shared_ptr<UltraCanvas::UltraCanvasLabel>> captions_;   // To, Cc, … Security
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> bccRow_;   // shown by the Bcc toggle
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bccToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> subject_;

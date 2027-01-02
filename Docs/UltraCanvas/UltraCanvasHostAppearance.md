@@ -18,7 +18,7 @@ come from it too.
 - Header: `UltraCanvas/include/UltraCanvasHostAppearance.h` (header-only, pure)
 - The settings file: `UltraCanvas/include/UltraCanvasAppearanceSettings.h` (`Appearance.conf`, applied over the host on every read)
 - Application: `GetHostAppearance`, `RefreshHostAppearance`, `ScheduleHostAppearanceRefresh`, `AddHostAppearanceHandler` / `RemoveHostAppearanceHandler` (`UltraCanvasApplication.h`)
-- Platform code: `OS/MSWindows/UltraCanvasWindowsHostAppearance.cpp`, `OS/MacOS/UltraCanvasMacOSHostAppearance.mm`, `OS/Linux/UltraCanvasLinuxHostAppearance.cpp` with `UltraCanvasLinuxHostAppearanceWatch.cpp` (X11 and Wayland, the BSDs with them), `OS/WASM/UltraCanvasWASMApplication.cpp`; Android answers the default with its font detectors' fonts
+- Platform code: `OS/MSWindows/UltraCanvasWindowsHostAppearance.cpp`, `OS/MacOS/UltraCanvasMacOSHostAppearance.mm`, `OS/Linux/UltraCanvasLinuxHostAppearance.cpp` with `UltraCanvasLinuxHostAppearanceWatch.cpp` (X11 and Wayland, the BSDs with them), `OS/WASM/UltraCanvasWASMApplication.cpp`; `OS/Android/UltraCanvasAndroidApplication.cpp`; `OS/iOS/UltraCanvasiOSApplication.mm`
 - Tests: `Tests/HostAppearanceTest.cpp` (target `HostAppearanceTest`, no display), `Tests/LinuxHostAppearanceTest.cpp` (`LinuxHostAppearanceTest`, the Linux detector against a made-up config home, no display, no session)
 
 ## Contents
@@ -43,6 +43,10 @@ std::optional<Color> accent = host.accent;     // the desktop's accent, when it 
 FontStyle ui = host.uiFont;                    // Segoe UI 9, Helvetica Neue 13, Ubuntu 12 ...
 FontStyle mono = host.monoFont;                // Consolas, Menlo, Ubuntu Mono ...
 double scale = host.textScale;                 // Windows "Text size": 1.0 to 2.25
+bool overlay = host.overlayScrollbars;         // the desktop hides scrollbars that are not in use
+ScrollbarWidth bars = host.scrollbarWidth;     // Slim, Normal, Wide: Appearance.conf or the override, never the host
+ScrollbarShow shown = host.scrollbarShow;      // Shown, WhilePointing, AsDesktop (overlayScrollbars)
+CornerStyle corners = host.corners;            // Square, Soft, Round
 std::string source = host.source;              // "windows-registry", "macos-appkit", "default", "+override"
 ```
 
@@ -98,8 +102,17 @@ hand-painted panel reads the new roles from `UltraCanvasTheme::Current()`.
 | macOS | `NSApp.effectiveAppearance` best match of Aqua / DarkAqua (10.14); `NSWorkspace` `accessibilityDisplayShouldIncreaseContrast`, `...ShouldReduceMotion` | `NSColor.controlAccentColor` in sRGB (10.14) | the system font and the system monospace; scale 1.0, macOS scales the display | KVO on `effectiveAppearance`, `NSSystemColorsDidChangeNotification`, `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`, installed once `NSApp` exists |
 | Linux, BSD (X11 and Wayland) | the portal's `org.freedesktop.appearance color-scheme` over the session bus first (every modern desktop answers it); then GSettings `color-scheme` (`prefer-dark`) and `gtk-theme`, the XSETTINGS manager's `Net/ThemeName` (X11), `settings.ini`'s `gtk-application-prefer-dark-theme` and `gtk-theme-name`, `kdeglobals`' `ColorScheme` and `[Colors:Window] BackgroundNormal` (dark under half luminance) - the KDE file first in a KDE session; high contrast from GSettings `org.gnome.desktop.a11y.interface high-contrast` or a theme named HighContrast; motion from GSettings `enable-animations`, XSETTINGS `Gtk/EnableAnimations` or `kdeglobals`' `AnimationDurationFactor` | GSettings `accent-color` (GNOME 47's names) or `kdeglobals`' `AccentColor` | the font detectors ([`UltraCanvasSystemFont.md`](UltraCanvasSystemFont.md)); GSettings `text-scaling-factor` | `PropertyNotify` on the XSETTINGS manager's window (X11); `UltraCanvasFolderWatcher` on `~/.config`, `~/.config/dconf` (GSettings' database, the portal on GNOME), `gtk-4.0/` and `gtk-3.0/` |
 | WebAssembly | `prefers-color-scheme: dark`, `prefers-contrast: more`, `prefers-reduced-motion: reduce` | none | the bundled fonts | the media queries' `change` events |
-| Android | light (its own backend is to come) | none | the font detectors | none yet |
+| Android | the configuration's night mode; contrast and motion are not read | none | Roboto 12 (the 16 sp of Android's own texts) and Droid Sans Mono 12; `Configuration.fontScale` (Settings, Display, Font size) | `APP_CMD_CONFIG_CHANGED`, where the manifest's `configChanges` names `uiMode` and `fontScale` - otherwise Android starts the activity anew |
+| iOS | `UITraitCollection` `userInterfaceStyle`, `accessibilityContrast` or Darken Colors, Reduce Motion | the app's tint colour | the bundled Ubuntu 12 and Ubuntu Mono 12; Dynamic Type: the body font's size over its 17 pt default | the root view's trait changes |
 | Everywhere | The `default`: light, no accent, the bundled Ubuntu 12 and Ubuntu Mono 12, when nothing answers | | | |
+
+Whether the desktop hides scrollbars that are not in use
+(`overlayScrollbars`) is read on three of them: GSettings
+`org.gnome.desktop.interface overlay-scrolling` on Linux,
+`NSScroller.preferredScrollerStyle` on macOS (and its change notification),
+`HKCU\Control Panel\Accessibility\DynamicScrollbars` on Windows. It counts
+only where the person chose `scrollbarshow=system`; the default is to show
+them always.
 
 ## The override
 
@@ -121,6 +134,9 @@ ULTRACANVAS_HOST_APPEARANCE="dark,font=Noto Sans 14,mono=Fira Code 13,accent=#e9
 | `font=<family> <points>`, `mono=<family> <points>` | the fonts, in the GTK form (`Noto Sans Bold 10.5`: style words dropped) |
 | `scale=<factor>` | the text scale, 0.5 to 4 |
 | `lighttext=firm`, `lighttext=plain` | light text drawn firmer on a dark ground, or every text once |
+| `scrollbar=slim`, `scrollbar=normal`, `scrollbar=wide` | the scrollbars, 6, 8 or 12 px |
+| `scrollbarshow=always`, `scrollbarshow=pointing`, `scrollbarshow=system` | always, while the pointer is over the view, or as the desktop does |
+| `corners=square`, `corners=soft`, `corners=round` | the corners; the scrollbars' ends follow them |
 
 The portal and GSettings are asked only inside a desktop session
 (`XDG_CURRENT_DESKTOP` or `DESKTOP_SESSION` set): with no desktop running -

@@ -2,8 +2,6 @@
 // "Extras > Share": hands the selected files to the platform's e-mail
 // composer as attachments - MAPI on Windows, Mail.app on macOS, xdg-email on
 // Linux. Folders cannot be attached; the caller filters them out.
-// Version: 1.0.0
-// Last Modified: 2026-08-17
 // Author: UltraCanvas Framework
 #pragma once
 

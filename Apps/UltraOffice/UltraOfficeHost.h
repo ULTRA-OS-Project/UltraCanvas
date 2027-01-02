@@ -6,13 +6,6 @@
 // the slide show) for presentations - so the window never asks "and which
 // kind is this?" (Docs/Research/UltraOfficeDesignProposal.md, §4.2).
 //
-// Version: 0.4.0 - GetTools: the kind's tool table (UltraOfficeTools.h), which its command tabs, its view
-//                  group and the tool panels are built from
-// Version: 0.3.0 - GetViewToolbar (the view group at the right of the toolbar), ZoomIn / ZoomOut /
-//                  ZoomToActualSize (Ctrl++, Ctrl+-, Ctrl+0), ApplySettings (the Settings window)
-// Version: 0.2.0 - AttachSettings (what a kind remembers: the document's navigator), HandleShortcut (F5)
-// Version: 0.1.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -25,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace UltraCanvas { class UltraCanvasAppSettings; }
+namespace UltraCanvas { class UltraCanvasAppSettings; struct RichChart; }
 
 namespace UltraOffice {
 
@@ -125,6 +118,13 @@ public:
 // Where the toolbar icons live: media/icons/<name>, through the resources
 // folder.
 std::string IconPath(const std::string& relative);
+
+// The chart data dialog: a chart's categories and series in a small
+// spreadsheet (UCSlideDeckEditor::ChartDataRows), over `window`. OK gives
+// `onDone` the chart with the data as typed, its kind and look kept; Cancel
+// gives `onCancelled`. Slides and documents open it for a selected chart.
+void ShowChartDataDialog(UltraCanvas::UltraCanvasWindowBase* window, const UltraCanvas::RichChart& chart,
+                         std::function<void(const UltraCanvas::RichChart&)> onDone, std::function<void()> onCancelled);
 
 std::unique_ptr<OfficeHost> CreateDocumentHost(UltraCanvas::UltraCanvasWindowBase* window);
 std::unique_ptr<OfficeHost> CreateSpreadsheetHost(UltraCanvas::UltraCanvasWindowBase* window);

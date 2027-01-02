@@ -5,10 +5,6 @@
 // on UltraNet_Tcp*, and the token exchange on UltraNet_HttpPost. The token
 // JSON is a flat object, so the focused scanner in UltraNetFlatJson.h extracts
 // the standard fields without pulling a JSON engine into the UltraNet target.
-// Version: 0.3.1 - FillRandom shared (UltraNetRandom.h) with UltraNet's own WebSocket client
-// Version: 0.3.0 - the flat-JSON scanner moved to UltraNetFlatJson.h, shared with the service client
-// Version: 0.2.0 - the redirect wait can be called off (isCancelled)
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if defined(_WIN32) || defined(_WIN64)

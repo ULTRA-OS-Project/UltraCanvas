@@ -104,122 +104,6 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
-// Version: 1.71.0 - UpdateFileList / StatEntryForPath: a file list read on a worker thread put on
-//                  display without looking its entries up again, the scroll position, the
-//                  selection and the thumbnails kept; ActivateSelectedEntry
-// Version: 1.70.1 - FileOperationCaption takes a FileOperationVerb, not an English word
-// Version: 1.70.0 - every file question in the delete question's look: BuildOperationHead (the
-//                  entry's icon, the question, the places as breadcrumbs), BuildOperationFigures
-//                  (the strip, a wrapped reason), OperationPlace / OperationFigure; the summary
-//                  takes places instead of a Markdown line
-// Version: 1.69.0 - ReadForDisplay: an entry handed in by its path alone, read as the display
-//                   lists it (type, icon, date) before an operation dialog lists it
-// Version: 1.68.0 - the delete question in the progress window's look (BuildDeleteSummary): the
-//                   entry's icon, the question and where, a strip of figures, the note in a
-//                   tinted box (OperationDialogSpec::noteTone)
-// Version: 1.67.0 - FilerEntry::notDownloaded: an iCloud file not on the device, fetched before it opens
-// Version: 1.66.0 - onFolderActivated: a host can take a double-click / Enter on a folder over
-//                   (UltraFiler's folder preview hands the step to the display beside it)
-// Version: 1.65.0 - New Folder on a remote drive puts the folder up for renaming once the server
-//                  has made it; a paste, a move and a rename carry the thumbnails along
-//                  (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh
-//                  waits for a rename being typed (IsRenaming, FinishRename)
-// Version: 1.64.0 - NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries;
-//                  New > and Open with > carry an icon on every entry
-// Version: 1.63.0 - onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
-// Version: 1.62.0 - CountTree, CountPasteTotals, DropFromPasteTotals: a copy of several entries
-//                  counts them up front, so its window shows "done / total" and a time left
-// Version: 1.61.1 - DetailsColumnTitle: the Details headings in the language shown
-// Version: 1.61.0 - openMenuProvider: a host's entries right after "Open with" in a file's
-//                  context menu (UltraFiler's "Edit in UltraPaint" / "Edit in ArtCreator")
-// Version: 1.60.0 - SetFavoriteHighlight (FilerFavoriteHighlight: Fill, Border, Shade) and
-//                  SetFavoriteHeartShown: how a favorite stands out beyond the heart
-// Version: 1.59.1 - a rescan of the folder shown keeps the thumbnails, text pages, folder peeks and
-//                  picture proportions of the files that did not change (PruneThumbnailCache)
-// Version: 1.59.0 - IsDragInProgress; letting a selection rectangle go fires onSelectionChanged once
-//                  more, so a host that waited for the drag to end sees the final selection
-// Version: 1.58.0 - folderIconIsLineArt: a one-colour folder icon drawn in the view's text colour,
-//                  so a black line icon reads on a dark theme
-// Version: 1.57.0 - Run in background: onBackgroundProgress, HasBackgroundOperation,
-//                  BringOperationToFront - a long operation's window gives way to the host's status bar
-// Version: 1.56.0 - the progress window's figures: FileOperation and ArchiveJob count what is done
-//                  (items, bytes) and take totals only from the counting the work does anyway;
-//                  the route and Pause (FileOperation::paused, ArchiveJob::paused; ArchiveJobLook)
-// Version: 1.55.0 - PendingExtract::existingChoice, kept and targetFolder (the Extract dialog's folder,
-//                  asked about when it exists); DecideExistingFile; ExtractExistingChoice: what Extract into
-//                  existing does with a file that is there already
-// Version: 1.54.1 - BuildOperationEntryList: the summary's reason column takes the list's width
-// Version: 1.54.0 - PasteReplaceCondition::IfOlder (bring an earlier version back);
-//                  PasteConflictAction::KeepBothUnlessIdentical (no duplicate of a file that is there)
-// Version: 1.53.0 - PasteReplaceCondition: Replace in the name-conflict question can replace only a
-//                  file that is newer, bigger or different, chosen in a foldable options panel;
-//                  the summary's "Copy skipped items again" has the same panel (ask, keep both,
-//                  replace ...) and no longer re-skips everything under a standing Skip
-// Version: 1.52.0 - RenderFileThumbnail: a word-processing document (odt, docx, doc) is its first
-//                  page as laid out, not a page of its text lines
-// Version: 1.51.0 - FilerStyle: toolGlyphColor / toolHoverColor / toolPressedColor (the hidden-items
-//                  notice's gear) and scrollbarTrackColor / scrollbarThumbColor /
-//                  scrollbarThumbHeldColor, from the theme in FromTheme
-// Version: 1.50.0 - SetTransferDialogStyle: the move / copy question as a summary with the entry's icon
-//          and breadcrumb paths (the default) or as two cards, source and destination
-// Version: 1.49.1 - a text file's preview page is paper in either look: its text dark ink, not the theme's
-// Version: 1.49.0 - FilerStyle::FromTheme, ApplyTheme: the widget follows the theme; a SetStyle by hand
-//                   stops the following
-// Version: 1.48.0 - the context menu's Refresh, and onRefreshRequested for a
-//                  host that answers for remote folders from a cache
-// Version: 1.47.1 - Includes UltraCanvasDialogTypes.h, not UltraCanvasModalDialog.h:
-//                  the two headers no longer include each other
-// Version: 1.47.0 - onFolderChangedOnDisk: the folder watch's re-listings, for a
-//                  host's folder tree
-// Version: 1.46.3 - Refresh() moves up to the nearest existing folder when the
-//                  shown one was deleted (not when its volume went)
-// Version: 1.46.2 - a delete, a move and a folder rename hold folder watches off
-//                  the folders they change (UltraCanvasFolderWatchHold); a
-//                  read-only folder on Windows is deleted without asking
-// Version: 1.46.1 - RemoveTreeWithProgress removes through UltraCanvasFileRemoval
-//                  and says why a removal failed (FileRemovalProblem): "in
-//                  use" is no longer taken for a permission problem
-// Version: 1.46.0 - RenderFileThumbnail: a file's content as a picture, for
-//                  any caller (the thumbnail workers' switch, shared), with
-//                  a page of first lines for text documents
-// Version: 1.45.0 - FilerTarSettings (SetTarSettings): how Compress packs a
-//                  TAR - each compressor's level, threads, zstd long mode, the
-//                  header format, what of a file is kept, links, exclusions;
-//                  every Compress menu entry's tooltip names the parameters it
-//                  packs with (DescribeCompressParameters)
-// Version: 1.44.0 - Details column splitters push the following columns
-//                  (FilerColumnResizeMode::PushFollowing, the new default;
-//                  SetDetailsColumnResizeMode) and the table scrolls sideways
-//                  when it outgrows the view; the last column gets a splitter.
-// Version: 1.43.0 - SetCaptionMaxLines / GetCaptionMaxLines, and
-//                  FilerStyle::captionMaxLines 0 = no limit: a tile caption
-//                  shows the full name over as many lines as it needs.
-// Version: 1.42.0 - FormatSizeText: the display's own size formatting for a
-//                  host's status bar; the hidden-items notice sits on the file
-//                  area's background (no grey strip), its count beside the
-//                  blue "Show hidden files" button, plus a gear for the
-//                  host's settings (onHiddenNoticeSettings).
-//                  GetSelectionInfo / onSelectionInfoChanged /
-//                  SetInfoBarMenuItemVisible: a host can show the info bar's
-//                  line in its own status bar instead.
-// Version: 1.41.1 - the hover icon menu's Copy / Cut buttons flash green with
-//                  a checkmark once done (FilerStyle::iconMenuDoneColor);
-//                  its Cut is greyed out and inert on a
-//                  drive, matching the context menu (IconMenuActionEnabled);
-//                  both menus grey Rename / Delete on a drive whose host did
-//                  not wire remoteRename / remoteDelete (CanRenameHere,
-//                  CanDeleteHere)
-// Version: 1.41.0 - a remote folder being fetched or updated: a thin blue bar
-//                  at the foot of the file area (FilerStyle::loadingBarColor)
-//                  in place of the "Loading folder" notice over it; the status
-//                  line for the host (GetListingPendingStatus,
-//                  onListingPendingChanged); remoteListingStatus is asked for a
-//                  listing with entries too
-// Version: 1.40.1 - TextPreviewLines reads a PowerPoint deck's slide text
-// Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
-//                  end before it destroys the widget
-// Version: 1.39.2
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -229,6 +113,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasFolderWatcher.h"
 #include "UltraCanvasFileLock.h"
 #include "UltraCanvasElevatedFileOperations.h"
@@ -709,6 +594,14 @@ namespace UltraCanvas {
         // put on this device: listed under its own name and size from the
         // provider's stand-in, and fetched before it is opened (iOS).
         bool notDownloaded = false;
+        // An entry of a file list (UpdateFileList) the host keeps although it
+        // is not there now - a bookmark into a drive that is not connected.
+        // It is drawn greyed out and can be selected, but not opened, copied,
+        // dragged, renamed or deleted: those go to onUnavailableUsed. The
+        // widget does not look for it on the disk; the host says when it is
+        // back, with the next UpdateFileList. Always false for what a folder
+        // lists.
+        bool unavailable = false;
         std::string linkTarget;
         // The name a shortcut calls itself, when that is not its file name:
         // a desktop entry's `Name=` ("Firefox Web Browser" for a file called
@@ -853,10 +746,7 @@ namespace UltraCanvas {
         Color toolGlyphColor       = Color(85, 85, 92, 255);
         Color toolHoverColor       = Color(232, 232, 236, 255);
         Color toolPressedColor     = Color(218, 218, 224, 255);
-        // The scroll bars: the track, the thumb, and the thumb while dragged.
-        Color scrollbarTrackColor     = Color(0, 0, 0, 30);
-        Color scrollbarThumbColor     = Color(90, 90, 96, 180);
-        Color scrollbarThumbHeldColor = Color(70, 70, 78, 220);
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
 
         std::string fontFamily;          // empty = system default
         float fontSize        = 12.0f;   // Windows standard UI size (9pt @ 96dpi)
@@ -1047,6 +937,10 @@ namespace UltraCanvas {
         // a worker thread, which is where a list from all over the filesystem
         // is best read: a share that is gone can take many seconds to say so.
         static bool StatEntryForPath(const std::string& path, FilerEntry& e);
+        // An entry for a path that is not there now (FilerEntry::unavailable):
+        // its name, and the type and icon the name says. Safe on a worker
+        // thread too.
+        static FilerEntry UnavailableEntry(const std::string& path, bool isDirectory);
         // The file list on display becomes `read`, in that order: entries the
         // caller has read with StatEntryForPath(). Unlike ShowFileList() it
         // does not look them up on the disk again, and what the user is
@@ -1244,6 +1138,17 @@ namespace UltraCanvas {
         // default; toggling drops the thumbnail cache and re-decodes lazily.
         void SetCompressedThumbnails(bool enabled);
         bool GetCompressedThumbnails() const { return compressedThumbs.load(); }
+
+        // Files a cloud provider has not put on the device (iOS: iCloud
+        // Drive's stand-ins, FilerEntry::notDownloaded): a tile that wants a
+        // thumbnail - or a text page - of one downloads it first, on the
+        // thumbnail worker, when the file is at most this many bytes (the
+        // size its stand-in records). A bigger one keeps its type's icon: a
+        // video of gigabytes is not downloaded for one frame. 0 downloads
+        // nothing for a preview. Default 50 MB. Only tiles on screen or about
+        // to scroll in ask, and one that scrolls away stops its download.
+        void SetPreviewDownloadLimit(uint64_t bytes) { previewDownloadLimit.store(bytes); }
+        uint64_t GetPreviewDownloadLimit() const { return previewDownloadLimit.load(); }
 
         // "Shrink thumbnail rows": in the thumbnail grid views the tiles are
         // square (edge = the selected Small / Medium / Big / Maximized size), so
@@ -1850,6 +1755,9 @@ namespace UltraCanvas {
         // not among the entries currently displayed. Lets a host point the
         // view at one file after opening its folder.
         bool SelectPath(const std::string& path);
+        // The same for several: they become the selection, the first of them
+        // in view. Returns how many of `paths` are displayed; none clears it.
+        size_t SelectPaths(const std::vector<std::string>& paths);
         // Opens the selected entry as a double-click on it or Enter does - for
         // a host that knows what a click meant better than where it landed
         // (the first click of a double-click changed the layout). False when
@@ -2063,6 +1971,10 @@ namespace UltraCanvas {
 
         // ===== CALLBACKS =====
         std::function<void(const FilerEntry&)> onFileActivated;   // double-click / Enter on a file
+        // Something was asked of an entry that is not there now
+        // (FilerEntry::unavailable) - opening, copying, renaming, deleting it.
+        // Nothing was done; the host says why.
+        std::function<void(const FilerEntry&)> onUnavailableUsed;
         // Double-click / Enter on an entry the widget would enter: a folder,
         // or an archive it can browse (entry.isArchive). Return true when the
         // host has done the navigating itself - the widget then stays where
@@ -2323,6 +2235,9 @@ namespace UltraCanvas {
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the files, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
 
     private:
@@ -2523,6 +2438,7 @@ namespace UltraCanvas {
         int  contentWidth = 0;
         int  contentHeight = 0;
         int  lastAreaW = -1, lastAreaH = -1;
+        int  lastGutter = -1;   // the scrollbar's room it was laid out for
         // Entry to scroll into view right after the next EnsureLayout() pass
         // (set by EnsureSelectionVisible; -1 = nothing pending).
         int  pendingRevealEntry = -1;
@@ -2598,9 +2514,7 @@ namespace UltraCanvas {
         // calls CancelScrollAnimations() first and writes the offsets directly.
         UltraCanvasSmoothScroll scrollAnimX;
         UltraCanvasSmoothScroll scrollAnimY;
-        bool draggingScrollbar = false;
-        bool draggingScrollbarHorizontal = false;   // which bar is held
-        int  scrollbarGrabOffset = 0;
+        PaintedScrollbar verticalBar, horizontalBar;
 
         // Hover icon-menu hit rects (screen-local), rebuilt each frame.
         enum class IconMenuAction { Copy, Cut, Rename, Delete };
@@ -2912,6 +2826,17 @@ namespace UltraCanvas {
         size_t thumbHotBytes = 0;
         uint64_t thumbHotTick = 0;
         std::atomic<bool> compressedThumbs{false};
+        std::atomic<uint64_t> previewDownloadLimit{50ull * 1024 * 1024};
+        // What became of a preview's file that a cloud provider had not put
+        // on the device (FetchForPreview): no download needed, fetched, too
+        // big for the limit, stopped (the tile scrolled away, the folder
+        // changed, the view closed), or the provider could not deliver it.
+        enum class PreviewFetch { NotNeeded, Fetched, TooBig, Stopped, Failed };
+        // On a thumbnail worker, never the UI thread: fetches `path` for a
+        // preview when it needs it and is within previewDownloadLimit.
+        // `stop` is asked a few times a second while the download waits.
+        PreviewFetch FetchForPreview(const std::string& path,
+                                     const std::function<bool()>& stop) const;
         mutable std::mutex thumbMutex;          // guards slots/queue/generation
         std::condition_variable thumbCond;
         std::vector<std::thread> thumbWorkers;
@@ -3426,21 +3351,19 @@ namespace UltraCanvas {
         void BindScrollAnimators();
         void CancelScrollAnimations();
 
-        struct ScrollbarGeom {
-            bool active = false;
-            bool horizontal = false;
-            Rect2Di track;
-            Rect2Di thumb;
-            int travel = 0;
-            int maxScroll = 0;
-        };
-        // The bar of one axis; inactive when the view does not scroll that
-        // way. List scrolls sideways only, Details both ways (sideways once
+        // The bars of both axes; one is inactive when the view does not scroll
+        // that way. List scrolls sideways only, Details both ways (sideways once
         // its columns are pushed past the view), the other views vertically.
-        ScrollbarGeom ScrollbarGeometry(bool horizontal) const;
+        void LayoutScrollbars();
+        // A press on a bar: its thumb is held, its track turns a page. False
+        // where the press is not on a bar.
+        bool PressScrollbars(const Point2Di& local);
+        bool HoldsScrollbar() const { return verticalBar.IsHeld() || horizontalBar.IsHeld(); }
+        // What the files leave free at the right: they end six pixels before
+        // the bar, the element's padding included.
+        int  ScrollbarRoom() const { return std::max(0, style.scrollbarStyle.Gutter() + 6 - style.outerPadding); }
         bool ScrollsHorizontally() const;
         bool ScrollsVertically() const;
-        void ScrollThumbTo(int thumbLeadPx, bool horizontal);
         void EnsureVisible(size_t entryIndex);
         // The scroll correction of EnsureVisible against the current layout
         // (assumes EnsureLayout already ran). It glides by default, so keyboard
@@ -3511,7 +3434,11 @@ namespace UltraCanvas {
         // add them to typeFilteredCount; a ShowDimmed filter only counts the
         // files it will dim. A no-op without a filter.
         void ApplyFileTypeFilter(std::vector<FilerEntry>& list);
-        // Drawn greyed out: a file a ShowDimmed type filter does not ask for.
+        // Tells onUnavailableUsed about the first of `targets` that is not there
+        // now, and answers whether there was one: the operation then stops.
+        bool RefuseUnavailable(const std::vector<FilerEntry>& targets) const;
+        // Drawn greyed out: a file a ShowDimmed type filter does not ask for, and
+        // an entry that is not there now (FilerEntry::unavailable).
         bool IsDimmedEntry(const FilerEntry& e) const;
         // Create / show / hide the "no matches" action button to match the
         // current filter and listing; positioned under the notice each frame
@@ -3595,7 +3522,7 @@ namespace UltraCanvas {
         // The selection rectangle of a running rubber-band drag.
         void DrawMarquee(IRenderContext* ctx);
         void DrawCompressDialog(IRenderContext* ctx, const Rect2Di& bounds);
-        void DrawScrollbar(IRenderContext* ctx);
+        void DrawScrollbars(IRenderContext* ctx);
         // Rebuilds columnSplitters for the current view and paints the
         // dividers (hovered / dragged ones highlight like a split-pane
         // splitter). No-op for the views without columns.
@@ -3723,6 +3650,9 @@ namespace UltraCanvas {
         bool IsOnItemName(const ItemLayout& item, const Point2Di& contentPoint) const;
         int  IconMenuActionAt(const Point2Di& localPoint, size_t& outEntry) const;
         int  DetailsHeaderColumnAt(const Point2Di& localPoint) const;
+        // Sorts by the column whose title is at the point, or turns the order
+        // round when it is sorted by it already; false when none is there.
+        bool ClickDetailsHeader(const Point2Di& localPoint);
         // Splitter under a widget-local point — its own index (the column it
         // belongs to, see ColumnSplitterHit::index), or -1. The grab area is
         // the painted strip grown by splitterHitMargin on both sides.
@@ -3768,7 +3698,19 @@ namespace UltraCanvas {
         // other file.
         bool FetchBeforeOpening(const FilerEntry& e,
                                 std::function<void(const FilerEntry&)> open);
+        // FetchBeforeOpening for several: fetches every file among `list` a
+        // cloud provider has not put on the device, side by side, and calls
+        // `use` with them all (notDownloaded cleared) once the last is here.
+        // When one cannot come, it is reported and `use` is not called. With
+        // nothing to fetch `use` runs at once. Open with and the default
+        // application's several-file open go through here.
+        void FetchEntriesThen(std::vector<FilerEntry> list,
+                              std::function<void(std::vector<FilerEntry>)> use);
+        // A file (never a folder) whose content is not on the device yet.
+        static bool EntryNeedsFetching(const FilerEntry& e);
         void OpenContextMenu(const Point2Di& localPoint);
+        void OpenPopupMenuAt(const Point2Di& localPoint);   // activePopupMenu, once it is filled
+        void CopySelectedPaths();   // the selection's paths as text, one per line
         std::vector<size_t> SelectionOrItem(int index) const;
         void SelectionToClipboard(bool cut);
         void EntriesToClipboard(const std::vector<FilerEntry>& targets, bool cut);
@@ -4072,6 +4014,10 @@ namespace UltraCanvas {
             // What this entry added to the window's figures, for Rollback.
             uint64_t itemsCounted = 0;
             uint64_t bytesCounted = 0;
+            // Why the copy stopped, in words, when no error code can say it: a
+            // file the cloud provider could not deliver (CopyTreeWithProgress
+            // on iOS). Preferred to the error code's message where it is set.
+            std::string failure{};
             // Waits while the window is paused; true once the user cancelled.
             bool Cancelled() const;
             // One file or folder handled, with its bytes (a copy); and bytes

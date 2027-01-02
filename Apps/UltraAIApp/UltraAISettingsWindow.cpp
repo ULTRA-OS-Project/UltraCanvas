@@ -8,24 +8,6 @@
 // block, the notes that explain the setting. A page's "Restore defaults"
 // button sits at the left end of the bottom bar, opposite Close. A page
 // taller than the window scrolls, vertically, as UOS-Settings' pages do.
-// Version: 0.7.2 - the services' names (Default providers, the endpoint editor's
-//                  modes) are translated: CapabilityTitle
-// Version: 0.7.1 - the dark look: the window, the tree, the page area and every
-//                  page take the theme's roles and follow a theme change, where they kept
-//                  a light look's fixed colours (white pages, a light tree under light text)
-// Version: 0.7.0 - Services > Colibri: colibri's setup and server, Start / Stop, an
-//                  endpoint for it (UltraAIColibriPage); "colibri" in the endpoint
-//                  editor's Fetch models
-// Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraAI alone (MakeAppLookPage)
-// Version: 0.5.0 - every page scrolls when it is taller than the window (the
-//                  Local models page lost its notes under the bottom bar); the
-//                  Endpoints form keeps to its width (its status wraps)
-// Version: 0.4.0 - Services > Proxy: the proxy the cloud providers are reached through,
-//                  shared by every ULTRA OS application (MakeProxySettingsPage)
-// Version: 0.3.0 - the Model topics page
-// Version: 0.2.0 - the Local models page; the local provider's models in the endpoint editor
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAISettingsWindow.h"
@@ -34,6 +16,7 @@
 #include "UltraAILocalRuntime.h"
 #include "UltraAIAppSettings.h"
 #include "UltraAIColibriPage.h"
+#include "UltraAIPoolPages.h"
 #include "UltraAILocalModelsPage.h"
 #include "UltraAITopicsPage.h"
 #include "UltraAISettingsWidgets.h"
@@ -90,6 +73,9 @@ namespace {
     constexpr const char* kPageTopics           = "services/topics";
     constexpr const char* kPageColibri          = "services/colibri";
     constexpr const char* kPageProxy            = "services/proxy";
+    constexpr const char* kPagePool             = "pool";
+    constexpr const char* kPagePoolShare        = "pool/share";
+    constexpr const char* kPagePoolMap          = "pool/map";
     constexpr const char* kPageAccounts         = "accounts";
     constexpr const char* kPageEndpointEditor   = "accounts/editor";
     constexpr const char* kPageDisplay          = "display";
@@ -131,6 +117,8 @@ namespace {
         std::shared_ptr<UltraAILocalModelsPage> localModels;
         std::shared_ptr<UltraAITopicsPage>      topics;
         std::shared_ptr<UltraAIColibriPage>     colibri;
+        std::shared_ptr<UltraAIPoolSharePage>   poolShare;
+        std::shared_ptr<UltraAIPoolMapPage>     poolMap;
 
         // Inline endpoint editor (the one reusable "accounts/editor" page).
         std::shared_ptr<UltraCanvasTextInput> epName;
@@ -139,6 +127,7 @@ namespace {
         std::shared_ptr<UltraCanvasTextInput> epModel;
         std::shared_ptr<UltraCanvasDropdown>  epModelDropdown;
         std::shared_ptr<UltraCanvasTextInput> epKey;
+        std::shared_ptr<UltraCanvasTextInput> epDraft;
         std::map<AICapability, std::shared_ptr<UltraCanvasCheckbox>> epModes;
         std::shared_ptr<UltraCanvasLabel>     epStatus;
         std::string                           epEditingId;   // "" => New endpoint
@@ -370,6 +359,7 @@ namespace {
         if (d->epBaseUrl) d->epBaseUrl->SetText(e ? e->baseUrl : "");
         if (d->epModel)   d->epModel->SetText(e ? e->defaultModel : "");
         if (d->epKey)     d->epKey->SetText("");
+        if (d->epDraft)   d->epDraft->SetText(e ? DraftTokensText(e->draftTokens) : "");
 
         // Offer the endpoint's previously-fetched models without re-querying.
         d->epModels = e ? e->models : std::vector<Endpoint::DiscoveredModel>{};
@@ -472,6 +462,10 @@ namespace {
             fetchRow->AddChild(d->epModelDropdown);
             form->AddChild(fetchRow);
         }
+
+        form->AddChild(MakeField("uai-ep-draft",
+            Tr("Tokens drafted ahead — Ollama servers only (0 turns drafting off)"),
+            Tr("automatic: 0 for Qwen4, otherwise the model's own setting"), d->epDraft));
 
         // Mode checkboxes in a fixed two-column grid (as the former dialog).
         form->AddChild(MakeLabel("uai-ep-modes-lbl",
@@ -595,6 +589,8 @@ namespace {
         if (target == kPageLocalModels && d->localModels) d->localModels->Refresh();
         if (target == kPageTopics && d->topics) d->topics->Refresh();
         if (target == kPageColibri && d->colibri) d->colibri->Refresh();
+        if (target == kPagePoolShare && d->poolShare) d->poolShare->Refresh();
+        if (target == kPagePoolMap && d->poolMap) d->poolMap->Refresh();
         UpdateRestoreButton(d);
     }
 
@@ -695,6 +691,13 @@ namespace {
         if (!d->epEditingId.empty()) {
             if (const auto* existing = store.FindById(d->epEditingId)) e = *existing;
         }
+        // Checked before anything is stored: the key goes into the vault below.
+        if (d->epDraft && !ParseDraftTokens(d->epDraft->GetText(), e.draftTokens)) {
+            if (d->epStatus)
+                d->epStatus->SetText(TrF("Tokens drafted ahead: a whole number from 0 to {0}, or empty.",
+                                         kMaxDraftTokens));
+            return;
+        }
         if (e.id.empty()) e.id = store.MakeId(name.empty() ? provider : name);
 
         e.name         = name.empty() ? e.id : name;
@@ -788,6 +791,7 @@ namespace {
                 // data, not text, so it stays English.
                 dm.task = (m.capability == "embeddings"     ? "embeddings"
                            : m.capability == "speechtotext" ? "speech to text"
+                           : m.capability == "imagegen"     ? "images"
                                                             : "chat") +
                           std::string(m.installed ? ", installed" : ", not installed");
                 d->epModels.push_back(std::move(dm));
@@ -926,6 +930,9 @@ namespace {
         AddTreeNode(d, kPageServices, kPageTopics, Tr("Model topics"));
         AddTreeNode(d, kPageServices, kPageColibri, Tr("Colibri"));
         AddTreeNode(d, kPageServices, kPageLocalAndCloud, Tr("Local & cloud"));
+        AddTreeNode(d, "settings", kPagePool, "Ultra AI Pool");
+        AddTreeNode(d, kPagePool, kPagePoolShare, Tr("Share this computer"));
+        AddTreeNode(d, kPagePool, kPagePoolMap, Tr("Capacity and map"));
         AddTreeNode(d, "settings", kPageAccounts, Tr("Accounts"));
         // Accounts' children — "New endpoint" plus one node per endpoint — are
         // built dynamically (and rebuilt after every Save/Delete). No selection
@@ -968,6 +975,13 @@ namespace {
         d->resets[kPageColibri] = {Tr("Restore default"), 150, [d]() {
             if (d->colibri) d->colibri->RestoreDefaults();
         }};
+        d->poolShare = std::make_shared<UltraAIPoolSharePage>(d->alive);
+        AddPage(d, kPagePoolShare, d->poolShare->Build(d->window.get()));
+        d->resets[kPagePoolShare] = {Tr("Restore defaults"), 150, [d]() {
+            if (d->poolShare) d->poolShare->RestoreDefaults();
+        }};
+        d->poolMap = std::make_shared<UltraAIPoolMapPage>(d->alive);
+        AddPage(d, kPagePoolMap, d->poolMap->Build(d->window.get()));
         AddPage(d, kPageLocalAndCloud, BuildLocalAndCloudPage(d));
         // Every provider is reached over UltraNet, so through this proxy; a
         // local model on this machine never is.
@@ -1085,6 +1099,8 @@ void UltraAISettingsWindow::Show(UltraCanvasWindowBase* parent, Page page) {
         case Page::LocalModels:      pageId = kPageLocalModels; break;
         case Page::Topics:           pageId = kPageTopics; break;
         case Page::Colibri:          pageId = kPageColibri; break;
+        case Page::PoolShare:        pageId = kPagePoolShare; break;
+        case Page::PoolMap:          pageId = kPagePoolMap; break;
         case Page::LocalAndCloud:    pageId = kPageLocalAndCloud; break;
         case Page::Endpoints:        pageId = kNodeNewEndpoint; break;
         default: break;

@@ -23,9 +23,11 @@ option decides whether the PDF page carries the artwork at all:
 | **On** | A normal PDF page that draws the artwork, *plus* the private `AIPrivateData` streams Illustrator edits from | Any PDF engine |
 | **Off** | A valid PDF whose page content stream draws **nothing** — the artwork exists only in `AIPrivateData` | The private data has to be read |
 
-Both samples under `media/vector/AI/` are the second kind (CorelDRAW exports;
-several other applications write them too). Their page content stream is 47
-bytes that set a transform and a graphics state and draw nothing, so a PDF
+Both samples under `media/vector/AI/` are the second kind: `turtle.ai` is a
+CorelDRAW export (several other applications write such files too), and
+`lighthouse.ai` is written the same way by `media/vector/make_samples.py`.
+Their page content stream is a few dozen bytes that set a transform and draw
+nothing, so a PDF
 viewer correctly renders a blank page — which is what UltraCanvas, and the
 online `.ai` viewers this was checked against, used to show.
 
@@ -58,8 +60,8 @@ render of such a file needs checking:
   the private data into the same `VectorDocument` and draw it with
   `VectorRenderer`.
 - **Why the samples look faint:** they are line art for cutting and plotting
-  — outlines only, no fills, 0.26 pt (`turtle.ai`) and 0.51 pt
-  (`mandalorian-star-wars.ai`) wide. `VectorRenderer` never draws a stroke
+  — outlines only, no fills, 0.26 pt (`turtle.ai`) and 0.7 to
+  1.8 pt (`lighthouse.ai`) wide. `VectorRenderer` never draws a stroke
   thinner than `VectorRenderOptions::MinStrokePixels` (one device pixel by
   default), so they stay visible zoomed out, but they are meant to be thin.
   A drawing of strokes alone like these keeps such hairlines solid; in
@@ -194,7 +196,7 @@ fallback route, not the private-data one.
 | File | Notes |
 |---|---|
 | `turtle.ai` | 319 KB, `%PDF-1.5`, empty page, 868 stroked paths in the private data |
-| `mandalorian-star-wars.ai` | 74 KB, `%PDF-1.5`, empty page, 72 stroked paths in the private data |
+| `lighthouse.ai` | 12 KB, `%PDF-1.5`, empty page, 120 stroked paths on three layers in the private data; written by `media/vector/make_samples.py` |
 
 ## See also
 

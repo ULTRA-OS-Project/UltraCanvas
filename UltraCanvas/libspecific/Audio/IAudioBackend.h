@@ -1,7 +1,5 @@
 // libspecific/Audio/IAudioBackend.h
 // Abstract audio backend interface (one impl per platform / audio library)
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -22,6 +20,7 @@ struct AudioStreamConfig {
     AudioSampleType sampleType = AudioSampleType::PCM_S16;
     std::string deviceId;
     size_t bufferFrames = 0;     // 0 = backend default (~ low latency)
+    bool systemOutput = false;   // an input stream of what the default output plays; deviceId is not read
 };
 
 // ===== STREAM DIRECTIONS =====
@@ -72,6 +71,9 @@ public:
     virtual MicrophonePermission GetMicrophonePermission() = 0;
     virtual void RequestMicrophonePermission(std::function<void(bool)> cb) = 0;
 
+    // Whether OpenInputStream takes AudioStreamConfig::systemOutput.
+    virtual bool CanCaptureSystemOutput() { return false; }
+
     virtual std::unique_ptr<IAudioStream> OpenOutputStream(const AudioStreamConfig& cfg) = 0;
     virtual std::unique_ptr<IAudioStream> OpenInputStream(const AudioStreamConfig& cfg) = 0;
 
@@ -79,6 +81,11 @@ public:
     // support isn't compiled in. The null backend always returns null/false.
     virtual std::shared_ptr<UCAudio> DecodeFile(const std::string& path) = 0;
     virtual std::shared_ptr<UCAudio> DecodeMemory(const uint8_t* data, size_t size) = 0;
+    // A stream decoded as it comes in (UCAudioStreamDecoder::Open).
+    virtual std::unique_ptr<UCAudioStreamDecoder> OpenStreamDecoder(UCAudioStreamDecoder::ReadBytes /*read*/,
+                                                                    int /*sampleRate*/, int /*channels*/) {
+        return nullptr;
+    }
     virtual bool EncodeFile(const std::string& path, const UCAudio& audio,
                             AudioFormat format) = 0;
 

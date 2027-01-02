@@ -1,15 +1,9 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.cpp
 // Line, area, stacked area and cumulative flow charts on the chart engine.
-// Version: 1.3.0 - bands between series, onPointClick, drawLine; ShowControlChart:
-//                  varying limits, stages, exclusions, notes, specification limits
-// Version: 1.2.0 - per-series line shape, markers, legend entry and
-//                  interactivity; per-point styles and notes; stacked panes
-// Version: 1.1.0 - SetValueAtLeast
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <limits>
 #include <sstream>
@@ -801,9 +795,7 @@ int LimitDecimals(double spread) {
 }
 
 std::string FormatLimit(double value, int decimals) {
-    char buffer[64];
-    std::snprintf(buffer, sizeof(buffer), "%.*f", decimals, value);   // locale-ok: display text
-    return buffer;
+    return ChartNumber(value, decimals);
 }
 
 } // namespace

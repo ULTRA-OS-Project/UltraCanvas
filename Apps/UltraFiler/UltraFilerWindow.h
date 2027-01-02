@@ -81,70 +81,6 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
-// Version: 1.52.0 - ReadHistory, ShowHistoryPage: the History view's lists are read behind the
-//                  window and shown from memory; PreviewSourceFiler, PreviewHostSplit: the
-//                  preview pane beside the History view's pages; FitCommandBar: what a narrow
-//                  window takes off the command bar
-// Version: 1.51.0 - RefreshSystemRecents: the system's own recent files join the History view;
-//                  OpenInUltraViewer leaves a drawing program's own document to its program
-// Version: 1.50.0 - ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject,
-//                  Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive with
-//                  its steps (CloseDriveViews, RunDriveRemovalStep, ShowDriveInUseDialog)
-// Version: 1.49.0 - PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
-// Version: 1.48.0 - iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app"
-//                  section, kept across launches (FolderAccess)
-// Version: 1.47.0 - a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on
-//                  the drive, a subfolder is made only when the drive does not list it); a failed transfer asks
-//                  Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files
-//                  take their thumbnails from the files they were uploaded from
-//                  (remoteThumbnails, AttachRemoteThumbnails); a display showing the folder
-//                  follows the uploads into it as they land (uploadsFollowed)
-// Version: 1.46.0 - PrintProtectedFiles: Print asks for a protected PDF's password
-// Version: 1.45.0 - EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
-// Version: 1.44.0 - RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
-// Version: 1.43.0 - ClipboardNote: the status line after Copy / Cut
-// Version: 1.42.0 - BuildOpenMenuItems: "Edit in ArtCreator" on a drawing's context menu too
-// Version: 1.41.0 - BuildOpenMenuItems: "Edit in UltraPaint" on a picture's context menu
-// Version: 1.40.0 - IsOpen: whether the window is still open (a host that
-//                  carries UltraFiler hands a later start's folders to it)
-// Version: 1.39.0 - ShowBackgroundProgress, statusShowButton: an operation run in the background
-// Version: 1.38.1 - ComputerDriveCard::noOwnSize: a RAM disc with no size of its own
-// Version: 1.38.0 - ApplyDisplayMode: Settings > Display > Display mode through the theme policy
-// Version: 1.37.0 - ApplyLook: the filer's own surfaces from the theme, again on every theme change
-// Version: 1.36.0 - OpenRemoteFile, OpenRemoteCopy
-// Version: 1.35.0 - VolumeDisplayName, RefreshPathBars, pathBarVolumeNamesApplied: the path
-//                  bar names a drive by its volume (Display > Path bar)
-// Version: 1.34.0 - ConfirmRemoveRemoteDrive, ConfigureRemoteDrive,
-//                  RefreshFolderEverywhere, ShowRemoteFileError
-// Version: 1.33.0 - PreviewPanePath: the file shown or on its way
-// Version: 1.32.0 - RefreshWslNodes, the Network section (OpenNetworkServer and the
-//                  network jobs)
-// Version: 1.31.0 - a double-click on a picture, audio file or video starts
-//                  UltraViewer with it (OpenInUltraViewer, Settings >
-//                  Handling > Opening files)
-// Version: 1.30.0 - the navigation row starts with flat Home and Computer buttons
-// Version: 1.30.0 - Extras > Open location: the UltraCanvas and system folders
-//                  (crash dumps, settings, application data, logs, ...), and
-//                  Enter location… (Ctrl+L) for a typed %VAR% / $VAR / ~ path
-// Version: 1.30.0 - OpenRamDisc: `UltraFiler --ram-disc` (UltraDesktop's RAM
-//                  disc button) shows the RAM disc, or offers to make one
-// Version: 1.29.1 - a remote drive's path bar is its own (FillRemoteBreadcrumb):
-//                  it was resolved as a local path, which on Windows put an
-//                  "ultracloud:" node under the user folder that opened an
-//                  empty display; a tab on a drive's top folder is titled
-//                  with the drive's name, not its ultracloud:// address
-//                  (TabTitleFor)
-// Version: 1.29.0 - AllowCloseDuringTransfers: closing during an upload or a
-//                  download asks first; an upload onto a name that is taken
-//                  asks Keep both / Replace / Skip (PlanRemoteUploads)
-// Version: 1.29.0 - the split view's right-hand display is retired when the split
-//                  view goes off, and made again when it comes back
-// Version: 1.28.0 - a closed tab's folder display is destroyed once its workers
-//                  have stopped (RetireDisplay), not while the tab closes
-// Version: 1.27.1 - the connection log button on every remote drive
-// Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
-// Version: 1.26.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -178,6 +114,7 @@
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
+#include "UltraFilerPathReading.h"
 #include "UltraFilerSystemRecents.h"
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteThumbnails.h"
@@ -214,16 +151,16 @@ class UltraFilerWindow {
 public:
     ~UltraFilerWindow();
 
-    // Creates the window and the whole UI; shows `startFolder` (falls back to
-    // the user's home directory when empty or not a directory).
+    // Creates the window and the whole UI; shows `startFolder` (a file's own
+    // folder; falls back to the user's home directory when empty or not there).
     bool Initialize(const std::string& startFolder = "");
     void Show();
     // Folders a later start of UltraFiler handed over (absolute, UTF-8 -
     // UltraCanvasSingleInstance::ListenOpen): each opens in a tab of its own,
     // as the tab strip's "+" opens one, so the folders already open stay where
     // they are. A folder a tab shows already is switched to instead; a file
-    // opens its folder; what does not exist is skipped. The window comes
-    // forward either way.
+    // opens its folder and is selected in it; what does not exist is skipped.
+    // The window comes forward either way.
     void OpenFolders(const std::vector<std::string>& paths);
     // `UltraFiler --ram-disc` (UltraDesktop's RAM disc button), at start-up
     // or handed over by a later start: shows the first RAM disc mounted now
@@ -241,6 +178,12 @@ public:
     // opened, so a host that handed UltraFiler a folder asks right after -
     // MobilePC logs it, and its emulator test waits for that line.
     int EntryCountOf(const std::string& folder) const;
+    // The parent of a dialog an extension opens (UltraFilerExtension.h).
+    UltraCanvasWindow* GetHostWindow() const { return window.get(); }
+    // The filer the user is looking at: a Favorites / History page while one
+    // of those views is shown, the Computer page's folders while that is,
+    // else the active tab's filer. Null before the window is built.
+    UltraCanvasFilerWidget* VisibleFiler() const;
 
 private:
     // Per-tab browsing state: the folder widget of the tab plus its own
@@ -274,10 +217,15 @@ private:
     std::shared_ptr<UltraCanvasContainer> BuildCommandBar();
     void BuildFolderTree();
     void BuildTabbedContainer();
+    // What the pages of the History and Favorites views share: the preview
+    // pane follows the page's selection, and the split the pane joins.
+    void WirePagePreview(UltraCanvasFilerWidget& page);
+    std::shared_ptr<UltraCanvasSplitPane> MakePageSplit(
+            const std::string& id, const std::shared_ptr<UltraCanvasTabbedContainer>& tabs);
     // Settings > Display > Tab style: dress every tab strip the window shows
     // (its own, the History and Favorites views', the open Connection log
-    // window's) in the chosen style - ApplyFilerTabStripStyle in
-    // UltraFilerTabStripStyle.h. Called when the strip is built and from
+    // window's) in the chosen design - ApplyTabDesign in
+    // UltraCanvasTabDesign.h. Called when the strip is built and from
     // ApplySettings.
     void ApplyTabStripStyle();
     // The filer's own surfaces from the theme (UltraFilerLook.h): the
@@ -385,12 +333,12 @@ private:
     // Takes the preview pane down wherever it is - the folder display beside
     // it gets its width back - and lets go of the file it showed.
     void ClosePreviewPane();
-    // The display whose selection the preview pane shows: the History view's
-    // page while that view is up, else the folder display.
+    // The display whose selection the preview pane shows: the page on screen
+    // while the History or Favorites view is up, else the folder display.
     UltraCanvasFilerWidget* PreviewSourceFiler() const;
     // The split the preview pane is in - or, while it is down, the one it
-    // would join now: beside the History view's pages, under the split
-    // view's right-hand path bar, or the window's own.
+    // would join now: beside the History or Favorites view's pages, under
+    // the split view's right-hand path bar, or the window's own.
     UltraCanvasSplitPane* PreviewHostSplit() const;
     // UpdatePreviewPane on the next turn of the event loop: for a change of
     // view, which is often the first half of a navigation - the pane is
@@ -825,7 +773,12 @@ private:
     // the two captions as well and the Preview button's text - the search
     // field and the button itself stay.
     void FitCommandBar();
-    // Defers UpdateScanButton() off the layout pass that changed the answer.
+    // What the search field's button shows: its words while they and all of
+    // what was typed fit the field, then an icon, and nothing where even that
+    // would leave no readable field.
+    enum class ScanButtonForm { Words, Icon, Hidden };
+    ScanButtonForm FitScanButton(const std::string& words) const;
+    // Defers UpdateScanButton() off the layout pass that changed the width.
     void ApplyScanButtonFit();
     // The search field's in-field button: "Scan sub folder" while there is
     // something to search for, "Stop" while a scan runs.
@@ -855,21 +808,29 @@ private:
     // Why the lists are read again; the later ones ask for more.
     enum class HistoryReason {
         WindowActivated,   // back from another program: read on only when the system's list moved
-        ListsNeeded,       // start-up, another limit: everything is read
-        ViewOpened         // looked at: everything is read, and what is gone is forgotten
+        ListsNeeded        // start-up, another limit, a drive that came or went, the view
+                           // looked at: everything is read
     };
     // Reads what the History view shows on a worker thread: the system's own
     // recent files (UltraFilerSystemRecents.h), which of the recorded ones
     // are still there, and each entry's size, date and type. None of it is
     // asked on the UI thread - a few hundred files, on Windows each a
     // shortcut to open first and any of them on a drive that is gone, held
-    // the window up for seconds when the clock button was pressed.
+    // the window up for seconds when the clock button was pressed. An entry
+    // that was deleted is forgotten; one whose drive is not connected is left
+    // out of the view and back in its place when the drive is.
     void ReadHistory(HistoryReason reason);
     // Hands page `index` the list as it is in memory. A page that shows it
     // already is left alone, unless `fromTop`.
     void ShowHistoryPage(int index, bool fromTop = false);
-    // An entry recorded just now is read here, so its page can show it.
-    void NoteHistoryEntry(const std::string& path);
+    // Puts `entries` on a page of the History or Favorites view, unless they
+    // are what it shows (`shown`, brought up to date) - always with `fromTop`.
+    static void ShowPageEntries(UltraCanvasFilerWidget& page, std::vector<FilerEntry>& shown,
+                                std::vector<FilerEntry> entries, bool fromTop);
+    // An entry about to be recorded is read here, so its page can show it.
+    // False when there is no such file on this computer's disk - it is in an
+    // archive, or on a remote drive - and it is not to be recorded.
+    bool NoteHistoryEntry(const std::string& path);
     // Remembers an entry the user just opened, in the list its kind belongs to.
     void RecordEntryInHistory(const FilerEntry& entry);
 #ifdef ULTRACANVAS_HAS_ULTRAWIN
@@ -908,23 +869,45 @@ private:
     // Leaves whichever of the History / Favorites views is shown - the folder
     // browsing has to be visible for navigation and file commands.
     void ShowBrowsingView();
-    // Re-reads the pinned paths into the three favorites filers (dropping the
-    // ones that no longer exist).
-    void RefreshFavoritesTabs();
+    // Hands the three favorites filers the pins as last read, and reads them
+    // again (ReadPins).
+    // `fromTop` is for the view being opened: scrolled to the top, nothing
+    // selected; otherwise both stay as they are.
+    void RefreshFavoritesTabs(bool fromTop = false);
+    void ShowFavoritesPages(bool fromTop = false);
     UltraCanvasFilerWidget* ActiveFavoritesFiler() const;
-    // The filer the user is looking at: a Favorites / History page while one
-    // of those views is shown, else the active tab's filer.
-    UltraCanvasFilerWidget* VisibleFiler() const;
+    // Looks at every pin on a worker thread - the Favorites view's and the
+    // tree's: a deleted one is forgotten, one whose drive is not connected
+    // stays and is shown greyed out (UltraFilerPathReading.h). Asked for at
+    // start, when a drive comes or goes, when a folder was changed here, when
+    // the window comes to the front, and whenever pins are shown again.
+    // Never on the UI thread: a network drive that is switched off holds the
+    // caller up for many seconds, every time.
+    void ReadPins();
+    // Is a pin's drive away (or, with a drive of the Remote Drives section, no
+    // longer set up)? As last read; never asks the disk.
+    bool PinIsAway(const std::string& path) const;
+    // The tile of a pin: as last read, or - on a remote drive, which the disk
+    // knows nothing of - made from its path. False: not read yet.
+    bool PinEntry(const std::string& path, bool isFolder, FilerEntry& entry) const;
+    // Something was asked of a pin whose drive is away: says so, and looks
+    // whether it is back.
+    void ShowPinIsAway(const std::string& path);
+    static std::string PinIsAwayNote(const std::string& path);
+    // The list a selected entry is pinned to or would be. An entry that is not
+    // there cannot be asked what it is; the list that holds it knows.
+    FilerFavoriteKind PinKindOf(const FilerEntry& entry) const;
     // Hands the keyboard to VisibleFiler() after the view on screen changed
     // - a tab picked, the History or Favorites view shown or left, one of
     // their Files / Folders / Apps pages picked, the Computer page shown or
     // left. A view that goes away takes the focus of whatever was inside it,
-    // a click on a tab does not take it, and a toolbar button that was
-    // clicked keeps it: without this the display's shortcuts (Ctrl+V,
-    // Ctrl+A, Delete, F2, ...) reached nothing until the listing was
-    // clicked. Taken from nothing, from another folder display (the split
-    // view's other pane) and from a button; a text field (the search box),
-    // the folder tree and the tab strip reached with F6 keep it.
+    // and a click on a tab or a toolbar button does not take it
+    // (SetFocusOnClick(false), MakeToolButton): without this the display's
+    // shortcuts (Ctrl+V, Ctrl+A, Delete, F2, ...) reached nothing until the
+    // listing was clicked. Taken from nothing, from another folder display
+    // (the split view's other pane) and from a button reached with Tab; a
+    // text field (the search box), the folder tree and the tab strip
+    // reached with F6 keep it.
     void FocusVisibleDisplay();
     // What the Pin / Unpin entries act on: the visible filer's selection, or
     // the shown folder itself while nothing is selected in the browsing view.
@@ -1052,6 +1035,11 @@ private:
     std::string TabTitleFor(const std::string& path) const;
     void FillRemoteBreadcrumb(UltraCanvasBreadcrumb* crumb, const std::string& path,
                               std::function<void(const std::string&)> onNavigate);
+    // The right-click menu of a folder on a strip that shows `shown`: Open
+    // folder (as a click does, so greyed for the folder shown), Open in new
+    // tab, Copy path.
+    std::vector<MenuItemData> PathBarFolderMenu(const std::string& folder, const std::string& shown,
+                                                const std::function<void(const std::string&)>& onNavigate);
     // Pin > To Favorites: each target goes into the tab its kind belongs to.
     void PinTargetsToFavorites();
     // Pin > To Treeview: each target folder appears under the tree's Pinned
@@ -1116,9 +1104,10 @@ private:
     void RefreshFolderIcons(const std::vector<std::string>& folders);
 
     // ===== FOLDER TREE: PINNED SECTION + CONTEXT MENU =====
-    // Rebuilds the children of the tree's "Pinned" node from the pinned
-    // folder paths (dropping the ones that no longer exist).
+    // Brings the children of the tree's "Pinned" node in line with the pinned
+    // folders, and reads which of those are there (ReadPins).
     void RefreshPinnedTreeNodes();
+    void ShowPinnedTreeNodes();   // the first half: the pins as last read
     // Expands the tree's "Pinned" node, so a fresh pin is seen rather than
     // left behind a collapsed header.
     void RevealPinnedTreeSection();
@@ -1340,7 +1329,7 @@ private:
     // drawings and 3D models only, because showing one means downloading
     // it first. A video or a document there is opened, not previewed.
     static bool IsRemotePreviewKind(const std::string& path);
-    // The single selected entry of the active tab's filer, or nullptr while
+    // The single selected entry of PreviewSourceFiler(), or nullptr while
     // the selection is empty or holds several entries. The pointer is into
     // the filer's entry vector — use it immediately, don't keep it.
     const FilerEntry* SingleSelectedEntry() const;
@@ -1383,6 +1372,12 @@ private:
     // go when the display has moved elsewhere or something was selected
     // meanwhile.
     void FinishPendingPreviewStep();
+    // Selects `file` in the active display, which shows its folder. A listing
+    // still on its way (a drive's) selects it when it is in: the file waits in
+    // pendingShownFile until FinishPendingShownFile, run as the active display
+    // has listed a folder. A display that has moved on lets it go.
+    void ShowFileSelected(const std::string& file);
+    void FinishPendingShownFile();
     // Mirrors the preview toggle into every tab's filer: while the preview is
     // on, deleting the previewed file hands the selection to the neighbouring
     // entry, so the pane shows that file instead of folding away.
@@ -1420,16 +1415,16 @@ private:
     // before, with "Clear recent locations". Each entry's tooltip is the
     // path it opens (a recent one's: what its variables expand to).
     std::vector<MenuItemData> BuildOpenLocationItems();
-    // Shows `path` in the active tab: a folder is opened, a file is shown
-    // selected in its folder (OpenHistoryEntry).
+    // Shows `path` in a new tab, leaving the active one where it is: a folder
+    // is opened, a file is shown selected in its folder (ShowFileSelected).
     void OpenLocation(const std::string& path);
     // Enter location… (also Ctrl+L): asks for a location, pre-filled with
     // the last one typed, and opens it (OpenTypedLocation).
     void PromptForLocation();
     // A location as typed: %VAR% / $VAR / ~ expanded, a relative one taken
-    // from the active tab's folder. Opens it and remembers it in the recent
-    // list; a location that does not exist is reported with what it expanded
-    // to, and is not remembered.
+    // from the active tab's folder. Opens it in a new tab - a remote drive's
+    // address too - and remembers it in the recent list; a location that does
+    // not exist is reported with what it expanded to, and is not remembered.
     void OpenTypedLocation(const std::string& typed);
 
     // ===== SETTINGS =====
@@ -1473,11 +1468,13 @@ private:
     // program is the file's, and the caller starts it
     // (UltraFilerOpenRules.h).
     bool OpenInUltraViewer(const FilerEntry& entry);
-    // The folder displays' openMenuProvider: "Edit in UltraPaint" when every
-    // target is a picture on the disk, "Edit in ArtCreator" when every one is
-    // a drawing a vector reader takes - each only where that editor can be
-    // started.
+    // The folder displays' openMenuProvider: BuildEditorMenuItems and what
+    // the registered extensions add (UltraFilerExtension.h).
     std::vector<MenuItemData> BuildOpenMenuItems(const std::vector<FilerEntry>& targets);
+    // "Edit in UltraPaint" when every target is a picture on the disk, "Edit
+    // in ArtCreator" when every one is a drawing a vector reader takes - each
+    // only where that editor can be started.
+    std::vector<MenuItemData> BuildEditorMenuItems(const std::vector<FilerEntry>& targets);
     // The tail the file display hangs under Display > Thumbnails and
     // Display > Detail view: "File formats...", which opens the matching
     // settings page.
@@ -1558,11 +1555,12 @@ private:
     std::shared_ptr<UltraCanvasContainer>       historyPane;   // History view root
     // In it: the pages, which the preview pane joins while a file of theirs
     // is selected - the History view stands in for the split that holds the
-    // pane otherwise.
+    // pane otherwise. The same for the Favorites view below.
     std::shared_ptr<UltraCanvasSplitPane>       historySplit;
     std::shared_ptr<UltraCanvasTabbedContainer> historyTabs;   // Files / Folders / Apps
     std::shared_ptr<UltraCanvasFilerWidget>     historyFilers[HistoryTabCount];
     std::shared_ptr<UltraCanvasContainer>       favoritesPane; // Favorites view root
+    std::shared_ptr<UltraCanvasSplitPane>       favoritesSplit;
     std::shared_ptr<UltraCanvasTabbedContainer> favoritesTabs; // Files / Folders / Apps
     std::shared_ptr<UltraCanvasFilerWidget>     favoritesFilers[HistoryTabCount];
     // The Computer page (see BuildComputerPage): its root in the folder pane,
@@ -1898,11 +1896,8 @@ private:
     std::string searchStatus;              // what the status bar says about it
     bool searchResultsShown = false;       // first batch already on display
     bool scanButtonStops = false;          // the in-field button reads "Stop"
-    // Whether the search box is still wide enough for the button and a
-    // readable field both. Answered by the box itself as the layout engine
-    // sizes it; false hides the button however much there is to search for.
-    bool scanButtonFits = true;
-    // Applies scanButtonFits on the next turn of the event loop - the layout
+    ScanButtonForm scanButtonForm = ScanButtonForm::Words;   // what it shows now
+    // Fits the button on the next turn of the event loop - the layout
     // pass that decides it must not also mutate it.
     TimerId scanFitTimer = InvalidTimerId;
     // Workers of cancelled scans, waiting to be joined (ReapSearchWorkers).
@@ -1968,6 +1963,7 @@ private:
     // it is listed. Both empty when nothing is waited for.
     std::string pendingPreviewStepParent;
     std::string pendingPreviewStepFolder;
+    std::string pendingShownFile;   // ShowFileSelected's, until its folder is listed
     // The file the preview pane last opened in the media viewer, as it was
     // then (its size and modification time, UltraCanvasFileStamp.h), and
     // when; the timer applies a change the throttle or a playing video held
@@ -2000,6 +1996,8 @@ private:
     std::shared_ptr<const std::vector<SystemRecentFile>> systemRecentsSeen;
     // The entries the pages show, by path, as they were read.
     std::unordered_map<std::string, FilerEntry> historyEntries;
+    // The volume each recorded entry was last seen on (CheckHistoryItems).
+    FilerVolumesSeen historySeenOn;
     // What each page was last handed.
     std::vector<FilerEntry> historyEntriesShown[HistoryTabCount];
     bool previewUpdateQueued = false;      // QueuePreviewUpdate posted, not run yet
@@ -2009,6 +2007,17 @@ private:
     Point2Di previewClickAt{};
     std::chrono::steady_clock::time_point previewClickTime{};
     UltraFilerFavorites favorites;         // pinned files / folders / apps + tree pins
+    // What the last look at the disk said of a pin (ReadPins).
+    struct KnownPin {
+        FilerEntry entry;      // as it was read last; `unavailable` while its drive is away
+        uint64_t seenOn = 0;   // LookUpPath
+    };
+    std::unordered_map<std::string, KnownPin> knownPins;
+    // As with ReadHistory: under way, asked for meanwhile, done once.
+    bool pinReadBusy = false;
+    bool pinReadPending = false;
+    bool pinsReadOnce = false;
+    std::vector<FilerEntry> favoritesEntriesShown[HistoryTabCount];   // what each page was last handed
     UltraFilerFolderIcons folderIcons;     // user-set icons of individual folders
     UltraFilerFolderViews folderViews;     // per-folder view type + sort order
     // Set while a stored folder state is being pushed into a filer, so the

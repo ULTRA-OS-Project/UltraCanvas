@@ -1,7 +1,5 @@
 // UltraAI/adapters/_shared/include/UltraAIMessageHistory.h
 // Conversation-history normalisation shared by the text-LLM adapters.
-// Version: 0.1.0 - MergeSameRoleTurns
-// Last Modified: 2026-11-12
 // Author: UltraAI Module
 #pragma once
 

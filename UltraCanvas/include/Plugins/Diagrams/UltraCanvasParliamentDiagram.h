@@ -2,9 +2,6 @@
 // Parliament (hemicycle) seat diagram: parties with seat counts laid out as
 // seats in concentric semicircular rows, a full circle, opposing Westminster
 // benches or a plain grid, with a majority marker, total label and legend
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

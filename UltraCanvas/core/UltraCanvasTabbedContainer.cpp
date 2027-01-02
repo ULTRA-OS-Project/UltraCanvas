@@ -1,27 +1,12 @@
 // core/UltraCanvasTabbedContainer.cpp
 // Enhanced tabbed container component with overflow dropdown and search functionality
-// Version: 2.14.0 - the overflow list and its search popup follow SetOverflowListOrder; every tab
-//                  carries when it was last opened or added (lastUsedSerial)
-// Version: 2.13.0 - FocusTabStrip, the focus ring round the open tab while the strip has the keyboard
-// Version: 2.12.0 - SetIconAfterTitle: the icon drawn at the tab's right end, after the title
-// Version: 2.11.1 - tab titles and the drag ghost's title are centred on their capitals
-// Version: 2.11.0 - ApplyTheme: the tabs from the theme roles
-// Version: 2.10.0 - the overflow list opens anchored to its button: above it when there
-//                  is no room below
-// Version: 2.9.0 - the Modern style's indicator line has a colour and a thickness of its own
-// Version: 2.8.0 - drag reorder on vertical bars, auto-scroll at the strip's ends, a pill ghost
-// Version: 2.7.0 - a truncated title fills its width, one X weight, the open tab's own X colour
-// Version: 2.6.0 - TabStyle::Pill: capsules floating in the bar, the open one outlined
-// Version: 2.4.0 - a tab switch is announced to screen readers as a new name
-// Version: 2.2.0 - Arrange takes its box without a block-layout pass over the tab
-//                 contents, which reset the active page's scroll position on a resize
-// Version: 2.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasTooltipManager.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <string>
 #include <vector>
 #include <functional>
@@ -161,17 +146,11 @@ namespace UltraCanvas {
                     return tabs[a]->lastUsedSerial > tabs[b]->lastUsedSerial;
                 });
                 break;
-            case OverflowListOrder::Alphabetical: {
-                auto lower = [](const std::string& s) {
-                    std::string out = s;
-                    for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                    return out;
-                };
-                std::stable_sort(indices.begin(), indices.end(), [&](int a, int b) {
-                    return lower(tabs[a]->title) < lower(tabs[b]->title);
+            case OverflowListOrder::Alphabetical:
+                std::stable_sort(indices.begin(), indices.end(), [this](int a, int b) {
+                    return UltraLocalisation::CompareText(tabs[a]->title, tabs[b]->title) < 0;
                 });
                 break;
-            }
             case OverflowListOrder::TabOrder:
             default:
                 break;
@@ -710,11 +689,8 @@ namespace UltraCanvas {
             tabs[activeTabIndex]->visible) {
             const Rect2Di tab = GetTabBounds(activeTabIndex);
             if (tab.width > 4 && tab.height > 4) {
-                ctx->PushState();
-                ctx->SetStrokePaint(focusRingColor);
-                ctx->SetStrokeWidth(2.0f);
-                ctx->DrawRoundedRectangle(Rect2Dd(tab.x + 2.0, tab.y + 2.0, tab.width - 4.0, tab.height - 4.0), 3.0);
-                ctx->PopState();
+                DrawFocusLine(ctx, Rect2Dd(tab.x + 1.0, tab.y + 1.0, tab.width - 2.0, tab.height - 2.0), focusRingColor,
+                              ThemeRadius::Mark);
             }
         }
 
@@ -757,6 +733,12 @@ namespace UltraCanvas {
             if (tab->showBadge) iconX -= tab->badgeWidth + iconPadding;
         }
         int iconY = tabBounds.y + (tabBounds.height - iconSize) / 2;
+
+        if (index == activeTabIndex && activeTabIconPlateColor.a > 0) {
+            const int rim = std::max(1, iconSize / 12);   // clear of the title
+            ctx->DrawFilledRectangle(Rect2Dd(iconX - rim, iconY - rim, iconSize + 2 * rim, iconSize + 2 * rim),
+                                     activeTabIconPlateColor, 0, Colors::Transparent, iconSize / 4.0);
+        }
 
         // An animated icon (e.g. a loading spinner) takes precedence: draw its current frame.
         if (tab->iconAnimation) {
@@ -1012,7 +994,7 @@ namespace UltraCanvas {
             if (newTabButtonShape == NewTabButtonShape::Circle) {
                 ctx->DrawFilledCircle(center, shape.width / 2.0f, bgColor, Colors::Transparent, 0.0f);
             } else {
-                float radius = std::min(newTabButtonCornerRadius, shape.width / 2.0f);
+                const float radius = ThemeCorners(newTabButtonCornerRadius, shape.width, shape.height);
                 ctx->DrawFilledRectangle(shape, bgColor, 0.0f, Colors::Transparent, radius);
             }
         }
@@ -2224,7 +2206,7 @@ namespace UltraCanvas {
         // Render tab background based on style
         switch (tabStyle) {
             case TabStyle::Rounded: {
-                if (tabCornerRadius > 0) {
+                if (ThemeCorners(tabCornerRadius) > 0) {
                     // Browser-style rounded tabs with custom path
                     ctx->ClearPath();
 
@@ -2243,7 +2225,7 @@ namespace UltraCanvas {
                     double h = static_cast<double>(tabBounds.height);
                     // Keep the corners circular: a radius larger than half the tab
                     // would make the two arcs of an edge overlap and invert the outline.
-                    double radius = std::min(static_cast<double>(tabCornerRadius),
+                    double radius = std::min(static_cast<double>(ThemeCorners(tabCornerRadius)),
                                              std::min(w, h) * 0.5);
 
                     // Every arc below is traversed with an increasing angle, because
@@ -2364,43 +2346,24 @@ namespace UltraCanvas {
                 if (index == activeTabIndex) {
                     int indicatorHeight = activeTabIndicatorThickness;
                     Color indicatorColor = activeTabIndicatorColor;
-                    Rect2Di indicatorRect;
+                    // On the page's side of the tab, or on the side away
+                    // from it (activeTabIndicatorEdge).
+                    const bool atPage = activeTabIndicatorEdge == TabIndicatorEdge::Page;
+                    Rect2Di indicatorRect = tabBounds;
 
                     switch (tabPosition) {
                         case TabPosition::Top:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y + tabBounds.height - indicatorHeight,
-                                    tabBounds.width,
-                                    indicatorHeight
-                            );
-                            break;
-
                         case TabPosition::Bottom:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y,
-                                    tabBounds.width,
-                                    indicatorHeight
-                            );
+                            if ((tabPosition == TabPosition::Top) == atPage)
+                                indicatorRect.y += tabBounds.height - indicatorHeight;
+                            indicatorRect.height = indicatorHeight;
                             break;
 
                         case TabPosition::Left:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x + tabBounds.width - indicatorHeight,
-                                    tabBounds.y,
-                                    indicatorHeight,
-                                    tabBounds.height
-                            );
-                            break;
-
                         case TabPosition::Right:
-                            indicatorRect = Rect2Di(
-                                    tabBounds.x,
-                                    tabBounds.y,
-                                    indicatorHeight,
-                                    tabBounds.height
-                            );
+                            if ((tabPosition == TabPosition::Left) == atPage)
+                                indicatorRect.x += tabBounds.width - indicatorHeight;
+                            indicatorRect.width = indicatorHeight;
                             break;
                     }
 
@@ -2555,7 +2518,9 @@ namespace UltraCanvas {
         }
 
         // Use per-tab color if set, otherwise fall back to container default
-        Color color = (tab->markerColor.a > 0) ? tab->markerColor : modifiedMarkerColor;
+        Color color = modifiedMarkerColor;
+        if (index == activeTabIndex && activeTabMarkerColor.a > 0) color = activeTabMarkerColor;
+        if (tab->markerColor.a > 0) color = tab->markerColor;
         ctx->DrawFilledCircle(
             Point2Di(dotX, dotY),
             static_cast<float>(modifiedMarkerRadius),
@@ -2638,16 +2603,17 @@ namespace UltraCanvas {
 
         // Third argument is the border width, not the radius - pass the corner
         // radius in the slot that actually rounds the rectangle.
+        const float ghostRadius = ThemeCorners(tabCornerRadius, tabBounds.width, tabBounds.height);
         ctx->DrawFilledRectangle(Rect2Di(ghostX, ghostY, tabBounds.width, tabBounds.height),
-                    ghostBg, 0.0f, Colors::Transparent, tabCornerRadius);
+                    ghostBg, 0.0f, Colors::Transparent, ghostRadius);
 
         // Ghost border
         ctx->SetStrokePaint(dragGhostBorderColor);
         ctx->SetStrokeWidth(1.0f);
-        if (tabCornerRadius > 0) {
+        if (ghostRadius > 0) {
             ctx->DrawRoundedRectangle(
                     {ghostX, ghostY, tabBounds.width, tabBounds.height},
-                    tabCornerRadius
+                    ghostRadius
             );
         } else {
             ctx->DrawRectangle(Rect2Dd(ghostX, ghostY, tabBounds.width, tabBounds.height));

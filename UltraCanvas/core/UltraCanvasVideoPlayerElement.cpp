@@ -1,33 +1,11 @@
 // core/UltraCanvasVideoPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
-// Version: 0.2.0 - full screen: the button at the bar's end, a double click on the picture, the keys of a player
-//                  that has the whole screen
-// Version: 0.1.10
-// Last Modified: 2026-12-22
-// V0.1.10: The title-safe guide (VideoPlayerStyle::showSafeArea), dashed over
-//   the picture; a Pixels zoom relative to zoomReferenceHeight.
-// V0.1.9: The picture is placed by VideoPlayerStyle::videoFit (Contain, Cover,
-//   Pixels with zoomPercent) inside videoInset; Cover and Pixels are clipped to
-//   the element.
-// V0.1.8: A seek or volume drag captures the mouse, so its release arrives
-//   even off the player (the scrub stayed on before), and that release is
-//   reported as the player's.
-// V0.1.7: Loading a source resets the per-file frame state (shown frame, scrub
-//   throttle, time readout). The surface previously kept displaying the last
-//   frame of the previous file until the new one delivered a frame — which,
-//   with a paused still preview, could be never — so switching files in the
-//   UltraFiler preview appeared to do nothing.
-// V0.1.6: The transport bar is greyed out and non-interactive when no media is
-//   loaded — controls draw in VideoPlayerStyle::disabledColor with no seek knob,
-//   and OnEvent ignores control clicks/hover in that state.
-// V0.1.5: A replay after end-of-stream shows video again: the frame timer is no
-//   longer stopped on EOS (Play also re-arms it), so frame uploads resume when
-//   playback restarts instead of leaving a frozen surface with audio only.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoPlayerElement.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
 #include <algorithm>
@@ -79,11 +57,18 @@ UltraCanvasVideoPlayerElement::UltraCanvasVideoPlayerElement(
 }
 
 UltraCanvasVideoPlayerElement::~UltraCanvasVideoPlayerElement() {
+    sourceTurn->store(-1);
     StopFrameTimer();
+}
+
+void UltraCanvasVideoPlayerElement::LetGoOfSource() {
+    player->Unload();       // returns once its threads are done,
+    ++*sourceTurn;          // so what they still reported counts as the old source's
 }
 
 bool UltraCanvasVideoPlayerElement::LoadFromFile(const std::string& filePath) {
     ResetFrameState();                  // don't keep showing the previous file
+    LetGoOfSource();
     bool ok = player->LoadFromFile(filePath);
     if (ok) StartFrameTimer();          // timer runs while a source is loaded
     lastInteractionTime = NowSeconds();
@@ -93,6 +78,7 @@ bool UltraCanvasVideoPlayerElement::LoadFromFile(const std::string& filePath) {
 
 bool UltraCanvasVideoPlayerElement::LoadFromUrl(const std::string& url) {
     ResetFrameState();                  // don't keep showing the previous file
+    LetGoOfSource();
     bool ok = player->LoadFromUrl(url);
     if (ok) StartFrameTimer();          // timer runs while a source is loaded
     RequestRedraw();
@@ -113,14 +99,14 @@ void UltraCanvasVideoPlayerElement::ResetFrameState() {
 
 void UltraCanvasVideoPlayerElement::ShowOpenDialog() {
     FileDialogOptions opts;
-    opts.SetTitle("Open Video File")
-        .AddFilter("Video files",
+    opts.SetTitle(Tr("Open Video File"))
+        .AddFilter(Tr("Video files"),
                    std::vector<std::string>{"mp4", "m4v", "mov", "mkv", "webm", "avi"})
-        .AddFilter("MP4 video (*.mp4)", "mp4")
-        .AddFilter("Matroska (*.mkv)", "mkv")
-        .AddFilter("WebM (*.webm)", "webm")
-        .AddFilter("QuickTime (*.mov)", "mov")
-        .AddFilter("All files (*.*)", "*")
+        .AddFilter(TrF("{0} Video", "MP4"), "mp4")
+        .AddFilter(TrF("{0} Video", "Matroska"), "mkv")
+        .AddFilter(TrF("{0} Video", "WebM"), "webm")
+        .AddFilter(TrF("{0} Video", "QuickTime"), "mov")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;
@@ -160,7 +146,7 @@ void UltraCanvasVideoPlayerElement::Stop() {
 }
 void UltraCanvasVideoPlayerElement::Unload() {
     player->Stop();
-    player->Unload();      // the decoder closes the file; Stop() would not
+    LetGoOfSource();       // the decoder closes the file; Stop() would not
     haveFrame = false;
     RequestRedraw();
 }
@@ -192,19 +178,36 @@ void UltraCanvasVideoPlayerElement::SetStyle(const VideoPlayerStyle& s) {
     RequestRedraw();
 }
 
+// The player reports a clip's end and its states from the decoder's threads, or
+// - on a Mac - from inside the decoder's own callback. The element, its window
+// and its listeners belong to the UI thread, and a listener that loads the next
+// clip destroys the decoder that is reporting. So every report waits for the
+// event loop, and one about a source let go of meanwhile is dropped, as is one
+// to an element that is gone. Without an application there is no loop to wait for.
 void UltraCanvasVideoPlayerElement::HookPlayerCallbacks() {
-    auto self = this;
-    player->onPlaybackStateChanged = [self](VideoPlaybackState) {
+    auto report = [source = sourceTurn](std::function<void()> task) {
+        const int turn = source->load();
+        if (turn < 0) return;
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) { task(); return; }
+        app->PostToUIThread([source, turn, task = std::move(task)]() {
+            if (source->load() == turn) task();
+        });
+    };
+    player->onPlaybackStateChanged = [this, report](VideoPlaybackState) {
         // Timer lifetime is tied to a loaded source (see LoadFrom*), not state.
         // Here we only refresh the play/pause icon.
-        self->RequestRedraw();
+        report([this]() { RequestRedraw(); });
     };
-    player->onEnded = [self]() {
+    player->onEnded = [this, report]() {
         // Keep the frame timer running: it's tied to the loaded source, and a
         // replay (Play/Seek after EOS) needs it to keep uploading frames. The
         // per-tick early-out makes an idle ended player as cheap as a paused one.
-        if (self->onEnded) self->onEnded();
-        self->RequestRedraw();
+        report([this]() {
+            if (player->IsPlaying()) return;        // played again before this came up
+            RequestRedraw();
+            if (auto listener = onEnded) listener();    // last: it may destroy the element
+        });
     };
     // Frame delivery happens on a backend thread; the frame timer (main thread)
     // is what actually uploads + repaints, so we don't touch the renderer here.
@@ -413,11 +416,16 @@ void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
         ctx->PopState();
     } else {
         // No-signal placeholder
-        std::string msg = player->IsLoaded() ? "Buffering..." : "No video loaded";
+        std::string msg = player->IsLoaded() ? Tr("Buffering...") : Tr("No video loaded");
         ctx->SetFontSize(14);
         ctx->SetTextPaint(Color(160, 160, 160));
-        ctx->DrawText(msg, Point2Dd(videoRect.x + videoRect.width / 2 - 50,
-                                    videoRect.y + videoRect.height / 2));
+        // Centred in the stage whatever its length: at a fixed 50 px left of
+        // the middle, only the English "Buffering..." sat in the middle.
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height));
+        ctx->SetTextAlignment(TextAlignment::Left);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
     }
 }
 

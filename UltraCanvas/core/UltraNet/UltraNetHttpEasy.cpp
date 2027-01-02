@@ -1,24 +1,6 @@
 // core/UltraNet/UltraNetHttpEasy.cpp
 // Shared libcurl easy-handle plumbing: callbacks, option-setting,
 // finalisation. Used by both the sync and the async HTTP code paths.
-// Version: 0.5.4 - Android: libcurl trusts the platform's roots (CAINFO_BLOB);
-//                  ApplyCaTrust shared with the WebSocket; a failed transfer
-//                  says curl's specific reason, not only its error class
-// Version: 0.5.3 - iOS: no CA file, so libcurl verifies against the system's
-//                  trust store (SecTrust)
-// Version: 0.5.2 - the proxy through UltraNet_ResolveProxy (the system's by
-//                  default; never libcurl's own reading of the environment)
-// Version: 0.5.1 - the per-thread share is off unless UltraNetConfig::
-//                  reuseHttpConnections asks for it, and shares no TLS
-//                  sessions: a device whose key changed was reached on the
-//                  old session, and a server restarted between two calls on
-//                  the old connection
-// Version: 0.5.0 - ThreadHttpShare / CloseKeptHttpPools: a per-thread
-//                  connection pool so the synchronous verbs reuse connections
-// Version: 0.4.0 - OpenBodyFile / ApplyBodyFile: a request body read from a file as it is sent
-// Version: 0.3.2 - a synchronous transfer ends when its thread's abort check
-//                  says so (UltraNet_SetThreadAbortCheck)
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetHttpEasy.h"
@@ -313,6 +295,13 @@ namespace {
             case UltraNetTlsVersion::Auto:
             default:                        return CURL_SSLVERSION_DEFAULT;
         }
+    }
+
+    // Whether the method is one that brings content, so that a request without
+    // any has to say so: with "Content-Length: 0" (RFC 9110, 8.6).
+    bool ExpectsBody(UltraNetHttpMethod m) {
+        return m == UltraNetHttpMethod::Post || m == UltraNetHttpMethod::Put ||
+               m == UltraNetHttpMethod::Patch;
     }
 
     curl_slist* BuildSlist(const UltraNetHttpHeaders& headers) {
@@ -695,6 +684,12 @@ curl_slist* ConfigureEasyHandle(CURL* easy,
     if (sink->resumeOffset > 0) {
         headers.Set("Range", "bytes=" + std::to_string(sink->resumeOffset) + "-");
     }
+    // libcurl writes the length of a body it is given and says nothing where
+    // there is none, which some servers refuse (411 Length Required).
+    if (ExpectsBody(request.method) && request.body.empty() && request.bodyFilePath.empty() &&
+        !headers.Has("Content-Length") && !headers.Has("Transfer-Encoding")) {
+        headers.Set("Content-Length", "0");
+    }
     curl_slist* slist = BuildSlist(headers);
     if (slist) curl_easy_setopt(easy, CURLOPT_HTTPHEADER, slist);
 
@@ -819,6 +814,8 @@ curl_slist* ConfigureEasyHandle(CURL* easy,
     curl_easy_setopt(easy, CURLOPT_WRITEDATA, sink);
     curl_easy_setopt(easy, CURLOPT_HEADERFUNCTION, &HeaderCallback);
     curl_easy_setopt(easy, CURLOPT_HEADERDATA, sink);
+    // The "200" with which a proxy opens the tunnel is not the server's answer.
+    curl_easy_setopt(easy, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
 
     curl_easy_setopt(easy, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(easy, CURLOPT_FAILONERROR, 0L);
@@ -883,6 +880,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
     if (exceededLimit) {
         response.transferError = "response exceeded maxReceiveSize";
         response.exceededReceiveLimit = true;
+        response.transferCode = UltraNetResultCode::ReceiveFailed;
         return UltraNetResult::Error(UltraNetResultCode::ReceiveFailed,
                                      response.transferError);
     }
@@ -897,6 +895,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
         result.success = false;
         result.message = "transfer ended by onHeaders";
         response.transferError = result.message;
+        response.transferCode  = result.code;
         return result;
     }
     if (sink.writeFailed) {
@@ -904,6 +903,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
         result.success = false;
         result.message = "could not write the output file (disk full?)";
         response.transferError = result.message;
+        response.transferCode  = result.code;
         return result;
     }
     if (rc == CURLE_UNSUPPORTED_PROTOCOL && sink.httpsOnlyRedirects &&
@@ -913,6 +913,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
         result.message = "redirect to a URL that is not https:// refused: " +
                          response.headers.Get("Location");
         response.transferError = result.message;
+        response.transferCode  = result.code;
         return result;
     }
     if (rc == CURLE_OK && status == 416 && sink.resumeOffset > 0) {
@@ -950,6 +951,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
             detail.pop_back();
         result.message = detail.empty() ? std::string(curl_easy_strerror(rc)) : detail;
         response.transferError = result.message;
+        response.transferCode  = result.code;
         // The connection chain - which address, TLS, library versions, trust
         // roots - as an FTP failure carries it, for whoever shows the
         // failure (a cloud drive's connection log) and for bug reports.

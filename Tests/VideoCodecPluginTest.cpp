@@ -12,9 +12,8 @@
 // And: the player refuses what is no file to play - an empty one, one that
 // does not exist, a folder - before any codec or backend sees it; it used to
 // "load" them and fail later, after the caller had shown a player.
-// Version: 1.2.0 - LoadFromFile refuses an empty, missing or folder source (TestPlayerRefusesNoFile)
-// Version: 1.1.0 - the backend's start / stop race (TestBackendStopsRightAfterStart)
-// Last Modified: 2026-11-16
+// Also: a player destroyed while a frame callback runs, which may still ask it
+// for its position.
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/libspecific/Video/VideoCodecPlugin.h"
@@ -33,6 +32,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 #include "UltraCanvasPathUtf8.h"
 
 using namespace UltraCanvas;
@@ -221,6 +221,34 @@ void TestPlayerDecodesThroughThePlugin() {
     std::remove(path.c_str());
 }
 
+// The callback is held until the player is on its way out, and only then asks
+// it: the player used to have let go of its insides by that time, with libc++
+// (macOS, iOS, Android, Windows on ARM), whose unique_ptr is empty while it
+// destroys.
+void TestPlayerDestroyedDuringAFrame() {
+    std::printf("UltraCanvasVideoPlayer destroyed during a frame callback\n");
+    const std::string path = WriteSourceFile("uc-videoplugin-i.ucvid");
+    std::atomic<bool> inCallback{false};
+    std::atomic<bool> answered{false};
+    auto player = std::make_unique<UltraCanvasVideoPlayer>();
+    UltraCanvasVideoPlayer* const playing = player.get();
+    player->onFrameReady = [&, playing](UCVideoFramePtr) {
+        inCallback = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const double position = playing->GetPosition();
+        const double duration = playing->GetDuration();
+        playing->GetState();
+        answered = position >= 0.0 && duration >= 0.0;
+    };
+    Check(player->LoadFromFile(path) && player->Play(), "it plays");
+    for (int i = 0; i < 200 && !inCallback; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    Check(inCallback, "a frame callback is running");
+    player.reset();
+    Check(answered, "the callback got its answers, and the player waited for it");
+    std::remove(path.c_str());
+}
+
 void TestPlayerRefusesNoFile() {
     std::printf("UltraCanvasVideoPlayer refuses what is no file to play\n");
     namespace fs = std::filesystem;
@@ -350,6 +378,72 @@ void TestUnregisterDropsDecodingButNotRecognition() {
     std::remove(path.c_str());
 }
 
+// A file that begins like an MP4 and goes on with nothing. GStreamer loses the
+// error now and then, the busier the computer the more often: the thumbnail then
+// took eight seconds and the player never said that it cannot play the file.
+void TestDamagedVideosEndAtOnce() {
+    IVideoBackend* backend = GetVideoBackend();
+    if (!backend || std::string(backend->GetName()) != "gstreamer") return;
+    std::printf("Damaged videos, from eight threads at once\n");
+    std::error_code ec;
+    const std::filesystem::path file = std::filesystem::temp_directory_path(ec) / "uc-damaged-video.mp4";
+    {
+        const char start[] = "\0\0\0\x20" "ftypisom" "\0\0\2\0" "isomiso2avc1mp41";
+        std::ofstream out(file, std::ios::binary);
+        out.write(start, sizeof start - 1);
+        out.write("\0\0\0\0\0\0\0\0", 8);
+    }
+    const std::string path = PathToUtf8(file);
+
+    std::mutex m;
+    std::condition_variable cv;
+    bool finished = false;
+    std::thread watchdog([&] {
+        std::unique_lock<std::mutex> lock(m);
+        if (!cv.wait_for(lock, std::chrono::seconds(100), [&] { return finished; })) {
+            std::printf("  FAIL a damaged video held a thread for good\n");
+            std::fflush(stdout);
+            std::_Exit(1);
+        }
+    });
+
+    std::atomic<int> pictures{0}, late{0}, silent{0};
+    std::vector<std::thread> threads;
+    for (int number = 0; number < 8; ++number) {
+        threads.emplace_back([&] {
+            for (int round = 0; round < 12; ++round) {
+                const auto start = std::chrono::steady_clock::now();
+                if (CaptureVideoThumbnail(path, {})) ++pictures;
+                if (std::chrono::steady_clock::now() - start > std::chrono::seconds(5)) ++late;
+
+                std::mutex told;
+                std::condition_variable tell;
+                bool failed = false;
+                UltraCanvasVideoPlayer player;
+                player.onError = [&](const std::string&) {
+                    std::lock_guard<std::mutex> lock(told);
+                    failed = true;
+                    tell.notify_one();
+                };
+                player.LoadFromFile(path);
+                std::unique_lock<std::mutex> lock(told);
+                if (!tell.wait_for(lock, std::chrono::seconds(5), [&] { return failed; })) ++silent;
+            }
+        });
+    }
+    for (std::thread& thread : threads) thread.join();
+    {
+        std::lock_guard<std::mutex> lock(m);
+        finished = true;
+    }
+    cv.notify_one();
+    watchdog.join();
+    std::filesystem::remove(file, ec);
+    Check(pictures == 0, "none has a thumbnail");
+    Check(late == 0, "each is told at once (" + std::to_string(late) + " of 96 took over 5 s)");
+    Check(silent == 0, "the player reports each (" + std::to_string(silent) + " of 96 it did not)");
+}
+
 void TestBackendStopsRightAfterStart() {
     std::printf("The platform backend, started and stopped at once\n");
     // The GStreamer backend runs an event loop on a thread of its own. A stop
@@ -397,11 +491,13 @@ int main() {
     TestUnregisteredExtensionIsInert();
     TestRegistrationReachesClassificationAndInventory();
     TestPlayerDecodesThroughThePlugin();
+    TestPlayerDestroyedDuringAFrame();
     TestPlayerRefusesNoFile();
     TestUnclaimedSourceBypassesThePlugin();
     TestThumbnailFallsBackToTheDecoder();
     TestDedicatedThumbnailGrabberWins();
     TestUnregisterDropsDecodingButNotRecognition();
+    TestDamagedVideosEndAtOnce();
     TestBackendStopsRightAfterStart();
 
     if (failures == 0) {

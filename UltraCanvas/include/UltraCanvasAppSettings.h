@@ -50,8 +50,6 @@
 //   settings.Forget("recent", "/home/erika/sites/old");
 //   settings.Save();
 //
-// Version: 1.0.1 - the note on older files and on renaming a key
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

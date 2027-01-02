@@ -8,80 +8,91 @@
 // grey circle, not a red cross, and the heading says the rules are optional.
 //
 // Built from the catalogue's UltraCanvasPasswordRuleLegend, in two columns so
-// five rules take three rows.
+// five rules take three rows - in one where a language's rules are longer.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef AUTHENTICATOR_PASSWORDADVICE_H
 #define AUTHENTICATOR_PASSWORDADVICE_H
 
-#include "Theme.h"
+#include "FormDialog.h"
 
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPasswordRuleLegend.h"
-#include "UltraCanvasTextInput.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 namespace Authenticator {
 
 constexpr int kAdviceMinLength = 12;
 
-// Heading plus three checklist rows (see PasswordRuleLegend::GetContentHeight).
-constexpr long kPasswordAdviceHeight = 18 + 70 + 6;
-
-// Adds the heading and the two rule columns at (x, y), `width` wide, linked to
-// `input`. Returns the y below them.
-inline long AddPasswordAdvice(UltraCanvasModalDialog& dialog, const std::string& idPrefix,
-                              long x, long y, long width, UltraCanvasTextInput* input) {
-    auto heading = std::make_shared<UltraCanvasLabel>(
-        idPrefix + "-advice-lbl", x, y, width, 16,
-        "A safe password has (recommended, not required):");
-    heading->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    heading->SetTextColor(Theme::kTextMuted);
-    dialog.AddChild(heading);
-    y += 18;
+// The heading and the rules, `width` wide, linked to `input`. The rules
+// stand in two columns where every one of them fits, else in one: the legend
+// draws each on one line, so a rule longer than its column ran into the next.
+inline std::shared_ptr<UltraCanvasContainer> PasswordAdvice(UltraCanvasModalDialog& dialog, const std::string& idPrefix,
+                                                            long width, UltraCanvasTextInput* input) {
+    auto advice = Form::Column(idPrefix + "-advice", 4);
+    advice->AddChild(Form::Text(idPrefix + "-advice-lbl", Tr("A safe password has (recommended, not required):"),
+                                Theme::kSizeSmall, Theme::TextMuted));
 
     PasswordRuleLegendConfig cfg;
     cfg.style        = LegendStyle::Checklist;
     cfg.showMetRules = true;
     cfg.itemSpacing  = 4;
     cfg.iconSize     = 14;
-    cfg.metColor     = Theme::kCountdownCalm;
-    cfg.unmetColor   = Theme::kTextMuted;
-    cfg.textColor    = Theme::kTextSecondary;
     cfg.metIcon      = "✓";
     cfg.unmetIcon    = "○";
 
-    const long columnWidth = width / 2;
-    long bottom = y;
-    for (int column = 0; column < 2; ++column) {
-        auto legend = CreateChecklistLegend(
-            idPrefix + "-advice-" + std::to_string(column),
-            x + column * columnWidth, y, columnWidth, 70);
-        legend->SetConfig(cfg);
-        legend->ClearRules();
-        if (column == 0) {
-            legend->AddRule(ValidationRule::MinLength(
-                kAdviceMinLength, std::to_string(kAdviceMinLength) + " or more characters"));
-            legend->AddRule(ValidationRule::RequireUppercase(1, "An uppercase letter"));
-            legend->AddRule(ValidationRule::RequireLowercase(1, "A lowercase letter"));
-        } else {
-            legend->AddRule(ValidationRule::RequireDigit(1, "A number"));
-            legend->AddRule(ValidationRule::RequireSpecialChar(1, "A symbol, such as ! # %"));
-        }
-        legend->SetElementSize(Size2Df(static_cast<float>(columnWidth),
-                                       legend->GetContentHeight()));
-        legend->LinkToInput(input);
-        dialog.AddChild(legend);
-        bottom = std::max(bottom, y + static_cast<long>(legend->GetContentHeight()));
+    const std::vector<ValidationRule> rules = {
+        ValidationRule::MinLength(kAdviceMinLength, TrF("At least {0} characters", kAdviceMinLength)),
+        ValidationRule::RequireUppercase(1, Tr("An uppercase letter")),
+        ValidationRule::RequireLowercase(1, Tr("A lowercase letter")),
+        ValidationRule::RequireDigit(1, Tr("A number")),
+        ValidationRule::RequireSpecialChar(1, Tr("A symbol, such as ! # %")),
+    };
+
+    // The icon and the space before the text, and the size the legend draws
+    // it at (UltraCanvasPasswordRuleLegend::DrawChecklistStyle).
+    constexpr float kTextLeft = 30.0f;
+    constexpr float kTextSize = 12.0f;
+    auto probe = Form::Text(idPrefix + "-advice-probe", "", kTextSize, Theme::TextSecondary);
+    dialog.AddChild(probe);   // measured with the dialog's own surface
+    float widest = 0.0f;
+    for (const ValidationRule& rule : rules) {
+        probe->SetText(rule.errorMessage);
+        widest = std::max(widest, probe->GetNaturalTextWidth());
     }
-    return bottom + 6;
+    dialog.RemoveChild(probe);
+
+    const size_t columns  = kTextLeft + widest + 4.0f <= static_cast<float>(width / 2) ? 2 : 1;
+    const size_t rows     = (rules.size() + columns - 1) / columns;
+    const float  columnWidth = static_cast<float>(width / static_cast<long>(columns));
+    auto lists = Form::Row(idPrefix + "-advice-rules", 0);
+    lists->layout.SetFlexWrap(CSSLayout::FlexWrap::NoWrap).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    for (size_t column = 0; column < columns; ++column) {
+        auto legend = CreateChecklistLegend(idPrefix + "-advice-" + std::to_string(column), 0, 0, columnWidth, 70);
+        legend->SetConfig(cfg);
+        UltraCanvasThemeFollow::Style(legend, "colours",
+            [](UltraCanvasPasswordRuleLegend& l, const UltraCanvasTheme&) {
+                PasswordRuleLegendConfig colours = l.GetConfig();
+                colours.metColor   = Theme::CountdownCalm();
+                colours.unmetColor = Theme::TextMuted();
+                colours.textColor  = Theme::TextSecondary();
+                l.SetConfig(colours);
+            });
+        legend->ClearRules();
+        for (size_t i = column * rows; i < std::min(rules.size(), (column + 1) * rows); ++i) legend->AddRule(rules[i]);
+        legend->SetElementSize(Size2Df(columnWidth, legend->GetContentHeight()));
+        legend->layoutItem.SetFlexShrink(0);
+        legend->LinkToInput(input);
+        lists->AddChild(legend);
+    }
+    advice->AddChild(lists);
+    return advice;
 }
 
 } // namespace Authenticator

@@ -7,16 +7,6 @@
 // is loaded as a real site. The deploy sends a published folder through a
 // recording uploader and, where UltraCloud is built, through the hosts onto
 // the in-memory provider.
-// Version: 0.10.0 - an existing website: the folder's pages, where its links lead, a line of text changed in the
-//                   file's source and nowhere else, the charsets, undo, a file changed underneath
-// Version: 0.9.0 - the two outputs: HTML + JavaScript through UltraSite, WebAssembly's shadow; output and dark in the files
-// Version: 0.8.2 - a '\' in a file name off Windows: deployed, listed and named as itself
-// Version: 0.7.2 - the shadow's picture sizes
-// Version: 0.7.0 - text in a block: paragraphs, locations, block paths
-// Version: 0.6.0 - the media library
-// Version: 0.5.0 - the deploy and the hosts
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 #include "UltraPressDeploy.h"
@@ -33,7 +23,9 @@
 
 #include "HTMLReader/HTMLDocument.h"
 #include "HTMLReader/HTMLParser.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasRasterDocument.h"
 
 #include <algorithm>
 #include <chrono>
@@ -225,6 +217,79 @@ static void TestShadowPage() {
     Check(Contains(postHtml, "<article>") && Contains(postHtml, "<time datetime=\"2026-10-13\">") &&
               Contains(postHtml, "\"@type\":\"Article\"") && Contains(postHtml, "<p class=\"own\">kept &amp; as is</p>"),
           "a post is an article with its date, and an html block passes through");
+
+    // What search engines read of it. Without an author of its own it is the
+    // owner's, and without a picture none is named.
+    Check(Contains(postHtml, "\"author\":{\"@type\":\"Organization\",\"name\":"),
+          "a post without an author is the organisation's");
+    Check(Contains(postHtml, "\"dateModified\":\"2026-10-13\"") && !Contains(postHtml, "\"image\"") && Contains(postHtml, "\"inLanguage\":\"en\""),
+          "a post never changed was last changed on its date; no picture is claimed");
+    post.author = "Anna Berg";
+    post.modified = "2026-11-02";
+    Block picture{"picture"};
+    picture.Set("src", "media/launch.png");
+    post.blocks.push_back(picture);
+    const std::string signedHtml = HtmlEmitter(site).Page(post);
+    Check(Contains(signedHtml, "\"author\":{\"@type\":\"Person\",\"name\":\"Anna Berg\"}") && Contains(signedHtml, "<p>Anna Berg</p>"),
+          "the author is in the structured data and on the page");
+    Check(Contains(signedHtml, "\"datePublished\":\"2026-10-13\",\"dateModified\":\"2026-11-02\""), "a changed post says when");
+    Check(Contains(signedHtml, "\"image\":\"https://shadow.example/media/launch.png\""), "the first picture stands for a post without a social card");
+    post.seo.image = "media/card.png";
+    Check(Contains(HtmlEmitter(site).Page(post), "\"image\":\"https://shadow.example/media/card.png\""), "the social card's picture goes first");
+}
+
+static void TestChangeDates() {
+    std::printf("The date of a change\n");
+    const fs::path dir = TempDir("change-dates");
+    const std::string folder = UltraCanvas::PathToUtf8(dir);
+    std::vector<std::string> errors;
+    Site site = CreateStarterSite("Dates", "https://dates.example");
+    Page post;
+    post.slug = "news";
+    post.title = "News";
+    post.kind = "post";
+    post.date = "2026-10-13";
+    post.author = "Anna Berg";
+    StampChanges(folder, site, "2026-11-01");
+    site.pages.push_back(post);
+    StampChanges(folder, site, "2026-11-01");
+    bool none = true;
+    for (const Page& page : site.pages) none = none && page.modified.empty();
+    Check(none, "a page that is new has no change");
+    Check(SaveSite(folder, site, errors), "the site saves");
+    StampChanges(folder, site, "2026-11-02");
+    Check(site.FindPage("news")->modified.empty(), "saving without a change is none");
+    site.pages.back().title = "News, corrected";
+    StampChanges(folder, site, "2026-11-03");
+    Check(site.pages.back().modified == "2026-11-03" && site.pages.front().modified.empty(), "only the changed page gets the date");
+    SaveSite(folder, site, errors);
+    StampChanges(folder, site, "2026-12-24");
+    Check(site.pages.back().modified == "2026-11-03", "the date is the change's, not the last save's");
+    Site read;
+    Check(LoadSite(folder, read, errors) && read.FindPage("news") && read.FindPage("news")->author == "Anna Berg" && read.FindPage("news")->modified == "2026-11-03",
+          "author and date come back from the file");
+    Check(Contains(HtmlEmitter(read).Sitemap(), "<loc>https://dates.example/news/</loc><lastmod>2026-11-03</lastmod>"), "the sitemap says it too");
+    Check(Today().size() == 10 && Today()[4] == '-' && Today()[7] == '-', "today is an ISO date");
+}
+
+static void TestImportedAuthor() {
+    std::printf("An imported post's author\n");
+    Site site;
+    ImportReport report;
+    const std::string wxr = "<rss><channel><title>Old blog</title><link>https://oldblog.example</link><wp:wxr_version>1.2</wp:wxr_version>"
+                            "<wp:author><wp:author_login>admin</wp:author_login><wp:author_display_name>The Editors</wp:author_display_name></wp:author>"
+                            "<wp:author><wp:author_login>aberg</wp:author_login><wp:author_display_name>Anna Berg</wp:author_display_name></wp:author>"
+                            "<item><title>Hello</title><dc:creator>aberg</dc:creator><wp:post_type>post</wp:post_type><wp:post_name>hello</wp:post_name>"
+                            "<wp:post_date>2025-03-01 10:00:00</wp:post_date><wp:post_modified>2025-04-02 09:00:00</wp:post_modified>"
+                            "<wp:status>publish</wp:status><content:encoded>Hi</content:encoded></item>"
+                            "<item><title>Second</title><dc:creator>gone</dc:creator><wp:post_type>post</wp:post_type><wp:post_name>second</wp:post_name>"
+                            "<wp:post_date>2025-03-05 10:00:00</wp:post_date><wp:post_modified>2025-03-05 11:00:00</wp:post_modified>"
+                            "<wp:status>publish</wp:status><content:encoded>Hi</content:encoded></item></channel></rss>";
+    Check(ImportWordPress(wxr, {}, site, report), "the export imports");
+    const Page* hello = site.FindPage("hello");
+    const Page* second = site.FindPage("second");
+    Check(hello && hello->author == "Anna Berg" && hello->modified == "2025-04-02", "the display name, not the sign-in name, and the last change");
+    Check(second && second->author.empty() && second->modified.empty(), "an author the export does not name is not invented; the same day is no change");
 }
 
 static void TestSitemapAndFeed() {
@@ -760,6 +825,28 @@ static void TestMedia() {
               pdf == "media/prospekt-2026.pdf", "a document too: " + pdf);
     Check(!ImportMedia(UltraCanvas::PathToUtf8(dir), UltraCanvas::PathToUtf8(elsewhere / "missing.png"), path, error) && Contains(error, "not a file"),
           "a missing source is an error");
+
+    // A picture of a page: what browsers show as it is, any other made one.
+    {
+        const fs::path pictures = TempDir("media-pictures");
+        const auto at = [&pictures](const char* name) { return UltraCanvas::PathToUtf8(pictures / name); };
+        const std::string siteOfPictures = UltraCanvas::PathToUtf8(pictures / "site");
+        WriteTextFile(at("Logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>");
+        UltraCanvas::UCRasterDocument layered(20, 10);
+        layered.AddLayer(std::make_shared<UltraCanvas::UCRasterLayer>(20, 10, UltraCanvas::RasterPixel(255, 0, 0, 255)));
+        Check(layered.SaveToFile(at("Team Photo.ucd"), error), "a layered picture is written " + error);
+        std::string made;
+        Check(ShownByBrowsers("a.PNG") && ShownByBrowsers("b.webp") && !ShownByBrowsers("c.tif") && !ShownByBrowsers("d.dxf"),
+              "which pictures browsers show");
+        Check(ImportPicture(siteOfPictures, at("Logo.svg"), made, error) && made == "media/logo.svg",
+              "an SVG stays one: " + made + " " + error);
+        int w = 0, h = 0;
+        Check(ImportPicture(siteOfPictures, at("Team Photo.ucd"), made, error) && made == "media/team-photo.png" &&
+                  ImageDimensions(siteOfPictures + "/" + made, w, h) && w == 20 && h == 10,
+              "a type browsers do not show becomes a PNG of its size: " + made + " " + error);
+        Check(!ImportPicture(siteOfPictures, UltraCanvas::PathToUtf8(elsewhere / "My Launch Photo.PNG"), made, error) && !error.empty(),
+              "a file that is no picture is refused: " + error);
+    }
 
     std::vector<MediaFile> files = ListMedia(UltraCanvas::PathToUtf8(dir));
     Check(files.size() == 3 && files[0].path == "media/my-launch-photo-2.png" && files[1].name == "my-launch-photo.png" &&
@@ -1393,12 +1480,15 @@ static void TestExistingWebsite() {
 }
 
 int main() {
+    UltraCanvas::UCImage::InitializeImageSubsysterm("UltraPressEngineTests");
     TestStarterRoundTrip();
     TestValidation();
     TestShadowPage();
     TestSitemapAndFeed();
+    TestChangeDates();
     TestPublishAndExample();
     TestWordPressImport();
+    TestImportedAuthor();
     TestDeploy();
     TestAddress();
     TestMedia();

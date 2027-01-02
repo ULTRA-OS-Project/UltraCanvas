@@ -24,10 +24,6 @@
 // declares with the same CLSID), and a packaged program's HKEY_CURRENT_USER
 // writes stay inside the package, where Windows would not look. The class
 // object is served all the same.
-// Version: 1.2.0 - from an MSIX package: the class served, nothing written
-// Version: 1.1.0 - ListNotificationRegistrations; the removal works from it
-// Version: 1.0.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #ifndef WIN32_LEAN_AND_MEAN

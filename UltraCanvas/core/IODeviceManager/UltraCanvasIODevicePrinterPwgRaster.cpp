@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODevicePrinterPwgRaster.cpp
 // The PWG raster page header, its line compression, and the page transforms
 // landscape pages and duplex back sides need. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterPwgRaster.h"

@@ -25,18 +25,13 @@
 // machine reached through it (a CONNECT tunnel, STARTTLS inside it).
 // Skips without python3, unless ULTRAIM_TEST_XMPP_REQUIRED is set; the TLS
 // part needs openssl as well.
-// Version: 0.3.2 - reactions (XEP-0444) from another client of Bob's: counted on both sides, taken back
-// Version: 0.3.1 - XMPP over TCP through the system's web proxy
-// Version: 0.3.0 - the XMPP ping over TCP: answered, and unanswered (a silent server)
-// Version: 0.2.0 - the TCP binding: splitter, endpoints, SRV order, STARTTLS / direct TLS end to end
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "XmppProvider.h"
 #include "XmppTcp.h"
 
 #include "ConnectProxy.h"
+#include "FakeProvider.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
 #include "UltraNet/UltraNetCore.h"
@@ -868,7 +863,9 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
         CHECK(attachment.isDownloaded && ReadBytes(attachment.localPath) == fileBytes);
 
         const auto pictureBytes = WritePattern(dir / "Photo one.png", 40 * 1024, 3);
-        CHECK(A.SendImage(bobJid, UltraCanvas::PathToUtf8(dir / "Photo one.png"), "a picture", Client("c-pic")));
+        // (Its caption was corrected while it went up: Bob only ever sees the new one.)
+        CHECK(ChangeOnTheWay(A.GetProviderId(), bobJid, "c-pic", "a pciture", "a picture"));
+        CHECK(A.SendImage(bobJid, UltraCanvas::PathToUtf8(dir / "Photo one.png"), "a pciture", Client("c-pic")));
         CHECK(bob->events.WaitFor([](const UltraIMEvent& e) {
             return e.type == UltraIMEventType::MessageReceive && e.message.messageId == "c-pic";
         }, &got, 30));

@@ -1,45 +1,6 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
-// Version: 1.22.0 - SaveFileDialog: a picture's save settings after the platform's or the browser's
-//                  dialog, which have no Settings button (AskSaveSettings)
-// Version: 1.21.0 - DrawingPixels, PicturePixels: the picture for the save settings' preview
-// Version: 1.20.0 - LoadVectorPages / SaveVectorPages and their extension lists: a drawing with
-//                  pages, a word-processing document laid out as pages (MuPDF builds)
-// Version: 1.19.0 - in a browser (__EMSCRIPTEN__) Open, Open multiple and Save are the browser's: its file
-//                  picker, and a download of each write of the file (OS/WASM/UltraCanvasWASMFileLoader.h)
-// Version: 1.18.0 - Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own
-//                  without VirtualFS); LoadFile fails a file that decompresses past it
-// Version: 1.17.0 - RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in
-//                  place, else the packets rewrapped by the type's registered rewrapper (VideoFX)
-// Version: 1.16.0 - AddPresentationLoadTypes
-// Version: 1.15.1 - LoadVectorDocument / CanLoadVectorDocument / GetVectorLoadExtensions: the formats
-//                  opened for editing only (ImportableVectorExtensions - PDF) as well
-// Version: 1.15.0 - LoadPresentation (.pptx, .odp, and PowerPoint 97-2003 .ppt by content);
-//                  LoadTextDocument and DetectOfficeDocumentKind take a .ppt; a .pot is a template
-// Version: 1.14.0 - templates: IsOfficeTemplate, IsOfficeTemplateExtension, AddOfficeTemplateSaveTypes,
-//                  AddSpreadsheetSaveTypes; the Save types of documents and decks leave the templates to
-//                  AddOfficeTemplateSaveTypes
-// Version: 1.13.0 - DetectOfficeDocumentKind, AddOfficeDocumentLoadTypes, AddPresentationSaveTypes
-// Version: 1.12.2 - SaveContent: iOS defines its own (the document picker), as Android and WASM do
-// Version: 1.12.1 - RequestDocumentPassword's prompt shows a lock centred above the field
-// Version: 1.12.0 - LoadTextDocument / OpenTextDocument read an OpenDocument presentation
-//                  (.odp, .otp, .fodp) as an outline, like a .pptx
-// Version: 1.11.0 - ConvertVideoFile, CanConvertVideoTo, GetVideoSaveExtensions, AddVideoSaveTypes
-// Version: 1.10.0 - SaveAudio, ConvertAudioFile
-// Version: 1.9.0 - SaveFile
-// Version: 1.8.0 - LoadTextDocument / OpenTextDocument read a .pptx as an outline
-// Version: 1.7.0 - RequestNewDocumentPassword; SaveTextDocument saves a
-//                  password-protected .docx
-// Version: 1.6.0 - RequestDocumentPassword; OpenTextDocument and LoadTextDocument open
-//                  password-protected .docx files
-// Version: 1.5.0 - AddLoadTypes / AddSaveTypes (the inventory as a dialog's file types),
-//                  AddTextDocumentLoadTypes, SaveTextDocument, AddTextDocumentSaveTypes
-// Version: 1.4.0 - SaveVectorDocument writes bitmap types (the page drawn at a size),
-//                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
-//                  AddImageSaveTypes
-// Version: 1.3.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -91,6 +52,7 @@
 
 #ifdef ULTRACANVAS_HAS_NET
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 #endif
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -216,7 +178,7 @@ namespace UltraCanvas {
             if (r) {
                 out.success = true;
             } else {
-                out.error = r.message.empty() ? "HTTP request failed" : r.message;
+                out.error = UltraNet_FailureText(r);
             }
             MaybeDecompress(out, autoDecompress);
             return out;
@@ -325,6 +287,15 @@ namespace UltraCanvas {
         if (!all.empty()) opts.filters.insert(opts.filters.begin(), FileFilter("All supported files", all));
     }
 
+    // Whether the file dialogs are the system's. In the macOS App Sandbox (a
+    // program from the Mac App Store) always: the framework's dialog lists
+    // the disk itself, and the sandbox shows it nothing but the program's own
+    // container, while a file the person picks in the system's panel is
+    // opened to the program for it.
+    bool UseNativeFileDialogs() {
+        return UltraCanvasDialogManager::GetUseNativeDialogs() || RunsInMacAppSandbox();
+    }
+
     // Shows the framework's dialog and hands its selection on. The result
     // lambda is stored on the dialog, so it holds the dialog raw: the dialog
     // is alive for as long as its own callback can run.
@@ -372,7 +343,7 @@ namespace UltraCanvas {
         return;
 #endif
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::Open, "Open File"),
                 opts.parentWindow,
@@ -410,7 +381,7 @@ namespace UltraCanvas {
         return;
 #endif
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::OpenMultiple, "Open Files"),
                 opts.parentWindow, onResult);
@@ -459,7 +430,7 @@ namespace UltraCanvas {
         return;
 #endif
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             // As ShowFrameworkFileDialog, but the size chosen in the dialog's
             // Settings is read before the dialog goes.
             auto dialog = UltraCanvasDialogManager::CreateFileDialog(
@@ -516,7 +487,7 @@ namespace UltraCanvas {
             const FileDialogOptions& opts,
             std::function<void(DialogResult, const std::string&)> onResult) {
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::SelectFolder, "Select Folder"),
                 opts.parentWindow,
@@ -569,7 +540,7 @@ namespace UltraCanvas {
             std::function<void(const FileLoadResult&, std::shared_ptr<UCAudio>)> onResult) {
 
         FileDialogOptions effective = opts;
-        if (effective.title.empty()) effective.title = "Open Audio File";
+        if (effective.title.empty()) effective.title = Tr("Open Audio File");
         if (effective.filters.empty()) {
             // Filters follow the runtime supported-format inventory, so the
             // dialog only offers what this build can actually decode.
@@ -580,14 +551,14 @@ namespace UltraCanvas {
                 loadable.push_back(f.extension);
                 loadable.insert(loadable.end(), f.aliases.begin(), f.aliases.end());
             }
-            if (!loadable.empty()) effective.AddFilter("Audio files", loadable);
+            if (!loadable.empty()) effective.AddFilter(Tr("Audio files"), loadable);
             for (const auto& f : formats) {
                 if (!f.canLoad) continue;
                 std::vector<std::string> exts{ f.extension };
                 exts.insert(exts.end(), f.aliases.begin(), f.aliases.end());
-                effective.AddFilter(f.description + " (*." + f.extension + ")", exts);
+                effective.AddFilter(f.description, exts);
             }
-            effective.AddFilter("All files (*.*)", "*");
+            effective.AddFilter(Tr("All files"), "*");
         }
 
         OpenFileDialog(effective, [onResult](DialogResult r, const std::string& path) {
@@ -1363,7 +1334,7 @@ namespace UltraCanvas {
         for (const MediaFormatInfo& format : formats)
             for (const std::string& ext : ExtensionsOf(format)) all.push_back(ext);
         if (all.empty()) return;
-        opts.AddFilter("Documents", all);
+        opts.AddFilter(Tr("Documents"), all);
         for (const MediaFormatInfo& format : formats) opts.AddFilter(format.description, ExtensionsOf(format));
     }
 
@@ -1575,10 +1546,10 @@ namespace UltraCanvas {
             std::function<void(const FileLoadResult&, std::shared_ptr<UCRichDocument>)> onResult) {
 
         FileDialogOptions effective = opts;
-        if (effective.title.empty()) effective.title = "Open Document";
+        if (effective.title.empty()) effective.title = Tr("Open Document");
         if (effective.filters.empty()) {
             AddTextDocumentLoadTypes(effective);
-            effective.AddFilter("All files (*.*)", "*");
+            effective.AddFilter(Tr("All files"), "*");
         }
 
         UltraCanvasWindowBase* parent = effective.parentWindow;

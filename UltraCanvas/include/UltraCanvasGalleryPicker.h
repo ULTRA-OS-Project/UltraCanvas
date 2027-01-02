@@ -17,8 +17,6 @@
 //
 // The pictures are drawn, never sent events: a tile is one target.
 //
-// Version: 1.0.0 - sections of tiles with live pictures; mouse and keyboard picking
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -45,6 +43,9 @@ public:
 
     bool AcceptsFocus() const override { return true; }
     AccessibleRole GetAccessibleRole() const override { return AccessibleRole::List; }
+    // The picked tile's title; setting one picks its tile, as a click would.
+    std::string GetAccessibleValueText() const override;
+    bool SetAccessibleValueText(const std::string& title) override;
 
     void SetItems(const std::vector<GalleryPickerItem>& items);
     const std::vector<GalleryPickerItem>& GetItems() const { return items; }
@@ -59,6 +60,24 @@ public:
     int GetTileHeight() const { return tileHeight; }
     int GetPictureHeight() const { return pictureHeight; }
 
+    // How much room under the picture the tallest title needs at this tile
+    // width, in the theme's caption font: one line, or as many as it wraps
+    // onto. For a tile height that shows every title whole:
+    // SetTileSize(w, picture + TitleHeightFor(w), picture).
+    int TitleHeightFor(int tileWidth) const;
+
+    // The room between two tiles and around all of them (default 10 and 8). At
+    // least 3 around, which the ring of the keyboard focus takes.
+    void SetSpacing(int betweenTiles, int around);
+    // How wide the gallery is with `columns` tiles beside each other.
+    int WidthFor(int columns) const;
+
+    // The ground under every picture, white until set: a picture made for
+    // another one (a clock on a dark bar) is shown on its own. A faded
+    // picture fades into it.
+    void SetPictureBackground(const Color& color);
+    const Color& GetPictureBackground() const { return pictureBackground; }
+
     // How tall the gallery is at `width`: every section with its tiles.
     int ContentHeightFor(int width) const;
     // The tile's box (and the section heading's top) in the element.
@@ -66,7 +85,8 @@ public:
     int SectionTop(const std::string& section) const;
     // The tile under a point of the element, -1 for none.
     int TileAt(int x, int y) const;
-    // Scrolls the container holding the gallery so the tile is in view.
+    // Scrolls the container holding the gallery - the nearest one above it that
+    // scrolls - so the tile is in view.
     void ScrollIntoView(int index);
     // Scrolls the container so the section's heading is at its top.
     void ScrollToSection(const std::string& section);
@@ -88,6 +108,7 @@ private:
     int hovered = -1;
     int tileWidth = 168, tileHeight = 132, pictureHeight = 100;
     int gap = 10, padding = 8, headingHeight = 26;
+    Color pictureBackground = Colors::White;
     mutable std::vector<Placed> placed;
     mutable std::vector<std::pair<std::string, int>> headings;   // section, top
     mutable int placedForWidth = -1;
@@ -95,6 +116,7 @@ private:
     void Place(int width) const;
     int ColumnsFor(int width) const;
     void Pick(int index, bool tell);
+    UltraCanvasContainer* ScrollingView(int& offset) const;
     int Neighbour(int index, int dx, int dy) const;
 };
 

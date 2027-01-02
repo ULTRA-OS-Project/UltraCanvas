@@ -15,16 +15,6 @@
 // diagnostics: eofill/eoclip paint with the nonzero rule, embedded Type 1
 // fonts (eexec) are skipped in favour of the mapped system font, and
 // save/restore only restore graphics state, not VM.
-// Version: 1.0.3 - `exit` outside a loop and `stop` outside `stopped` end the program, not
-//                  the application; `copy` checks its operands' types; the execution
-//                  budget is 10 million operators
-// Version: 1.0.2 - numbers a program gives are clamped before they become integers (ClampInt,
-//                  ClampLong): an infinite hue (sethsbcolor), a huge image size or shift,
-//                  or cvs of 1e300 was undefined behaviour; bitshift shifts by at most 63
-// Version: 1.0.1 - an arc's sweep is folded with fmod: a huge angle looped for ever
-//                  adding 2 pi (found by EPSReaderFuzzer)
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSPlugin.h"
@@ -37,9 +27,15 @@
 #include <cstring>
 #include <fstream>
 #include <functional>
+#include <map>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 #include <zlib.h>
 #include "UltraCanvasPathUtf8.h"
 
@@ -56,8 +52,73 @@ namespace {   // ===== INTERPRETER (internal) =====
 
     class PSError : public std::runtime_error {
     public:
-        explicit PSError(const std::string& msg) : std::runtime_error(msg) {}
+        explicit PSError(std::string_view msg) : std::runtime_error(std::string(msg)) {}
     };
+
+// ----- what a program may keep -----
+//
+// An EPS file is a program from somebody else, and a program can ask for any
+// amount of memory: a file of 1.9 KB that repeated `gsave` while its path grew
+// took more than 12 GB (found by EPSReaderFuzzer). So everything a program
+// makes - arrays, dictionaries, strings, names, paths, saved graphics states,
+// the stacks - comes from PSAlloc, which counts it and ends the program with
+// a warning at kMaxHeld. An operator added later is counted without doing
+// anything for it, as long as it keeps its objects in the types below.
+
+    class PSNode;
+    struct PSGrave;
+
+    // One per thread, not a member of the interpreter: a container has no way
+    // back to its interpreter, which runs on one thread from its first token
+    // to its last and starts with a fresh meter.
+    struct PSMeter {
+        size_t held = 0;            // bytes in use
+        size_t work = 0;            // what handling them cost, in operators
+        PSNode* nodes = nullptr;    // every array and dictionary there is
+        PSGrave* grave = nullptr;   // set while some are being freed
+    };
+    thread_local PSMeter meter;
+
+    // Enough for the longest path ten million operators can draw, and a saved
+    // copy of it. Each block counts as this much more, for the heap's own
+    // bookkeeping: a million arrays of one element are mostly that.
+    constexpr size_t kMaxHeld = size_t(256) << 20;
+    constexpr size_t kBlockOverhead = 32;
+
+    // Handling half a kilobyte counts as one operator more: a loop of ten
+    // million cheap operators is over in a second, one that copies sixteen
+    // megabytes each time would run for hours.
+    inline void Charge(size_t bytes) { meter.work += bytes >> 9; }
+
+    // An error `stopped` catches unwinds a C++ exception, as long as about
+    // fifty operators take.
+    constexpr size_t kCaughtError = 50;
+
+    template <class T>
+    struct PSAlloc {
+        using value_type = T;
+        PSAlloc() noexcept = default;
+        template <class U> PSAlloc(const PSAlloc<U>&) noexcept {}
+
+        T* allocate(size_t n) {
+            if (n > (kMaxHeld - std::min(meter.held + kBlockOverhead, kMaxHeld)) / sizeof(T)) {
+                throw PSError("VMerror: the program needs more than 256 MB");
+            }
+            T* p = std::allocator<T>{}.allocate(n);
+            meter.held += n * sizeof(T) + kBlockOverhead;
+            Charge(n * sizeof(T));
+            return p;
+        }
+        void deallocate(T* p, size_t n) noexcept {
+            meter.held -= n * sizeof(T) + kBlockOverhead;
+            std::allocator<T>{}.deallocate(p, n);
+        }
+        template <class U> bool operator==(const PSAlloc<U>&) const noexcept { return true; }
+        template <class U> bool operator!=(const PSAlloc<U>&) const noexcept { return false; }
+    };
+
+    using PSText = std::basic_string<char, std::char_traits<char>, PSAlloc<char>>;
+    inline PSText ToPSText(std::string_view s) { return PSText(s.begin(), s.end()); }
 
 // ----- object model -----
 
@@ -82,15 +143,18 @@ namespace {   // ===== INTERPRETER (internal) =====
     };
 
     struct PSObject;
-    using PSArray = std::vector<PSObject>;
-    using PSDict = std::map<std::string, PSObject>;
+    struct PSArray;
+    struct PSDict;
+    using PSObjects = std::vector<PSObject, PSAlloc<PSObject>>;
+    using PSEntries = std::map<PSText, PSObject, std::less<>,
+                               PSAlloc<std::pair<const PSText, PSObject>>>;
 
     struct PSObject {
         PSType type = PSType::Null;
         double num = 0;
         bool bval = false;
-        std::string name;                       // Name / LitName / Operator
-        std::shared_ptr<std::string> str;
+        PSText name;                            // Name / LitName / Operator
+        std::shared_ptr<PSText> str;
         std::shared_ptr<PSArray> arr;           // Array / Proc
         std::shared_ptr<PSDict> dict;
 
@@ -98,25 +162,105 @@ namespace {   // ===== INTERPRETER (internal) =====
         static PSObject Boolean(bool v) { PSObject o; o.type = PSType::Boolean; o.bval = v; return o; }
         static PSObject Null() { return PSObject(); }
         static PSObject Mark() { PSObject o; o.type = PSType::Mark; return o; }
-        static PSObject NameOf(const std::string& n, bool literal) {
-            PSObject o; o.type = literal ? PSType::LitName : PSType::Name; o.name = n; return o;
+        static PSObject NameOf(PSText n, bool literal) {
+            PSObject o; o.type = literal ? PSType::LitName : PSType::Name;
+            o.name = std::move(n); return o;
         }
-        static PSObject Str(std::string s) {
+        static PSObject Str(PSText s) {
             PSObject o; o.type = PSType::String;
-            o.str = std::make_shared<std::string>(std::move(s)); return o;
+            o.str = std::allocate_shared<PSText>(PSAlloc<PSText>(), std::move(s)); return o;
         }
-        static PSObject MakeArray(bool proc = false) {
-            PSObject o; o.type = proc ? PSType::Proc : PSType::Array;
-            o.arr = std::make_shared<PSArray>(); return o;
-        }
-        static PSObject MakeDict() {
-            PSObject o; o.type = PSType::Dict;
-            o.dict = std::make_shared<PSDict>(); return o;
-        }
+        static PSObject MakeArray(bool proc = false);
+        static PSObject MakeDict();
 
         bool IsNumber() const { return type == PSType::Number; }
         int AsInt() const { return ClampInt(std::round(num)); }
     };
+
+    // An array or a dictionary, in the list of all there are. The list is for
+    // the end of the program: one that holds itself - prologs keep
+    // `currentdict` under a name of its own - is never let go of by the last
+    // reference to it, and every redraw left such a prolog's behind.
+    class PSNode {
+    public:
+        PSNode() : next(meter.nodes) {
+            if (next) next->prev = this;
+            meter.nodes = this;
+        }
+        PSNode(const PSNode&) : PSNode() {}                   // its own place
+        PSNode& operator=(const PSNode&) { return *this; }    // keeps its place
+        virtual ~PSNode() { Unlist(); }
+
+        void Unlist() {
+            if (prev) prev->next = next;
+            else if (meter.nodes == this) meter.nodes = next;
+            if (next) next->prev = prev;
+            prev = next = nullptr;
+        }
+        virtual void Empty() = 0;
+
+    private:
+        PSNode* prev = nullptr;
+        PSNode* next = nullptr;
+    };
+
+    struct PSArray final : PSNode, PSObjects {
+        PSArray() = default;
+        PSArray(const PSArray&) = default;
+        PSArray& operator=(const PSArray&) = default;
+        ~PSArray() override { Empty(); }
+        void Empty() override;
+    };
+    struct PSDict final : PSNode, PSEntries {
+        PSDict() = default;
+        PSDict(const PSDict&) = default;
+        PSDict& operator=(const PSDict&) = default;
+        ~PSDict() override { Empty(); }
+        void Empty() override;
+    };
+
+    // Frees what arrays and dictionaries held one after the other. Left to
+    // their destructors, an array in an array in an array ... went some stack
+    // frames deeper for each, and a few hundred thousand ended the process.
+    struct PSGrave {
+        std::vector<PSObjects> arrays;
+        std::vector<std::unique_ptr<PSEntries>> dicts;
+
+        void Add(PSObjects& a) { arrays.push_back(std::move(a)); a.clear(); }
+        void Add(PSEntries& d) {
+            dicts.push_back(std::make_unique<PSEntries>(std::move(d)));
+            d.clear();
+        }
+        template <class C>
+        static void Take(C& contents) {
+            if (contents.empty()) return;
+            if (meter.grave) { meter.grave->Add(contents); return; }
+            PSGrave here;
+            meter.grave = &here;
+            here.Add(contents);
+            while (!here.arrays.empty() || !here.dicts.empty()) {
+                if (!here.arrays.empty()) {
+                    PSObjects a = std::move(here.arrays.back());
+                    here.arrays.pop_back();
+                } else {
+                    auto d = std::move(here.dicts.back());
+                    here.dicts.pop_back();
+                }
+            }
+            meter.grave = nullptr;
+        }
+    };
+    void PSArray::Empty() { PSGrave::Take(static_cast<PSObjects&>(*this)); }
+    void PSDict::Empty() { PSGrave::Take(static_cast<PSEntries&>(*this)); }
+
+    PSObject PSObject::MakeArray(bool proc) {
+        PSObject o; o.type = proc ? PSType::Proc : PSType::Array;
+        o.arr = std::allocate_shared<PSArray>(PSAlloc<PSArray>()); return o;
+    }
+    PSObject PSObject::MakeDict() {
+        PSObject o; o.type = PSType::Dict;
+        o.dict = std::allocate_shared<PSDict>(PSAlloc<PSDict>()); return o;
+    }
 
 // ----- matrices (PostScript order: [a b c d tx ty]) -----
 
@@ -166,6 +310,7 @@ namespace {   // ===== INTERPRETER (internal) =====
         double x[3] = {0, 0, 0};
         double y[3] = {0, 0, 0};
     };
+    using PSPath = std::vector<PathSeg, PSAlloc<PathSeg>>;
 
 // ----- graphics state -----
 
@@ -176,13 +321,13 @@ namespace {   // ===== INTERPRETER (internal) =====
         int lineCap = 0;
         int lineJoin = 0;
         double miterLimit = 10.0;
-        std::vector<double> dash;
+        std::vector<double, PSAlloc<double>> dash;
         double dashOffset = 0;
         std::string fontFamily = "Helvetica";
         double fontSize = 10.0;
         bool fontBold = false;
         bool fontItalic = false;
-        std::vector<PathSeg> path;
+        PSPath path;
         bool hasCurrentPoint = false;
         double curX = 0, curY = 0;              // device space
         double startX = 0, startY = 0;          // subpath start, device space
@@ -196,9 +341,11 @@ namespace {   // ===== INTERPRETER (internal) =====
         bool italic = false;
     };
 
-    MappedFont MapPSFont(const std::string& psName) {
+    MappedFont MapPSFont(std::string_view psName) {
         MappedFont m;
-        std::string n = psName;
+        // 127 characters is PostScript's own limit for a name; the family is
+        // part of every saved graphics state.
+        std::string n(psName.substr(0, 127));
         std::string lower(n);
         std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
         if (lower.find("courier") != std::string::npos || lower.find("mono") != std::string::npos) {
@@ -229,6 +376,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                       const PSMatrix& base, double pageWpx, double pageHpx,
                       EPSParseDiagnostics& diag)
                 : src(source), ctx(renderCtx), diagnostics(diag) {
+            meter = PSMeter();
             baseCTM = base;
             pageW = pageWpx;
             pageH = pageHpx;
@@ -246,6 +394,11 @@ namespace {   // ===== INTERPRETER (internal) =====
                 for (size_t i = 0; i < gsDepthInCtx; ++i) ctx->PopState();
                 ctx->PopState();
             }
+            // Empties what is left, held by the stacks or only by itself.
+            while (PSNode* node = meter.nodes) {
+                node->Unlist();
+                node->Empty();
+            }
         }
 
         void Run() {
@@ -257,7 +410,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                     // the operand stack; only invocation executes it.
                     if (tok.type == PSType::Proc) Push(tok);
                     else Execute(tok);
-                    if (++opBudgetUsed > kOpBudget) {
+                    if (++opBudgetUsed + meter.work > kOpBudget) {
                         diagnostics.Warn("execution budget exhausted — output truncated");
                         break;
                     }
@@ -280,11 +433,11 @@ namespace {   // ===== INTERPRETER (internal) =====
         IRenderContext* ctx;                    // may be null (diagnostics-only run)
         EPSParseDiagnostics& diagnostics;
 
-        std::vector<PSObject> opStack;
-        std::vector<PSObject> dictStack;
+        PSObjects opStack;
+        PSObjects dictStack;
         PSObject userdict, globaldict;
         PSGState gs;
-        std::vector<PSGState> gsStack;
+        std::vector<PSGState, PSAlloc<PSGState>> gsStack;
         size_t gsDepthInCtx = 0;
         size_t execDepth = 0;
         size_t opBudgetUsed = 0;
@@ -294,6 +447,28 @@ namespace {   // ===== INTERPRETER (internal) =====
         // the interpreter for nine seconds - once to load, once to draw.
         static constexpr size_t kOpBudget = 10'000'000;
         static constexpr size_t kMaxExecDepth = 400;
+        // Far more than a page nests, or leaves open by mistake. Each saved
+        // state is one of the render context's as well, and each dictionary
+        // on the stack one more to look every name up in.
+        static constexpr size_t kMaxSavedStates = 100'000;
+        static constexpr size_t kMaxDictStack = 1000;
+        // The unknown operators listed for a person: a program can make up
+        // names as it goes.
+        static constexpr size_t kMaxUnknownListed = 1000;
+
+        // Counts `n` operators and ends the program when it has had enough.
+        void Spend(size_t n = 1) {
+            opBudgetUsed += n;
+            if (opBudgetUsed + meter.work > kOpBudget) throw PSError("execution budget exhausted");
+        }
+
+        void NoteUnknown(std::string_view name) {
+            const std::string shown(name.substr(0, 127));
+            auto it = diagnostics.unknownOperators.find(shown);
+            if (it != diagnostics.unknownOperators.end()) ++it->second;
+            else if (diagnostics.unknownOperators.size() < kMaxUnknownListed)
+                diagnostics.unknownOperators.emplace(shown, 1);
+        }
         unsigned randState = 0x2545F491;
 
         // ===== scanner =====
@@ -317,9 +492,14 @@ namespace {   // ===== INTERPRETER (internal) =====
             }
         }
 
-        // Scan one token; procedures are built recursively.
-        bool ScanToken(const std::string& s, size_t& p, PSObject& out) {
+        // Scan one token; procedures are built recursively, as deep as they
+        // could be run: a file of nothing but `{` overflowed the stack.
+        bool ScanToken(const std::string& s, size_t& p, PSObject& out, size_t depth = 0) {
             SkipWhiteAndComments(s, p);
+            while (p < s.size() && s[p] == ')') {   // stray: passed over
+                ++p;
+                SkipWhiteAndComments(s, p);
+            }
             if (p >= s.size()) return false;
             char c = s[p];
 
@@ -345,11 +525,12 @@ namespace {   // ===== INTERPRETER (internal) =====
             }
             if (c == '[' || c == ']') {
                 ++p;
-                out = PSObject::NameOf(std::string(1, c), false);
+                out = PSObject::NameOf(PSText(1, c), false);
                 out.type = PSType::Operator;
                 return true;
             }
             if (c == '{') {
+                if (depth >= kMaxExecDepth) throw PSError("limitcheck: procedures nested too deep");
                 ++p;
                 out = PSObject::MakeArray(true);
                 PSObject inner;
@@ -357,7 +538,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                     SkipWhiteAndComments(s, p);
                     if (p >= s.size()) throw PSError("unterminated procedure");
                     if (s[p] == '}') { ++p; break; }
-                    if (!ScanToken(s, p, inner)) throw PSError("unterminated procedure");
+                    if (!ScanToken(s, p, inner, depth + 1)) throw PSError("unterminated procedure");
                     out.arr->push_back(inner);
                 }
                 return true;
@@ -366,30 +547,29 @@ namespace {   // ===== INTERPRETER (internal) =====
             if (c == '/') {
                 ++p;
                 if (p < s.size() && s[p] == '/') ++p;   // //name: treat as literal too
-                std::string n;
+                PSText n;
                 while (p < s.size() && !IsPSWhite(s[p]) && !IsDelim(s[p])) n.push_back(s[p++]);
-                out = PSObject::NameOf(n, true);
+                out = PSObject::NameOf(std::move(n), true);
                 return true;
             }
 
             // Number or executable name
-            std::string t;
+            PSText t;
             while (p < s.size() && !IsPSWhite(s[p]) && !IsDelim(s[p])) t.push_back(s[p++]);
-            if (t.empty()) { ++p; return ScanToken(s, p, out); }
 
             if (TryParseNumber(t, out)) return true;
-            out = PSObject::NameOf(t, false);
+            out = PSObject::NameOf(std::move(t), false);
             return true;
         }
 
-        static bool TryParseNumber(const std::string& t, PSObject& out) {
+        static bool TryParseNumber(const PSText& t, PSObject& out) {
             // radix form b#digits
             size_t hash = t.find('#');
             if (hash != std::string::npos && hash > 0) {
                 try {
-                    int base = std::stoi(t.substr(0, hash));
+                    int base = std::stoi(std::string(t.substr(0, hash)));
                     if (base >= 2 && base <= 36) {
-                        long v = std::stol(t.substr(hash + 1), nullptr, base);
+                        long v = std::stol(std::string(t.substr(hash + 1)), nullptr, base);
                         out = PSObject::Number(static_cast<double>(v));
                         return true;
                     }
@@ -416,7 +596,7 @@ namespace {   // ===== INTERPRETER (internal) =====
 
         PSObject ScanString(const std::string& s, size_t& p) {
             ++p;   // '('
-            std::string val;
+            PSText val;
             int depth = 1;
             while (p < s.size()) {
                 char c = s[p++];
@@ -454,7 +634,7 @@ namespace {   // ===== INTERPRETER (internal) =====
 
         PSObject ScanHexString(const std::string& s, size_t& p) {
             ++p;   // '<'
-            std::string val;
+            PSText val;
             int hi = -1;
             while (p < s.size() && s[p] != '>') {
                 char c = s[p++];
@@ -493,20 +673,22 @@ namespace {   // ===== INTERPRETER (internal) =====
             opStack.push_back(std::move(o));
         }
 
-        static std::string KeyOf(const PSObject& o) {
+        static PSText KeyOf(const PSObject& o) {
             switch (o.type) {
                 case PSType::Name:
                 case PSType::LitName:
                 case PSType::Operator: return o.name;
                 case PSType::String: return *o.str;
                 case PSType::Number: {
-                    std::ostringstream ss; ss << o.num; return ss.str();
+                    meter.work += 8;   // a stream takes that long
+                    std::ostringstream ss; ss << o.num; return ToPSText(ss.str());
                 }
                 default: throw PSError("typecheck: unusable dict key");
             }
         }
 
-        bool LookupName(const std::string& n, PSObject& out) {
+        bool LookupName(const PSText& n, PSObject& out) {
+            meter.work += dictStack.size() / 32;
             for (auto it = dictStack.rbegin(); it != dictStack.rend(); ++it) {
                 auto f = it->dict->find(n);
                 if (f != it->dict->end()) { out = f->second; return true; }
@@ -527,11 +709,14 @@ namespace {   // ===== INTERPRETER (internal) =====
                 case PSType::Name: {
                     PSObject v;
                     if (!LookupName(obj.name, v)) {
-                        diagnostics.unknownOperators[obj.name]++;
+                        NoteUnknown(obj.name);
                         return;
                     }
-                    if (v.type == PSType::Proc || v.type == PSType::Operator ||
-                        v.type == PSType::Name) {
+                    if (v.type == PSType::Name) {
+                        // A name for a name for the first one has no end.
+                        DepthGuard guard(execDepth);
+                        Execute(v);
+                    } else if (v.type == PSType::Proc || v.type == PSType::Operator) {
                         Execute(v);
                     } else {
                         Push(v);
@@ -542,7 +727,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                     auto& ops = Operators();
                     auto it = ops.find(obj.name);
                     if (it == ops.end()) {
-                        diagnostics.unknownOperators[obj.name]++;
+                        NoteUnknown(obj.name);
                         return;
                     }
                     it->second(*this);
@@ -556,14 +741,24 @@ namespace {   // ===== INTERPRETER (internal) =====
             }
         }
 
+        struct DepthGuard {
+            size_t& depth;
+            explicit DepthGuard(size_t& d) : depth(d) {
+                if (depth >= kMaxExecDepth) throw PSError("execstackoverflow");
+                ++depth;
+            }
+            ~DepthGuard() { --depth; }
+        };
+
         void ExecProc(const PSObject& proc) {
-            if (++execDepth > kMaxExecDepth) { --execDepth; throw PSError("execstackoverflow"); }
-            struct Guard {
-                size_t& d;
-                ~Guard() { --d; }
-            } guard{execDepth};
-            for (const auto& o : *proc.arr) {
-                if (++opBudgetUsed > kOpBudget) throw PSError("execution budget exhausted");
+            DepthGuard guard(execDepth);
+            // A procedure can change itself while it runs (`copy` into it, or
+            // a new definition of its name): it is held here, read by index,
+            // and each object is taken out before it is executed.
+            const std::shared_ptr<PSArray> body = proc.arr;
+            for (size_t k = 0; k < body->size(); ++k) {
+                Spend();
+                const PSObject o = (*body)[k];
                 if (o.type == PSType::Proc) Push(o);   // nested procs push
                 else Execute(o);
             }
@@ -660,7 +855,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                                  gs.lineJoin == 2 ? LineJoin::Bevel : LineJoin::Miter);
                 ctx->SetMiterLimit(gs.miterLimit);
                 if (!gs.dash.empty()) {
-                    std::vector<double> scaled(gs.dash);
+                    std::vector<double> scaled(gs.dash.begin(), gs.dash.end());
                     double m = gs.ctm.ScaleMagnitude();
                     for (double& v : scaled) v *= m;
                     ctx->SetLineDash(UCDashPattern(scaled, gs.dashOffset * m));
@@ -690,12 +885,13 @@ namespace {   // ===== INTERPRETER (internal) =====
         }
 
         void GSave() {
+            if (gsStack.size() >= kMaxSavedStates) throw PSError("limitcheck: gsave");
             gsStack.push_back(gs);
             if (ctx) { ctx->PushState(); ++gsDepthInCtx; }
         }
         void GRestore() {
             if (gsStack.empty()) return;
-            gs = gsStack.back();
+            gs = std::move(gsStack.back());
             gsStack.pop_back();
             if (ctx && gsDepthInCtx > 0) { ctx->PopState(); --gsDepthInCtx; }
         }
@@ -733,6 +929,7 @@ namespace {   // ===== INTERPRETER (internal) =====
         }
 
         double MeasureText(const std::string& text, double sizeDevice) {
+            Spend(text.size());
             if (!ctx) return text.size() * sizeDevice * 0.6;
             ApplyFont(sizeDevice);
             auto layout = ctx->GetOrCreateTextLayout(text, Size2Di(0, 0), false);
@@ -740,8 +937,10 @@ namespace {   // ===== INTERPRETER (internal) =====
             return text.size() * sizeDevice * 0.6;
         }
 
-        void DrawShow(const std::string& text, double extraPerChar = 0,
+        void DrawShow(std::string_view shown, double extraPerChar = 0,
                       double extraPerSpace = 0, char spaceChar = ' ') {
+            Spend(shown.size());
+            const std::string text(shown);
             if (!gs.hasCurrentPoint) throw PSError("nocurrentpoint");
             double sizeDevice = gs.fontSize * gs.ctm.ScaleMagnitude();
             if (sizeDevice <= 0.05) sizeDevice = 0.05;
@@ -773,7 +972,7 @@ namespace {   // ===== INTERPRETER (internal) =====
         std::string ReadImageData(const PSObject& src0, size_t need) {
             std::string data;
             if (src0.type == PSType::String) {
-                data = *src0.str;
+                data.assign(src0.str->begin(), src0.str->end());
             } else if (src0.type == PSType::Proc) {
                 size_t guard = 0;
                 while (data.size() < need && guard++ < need + 4096) {
@@ -786,7 +985,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                     if (chunk.type == PSType::Boolean && opStack.size() > before) chunk = Pop();
                     while (opStack.size() > before) Pop();
                     if (chunk.type != PSType::String || chunk.str->empty()) break;
-                    data += *chunk.str;
+                    data.append(chunk.str->begin(), chunk.str->end());
                 }
             }
             if (data.size() < need) data.resize(need, 0);
@@ -1023,7 +1222,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                 if (rc == Z_OK || rc == Z_STREAM_END) {
                     out.append(chunk.data(), chunk.size() - zs.avail_out);
                 }
-                if (out.size() > (size_t(1) << 30)) { rc = Z_BUF_ERROR; break; }
+                if (out.size() > (size_t(1) << 29)) { rc = Z_BUF_ERROR; break; }   // no larger image is drawn
             }
             inflateEnd(&zs);
             if (rc != Z_STREAM_END) diag.Warn("image FlateDecode stream ended irregularly");
@@ -1070,7 +1269,7 @@ namespace {   // ===== INTERPRETER (internal) =====
 
         // rectfill/rectstroke behave "as if gsave newpath … grestore": only
         // the path needs preserving around them.
-        std::vector<PathSeg> savedPath;
+        PSPath savedPath;
         bool savedHasCP = false;
         double savedCX = 0, savedCY = 0, savedSX = 0, savedSY = 0;
         void GSaveInternal() {
@@ -1125,11 +1324,12 @@ namespace {   // ===== INTERPRETER (internal) =====
                 if (isColor) {
                     // top = ncomp; below: multi (bool), then sources
                     ncomp = top.AsInt();
+                    if (ncomp < 1 || ncomp > 4) throw PSError("rangecheck: colorimage");
                     PSObject multi = Pop();
                     if (multi.type == PSType::Boolean && multi.bval) {
                         diagnostics.Warn("colorimage with separate data sources: only the first is read");
                         // sources are on the stack: pop ncomp-1 extras below the first
-                        std::vector<PSObject> srcs;
+                        PSObjects srcs;
                         for (int k = 0; k < ncomp; ++k) srcs.push_back(Pop());
                         dataSrc = srcs.back();
                     } else {
@@ -1156,7 +1356,7 @@ namespace {   // ===== INTERPRETER (internal) =====
                     w = PopInt();
                 }
             }
-            if (w <= 0 || h <= 0 || w > 20000 || h > 20000) {
+            if (w <= 0 || h <= 0 || w > 20000 || h > 20000 || bits < 1 || bits > 16) {
                 diagnostics.Warn("image with unusable dimensions skipped");
                 return;
             }
@@ -1166,6 +1366,8 @@ namespace {   // ===== INTERPRETER (internal) =====
                 diagnostics.Warn("image larger than 512 MB skipped");
                 return;
             }
+            Charge(need);
+            Spend();
             std::string data;
             if (dataSrc.type == PSType::File) {
                 data = ReadFiltered(dataSrc, need);
@@ -1182,15 +1384,15 @@ namespace {   // ===== INTERPRETER (internal) =====
         // ===== the operator table =====
 
         using OpFn = std::function<void(PSInterpreter&)>;
-        static const std::unordered_map<std::string, OpFn>& Operators();
+        static const std::unordered_map<std::string_view, OpFn>& Operators();   // keys are literals
     };
 
 // The single shared operator table. Each entry manipulates the interpreter
 // passed in; the table itself is immutable after construction.
-const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Operators() {
+const std::unordered_map<std::string_view, PSInterpreter::OpFn>& PSInterpreter::Operators() {
     using I = PSInterpreter;
-    static const std::unordered_map<std::string, OpFn> table = [] {
-        std::unordered_map<std::string, OpFn> t;
+    static const std::unordered_map<std::string_view, OpFn> table = [] {
+        std::unordered_map<std::string_view, OpFn> t;
         auto op = [&t](const char* name, OpFn fn) { t[name] = std::move(fn); };
 
         // ----- operand stack -----
@@ -1218,6 +1420,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
                                 (o.type != PSType::Dict && o.type != PSType::String))) {
                     throw PSError("typecheck: copy");
                 }
+                Charge(o.type == PSType::String ? src0.str->size() : 0);   // the others allocate
                 if (arrays) *o.arr = *src0.arr;
                 else if (o.type == PSType::Dict) *o.dict = *src0.dict;
                 else if (o.type == PSType::String) *o.str = *src0.str;
@@ -1234,6 +1437,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             if (n < 0 || static_cast<size_t>(n) > i.opStack.size()) throw PSError("rangecheck: roll");
             if (n == 0) return;
             j = ((j % n) + n) % n;
+            meter.work += static_cast<size_t>(n) / 4;
             std::rotate(i.opStack.end() - n, i.opStack.end() - j, i.opStack.end());
         });
         op("clear", [](I& i) { i.opStack.clear(); });
@@ -1243,7 +1447,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("<<", [](I& i) { i.Push(PSObject::Mark()); });
         op("]", [](I& i) {
             PSObject a = PSObject::MakeArray();
-            std::vector<PSObject> tmp;
+            PSObjects tmp;
             for (;;) {
                 PSObject o = i.Pop();
                 if (o.type == PSType::Mark) break;
@@ -1253,7 +1457,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             i.Push(a);
         });
         op(">>", [](I& i) {
-            std::vector<PSObject> tmp;
+            PSObjects tmp;
             for (;;) {
                 PSObject o = i.Pop();
                 if (o.type == PSType::Mark) break;
@@ -1273,6 +1477,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("counttomark", [](I& i) {
             for (size_t k = 0; k < i.opStack.size(); ++k) {
                 if (i.opStack[i.opStack.size() - 1 - k].type == PSType::Mark) {
+                    meter.work += k / 32;
                     i.Push(PSObject::Number(static_cast<double>(k)));
                     return;
                 }
@@ -1335,15 +1540,18 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         auto equal = [](const PSObject& a, const PSObject& b) -> bool {
             if (a.IsNumber() && b.IsNumber()) return a.num == b.num;
             if (a.type == PSType::Boolean && b.type == PSType::Boolean) return a.bval == b.bval;
-            auto strOf = [](const PSObject& o) -> const std::string* {
+            auto strOf = [](const PSObject& o) -> const PSText* {
                 if (o.type == PSType::String) return o.str.get();
                 if (o.type == PSType::Name || o.type == PSType::LitName ||
                     o.type == PSType::Operator) return &o.name;
                 return nullptr;
             };
-            const std::string* sa = strOf(a);
-            const std::string* sb = strOf(b);
-            if (sa && sb) return *sa == *sb;
+            const PSText* sa = strOf(a);
+            const PSText* sb = strOf(b);
+            if (sa && sb) {
+                Charge(std::min(sa->size(), sb->size()));
+                return *sa == *sb;
+            }
             if (a.type != b.type) return false;
             if (a.type == PSType::Null || a.type == PSType::Mark) return true;
             return a.arr == b.arr && a.dict == b.dict && a.str == b.str;
@@ -1354,9 +1562,10 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             PSObject b = i.Pop(), a = i.Pop();
             double r;
             if (a.IsNumber() && b.IsNumber()) r = a.num - b.num;
-            else if (a.type == PSType::String && b.type == PSType::String)
+            else if (a.type == PSType::String && b.type == PSType::String) {
+                Charge(std::min(a.str->size(), b.str->size()));
                 r = static_cast<double>(a.str->compare(*b.str));
-            else throw PSError("typecheck: comparison");
+            } else throw PSError("typecheck: comparison");
             bool res = false;
             switch (which) {
                 case 0: res = r > 0; break;
@@ -1435,18 +1644,21 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("cvs", [](I& i) {
             PSObject s = i.Pop(), o = i.Pop();
             if (s.type != PSType::String) throw PSError("typecheck: cvs");
-            std::ostringstream ss;
+            PSText text;
             switch (o.type) {
-                case PSType::Number:
+                case PSType::Number: {
+                    std::ostringstream ss;
                     if (o.num == std::floor(o.num) && std::fabs(o.num) < 9.0e18) ss << static_cast<long long>(o.num);
                     else ss << o.num;
+                    text = ToPSText(ss.str());
                     break;
-                case PSType::Boolean: ss << (o.bval ? "true" : "false"); break;
-                case PSType::String: ss << *o.str; break;
-                case PSType::Name: case PSType::LitName: case PSType::Operator: ss << o.name; break;
-                default: ss << "--nostringval--";
+                }
+                case PSType::Boolean: text = o.bval ? "true" : "false"; break;
+                case PSType::String: text = *o.str; break;
+                case PSType::Name: case PSType::LitName: case PSType::Operator: text = o.name; break;
+                default: text = "--nostringval--";
             }
-            *s.str = ss.str();
+            *s.str = std::move(text);
             i.Push(s);
         });
         op("length", [](I& i) {
@@ -1462,7 +1674,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("string", [](I& i) {
             int n = i.PopInt();
             if (n < 0 || n > 1 << 24) throw PSError("rangecheck: string");
-            i.Push(PSObject::Str(std::string(static_cast<size_t>(n), '\0')));
+            i.Push(PSObject::Str(PSText(static_cast<size_t>(n), '\0')));
         });
         op("array", [](I& i) {
             int n = i.PopInt();
@@ -1525,11 +1737,13 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             if (o.type == PSType::String && src0.type == PSType::String) {
                 if (idx < 0 || static_cast<size_t>(idx) + src0.str->size() > o.str->size())
                     throw PSError("rangecheck: putinterval");
+                Charge(src0.str->size());
                 o.str->replace(idx, src0.str->size(), *src0.str);
             } else if ((o.type == PSType::Array || o.type == PSType::Proc) &&
                        (src0.type == PSType::Array || src0.type == PSType::Proc)) {
                 if (idx < 0 || static_cast<size_t>(idx) + src0.arr->size() > o.arr->size())
                     throw PSError("rangecheck: putinterval");
+                Charge(src0.arr->size() * sizeof(PSObject));
                 std::copy(src0.arr->begin(), src0.arr->end(), o.arr->begin() + idx);
             } else throw PSError("typecheck: putinterval");
         });
@@ -1553,6 +1767,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("begin", [](I& i) {
             PSObject d = i.Pop();
             if (d.type != PSType::Dict) throw PSError("typecheck: begin");
+            if (i.dictStack.size() >= kMaxDictStack) throw PSError("dictstackoverflow");
             i.dictStack.push_back(d);
         });
         op("end", [](I& i) {
@@ -1565,7 +1780,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         });
         op("store", [](I& i) {
             PSObject v = i.Pop(), k = i.Pop();
-            std::string key = KeyOf(k);
+            const PSText key = KeyOf(k);
             for (auto it = i.dictStack.rbegin(); it != i.dictStack.rend(); ++it) {
                 auto f = it->dict->find(key);
                 if (f != it->dict->end()) { f->second = v; return; }
@@ -1585,7 +1800,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         });
         op("where", [](I& i) {
             PSObject k = i.Pop();
-            std::string key = KeyOf(k);
+            const PSText key = KeyOf(k);
             for (auto it = i.dictStack.rbegin(); it != i.dictStack.rend(); ++it) {
                 if (it->dict->count(key)) {
                     i.Push(*it);
@@ -1638,7 +1853,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
                     for (double v = init; (incr > 0) ? (v <= limit) : (v >= limit); v += incr) {
                         i.Push(PSObject::Number(v));
                         i.Call(p);
-                        if (++i.opBudgetUsed > kOpBudget) throw PSError("execution budget exhausted");
+                        i.Spend();
                     }
                 } else {
                     for (float v = static_cast<float>(init);
@@ -1647,7 +1862,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
                          v += static_cast<float>(incr)) {
                         i.Push(PSObject::Number(v));
                         i.Call(p);
-                        if (++i.opBudgetUsed > kOpBudget) throw PSError("execution budget exhausted");
+                        i.Spend();
                     }
                 }
             } catch (ExitLoop&) {}
@@ -1658,7 +1873,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             try {
                 for (int k = 0; k < n; ++k) {
                     i.Call(p);
-                    if (++i.opBudgetUsed > kOpBudget) throw PSError("execution budget exhausted");
+                    i.Spend();
                 }
             } catch (ExitLoop&) {}
         });
@@ -1667,7 +1882,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             try {
                 for (;;) {
                     i.Call(p);
-                    if (++i.opBudgetUsed > kOpBudget) throw PSError("execution budget exhausted");
+                    i.Spend();
                 }
             } catch (ExitLoop&) {}
         });
@@ -1675,18 +1890,29 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("forall", [](I& i) {
             PSObject p = i.Pop(), o = i.Pop();
             try {
+                // The procedure can change what is being gone through - make
+                // an array longer, `undef` the entry it was given - so every
+                // step looks its element up afresh.
                 if (o.type == PSType::Array || o.type == PSType::Proc) {
-                    for (const auto& e : *o.arr) { i.Push(e); i.Call(p); }
-                } else if (o.type == PSType::Dict) {
-                    for (const auto& [k, v] : *o.dict) {
-                        i.Push(PSObject::NameOf(k, true));
-                        i.Push(v);
+                    for (size_t k = 0; k < o.arr->size(); ++k) {
+                        i.Push((*o.arr)[k]);
                         i.Call(p);
+                        i.Spend();
+                    }
+                } else if (o.type == PSType::Dict) {
+                    for (auto it = o.dict->begin(); it != o.dict->end();) {
+                        const PSText key = it->first;
+                        i.Push(PSObject::NameOf(key, true));
+                        i.Push(it->second);
+                        i.Call(p);
+                        i.Spend();
+                        it = o.dict->upper_bound(key);
                     }
                 } else if (o.type == PSType::String) {
-                    for (char c : *o.str) {
-                        i.Push(PSObject::Number(static_cast<unsigned char>(c)));
+                    for (size_t k = 0; k < o.str->size(); ++k) {
+                        i.Push(PSObject::Number(static_cast<unsigned char>((*o.str)[k])));
                         i.Call(p);
+                        i.Spend();
                     }
                 } else throw PSError("typecheck: forall");
             } catch (ExitLoop&) {}
@@ -1697,8 +1923,10 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
                 i.Call(o);
                 i.Push(PSObject::Boolean(false));
             } catch (StopSignal&) {
+                meter.work += kCaughtError;
                 i.Push(PSObject::Boolean(true));
             } catch (PSError&) {
+                meter.work += kCaughtError;
                 i.Push(PSObject::Boolean(true));
             }
         });
@@ -1709,17 +1937,22 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("bind", [](I& i) {
             PSObject p = i.Pop();
             if (p.type == PSType::Proc) {
-                std::function<void(PSArray&)> bindArr = [&](PSArray& a) {
+                // Each procedure once: one can hold itself.
+                std::vector<PSArray*> todo{p.arr.get()};
+                std::unordered_set<PSArray*> seen(todo.begin(), todo.end());
+                while (!todo.empty()) {
+                    PSArray& a = *todo.back();
+                    todo.pop_back();
                     for (auto& e : a) {
+                        i.Spend();
                         if (e.type == PSType::Name) {
                             PSObject v;
                             if (i.LookupName(e.name, v) && v.type == PSType::Operator) e = v;
-                        } else if (e.type == PSType::Proc) {
-                            bindArr(*e.arr);
+                        } else if (e.type == PSType::Proc && seen.insert(e.arr.get()).second) {
+                            todo.push_back(e.arr.get());
                         }
                     }
-                };
-                bindArr(*p.arr);
+                }
             }
             i.Push(p);
         });
@@ -1783,6 +2016,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             PSObject a = i.Pop();
             if (a.type != PSType::Array && a.type != PSType::Proc) throw PSError("typecheck: setdash");
             i.gs.dash.clear();
+            Charge(a.arr->size() * sizeof(PSObject));
             for (const auto& e : *a.arr) if (e.IsNumber()) i.gs.dash.push_back(e.num);
             i.gs.dashOffset = off;
         });
@@ -1841,7 +2075,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         });
         op("setcolorspace", [](I& i) {
             PSObject cs = i.Pop();
-            std::string n;
+            PSText n;
             if (cs.type == PSType::LitName || cs.type == PSType::Name) n = cs.name;
             else if ((cs.type == PSType::Array || cs.type == PSType::Proc) &&
                      !cs.arr->empty() && ((*cs.arr)[0].type == PSType::LitName ||
@@ -1853,7 +2087,8 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             else if (n == "DeviceCMYK") i.colorNComp = 4;
             else {
                 i.colorNComp = 3;
-                i.diagnostics.Warn("colorspace " + (n.empty() ? "<complex>" : n) +
+                i.diagnostics.Warn("colorspace " +
+                                   (n.empty() ? "<complex>" : std::string(std::string_view(n).substr(0, 127))) +
                                    " approximated as DeviceRGB");
             }
         });
@@ -2146,7 +2381,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         // ----- fonts & text -----
         op("findfont", [](I& i) {
             PSObject k = i.Pop();
-            std::string name = KeyOf(k);
+            const PSText name = KeyOf(k);
             auto it = i.definedFonts.find(name);
             if (it != i.definedFonts.end()) {
                 i.Push(it->second);
@@ -2190,7 +2425,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("setfont", [](I& i) {
             PSObject f = i.Pop();
             if (f.type != PSType::Dict) throw PSError("typecheck: setfont");
-            std::string psName = "Helvetica";
+            PSText psName = "Helvetica";
             auto fn = f.dict->find("FontName");
             if (fn != f.dict->end()) psName = KeyOf(fn->second);
             MappedFont m = MapPSFont(psName);
@@ -2217,7 +2452,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         });
         op("currentfont", [](I& i) {
             PSObject f = PSObject::MakeDict();
-            (*f.dict)["FontName"] = PSObject::NameOf(i.gs.fontFamily, true);
+            (*f.dict)["FontName"] = PSObject::NameOf(ToPSText(i.gs.fontFamily), true);
             (*f.dict)["__size"] = PSObject::Number(i.gs.fontSize);
             i.Push(f);
         });
@@ -2272,7 +2507,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             };
             for (char c : *s.str) {
                 double saveX = i.gs.curX, saveY = i.gs.curY;
-                i.DrawShow(std::string(1, c));
+                i.DrawShow(std::string_view(&c, 1));
                 double dx = useX ? nextNum() : 0;
                 double dy = useY ? nextNum() : 0;
                 double ddx, ddy;
@@ -2290,7 +2525,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             if (s.type != PSType::String) throw PSError("typecheck: stringwidth");
             double scaleMag = i.gs.ctm.ScaleMagnitude();
             double sizeDevice = i.gs.fontSize * (scaleMag > 0 ? scaleMag : 1.0);
-            double w = i.MeasureText(*s.str, sizeDevice);
+            double w = i.MeasureText(std::string(std::string_view(*s.str)), sizeDevice);
             i.Push(PSObject::Number(scaleMag > 0 ? w / scaleMag : w));
             i.Push(PSObject::Number(0));
         });
@@ -2303,7 +2538,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             }
             if (s.type == PSType::String && i.gs.hasCurrentPoint) {
                 double sizeDevice = i.gs.fontSize * i.gs.ctm.ScaleMagnitude();
-                i.gs.curX += i.MeasureText(*s.str, sizeDevice);
+                i.gs.curX += i.MeasureText(std::string(std::string_view(*s.str)), sizeDevice);
             }
         });
 
@@ -2344,7 +2579,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
                 if (i.src[i.pos] == '\r' && i.pos + 1 < i.src.size() && i.src[i.pos + 1] == '\n') ++i.pos;
                 ++i.pos;
             }
-            *s.str = line;
+            *s.str = ToPSText(line);
             i.Push(s);
             i.Push(PSObject::Boolean(true));
         });
@@ -2356,7 +2591,7 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
             // real, ASCIIHex is the scanner's native image encoding.
             PSObject name = i.Pop();
             PSObject f = i.Pop();
-            std::string n = KeyOf(name);
+            const std::string n(std::string_view(KeyOf(name)).substr(0, 127));
             if (f.type != PSType::File) { i.Push(f); return; }
             int mode = ClampInt(f.num);
             if (n == "ASCIIHexDecode") f.num = kFileHex;
@@ -2403,7 +2638,8 @@ const std::unordered_map<std::string, PSInterpreter::OpFn>& PSInterpreter::Opera
         op("findresource", [](I& i) {
             PSObject cat = i.Pop(), key = i.Pop();
             (void)cat;
-            i.diagnostics.Warn("findresource /" + KeyOf(key) + " returns an empty dict");
+            i.diagnostics.Warn("findresource /" + std::string(std::string_view(KeyOf(key)).substr(0, 127)) +
+                               " returns an empty dict");
             i.Push(PSObject::MakeDict());
         });
         op("defineresource", [](I& i) {

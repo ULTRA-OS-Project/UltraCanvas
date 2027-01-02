@@ -57,16 +57,29 @@ Quick pointers:
   the open pull requests and recent branches already changing those files, so
   the same work is not done twice (a hook asks again at the first edit of
   each file) - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- What a change did to a single source file is a note:
+  `python3 scripts/file_history.py note <file>... -m "what changed"` writes
+  `FileHistory/pending/<branch>.md`. Never a `// Version:` or
+  `// Last Modified:` line in the file's head (CI refuses it) - see
+  *Versioning* in `AGENTS.md`
 - Before opening a pull request and before every push to one, run
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open
   pull requests - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- Work that comes in steps is one pull request, opened when it is
+  complete: the steps are commits, verified where the session runs and
+  pushed with no pull request open - a pull request builds on two or more
+  machines at every push to it and cancels the build that was running - see
+  rule 11 of *Branch and pull-request rules* in `AGENTS.md`
 - When `main` has overtaken a branch (GitHub says the pull request
   conflicts), run `python3 scripts/merge_main.py`: it merges `origin/main`
-  and resolves what a rule can - both sides' `// Version:` lines, the
+  and resolves what a rule can - an older branch's `// Version:` lines, the
   catalogues in every language, generated files - and lists what is left for
   a person; it never pushes - see rule 4 of *Branch and pull-request rules*
-  in `AGENTS.md`
+  in `AGENTS.md`. A conflict where one side moved a block of `CMakeLists.txt`
+  into a `cmake/*.cmake` file: carry the lines `main` added to the block into
+  the moved file - `scripts/check_merge_drops.py` (run by `merge_main.py` and
+  CI) refuses a merge that leaves a build-file line out
 - A pull request that changes the browser build (`UltraCanvas/OS/WASM/`,
   the wasm sysroot, `EMSCRIPTEN` branches, or an app built as a page or on
   the runtime: UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web
@@ -75,20 +88,28 @@ Quick pointers:
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
-  label (and `ci:macos-intel` when it touches macOS; one row alone is its own
-  label, `ci:linux-arm64`, `ci:windows-arm64`, ...), or Linux arm64, Windows ARM
-  (and macOS Intel) are not built; a left-out row still
+  label, or Linux arm64 and Windows ARM are not built (one row alone is its
+  own label, `ci:linux-arm64`, `ci:windows-arm64`, ...); a left-out row still
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
-  otherwise skips), and an iOS change `ci:ios` (the iOS build, which a
-  pull request otherwise skips)
+  otherwise skips)
+- macOS is not in the standard build: a pull request builds it only with the
+  `ci:macos` label (Apple silicon and Intel). Add it when the change touches
+  macOS code or behaves differently there, or when the user asks - otherwise
+  leave it off, and say in the report that macOS was not built - see
+  *Building and testing* in `AGENTS.md`
+- iOS is built only for iOS-only code: a pull request gets `ci:ios` only when
+  it changes `UltraCanvas/OS/iOS/`, `scripts/ios-*` or `Tests/iOS/`, or when
+  the user asks for an iOS build - never because it changes ChatCube or shared
+  code an iOS app links - see *Building and testing* in `AGENTS.md`
 - Apps listed in `.github/ci-apps.json` (UltraFIBU, UltraClaude, and the
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,
   `ci:admin`), or CI never builds it. The admin tools (UltraStoreAdmin,
-  UltraFeedback Admin, UltraAI ServerAdmin) are never in a public package; a
-  new admin app joins that group - see *Building and testing* in `AGENTS.md`
+  UltraFeedback Admin, ULTRA OS News Admin, UltraCloud Admin, UltraAI
+  ServerAdmin) are never in a public package; a new admin app joins that group
+  - see *Building and testing* in `AGENTS.md`
 - When you open a pull request, rename the chat so its title starts with
   the PR number (`#<n> <title>`, via `set_session_title`) — see rule 7 of
   *Branch and pull-request rules* in `AGENTS.md`

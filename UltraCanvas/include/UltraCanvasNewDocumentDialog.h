@@ -1,9 +1,5 @@
 // include/UltraCanvasNewDocumentDialog.h
 // New Document dialog with filterable file type selection
-// Version: 1.2.0 - NewDocumentDialogStyle::FromTheme, ApplyTheme: the dialog follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 //
 // IMPORTANT: After creating shared_ptr, call Initialize() to set up callbacks!

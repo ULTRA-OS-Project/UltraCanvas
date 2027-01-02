@@ -15,8 +15,6 @@
 #     cmake --build build-package-consumer
 #     ./build-package-consumer/PackageConsumer
 #
-# Version: 1.0.0
-# Last Modified: 2026-10-01
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

@@ -13,16 +13,16 @@
 // there with no window manager), and go with its window, so it never keeps
 // the application running.
 //
+// A menu too long for its window, whose rows have submenus, is scrolled by its
+// scrollbar through the application: hover, press, drag (the pointer captured
+// from the menu's own window) and release.
+//
+// A row with a submenu and an action of its own, clicked with the submenu that
+// hovering it opened: the submenu's window is the topmost, the action runs.
+//
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
-// Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
-// Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
-// Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
-//                  own), when its window is hidden, and when its window is moved
-// Version: 1.1.0 - Escape sent to the menu's own window closes it (the keyboard goes to the window it belongs to)
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -31,9 +31,11 @@
 #include "UltraCanvasWindow.h"
 #include "DisplayRequired.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(ULTRACANVAS_DISPLAY_WAYLAND)
@@ -75,6 +77,7 @@ namespace {
 class TestApplication : public UltraCanvasApplication {
 public:
     using UltraCanvasApplication::ProcessPostedTasks;
+    using UltraCanvasApplication::ProcessTimers;
 };
 
 // Colours nothing else on the screen has: the window the menu belongs to, the
@@ -302,7 +305,7 @@ int main() {
     TEST("shown again, so is its window", MapState(display, menuX) == IsViewable);
 
     // A click in its own window is a click on the menu: the second item
-    const int secondRowY = style.paddingTop + style.itemHeight + style.itemHeight / 2;
+    const int secondRowY = style.paddingTop + style.RowHeight() + style.RowHeight() / 2;
     Click(app, menuWindowPtr, Point2Di(menuSize.width / 2, secondRowY));
     Frames(app);
     TEST("a click in the menu's window runs the item under it", secondRan && !firstRan);
@@ -535,6 +538,115 @@ int main() {
     menu->CloseMenu();
     UltraCanvasWindowBase::SetPopupsInOwnWindows(true);
     Frames(app);
+
+    // A long list of rows with submenus: the thumb of its scrollbar, dragged
+    // with a submenu open - which is the topmost popup, in a window of its own
+    {
+        auto countries = std::make_shared<UltraCanvasMenu>("Countries", 0, 0);
+        countries->SetMenuType(MenuType::PopupMenu);
+        countries->SetStyle(style);
+        for (int i = 0; i < 40; ++i) {
+            countries->AddItem(MenuItemData::Submenu("Country " + std::to_string(i),
+                                                     {MenuItemData::Action("Feed", []() {})}));
+        }
+        int hovered = -1;
+        countries->onItemHovered = [&hovered](int index) { hovered = index; };
+        countries->OpenMenu(Point2Di(20, 0), *target, settings);
+        Frames(app);
+        auto countriesWindow = Shared(app, target->GetPopupWindow(*countries));
+        const Size2Di size = countries->GetSize();
+        const Point2Di row(40, 100);
+        const Point2Di bar(size.width - style.borderWidth - style.scrollbarStyle.Gutter() / 2, 20);
+        const auto submenuOpen = [&]() {
+            PopupElement* top = target->GetActivePopupElement();
+            return top && top->element != countries.get();
+        };
+        // Where an event in the menu's window is on the screen: a drag is measured there
+        const auto at = [&](UCEventType type, const Point2Di& local) {
+            int x = 0, y = 0;
+            countriesWindow->GetWindowPosition(x, y);
+            UCEvent event;
+            event.type = type;
+            event.button = (type == UCEventType::MouseMove) ? UCMouseButton::NoneButton : UCMouseButton::Left;
+            event.pointer = event.pointerWindow = local;
+            event.pointerGlobal = Point2Di(x + local.x, y + local.y);
+            event.targetWindow = countriesWindow;
+            event.nativeWindowHandle = countriesWindow->GetNativeHandle();
+            app.DispatchEvent(event);
+            Frames(app, 1);
+        };
+        TEST("the long menu has a window of its own and a scrollbar", countriesWindow && countries->HasScrollbar());
+        if (countriesWindow) {
+            at(UCEventType::MouseMove, row);
+            const int before = hovered;
+            TEST("a row under the pointer opens its submenu", before >= 0 && submenuOpen());
+            at(UCEventType::MouseMove, bar);
+            at(UCEventType::MouseDown, bar);
+            TEST("a press on the scrollbar closes the submenu", !submenuOpen());
+            at(UCEventType::MouseMove, Point2Di(bar.x, bar.y + 80));
+            at(UCEventType::MouseMove, Point2Di(bar.x, bar.y + 500));
+            at(UCEventType::MouseUp, Point2Di(bar.x, bar.y + 500));
+            app.ReleaseMouse();   // the loop's, after the release
+            TEST("the menu is open still", countries->IsVisible());
+            at(UCEventType::MouseMove, Point2Di(row.x, size.height - style.paddingBottom - 10));
+            std::cerr << "  the row under the pointer: " << before << " before the drag, " << hovered
+                      << " at the end of it" << std::endl;
+            TEST("the last row is reached by dragging the thumb", hovered == 39 && submenuOpen());
+
+            // The wheel glides, on the application's timers: a notch is a row
+            at(UCEventType::MouseMove, row);
+            const int beforeWheel = hovered;
+            UCEvent notch;
+            notch.type = UCEventType::MouseWheel;
+            notch.wheelDelta = 1;
+            notch.pointer = notch.pointerWindow = row;
+            notch.targetWindow = countriesWindow;
+            notch.nativeWindowHandle = countriesWindow->GetNativeHandle();
+            app.DispatchEvent(notch);
+            app.DispatchEvent(notch);
+            for (int i = 0; i < 40; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                app.ProcessTimers();
+                Frames(app, 1);
+            }
+            at(UCEventType::MouseMove, Point2Di(row.x + 1, row.y));
+            std::cerr << "  two notches of the wheel: from row " << beforeWheel << " to " << hovered << std::endl;
+            TEST("two notches of the wheel turn it by two rows", hovered == beforeWheel - 2);
+        }
+        countries->CloseAllSubmenus();
+        countries->CloseMenu();
+        Frames(app);
+    }
+
+    // "Open with": the row opens its submenu when pointed at, and has an action
+    {
+        int ran = 0;
+        MenuItemData with = MenuItemData::Submenu("Open with", {MenuItemData::Action("Texter", []() {})});
+        with.onClick = [&ran]() { ++ran; };
+        auto file = std::make_shared<UltraCanvasMenu>("File", 0, 0);
+        file->SetMenuType(MenuType::PopupMenu);
+        file->SetStyle(style);
+        file->AddItem(with);
+        file->AddItem(MenuItemData::Action("Copy", []() {}));
+        file->OpenMenu(Point2Di(20, 0), *target, settings);
+        Frames(app);
+        auto fileWindow = Shared(app, target->GetPopupWindow(*file));
+        const Point2Di row(40, style.paddingTop + style.RowHeight() / 2);
+        TEST("the menu with \"Open with\" has a window of its own", fileWindow != nullptr);
+        if (fileWindow) {
+            Pointer(app, fileWindow, UCEventType::MouseMove, row);
+            Frames(app);
+            PopupElement* top = target->GetActivePopupElement();
+            TEST("pointing at the row opens its submenu", top && top->element != file.get());
+            Click(app, fileWindow, row);
+            Frames(app);
+            TEST("a click on the row runs its own action", ran == 1);
+            TEST("and closes the menus", !file->IsVisible() && !target->GetActivePopupElement());
+        }
+        file->CloseAllSubmenus();
+        file->CloseMenu();
+        Frames(app);
+    }
 
     // A popup's window is no application window: with the other window
     // closed, closing the one the menu belongs to ends the application

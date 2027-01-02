@@ -1,3 +1,25 @@
+#### 2026-12-31 *0.1.2*
+- The scrollbars follow the width chosen in UOS-Settings.
+
+#### 2026-12-28 *0.1.1*
+- **Selected photos can be shared, marked as favourites and deleted.** The
+  buttons stand below the grid while photos are selected; before there were
+  none. Deleted ones go to the phone's trash, and Android asks first.
+- **Scrolling no longer stutters.** Pictures are read in the background, the
+  next rows beforehand, and thumbnails for the newest 5000 photos are made
+  while there is nothing else to do.
+- **The menu of an open photo says "Fit to screen"**, and only while the photo
+  is enlarged; before it was there always and mostly did nothing.
+- **UltraAlbum can be downloaded from the GitHub releases**, without signing
+  in, and a newer version installs over the old one. A test build installed
+  before has to be uninstalled once.
+- **The texts are a third smaller** - they had been drawn larger than meant -
+  and follow the text size set in the phone's settings.
+- **Pinching goes on to two and one photo in a row**, one shown whole instead
+  of cut to a square, both from sharper thumbnails.
+- **Dark when the phone is dark**, on Android too.
+- The grid no longer leaves a narrow strip empty at the right edge.
+
 #### 2026-12-22 *0.1.0*
 - **UltraAlbum: the photos and videos of your phone in one grid**, newest
   first, under the day, month or year they were taken; a switch at the top

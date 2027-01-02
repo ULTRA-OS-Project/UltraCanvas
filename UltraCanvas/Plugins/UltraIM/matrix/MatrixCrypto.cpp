@@ -1,8 +1,6 @@
 // Plugins/UltraIM/matrix/MatrixCrypto.cpp
 // Matrix provider - end-to-end encryption (Olm, Megolm, device lists, key
 // export)
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #include "MatrixCrypto.h"

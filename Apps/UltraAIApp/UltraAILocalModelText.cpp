@@ -1,7 +1,5 @@
 // Apps/UltraAIApp/UltraAILocalModelText.cpp
 // The words for one local model (UltraAILocalModelText.h).
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 
 #include "UltraAILocalModelText.h"
@@ -45,6 +43,7 @@ std::string CapabilityLabel(const std::string& capability) {
     if (capability == "textllm")      return Tr("Chat");
     if (capability == "embeddings")   return Tr("Embeddings");
     if (capability == "speechtotext") return Tr("Speech to text");
+    if (capability == "imagegen")     return Tr("Images");
     return capability;
 }
 

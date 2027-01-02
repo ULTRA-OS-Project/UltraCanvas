@@ -1,21 +1,5 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
-// Version: 0.1.12 - AddReaction, RemoveReaction, GetAvailableReactions, ReadMessage
-// Version: 0.1.11 - the media messages in the layout of the TDLib in use (MediaContent): TDLib 1.8.65 and
-//                   later read the file inside inputPhoto / inputVideo / inputDocument / inputVoiceNote,
-//                   and answered the earlier layout with "400 InputFile is not specified"
-// Version: 0.1.10 - SendPhoto with the picture's size
-// Version: 0.1.9 - GetChatHistory: onlyLocal
-// Version: 0.1.7 - AddProxy, DisableProxy, GetProxies, RemoveProxy, SetNetworkAvailable
-// Version: 0.1.6 - GetSupergroupMembers
-// Version: 0.1.5 - SetChatTitle, AddChatMembers, RemoveChatMember, LeaveChat, DeleteChatHistory, GetBasicGroupFullInfo
-// Version: 0.1.5 - SendVoiceNote
-// Version: 0.1.4 - SendVideo and SendDocument take a preview picture (inputThumbnail)
-// Version: 0.1.3 - DownloadFile; SendPhoto, SendVideo, SendDocument
-// Version: 0.1.2 - RequestQrCode
-// Version: 0.1.1 - ResendCode
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TelegramRequests.h"
@@ -288,6 +272,14 @@ TdObject EditText(int64_t chatId, int64_t messageId, const std::string& text) {
     return o;
 }
 
+TdObject EditCaption(int64_t chatId, int64_t messageId, const std::string& caption) {
+    TdObject o = Make("editMessageCaption");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("message_id", TdObject(messageId));
+    o.Set("caption", Formatted(caption));
+    return o;
+}
+
 TdObject AddReaction(int64_t chatId, int64_t messageId, const std::string& emoji) {
     TdObject o = Make("addMessageReaction");
     o.Set("chat_id", TdObject(chatId));
@@ -438,6 +430,61 @@ TdObject GetSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limi
     o.Set("filter", Make("supergroupMembersFilterRecent"));
     o.Set("offset", TdObject(static_cast<int64_t>(offset)));
     o.Set("limit", TdObject(static_cast<int64_t>(limit)));
+    return o;
+}
+
+TdObject BanChatMember(int64_t chatId, int64_t userId) {
+    TdObject o = Make("banChatMember");
+    o.Set("chat_id", TdObject(chatId));
+    TdObject member = Make("messageSenderUser");
+    member.Set("user_id", TdObject(userId));
+    o.Set("member_id", member);
+    o.Set("banned_until_date", TdObject(static_cast<int64_t>(0)));    // for good
+    o.Set("revoke_messages", TdObject(false));                        // what they wrote stays
+    return o;
+}
+
+TdObject UnbanChatMember(int64_t chatId, int64_t userId) {
+    // Left: off the list of the banned, free to come back (not put back in).
+    return RemoveChatMember(chatId, userId);
+}
+
+TdObject GetBannedSupergroupMembers(int64_t supergroupId, int32_t offset, int32_t limit) {
+    TdObject o = Make("getSupergroupMembers");
+    o.Set("supergroup_id", TdObject(supergroupId));
+    TdObject filter = Make("supergroupMembersFilterBanned");
+    filter.Set("query", TdObject(std::string()));
+    o.Set("filter", filter);
+    o.Set("offset", TdObject(static_cast<int64_t>(offset)));
+    o.Set("limit", TdObject(static_cast<int64_t>(limit)));
+    return o;
+}
+
+TdObject SetUserBlocked(int64_t userId, bool blocked) {
+    TdObject o = Make("setMessageSenderBlockList");
+    TdObject sender = Make("messageSenderUser");
+    sender.Set("user_id", TdObject(userId));
+    o.Set("sender_id", sender);
+    // The main list (no messages, no calls), or none: unblocked.
+    o.Set("block_list", blocked ? Make("blockListMain") : TdObject());
+    return o;
+}
+
+TdObject GetBlockedUsers(int32_t offset, int32_t limit) {
+    TdObject o = Make("getBlockedMessageSenders");
+    o.Set("block_list", Make("blockListMain"));
+    o.Set("offset", TdObject(static_cast<int64_t>(offset)));
+    o.Set("limit", TdObject(static_cast<int64_t>(limit)));
+    return o;
+}
+
+TdObject ReportChat(int64_t chatId, const std::string& optionId, const std::vector<int64_t>& messageIds,
+                    const std::string& text) {
+    TdObject o = Make("reportChat");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("option_id", TdObject(optionId));
+    o.Set("message_ids", Ids(messageIds));
+    o.Set("text", TdObject(text));
     return o;
 }
 

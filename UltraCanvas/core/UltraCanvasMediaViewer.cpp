@@ -1,146 +1,12 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
-// Version: 1.42.0 - the phone layout (SetPhoneLayout): header, touch-sized bar, a menu of one list
-// Version: 1.41.0 - a finger's swipe turns to the next or previous file: the picture follows it
-//                   with its neighbour, decoded on a thread, beside it (ScrollByTouch,
-//                   EndScrollByTouch); SetFilesOnRequest fetches a list's files when reached;
-//                   a finger's tap turns no page and a fitted picture is not dragged off its place
-// Version: 1.40.0 - Save image as and Save drawing as give the picture to the dialog's Settings for their
-//                  preview; GetProcessedPixels draws a drawing for a size, as SaveProcessed does
-// Version: 1.39.2 - the Curves dialog opens over the viewer's window, on its monitor (it had no
-//                   parent, so the window system placed it, often on another screen)
-// Version: 1.39.1 - a font's information line counts its glyphs and names its face in the person's
-//                   language (TrN / TrF), as the font viewer's own line does
-// Version: 1.39.0 - the info bar, the adjustment captions and the palette caption keep the dark look
-//                   in either theme (KeepDarkChrome): following a light theme, the info text was
-//                   dark on the dark bar; the zoom is a label of its own (MV_InfoZoom) that does
-//                   not shrink; the wheel zooms the picture by the travel the event measured
-// Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public (were the toolbar's ZoomInAction ...);
-//                   a touchpad's stream of wheel events zooms the picture by a third of a notch each
-// Version: 1.37.0 - full screen (SetFullScreen; the toolbar's button, F11, Display > Full screen in the
-//                   right-click menu ShowContextMenu; Escape ends it, its release swallowed); the
-//                   slideshow button shows pause while it plays; a click on the picture pauses it
-// Version: 1.36.0 - a damaged MP4 / MOV: what is wrong in the Details (File structure: the boxes,
-//                   the damage in plain words) and on the info bar; Repair (info bar, toolbar)
-//                   writes a copy that plays through FileLoader's RepairVideoFile, on the Save
-//                   as job's thread behind its progress window (RepairVideo)
-// Version: 1.35.0 - audio: ReadAudioFileInfo (ShownAudioInfo) - length, sample rate, channels, bit
-//                   depth, bit rate, encoder and the tags (title, artist, album, track, cover ...) in
-//                   the Details panel; artist, title, codec and length on the info bar
-// Version: 1.34.0 - Details say only what is true of the file: an SVG by its own size, view box and
-//                   markup metadata (UltraCanvasSvgFileInfo); no Metadata section without any; a GIF
-//                   indexed with its transparency; the file's bit depth; a resolution only when set
-// Version: 1.33.0 - Auto-replay: the repeat toggle; a clip or sound that ends moves on, the slideshow
-//                   waits for it, and the list starts again at the front (off: the slideshow stops
-//                   on the last entry)
-// Version: 1.32.0 - the folder path bar in UltraFiler's design: arrow segments, #0078D7 for the folder shown
-// Version: 1.31.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation too
-// Version: 1.30.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
-//                   pages: read by UCWordDocumentIO, laid out by UltraCanvasRichTextEdit as its print
-//                   and PDF export are, shown by the PDF view (zoom, page strip, search); a protected
-//                   .docx / .odt waits for Unlock (MediaLock::WordDocument)
-// Version: 1.29.0 - a presentation opens as its slides in the document view (UltraCanvasPresentationPages):
-//                  zoom, thumbnails, page keys, search, its speaker notes on the info bar; the O key
-//                  toggles the outline; F5 / Shift+F5 start the slide show (whole screen, Escape ends it)
-// Version: 1.28.1 - the Unlock dialog shows the Unlock button's lock, centred above the password field
-// Version: 1.28.0 - a presentation (.pptx and kin, .odp / .otp / .fodp) opens in the text view as
-//                  the outline of its slides, rendered as Markdown, as a LaTeX file does
-// Version: 1.27.1 - an empty video is left to the player, which refuses it now
-// Version: 1.27.0 - Save as for a video the player opened: every type FileLoader's
-//                  ConvertVideoFile writes, converted on a worker thread behind a progress
-//                  ring with Cancel (ShowVideoSaveDialog, VideoSaveJob)
-// Version: 1.26.0 - Save as for a drawing (every vector and bitmap type, the vector view
-//                  too - an SVG had no Save where the image pipeline cannot read SVG)
-//                  and for a recording (every audio type this build encodes)
-// Version: 1.25.0 - MakeMediaViewerDescriptor / RegisterMediaViewerElement: "media-viewer" in the element
-//                  registry, compiled in or as the ultracanvas-widget-media-viewer runtime module
-// Version: 1.24.0 - video: ShownVideoInfo reads the clip's headers once per file
-//                   (ReadVideoFileInfo) and fills the gaps from the backend's stream
-//                   info; the info bar and the Details panel are built from it
-// Version: 1.23.1 - the Curves dialog's histogram is counted by UltraCanvasHistogramModel, as
-//                   UltraPaint's is; transparent pixels are left out
-// Version: 1.23.0 - copying text: a press in the text view or the Details panel focuses
-//                   the widget; Ctrl+C / Ctrl+Insert copy the selection (by key code, not
-//                   the character Ctrl turns into a control code), Ctrl+A selects all
-// Version: 1.22.0 - OpenFileWhenShown and its kin: a turning ring and the file's name
-//                   while a file is on its way, opened after a frame of that is drawn;
-//                   "No media" only when nothing was asked for; onCurrentFileChanged
-// Version: 1.21.0 - the Details panel is a group box (the title as its caption, a close
-//                   button), its text a size smaller, and a GIF's colour table under it
-// Version: 1.20.1 - an opened attachment is kept in the per-user cache (opened-attachments),
-//                   not the shared temporary folder, and its folder is swept a day later
-//                   (DiskCache::SweepFolders, once a process)
-// Version: 1.20.0 - Outlook messages (.msg) shown as messages; a message's attachments
-//                   open (in a viewer window, else the system's application - never a
-//                   program or script) and save from their links
-// Version: 1.19.0 - saved web pages (.mht / .mhtml) shown as the page, from their own
-//                   parts; Apple Mail messages (.emlx) as messages
-// Version: 1.18.0 - e-mail messages (.eml) are shown as the message: its header, its
-//                   body rendered (embedded pictures shown, remote ones never fetched)
-//                   and its attachments listed
-// Version: 1.17.0 - HTML / XHTML files, and XML that holds XHTML, are shown rendered
-//                   in a web view (local files only, web links to the browser), not
-//                   as their source - the Texter shows the source
-// Version: 1.16.0 - TransparentImageBackground::Auto (the default): a backdrop picked per
-//                   file from its pixels, under a picture and behind a drawing in the
-//                   vector view, which the backdrop strip now serves too; the zoom box
-//                   shows the zoom on show
-// Version: 1.15.1 - a drawing in the vector view or a plugin's element (CorelDRAW) is
-//                   named in the info bar and Details, not reported as "No media"
-// Version: 1.15.0 - SetSettingsAction: a gear in the info bar for the host's settings
-// Version: 1.14.0 - Unlock's passwords are forgotten, and an unlocked file locked again,
-//                   when the session locks or the window has been idle (ten minutes by
-//                   default); an unlocked file says "unlocked" in the info bar and Details
-// Version: 1.13.0 - Unlock's passwords are kept for the folder being browsed and tried,
-//                   without asking, on each protected file shown there
-// Version: 1.12.1 - the viewer's notes - a *.ucd summary, a locked PDF's - are in its dark
-//                   colours, laid out like Details (noteView), not on a white text page
-// Version: 1.12.0 - password-protected files: a layered *.ucd image or a PDF that needs
-//                   its password shows an Unlock button (info bar and toolbar, Enter)
-//                   that asks for it - again when it is not right - and then shows it
-//                   whole; a PDF that fails to open no longer leaves the last one shown;
-//                   a PDF opens in the PDF view again, not as a vector drawing (ClassifyFile)
-// Version: 1.11.0 - a layered *.ucd image (UCBitmap) is shown whole: its layers composited at
-//                   full size (UCRasterDocument::LoadUCD), not the 256 px thumbnail; a
-//                   password-protected one shows its thumbnail and the details say why
-// Version: 1.10.0 - one compact toolbar row: flat buttons, 16 px icons, scrolls
-//                   when the window is too narrow; the Details button lives in
-//                   the info bar only
-// Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
-//                  encryption line names the key source the spec defines
-// Version: 1.9.0
-// Last Modified: 2026-12-22
-// V1.9.0: Save image as offers FileLoader's types - every bitmap type this
-//   build writes - instead of six of its own; and another size in a bitmap
-//   type's Settings - the
-//   picture's own, or for an SVG the size it is drawn at, a drawing having no
-//   pixels of its own - and writes with the type's save settings at the size
-//   chosen; a drawing is drawn again at that size, so it stays sharp.
-// V1.8.0: IsPlayingMedia; images are read with UCImage::GetFresh, so a
-//   picture saved over since it was last shown opens as it is now.
-// V1.7.1: Save image as offers a name it can write - an SVG's stem as a PNG
-//   instead of "<name>.svg", which libvips has no writer for - gives a typed
-//   name without a written format ".png", and reports a failed save in a
-//   message rather than only in the info bar.
-// V1.6.0: Vector documents no renderer here can rasterize (Xara, CorelDRAW,
-//   EPS/PostScript) are shown from the preview bitmap they carry inside
-//   themselves, the way a *.ucd container is - so a file manager's detail pane
-//   shows the drawing instead of folding away.
-// V1.5.0: CloseFile() shows nothing and lets go of the file - playback stops and
-//   every display backend releases its document, so a host preview pane can move,
-//   rename or delete the file it was just showing. StopPlayback() alone never
-//   released it, which made a move of the previewed file fail on Windows.
-// V1.4.1: The PreviewClip ("5 s clip") video preview is silent for real. The
-//   mute is applied before the source is opened (so the engine builds a muted
-//   session instead of muting one that may already be wired for sound), and the
-//   clip now stays muted when it pauses — the sound returns on the user's own
-//   resume, not at a pause the backend may still be deferring.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraCanvasFolderAccess.h"   // files iCloud has not put on the device
 #include "UltraCanvasMediaPrint.h"  // Print: a picture on its page, a PDF's pages
 #include "UltraCanvasPresentationPrint.h"   // a deck's slides for the printer
 #include "UltraCanvasRasterLayer.h"     // the picture as shown, as RGBA, for Print
@@ -212,6 +78,7 @@
 // play, and with neither backend compiled in it correctly answers "nothing".
 #include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "../libspecific/Cairo/TextEngineLock.h"
 
 #include <algorithm>
 #include <cctype>
@@ -225,6 +92,7 @@
 #include <fstream>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <sstream>
 
@@ -340,6 +208,16 @@ static constexpr float kPhoneButton = 44.0f;   // the least a finger hits surely
 static constexpr float kPhoneBar = 52.0f;      // both bars: the picture's middle stays when they go
 static constexpr float kPhoneInset = 4.0f;
 
+// The phone layout's text sizes are the theme's, so the phone's own text size
+// is in them. In a bar of fixed height only up to a third larger: beyond that
+// its two lines would no longer fit.
+static float PhoneText(ThemeTextRole role, bool inBar = true) {
+    const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+    const double size = theme.FontSize(role);
+    if (!inBar || theme.fonts.scale <= 1.3) return static_cast<float>(size);
+    return static_cast<float>(size * 1.3 / theme.fonts.scale);
+}
+
 // A button of the phone layout: nothing but its icon until it is pressed.
 static void MakePhoneButton(UltraCanvasButton& button) {
     KeepDarkChrome(button);
@@ -375,18 +253,13 @@ static std::string DecodeFailureReason(const std::string& error) {
     for (const char* prefix : { "Failed to make pixmap Err:", "Failed to decode image pixels: " }) {
         if (reason.rfind(prefix, 0) == 0) reason.erase(0, std::strlen(prefix));
     }
-    return reason.empty() ? std::string("unknown error") : reason;
+    return reason.empty() ? Tr("unknown error") : reason;
 }
 
-static std::string HumanSize(uintmax_t bytes) {
-    const char* units[] = { "B", "KB", "MB", "GB", "TB" };
-    double v = static_cast<double>(bytes);
-    int u = 0;
-    while (v >= 1024.0 && u < 4) { v /= 1024.0; ++u; }
-    char buf[48];
-    if (u == 0) snprintf(buf, sizeof(buf), "%llu %s", (unsigned long long)bytes, units[u]);
-    else        snprintf(buf, sizeof(buf), "%.1f %s", v, units[u]);
-    return std::string(buf);
+// A size as the person's language writes it - its decimal separator and unit
+// names ("7,5 Mo") - in the information bar, the Details pane and the mail view.
+static std::string BarSize(uintmax_t bytes) {
+    return UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(bytes));
 }
 
 // "95.9866" -> "95.99", "300.0" -> "300".
@@ -423,7 +296,7 @@ static bool ReadTextFile(const std::string& path, std::string& out,
     out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
     if (out.size() > maxBytes) {
         out.resize(maxBytes);
-        out += "\n\n[... truncated ...]";
+        out += "\n\n" + Tr("[... truncated ...]");
     }
     return true;
 }
@@ -683,12 +556,12 @@ static std::string MailPageAsHtml(const MailPage& message, std::vector<MailPart>
         for (const auto& item : list) text += (text.empty() ? "" : ", ") + item;
         return text;
     };
-    auto row = [](const char* label, const std::string& value) {
+    auto row = [](const std::string& label, const std::string& value) {
         if (value.empty()) return std::string();
-        return "<tr><td style=\"color:#666;padding:1px 12px 1px 0;vertical-align:top\">" + std::string(label) +
+        return "<tr><td style=\"color:#666;padding:1px 12px 1px 0;vertical-align:top\">" + HTML::EscapeText(label) +
                "</td><td style=\"padding:1px 0\">" + HTML::EscapeText(value) + "</td></tr>";
     };
-    const std::string subject = message.subject.empty() ? std::string("(no subject)") : message.subject;
+    const std::string subject = message.subject.empty() ? Tr("(no subject)") : message.subject;
 
     std::string body = message.body;
     std::set<std::string> used;
@@ -706,17 +579,18 @@ static std::string MailPageAsHtml(const MailPage& message, std::vector<MailPart>
             pictures += "<p><img src=\"" + DataUrl(part) + "\" style=\"max-width:100%\"></p>";
             continue;
         }
-        const std::string name = HTML::EscapeText(part.filename.empty() ? std::string("(unnamed)") : part.filename);
+        const std::string name = HTML::EscapeText(part.filename.empty() ? Tr("(unnamed)") : part.filename);
         if (part.embeddedMessage || part.data.empty()) {
             listed += "<li>" + name + " <span style=\"color:#666\">(" +
-                      (part.embeddedMessage ? "attached message" : "empty") + ")</span></li>";
+                      HTML::EscapeText(part.embeddedMessage ? Tr("attached message") : TrC("attachment", "empty")) +
+                      ")</span></li>";
             continue;
         }
         const std::string n = std::to_string(attachments.size());
         attachments.push_back(part);
         listed += "<li><a href=\"ucattachment:open/" + n + "\">" + name + "</a> <span style=\"color:#666\">(" +
-                  HTML::EscapeText(HumanSize(part.data.size())) + ")</span> &middot; "
-                  "<a href=\"ucattachment:save/" + n + "\">Save</a></li>";
+                  HTML::EscapeText(BarSize(part.data.size())) + ")</span> &middot; "
+                  "<a href=\"ucattachment:save/" + n + "\">" + HTML::EscapeText(Tr("Save")) + "</a></li>";
     }
 
     std::string html =
@@ -726,10 +600,10 @@ static std::string MailPageAsHtml(const MailPage& message, std::vector<MailPart>
         "font-family:sans-serif;font-size:13px;color:#222\">"
         "<div style=\"font-size:17px;font-weight:bold;margin-bottom:6px\">" + HTML::EscapeText(subject) + "</div>"
         "<table style=\"border-collapse:collapse\">" +
-        row("From", message.from) + row("To", join(message.to)) + row("Cc", join(message.cc)) +
-        row("Date", message.date) + "</table>";
+        row(TrC("mail header", "From"), message.from) + row(TrC("mail header", "To"), join(message.to)) +
+        row(TrC("mail header", "Cc"), join(message.cc)) + row(TrC("mail header", "Date"), message.date) + "</table>";
     if (!listed.empty()) {
-        html += "<div style=\"margin-top:6px;color:#666\">Attachments</div>"
+        html += "<div style=\"margin-top:6px;color:#666\">" + HTML::EscapeText(Tr("Attachments")) + "</div>"
                 "<ul style=\"margin:2px 0 0 0\">" + listed + "</ul>";
     }
     // The message's own HTML follows as it is: the parser takes a second
@@ -832,7 +706,7 @@ static std::string WebArchiveAsHtml(const std::string& raw, const std::string& f
                                     std::map<std::string, HTML::FetchResult>& parts,
                                     std::vector<MailPart>& attachments) {
     UltraNetMimeMessage message;
-    if (!UltraNet_MimeParse(raw, message)) return RawTextPage(raw, "Web archive");
+    if (!UltraNet_MimeParse(raw, message)) return RawTextPage(raw, Tr("Web archive"));
     std::vector<const UltraNetMimePart*> leaves;
     CollectLeaves(message.root, leaves);
     // The page: the first HTML part (the archive's start). An archive with
@@ -933,26 +807,26 @@ static void SweepOpenedAttachmentsOnce() {
 static HTML::FetchResult FetchLocalFile(const std::string& url, MediaViewerWebArchive* archive) {
     HTML::FetchResult result;
     if (url.size() < 7 || LowerAscii(url.substr(0, 7)) != "file://") {
-        result.error = "The viewer shows local files only.";
+        result.error = Tr("The viewer shows local files only.");
         return result;
     }
     const std::string path = PathFromFileUrl(url);
     std::error_code ec;
     const auto fsPath = UltraCanvas::PathFromUtf8(path);
     if (!std::filesystem::is_regular_file(fsPath, ec)) {
-        result.error = "There is no file " + path + ".";
+        result.error = TrF("There is no file {0}.", path);
         return result;
     }
     const std::string ext = LowerExt(path);
     const uintmax_t size = std::filesystem::file_size(fsPath, ec);
     if (!ec && size > (IsMessageFileExtension(ext) ? kMaxMailFileBytes : kMaxPageFileBytes)) {
         result.tooLarge = true;
-        result.error = "The file " + path + " is too large to show.";
+        result.error = TrF("The file {0} is too large to show.", path);
         return result;
     }
     std::ifstream f(fsPath, std::ios::binary);
     if (!f) {
-        result.error = "The file " + path + " could not be read.";
+        result.error = TrF("The file {0} could not be read.", path);
         return result;
     }
     result.body.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
@@ -969,7 +843,7 @@ static HTML::FetchResult FetchLocalFile(const std::string& url, MediaViewerWebAr
         std::string why;
         page = msg.LoadFromMemory(result.body, why)
                    ? MailPageAsHtml(MailPageFromOutlook(msg), into.attachments)
-                   : RawTextPage("This file is not an Outlook message (" + why + ").", "Message");
+                   : RawTextPage(TrF("This file is not an Outlook message ({0}).", why), TrC("mail", "Message"));
     }
 #ifdef ULTRACANVAS_HAS_NET
     else if (ext == "mht" || ext == "mhtml") {
@@ -980,7 +854,7 @@ static HTML::FetchResult FetchLocalFile(const std::string& url, MediaViewerWebAr
         MailPage mail;
         page = MailPageFromMime(ext == "emlx" ? MessageOfEmlx(raw) : raw, mail)
                    ? MailPageAsHtml(mail, into.attachments)
-                   : RawTextPage(raw, "Message");
+                   : RawTextPage(raw, TrC("mail", "Message"));
     }
 #endif
     if (!page.empty()) {
@@ -1039,7 +913,7 @@ static void ReadUCDPicture(const std::string& path, UCDPreview& p,
     if (p.header.IsEncrypted() && password.empty()) {
         // A password opens key source 1; SuperVault (2) is not this program's.
         p.lockedByPassword = p.header.keySource == 1;
-        p.pictureProblem = p.lockedByPassword ? "password-protected" : "protected by SuperVault";
+        p.pictureProblem = p.lockedByPassword ? Tr("password-protected") : Tr("protected by SuperVault");
         return;
     }
     UCRasterDocument doc;
@@ -1052,7 +926,7 @@ static void ReadUCDPicture(const std::string& path, UCDPreview& p,
     }
     auto flat = doc.Flatten();
     if (!flat || !flat->IsValid()) {
-        p.pictureProblem = "its layers could not be composited";
+        p.pictureProblem = Tr("its layers could not be composited");
         return;
     }
     // The surface takes encoded images, so the composite goes there as a
@@ -1061,13 +935,13 @@ static void ReadUCDPicture(const std::string& path, UCDPreview& p,
     void* png = tdefl_write_image_to_png_file_in_memory_ex(flat->Data(), flat->GetWidth(), flat->GetHeight(),
                                                            4, &length, 1, MZ_FALSE);
     if (!png) {
-        p.pictureProblem = "its picture could not be encoded";
+        p.pictureProblem = Tr("its picture could not be encoded");
         return;
     }
     auto picture = UCImage::LoadFromMemory(static_cast<const uint8_t*>(png), length);
     mz_free(png);
     if (!picture || !picture->IsValid()) {
-        p.pictureProblem = "its picture could not be decoded";
+        p.pictureProblem = Tr("its picture could not be decoded");
         return;
     }
     p.picture = picture;
@@ -1076,15 +950,15 @@ static void ReadUCDPicture(const std::string& path, UCDPreview& p,
 
 // Friendly name of the primary content type a UCD descriptor announces.
 static std::string UCDDescriptorName(const std::string& descriptor) {
-    if (descriptor == "UCDoc")    return "multi-page document";
-    if (descriptor == "UCForm")   return "saveable / fillable form";
-    if (descriptor == "UCVector") return "vector graphics";
-    if (descriptor == "UCWindow") return "window / UI description";
-    if (descriptor == "UCBitmap") return "bitmap graphics, layered";
-    if (descriptor == "UCVideo")  return "video";
-    if (descriptor == "UCAudio")  return "audio";
-    if (descriptor == "UC3D")     return "3D scene / model";
-    return "unknown content type";
+    if (descriptor == "UCDoc")    return Tr("multi-page document");
+    if (descriptor == "UCForm")   return Tr("saveable / fillable form");
+    if (descriptor == "UCVector") return Tr("vector graphics");
+    if (descriptor == "UCWindow") return Tr("window / UI description");
+    if (descriptor == "UCBitmap") return Tr("bitmap graphics, layered");
+    if (descriptor == "UCVideo")  return TrC("content type", "video");
+    if (descriptor == "UCAudio")  return TrC("content type", "audio");
+    if (descriptor == "UC3D")     return Tr("3D scene / model");
+    return Tr("unknown content type");
 }
 
 // Human-readable summary of a *.ucd file for the details popup (and the text
@@ -1093,65 +967,65 @@ static std::string BuildUCDDetailsText(const std::string& path,
                                        const UCDPreview& ucd, bool thumbShown) {
     const UCD::Header& hdr = ucd.header;
     std::ostringstream os;
-    os << "UltraCanvas Document (UCD)\n\n";
-    os << "File: " << BaseName(path) << "\n";
-    os << "Path: " << path << "\n";
+    os << Tr("UltraCanvas Document (UCD)") << "\n\n";
+    os << Tr("File") << ": " << BaseName(path) << "\n";
+    os << Tr("Path") << ": " << path << "\n";
     std::error_code ec;
     auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-    if (!ec) os << "Size: " << HumanSize(sz) << "\n";
+    if (!ec) os << Tr("Size") << ": " << BarSize(sz) << "\n";
     if (!ucd.valid) {
-        os << "\nNot a UCD v2 container: " << ucd.problem << ".\n";
+        os << "\n" << TrF("Not a UCD v2 container: {0}.", ucd.problem) << "\n";
         return os.str();
     }
-    os << "Container: UCD v" << static_cast<int>(hdr.versionMajor) << "."
+    os << Tr("Container") << ": UCD v" << static_cast<int>(hdr.versionMajor) << "."
        << static_cast<int>(hdr.versionMinor)
        << " (" << hdr.descriptor << " \xE2\x80\x94 "
        << UCDDescriptorName(hdr.descriptor) << ")\n";
-    os << "Body encoding: "
-       << (hdr.bodyEncoding == 0 ? "binary" :
-           hdr.bodyEncoding == 1 ? "XML text (debug)" :
-           hdr.bodyEncoding == 2 ? "JSON text (debug)" : "unknown") << "\n";
+    os << Tr("Body encoding") << ": "
+       << (hdr.bodyEncoding == 0 ? TrC("encoding", "binary") :
+           hdr.bodyEncoding == 1 ? Tr("XML text (debug)") :
+           hdr.bodyEncoding == 2 ? Tr("JSON text (debug)") : TrC("encoding", "unknown")) << "\n";
     const uint8_t compression = static_cast<uint8_t>(hdr.defaultCompression);
-    os << "Compression: "
-       << (compression == 0 ? "none" :
-           compression == 1 ? "deflate" :
-           compression == 2 ? "gzip" :
-           compression == 3 ? "LZMA" : "unknown") << "\n";
+    os << Tr("Compression") << ": "
+       << (compression == 0 ? TrC("compression", "none") :
+           compression == 1 ? std::string("deflate") :
+           compression == 2 ? std::string("gzip") :
+           compression == 3 ? std::string("LZMA") : TrC("compression", "unknown")) << "\n";
     // The cipher is always XChaCha20-Poly1305; byte 16 says where its key
     // comes from (spec 2.3).
-    os << "Encryption: "
-       << (!hdr.IsEncrypted() ? "none" :
-           hdr.keySource == 1 ? "XChaCha20-Poly1305, key from a password (Argon2id)" :
-           hdr.keySource == 2 ? "XChaCha20-Poly1305, key from SuperVault remote authorization" :
-                                "XChaCha20-Poly1305")
-       << (hdr.IsPrivate() ? " (private)" : "") << "\n";
+    os << Tr("Encryption") << ": "
+       << (!hdr.IsEncrypted() ? TrC("encryption", "none") :
+           hdr.keySource == 1 ? TrF("{0}, key from a password (Argon2id)", "XChaCha20-Poly1305") :
+           hdr.keySource == 2 ? TrF("{0}, key from SuperVault remote authorization", "XChaCha20-Poly1305") :
+                                std::string("XChaCha20-Poly1305"))
+       << (hdr.IsPrivate() ? " " + Tr("(private)") : std::string()) << "\n";
     if (ucd.picture) {
-        os << "Image: " << ucd.picture->GetWidth() << " x " << ucd.picture->GetHeight() << " px, "
-           << ucd.layers << (ucd.layers == 1 ? " layer" : " layers") << "\n";
+        os << Tr("Image") << ": " << ucd.picture->GetWidth() << " x " << ucd.picture->GetHeight() << " px, "
+           << TrN("{n} layer", "{n} layers", ucd.layers) << "\n";
     }
     if (hdr.HasThumbnail()) {
-        os << "Thumbnail: " << (hdr.ThumbnailIsPng() ? "PNG" : "HEIC") << ", "
-           << HumanSize(hdr.thumbnailLength)
-           << (ucd.picture ? "" : thumbShown ? " (shown)" : " (could not be decoded)") << "\n";
+        os << Tr("Thumbnail") << ": " << (hdr.ThumbnailIsPng() ? "PNG" : "HEIC") << ", "
+           << BarSize(hdr.thumbnailLength)
+           << (ucd.picture ? std::string() : " " + (thumbShown ? Tr("(shown)") : Tr("(could not be decoded)"))) << "\n";
     } else {
-        os << "Thumbnail: none\n";
+        os << Tr("Thumbnail") << ": " << TrC("thumbnail", "none") << "\n";
     }
     // What the pane shows, as a row of its own (a line with a colon is one).
     if (ucd.picture) {
-        os << "Shown: the image at full size, its layers composited"
-           << (hdr.IsEncrypted() ? " (unlocked with its password)" : "") << "\n";
+        os << Tr("Shown") << ": " << Tr("the image at full size, its layers composited")
+           << (hdr.IsEncrypted() ? " " + Tr("(unlocked with its password)") : std::string()) << "\n";
     } else if (ucd.lockedByPassword) {
-        os << "Shown: "
-           << (thumbShown ? "the thumbnail - Unlock (in the bar below, or Enter) shows the image itself"
-                          : "nothing until it is unlocked - Unlock (in the bar below, or Enter) shows the image")
+        os << Tr("Shown") << ": "
+           << (thumbShown ? Tr("the thumbnail - Unlock (in the bar below, or Enter) shows the image itself")
+                          : Tr("nothing until it is unlocked - Unlock (in the bar below, or Enter) shows the image"))
            << "\n";
     } else if (!ucd.pictureProblem.empty()) {
-        os << "Shown: "
-           << (thumbShown ? "the thumbnail - the image itself is not (" + ucd.pictureProblem + ")"
-                          : "nothing - the image is not (" + ucd.pictureProblem + ") and there is no thumbnail")
+        os << Tr("Shown") << ": "
+           << (thumbShown ? TrF("the thumbnail - the image itself is not ({0})", ucd.pictureProblem)
+                          : TrF("nothing - the image is not ({0}) and there is no thumbnail", ucd.pictureProblem))
            << "\n";
     } else {
-        os << "\nPreview only \xE2\x80\x94 the viewer shows the thumbnail the document carries.\n";
+        os << "\n" << Tr("Preview only \xE2\x80\x94 the viewer shows the thumbnail the document carries.") << "\n";
     }
     return os.str();
 }
@@ -1531,7 +1405,7 @@ void UltraCanvasMediaSurface::DrawCurrent(IRenderContext* ctx, const Rect2Df& b)
     if (!image || !image->IsValid()) {
         // A picture whose pixels would not decode says so; the reason is in
         // the info bar and the Details panel.
-        const std::string text = HasDecodeFailure() ? std::string("Cannot decode this picture") : emptyText;
+        const std::string text = HasDecodeFailure() ? Tr("Cannot decode this picture") : emptyText;
         if (text.empty()) return;
         ctx->SetFontSize(16);
         ctx->SetTextPaint(Color(130, 130, 140, 255));
@@ -1688,6 +1562,11 @@ void UltraCanvasMediaSurface::ApplyZoomFactorAtCursor(double factor,
     }
 }
 
+bool UltraCanvasMediaSurface::OnWheelTravel(const UCEvent& event) {
+    // The picture zooms by the travel as it comes (HandleWheelZoom).
+    return HandleWheelZoom(event);
+}
+
 bool UltraCanvasMediaSurface::OnEvent(const UCEvent& event) {
     auto* app = UltraCanvasApplication::GetInstance();
     switch (event.type) {
@@ -1833,10 +1712,13 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, std::string
 
 bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileSaveImageSize& size,
                                             std::string& error) {
-    if (!image || !image->IsValid()) { error = "No image to save"; return false; }
+    if (!image || !image->IsValid()) { error = Tr("No image to save"); return false; }
 #ifdef HAS_LIBVIPS
     try {
         vips::VImage v = image->GetVImage();
+        // A drawing's text is drawn while the picture is written.
+        std::optional<TextEngineLock> textEngine;
+        if (IsRedrawableDrawing(v)) textEngine.emplace();
         int q = ((rotationQuarters % 4) + 4) % 4;
         v = DrawnForSize(v, size, q);
         PixelFX::PFXImage p(v);
@@ -1859,7 +1741,7 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
         }
         if (!PixelFX::FileIO::Save(p, path)) {
             error = PixelFX::GetLastError();
-            if (error.empty()) error = "Save failed";
+            if (error.empty()) error = Tr("Save failed");
             return false;
         }
         return true;
@@ -1867,12 +1749,12 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
         error = e.what();
         return false;
     } catch (...) {
-        error = "Unknown error during save";
+        error = Tr("Unknown error during save");
         return false;
     }
 #else
     (void)size;
-    error = "Saving requires libvips support";
+    error = Tr("Saving requires libvips support");
     return false;
 #endif
 }
@@ -1880,13 +1762,16 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height,
                                                  std::string& error, int maxEdge,
                                                  const FileSaveImageSize& size) const {
-    if (!image || !image->IsValid()) { error = "No image to print"; return false; }
+    if (!image || !image->IsValid()) { error = Tr("No image to print"); return false; }
 #ifdef HAS_LIBVIPS
     try {
         // What SaveProcessed writes at the picture's own size: the colour
         // adjustments, then the turn, then the mirror.
         const int q = ((rotationQuarters % 4) + 4) % 4;
-        PixelFX::PFXImage p(DrawnForSize(image->GetVImage(), size, q));
+        const vips::VImage v = image->GetVImage();
+        std::optional<TextEngineLock> textEngine;   // as in SaveProcessed
+        if (IsRedrawableDrawing(v)) textEngine.emplace();
+        PixelFX::PFXImage p(DrawnForSize(v, size, q));
         p = ApplyColourAdjustments(p, adjust);
         if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
         else if (q == 2) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D180);
@@ -1898,7 +1783,7 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
             p = PixelFX::Resample::Resize(p, static_cast<double>(maxEdge) / longEdge);
         UCRasterLayer layer;
         if (!layer.FromPixelFX(p) || !layer.IsValid()) {
-            error = "The picture could not be read for printing";
+            error = Tr("The picture could not be read for printing");
             return false;
         }
         width = layer.GetWidth();
@@ -1909,12 +1794,12 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
         error = e.what();
         return false;
     } catch (...) {
-        error = "Unknown error while preparing the picture";
+        error = Tr("Unknown error while preparing the picture");
         return false;
     }
 #else
     (void)rgba; (void)width; (void)height; (void)maxEdge; (void)size;
-    error = "Printing a picture requires libvips support";
+    error = Tr("Printing a picture requires libvips support");
     return false;
 #endif
 }
@@ -1997,6 +1882,7 @@ std::shared_ptr<UltraCanvasUIElement> UltraCanvasMediaViewer::BuildAdjustSlider(
     // Continuous: these are fractional ranges (gamma 0.2..3.0, a channel gain
     // 0..2), where any snapping increment would cost most of the scale.
     sld->SetStep(0.0f);
+    sld->SetFocusOnClick(false);   // Left / Right go on browsing the files
     sld->SetValue(value);
     sld->onValueChanged = [this, onChange, lbl, caption_text](float v) {
         lbl->SetText(caption_text(v));
@@ -2072,19 +1958,22 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
 
     IconOnly(toolbar->AddButton("mv_open", "", ViewerIconPath("folder-open.svg"),
                                 [this] { ShowOpenDialog(); }),
-             "Open a file or folder");
-    // Always on the row, greyed where the file on show does not print
-    // (ApplyToolAvailability).
+             Tr("Open a file or folder"));
+    // Save as and Print are always on the row, greyed where the file on show
+    // has nothing to save or does not print (ApplyToolAvailability).
+    IconOnly(toolbar->AddButton("mv_save", "", ViewerIconPath("save.svg"),
+                                [this] { ShowSaveDialog(); }),
+             Tr("Save as") + "\xE2\x80\xA6 (Ctrl+S)");
     IconOnly(toolbar->AddButton("mv_print", "", ViewerIconPath("print.svg"),
                                 [this] { Print(); }),
              Tr("Print") + " (Ctrl+P)");
     toolbar->AddSeparator("mv_sep0");
     IconOnly(toolbar->AddButton("mv_prev", "", ViewerIconPath("angle-left.svg"),
                                 [this] { Previous(); }),
-             "Previous file (Left)");
+             Tr("Previous file (Left)"));
     IconOnly(toolbar->AddButton("mv_next", "", ViewerIconPath("angle-right.svg"),
                                 [this] { Next(); }),
-             "Next file (Right)");
+             Tr("Next file (Right)"));
     toolbar->AddSeparator("mv_sep1");
     // The icon and tooltip follow the slideshow: play, then pause while it
     // runs (SyncPlayButton).
@@ -2107,16 +1996,20 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         dd->SetSelectedIndex(1, false);      // 5 s, the default
     }
     {
-        auto dd = toolbar->AddDropdownButton("mv_trans", "",
-                { "None", "Cross fade", "Fade out/in", "Slide H", "Slide V", "Zoom" },
-                [this](const std::string& s) {
+        // The names as the person reads them, in the order of `kinds`: the
+        // callback is handed the chosen text, so it is looked up in the very
+        // list the box was filled from, whatever the language.
+        const std::vector<std::string> names = {
+            TrC("transition", "None"), TrC("transition", "Cross fade"), TrC("transition", "Fade out/in"),
+            TrC("transition", "Slide H"), TrC("transition", "Slide V"), TrC("transition", "Zoom") };
+        static const MediaTransition kinds[] = {
+            MediaTransition::NoTransition, MediaTransition::CrossFade, MediaTransition::FadeOutIn,
+            MediaTransition::SlideHorizontal, MediaTransition::SlideVertical, MediaTransition::ZoomFade };
+        auto dd = toolbar->AddDropdownButton("mv_trans", "", names,
+                [this, names](const std::string& s) {
                     MediaTransition t = MediaTransition::CrossFade;
-                    if      (s == "None")        t = MediaTransition::NoTransition;
-                    else if (s == "Cross fade")  t = MediaTransition::CrossFade;
-                    else if (s == "Fade out/in") t = MediaTransition::FadeOutIn;
-                    else if (s == "Slide H")     t = MediaTransition::SlideHorizontal;
-                    else if (s == "Slide V")     t = MediaTransition::SlideVertical;
-                    else if (s == "Zoom")        t = MediaTransition::ZoomFade;
+                    for (size_t i = 0; i < names.size(); ++i)
+                        if (s == names[i]) t = kinds[i];
                     SetTransition(t);
                 });
         dd->SetTooltip(Tr("Slideshow transition"));
@@ -2131,50 +2024,52 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
 
     IconOnly(toolbar->AddButton("mv_zoomout", "", ViewerIconPath("zoom-out.svg"),
                                  [this] { ZoomOut(); }),
-             "Zoom out (-)");
-    toolbar->AddDropdownButton("mv_zoom", "",
-            { "Fit", "25%", "50%", "75%", "100%", "150%", "200%", "400%" },
-            [this](const std::string& s) {
-                if (s == "Fit") ZoomToFit();
-                else            ZoomPercentAction(std::atof(s.c_str()));
-            })->SetTooltip(Tr("Zoom level"));
+             Tr("Zoom out (-)"));
+    {
+        // "Fit" in the person's language is the box's first item, and what the
+        // callback is handed when it is chosen.
+        const std::string fitText = Tr("Fit");
+        toolbar->AddDropdownButton("mv_zoom", "",
+                { fitText, "25%", "50%", "75%", "100%", "150%", "200%", "400%" },
+                [this, fitText](const std::string& s) {
+                    if (s == fitText) ZoomToFit();
+                    else              ZoomPercentAction(std::atof(s.c_str()));
+                })->SetTooltip(Tr("Zoom level"));
+    }
     IconOnly(toolbar->AddButton("mv_zoomin", "", ViewerIconPath("zoom-in.svg"),
                                  [this] { ZoomIn(); }),
-             "Zoom in (+)");
+             Tr("Zoom in (+)"));
     IconOnly(toolbar->AddButton("mv_fit", "", ViewerIconPath("zoom-fit.svg"),
                                  [this] { ZoomToFit(); }),
-             "Fit to window");
+             Tr("Fit to window"));
     toolbar->AddSeparator("mv_sep3");
     IconOnly(toolbar->AddButton("mv_rotl", "", ViewerIconPath("rotate-left.svg"),
                                  [this] { if (surface) surface->RotateBy(-1); }),
-             "Rotate left");
+             Tr("Rotate left"));
     IconOnly(toolbar->AddButton("mv_rotr", "", ViewerIconPath("rotate-right.svg"),
                                  [this] { if (surface) surface->RotateBy(1); }),
-             "Rotate right");
+             Tr("Rotate right"));
     IconOnly(toolbar->AddButton("mv_mirh", "", ViewerIconPath("mirror-h.svg"),
                                  [this] { if (surface) surface->ToggleFlipHorizontal(); }),
-             "Mirror horizontally");
+             Tr("Mirror horizontally"));
     IconOnly(toolbar->AddButton("mv_mirv", "", ViewerIconPath("mirror-v.svg"),
                                  [this] { if (surface) surface->ToggleFlipVertical(); }),
-             "Mirror vertically");
+             Tr("Mirror vertically"));
     toolbar->AddSeparator("mv_sep4");
     // The panel follows the toggle only while the shown file takes colour
     // adjustments (ApplyToolAvailability); the toggle remembers it meanwhile.
     IconOnly(toolbar->AddToggleButton("mv_adjust", "", ViewerIconPath("settings-sliders.svg"),
             [this](bool on) { adjustPanelOpen = on; ApplyToolAvailability(); }),
-            "Adjustments: gamma, brightness, colour, sharpen");
+            Tr("Adjustments: gamma, brightness, colour, sharpen"));
     IconOnly(toolbar->AddButton("mv_curves", "", ViewerIconPath("curves.svg"),
                                  [this] { ShowCurvesDialog(); }),
-             "Curves");
-    IconOnly(toolbar->AddButton("mv_save", "", ViewerIconPath("save.svg"),
-                                 [this] { ShowSaveDialog(); }),
-             "Save as\xE2\x80\xA6");
+             Tr("Curves"));
     IconOnly(toolbar->AddButton("mv_unlock", "", ViewerIconPath("unlock.svg"),
                                  [this] { Unlock(); }),
-             "Unlock: show this password-protected file (Enter)");
+             Tr("Unlock: show this password-protected file (Enter)"));
     IconOnly(toolbar->AddButton("mv_repair", "", ViewerIconPath("repair.svg"),
                                  [this] { RepairVideo(); }),
-             "Repair: write a copy of this damaged video that plays");
+             Tr("Repair: write a copy of this damaged video that plays"));
     AddChild(toolbar);
 
     // ----- ADJUSTMENTS PANEL (hidden until "Adjust" is toggled) -----
@@ -2187,17 +2082,17 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     adjustPanel->SetVisible(false);
 
-    adjustPanel->AddChild(BuildAdjustSlider("adj_gamma", "Gamma", 0.2f, 3.0f, 1.0f,
+    adjustPanel->AddChild(BuildAdjustSlider("adj_gamma", Tr("Gamma"), 0.2f, 3.0f, 1.0f,
             [this](float v) { adjustments.gamma = v; ApplyAdjustments(); }));
-    adjustPanel->AddChild(BuildAdjustSlider("adj_bright", "Brightness", 0.2f, 2.5f, 1.0f,
+    adjustPanel->AddChild(BuildAdjustSlider("adj_bright", Tr("Brightness"), 0.2f, 2.5f, 1.0f,
             [this](float v) { adjustments.brightness = v; ApplyAdjustments(); }));
-    adjustPanel->AddChild(BuildAdjustSlider("adj_red", "Red", 0.0f, 2.0f, 1.0f,
+    adjustPanel->AddChild(BuildAdjustSlider("adj_red", Tr("Red"), 0.0f, 2.0f, 1.0f,
             [this](float v) { adjustments.red = v; ApplyAdjustments(); }));
-    adjustPanel->AddChild(BuildAdjustSlider("adj_green", "Green", 0.0f, 2.0f, 1.0f,
+    adjustPanel->AddChild(BuildAdjustSlider("adj_green", Tr("Green"), 0.0f, 2.0f, 1.0f,
             [this](float v) { adjustments.green = v; ApplyAdjustments(); }));
-    adjustPanel->AddChild(BuildAdjustSlider("adj_blue", "Blue", 0.0f, 2.0f, 1.0f,
+    adjustPanel->AddChild(BuildAdjustSlider("adj_blue", Tr("Blue"), 0.0f, 2.0f, 1.0f,
             [this](float v) { adjustments.blue = v; ApplyAdjustments(); }));
-    adjustPanel->AddChild(BuildAdjustSlider("adj_sharp", "Sharpen", 0.0f, 3.0f, 0.0f,
+    adjustPanel->AddChild(BuildAdjustSlider("adj_sharp", Tr("Sharpen"), 0.0f, 3.0f, 0.0f,
             [this](float v) { adjustments.sharpen = v; ApplyAdjustments(); }));
 
     // Auto-optimise latches (it is a state of the adjustments, not an action),
@@ -2215,7 +2110,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         return b;
     };
-    auto autoBtn = makeAdjustButton("adj_auto", "wand.svg", "Auto-optimise");
+    auto autoBtn = makeAdjustButton("adj_auto", "wand.svg", Tr("Auto-optimise"));
     autoBtn->SetCanToggled(true);
     autoBtn->onToggle = [this](bool on) {
         adjustments.autoOptimize = on;
@@ -2224,7 +2119,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     adjustResetters.push_back([b = autoBtn.get()] { b->SetPressed(false); });
     adjustPanel->AddChild(autoBtn);
 
-    auto resetBtn = makeAdjustButton("adj_reset", "reload.svg", "Reset adjustments");
+    auto resetBtn = makeAdjustButton("adj_reset", "reload.svg", Tr("Reset adjustments"));
     resetBtn->onClick = [this] { ResetAdjustments(); };
     adjustPanel->AddChild(resetBtn);
     AddChild(adjustPanel);
@@ -2277,6 +2172,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
     // ----- SPREADSHEET VIEW (shown for ODS / CSV / TSV) -----
     {
         auto sv = std::make_shared<UltraCanvasSpreadsheet>("MV_Sheet", 0, 0, 0, 0);
+        sv->onUndoStackChange = [this] { sheetEdited = true; };   // Save as writes the sheet, not the file
         sv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         sv->SetVisible(false);
@@ -2290,7 +2186,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         mv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         mv->onLoadError = [this](const std::string& err) {
-            if (infoLabel) infoLabel->SetText("Failed to open 3D model: " + err);
+            if (infoLabel) infoLabel->SetText(TrF("Failed to open 3D model: {0}", err));
         };
         mv->SetVisible(false);
         modelView = mv;
@@ -2380,6 +2276,9 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         auto nv = std::make_shared<UltraCanvasTextArea>("MV_Note", 0, 0, 0, 0);
         nv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        // Its own dark colours in either theme: left following, a light
+        // theme coming round again turned it into a white page.
+        nv->SetFollowTheme(false);
         nv->ApplyDarkTheme();
         nv->SetBackgroundColor(Color(24, 24, 28, 255));
         nv->SetFontSize(12);
@@ -2627,7 +2526,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         look.backgroundColor       = panelBg;
         look.headerBackgroundColor = Color(34, 34, 42, 255);
         look.borderColor           = Color(255, 255, 255, 50);
-        look.cornerRadius          = 8.0f;
+        look.cornerRadius          = ThemeRadius::Surface;
         look.titleFont.fontSize    = 12.0f;
         look.titleFont.fontWeight  = FontWeight::Bold;
         look.titleColor            = Color(232, 232, 238, 255);
@@ -2646,6 +2545,10 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         auto dv = std::make_shared<UltraCanvasTextArea>("MV_Details_Text", 0, 0, 0, 0);
         dv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        // Dark as the panel around it, in either theme: left following, a
+        // light theme coming round again showed the facts black on white
+        // inside the dark frame.
+        dv->SetFollowTheme(false);
         dv->ApplyDarkTheme();
         dv->SetBackgroundColor(panelBg);
         dv->SetBorders(0.0f, Colors::Transparent);
@@ -2732,7 +2635,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         ringStyle.arcColor   = Color(200, 200, 212, 255);
         ringStyle.trackColor = Color(255, 255, 255, 28);
         ring->SetStyle(ringStyle);
-        ring->SetAccessibleName("Loading");
+        ring->SetAccessibleName(Tr("Loading"));
         ring->layoutItem.SetPositionType(CSSLayout::PositionType::Absolute);
         ring->SetZIndex(OverlayZOrder::Controls);
         ring->SetVisible(false);
@@ -2804,7 +2707,7 @@ namespace {
         if (!layout->ExportToPdf(bytes, error)) return WordPagesResult::Failed;
         auto pages = PDFEngineFactory::Create();
         if (!pages || !pages->OpenFromBytes(bytes)) {
-            error = "its pages could not be shown";
+            error = Tr("its pages could not be shown");
             return WordPagesResult::Failed;
         }
         out = std::move(pages);
@@ -2817,11 +2720,11 @@ namespace {
 namespace {
     // What the details panel calls a file the document view shows.
     std::string DocumentTypeName(const std::string& path) {
-        if (!UltraCanvasMediaViewer::IsWordProcessingFile(path)) return "PDF document";
+        if (!UltraCanvasMediaViewer::IsWordProcessingFile(path)) return Tr("PDF document");
         std::string ext = LowerExt(path);
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-        return "Word-processing document (" + ext + ")";
+        return TrF("Word-processing document ({0})", ext);
     }
 }
 
@@ -2996,9 +2899,9 @@ void UltraCanvasMediaViewer::OpenAttachment(size_t index) {
     // A program or script would run if it were opened (FileAssociations).
     if (FileAssociations::RunsCodeWhenOpened(name)) {
         UltraCanvasAlert::Confirm(
-            "\"" + name + "\" is a program or a script, which would run if it were opened. "
-            "The preview does not open it.\n\nWould you like to save it instead?",
-            "Open attachment", [this, index](bool save) { if (save) SaveAttachment(index); }, GetWindow());
+            TrF("\"{0}\" is a program or a script, which would run if it were opened. "
+                "The preview does not open it.\n\nWould you like to save it instead?", name),
+            Tr("Open attachment"), [this, index](bool save) { if (save) SaveAttachment(index); }, GetWindow());
         return;
     }
     // Written to a folder of its own in the viewer's cache (a file of the
@@ -3007,8 +2910,8 @@ void UltraCanvasMediaViewer::OpenAttachment(size_t index) {
     SweepOpenedAttachmentsOnce();
     const std::string cache = DiskCache::Directory(kOpenedAttachmentsCache);
     if (cache.empty()) {
-        UltraCanvasAlert::Error("There is no folder to open \"" + name + "\" from: the cache folder cannot be made.",
-                                "Open attachment", nullptr, GetWindow());
+        UltraCanvasAlert::Error(TrF("There is no folder to open \"{0}\" from: the cache folder cannot be made.", name),
+                                Tr("Open attachment"), nullptr, GetWindow());
         return;
     }
     std::error_code ec;
@@ -3020,8 +2923,8 @@ void UltraCanvasMediaViewer::OpenAttachment(size_t index) {
         std::ofstream out(file, std::ios::binary);
         out.write(reinterpret_cast<const char*>(part.data.data()), static_cast<std::streamsize>(part.data.size()));
         if (!out) {
-            UltraCanvasAlert::Error("\"" + name + "\" could not be written to " + PathToUtf8(folder) + ".",
-                                    "Open attachment", nullptr, GetWindow());
+            UltraCanvasAlert::Error(TrF("\"{0}\" could not be written to {1}.", name, PathToUtf8(folder)),
+                                    Tr("Open attachment"), nullptr, GetWindow());
             return;
         }
     }
@@ -3038,13 +2941,13 @@ void UltraCanvasMediaViewer::OpenAttachment(size_t index) {
     if (FileAssociations::HasDefaultApplication(path)) {
         std::string error;
         if (!FileAssociations::OpenWithDefaultApplication({ path }, error)) {
-            UltraCanvasAlert::Error(error.empty() ? "The system could not open \"" + name + "\"." : error,
-                                    "Open attachment", nullptr, GetWindow());
+            UltraCanvasAlert::Error(error.empty() ? TrF("The system could not open \"{0}\".", name) : error,
+                                    Tr("Open attachment"), nullptr, GetWindow());
         }
         return;
     }
-    UltraCanvasAlert::Confirm("No application opens \"" + name + "\".\n\nWould you like to save it instead?",
-                              "Open attachment", [this, index](bool save) { if (save) SaveAttachment(index); },
+    UltraCanvasAlert::Confirm(TrF("No application opens \"{0}\".\n\nWould you like to save it instead?", name),
+                              Tr("Open attachment"), [this, index](bool save) { if (save) SaveAttachment(index); },
                               GetWindow());
 }
 
@@ -3053,7 +2956,7 @@ void UltraCanvasMediaViewer::SaveAttachment(size_t index) {
     const MailPart part = webArchive->attachments[index];
     const std::string name = AttachmentFileName(part.filename);
     FileDialogOptions opts;
-    opts.SetTitle("Save attachment").SetDefaultFileName(name).SetParentWindow(GetWindow());
+    opts.SetTitle(Tr("Save attachment")).SetDefaultFileName(name).SetParentWindow(GetWindow());
     for (const UserFolderInfo& folder : GetWellKnownUserFolders()) {
         if (folder.kind == UserFolderKind::Downloads) { opts.SetInitialDirectory(folder.path); break; }
     }
@@ -3061,19 +2964,19 @@ void UltraCanvasMediaViewer::SaveAttachment(size_t index) {
     const std::string ext = LowerExt(name);
     if (!ext.empty() && ext.find('/') == std::string::npos)
         opts.AddFilter(part.mediaType.empty() ? "*." + ext : part.mediaType, ext);
-    opts.AddFilter("All files", "*");
+    opts.AddFilter(Tr("All files"), "*");
     opts.saveSettingsButton = false;   // written as it is, not by a format's writer
     UltraCanvasFileLoader::SaveFileDialog(opts, [this, part, name](DialogResult result, const std::string& chosen) {
         if (result != DialogResult::OK || chosen.empty()) return;
         std::string error;
         if (!UltraCanvasFileLoader::SaveFile(chosen, part.data, error)) {
-            UltraCanvasAlert::Error("\"" + name + "\" could not be written to " + chosen +
-                                    (error.empty() ? std::string(".") : ": " + error),
-                                    "Save attachment", nullptr, GetWindow());
+            UltraCanvasAlert::Error(error.empty() ? TrF("\"{0}\" could not be written to {1}.", name, chosen)
+                                                  : TrF("\"{0}\" could not be written to {1}: {2}", name, chosen, error),
+                                    Tr("Save attachment"), nullptr, GetWindow());
             return;
         }
         UltraCanvasFileLoader::NotifyRecentFile(chosen);
-        if (infoLabel) infoLabel->SetText("Saved: " + BaseName(chosen));
+        if (infoLabel) infoLabel->SetText(TrF("Saved: {0}", BaseName(chosen)));
     });
 }
 
@@ -3166,7 +3069,24 @@ std::vector<std::string> UltraCanvasMediaViewer::EnumerateFolder(const std::stri
         std::error_code fec;
         if (it->is_regular_file(fec)) {
             std::string p = PathToUtf8(it->path());
-            if (IsSupportedMedia(p)) out.push_back(p);
+            if (IsSupportedMedia(p)) {
+                out.push_back(p);
+                continue;
+            }
+#ifdef ULTRACANVAS_IOS
+            // iCloud keeps a file it has not put on the device as a hidden
+            // stand-in, ".Name.ext.icloud": listed as the file it stands for,
+            // which is downloaded when it is reached (DownloadCurrent). Only
+            // here, where it can be: as a file display lists it.
+            std::string name;
+            uint64_t size = 0;
+            if (FolderAccess::ReadCloudPlaceholder(p, name, size)) {
+                const fs::path real = it->path().parent_path() / UltraCanvas::PathFromUtf8(name);
+                const std::string realPath = PathToUtf8(real);
+                std::error_code rec;
+                if (!fs::exists(real, rec) && IsSupportedMedia(realPath)) out.push_back(realPath);
+            }
+#endif
         }
     }
     std::sort(out.begin(), out.end());
@@ -3269,6 +3189,7 @@ void UltraCanvasMediaViewer::ForgetFileList() {
     fileRequest = nullptr;
     requestedFiles.clear();
     missingFiles.clear();
+    downloadedFiles.clear();
     ++listGeneration;
 }
 
@@ -3335,6 +3256,55 @@ void UltraCanvasMediaViewer::FetchCurrent() {
     RequestListFile(currentIndex);
 }
 
+bool UltraCanvasMediaViewer::NeedsDownloading(const std::string& path) const {
+    return !path.empty() && !downloadedFiles.count(path) && FolderAccess::NeedsDownload(path);
+}
+
+void UltraCanvasMediaViewer::DownloadCurrent() {
+    const std::string path = playlist[currentIndex];
+    // Nothing of the previous file stays on show under the ring - and the
+    // name above it, the position and "loading" below it, are this one's.
+    ReleaseViewBackends();
+    ShowView(MediaKind::Image);
+    ucdDetails.clear();
+    shownDocumentPdf.clear();
+    locked = MediaLock::NotLocked;
+    unlocked = false;
+    fetchingCurrent = true;
+    downloadingPath = path;
+    if (surface) surface->SetEmptyText("");
+    ShowLoadingRing(true);
+    UpdateToolAvailability();
+    UpdateTransparencyPalette();
+    UpdateInfoBar();
+    if (IsDetailsVisible()) UpdateDetailedInfo();
+    UpdateAbsenceWatch();
+    ReportCurrentFile(path);
+    InvalidateLayout();
+    RequestRedraw();
+    std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
+    FolderAccess::Download(path, [self, this, path, generation = listGeneration](
+                                         bool ok, const std::string& why) {
+        // On the UI thread, as every answer is.
+        if (self.expired()) return;
+        if (ok && onFileDownloaded) onFileDownloaded(path);
+        // Another list took over, or the browsing moved on: the file is on
+        // the device for when it is reached again.
+        if (generation != listGeneration || downloadingPath != path) return;
+        if (ok) {
+            downloadedFiles.insert(path);
+            LoadCurrent(false);
+            return;
+        }
+        EndLoading();
+        if (surface) surface->SetEmptyText(TrF("\"{0}\" could not be downloaded: {1}", BaseName(path), why));
+        UpdateInfoBar();
+        if (IsDetailsVisible()) UpdateDetailedInfo();
+        RequestRedraw();
+        PrepareNeighbours();
+    });
+}
+
 // ===== THE SWIPE =====
 
 namespace {
@@ -3384,6 +3354,8 @@ void UltraCanvasMediaViewer::PrepareNeighbours() {
         }
         if (neighbourWorking || bounds.width <= 0 || bounds.height <= 0) continue;
         if (ClassifyFile(playlist[index]) != MediaKind::Image) continue;
+        // Not on the device: downloaded when it is reached, not ahead of it.
+        if (NeedsDownloading(playlist[index])) continue;
         const Neighbour* have = FindNeighbour(index);
         if (have && have->bounds.width == bounds.width && have->bounds.height == bounds.height) continue;
 
@@ -3590,6 +3562,7 @@ void UltraCanvasMediaViewer::EndLoading() {
     if (!IsLoading()) return;
     loadingPath.clear();
     fetchingCurrent = false;
+    downloadingPath.clear();
     if (surface) surface->SetEmptyText(Tr("No media"));
     ShowLoadingRing(false);
     UpdateInfoBar();
@@ -3648,6 +3621,7 @@ void UltraCanvasMediaViewer::ReleaseViewBackends() {
     DropPluginView();
     if (surface) surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
     ucdDetails.clear();
+    fileOpened = false;
     locked = MediaLock::NotLocked;
     unlocked = false;   // what a password opened is closed with the rest
     // A stopped clip is still an OPEN clip: the decoder keeps the file until
@@ -3716,8 +3690,8 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
     // One toggle button per kind of file rather than a list of extensions:
     // each supported extension goes to the kind the viewer would show it as.
     enum Group { Images, Audio, Video, Documents, Text, GroupCount };
-    static const char* const groupNames[GroupCount] = {
-        "Images", "Audio", "Video", "Documents", "Text" };
+    const std::string groupNames[GroupCount] = {
+        Tr("Images"), Tr("Audio"), Tr("Video"), Tr("Documents"), TrC("file type", "Text") };
     std::vector<std::string> groups[GroupCount];
     for (const std::string& e : SupportedOpenExtensions()) {
         switch (ClassifyFile("file." + e)) {
@@ -3737,7 +3711,7 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
     for (int g = 0; g < GroupCount; ++g) {
         if (!groups[g].empty()) opts.AddFilter(groupNames[g], groups[g]);
     }
-    opts.AddFilter("All files", std::vector<std::string>{ "*" })
+    opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(GetWindow());
     UltraCanvasFileLoader::OpenMultipleFilesDialog(opts,
             [this](DialogResult r, const std::vector<std::string>& files) {
@@ -3749,6 +3723,12 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
             });
 }
 
+// A kept password as text, for the call that takes it.
+static std::string BufferText(const UltraCryptSecureBuffer& buffer) {
+    return buffer.IsEmpty() ? std::string()
+                            : std::string(reinterpret_cast<const char*>(buffer.Data()), buffer.GetSize());
+}
+
 // ----- Save as -----
 // What Save writes follows what is on show. A drawing stays a drawing: every
 // vector type this build writes, and every bitmap type drawn sharp at the
@@ -3756,12 +3736,17 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
 // a PNG only, and not at all where the vector view showed it (a build whose
 // image pipeline has no SVG loader, Windows among them). A recording is
 // offered every audio type this build encodes. A picture - or a drawing
-// turned or mirrored here - is written with the edits baked in.
+// turned or mirrored here - is written with the edits baked in. Everything
+// else - a document, a page, text, a deck, a PDF, a sheet, an e-book, a 3D
+// model, a .ucd, a font - is offered its own type and the ones like it that
+// FileLoader converts it to (ConvertFile).
 
 void UltraCanvasMediaViewer::ShowSaveDialog() {
     if (!tools.save) return;
     if (activeKind == MediaKind::Audio) { ShowAudioSaveDialog(); return; }
     if (activeKind == MediaKind::Video) { ShowVideoSaveDialog(); return; }
+    const bool ownView = (activeKind != MediaKind::Image && activeKind != MediaKind::Vector) || pluginView;
+    if (ownView || ClassifyFile(GetCurrentPath()) == MediaKind::UCDoc) { ShowConvertedSaveDialog(); return; }
     if (auto drawing = DrawingToSave()) { ShowDrawingSaveDialog(drawing); return; }
     ShowImageSaveDialog();
 }
@@ -3809,11 +3794,11 @@ static bool ShownVideoHasTracks(const std::string& path) {
 static void ReportSave(UltraCanvasLabel* infoLabel, UltraCanvasWindowBase* window, const std::string& path,
                        bool ok, const std::string& error, const std::string& title) {
     if (ok) {
-        if (infoLabel) infoLabel->SetText("Saved: " + BaseName(path));
+        if (infoLabel) infoLabel->SetText(TrF("Saved: {0}", BaseName(path)));
         return;
     }
-    if (infoLabel) infoLabel->SetText("Save failed: " + error);
-    UltraCanvasDialogManager::ShowError("Could not save \"" + BaseName(path) + "\".\n" + error,
+    if (infoLabel) infoLabel->SetText(TrF("Save failed: {0}", error));
+    UltraCanvasDialogManager::ShowError(TrF("Could not save \"{0}\".", BaseName(path)) + "\n" + error,
                                         title, nullptr, window);
 }
 
@@ -3822,7 +3807,7 @@ static void ReportSave(UltraCanvasLabel* infoLabel, UltraCanvasWindowBase* windo
 static bool CopyShownFile(const std::string& source, const std::string& target, std::string& error) {
     if (source == target) return true;
     FileBytesResult read = UltraCanvasFileLoader::LoadFile(source, false);
-    if (!read.success) { error = read.error.empty() ? "Cannot read " + BaseName(source) : read.error; return false; }
+    if (!read.success) { error = read.error.empty() ? TrF("Cannot read {0}", BaseName(source)) : read.error; return false; }
     return UltraCanvasFileLoader::SaveFile(target, read.bytes, error);
 }
 
@@ -3846,9 +3831,60 @@ void UltraCanvasMediaViewer::ShowDrawingSaveDialog(std::shared_ptr<VectorStorage
                         : UltraCanvasFileLoader::SaveVectorDocument(*drawing, chosen, size, err);
                 ReportSave(infoLabel.get(), GetWindow(), chosen, ok, err, Tr("Save"));
                 if (ok && infoLabel && !size.IsOriginal() && UltraCanvasFileLoader::CanSaveImage(chosen))
-                    infoLabel->SetText("Saved: " + BaseName(chosen) + " at " + std::to_string(size.width) +
-                                       " x " + std::to_string(size.height) + " px");
+                    infoLabel->SetText(TrF("Saved: {0} at {1} x {2} px", BaseName(chosen), size.width, size.height));
             });
+}
+
+void UltraCanvasMediaViewer::ShowConvertedSaveDialog() {
+    const std::string source = GetCurrentPath();
+    FileDialogOptions opts;
+    opts.SetTitle(Tr("Save as"))
+        .SetDefaultFileName(BaseName(source))
+        .SetDefaultExtension(LowerExt(source))
+        .SetParentWindow(GetWindow());
+    // Settings only where the writer reads them: a layered image flattened
+    // into a bitmap type.
+    opts.saveSettingsButton = ClassifyFile(source) == MediaKind::UCDoc;
+    UltraCanvasFileLoader::AddConversionSaveTypes(opts, source);
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+        // (Browsed on meanwhile: the file asked about is the one saved.)
+        if (r == DialogResult::OK && !chosen.empty()) SaveConverted(source, chosen);
+    });
+}
+
+void UltraCanvasMediaViewer::SaveConverted(const std::string& source, const std::string& target) {
+    // A sheet changed here is saved as it is now, not as its file is; and one
+    // written as a single sheet (.csv, .pdf) is the sheet on show.
+    if (activeKind == MediaKind::Sheet && sheetView && fileOpened && GetCurrentPath() == source &&
+        (sheetEdited || LowerExt(target) != LowerExt(source))) {
+        std::string err;
+        const bool ok = UltraCanvasFileLoader::SaveSpreadsheet(
+                *static_cast<UltraCanvasSpreadsheet*>(sheetView.get()), target, err);
+        ReportSave(infoLabel.get(), GetWindow(), target, ok, err, Tr("Save"));
+        return;
+    }
+    auto save = [this, source, target](const std::string& password) {
+        if (infoLabel) infoLabel->SetText(Tr("Saving\xE2\x80\xA6") + " " + BaseName(target));
+        std::string err;
+        const bool ok = UltraCanvasFileLoader::ConvertFile(source, target, err, password);
+        ReportSave(infoLabel.get(), GetWindow(), target, ok, err, Tr("Save"));
+    };
+    // The same type is the file copied, protection and all.
+    if (!unlocked || GetCurrentPath() != source || LowerExt(target) == LowerExt(source)) {
+        save(std::string());
+        return;
+    }
+    const auto kept = passwordForFile.find(source);
+    const std::string password = kept != passwordForFile.end() ? BufferText(*kept->second) : std::string();
+    if (UltraCanvasFileLoader::CanSaveWithPassword(target)) {
+        save(password);
+        return;
+    }
+    // What a password protects would lie open in the copy: asked first.
+    UltraCanvasDialogManager::ShowConfirmation(
+            TrF("\"{0}\" is password-protected, and a .{1} file is saved without a password: anyone can "
+                "open it. Save it anyway?", BaseName(source), LowerExt(target)),
+            Tr("Save as"), [save, password](bool anyway) { if (anyway) save(password); }, GetWindow());
 }
 
 void UltraCanvasMediaViewer::ShowAudioSaveDialog() {
@@ -3868,7 +3904,7 @@ void UltraCanvasMediaViewer::ShowAudioSaveDialog() {
     UltraCanvasFileLoader::AddSaveTypes(opts, MediaFormatCategory::Audio);
     UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
         if (r != DialogResult::OK || chosen.empty()) return;
-        if (infoLabel) infoLabel->SetText("Saving " + BaseName(chosen) + "\xE2\x80\xA6");
+        if (infoLabel) infoLabel->SetText(TrF("Saving {0}\xE2\x80\xA6", BaseName(chosen)));
         std::string err;
         const bool ok = source == chosen || UltraCanvasFileLoader::ConvertAudioFile(source, chosen, err);
         ReportSave(infoLabel.get(), GetWindow(), chosen, ok, err, Tr("Save"));
@@ -3961,7 +3997,7 @@ void UltraCanvasMediaViewer::StartVideoSave(const std::string& source, const std
             error = e.what();
         } catch (...) {
             ok = false;
-            error = "the converter failed";
+            error = Tr("the converter failed");
         }
         running->ok = ok;
         running->error = error;
@@ -4042,7 +4078,7 @@ void UltraCanvasMediaViewer::RepairVideo() {
     FileDialogOptions opts;
     opts.SetTitle(Tr("Repair video"))
         .SetInitialDirectory(PathToUtf8(sourcePath.parent_path()))
-        .SetDefaultFileName(stem + " (repaired)." + ext)
+        .SetDefaultFileName(stem + " " + Tr("(repaired)") + "." + ext)
         .SetDefaultExtension(ext)
         .SetParentWindow(GetWindow());
     opts.saveSettingsButton = false;   // a repair takes no save settings
@@ -4104,15 +4140,14 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
                     if (surface && surface->SaveProcessed(path, size, err)) {
                         if (infoLabel) {
                             infoLabel->SetText(size.IsOriginal()
-                                    ? "Saved: " + BaseName(path)
-                                    : "Saved: " + BaseName(path) + " at " + std::to_string(size.width) +
-                                      " x " + std::to_string(size.height) + " px");
+                                    ? TrF("Saved: {0}", BaseName(path))
+                                    : TrF("Saved: {0} at {1} x {2} px", BaseName(path), size.width, size.height));
                         }
                         return;
                     }
-                    if (infoLabel) infoLabel->SetText("Save failed: " + err);
+                    if (infoLabel) infoLabel->SetText(TrF("Save failed: {0}", err));
                     UltraCanvasDialogManager::ShowError(
-                            "Could not save \"" + BaseName(path) + "\".\n" + err,
+                            TrF("Could not save \"{0}\".", BaseName(path)) + "\n" + err,
                             Tr("Save image"), nullptr, GetWindow());
                 };
                 // The dialog asked before replacing `chosen`; a name given its
@@ -4121,8 +4156,7 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
                 std::error_code ec;
                 if (path != chosen && fs::exists(PathFromUtf8(path), ec)) {
                     UltraCanvasDialogManager::ShowConfirmation(
-                            "\"" + BaseName(path) + "\" already exists.\n"
-                            "Do you want to replace it?",
+                            TrF("\"{0}\" already exists.\nDo you want to replace it?", BaseName(path)),
                             Tr("Replace File"),
                             [save, path](bool replace) { if (replace) save(path); },
                             GetWindow());
@@ -4341,9 +4375,9 @@ void UltraCanvasMediaViewer::BuildPhoneHeader() {
         lines->AddChild(label);
         return label;
     };
-    captionTitle = line("MV_CaptionTitle", 20, 15, Color(242, 242, 244, 255));
+    captionTitle = line("MV_CaptionTitle", 22, PhoneText(ThemeTextRole::Caption), Color(242, 242, 244, 255));
     captionTitle->SetFontWeight(FontWeight::Bold);
-    captionDetail = line("MV_CaptionDetail", 16, 12, Color(163, 163, 173, 255));
+    captionDetail = line("MV_CaptionDetail", 20, PhoneText(ThemeTextRole::Small), Color(163, 163, 173, 255));
     phoneHeader->AddChild(lines);
 
     moreButton = std::make_shared<UltraCanvasButton>("MV_More", 0, 0, kPhoneButton, kPhoneButton, "");
@@ -4369,10 +4403,12 @@ void UltraCanvasMediaViewer::SetPhoneLayout(bool on) {
     bottomBar->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(on ? kPhoneBar : 26.0f));
     if (on) bottomBar->SetPadding(kPhoneInset, kPhoneInset, kPhoneInset, 16);
     else bottomBar->SetPadding(2, 10, 2, 10);
-    infoLabel->SetFontSize(on ? 12.0f : 11.0f);
+    infoLabel->SetFontSize(on ? PhoneText(ThemeTextRole::Small) : 11.0f);
+    captionTitle->SetFontSize(PhoneText(ThemeTextRole::Caption));
+    captionDetail->SetFontSize(PhoneText(ThemeTextRole::Small));
     for (UltraCanvasButton* button : { unlockButton.get(), repairButton.get() }) {
         button->SetElementSize(on ? Size2Df(104, kPhoneButton) : Size2Df(78, 20));
-        button->SetFontSize(on ? 14.0f : 11.0f);
+        button->SetFontSize(on ? PhoneText(ThemeTextRole::Caption) : 11.0f);
     }
     for (UltraCanvasButton* button : { detailsButton.get(), settingsButton.get() }) {
         if (on) {
@@ -4384,7 +4420,7 @@ void UltraCanvasMediaViewer::SetPhoneLayout(bool on) {
             button->SetAcceptsFocus(true);
         }
     }
-    if (detailsText) static_cast<UltraCanvasTextArea*>(detailsText.get())->SetFontSize(on ? 14.0f : 11.0f);
+    if (detailsText) static_cast<UltraCanvasTextArea*>(detailsText.get())->SetFontSize(on ? PhoneText(ThemeTextRole::Caption, false) : 11.0f);
 
     if (toolbar) toolbar->SetVisible(topBarsVisible && !on);
     phoneHeader->SetVisible(topBarsVisible && on);
@@ -4437,7 +4473,7 @@ void UltraCanvasMediaViewer::AddPhoneMenuItems(UltraCanvasMenu& menu) {
     style.itemHeight = static_cast<int>(kPhoneButton);
     style.paddingLeft = style.paddingRight = 16;
     style.minWidth = 220;
-    style.font.fontSize = 15.0f;
+    style.font.fontSize = PhoneText(ThemeTextRole::Body);
     menu.SetStyle(style);
 
     // No key names: there are no keys.
@@ -4452,11 +4488,16 @@ void UltraCanvasMediaViewer::AddPhoneMenuItems(UltraCanvasMenu& menu) {
                                           // the bars back.
                                           SetPhoneBarsHidden(slideshowPlaying);
                                       }));
+    if (tools.save) {
+        menu.AddItem(MenuItemData::Separator());
+        menu.AddItem(MenuItemData::Action(Tr("Save as") + "\xE2\x80\xA6", [this] { ShowSaveDialog(); }));
+    }
     if (tools.zoom) {
         menu.AddItem(MenuItemData::Separator());
         menu.AddItem(MenuItemData::Action(Tr("Zoom In"), [this] { ZoomIn(); }));
         menu.AddItem(MenuItemData::Action(Tr("Zoom Out"), [this] { ZoomOut(); }));
-        menu.AddItem(MenuItemData::Action(Tr("Fit"), [this] { ZoomToFit(); }));
+        // Fitted already, it would do nothing.
+        if (!IsZoomedToFit()) menu.AddItem(MenuItemData::Action(Tr("Fit to screen"), [this] { ZoomToFit(); }));
     }
 }
 
@@ -4570,8 +4611,17 @@ void UltraCanvasMediaViewer::UpdateBreadcrumb() {
     // drives / volumes, the drive (or root) node, then one node per folder — the
     // path separator never becomes a node of its own. Clicking a node (or an
     // entry of its sub-folder dropdown) browses that folder here.
+    // A right-click offers Open folder (in the file manager) and Copy path.
+    // The file on show is selected in the folder it lies in.
+    FolderBreadcrumbOptions options;
+    options.folderMenu = [this](const std::string& folder) {
+        const std::string file = GetCurrentPath();
+        const bool here = !file.empty() && PathFromUtf8(file).parent_path().lexically_normal() ==
+                                           (PathFromUtf8(folder) / "").lexically_normal().parent_path();
+        return FolderPathMenu(folder, breadcrumb.get(), here ? file : std::string());
+    };
     BuildFolderBreadcrumb(breadcrumb.get(), currentFolder,
-                          [this](const std::string& folder) { OpenFolder(folder); });
+                          [this](const std::string& folder) { OpenFolder(folder); }, options);
     breadcrumb->SetVisible(true);
 }
 
@@ -4591,6 +4641,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
 #ifdef ULTRACANVAS_ENABLE_AUDIO
     if (audioPlayer) static_cast<UltraCanvasAudioPlayerElement*>(audioPlayer.get())->Stop();
 #endif
+    fileOpened = false;   // until its view has read it
 
     if (playlist.empty()) {
         ShowView(MediaKind::Image);
@@ -4610,6 +4661,12 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
     if (currentIndex >= playlist.size()) currentIndex = playlist.size() - 1;
     if (playlist[currentIndex].empty()) {
         FetchCurrent();
+        return;
+    }
+    // A file iCloud has not put on the device: downloaded first, and opened
+    // when it is here (DownloadCurrent comes back here).
+    if (NeedsDownloading(playlist[currentIndex])) {
+        DownloadCurrent();
         return;
     }
     const std::string& path = playlist[currentIndex];
@@ -4637,7 +4694,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
                 locked = MediaLock::PDF;
                 ShowLockedPDFNote(path);
             } else if (infoLabel) {
-                infoLabel->SetText("Failed to open document: " + BaseName(path));
+                infoLabel->SetText(TrF("Failed to open document: {0}", BaseName(path)));
             }
         }
         handled = true;
@@ -4700,9 +4757,10 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Sheet);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* sv = static_cast<UltraCanvasSpreadsheet*>(sheetView.get());
-        if (!sv->LoadFromFile(path) && infoLabel)
-            infoLabel->SetText("Failed to open spreadsheet: " + BaseName(path) +
-                               " (" + sv->GetLastError() + ")");
+        fileOpened = sv->LoadFromFile(path);
+        sheetEdited = false;
+        if (!fileOpened && infoLabel)
+            infoLabel->SetText(TrF("Failed to open spreadsheet: {0} ({1})", BaseName(path), sv->GetLastError()));
         handled = true;
     }
     if (!handled && kind == MediaKind::Model && modelView) {
@@ -4710,8 +4768,9 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Model);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* mv = static_cast<UltraCanvasSTLElement*>(modelView.get());
-        if (!mv->LoadFromFile(path) && infoLabel)
-            infoLabel->SetText("Failed to open 3D model: " + BaseName(path));
+        fileOpened = mv->LoadFromFile(path);
+        if (!fileOpened && infoLabel)
+            infoLabel->SetText(TrF("Failed to open 3D model: {0}", BaseName(path)));
         handled = true;
     }
     if (!handled && kind == MediaKind::Text && webView && (IsHtmlFile(path) || IsMailMessageFile(path) ||
@@ -4727,6 +4786,8 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         wv->SetVisible(true);
         webShown = true;
         wv->Navigate(FileUrlFromPath(path));
+        std::error_code ec;
+        fileOpened = fs::is_regular_file(PathFromUtf8(path), ec);
         handled = true;
     }
     if (!handled && kind == MediaKind::Text && textView) {
@@ -4780,7 +4841,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         if (deckFailed) {
             // the reason is on the info line
         } else if (!importedDocument && !ReadTextFile(path, content)) {
-            if (infoLabel) infoLabel->SetText("Failed to open text file: " + BaseName(path));
+            if (infoLabel) infoLabel->SetText(TrF("Failed to open text file: {0}", BaseName(path)));
         } else {
             // A .txt names no language, so the text is asked: a snippet of
             // Python saved as notes.txt is shown as Python, a Markdown
@@ -4807,6 +4868,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
             }
             ta->SetDisplayOnly(true);   // viewer, not editor (also implies read-only)
             ta->SetText(content);
+            fileOpened = true;
         }
         handled = true;
     }
@@ -4815,9 +4877,9 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Book);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* bv = static_cast<UltraCanvasEBookViewer*>(bookView.get());
-        if (!bv->LoadDocument(path) && infoLabel)
-            infoLabel->SetText("Failed to open e-book: " + BaseName(path) +
-                               " (" + bv->GetLastError() + ")");
+        fileOpened = bv->LoadDocument(path);
+        if (!fileOpened && infoLabel)
+            infoLabel->SetText(TrF("Failed to open e-book: {0} ({1})", BaseName(path), bv->GetLastError()));
         handled = true;
     }
     if (!handled && kind == MediaKind::Font && fontView) {
@@ -4826,8 +4888,9 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         ShowView(MediaKind::Font);
         surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
         auto* fv = static_cast<UltraCanvasFontViewer*>(fontView.get());
-        if (!fv->LoadFont(path) && infoLabel)
-            infoLabel->SetText("Failed to open font: " + BaseName(path));
+        fileOpened = fv->LoadFont(path);
+        if (!fileOpened && infoLabel)
+            infoLabel->SetText(TrF("Failed to open font: {0}", BaseName(path)));
         handled = true;
     }
     if (!handled && kind == MediaKind::UCDoc) {
@@ -4840,6 +4903,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         UCDPreview ucd = ReadUCDPreview(path);
         ReadUCDPicture(path, ucd);
         if (ucd.lockedByPassword) locked = MediaLock::UCDImage;
+        fileOpened = ucd.valid;
         std::shared_ptr<UCImage> thumb = ucd.picture;
         if (!thumb && !ucd.thumbnail.empty()) thumb = UCImage::LoadFromMemory(ucd.thumbnail);
         const bool thumbShown = !ucd.picture && thumb && thumb->IsValid();
@@ -4907,6 +4971,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
             }
         }
         if (pluginView) {
+            fileOpened = true;
             ShowView(MediaKind::Vector);
             surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
             handled = true;
@@ -4935,8 +5000,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
                 // rather than leaving an empty pane the user has to interpret.
                 surface->ShowImage(nullptr, MediaTransition::NoTransition, 0, false);
                 if (infoLabel)
-                    infoLabel->SetText(BaseName(path) +
-                            " - no preview stored in this vector document");
+                    infoLabel->SetText(TrF("{0} - no preview stored in this vector document", BaseName(path)));
             }
             handled = true;
         }
@@ -4955,7 +5019,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
             p->SetMute(videoPreviewMode == VideoPreviewMode::PreviewClip);
         videoOpened = vp->LoadFromFile(path);
         if (!videoOpened) {
-            if (infoLabel) infoLabel->SetText("Failed to open video: " + BaseName(path));
+            if (infoLabel) infoLabel->SetText(TrF("Failed to open video: {0}", BaseName(path)));
         } else {
             ApplyVideoPreviewToCurrent();
         }
@@ -4975,7 +5039,7 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
             const std::string& why = ap->GetLastError();
             if (infoLabel) {
                 infoLabel->SetText(why.empty()
-                                       ? "Failed to open audio: " + BaseName(path)
+                                       ? TrF("Failed to open audio: {0}", BaseName(path))
                                        : BaseName(path) + " - " + why);
             }
         } else {
@@ -5050,8 +5114,12 @@ static bool DocumentViewIsOpen(const std::shared_ptr<UltraCanvasUIElement>& view
 }
 
 void UltraCanvasMediaViewer::UpdateToolAvailability() {
+    SyncPlayButton();   // whether Space is the slideshow's depends on the file
     MediaViewerTools t;
     const std::string path = GetCurrentPath();
+    // A view of its own that has read the file: it saves as itself, or as a
+    // similar type (ShowConvertedSaveDialog). Not while it waits for Unlock.
+    t.save = fileOpened && !IsLocked() && !path.empty();
     switch (activeKind) {
         case MediaKind::Image: {
             // Only what actually shows: an empty surface, or a file whose
@@ -5060,8 +5128,8 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             if (path.empty() || !img || !img->IsValid() || surface->HasDecodeFailure()) break;
             t.zoom = true;
             // A *.ucd stands in for a document - its thumbnail, or a layered
-            // image's layers composited: it can be looked at more closely,
-            // but it is not an image to turn or save here.
+            // image's layers composited: it can be looked at more closely and
+            // saved as the document it is, but it is not an image to turn.
             if (ClassifyFile(path) == MediaKind::UCDoc) break;
             t.transform = true;
             t.save = true;
@@ -5076,6 +5144,7 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // pages they are shown as. Nothing while it waits for Unlock.
             if (IsWordProcessingFile(path)) t.print = !shownDocumentPdf.empty() && !IsLocked();
             else t.print = !IsLocked() && DocumentViewIsOpen(pdfView);
+            t.save = t.print;
             break;
         case MediaKind::Book:       // reading text scale
             t.zoom = true;
@@ -5085,8 +5154,8 @@ void UltraCanvasMediaViewer::UpdateToolAvailability() {
             // vector or bitmap type; a graphics plugin's own element is
             // hosted as it is and brings whatever controls it has.
             t.zoom = !pluginView && vectorView != nullptr;
-            t.save = t.zoom && static_cast<UltraCanvasVectorElement*>(vectorView.get())->GetDocument() != nullptr;
-            t.print = t.save;
+            t.print = t.zoom && static_cast<UltraCanvasVectorElement*>(vectorView.get())->GetDocument() != nullptr;
+            t.save = t.save || t.print;
             break;
         case MediaKind::Audio:
             // The player brings its transport; Save as writes the recording
@@ -5124,15 +5193,15 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
         for (const char* id : { "mv_rotl", "mv_rotr", "mv_mirh", "mv_mirv" })   show(id, tools.transform);
         show("mv_adjust", tools.colour);
         show("mv_curves", tools.colour);
-        show("mv_save",   tools.save);
         show("mv_unlock", tools.unlock);
         show("mv_repair", tools.repair);
+        if (auto item = toolbar->GetWidget("mv_save")) item->SetDisabled(!tools.save);
         if (auto item = toolbar->GetWidget("mv_print")) item->SetDisabled(!tools.print);
-        // A separator only between two groups that are both up: the
-        // navigation / slideshow group is always there, the view and edit
+        // A separator only between two groups that are both up: the file and
+        // the navigation / slideshow group are always there, the view and edit
         // groups (Unlock and Repair among the latter) only for a file that
         // takes them.
-        const bool edit = tools.colour || tools.save || tools.unlock || tools.repair;
+        const bool edit = tools.colour || tools.unlock || tools.repair;
         show("mv_sep2", tools.zoom || tools.transform || edit);
         show("mv_sep3", tools.zoom && tools.transform);
         show("mv_sep4", (tools.zoom || tools.transform) && edit);
@@ -5146,9 +5215,9 @@ void UltraCanvasMediaViewer::ApplyToolAvailability() {
 // ===== PASSWORD-PROTECTED FILES =====
 
 void UltraCanvasMediaViewer::ShowLockedPDFNote(const std::string& path) {
-    if (!noteView && infoLabel) infoLabel->SetText(BaseName(path) + " is password-protected");
-    ShowNote(BaseName(path) + " is password-protected\n\n"
-             "Unlock, in the bar below (or Enter), asks for its password and opens it.\n");
+    if (!noteView && infoLabel) infoLabel->SetText(TrF("{0} is password-protected", BaseName(path)));
+    ShowNote(TrF("{0} is password-protected", BaseName(path)) + "\n\n" +
+             Tr("Unlock, in the bar below (or Enter), asks for its password and opens it.") + "\n");
 }
 
 void UltraCanvasMediaViewer::ShowOutlineInTextView(const std::string& markdown) {
@@ -5169,11 +5238,11 @@ void UltraCanvasMediaViewer::AskForPassword(const std::string& note) {
     if (!IsLocked() || askingForPassword) return;
     const std::string path = GetCurrentPath();
     const std::string prompt = (note.empty() ? std::string() : note + "\n") +
-                               "Password for " + BaseName(path) + ":";
+                               TrF("Password for {0}:", BaseName(path));
     std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
     askingForPassword = true;
     InputDialogConfig unlock;
-    unlock.title = "Unlock " + BaseName(path);
+    unlock.title = TrF("Unlock {0}", BaseName(path));
     unlock.inputLabel = prompt;
     unlock.inputType = InputType::Password;
     unlock.iconAboveInput = ViewerIconPath("unlock.svg");   // the Unlock button's lock, centred above the field
@@ -5197,7 +5266,7 @@ void UltraCanvasMediaViewer::AskForPassword(const std::string& note) {
                     if (!self.expired() && GetCurrentPath() == path) AskForPassword(error);
                 });
             } else if (result == MediaUnlockResult::Failed) {
-                UltraCanvasDialogManager::ShowError("Could not open " + BaseName(path) + "\n" + error,
+                UltraCanvasDialogManager::ShowError(TrF("Could not open {0}", BaseName(path)) + "\n" + error,
                                                     Tr("Unlock"), nullptr, GetWindow());
             }
         }, GetWindow());
@@ -5207,11 +5276,11 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
                                                              std::string& error) {
     const std::string path = GetCurrentPath();
     if (!IsLocked() || path.empty()) {
-        error = "The file is not locked";
+        error = Tr("The file is not locked");
         return MediaUnlockResult::NotLocked;
     }
     if (password.empty()) {
-        error = "Type the password.";
+        error = Tr("Type the password.");
         return MediaUnlockResult::WrongPassword;
     }
 
@@ -5219,11 +5288,11 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
         UCDPreview ucd = ReadUCDPreview(path);
         ReadUCDPicture(path, ucd, password);
         if (ucd.wrongPassword) {
-            error = "That password is not right.";
+            error = Tr("That password is not right.");
             return MediaUnlockResult::WrongPassword;
         }
         if (!ucd.picture) {
-            error = ucd.pictureProblem.empty() ? "it holds no picture" : ucd.pictureProblem;
+            error = ucd.pictureProblem.empty() ? Tr("it holds no picture") : ucd.pictureProblem;
             return MediaUnlockResult::Failed;
         }
         locked = MediaLock::NotLocked;
@@ -5239,10 +5308,10 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
         if (!pages->Open(path, password)) {
             if (pages->GetLastOpenError() == PDFOpenError::WrongPassword ||
                 pages->GetLastOpenError() == PDFOpenError::NeedsPassword) {
-                error = "That password is not right.";
+                error = Tr("That password is not right.");
                 return MediaUnlockResult::WrongPassword;
             }
-            error = pages->GetLastErrorText().empty() ? "the presentation would not open" : pages->GetLastErrorText();
+            error = pages->GetLastErrorText().empty() ? Tr("the presentation would not open") : pages->GetLastErrorText();
             return MediaUnlockResult::Failed;
         }
         locked = MediaLock::NotLocked;
@@ -5262,7 +5331,7 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
         std::string checkError;
         const OfficeDecryptStatus check = CheckOfficePassword(path, password, checkError);
         if (check == OfficeDecryptStatus::WrongPassword || check == OfficeDecryptStatus::PasswordRequired) {
-            error = "That password is not right.";
+            error = Tr("That password is not right.");
             return MediaUnlockResult::WrongPassword;
         }
         auto deck = UltraCanvasFileLoader::LoadTextDocument(path, error, password);
@@ -5285,10 +5354,10 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
             case WordPagesResult::Opened: break;
             case WordPagesResult::NeedsPassword:
             case WordPagesResult::WrongPassword:
-                error = "That password is not right.";
+                error = Tr("That password is not right.");
                 return MediaUnlockResult::WrongPassword;
             case WordPagesResult::Failed:
-                if (error.empty()) error = "the document would not open";
+                if (error.empty()) error = Tr("the document would not open");
                 return MediaUnlockResult::Failed;
         }
         locked = MediaLock::NotLocked;
@@ -5305,10 +5374,10 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         if (!pv->LoadFromPath(path, password)) {
             if (pv->GetLastOpenError() == PDFOpenError::WrongPassword) {
-                error = "That password is not right.";
+                error = Tr("That password is not right.");
                 return MediaUnlockResult::WrongPassword;
             }
-            error = "the document would not open";
+            error = Tr("the document would not open");
             return MediaUnlockResult::Failed;
         }
         locked = MediaLock::NotLocked;
@@ -5317,11 +5386,12 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
     }
 #endif
     else {
-        error = "this build cannot open it";
+        error = Tr("this build cannot open it");
         return MediaUnlockResult::Failed;
     }
 
     unlocked = true;
+    fileOpened = true;
     // A password given - typed, or passed in by the host - is the user's
     // doing; the kept ones tried as a file is shown are not, or an unattended
     // slideshow through protected files would never be idle.
@@ -5336,11 +5406,6 @@ MediaUnlockResult UltraCanvasMediaViewer::UnlockWithPassword(const std::string& 
 }
 
 namespace {
-    std::string BufferText(const UltraCryptSecureBuffer& buffer) {
-        return buffer.IsEmpty() ? std::string()
-                                : std::string(reinterpret_cast<const char*>(buffer.Data()), buffer.GetSize());
-    }
-
     // The same folder however it was written: "a/b", "a/b/", "a/./b".
     bool SameFolder(const std::string& a, const std::string& b) {
         auto normal = [](const std::string& s) {
@@ -5675,6 +5740,11 @@ void UltraCanvasMediaViewer::ZoomOut() {
     if (activeKind == MediaKind::Image && surface) surface->ZoomBy(1.0 / 1.25);
 }
 
+bool UltraCanvasMediaViewer::IsZoomedToFit() const {
+    if (const auto* drawing = ActiveVectorView()) return drawing->IsAtFit();
+    return activeKind == MediaKind::Image && surface && surface->IsAutoFit();
+}
+
 void UltraCanvasMediaViewer::ZoomToFit() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (activeKind == MediaKind::Document && pdfView) {
@@ -5955,6 +6025,34 @@ void UltraCanvasMediaViewer::SetInfoZoom(double percent) {
     if (bottomBar) bottomBar->InvalidateLayout();
 }
 
+// The information bar and the Details pane speak the person's language; the
+// helpers other code shares (DescribeAudioChannels, VideoFileDamageLabel) stay
+// English, so the viewer has its own for the two.
+// "Mono", "Stereo", "5.1", "4 channels".
+static std::string BarChannels(int channels) {
+    switch (channels) {
+        case 0: return {};
+        case 1: return TrC("sound channels", "Mono");     // not the demo's one-colour palette
+        case 2: return TrC("sound channels", "Stereo");
+        case 3: return "2.1";
+        case 6: return "5.1";
+        case 8: return "7.1";
+        default: return TrN("{n} channel", "{n} channels", channels);
+    }
+}
+
+// What is wrong with a clip, after "DAMAGED:".
+static std::string BarDamage(VideoFileDamage damage) {
+    switch (damage) {
+        case VideoFileDamage::Intact:                 return {};
+        case VideoFileDamage::NoMovieHeader:          return TrC("video damage", "no movie header");
+        case VideoFileDamage::CutShort:               return TrC("video damage", "cut short");
+        case VideoFileDamage::UnfinishedRecording:    return TrC("video damage", "unfinished recording");
+        case VideoFileDamage::MovieHeaderUnreachable: return TrC("video damage", "index out of reach");
+    }
+    return {};
+}
+
 void UltraCanvasMediaViewer::UpdateInfoBar() {
     UpdateZoomBox();
     UpdatePhoneHeader();
@@ -5982,17 +6080,22 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         infoLabel->SetText(text);
         return;
     }
+    if (path == downloadingPath) {   // not on the device yet: nothing to read about it
+        infoLabel->SetText(std::to_string(currentIndex + 1) + " / " + std::to_string(playlist.size()) +
+                           "   \xC2\xB7   " + BaseName(path) + "   \xC2\xB7   " + Tr("loading"));
+        return;
+    }
 
     if (!ucdDetails.empty()) {
         // A *.ucd container is showing (as its preview thumbnail or its header
         // summary) — label it as a UCD regardless of which view carries it.
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   UC DOCUMENT";
-        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   password-protected";
-        else if (unlocked) os << "   \xC2\xB7   unlocked";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "UC DOCUMENT");
+        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   " << Tr("password-protected");
+        else if (unlocked) os << "   \xC2\xB7   " << Tr("unlocked");
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6003,9 +6106,9 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         // protected (locked, or opened with its password), the slide shown
         // and its speaker notes.
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   PRESENTATION";
-        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   password-protected";
-        else if (unlocked) os << "   \xC2\xB7   unlocked";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "PRESENTATION");
+        if (locked != MediaLock::NotLocked) os << "   \xC2\xB7   " << Tr("password-protected");
+        else if (unlocked) os << "   \xC2\xB7   " << Tr("unlocked");
         std::string notes;
 #ifdef ULTRACANVAS_PLUGIN_PDF
         if (activeKind == MediaKind::Document && pdfView && locked == MediaLock::NotLocked) {
@@ -6019,7 +6122,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 #endif
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         if (!notes.empty()) {
             // The speaker notes, on one line.
@@ -6034,10 +6137,10 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (locked == MediaLock::PDF) {
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   PDF   \xC2\xB7   password-protected";
+        os << BaseName(path) << "   \xC2\xB7   PDF   \xC2\xB7   " << Tr("password-protected");
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6045,16 +6148,15 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
     if (activeKind == MediaKind::Document && pdfView) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   " << (IsWordProcessingFile(path) ? "DOCUMENT" : "PDF");
+        os << BaseName(path) << "   \xC2\xB7   " << (IsWordProcessingFile(path) ? TrC("file kind", "DOCUMENT") : std::string("PDF"));
         // Opened with its password: protected, though it looks like any other.
-        if (unlocked) os << "   \xC2\xB7   unlocked";
+        if (unlocked) os << "   \xC2\xB7   " << Tr("unlocked");
         if (pv->HasDocument()) {
-            os << "   \xC2\xB7   page " << pv->GetCurrentPage()
-               << " / " << pv->GetPageCount();
+            os << "   \xC2\xB7   " << TrF("page {0} / {1}", pv->GetCurrentPage(), pv->GetPageCount());
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         if (pv->HasDocument()) zoomPercent = pv->GetZoomPercent();
         infoLabel->SetText(os.str());
@@ -6069,7 +6171,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         auto* fv = static_cast<UltraCanvasFontViewer*>(fontView.get());
         const UltraCanvasFontFace& face = fv->GetFace();
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   FONT";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "FONT");
         if (face.IsOpen()) {
             const FontFaceInfo& info = face.Info();
             if (!info.family.empty()) os << "   \xC2\xB7   " << info.family;
@@ -6079,7 +6181,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6091,32 +6193,32 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         const VideoFileInfo& vi = ShownVideoInfo(path);
         const char* sep = "   \xC2\xB7   ";
         std::ostringstream os;
-        os << BaseName(path) << sep << "VIDEO";
+        os << BaseName(path) << sep << TrC("file kind", "VIDEO");
         if (vi.width > 0 && vi.height > 0) {
             os << sep << vi.width << " x " << vi.height;
             if (vi.displayWidth > 0 && vi.displayHeight > 0 &&
                 (vi.displayWidth != vi.width || vi.displayHeight != vi.height))
                 os << " (" << vi.displayWidth << " x " << vi.displayHeight << ")";
         }
-        if (vi.frameRate > 0) os << sep << FormatFrameRate(vi.frameRate) << " fps";
+        if (vi.frameRate > 0) os << sep << TrF("{0} fps", FormatFrameRate(vi.frameRate));
         if (!vi.videoCodec.empty()) os << sep << vi.videoCodec;
         if (vi.hasAudio) {
-            std::string audio = vi.audioCodec.empty() ? std::string("audio") : vi.audioCodec;
+            std::string audio = vi.audioCodec.empty() ? TrC("sound track", "audio") : vi.audioCodec;
             if (vi.sampleRate > 0) audio += " " + FormatSampleRate(vi.sampleRate);
-            const std::string channels = DescribeAudioChannels(vi.channels);
+            const std::string channels = BarChannels(vi.channels);
             if (!channels.empty()) audio += " " + channels;
             os << sep << audio;
         } else if (!vi.container.empty() && vi.hasMovieHeader) {
-            os << sep << "no audio";   // the header was read and has no sound track
+            os << sep << Tr("no audio");   // the header was read and has no sound track
         }
         // A damaged file says so first thing: without it a clip that will
         // not play looks merely silent.
         if (vi.damage != VideoFileDamage::Intact)
-            os << sep << "DAMAGED: " << VideoFileDamageLabel(vi.damage);
+            os << sep << TrF("DAMAGED: {0}", BarDamage(vi.damage));
         if (vi.duration > 0) os << sep << FormatMediaDuration(vi.duration);
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << sep << HumanSize(sz);
+        if (!ec) os << sep << BarSize(sz);
         if (vi.rotation) os << sep << vi.rotation << "\xC2\xB0";
         os << sep << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
@@ -6130,22 +6232,22 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         const AudioFileInfo& ai = ShownAudioInfo(path);
         const char* sep = "   \xC2\xB7   ";
         std::ostringstream os;
-        os << BaseName(path) << sep << "AUDIO";
+        os << BaseName(path) << sep << TrC("file kind", "AUDIO");
         const std::string artist = ai.Tag("Artist"), title = ai.Tag("Title");
         if (!artist.empty() && !title.empty()) os << sep << artist << " - " << title;
         else if (!title.empty())               os << sep << title;
         std::string sound = ai.codec;
         if (sound == "MPEG-1 Layer III" || sound == "MPEG-2 Layer III" || sound == "MPEG-2.5 Layer III") sound = "MP3";
         if (ai.bitRate > 0 && ai.bitsPerSample == 0) sound += (sound.empty() ? "" : " ") + FormatBitRate(ai.bitRate);
-        if (ai.bitsPerSample > 0) sound += (sound.empty() ? "" : " ") + std::to_string(ai.bitsPerSample) + "-bit";
+        if (ai.bitsPerSample > 0) sound += (sound.empty() ? "" : " ") + TrF("{0}-bit", ai.bitsPerSample);
         if (ai.sampleRate > 0) sound += (sound.empty() ? "" : " ") + FormatSampleRate(ai.sampleRate);
-        const std::string channels = DescribeAudioChannels(ai.channels);
+        const std::string channels = BarChannels(ai.channels);
         if (!channels.empty()) sound += (sound.empty() ? "" : " ") + channels;
         if (!sound.empty()) os << sep << sound;
         if (ai.duration > 0) os << sep << FormatMediaDuration(ai.duration);
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << sep << HumanSize(sz);
+        if (!ec) os << sep << BarSize(sz);
         os << sep << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6153,18 +6255,19 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 
     if (activeKind == MediaKind::Sheet || activeKind == MediaKind::Model ||
         activeKind == MediaKind::Text || activeKind == MediaKind::Book) {
-        std::string kindLabel = activeKind == MediaKind::Audio ? "AUDIO"
-                              : activeKind == MediaKind::Model ? "3D MODEL"
-                              : activeKind == MediaKind::Book  ? "EBOOK"
-                              : activeKind == MediaKind::Text  ? (!webShown ? "TEXT"
-                                                                  : IsMailMessageFile(path) ? "EMAIL"
-                                                                  : IsWebArchiveFile(path) ? "WEB ARCHIVE" : "HTML")
-                                                               : "SHEET";
+        std::string kindLabel = activeKind == MediaKind::Audio ? TrC("file kind", "AUDIO")
+                              : activeKind == MediaKind::Model ? TrC("file kind", "3D MODEL")
+                              : activeKind == MediaKind::Book  ? TrC("file kind", "EBOOK")
+                              : activeKind == MediaKind::Text  ? (!webShown ? TrC("file kind", "TEXT")
+                                                                  : IsMailMessageFile(path) ? TrC("file kind", "EMAIL")
+                                                                  : IsWebArchiveFile(path) ? TrC("file kind", "WEB ARCHIVE")
+                                                                                           : std::string("HTML"))
+                                                               : TrC("file kind", "SHEET");
         std::ostringstream os;
         os << BaseName(path) << "   \xC2\xB7   " << kindLabel;
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6175,7 +6278,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         // (CorelDRAW through libcdr): there is no bitmap on the image surface,
         // so the branch below would call it "No media".
         std::ostringstream os;
-        os << BaseName(path) << "   \xC2\xB7   DRAWING";
+        os << BaseName(path) << "   \xC2\xB7   " << TrC("file kind", "DRAWING");
         std::string ext = LowerExt(path);
         if (!ext.empty()) {
             std::transform(ext.begin(), ext.end(), ext.begin(),
@@ -6191,7 +6294,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         }
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
         os << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         if (vv && vv->GetDocument()) zoomPercent = vv->GetZoom() * 100.0;
         infoLabel->SetText(os.str());
@@ -6206,8 +6309,9 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
            << "   \xC2\xB7   " << img->GetWidth() << " x " << img->GetHeight();
         std::error_code ec;
         auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-        if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
-        os << "   \xC2\xB7   cannot decode - " << DecodeFailureReason(img->errorMessage)
+        if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
+        // The decoder's own words stay as they are.
+        os << "   \xC2\xB7   " << TrF("cannot decode - {0}", DecodeFailureReason(img->errorMessage))
            << "   \xC2\xB7   " << (currentIndex + 1) << " / " << playlist.size();
         infoLabel->SetText(os.str());
         return;
@@ -6227,7 +6331,7 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
 
     std::error_code ec;
     auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-    if (!ec) os << "   \xC2\xB7   " << HumanSize(sz);
+    if (!ec) os << "   \xC2\xB7   " << BarSize(sz);
 
     std::string ext = LowerExt(path);
     if (!ext.empty()) {
@@ -6344,13 +6448,19 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     if (!surface) return;
     if (playlist.empty()) {
         ShowDetailsText(loadingPath.empty()
-                ? std::string("No media\n")
-                : "Loading\n\nFile: " + BaseName(loadingPath) + "\nPath: " + loadingPath + "\n");
+                ? Tr("No media") + "\n"
+                : Tr("Loading") + "\n\n" + Tr("File") + ": " + BaseName(loadingPath) + "\n" +
+                  Tr("Path") + ": " + loadingPath + "\n");
         return;
     }
     const std::string& path = playlist[currentIndex];
     if (path.empty()) {
-        ShowDetailsText(fetchingCurrent ? "Loading\n" : "No media\n");
+        ShowDetailsText((fetchingCurrent ? Tr("Loading") : Tr("No media")) + "\n");
+        return;
+    }
+    if (path == downloadingPath) {
+        ShowDetailsText(Tr("Loading") + "\n\n" + Tr("File") + ": " + BaseName(path) + "\n" +
+                        Tr("Path") + ": " + path + "\n");
         return;
     }
 
@@ -6363,31 +6473,31 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     if (activeKind == MediaKind::Book && bookView) {
         auto* bv = static_cast<UltraCanvasEBookViewer*>(bookView.get());
         std::ostringstream bos;
-        bos << "eBook information\n\n";
-        bos << "File: " << BaseName(path) << "\n";
-        bos << "Path: " << path << "\n";
+        bos << Tr("eBook information") << "\n\n";
+        bos << Tr("File") << ": " << BaseName(path) << "\n";
+        bos << Tr("Path") << ": " << path << "\n";
         std::error_code bec;
         auto bsz = fs::file_size(UltraCanvas::PathFromUtf8(path), bec);
-        if (!bec) bos << "Size: " << HumanSize(bsz) << "\n";
+        if (!bec) bos << Tr("Size") << ": " << BarSize(bsz) << "\n";
         std::string ext = LowerExt(path);
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return (char)std::toupper(c); });
-        bos << "Type: eBook (" << ext << ")\n";
+        bos << Tr("Type") << ": " << TrF("eBook ({0})", ext) << "\n";
         if (const EBookMetadata* md = bv->GetMetadata()) {
-            if (!md->title.empty()) bos << "Title: " << md->title << "\n";
+            if (!md->title.empty()) bos << TrC("work", "Title") << ": " << md->title << "\n";
             if (!md->authors.empty()) {
-                bos << "Author: ";
+                bos << Tr("Author") << ": ";
                 for (size_t i = 0; i < md->authors.size(); ++i) {
                     if (i) bos << ", ";
                     bos << md->authors[i];
                 }
                 bos << "\n";
             }
-            if (!md->publisher.empty()) bos << "Publisher: " << md->publisher << "\n";
-            if (!md->language.empty())  bos << "Language: " << md->language << "\n";
+            if (!md->publisher.empty()) bos << TrC("book", "Publisher") << ": " << md->publisher << "\n";
+            if (!md->language.empty())  bos << Tr("Language") << ": " << md->language << "\n";
         }
         if (bv->IsDocumentLoaded())
-            bos << "Chapters: " << bv->GetChapterCount() << "\n";
+            bos << Tr("Chapters") << ": " << bv->GetChapterCount() << "\n";
         ShowDetailsText(bos.str());
         return;
     }
@@ -6395,15 +6505,15 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
 #ifdef ULTRACANVAS_PLUGIN_PDF
     if (locked == MediaLock::PDF || locked == MediaLock::WordDocument) {
         std::ostringstream dos;
-        dos << "Document information\n\n";
-        dos << "File: " << BaseName(path) << "\n";
-        dos << "Path: " << path << "\n";
+        dos << Tr("Document information") << "\n\n";
+        dos << Tr("File") << ": " << BaseName(path) << "\n";
+        dos << Tr("Path") << ": " << path << "\n";
         std::error_code dec;
         auto dsz = fs::file_size(UltraCanvas::PathFromUtf8(path), dec);
-        if (!dec) dos << "Size: " << HumanSize(dsz) << "\n";
-        dos << "Type: " << DocumentTypeName(path) << "\n";
-        dos << "Encryption: password-protected\n";
-        dos << "Shown: nothing until it is unlocked - Unlock (in the bar below, or Enter) opens it\n";
+        if (!dec) dos << Tr("Size") << ": " << BarSize(dsz) << "\n";
+        dos << Tr("Type") << ": " << DocumentTypeName(path) << "\n";
+        dos << Tr("Encryption") << ": " << Tr("password-protected") << "\n";
+        dos << Tr("Shown") << ": " << Tr("nothing until it is unlocked - Unlock (in the bar below, or Enter) opens it") << "\n";
         ShowDetailsText(dos.str());
         return;
     }
@@ -6411,15 +6521,15 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         // Document metadata comes from the PDF element, never from libvips.
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         std::ostringstream dos;
-        dos << "Document information\n\n";
-        dos << "File: " << BaseName(path) << "\n";
-        dos << "Path: " << path << "\n";
+        dos << Tr("Document information") << "\n\n";
+        dos << Tr("File") << ": " << BaseName(path) << "\n";
+        dos << Tr("Path") << ": " << path << "\n";
         std::error_code dec;
         auto dsz = fs::file_size(UltraCanvas::PathFromUtf8(path), dec);
-        if (!dec) dos << "Size: " << HumanSize(dsz) << "\n";
-        dos << "Type: " << DocumentTypeName(path) << "\n";
-        if (unlocked) dos << "Encryption: password-protected - unlocked with its password\n";
-        if (pv->HasDocument()) dos << "Pages: " << pv->GetPageCount() << "\n";
+        if (!dec) dos << Tr("Size") << ": " << BarSize(dsz) << "\n";
+        dos << Tr("Type") << ": " << DocumentTypeName(path) << "\n";
+        if (unlocked) dos << Tr("Encryption") << ": " << Tr("password-protected - unlocked with its password") << "\n";
+        if (pv->HasDocument()) dos << Tr("Pages") << ": " << pv->GetPageCount() << "\n";
         ShowDetailsText(dos.str());
         return;
     }
@@ -6429,53 +6539,56 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         // A copy: CanRepairShownVideo, below, reads the shown info again.
         const VideoFileInfo vi = ShownVideoInfo(path);
         std::ostringstream vos;
-        vos << "Video information\n\n";
-        vos << "File: " << BaseName(path) << "\n";
-        vos << "Path: " << path << "\n";
+        vos << Tr("Video information") << "\n\n";
+        vos << Tr("File") << ": " << BaseName(path) << "\n";
+        vos << Tr("Path") << ": " << path << "\n";
         std::error_code vec;
         auto vsz = fs::file_size(UltraCanvas::PathFromUtf8(path), vec);
-        if (!vec) vos << "Size: " << HumanSize(vsz) << "\n";
+        if (!vec) vos << Tr("Size") << ": " << BarSize(vsz) << "\n";
         std::string ext = LowerExt(path);
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return (char)std::toupper(c); });
-        vos << "Type: Video (" << ext << ")\n";
+        vos << Tr("Type") << ": " << TrF("Video ({0})", ext) << "\n";
         if (!vi.container.empty()) {
-            vos << "Container: " << vi.container;
-            if (!vi.brand.empty()) vos << " (brand " << vi.brand << ")";
+            vos << Tr("Container") << ": " << vi.container;
+            if (!vi.brand.empty()) vos << " " << TrF("(brand {0})", vi.brand);
             vos << "\n";
         }
-        if (vi.duration > 0) vos << "Duration: " << FormatMediaDuration(vi.duration, true) << "\n";
-        if (vi.overallBitRate > 0) vos << "Overall bit rate: " << FormatBitRate(vi.overallBitRate) << "\n";
-        if (!vi.title.empty()) vos << "Title: " << vi.title << "\n";
-        if (!vi.encoder.empty()) vos << "Encoder: " << vi.encoder << "\n";
-        if (!vi.creationTime.empty()) vos << "Created: " << vi.creationTime << " UTC\n";
+        if (vi.duration > 0) vos << Tr("Duration") << ": " << FormatMediaDuration(vi.duration, true) << "\n";
+        if (vi.overallBitRate > 0) vos << Tr("Overall bit rate") << ": " << FormatBitRate(vi.overallBitRate) << "\n";
+        if (!vi.title.empty()) vos << TrC("work", "Title") << ": " << vi.title << "\n";
+        if (!vi.encoder.empty()) vos << Tr("Encoder") << ": " << vi.encoder << "\n";
+        if (!vi.creationTime.empty()) vos << Tr("Created") << ": " << vi.creationTime << " UTC\n";
 
         // A damaged MP4 / MOV says what is wrong before anything else: the
         // damage in plain words, whether Repair can help, and the boxes as
         // the file lays them out.
         if (vi.damage != VideoFileDamage::Intact) {
-            vos << "\n## File structure\n";
-            vos << "State: damaged - " << VideoFileDamageLabel(vi.damage) << "\n";
-            vos << "Movie header: " << (vi.hasMovieHeader ? "found at byte " + std::to_string(vi.movieHeaderOffset)
-                                                         : std::string("missing")) << "\n";
+            vos << "\n## " << Tr("File structure") << "\n";
+            vos << Tr("State") << ": " << TrF("damaged - {0}", BarDamage(vi.damage)) << "\n";
+            vos << Tr("Movie header") << ": " << (vi.hasMovieHeader ? TrF("found at byte {0}", vi.movieHeaderOffset)
+                                                         : Tr("missing")) << "\n";
             if (vi.missingBytes > 0)
-                vos << "Missing: " << HumanSize(vi.missingBytes) << " of "
-                    << HumanSize(vi.fileSize + vi.missingBytes) << "\n";
-            vos << "Repair: "
-                << (CanRepairShownVideo() ? "possible - Repair, in the bar below, writes a copy that plays"
-                                          : vi.hasMovieHeader ? "not in this build (it needs VideoFX, on FFmpeg)"
-                                                              : "not possible from this file alone")
+                vos << Tr("Missing") << ": "
+                    // its own entry: "1,2 MB of 3 MB" is a part of a size, where FontFinder's and
+                    // the admin tools' "{0} of {1}" count things
+                    << LocalisationDetail::Substitute(TrC("size", "{0} of {1}"),
+                               {BarSize(vi.missingBytes), BarSize(vi.fileSize + vi.missingBytes)}) << "\n";
+            vos << TrC("details", "Repair") << ": "
+                << (CanRepairShownVideo() ? Tr("possible - Repair, in the bar below, writes a copy that plays")
+                                          : vi.hasMovieHeader ? Tr("not in this build (it needs VideoFX, on FFmpeg)")
+                                                              : Tr("not possible from this file alone"))
                 << "\n";
             for (size_t i = 0; i < vi.boxes.size(); ++i) {
                 const VideoFileBox& b = vi.boxes[i];
-                vos << "Box " << (i + 1) << ": ";
+                vos << TrF("Box {0}", i + 1) << ": ";
                 if (b.type == "????") {
-                    vos << "unreadable bytes from " << b.offset << " to the end";
+                    vos << TrF("unreadable bytes from {0} to the end", b.offset);
                 } else {
-                    vos << b.type << " at " << b.offset << ", "
-                        << (b.toEnd ? std::string("size 0 (to the end of the file)") : HumanSize(b.size));
+                    vos << TrF("{0} at {1}, {2}", b.type, b.offset,
+                               b.toEnd ? Tr("size 0 (to the end of the file)") : BarSize(b.size));
                     if (b.offset + b.size > vi.fileSize)
-                        vos << " - " << HumanSize(b.offset + b.size - vi.fileSize) << " past the end";
+                        vos << " - " << TrF("{0} past the end", BarSize(b.offset + b.size - vi.fileSize));
                 }
                 vos << "\n";
             }
@@ -6488,52 +6601,52 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         const bool headerRead = (!vi.container.empty() || vi.hasVideo || vi.width > 0 || vi.hasAudio) &&
                                 !(vi.damage != VideoFileDamage::Intact && !vi.hasMovieHeader);
         if (headerRead) {
-            vos << "\n## Video\n";
+            vos << "\n## " << Tr("Video") << "\n";
             if (!vi.hasVideo && vi.width <= 0) {
-                vos << "No picture track was found in the file's header.\n";
+                vos << Tr("No picture track was found in the file's header.") << "\n";
             } else {
-                if (!vi.videoCodec.empty()) vos << "Codec: " << vi.videoCodec << "\n";
-                if (!vi.videoProfile.empty()) vos << "Profile: " << vi.videoProfile << "\n";
+                if (!vi.videoCodec.empty()) vos << Tr("Codec") << ": " << vi.videoCodec << "\n";
+                if (!vi.videoProfile.empty()) vos << TrC("codec", "Profile") << ": " << vi.videoProfile << "\n";
                 if (vi.width > 0 && vi.height > 0) {
-                    vos << "Dimensions: " << vi.width << " x " << vi.height << " px\n";
+                    vos << TrC("picture", "Dimensions") << ": " << vi.width << " x " << vi.height << " px\n";
                     if (vi.displayWidth > 0 && vi.displayHeight > 0 &&
                         (vi.displayWidth != vi.width || vi.displayHeight != vi.height))
-                        vos << "Display size: " << vi.displayWidth << " x " << vi.displayHeight << " px\n";
+                        vos << Tr("Display size") << ": " << vi.displayWidth << " x " << vi.displayHeight << " px\n";
                     const std::string aspect = DescribeAspectRatio(
                             vi.displayWidth > 0 ? vi.displayWidth : vi.width,
                             vi.displayHeight > 0 ? vi.displayHeight : vi.height);
-                    if (!aspect.empty()) vos << "Aspect ratio: " << aspect << "\n";
+                    if (!aspect.empty()) vos << Tr("Aspect ratio") << ": " << aspect << "\n";
                 }
-                if (vi.frameRate > 0) vos << "Frame rate: " << FormatFrameRate(vi.frameRate) << " fps\n";
-                if (vi.frameCount > 0) vos << "Frames: " << vi.frameCount << "\n";
-                if (vi.videoBitRate > 0) vos << "Bit rate: " << FormatBitRate(vi.videoBitRate) << "\n";
-                if (vi.bitDepth > 0) vos << "Bit depth: " << vi.bitDepth << " bits\n";
-                if (vi.rotation) vos << "Rotation: " << vi.rotation << "\xC2\xB0 clockwise\n";
+                if (vi.frameRate > 0) vos << Tr("Frame rate") << ": " << TrF("{0} fps", FormatFrameRate(vi.frameRate)) << "\n";
+                if (vi.frameCount > 0) vos << Tr("Frames") << ": " << vi.frameCount << "\n";
+                if (vi.videoBitRate > 0) vos << Tr("Bit rate") << ": " << FormatBitRate(vi.videoBitRate) << "\n";
+                if (vi.bitDepth > 0) vos << Tr("Bit depth") << ": " << TrF("{0} bits", vi.bitDepth) << "\n";
+                if (vi.rotation) vos << Tr("Rotation") << ": " << TrF("{0}\xC2\xB0 clockwise", vi.rotation) << "\n";
             }
 
-            vos << "\n## Audio\n";
+            vos << "\n## " << Tr("Audio") << "\n";
             if (!vi.hasAudio) {
-                vos << "No sound track.\n";
+                vos << Tr("No sound track.") << "\n";
             } else {
-                if (!vi.audioCodec.empty()) vos << "Codec: " << vi.audioCodec << "\n";
-                if (vi.sampleRate > 0) vos << "Sample rate: " << FormatSampleRate(vi.sampleRate) << "\n";
+                if (!vi.audioCodec.empty()) vos << Tr("Codec") << ": " << vi.audioCodec << "\n";
+                if (vi.sampleRate > 0) vos << Tr("Sample rate") << ": " << FormatSampleRate(vi.sampleRate) << "\n";
                 if (vi.channels > 0) {
-                    vos << "Channels: " << vi.channels;
+                    vos << Tr("Channels") << ": " << vi.channels;
                     if (vi.channels <= 2 || vi.channels == 6 || vi.channels == 8)
-                        vos << " (" << DescribeAudioChannels(vi.channels) << ")";
+                        vos << " (" << BarChannels(vi.channels) << ")";
                     vos << "\n";
                 }
-                if (vi.bitsPerSample > 0) vos << "Bit depth: " << vi.bitsPerSample << " bits\n";
-                if (vi.audioBitRate > 0) vos << "Bit rate: " << FormatBitRate(vi.audioBitRate) << "\n";
-                if (!vi.audioLanguage.empty()) vos << "Language: " << vi.audioLanguage << "\n";
+                if (vi.bitsPerSample > 0) vos << Tr("Bit depth") << ": " << TrF("{0} bits", vi.bitsPerSample) << "\n";
+                if (vi.audioBitRate > 0) vos << Tr("Bit rate") << ": " << FormatBitRate(vi.audioBitRate) << "\n";
+                if (!vi.audioLanguage.empty()) vos << Tr("Language") << ": " << vi.audioLanguage << "\n";
             }
         }
 
         if (vi.videoTracks > 1 || vi.audioTracks > 1 || vi.subtitleTracks > 0) {
-            vos << "\n## Tracks\n";
-            vos << "Video tracks: " << vi.videoTracks << "\n";
-            vos << "Audio tracks: " << vi.audioTracks << "\n";
-            vos << "Subtitle tracks: " << vi.subtitleTracks << "\n";
+            vos << "\n## " << Tr("Tracks") << "\n";
+            vos << Tr("Video tracks") << ": " << vi.videoTracks << "\n";
+            vos << Tr("Audio tracks") << ": " << vi.audioTracks << "\n";
+            vos << Tr("Subtitle tracks") << ": " << vi.subtitleTracks << "\n";
         }
         ShowDetailsText(vos.str());
         return;
@@ -6542,16 +6655,16 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     if (activeKind == MediaKind::Audio) {
         const AudioFileInfo& ai = ShownAudioInfo(path);
         std::ostringstream aos;
-        aos << "Audio information\n\n";
-        aos << "File: " << BaseName(path) << "\n";
-        aos << "Path: " << path << "\n";
+        aos << Tr("Audio information") << "\n\n";
+        aos << Tr("File") << ": " << BaseName(path) << "\n";
+        aos << Tr("Path") << ": " << path << "\n";
         std::error_code aec;
         auto asz = fs::file_size(UltraCanvas::PathFromUtf8(path), aec);
-        if (!aec) aos << "Size: " << HumanSize(asz) << "\n";
+        if (!aec) aos << Tr("Size") << ": " << BarSize(asz) << "\n";
         std::string ext = LowerExt(path);
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return (char)std::toupper(c); });
-        aos << "Type: Audio (" << ext << ")\n";
+        aos << Tr("Type") << ": " << TrF("Audio ({0})", ext) << "\n";
         // The container, when it says more than the extension and the codec
         // do (MPEG-4 for an .m4a, ASF for a .wma - not "MP3" for an .mp3).
         auto same = [](std::string a, std::string b) {
@@ -6560,24 +6673,27 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
             return a == b;
         };
         if (!ai.format.empty() && !same(ai.format, ext) && !same(ai.format, ai.codec))
-            aos << "Format: " << ai.format << "\n";
-        if (!ai.codec.empty()) aos << "Codec: " << ai.codec << "\n";
-        if (ai.duration > 0) aos << "Duration: " << FormatMediaDuration(ai.duration, true) << "\n";
-        if (ai.sampleRate > 0) aos << "Sample rate: " << FormatSampleRate(ai.sampleRate) << "\n";
+            aos << Tr("Format") << ": " << ai.format << "\n";
+        if (!ai.codec.empty()) aos << Tr("Codec") << ": " << ai.codec << "\n";
+        if (ai.duration > 0) aos << Tr("Duration") << ": " << FormatMediaDuration(ai.duration, true) << "\n";
+        if (ai.sampleRate > 0) aos << Tr("Sample rate") << ": " << FormatSampleRate(ai.sampleRate) << "\n";
         if (ai.channels > 0) {
-            aos << "Channels: " << ai.channels;
+            aos << Tr("Channels") << ": " << ai.channels;
+            // The file's own word for its channel mode as it is; otherwise the
+            // name of the count ("Stereo"), which a bare count would only repeat.
             const std::string named = !ai.channelMode.empty() ? ai.channelMode : DescribeAudioChannels(ai.channels);
-            if (!named.empty() && named != std::to_string(ai.channels) + " channels") aos << " (" << named << ")";
+            if (!named.empty() && named != std::to_string(ai.channels) + " channels")
+                aos << " (" << (!ai.channelMode.empty() ? ai.channelMode : BarChannels(ai.channels)) << ")";
             aos << "\n";
         }
-        if (ai.bitsPerSample > 0) aos << "Bit depth: " << ai.bitsPerSample << " bits\n";
+        if (ai.bitsPerSample > 0) aos << Tr("Bit depth") << ": " << TrF("{0} bits", ai.bitsPerSample) << "\n";
         if (ai.bitRate > 0)
-            aos << "Bit rate: " << FormatBitRate(ai.bitRate) << (ai.variableBitRate ? " (variable)" : "") << "\n";
-        if (!ai.encoder.empty()) aos << "Encoder: " << ai.encoder << "\n";
+            aos << Tr("Bit rate") << ": " << FormatBitRate(ai.bitRate) << (ai.variableBitRate ? " " + Tr("(variable)") : std::string()) << "\n";
+        if (!ai.encoder.empty()) aos << Tr("Encoder") << ": " << ai.encoder << "\n";
 
         // The tags, only when the file has some.
         if (!ai.tags.empty() || !ai.coverArtType.empty()) {
-            aos << "\n## Tags\n";
+            aos << "\n## " << Tr("Tags") << "\n";
             for (const auto& [key, value] : ai.tags) {
                 // Lyrics run to pages: their first line says they are there.
                 if (key == "Lyrics") {
@@ -6588,13 +6704,13 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
                 aos << key << ": " << value << "\n";
             }
             if (!ai.coverArtType.empty()) {
-                aos << "Cover art: " << ai.coverArtType;
+                aos << Tr("Cover art") << ": " << ai.coverArtType;
                 if (ai.coverArtWidth > 0 && ai.coverArtHeight > 0)
                     aos << ", " << ai.coverArtWidth << " x " << ai.coverArtHeight << " px";
-                if (ai.coverArtBytes > 0) aos << ", " << HumanSize(ai.coverArtBytes);
+                if (ai.coverArtBytes > 0) aos << ", " << BarSize(ai.coverArtBytes);
                 aos << "\n";
             }
-            if (!ai.tagFormat.empty()) aos << "Tag format: " << ai.tagFormat << "\n";
+            if (!ai.tagFormat.empty()) aos << Tr("Tag format") << ": " << ai.tagFormat << "\n";
         }
         ShowDetailsText(aos.str());
         return;
@@ -6602,29 +6718,30 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
 
     if (activeKind == MediaKind::Sheet || activeKind == MediaKind::Model ||
         activeKind == MediaKind::Text || activeKind == MediaKind::Vector) {
-        const char* heading = activeKind == MediaKind::Vector ? "Drawing information\n\n"
-                            : activeKind == MediaKind::Model ? "3D model information\n\n"
-                            : activeKind == MediaKind::Text  ? (!webShown ? "Text information\n\n"
-                                                                : IsMailMessageFile(path) ? "Message information\n\n"
-                                                                : "Page information\n\n")
-                                                             : "Spreadsheet information\n\n";
-        const char* typeName = activeKind == MediaKind::Vector ? "Vector drawing"
-                             : activeKind == MediaKind::Model ? "3D model"
-                             : activeKind == MediaKind::Text  ? (!webShown ? "Text"
-                                                               : IsMailMessageFile(path) ? "E-mail message"
-                                                               : IsWebArchiveFile(path) ? "Saved web page" : "HTML page")
-                                                              : "Spreadsheet";
+        const std::string heading = activeKind == MediaKind::Vector ? Tr("Drawing information")
+                                  : activeKind == MediaKind::Model ? Tr("3D model information")
+                                  : activeKind == MediaKind::Text  ? (!webShown ? Tr("Text information")
+                                                                      : IsMailMessageFile(path) ? Tr("Message information")
+                                                                      : Tr("Page information"))
+                                                                   : Tr("Spreadsheet information");
+        const std::string typeName = activeKind == MediaKind::Vector ? Tr("Vector drawing")
+                                   : activeKind == MediaKind::Model ? Tr("3D model")
+                                   : activeKind == MediaKind::Text  ? (!webShown ? TrC("file type", "Text")
+                                                                     : IsMailMessageFile(path) ? Tr("E-mail message")
+                                                                     : IsWebArchiveFile(path) ? Tr("Saved web page")
+                                                                                              : Tr("HTML page"))
+                                                                    : Tr("Spreadsheet");
         std::ostringstream mos;
-        mos << heading;
-        mos << "File: " << BaseName(path) << "\n";
-        mos << "Path: " << path << "\n";
+        mos << heading << "\n\n";
+        mos << Tr("File") << ": " << BaseName(path) << "\n";
+        mos << Tr("Path") << ": " << path << "\n";
         std::error_code mec;
         auto msz = fs::file_size(UltraCanvas::PathFromUtf8(path), mec);
-        if (!mec) mos << "Size: " << HumanSize(msz) << "\n";
+        if (!mec) mos << Tr("Size") << ": " << BarSize(msz) << "\n";
         std::string ext = LowerExt(path);
         std::transform(ext.begin(), ext.end(), ext.begin(),
                        [](unsigned char c) { return (char)std::toupper(c); });
-        mos << "Type: " << typeName << " (" << ext << ")\n";
+        mos << Tr("Type") << ": " << typeName << " (" << ext << ")\n";
         ShowDetailsText(mos.str());
         return;
     }
@@ -6637,13 +6754,13 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     // shown at.
     const std::string lowerExt = LowerExt(path);
     const bool drawing = lowerExt == "svg" || lowerExt == "svgz";
-    os << (drawing ? "Drawing information\n\n" : "Image information\n\n");
-    os << "File: " << BaseName(path) << "\n";
-    os << "Path: " << path << "\n";
+    os << (drawing ? Tr("Drawing information") : Tr("Image information")) << "\n\n";
+    os << Tr("File") << ": " << BaseName(path) << "\n";
+    os << Tr("Path") << ": " << path << "\n";
 
     std::error_code ec;
     auto sz = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
-    if (!ec) os << "Size: " << HumanSize(sz) << "\n";
+    if (!ec) os << Tr("Size") << ": " << BarSize(sz) << "\n";
 
     // The section under the facts, written only when the file has some.
     std::ostringstream meta;
@@ -6651,25 +6768,25 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
 
     if (drawing) {
         const SvgFileInfo si = ReadSvgFileInfo(path);
-        os << "Type: Vector drawing (" << (lowerExt == "svgz" ? "SVGZ" : "SVG") << ")\n";
+        os << Tr("Type") << ": " << Tr("Vector drawing") << " (" << (lowerExt == "svgz" ? "SVGZ" : "SVG") << ")\n";
         if (si.valid) {
-            os << "Drawing size: " << DescribeSvgSize(si) << "\n";
+            os << Tr("Drawing size") << ": " << DescribeSvgSize(si) << "\n";
             const std::string viewBox = DescribeSvgViewBox(si);
-            if (!viewBox.empty()) os << "View box: " << viewBox << "\n";
+            if (!viewBox.empty()) os << Tr("View box") << ": " << viewBox << "\n";
         }
         if (auto img = surface->GetImage()) {
             if (img->GetWidth() > 0 && img->GetHeight() > 0)
-                os << "Shown at: " << img->GetWidth() << " x " << img->GetHeight() << " px\n";
+                os << Tr("Shown at") << ": " << img->GetWidth() << " x " << img->GetHeight() << " px\n";
             if (surface->HasDecodeFailure())
-                os << "Decoding: failed - " << DecodeFailureReason(img->errorMessage) << "\n";
+                os << Tr("Decoding") << ": " << TrF("failed - {0}", DecodeFailureReason(img->errorMessage)) << "\n";
         }
-        if (!si.generator.empty()) os << "Created with: " << si.generator << "\n";
+        if (!si.generator.empty()) os << Tr("Created with") << ": " << si.generator << "\n";
         for (const auto& [key, value] : si.metadata) {
             meta << key << ": " << value << "\n";
             ++metaShown;
             ++metaTotal;
         }
-        if (metaTotal > 0) os << "\n## Metadata\n" << meta.str();
+        if (metaTotal > 0) os << "\n## " << Tr("Metadata") << "\n" << meta.str();
         ShowDetailsText(os.str());
         return;
     }
@@ -6677,22 +6794,20 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     bool animated = false;
     if (auto img = surface->GetImage()) {
         animated = img->IsAnimated();
-        os << "Dimensions: " << img->GetWidth() << " x " << img->GetHeight() << " px\n";
+        os << TrC("picture", "Dimensions") << ": " << img->GetWidth() << " x " << img->GetHeight() << " px\n";
         if (surface->HasDecodeFailure())
-            os << "Decoding: failed - " << DecodeFailureReason(img->errorMessage) << "\n";
+            os << Tr("Decoding") << ": " << TrF("failed - {0}", DecodeFailureReason(img->errorMessage)) << "\n";
         if (img->IsAnimated()) {
-            os << "Animation: " << img->GetFrameCount() << " frames\n";
+            os << Tr("Animation") << ": " << TrN("{n} frame", "{n} frames", img->GetFrameCount()) << "\n";
         }
     }
 
     // A GIF's colour table, shown as swatches under the text.
     bool paletteGlobal = false;
     const std::vector<Color> palette = ReadGifPalette(path, paletteGlobal);
-    const std::string paletteSize = std::to_string(palette.size()) +
-                                    (palette.size() == 1 ? " colour" : " colours");
     if (!palette.empty())
-        os << "Palette: " << paletteSize
-           << (paletteGlobal ? " (global colour table)\n" : " (first frame's colour table)\n");
+        os << Tr("Palette") << ": " << TrN("{n} colour", "{n} colours", static_cast<long long>(palette.size()))
+           << " " << (paletteGlobal ? Tr("(global colour table)") : Tr("(first frame's colour table)")) << "\n";
 
 #ifdef HAS_LIBVIPS
     try {
@@ -6703,25 +6818,25 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
         const bool gif = lowerExt == "gif";
         const bool indexed = gif || fi.paletteBitDepth > 0;
         if (indexed) {
-            os << "Colour type: indexed";
-            if (fi.paletteBitDepth > 0) os << " (" << fi.paletteBitDepth << " bits per pixel)";
+            os << Tr("Colour type") << ": " << TrC("colour type", "indexed");
+            if (fi.paletteBitDepth > 0) os << " " << TrF("({0} bits per pixel)", fi.paletteBitDepth);
             os << "\n";
         } else {
-            os << "Channels: " << fi.channels << "\n";
-            os << "Bits/channel: "
+            os << Tr("Channels") << ": " << fi.channels << "\n";
+            os << Tr("Bits/channel") << ": "
                << (fi.fileBitsPerSample > 0 ? fi.fileBitsPerSample : fi.bitsPerChannel) << "\n";
         }
         if (!fi.colorSpace.empty() && !gif)
-            os << "Colour space: "
-               << (fi.colorSpace == "Black and White" ? std::string("Greyscale")
-                   : fi.colorSpace == "Grey16"        ? std::string("Greyscale")
+            os << Tr("Colour space") << ": "
+               << (fi.colorSpace == "Black and White" ? Tr("Greyscale")
+                   : fi.colorSpace == "Grey16"        ? Tr("Greyscale")
                                                       : fi.colorSpace) << "\n";
-        if (gif) os << "Transparency: " << (GifHasTransparency(path) ? "yes" : "no") << "\n";
-        else     os << "Alpha: " << (fi.hasAlpha ? "yes" : "no") << "\n";
+        if (gif) os << Tr("Transparency") << ": " << (GifHasTransparency(path) ? Tr("yes") : Tr("no")) << "\n";
+        else     os << Tr("Alpha") << ": " << (fi.hasAlpha ? Tr("yes") : Tr("no")) << "\n";
         // Only a resolution the file sets: libvips makes one up otherwise.
         const std::string resolution = fi.resolutionFromFile ? ResolutionText(fi.dpiX, fi.dpiY) : "";
-        if (!resolution.empty()) os << "Resolution: " << resolution << "\n";
-        if (!fi.loader.empty()) os << "Loader: " << fi.loader << "\n";
+        if (!resolution.empty()) os << Tr("Resolution") << ": " << resolution << "\n";
+        if (!fi.loader.empty()) os << Tr("Loader") << ": " << fi.loader << "\n";
     } catch (...) {
         // Metadata extraction is best-effort.
     }
@@ -6753,12 +6868,13 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
             ++metaShown;
         }
         if (metaTotal > metaShown)
-            meta << "\n" << (metaTotal - metaShown) << " more entries not shown.\n";
+            meta << "\n" << TrN("{n} more entry not shown.", "{n} more entries not shown.",
+                                static_cast<long long>(metaTotal - metaShown)) << "\n";
     } catch (...) {
         // Metadata extraction is best-effort.
     }
 #endif
-    if (metaTotal > 0) os << "\n## Metadata\n" << meta.str();
+    if (metaTotal > 0) os << "\n## " << Tr("Metadata") << "\n" << meta.str();
 
     ShowDetailsText(os.str());
     if (!palette.empty())
@@ -6820,7 +6936,7 @@ std::string DetailsToMarkdown(const std::string& plain, std::string* title = nul
         const size_t colon = line.find(": ");
         if (colon != std::string::npos && colon > 0 && colon < 48) {
             if (!inTable) {
-                md << "| Property | Value |\n| --- | --- |\n";
+                md << "| " << Tr("Property") << " | " << Tr("Value") << " |\n| --- | --- |\n";
                 inTable = true;
             }
             md << "| **" << EscapeDetailsCell(line.substr(0, colon)) << "** | "
@@ -6956,11 +7072,13 @@ void UltraCanvasMediaViewer::PauseSlideshow() {
 void UltraCanvasMediaViewer::SyncPlayButton() {
     if (!playButton) return;
     if (playButton->IsPressed() != slideshowPlaying) playButton->SetPressed(slideshowPlaying);
+    std::string tooltip = slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow");
+    if (SpaceTogglesSlideshow()) tooltip += " (Space)";
+    if (playButton->GetTooltip() != tooltip) playButton->SetTooltip(tooltip);
     // Loaded once per change of state, not on every tick of the slideshow.
     if (playButtonShowsPause == slideshowPlaying) return;
     playButtonShowsPause = slideshowPlaying;
     playButton->SetIcon(ViewerIconPath(slideshowPlaying ? "slideshow-pause.svg" : "slideshow.svg"));
-    playButton->SetTooltip((slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow")) + " (Space)");
     playButton->RequestRedraw();
 }
 
@@ -6998,6 +7116,8 @@ bool UltraCanvasMediaViewer::AdvanceAfterEntryFinished(bool mediaEnded) {
         // left to finish - with Auto-replay its end moves the list on.
         if (!slideshowPlaying) return false;
         if (autoReplay && IsPlayingMedia()) return false;
+        // A file being downloaded is waited for, not passed by unseen.
+        if (!downloadingPath.empty()) return false;
     }
     const bool atLast = currentIndex + 1 >= playlist.size();
     if (atLast && !autoReplay) {
@@ -7140,8 +7260,14 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     contextMenu->AddItem(next);
     contextMenu->AddItem(MenuItemData::Separator());
     contextMenu->AddItem(MenuItemData::ActionWithShortcut(
-            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"), "Space",
+            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"),
+            SpaceTogglesSlideshow() ? "Space" : "",
             [this] { ToggleSlideshow(); }));
+    contextMenu->AddItem(MenuItemData::Separator());
+    MenuItemData saveAs = MenuItemData::ActionWithShortcut(Tr("Save as") + "\xE2\x80\xA6", "Ctrl+S",
+                                                           [this] { ShowSaveDialog(); });
+    saveAs.enabled = tools.save;
+    contextMenu->AddItem(saveAs);
 
     std::vector<MenuItemData> display;
     MenuItemData full = MenuItemData::Checkbox(Tr("Full screen"), fullScreen,
@@ -7280,6 +7406,16 @@ bool UltraCanvasMediaViewer::IsPlayingMedia() const {
     }
 #endif
     return false;
+}
+
+double UltraCanvasMediaViewer::GetSoundDuration() const {
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+    if (activeKind == MediaKind::Audio && audioPlayer && audioOpened) {
+        auto player = static_cast<UltraCanvasAudioPlayerElement*>(audioPlayer.get())->GetPlayer();
+        if (player) return player->GetDuration();
+    }
+#endif
+    return 0.0;
 }
 
 // ===== EVENTS =====
@@ -7531,7 +7667,12 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         switch (event.virtualKey) {
             case UCKeys::Escape: StopPresenting(); return true;
-            case UCKeys::Right: case UCKeys::Down: case UCKeys::PageDown: case UCKeys::Space:
+            case UCKeys::Space:
+                // With a modifier it is somebody's shortcut (Super+Space is
+                // the next keyboard layout), not the next slide.
+                if (!event.ctrl && !event.alt && !event.meta) pv->GoToNextPage();
+                return true;
+            case UCKeys::Right: case UCKeys::Down: case UCKeys::PageDown:
             case UCKeys::Return: case UCKeys::N:
                 pv->GoToNextPage();
                 return true;
@@ -7560,6 +7701,12 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
     if (event.virtualKey == UCKeys::P && (event.ctrl || event.meta) && !event.alt && !event.shift &&
         topBarsVisible) {
         Print();
+        return true;
+    }
+    // Ctrl+S (Cmd+S): Save as, by the same rule.
+    if (event.virtualKey == UCKeys::S && (event.ctrl || event.meta) && !event.alt && !event.shift &&
+        topBarsVisible) {
+        ShowSaveDialog();
         return true;
     }
     // O: a deck as its outline, or as its slides.
@@ -7605,7 +7752,10 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
             Next();
             return true;
         case UCKeys::Space:
-            if (viewOwnsArrows) return false;
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (viewOwnsArrows || event.ctrl || event.alt || event.meta) return false;
+            if (!SpaceTogglesSlideshow()) break;   // scrolls the page, below
             ToggleSlideshow();
             return true;
         default:

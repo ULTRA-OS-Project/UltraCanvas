@@ -35,7 +35,7 @@
 
 **UltraCanvasScrollbar** is a standalone scrollbar control with full interaction support: thumb dragging, track paging, mouse-wheel scrolling, and optional arrow buttons. It works in either vertical or horizontal orientation and is configured through a single `ScrollbarStyle` struct that controls dimensions, colours (with separate normal / hover / pressed states), corner radius / end shape, an optional custom image (PNG or SVG) thumb handle, and scrolling behaviour. Several built-in style presets are provided, and a `std::function<void(int)> onScrollChange` callback reports live position changes.
 
-**Version:** 1.2.0 - a quieter thumb under a dark theme (`ScrollbarStyle::FromTheme`)
+**Version:** 1.3.0 - one bar for every element: the theme's shape, its width the person's choice; `Gutter()`
 **Header:** `include/UltraCanvasScrollbar.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasUIElement`
@@ -106,76 +106,76 @@ enum class ScrollbarOrientation {
 
 ### ScrollbarStyle Structure
 
-The complete appearance and behaviour of a scrollbar is described by `ScrollbarStyle`. All fields have sensible defaults; assign only the ones you need.
+`ScrollbarStyle` (`include/UltraCanvasScrollbarPainter.h`) describes the
+appearance and behaviour. It is the style of every scrollbar in the framework:
+this element's, a container's, a list's, and those of the elements that paint
+their whole view themselves (the file view, the text area, the spreadsheet).
+**A style that states nothing is the theme's bar**: its width, its distance to
+the edge and its ends come from `UltraCanvasTheme::shape` each time it is
+drawn, its colours from the theme in force when the style is made. Assign only
+what is meant to differ.
 
 ```cpp
 struct ScrollbarStyle {
-    // Dimensions
-    int trackSize       = 16;   // Thickness of the bar
-    int thumbMinSize    = 20;   // Minimum thumb length
-    int arrowButtonSize = 0;    // 0 = no arrow buttons
+    // The shape: the theme's while nothing is stated
+    int trackSize         = 0;    // 0: the theme's; else this wide, the thumb filling it
+    int thumbMinSize      = 0;    // 0: the theme's shortest thumb
+    int thumbCornerRadius = -1;   // -1: the theme's ends (round or square)
+    int trackCornerRadius = -1;   // -1: as the thumb's
+    int arrowButtonSize   = 0;    // 0: no arrow buttons
 
-    // Track colors
-    Color trackColor       = Color(240, 240, 240, 255);
-    Color trackHoverColor  = Color(235, 235, 235, 255);
-    Color trackBorderColor = Color(220, 220, 220, 255);
-
-    // Thumb colors
-    Color thumbColor        = Color(192, 192, 192, 255);
-    Color thumbHoverColor   = Color(160, 160, 160, 255);
-    Color thumbPressedColor = Color(128, 128, 128, 255);
-    Color thumbBorderColor  = Color(170, 170, 170, 255);
-
-    // Arrow button colors (if enabled)
-    Color arrowColor                = Color(96, 96, 96, 255);
-    Color arrowHoverColor           = Color(64, 64, 64, 255);
-    Color arrowPressedColor         = Color(32, 32, 32, 255);
-    Color arrowBackgroundColor      = Color(240, 240, 240, 255);
-    Color arrowBackgroundHoverColor = Color(220, 220, 220, 255);
-
-    // Appearance options
-    int  thumbCornerRadius = 0;
-    int  trackCornerRadius = 0;
-    bool showTrackBorder   = false;
-    bool showThumbBorder   = false;
+    // The colours: those of the theme in force (the constructor)
+    Color trackColor, trackHoverColor, trackBorderColor;
+    Color thumbColor;
+    Color thumbHoverColor;        // the pointer is on the bar
+    Color thumbPressedColor;      // the thumb is held
+    Color thumbBorderColor;
+    Color arrowColor, arrowHoverColor, arrowPressedColor;
+    Color arrowBackgroundColor, arrowBackgroundHoverColor;
+    bool  showTrackBorder = false;
+    bool  showThumbBorder = false;
 
     // Custom handle (thumb) image. When non-empty, the thumb is drawn from
     // this image (PNG or SVG) instead of the solid rounded rectangle. The image
     // keeps its aspect ratio: it is scaled to fit the thumb rect and centered
     // within it, never stretched. SVG handles scale crisply.
-    std::string  thumbImagePath;
-    // Optional orientation-specific handle for horizontal bars; falls back to
-    // thumbImagePath when empty.
-    std::string  thumbImagePathHorizontal;
+    std::string thumbImagePath;
+    std::string thumbImagePathHorizontal;   // for horizontal bars; empty: thumbImagePath
 
-    // Behavior
-    bool autoHide            = false;
-    int  scrollSpeed         = 20;    // Pixels per scroll step (one "line")
-    int  wheelScrollLines    = 3;     // Line steps per wheel notch (Windows-like)
-    int  pageScrollRatio     = 90;    // Percentage of viewport for page scroll
+    // Behaviour
+    bool autoHide         = false;   // no bar at all while there is nothing to scroll
+    int  scrollSpeed      = 20;      // Pixels per scroll step (one "line")
+    int  wheelScrollLines = 3;       // Line steps per wheel notch (Windows-like)
+    int  pageScrollRatio  = 90;      // Percentage of viewport for page scroll
     // Wheel, arrow-button and track-page scrolls glide to their target
     // (ease-out) instead of jumping; thumb drags and programmatic
     // SetScrollPosition() stay immediate. On by default.
-    bool smoothScrolling     = true;
+    bool smoothScrolling      = true;
     int  smoothScrollDuration = 150;  // milliseconds
 
-    // Preset styles
-    static ScrollbarStyle Default();
-    static ScrollbarStyle Modern();
-    static ScrollbarStyle Minimal();
-    static ScrollbarStyle Classic();
-    static ScrollbarStyle DropDown();
+    int            Gutter() const;    // the room beside the content: what a layout leaves free
+    ThemeScrollbar Shape() const;     // the shape in force: the theme's, with what is stated here
+    ScrollbarStyle WithShape(const ThemeScrollbar& stated) const;   // a whole shape, for a preview
 };
 ```
+
+The room beside the content is `Gutter()` - 12 px for the *Normal* bar: 8 px
+of bar, 2 px on each side - never `trackSize`, which is 0 while the theme
+decides (`scripts/check_ui_reuse.py` finds a layout that reads it).
+
+A person chooses the width (6, 8 or 12 px), when bars show and whether their
+ends are round in UOS-Settings > Appearance > Look
+([`UltraCanvasTheme.md`](UltraCanvasTheme.md#the-shape)); every bar that does
+not state its own follows, also one that exists already.
 
 ### Style Presets
 
 ```cpp
-ScrollbarStyle::Default();   // 16px track, solid grey thumb, square ends
-ScrollbarStyle::Modern();    // 12px track, rounded thumb, auto-hide
-ScrollbarStyle::Minimal();   // 8px translucent track, rounded thumb, auto-hide
-ScrollbarStyle::Classic();   // 16px track with borders and arrow buttons
-ScrollbarStyle::DropDown();  // 10px translucent track, rounded thumb
+ScrollbarStyle::Default();   // the theme's bar
+ScrollbarStyle::Modern();    // the theme's bar, not there while nothing scrolls (autoHide)
+ScrollbarStyle::Minimal();   // as Modern
+ScrollbarStyle::DropDown();  // as Default
+ScrollbarStyle::Classic();   // 16 px, square, outlined, with arrow buttons: no setting changes it
 ```
 
 ### Orientation
@@ -197,23 +197,20 @@ ScrollbarStyle& GetStyleRef();
 
 ### Following the theme
 
-`ScrollbarStyle::FromTheme` puts the framework theme's roles
-(`UltraCanvasTheme.md`) over a base style's shape, keeping the base's alpha
-on the track and the thumb: the panel for the track with the hover fill and
-a hairline, the control border for the thumb, faint and muted ink as it is
-hovered and pressed, muted ink for the arrows on the panel; `scrollbar.track`
-and `scrollbar.thumb` where a theme names them. Under a dark theme that does
-not name `scrollbar.thumb`, the thumb is the track mixed a quarter of the way
-toward the ink (a third hovered, nearly half pressed), its border the thumb
-itself: it shows on the dark track without the glare of the light look's
-control-border grey. Under the theme policy a new
+`ScrollbarStyle::FromTheme` puts the framework theme's colours
+(`UltraCanvasTheme.md`) over a base style's shape and behaviour: the ink at
+12 % for the track, the muted ink at 78 % for the thumb, the ink at 67 %
+while the bar is pointed at and at 86 % while its thumb is held. A dark thumb
+on a light page and a light one on a dark page come from the same recipe, and
+the thumb reaches 3 : 1 on its track in every look. Where a theme names
+`scrollbar.track` or `scrollbar.thumb`, those. Under the theme policy a new
 standalone bar follows the theme by itself (`ApplyTheme`); a `SetStyle` by
 hand stops that. The bars an element owns (a list's, a tree's, a
 container's) take their owner's style, so they follow through the owner.
 
 ```cpp
-auto bar = std::make_shared<UltraCanvasScrollbar>("bar", 0, 0, 12, 200, ScrollbarOrientation::Vertical);
-bar->SetStyle(ScrollbarStyle::FromTheme(UltraCanvasTheme::Current(), ScrollbarStyle::Minimal()));   // the roles over the Minimal shape
+auto bar = std::make_shared<UltraCanvasScrollbar>("bar", 0, 0, 16, 200, ScrollbarOrientation::Vertical);
+bar->SetStyle(ScrollbarStyle::FromTheme(UltraCanvasTheme::Current(), ScrollbarStyle::Classic()));   // the roles over the Classic shape
 bar->SetFollowTheme(true);
 ```
 
@@ -253,6 +250,10 @@ bool ScrollPageDown();
 // delta is a signed wheel-notch count (+/-1 per notch); scrolls
 // scrollSpeed * wheelScrollLines pixels per notch.
 bool ScrollByWheel(int delta);
+// A wheel event's measured travel (event.WheelTravel(), in notches): the
+// same distance for a notch, that share of it for a fraction. A whole notch
+// glides; a touchpad's fraction lands at once.
+bool ScrollByTravel(float notches);
 // Animated scrolling; successive calls accumulate on the pending target so
 // fast wheel notches chain into one glide. Immediate when smoothScrolling
 // is off. IsScrollAnimating() reports a scroll animation in flight.
@@ -307,15 +308,15 @@ thumb is draggable and the wheel works.
 
 ### 1. Preset Styles
 
-Build a vertical scrollbar from one of the built-in presets. The track size of
-the chosen preset is used as the bar's thickness.
+Build a vertical scrollbar from one of the built-in presets. The style's
+`Gutter()` is the bar's thickness.
 
 ```cpp
 auto style = ScrollbarStyle::Modern();
 const float barH = 150.0f;
 
 auto sb = std::make_shared<UltraCanvasScrollbar>(
-    "sbModern", 60.0f, 140.0f, static_cast<float>(style.trackSize), barH,
+    "sbModern", 60.0f, 140.0f, static_cast<float>(style.Gutter()), barH,
     ScrollbarOrientation::Vertical);
 sb->SetStyle(style);
 sb->SetScrollDimensions(static_cast<int>(barH), 460);  // viewport < content
@@ -338,19 +339,17 @@ dropDownScrollbar->SetStyle(ScrollbarStyle::DropDown());
 ### 2. Colour Options
 
 Every colour state can be set independently. Start from `Default()` (or a fresh
-`ScrollbarStyle`) and override the track and thumb colours. Round ends are
-obtained by setting the corner radii to half the track thickness.
+`ScrollbarStyle`) and override the track and thumb colours; the shape stays
+the theme's.
 
 ```cpp
-ScrollbarStyle blue;                       // trackSize 16
+ScrollbarStyle blue;
 blue.trackColor        = Color(225, 232, 245, 255);
 blue.thumbColor        = Color(90, 140, 220, 255);
 blue.thumbHoverColor   = Color(70, 120, 200, 255);
 blue.thumbPressedColor = Color(50, 100, 180, 255);
-blue.thumbCornerRadius = blue.trackSize / 2;   // pill thumb
-blue.trackCornerRadius = blue.trackSize / 2;
 
-auto sb = CreateVerticalScrollbar("sbBlue", 60.0f, 380.0f, 16.0f, 150.0f);
+auto sb = CreateVerticalScrollbar("sbBlue", 60.0f, 380.0f, static_cast<float>(blue.Gutter()), 150.0f);
 sb->SetStyle(blue);
 sb->SetScrollDimensions(150, 460);
 container->AddChild(sb);
@@ -364,7 +363,8 @@ track radii do not have to match.
 
 ```cpp
 auto makeShape = [](int thumbR, int trackR) {
-    ScrollbarStyle s;                          // trackSize 16
+    ScrollbarStyle s;
+    s.trackSize        = 16;                   // a width of its own
     s.thumbColor       = Color(150, 160, 175, 255);
     s.thumbHoverColor  = Color(120, 130, 150, 255);
     s.thumbCornerRadius = thumbR;
@@ -435,6 +435,7 @@ const float width = 300.0f;
 
 ScrollbarStyle round = ScrollbarStyle::Default();
 round.thumbColor        = Color(90, 140, 220, 255);
+round.trackSize         = 12;
 round.thumbCornerRadius = round.trackSize / 2;   // round ends
 round.trackCornerRadius = round.trackSize / 2;
 
@@ -476,17 +477,20 @@ container->AddChild(sb);
 - **Always set scroll dimensions.** A scrollbar only becomes interactive once
   `SetScrollDimensions(viewportSize, contentSize)` is given a content size
   larger than the viewport (`IsScrollable()` returns `true`).
-- **Match the cross-axis size to `trackSize`.** For a vertical bar set the
-  width to `style.trackSize`; for a horizontal bar set the height. The demo
-  derives the bar thickness directly from the chosen style.
-- **Round ends with half the track size.** Set `thumbCornerRadius` and
-  `trackCornerRadius` to `trackSize / 2` for a pill shape; they can differ to
-  put a rounded thumb on a flat track.
+- **Leave the shape to the theme.** A bar with a width of its own is the one
+  that looks out of place beside the others, and the person's setting does
+  not reach it.
+- **Match the cross-axis size to `Gutter()`.** For a vertical bar set the
+  width to `style.Gutter()`; for a horizontal bar set the height.
+- **Do not draw one by hand.** An element that paints its whole view keeps a
+  `PaintedScrollbar` for each axis (`UltraCanvasScrollbarPainter.h`): the
+  geometry, the drawing, the press, the drag and the page of a click are the
+  same as this element's.
 - **Prefer SVG for custom handles.** SVG `thumbImagePath` handles scale crisply
   across different bar widths; the handle is scaled with its aspect ratio
   preserved and centered in the thumb, never stretched.
-- **Use `autoHide` for overlay scrollbars.** Presets `Modern` and `Minimal`
-  enable it so the bar hides when content fits; check `ShouldBeVisible()`.
+- **`autoHide` leaves the bar out while the content fits.** Presets `Modern`
+  and `Minimal` enable it; check `ShouldBeVisible()`.
 - **Capture by `weak_ptr` in callbacks.** When an `onScrollChange` lambda needs
   the scrollbar itself, capture a `std::weak_ptr` to avoid reference cycles.
 - **Use the scroll helpers** (`ScrollLineDown`, `ScrollPageUp`, `ScrollToTop`,

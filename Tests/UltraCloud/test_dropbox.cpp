@@ -1,7 +1,6 @@
 // Tests/UltraCloud/test_dropbox.cpp
 // Dropbox provider against a fake HTTP function: paths, paged listing, the
 // upload arg header, share links incl. the "already exists" fallback.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_request_body.h"
@@ -108,6 +107,42 @@ TEST(dropbox_share_link_and_existing_link_fallback) {
     REQUIRE_EQ(link.url, std::string("https://www.dropbox.com/scl/fi/old/old.pdf?dl=0"));
     REQUIRE_EQ(link.id, std::string("id:2"));
     REQUIRE_EQ(calls, 3);
+}
+
+// A team can let links end by itself; the answer says when, and so does the
+// list a link made earlier comes from.
+TEST(dropbox_link_ends_when_dropbox_says) {
+    std::string expires = R"(,"expires":"2027-01-15T08:00:00Z")";
+    HttpFn fake = [&](const UltraNetHttpRequest& req, UltraNetResponse& resp) {
+        const std::string link = R"({"url":"https://www.dropbox.com/scl/fi/abc/a.pdf?dl=0","id":"id:1")" + expires + "}";
+        if (req.url.find("list_shared_links") != std::string::npos) {
+            Answer(resp, 200, R"({"links":[)" + link + "]}");
+            return Ok();
+        }
+        if (Body(req).find("/old.pdf") != std::string::npos) {
+            Answer(resp, 409, R"({"error_summary":"shared_link_already_exists/.."})");
+            return Fail("HTTP 409");
+        }
+        Answer(resp, 200, link);
+        return Ok();
+    };
+    DropboxProvider dropbox(fake);
+    Account a; Credentials c; c.token = "tok";
+    ShareLinkOptions opts; opts.expiresAt = 1'900'000'000;
+    ShareLink link;
+    REQUIRE(dropbox.CreateShareLink(a, c, "/new.pdf", {}, link));      // nobody asked for an end
+    REQUIRE_EQ(link.expiresAt, int64_t{1'800'000'000});
+    REQUIRE(dropbox.CreateShareLink(a, c, "/new.pdf", opts, link));
+    REQUIRE_EQ(link.expiresAt, int64_t{1'800'000'000});
+    REQUIRE(dropbox.CreateShareLink(a, c, "/old.pdf", {}, link));
+    REQUIRE_EQ(link.expiresAt, int64_t{1'800'000'000});
+    expires.clear();
+    REQUIRE(dropbox.CreateShareLink(a, c, "/new.pdf", {}, link));
+    REQUIRE_EQ(link.expiresAt, int64_t{0});
+    REQUIRE(dropbox.CreateShareLink(a, c, "/new.pdf", opts, link));    // no word of it: as asked
+    REQUIRE_EQ(link.expiresAt, int64_t{1'900'000'000});
+    REQUIRE(dropbox.CreateShareLink(a, c, "/old.pdf", opts, link));    // the old link, which never got to hear it
+    REQUIRE_EQ(link.expiresAt, int64_t{0});
 }
 
 TEST(dropbox_mkdir_conflict_is_ok_and_account_info) {

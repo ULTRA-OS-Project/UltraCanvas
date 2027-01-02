@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasSankey.cpp
 // Interactive Sankey diagram plugin for data flow visualization
-// Version: 1.3.0
-// Last Modified: 2025-10-16
 // Author: UltraCanvas Framework
 #include "Plugins/Diagrams/UltraCanvasSankey.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing

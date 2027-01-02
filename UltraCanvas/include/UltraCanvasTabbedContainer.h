@@ -1,19 +1,5 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
-// Version: 2.14.0 - SetOverflowListOrder: the overflow list and its search popup in tab order,
-//                   most recently used first, or alphabetical (OverflowListOrder)
-// Version: 2.13.0 - SetKeyboardFocusOnRequest / FocusTabStrip: the strip takes the keyboard when asked
-//                   (an application's F6), never from a click, and draws a focus ring round the open tab
-//                   while it has it (focusRingColor, the theme's focus role)
-// Version: 2.12.0 - SetIconAfterTitle: the icon at the tab's right end, after its title
-// Version: 2.11.0 - ApplyTheme sets the titles' size (the caption size); the constructor tail
-// Version: 2.10.0 - ApplyTheme
-// Version: 2.9.0 - the Modern style's indicator line has a colour and a thickness of its own
-// Version: 2.8.0 - drag reorder on vertical bars, auto-scroll at the strip's ends, a pill ghost
-// Version: 2.7.0 - a truncated title fills its width, one X weight, the open tab's own X colour
-// Version: 2.6.0 - TabStyle::Pill, capsule tabs floating in the bar
-// Version: 2.5.0 - a tab list to screen readers, named after the open tab
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -53,6 +39,12 @@ namespace UltraCanvas {
         Rounded,        // Browser-style rounded tops
         Pill,           // Capsules floating in the bar: the open tab outlined, the others plain
         Custom          // User-defined rendering
+    };
+
+// ===== THE OPEN TAB'S LINE (TabStyle::Modern) =====
+    enum class TabIndicatorEdge {
+        Page,           // On the edge the page is on: under the tab of a strip at the top (the default)
+        Outer           // On the edge away from the page: over the tab of a strip at the top
     };
 
 // ===== TAB CLOSE BEHAVIOR =====
@@ -148,6 +140,16 @@ namespace UltraCanvas {
             if (!GetAccessibleNameOverride().empty()) return GetAccessibleNameOverride();
             return activeTabIndex >= 0 ? GetTabTitle(activeTabIndex) : std::string();
         }
+        // Shows the tab of this title, as a click on it would.
+        bool SetAccessibleValueText(const std::string& title) override {
+            if (IsDisabled()) return false;
+            for (int i = 0; i < GetTabCount(); ++i) {
+                if (GetTabTitle(i) != title) continue;
+                SetActiveTab(i);
+                return true;
+            }
+            return false;
+        }
 
         // ===== TAB MANAGEMENT =====
         std::vector<std::unique_ptr<TabData>> tabs;
@@ -169,7 +171,7 @@ namespace UltraCanvas {
         int contentLeftPadding = 0;
 
         // ===== TAB STYLING =====
-        float tabCornerRadius = 8.0f;
+        float tabCornerRadius = ThemeRadius::Surface;   // or a number of pixels
         float tabElevation = 1.0f;
         int fontSize = 11;
         int iconSize = 16;
@@ -222,6 +224,7 @@ namespace UltraCanvas {
         bool focusOnRequest = false;
         bool focusRequested = false;
         int activeTabIndicatorThickness = 2;
+        TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page;
         Color activeTabTextColor = Colors::Black;
         Color inactiveTabTextColor = Color(80, 80, 80);
         Color disabledTabTextColor = Color(150, 150, 150);
@@ -238,6 +241,13 @@ namespace UltraCanvas {
         Color navButtonIconColor = Colors::Black;
 
         Color modifiedMarkerColor = Color(195, 30, 3);    // #C31E03
+        // The open tab's dot, when it needs a colour of its own (on a solid
+        // accent pill the red one is lost); transparent means
+        // modifiedMarkerColor. A colour set for the one tab wins over both.
+        Color activeTabMarkerColor = Colors::Transparent;
+        // The plate behind the open tab's icon, for a tab in a strong colour an
+        // icon would drown in (transparent = none).
+        Color activeTabIconPlateColor = Colors::Transparent;
         int modifiedMarkerRadius = 4;
 
         // ===== OVERFLOW DROPDOWN =====
@@ -272,7 +282,7 @@ namespace UltraCanvas {
         int newTabButtonGap = 4;
         NewTabButtonShape newTabButtonShape = NewTabButtonShape::RoundedSquare;
         int newTabButtonSize = 24;               // Side of the shape, centred in the slot (clamped to fit)
-        float newTabButtonCornerRadius = 6.0f;   // RoundedSquare only
+        float newTabButtonCornerRadius = ThemeRadius::Control;   // RoundedSquare only
         bool hoveredNewTabButton = false;
         Color newTabButtonColor = Color(240, 240, 240);
         Color newTabButtonHoverColor = Color(220, 220, 255);
@@ -388,7 +398,7 @@ namespace UltraCanvas {
         NewTabButtonShape GetNewTabButtonShape() const { return newTabButtonShape; }
         void SetNewTabButtonSize(int size) { newTabButtonSize = std::max(0, size); InvalidateTabbar(); }
         int GetNewTabButtonSize() const { return newTabButtonSize; }
-        void SetNewTabButtonCornerRadius(float radius) { newTabButtonCornerRadius = std::max(0.0f, radius); InvalidateTabbar(); }
+        void SetNewTabButtonCornerRadius(float radius) { newTabButtonCornerRadius = radius; InvalidateTabbar(); }
         float GetNewTabButtonCornerRadius() const { return newTabButtonCornerRadius; }
         void SetInactiveTabBackgroundColor(const Color& c) { inactiveTabColor = c; }
         void SetActiveTabBackgroundColor(const Color& c) { activeTabColor = c; }
@@ -420,6 +430,8 @@ namespace UltraCanvas {
         void SetActiveTabIndicatorColor(const Color& c) { activeTabIndicatorColor = c; RequestRedraw(); }
         Color GetActiveTabIndicatorColor() const { return activeTabIndicatorColor; }
         void SetActiveTabIndicatorThickness(int px) { activeTabIndicatorThickness = std::max(1, px); RequestRedraw(); }
+        void SetActiveTabIndicatorEdge(TabIndicatorEdge edge) { activeTabIndicatorEdge = edge; RequestRedraw(); }
+        TabIndicatorEdge GetActiveTabIndicatorEdge() const { return activeTabIndicatorEdge; }
 
         // ===== THE KEYBOARD =====
         // A strip that takes the keyboard only when asked - FocusTabStrip(),
@@ -517,6 +529,10 @@ namespace UltraCanvas {
         Color GetTabMarkerColor(int index) const;
         void SetModifiedMarkerColor(const Color& color) { modifiedMarkerColor = color; InvalidateTabbar(); }
         Color GetModifiedMarkerColor() const { return modifiedMarkerColor; }
+        void SetActiveTabMarkerColor(const Color& color) { activeTabMarkerColor = color; InvalidateTabbar(); }
+        Color GetActiveTabMarkerColor() const { return activeTabMarkerColor; }
+        void SetActiveTabIconPlateColor(const Color& color) { activeTabIconPlateColor = color; InvalidateTabbar(); }
+        Color GetActiveTabIconPlateColor() const { return activeTabIconPlateColor; }
         void SetModifiedMarkerRadius(int radius) { modifiedMarkerRadius = radius; InvalidateTabbar(); }
         int GetModifiedMarkerRadius() const { return modifiedMarkerRadius; }
 

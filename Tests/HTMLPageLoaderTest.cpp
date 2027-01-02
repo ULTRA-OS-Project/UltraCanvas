@@ -6,8 +6,6 @@
 // the scheme and mixed-content rules, data: URLs, text and image pages,
 // errors, and a navigation that is left before it answers.
 // Framework-independent: builds against the HTMLReader sources only.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLPageLoader.h"

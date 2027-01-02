@@ -98,95 +98,7 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
-// Version: 1.42.0 - the phone layout (SetPhoneLayout): a header with Back (SetBackAction), the
-//                   file's caption (SetCaptionProvider) and a menu, a touch-sized bar below, and a
-//                   finger's tap on the picture that hides both and brings them back
-// Version: 1.41.0 - a finger's swipe turns to the next or previous file (CanSwipe), its picture beside
-//                   the one on show; SetFilesOnRequest: a list whose files are fetched when reached;
-//                   a finger's tap no longer turns to the next file
-// Version: 1.40.0 - GetProcessedPixels takes the size a drawing is to be drawn for
-// Version: 1.39.0 - the info bar keeps the dark look under a light theme (its text was dark on the
-//                   dark bar) and shows the zoom in a label of its own, which a narrow pane no
-//                   longer cuts off; the wheel zooms a picture by the travel the event measured
-//                   (UCEvent::wheelNotches)
-// Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public, for a host with its own zoom keys
-//                   (UltraFiler's preview pane); Ctrl+wheel zooms a PDF page whatever the plain
-//                   wheel does, and Shift+wheel scrolls it while the plain wheel zooms; a
-//                   touchpad's stream of wheel events zooms a picture and a PDF page by a third
-//                   of a notch each (UltraCanvasWheelZoomStep)
-// Version: 1.37.0 - full screen (SetFullScreen / IsFullScreen / ToggleFullScreen, onFullScreenChanged):
-//                  the toolbar's button, F11 and Display > Full screen in the new right-click menu
-//                  (ShowContextMenu), Escape ends it; the slideshow button shows pause while it
-//                  plays, and a click on the picture pauses it
-// Version: 1.36.0 - a damaged MP4 / MOV says how in the Details (File structure) and the info bar;
-//                  Repair (RepairVideo, info bar and toolbar) writes a copy that plays, through
-//                  FileLoader's RepairVideoFile, where the damage leaves something to repair
-// Version: 1.35.0 - a sound file's facts and tags (ShownAudioInfo, ReadAudioFileInfo) in the Details
-//                  panel and the info bar
-// Version: 1.34.0 - Auto-replay (SetAutoReplay, the repeat toggle): the list plays through,
-//                  clips and sounds moving on by themselves, and starts again at the front
-// Version: 1.33.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation (IsPresentationFile)
-// Version: 1.32.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
-//                   pages, laid out as print lays them out (IsWordProcessingFile); a password-protected
-//                   one waits for Unlock
-// Version: 1.31.0 - a presentation opens as its slides in the document view (UltraCanvasPresentationPages),
-//                   the info bar naming the slide and its speaker notes; SetPresentationOutline (O);
-//                   StartPresenting / StopPresenting (F5 / Shift+F5, Escape): the slide show
-// Version: 1.30.0 - a presentation (.pptx and kin, .odp / .otp / .fodp) opens in the text view as the
-//                   outline of its slides (IsPresentationFile); a password-protected one shows
-//                   the Unlock note and opens with its password, as a protected PDF does
-// Version: 1.29.0 - Save as for a video the player opened: another type FileLoader's
-//                   ConvertVideoFile writes (VideoFX's converter, where the application
-//                   registered it), on a thread of its own with a progress ring and Cancel
-//                   (ShowVideoSaveDialog)
-// Version: 1.28.0 - Save as for a drawing in the vector view and for a recording
-//                   (ShowDrawingSaveDialog, ShowAudioSaveDialog); UltraCanvasMediaSurface::
-//                   HasGeometryEdits
-// Version: 1.27.0 - MakeMediaViewerDescriptor / RegisterMediaViewerElement: "media-viewer" in the element
-//                  registry, compiled in or as the ultracanvas-widget-media-viewer runtime module
-// Version: 1.26.0 - a video's Details panel and info bar carry its technical facts, read
-//                   from the file's headers by ReadVideoFileInfo (ShownVideoInfo): size,
-//                   frame rate, codec and profile, bit rates, the sound's codec, rate and
-//                   channels, rotation, track counts and the file's own tags
-// Version: 1.25.0 - text shown in the text view or the Details panel can be copied: a press
-//                   there gives the widget the keyboard, and Ctrl+C / Ctrl+Insert copy the
-//                   selection, Ctrl+A selects all; a right-click opens Copy / Select All
 //
-// Version: 1.24.0 - OpenFileWhenShown / OpenFolderWhenShown / SetFilesWhenShown: a turning
-//                   ring and the file's name while a file is on its way, never "No media";
-//                   onCurrentFileChanged; MediaSurface::SetEmptyText
-// Version: 1.23.0 - the Details panel is a group box: its title in the caption, a close
-//                   button, smaller text, and a GIF's colour table as swatches
-// Version: 1.22.0 - Outlook .msg messages; a message's attachments open and save
-// Version: 1.21.0 - saved web pages (.mht / .mhtml, IsWebArchiveFile) and Apple Mail .emlx
-// Version: 1.20.0 - e-mail messages (.eml) shown as the message (IsMailMessageFile)
-// Version: 1.19.0 - HTML / XHTML files, and XML that holds XHTML, are shown rendered
-//                   (webView, IsHtmlFile) instead of as source text
-// Version: 1.18.0 - TransparentImageBackground::Auto, the default: a backdrop picked per
-//                   file to contrast with its content, under a transparent picture and
-//                   behind a drawing in the vector view (which takes the strip's colours
-//                   now too); the zoom box shows the zoom; a drawing in the info bar
-// Version: 1.17.0 - SetSettingsAction: a host's settings, behind a gear at the right
-//                   end of the info bar
-// Version: 1.17.0 - Print... (Ctrl+P) on the toolbar: a picture as shown, a drawing, a PDF
-//                   (one opened with its password as the pages it shows), a
-//                   word-processing document or a deck through the print dialog
-//                   (MediaViewerTools::print, Print, UltraCanvasMediaPrint.h); greyed for
-//                   anything else - video, audio, 3D models among them
-// Version: 1.16.0 - Unlock's passwords are forgotten - and an unlocked file shown locked
-//                   again - when the desktop session locks or the window has had no
-//                   input for a while (SetForgetPasswordsAfterIdle); IsUnlocked, and
-//                   "unlocked" beside the kind in the info bar
-// Version: 1.15.0 - Unlock's passwords are kept for the folder being browsed: a file
-//                   unlocked there, or another with the same password, shows without
-//                   asking again (ForgetPasswords, SetRememberPasswords)
-// Version: 1.14.1 - noteView: the viewer's notes (a *.ucd summary, a locked PDF) are dark
-// Version: 1.14.0 - password-protected files: IsLocked / Unlock / UnlockWithPassword,
-//                   MediaViewerTools::unlock, MediaUnlockResult
-// Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
-//                   narrow); Details only in the info bar
-// Version: 1.12.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -304,30 +216,36 @@ struct MediaAdjustments {
 // show. The viewer offers only these, so a video, a PDF or a 3D model is not
 // given colour sliders it cannot apply. Details (in the info bar) is always
 // available.
-//   bitmap image          zoom, transform, colour, save
+//   bitmap image          zoom, transform, colour, save (with its edits, in
+//                         any bitmap type)
 //   SVG / vector drawing  zoom, transform, save - on the image surface; the
 //                         vector view zooms and saves. Save writes the
 //                         drawing in any vector or bitmap type, or, turned
 //                         or mirrored here, the picture
-//   *.ucd preview         zoom (it is a picture of a document, not an image)
-//   PDF, e-book           zoom
+//   *.ucd preview         zoom (it is a picture of a document, not an
+//                         image), save
+//   PDF, e-book           zoom, save
 //   audio                 save (in any audio type this build encodes)
 //   video                 save (in any type FileLoader's ConvertVideoFile
 //                         writes - none unless a converter is registered,
 //                         VideoFX's: VideoFX_RegisterWithFileLoader); repair,
 //                         for a damaged MP4 / MOV that can be put right
 //                         (UltraCanvasFileLoader::CanRepairVideoFile)
-//   everything else       nothing: text, spreadsheet, font and 3D model
-//                         views bring their own controls
-// Print is the one tool that stays on the toolbar for every file, greyed
-// where it does not apply: a bitmap or a drawing, a PDF, a word-processing
-// document and a deck shown as its slides print (not while one waits for
-// Unlock) - not a video, a sound, a 3D model, or anything else yet.
+//   everything else       save: text, spreadsheet, font and 3D model views
+//                         bring their own controls
+// Save as and Print stay on the toolbar for every file, greyed where they do
+// not apply. Save as is there for every file that opened (not while it waits
+// for Unlock): where nothing above says otherwise, as itself - a copy - or as
+// a similar type (UltraCanvasFileLoader::AddConversionSaveTypes): a document,
+// page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt, a deck, a
+// spreadsheet, a 3D model or a layered image as another of its kind. Print is
+// for a bitmap or a drawing, a PDF, a word-processing document and a deck
+// shown as its slides - not a video, a sound, a 3D model, or anything else yet.
 struct MediaViewerTools {
     bool zoom      = false;   // zoom out / zoom level / zoom in / fit
     bool transform = false;   // rotate left / right, mirror horizontally / vertically
     bool colour    = false;   // adjustments panel and Curves (with its histogram)
-    bool save      = false;   // Save as... (a picture with its edits, a drawing, a recording, a video)
+    bool save      = false;   // Save as... (what is on show, as its own or a similar type)
     bool unlock    = false;   // Unlock... (a password-protected file not unlocked yet)
     bool repair    = false;   // Repair... (a damaged video whose damage leaves something to repair)
     bool print     = false;   // Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck)
@@ -470,6 +388,9 @@ public:
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A wheel event's measured travel zooms the picture by its share of a
+    // notch (UltraCanvasUIElement)
+    bool OnWheelTravel(const UCEvent& event) override;
     bool AcceptsFocus() const override { return true; }
 
 private:
@@ -621,9 +542,18 @@ public:
                                     const std::string& startPath);
 
     // True from one of the WhenShown calls until its file is opened, and
-    // while the current file is being fetched; the path it shows, if known.
+    // while the current file is being fetched or downloaded; the path it
+    // shows, if known.
     bool IsLoading() const { return !loadingPath.empty() || fetchingCurrent; }
-    const std::string& GetLoadingPath() const { return loadingPath; }
+    const std::string& GetLoadingPath() const {
+        return loadingPath.empty() ? downloadingPath : loadingPath;
+    }
+
+    // A file iCloud (or another provider) had not put on the device came
+    // while the viewer downloaded it to show it: its path, once it is here -
+    // whether or not it is still the one on show. For a host whose list of
+    // the folder marks such files (a file display to list it again).
+    std::function<void(const std::string& path)> onFileDownloaded;
 
     // The file on show changed: the path now shown, the one being loaded
     // (see OpenFileWhenShown), or "" when nothing is. For a window title.
@@ -739,6 +669,9 @@ public:
     // or not a video or sound at all. For a host deciding whether it may
     // reopen the shown file - reopening restarts playback from the start.
     bool IsPlayingMedia() const;
+    // The length in seconds of the sound on show; 0 when what is shown is not
+    // a sound, or is one no decoder here could open.
+    double GetSoundDuration() const;
 
     UltraCanvasMediaSurface* GetSurface() const { return surface.get(); }
 
@@ -769,6 +702,9 @@ public:
     // size. See UltraCanvasMediaSurface::SetFitEnlarges.
     void SetFitEnlarges(bool enlarges);
     bool GetFitEnlarges() const;
+    // True while a picture or drawing is shown fitted, neither enlarged nor
+    // reduced by hand. A document or book does not say: false.
+    bool IsZoomedToFit() const;
 
     // ===== BACKDROP PALETTE (UNDER THE PICTURE) =====
     // A strip of colours (greys first, then colours) shown directly beneath the
@@ -929,6 +865,14 @@ public:
     // where GetAvailableTools().print is false; a failure says why in a
     // message and on the info bar, a cancelled dialog says nothing.
     void Print();
+    // Save as... (the toolbar's button, the menus, Ctrl+S): the Save dialog
+    // for what is on show - a picture with its edits in any bitmap type, a
+    // drawing in any vector or bitmap type, a recording or a video in the
+    // types this build encodes, anything else as itself or as a similar type
+    // (UltraCanvasFileLoader::AddConversionSaveTypes / ConvertFile). Does
+    // nothing where GetAvailableTools().save is false; a failure says why in
+    // a message and on the info bar.
+    void ShowSaveDialog();
     // Asks for the password in a dialog over the viewer's window - again
     // when it is not right - and shows the file whole once it is.
     void Unlock();
@@ -1132,15 +1076,16 @@ private:
     // Histogram of the shown image for the Curves dialog backdrop, one bin per
     // 8-bit level per channel. Empty when there is no image (or no libvips).
     void FillCurveHistograms(UltraCanvasCurvesDialog& dialog) const;
-    // Save as..., for what is on show: a picture (the edits baked in, any
-    // bitmap type), a drawing (every vector and bitmap type this build
-    // writes - SaveVectorDocument) or a recording (every audio type it
-    // encodes - ConvertAudioFile).
-    void ShowSaveDialog();
     // The PDF of the word-processing document on show - the pages the
     // document view shows, kept for Print; empty for anything else.
     std::vector<uint8_t> shownDocumentPdf;
     void ShowImageSaveDialog();
+    // Anything without a dialog of its own here: the file's own type and the
+    // similar ones FileLoader converts it to (AddConversionSaveTypes).
+    void ShowConvertedSaveDialog();
+    // ... written: the file copied or converted, a sheet as it is on show;
+    // asks before a password-protected file is saved without its password.
+    void SaveConverted(const std::string& source, const std::string& target);
     void ShowDrawingSaveDialog(std::shared_ptr<VectorStorage::VectorDocument> drawing);
     void ShowAudioSaveDialog();
     void ShowVideoSaveDialog();
@@ -1228,6 +1173,13 @@ private:
     // The active view uses the bare arrow keys itself (spreadsheet cells), so
     // browsing needs the Alt modifier while it is showing.
     bool ActiveViewUsesArrowKeys() const { return activeKind == MediaKind::Sheet; }
+    // Space starts and pauses the slideshow - but not on a spreadsheet, whose
+    // key it is, nor on an HTML page, which it scrolls; there it only pauses
+    // the slideshow that plays.
+    bool SpaceTogglesSlideshow() const {
+        if (ActiveViewUsesArrowKeys()) return false;
+        return slideshowPlaying || activeKind != MediaKind::Text || !webShown;
+    }
     // One labelled slider of the adjustments panel. The label carries the live
     // value, the slider is continuous over [minV, maxV], and the control
     // registers itself with `adjustResetters` so Reset puts it back.
@@ -1289,6 +1241,8 @@ private:
     std::shared_ptr<UltraCanvasContainer>    bottomBar;
     std::shared_ptr<UltraCanvasLabel>        infoLabel;
     std::shared_ptr<UltraCanvasLabel>        zoomLabel;     // the zoom, right of the info text: never cut off
+    bool fileOpened = false;    // the text, sheet, model, book, font ... view read the file on show (Save as)
+    bool sheetEdited = false;   // the sheet on show was changed since it was opened
     bool audioOpened = false;   // the player opened the recording on show (Save as)
     bool videoOpened = false;   // ... and the video on show
     std::shared_ptr<VideoSaveJob> videoSaveJob;   // a video being saved (StartVideoSave)
@@ -1397,6 +1351,18 @@ private:
     bool fetchingCurrent = false;       // the current one is on its way
     void RequestListFile(size_t index);
     void FetchCurrent();
+
+    // ----- Files a cloud provider has not put on the device (iOS) -----
+    // The folder lists them (EnumerateFolder), and the one reached is
+    // downloaded under the loading ring before it is opened. Its neighbours
+    // are not fetched ahead: only what is looked at is downloaded.
+    std::string downloadingPath;            // the current one, on its way
+    // Came while asked for: shown, even where the provider goes on calling
+    // one out of date (an older copy is here and the newest could not be
+    // had), which would otherwise download it again at every LoadCurrent.
+    std::set<std::string> downloadedFiles;
+    bool NeedsDownloading(const std::string& path) const;
+    void DownloadCurrent();
     // Another list takes over: nothing of this one's is waited for.
     void ForgetFileList();
 

@@ -4,9 +4,6 @@
 // the last level as its name ("Drafts", not "INBOX.Drafts"), decoded from
 // IMAP's modified UTF-7. The folder tree, the list's title, the status line and
 // the "Move to folder" menu all read names through here, so they agree.
-// Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
-// Version: 0.2.0 - NewFolderName / CanDeleteFolder (Add folder, Delete folder)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -58,5 +55,12 @@ std::string NewFolderName(const std::string& typed, const std::string& parent,
 // the subfolders orphaned). `error`, when given, says why not.
 bool CanDeleteFolder(const Folder& folder, const std::vector<Folder>& accountFolders,
                      std::string* error = nullptr);
+
+// The folders beside the inbox to download when an account wants all of them,
+// in the order to fetch them: what a person looks for first (Sent, Drafts,
+// their own folders and the archive), then Trash and Junk, and at the end the
+// folder that lists every message once more (Gmail's "All Mail"). Without the
+// containers that hold no mail.
+std::vector<std::string> FoldersToDownload(const std::vector<Folder>& accountFolders);
 
 } // namespace UltraMail

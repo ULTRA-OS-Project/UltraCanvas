@@ -19,9 +19,9 @@ Self-rendered (Album pattern): rows, tiles, treemap cells, the hover icon menu a
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFileAssociations](../../UltraCanvas/UltraCanvasFileAssociations.md)
 - [UltraCanvasFileDialog](../../UltraCanvas/UltraCanvasFileDialog.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasDesktopEntry](../../UltraCanvas/UltraCanvasDesktopEntry.md)
 - [UltraCanvasFilePreviews](../../UltraCanvas/UltraCanvasFilePreviews.md)
 
@@ -60,6 +60,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `UniquePathIn()` | `static std::string UniquePathIn( const std::string& folder, const std::string& baseName, const std::function<bool(const std::string&)>& alsoTaken =` | The name a "Keep both" paste would give `baseName` in `folder`: the name itself when nothing is there, else the first free "name (2)", "name (3)" ... with the extension kept on the end. Public and static because a host that writes into a folder without going through the widget - UltraFiler saving a file it downloaded … |
 | `chooseArchiveRunRoot` | `std::function<std::string(uint64_t bytesNeeded)> chooseArchiveRunRoot` | Where the run folders go. Asked with the size the archive unpacks to, on the UI thread; return a folder, or an empty string for the default (DefaultArchiveRunRoot(): a folder in the system's temporary folder). UltraFiler answers with a RAM disc when one with room is mounted. |
 | `onFileActivated` | `std::function<void(const FilerEntry&)> onFileActivated` | double-click / Enter on a file |
+| `onUnavailableUsed` | `std::function<void(const FilerEntry&)> onUnavailableUsed` | Something was asked of an entry that is not there now (FilerEntry::unavailable) - opening, copying, renaming, deleting it. Nothing was done; the host says why. |
 | `onFolderActivated` | `std::function<bool(const FilerEntry&)> onFolderActivated` | Double-click / Enter on an entry the widget would enter: a folder, or an archive it can browse (entry.isArchive). Return true when the host has done the navigating itself - the widget then stays where it is; false, or no callback, and it enters the entry as it always did (SetPath). For a display that is one part of a … |
 | `onPathChanged` | `std::function<void(const std::string&)> onPathChanged` | after SetPath / folder entered |
 | `onSelectionChanged` | `std::function<void(const std::vector<FilerEntry>&)> onSelectionChanged` | _Selection changed_ |
@@ -134,6 +135,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetCuratedHomeFolder` | `void SetCuratedHomeFolder(const std::string& homePath, std::vector<std::string> mainFolders)` | Curated home-folder display: while set, displaying `homePath` lists only the given main folders — each by its resolved full path, so a folder redirected out of the home folder (a Documents moved into OneDrive) is listed too — plus the folder's regular files; every other subfolder is left out of the display (it still … |
 | `SetFolderPrefetchEnabled` | `void SetFolderPrefetchEnabled(bool enabled)` | Background pre-scan of the shown folder's subfolders (one level), so entering one shows its content from memory instead of waiting for a cold directory scan. On by default; turning it off drops the cache and queue. See the FOLDER LISTING PREFETCH section for freshness. |
 | `SetCompressedThumbnails` | `void SetCompressedThumbnails(bool enabled)` | "Compressed thumbnails": hold finished thumbnails QOI-compressed in memory (roughly 3-4x smaller for photos) instead of as raw ARGB32 pixmaps. Tiles being drawn are decompressed on demand into a small hot cache, so scrolling still draws from raw surfaces. Off by default; toggling drops the thumbnail cache and … |
+| `SetPreviewDownloadLimit` | `void SetPreviewDownloadLimit(uint64_t bytes)` | Files a cloud provider has not put on the device (iOS: iCloud Drive's stand-ins, FilerEntry::notDownloaded): a tile that wants a thumbnail - or a text page - of one downloads it first, on the thumbnail worker, when the file is at most this many bytes (the size its stand-in records). A bigger one keeps its type's icon: … |
 | `SetShrinkThumbnailRows` | `void SetShrinkThumbnailRows(bool enabled)` | "Shrink thumbnail rows": in the thumbnail grid views the tiles are square (edge = the selected Small / Medium / Big / Maximized size), so a row of landscape photos leaves a wide empty band above and below each image. When enabled (default), a grid row whose images all display shorter than the tile edge is shortened to … |
 | `SetFlexibleTileWidths` | `void SetFlexibleTileWidths(bool enabled)` | "Flexible tile widths": the thumbnail grids derive their column count from the fixed tile edge, which leaves a strip on the right — too narrow for one more column — empty. That strip grows as the window widens, until the next column suddenly snaps in. When this is enabled (default), the leftover is distributed across … |
 | `SetThumbnailDiskCacheEnabled` | `static void SetThumbnailDiskCacheEnabled(bool enabled)` | Entries are stamped with the day they were last served and swept when they have not been served for two weeks, so a folder the user keeps visiting keeps its thumbnails and one they opened once pays for itself and then goes away. Switching this off stops reading and writing; what is on disk is left to expire on its … |
@@ -216,6 +218,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetEntryLockState` | `FileLockState GetEntryLockState(const std::string& path) const` | What the last probe found for `path`, without probing: Unknown when it has not been looked at (or cannot be). |
 | `IsFolderPrefetchEnabled` | `bool IsFolderPrefetchEnabled() const` |  |
 | `GetCompressedThumbnails` | `bool GetCompressedThumbnails() const` |  |
+| `GetPreviewDownloadLimit` | `uint64_t GetPreviewDownloadLimit() const` |  |
 | `GetShrinkThumbnailRows` | `bool GetShrinkThumbnailRows() const` |  |
 | `GetFlexibleTileWidths` | `bool GetFlexibleTileWidths() const` |  |
 | `IsThumbnailDiskCacheEnabled` | `static bool IsThumbnailDiskCacheEnabled()` |  |
@@ -288,6 +291,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `FinishRename` | `void FinishRename(bool commit)` | Ends the inline rename as Enter (`commit`) or Escape does; nothing when no rename is open. |
 | `AppendToFileList` | `void AppendToFileList(const std::vector<std::string>& paths)` | Adds paths to the file list already on display, stat-ing only the new ones and leaving the scroll position and the selection alone — for a list that is still being produced (UltraFiler's sub-folder search shows its matches while the walk continues). Handing the whole grown list to ShowFileList() instead would re-stat … |
 | `StatEntryForPath` | `static bool StatEntryForPath(const std::string& path, FilerEntry& e)` | Reads what a file list shows of `path` - name, sizes, dates, type - into `e`; false when nothing is there. Uses no widget and is safe on a worker thread, which is where a list from all over the filesystem is best read: a share that is gone can take many seconds to say so. |
+| `UnavailableEntry` | `static FilerEntry UnavailableEntry(const std::string& path, bool isDirectory)` | An entry for a path that is not there now (FilerEntry::unavailable): its name, and the type and icon the name says. Safe on a worker thread too. |
 | `UpdateFileList` | `void UpdateFileList(std::vector<FilerEntry> read, bool fromTop = false)` | The file list on display becomes `read`, in that order: entries the caller has read with StatEntryForPath(). Unlike ShowFileList() it does not look them up on the disk again, and what the user is looking at stays: the scroll position, the selection on the entries still listed, the thumbnails of the files that did not … |
 | `EntryPassesFileTypeFilter` | `bool EntryPassesFileTypeFilter(const FilerEntry& e) const` | Whether `e` is one of the files the filter asks for (true for every folder, and for everything while no filter is set). A dialog's OK button asks this about the selection; a dimmed entry answers false. |
 | `SelectNextEntryStartingWith` | `bool SelectNextEntryStartingWith(char ch)` | Selects the next entry — after the current selection, wrapping around — whose name starts with `ch` (case-insensitive); when the current selection does not start with `ch`, the first such entry. This is what a printable key pressed in the widget does, so pressing "a" repeatedly walks through every entry starting with … |
@@ -320,6 +324,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `AreNameTooltipsEnabled` | `bool AreNameTooltipsEnabled() const` |  |
 | `SelectAll` | `void SelectAll()` |  |
 | `SelectPath` | `bool SelectPath(const std::string& path)` | Makes `path` the only selected entry and scrolls it into view, as a click on it would (onSelectionChanged fires). False when the path is not among the entries currently displayed. Lets a host point the view at one file after opening its folder. |
+| `SelectPaths` | `size_t SelectPaths(const std::vector<std::string>& paths)` | The same for several: they become the selection, the first of them in view. Returns how many of `paths` are displayed; none clears it. |
 | `ActivateSelectedEntry` | `bool ActivateSelectedEntry()` | Opens the selected entry as a double-click on it or Enter does - for a host that knows what a click meant better than where it landed (the first click of a double-click changed the layout). False when not exactly one entry is selected. |
 | `EnsureSelectionVisible` | `void EnsureSelectionVisible()` | Scroll so the first selected entry is fully in view. The scroll is applied against the next recomputed layout, so a resize still in flight — e.g. the host opening a preview pane that narrows the widget — is taken into account instead of the stale geometry. |
 | `WantsEscapeKey` | `bool WantsEscapeKey() const` | True while an interaction inside the widget claims the Escape key (the inline rename editor, a running item drag, the compress dialog). Hosts with their own window-level Escape shortcut should stand back while this is set so those interactions keep their cancel key. |
@@ -344,6 +349,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `BringOperationToFront` | `void BringOperationToFront()` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the files, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 
 ## Public fields
@@ -679,6 +685,7 @@ SetFileTypeFilter() names the file types a host is interested in - the extension
 | `isShortcut` | `bool isShortcut = false` | A Windows shortcut (.lnk) the widget could read: `linkTarget` is the file it points at as THIS host opens it, empty when the target is not on this machine (or is a shell item rather than a file). The entry's category and icon come from that target, so a shortcut to a program is drawn with the program's own icon. |
 | `isBundle` | `bool isBundle = false` | A directory the platform presents as one object rather than as a folder: a macOS ".app" and its relatives. It is still a directory on disk, but it is drawn with the application's icon, named by the application, and activated by launching it. |
 | `notDownloaded` | `bool notDownloaded = false` | A file a cloud provider (iCloud Drive) keeps elsewhere and has not put on this device: listed under its own name and size from the provider's stand-in, and fetched before it is opened (iOS). |
+| `unavailable` | `bool unavailable = false` | An entry of a file list (UpdateFileList) the host keeps although it is not there now - a bookmark into a drive that is not connected. It is drawn greyed out and can be selected, but not opened, copied, dragged, renamed or deleted: those go to onUnavailableUsed. The widget does not look for it on the disk; the host … |
 | `linkTarget` | `std::string linkTarget` |  |
 | `linkDisplayName` | `std::string linkDisplayName` | The name a shortcut calls itself, when that is not its file name: a desktop entry's `Name=` ("Firefox Web Browser" for a file called org.mozilla.firefox.desktop). The file display draws this instead of the file name; renaming, sorting and every file operation still use `name`, which is what is actually on disk. Empty … |
 | `size` | `uint64_t size = 0` | bytes (uncompressed) |
@@ -784,9 +791,7 @@ What a delete amounted to, handed to UltraCanvasFilerWidget:: onDeleteFinished o
 | `toolGlyphColor` | `Color toolGlyphColor = Color(85, 85, 92, 255)` | The small tool button beside the hidden-items notice (its gear): the glyph, and the button's fill under the pointer and held down. |
 | `toolHoverColor` | `Color toolHoverColor = Color(232, 232, 236, 255)` |  |
 | `toolPressedColor` | `Color toolPressedColor = Color(218, 218, 224, 255)` |  |
-| `scrollbarTrackColor` | `Color scrollbarTrackColor = Color(0, 0, 0, 30)` | The scroll bars: the track, the thumb, and the thumb while dragged. |
-| `scrollbarThumbColor` | `Color scrollbarThumbColor = Color(90, 90, 96, 180)` |  |
-| `scrollbarThumbHeldColor` | `Color scrollbarThumbHeldColor = Color(70, 70, 78, 220)` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
 | `fontFamily` | `std::string fontFamily` | empty = system default |
 | `fontSize` | `float fontSize = 12.0f` | Windows standard UI size (9pt @ 96dpi) |
 | `smallFontSize` | `float smallFontSize = 11.0f` |  |
@@ -959,6 +964,18 @@ Compressed mode: LRU of decompressed pixmaps for the tiles being drawn, so repai
 | `bytes` | `size_t bytes = 0` |  |
 | `tick` | `uint64_t tick = 0` |  |
 
+### enum `PreviewFetch`
+
+What became of a preview's file that a cloud provider had not put on the device (FetchForPreview): no download needed, fetched, too big for the limit, stopped (the tile scrolled away, the folder changed, the view closed), or the provider could not deliver it.
+
+| Value | Meaning |
+|---|---|
+| `NotNeeded` |  |
+| `Fetched` |  |
+| `TooBig` |  |
+| `Stopped` |  |
+| `Failed` |  |
+
 ### struct `HostIconSlot`
 
 Display > File icons = HostOperatingSystem. Deliberately NOT part of the thumbnail cache above, because it answers a different question: a thumbnail is a picture OF ONE FILE, while this is the icon of a TYPE. Keyed per type and size (HostFileIconKey), a folder of four thousand ".txt" files therefore costs one lookup and holds one pixmap, where the thumbnail cache would key four thousand slots. It is bounded by its own small budget rather than by the thumbnail pools, which a folder of photos would otherwise be able to push the icons out of.
@@ -1073,17 +1090,6 @@ Column geometry of one BarSize row. `autoValueWidth` is the measured width of th
 | `barX` | `int barX = 0, barWidth = 0` |  |
 | `valueX` | `int valueX = 0, valueWidth = 0` |  |
 
-### struct `ScrollbarGeom`
-
-| Field | Declaration | Notes |
-|---|---|---|
-| `active` | `bool active = false` |  |
-| `horizontal` | `bool horizontal = false` |  |
-| `track` | `Rect2Di track` |  |
-| `thumb` | `Rect2Di thumb` |  |
-| `travel` | `int travel = 0` |  |
-| `maxScroll` | `int maxScroll = 0` |  |
-
 ### struct `ScrollAnchor`
 
 Every view reflows when the display area changes width or height — a thumbnail grid re-wraps into a different number of columns, a list re-columns, a treemap is rebuilt entirely — so keeping the pixel scroll offset would land the viewport on completely different files: dragging the split pane, or opening / closing the preview pane, made the file the user was looking at jump off screen. Instead the entry the view is anchored to is remembered before the relayout and put back at the same place in the viewport afterwards. The reference is the selected entry while it is on screen (what the preview pane shows), otherwise the first entry that is visible.
@@ -1146,6 +1152,7 @@ One queue entry's share of the ring. The worker reports the bytes it copied (or 
 | `topLevel` | `bool topLevel = true` | An entry of the queue as it was asked for, not one a folder merge spliced in: only its count can be the operation's total. |
 | `itemsCounted` | `uint64_t itemsCounted = 0` | What this entry added to the window's figures, for Rollback. |
 | `bytesCounted` | `uint64_t bytesCounted = 0` |  |
+| `failure` | `std::string failure{}` | Why the copy stopped, in words, when no error code can say it: a file the cloud provider could not deliver (CopyTreeWithProgress on iOS). Preferred to the error code's message where it is set. |
 
 Methods: `Cancelled`, `CountItem`, `CountBytes`, `SetFile`, `Step`, `Finish`, `Rollback`
 

@@ -41,22 +41,11 @@
 // app - UltraAuthenticator scans the QR code from this screen, any other
 // authenticator from a phone. Changing it asks for what protects it now.
 //
-// Version: 0.1.7 - FitToWidth: a narrow window (a phone) has everything as wide as it has room for
-// Version: 0.1.6 - ConnectionChanged: what the relay says (confirmed, recovery) read again when it is back;
-//                  while it cannot be reached the window says so instead of "offers no recovery"
-// Version: 0.1.5 - the picture is saved as soon as it is chosen or removed (SavePicture), not with Save
-//                  profile: chosen, it looked set while the main window and the contacts had none
-// Version: 0.1.4 - a save the relay refused or could not be reached for: the picture, stored all the same,
-//                  is told to the main window and shown as saved (PictureAfterFailedSave)
-// Version: 0.1.3 - the profile picture (where the network takes one): chosen, placed, sent with Save profile
-// Version: 0.1.2 - the e-mail address confirmed by the link e-mailed to it; recovery by an e-mailed link
-// Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
-// Version: 0.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasWindow.h"
+#include "ChatCubeCloud.h"
 #include "UltraIM/UltraIMTypes.h"
 
 #include <functional>
@@ -80,6 +69,9 @@ class ChatCubeProfileWindow {
 public:
     explicit ChatCubeProfileWindow(std::string providerId);
     ~ChatCubeProfileWindow();
+    // The owner's ULTRA OS Cloud account, as ChatCube has it: where the pass
+    // for a paid plan comes from (ShowPlan). None: a ChatCube without it.
+    void SetCloud(std::shared_ptr<CloudStorage> cloud) { cloud_ = std::move(cloud); }
 
     // Opens the window over `host` (or brings it forward) and fills it from
     // the provider. With `preset`, the protection list starts on it - the
@@ -89,8 +81,8 @@ public:
     void Show(UltraCanvas::UltraCanvasWindowBase* host, UltraIMSignInProtection preset,
               const std::string& currentPassword);
     void Close();
-    // The network's connection came or went (the main window tells): an open
-    // window asks again what the relay says - which addresses are confirmed,
+    // The network's connection came or went, or it said something new of the
+    // profile (the main window tells): an open window asks again what the relay says - which addresses are confirmed,
     // whether it offers recovery - without touching what is being typed.
     void ConnectionChanged();
 
@@ -115,7 +107,8 @@ private:
     void StartAuthenticator();
     void SaveProtection();
     // The profile again from the provider: what is confirmed, and recovery.
-    void Refresh();
+    // `then`, once it is here and shown.
+    void Refresh(std::function<void()> then = nullptr);
     // The provider's own copy of the picture in place of the one staged for
     // a save that went through.
     void ShowStoredPicture(const UltraIMAccountProfile& stored);
@@ -125,6 +118,14 @@ private:
     // it is: shown as saved here and told to the main window.
     void PictureAfterFailedSave(const std::string& error, bool pictureAlone = false);
     void UpdateVerification();
+    // A phone number is confirmed only for an ID whose owner pays for a plan
+    // (an SMS costs the relay's operator money). When the relay knows of
+    // none, or of one that ends soon: asks the owner's ULTRA OS Cloud account
+    // for its pass and shows it to the relay - once each time the window
+    // opens - and has the code sent that a number typed before did not get.
+    void ShowPlan();
+    // The relay confirms numbers, and knows no paid plan for this ID.
+    bool NeedsPlan() const { return profile_.phoneCodesAvailable && !profile_.paidPlan && !profile_.phoneVerified; }
     void Confirm(UltraIMContactChannel channel);
     void SendAgain(UltraIMContactChannel channel);
     void UpdateRecovery();
@@ -134,6 +135,9 @@ private:
     UltraIMSignInProtection Chosen() const;
 
     std::string providerId_;
+    std::shared_ptr<CloudStorage> cloud_;
+    bool planAsked_ = false;                // this opening asked the account for its pass
+    CloudStorage::PlanPass planState_ = CloudStorage::PlanPass::NotSignedIn;    // and what it said
     UltraIMSignInProtection current_ = UltraIMSignInProtection::DeviceKey;
     bool authenticatorShown_ = false;       // a set-up waits for its first code
     bool closed_ = true;

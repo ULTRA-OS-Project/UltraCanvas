@@ -15,11 +15,11 @@ A standalone scrollbar
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasScrollbarExamples](../../UltraCanvas/UltraCanvasScrollbarExamples.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFontViewer](../../UltraCanvas/UltraCanvasFontViewer.md)
 - [UltraCanvasListViewExamples](../../UltraCanvas/UltraCanvasListViewExamples.md)
 - [UltraCanvasMenuExamples](../../UltraCanvas/UltraCanvasMenuExamples.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasVectorCanvas](../../UltraCanvas/UltraCanvasVectorCanvas.md)
+- [UltraCanvasTheme](../../UltraCanvas/UltraCanvasTheme.md)
 
 ## Creating it
 
@@ -68,6 +68,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetScrollPosition` | `bool SetScrollPosition(int position)` |  |
 | `SetBounds` | `void SetBounds(const Rect2Df& b) override` |  |
 | `SetFixedInParentContentBox` | `void SetFixedInParentContentBox(bool v)` | When true, the owning container renders/hit-tests this scrollbar as fixed chrome in its CONTENT box (offset by border+padding, NOT moved by the container's scroll). GetPositionInWindow() mirrors that transform so self-invalidation lands on the actual painted pixels. Left false for scrollbars used as ordinary in-flow … |
+| `SetView` | `void SetView(UltraCanvasUIElement* owner)` | The element that keeps this bar as part of itself and draws it at the bar's bounds, without being its parent (a list, a tree, a menu): what the pointer has to be over for a bar that shows only while pointed at, and where the bar is in the window. The owner passes itself and outlives the bar's place in a window. A bar … |
 
 ## Queries
 
@@ -89,8 +90,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetScrollState` | `const ScrollbarScrollState& GetScrollState() const` |  |
 | `GetInteractionState` | `const ScrollbarInteractionState& GetInteractionState() const` |  |
 | `IsDragging` | `bool IsDragging() const` |  |
-| `GetTrackRect` | `Rect2Di GetTrackRect() const` |  |
+| `IsPointedAt` | `bool IsPointedAt() const` | The pointer is on it: its owner passes on the move that leaves it. |
+| `GetTrackRect` | `Rect2Di GetTrackRect() const` | As last drawn, or as laid out by LayoutBar since. |
 | `GetThumbRect` | `Rect2Di GetThumbRect() const` |  |
+| `GetGeometry` | `const ScrollbarGeometry& GetGeometry() const` |  |
 | `IsFixedInParentContentBox` | `bool IsFixedInParentContentBox() const` |  |
 | `GetPositionInWindow` | `Point2Df GetPositionInWindow() const override` |  |
 
@@ -110,9 +113,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `ScrollPageUp` | `bool ScrollPageUp()` |  |
 | `ScrollPageDown` | `bool ScrollPageDown()` |  |
 | `ScrollByWheel` | `bool ScrollByWheel(int delta)` | Scrolls wheelScrollLines line steps per wheel notch (delta = signed notch count, positive = towards start), animated when smoothScrolling is enabled. |
+| `ScrollByTravel` | `bool ScrollByTravel(float notches)` | ... and by a wheel event's measured travel (event.WheelTravel()): the same distance for a notch, the same share of it for a fraction. A whole notch or more glides as ScrollByWheel does; a touchpad's fraction is smooth as it comes and lands at once, unless a glide is in flight, which it extends. Parts of a pixel are … |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | The scrollbar takes travel for the view it belongs to: the owner's OnWheelTravel hands the event on, as its OnEvent hands on the wheel. |
 | `SmoothScrollBy` | `bool SmoothScrollBy(int delta)` | Animated scrolling. Successive calls accumulate: the delta is applied to the pending animation target, so fast wheel notches add up instead of restarting from the current position. Falls back to an immediate jump when smoothScrolling is off. |
 | `SmoothScrollTo` | `bool SmoothScrollTo(int targetPosition)` |  |
 | `ShouldBeVisible` | `bool ShouldBeVisible() const` |  |
+| `LayoutBar` | `const ScrollbarGeometry& LayoutBar()` |  |
+| `TakeFromView` | `bool TakeFromView(const UCEvent& event)` | An event of that element, its pointer in the element's coordinates. On the bar, or while its thumb is held, the bar answers it and the result is OnEvent's; a pointer that has moved off a bar it was on (or left the view) only ends the bar's stronger look. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag on the bar moves its thumb (UltraCanvasUIElement). |
@@ -126,40 +133,6 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|
 | `Vertical` |  |
 | `Horizontal` |  |
-
-### struct `ScrollbarStyle`
-
-| Field | Declaration | Notes |
-|---|---|---|
-| `trackSize` | `int trackSize = 16` | Dimensions |
-| `thumbMinSize` | `int thumbMinSize = 20` |  |
-| `arrowButtonSize` | `int arrowButtonSize = 0` | 0 = no arrow buttons |
-| `trackColor` | `Color trackColor = Color(240, 240, 240, 255)` | Track colors |
-| `trackHoverColor` | `Color trackHoverColor = Color(235, 235, 235, 255)` |  |
-| `trackBorderColor` | `Color trackBorderColor = Color(220, 220, 220, 255)` |  |
-| `thumbColor` | `Color thumbColor = Color(192, 192, 192, 255)` | Thumb colors |
-| `thumbHoverColor` | `Color thumbHoverColor = Color(160, 160, 160, 255)` |  |
-| `thumbPressedColor` | `Color thumbPressedColor = Color(128, 128, 128, 255)` |  |
-| `thumbBorderColor` | `Color thumbBorderColor = Color(170, 170, 170, 255)` |  |
-| `arrowColor` | `Color arrowColor = Color(96, 96, 96, 255)` | Arrow button colors (if enabled) |
-| `arrowHoverColor` | `Color arrowHoverColor = Color(64, 64, 64, 255)` |  |
-| `arrowPressedColor` | `Color arrowPressedColor = Color(32, 32, 32, 255)` |  |
-| `arrowBackgroundColor` | `Color arrowBackgroundColor = Color(240, 240, 240, 255)` |  |
-| `arrowBackgroundHoverColor` | `Color arrowBackgroundHoverColor = Color(220, 220, 220, 255)` |  |
-| `thumbCornerRadius` | `int thumbCornerRadius = 0` | Appearance options |
-| `trackCornerRadius` | `int trackCornerRadius = 0` |  |
-| `showTrackBorder` | `bool showTrackBorder = false` |  |
-| `showThumbBorder` | `bool showThumbBorder = false` |  |
-| `thumbImagePath` | `std::string thumbImagePath` | Custom handle (thumb) image. When thumbImagePath is non-empty the thumb is drawn from this image (PNG or SVG) instead of the solid rounded rectangle. The image is never stretched: it is scaled preserving its aspect ratio to fit the thumb rect and centered within it, so the grip keeps its shape on bars of any width and … |
-| `thumbImagePathHorizontal` | `std::string thumbImagePathHorizontal` | Optional orientation-specific handle image used for horizontal scrollbars. When set it overrides thumbImagePath for horizontal bars, so a single style can carry a vertical grip (thumbImagePath) and a matching horizontal grip here. If left empty, horizontal bars fall back to thumbImagePath. |
-| `autoHide` | `bool autoHide = false` | Behavior |
-| `scrollSpeed` | `int scrollSpeed = 20` | Pixels per scroll step (one "line") |
-| `wheelScrollLines` | `int wheelScrollLines = 3` | Line steps per wheel notch (Windows-like default) |
-| `pageScrollRatio` | `int pageScrollRatio = 90` | Percentage of viewport for page scroll |
-| `smoothScrolling` | `bool smoothScrolling = IsSmoothScrollingEnabled()` | Smooth scrolling: wheel, arrow-button and track-page scrolls animate towards their target instead of jumping. Thumb dragging and programmatic SetScrollPosition() stay immediate. Both follow the app-wide defaults (UltraCanvasSmoothScroll.h) so one switch governs the scrollbar-backed elements and the self-rendered views … |
-| `smoothScrollDuration` | `int smoothScrollDuration = GetSmoothScrollDuration()` | milliseconds |
-
-Methods: `FromTheme`, `Default`, `Modern`, `Minimal`, `Classic`, `DropDown`
 
 ### struct `ScrollbarInteractionState`
 
@@ -175,7 +148,7 @@ Methods: `FromTheme`, `Default`, `Modern`, `Minimal`, `Classic`, `DropDown`
 | `trackPressed` | `bool trackPressed = false` |  |
 | `isDragging` | `bool isDragging = false` | Drag tracking |
 | `dragStartMousePos` | `int dragStartMousePos = 0` |  |
-| `dragStartScrollPos` | `int dragStartScrollPos = 0` |  |
+| `dragStartThumb` | `double dragStartThumb = 0.0` | where the thumb began |
 | `isAnimating` | `bool isAnimating = false` | Animation state (for smooth scrolling) |
 | `animationTargetPos` | `int animationTargetPos = 0` |  |
 | `animationStartPos` | `int animationStartPos = 0` |  |

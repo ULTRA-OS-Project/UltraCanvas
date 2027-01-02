@@ -16,12 +16,6 @@
 // process without package identity the listener may be unavailable
 // altogether; the state says so. A toast the windows-presenter adapter put
 // up for an application on the bus is skipped: it is on the bus already.
-// Version: 0.2.2 - a notification carries its application's logo (icon): the
-//                  Start menu's, saved once per application under
-//                  <local data>/UltraMessage/icons
-// Version: 0.2.1 - a notification says it is on screen (displayed)
-// Version: 0.2.0 - the presenter's own notifications are not read back
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../../core/UltraMessage/UltraMessageAdapter.h"

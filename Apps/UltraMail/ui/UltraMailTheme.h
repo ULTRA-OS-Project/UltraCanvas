@@ -8,32 +8,6 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
-// Version: 0.11.0 - Done / OnDone and DoneButton: the green a copy button flashes once it has
-//                  copied (UltraFiler's icon menu green, the theme's "filer.icon-menu-done")
-// Version: 0.10.0 - ToolButtonOn and RestyleButton: a tool button switched on (the filter funnel)
-// Version: 0.9.1 - MakeDialogHeader: the explaining text starts at the top of its box; centred, a
-//                  text wrapped taller than its box spilled up over the bold title
-// Version: 0.9.0 - the look follows a change of the theme while UltraMail is open: Role (a
-//                  colour function), Follow / ReapplyLook (every element styled through
-//                  here is styled again from the new theme), SetFill / SetInk / SetFrame;
-//                  the cards, fields, buttons and segmented controls take every colour
-//                  from the theme (the card group box, the field's face, the text on the
-//                  accent and on the danger fill, the disabled fills); Mix, InkOn
-// Version: 0.8.0 - the colours and type sizes are the framework theme's roles and text roles,
-//                  read as functions (PageBackground(), TextPrimary(), SizeBody() ...): a dark
-//                  desktop gives a dark UltraMail (T6 of the host theme proposal)
-// Version: 0.7.0 - UltraMail's line icons (media/icons/ultramail/): MailIcon,
-//                  SetButtonIcon, the flat ToolButton / MakeToolButton of the
-//                  formatting bar, MakeToolSeparator, and MakeDialogHeader (an
-//                  icon tile, a title and a line of text on top of a dialog)
-// Version: 0.6.0 - the page, card, card caption and list-row colours are the framework's
-//                  (Colors::SectionPage / SectionCard* / ListRow*, GroupBoxVisualStyle::
-//                  SectionCard), shared with UltraPaint
-// Version: 0.5.0 - ClickSurface::PassPointerThroughContent: a click on the
-//                  surface's text and icons reaches the surface
-// Version: 0.4.0 - StyleSegmented (the signature editor, the compose window)
-// Version: 0.3.0 - sender-badge colours (kTrust*) and the badge metric
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -49,10 +23,12 @@
 #include "UltraCanvasTheme.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -279,7 +255,7 @@ constexpr float kPagePadding   = 10.0f;   // gutter between the window edge and 
 constexpr float kGap           = 8.0f;    // gap between cards / rows
 constexpr float kInnerGap      = 6.0f;    // gap inside a row
 inline const float kCardRadius = UltraCanvas::GroupBoxVisualStyle::SectionCard().cornerRadius;
-constexpr float kControlRadius = 5.0f;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;   // buttons and inputs (UltraFiler: 22)
 constexpr float kToolbarHeight = 28.0f;
 constexpr float kAvatarSize    = 28.0f;   // the provider / contact initial square
@@ -543,7 +519,8 @@ MakeToolSeparator(const std::string& id, float height = kControlHeight - 6.0f) {
 // a longer label - a translation, "Reloading…" - is never cut to "Reloa…".
 // `minWidth` keeps the old fixed width as a floor, so short English labels
 // look as they did. The same rule as UltraCanvasModalDialog::SizeButtonToLabel.
-inline void FitToLabel(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& b,
+// A segmented control and a check box measure their own words the same way.
+inline void FitToLabel(const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& b,
                        float minWidth = 0.0f) {
     if (!b) return;
     b->size.width = UltraCanvas::CSSLayout::Dimension::Auto();
@@ -750,18 +727,65 @@ MakeLine(const std::string& id, const std::string& text, float height,
     return label;
 }
 
+// The captions in front of a form's fields: every one as wide as the widest,
+// so the fields start at one x and no language's word is cut ("Display na…").
+// `minWidth` is the least they take, so short words look as they did. Call it
+// once the rows are in their dialog or window: a label measures nothing before.
+// Returns the width they got.
+using Captions = std::vector<std::shared_ptr<UltraCanvas::UltraCanvasLabel>>;
+inline float FitCaptions(const Captions& captions, float minWidth) {
+    float width = minWidth;
+    for (const auto& caption : captions)
+        if (caption) width = std::max(width, std::ceil(caption->GetNaturalTextWidth()) + 2.0f);
+    for (const auto& caption : captions) {
+        if (!caption) continue;
+        caption->SetElementSize(UltraCanvas::Size2Df(width, kControlHeight));
+        caption->layoutItem.SetFlexShrink(0);
+    }
+    return width;
+}
+
+// The width an element's own words take, frame included: what FitToLabel gives
+// it. 0 before it is in a window.
+inline float NaturalWidth(UltraCanvas::UltraCanvasUIElement& element) {
+    const float content = element.MeasureOwnContent(std::nullopt, UltraCanvas::CSSLayout::LayoutContext{}).width;
+    if (content <= 0.0f) return 0.0f;
+    return std::ceil(content) + element.GetTotalPaddingHorizontal() + element.GetTotalBorderHorizontal();
+}
+
+// A wrapped text as tall as its lines at `width`, and never under `minHeight`
+// (what the English text takes). Returns how much more it got: the dialog
+// around it grows by that. `inRow`: it shares a row, whose free width it takes.
+// Call it once the label is in its window.
+inline float FitWrapped(const std::shared_ptr<UltraCanvas::UltraCanvasLabel>& label, float width,
+                        float minHeight, bool inRow = false) {
+    if (!label || width <= 0.0f) return 0.0f;
+    const float lines = label->GetText().empty() ? 0.0f
+        : std::ceil(label->MeasureOwnContent(width, UltraCanvas::CSSLayout::LayoutContext{}).height);
+    const float height = std::max(minHeight, lines);
+    // The height alone: a width of 0 would be one, and hide the text.
+    label->SetElementSize(label->size.width, UltraCanvas::CSSLayout::Dimension::Px(height));
+    label->layoutItem.SetFlexShrink(inRow ? 1.0f : 0.0f);
+    return height - minHeight;
+}
+
+constexpr float kDialogTile        = 40.0f;
+constexpr float kDialogTileGap     = 12.0f;
+constexpr float kDialogTitleHeight = 20.0f;
+
 // The head of a dialog: the icon in a tinted tile, a bold title and, below
 // it, a line of explaining text that wraps. One row for the top of a flex
-// column; the text keeps the height it is given (`textHeight`).
+// column; the text keeps the height it is given (`textHeight`) until
+// FitDialogHeader measures it.
 inline std::shared_ptr<UltraCanvas::UltraCanvasContainer>
 MakeDialogHeader(const std::string& id, const std::string& icon, const std::string& title,
                  const std::string& text, float textHeight = 32.0f,
                  Role tint = AccentSoft, Role ink = Accent) {
-    constexpr float kTile = 40.0f;
-    constexpr float kTitleHeight = 20.0f;
+    constexpr float kTile = kDialogTile;
+    constexpr float kTitleHeight = kDialogTitleHeight;
     auto header = UltraCanvas::CreateContainer(id, 0, 0, 0, 0);
     header->layout.SetFlexRow()
-                  .SetFlexGap(12)
+                  .SetFlexGap(kDialogTileGap)
                   .SetFlexAlignItems(UltraCanvas::CSSLayout::AlignItems::Start);
     UltraCanvas::ContainerStyle style;
     style.autoShowScrollbars = false;
@@ -784,6 +808,7 @@ MakeDialogHeader(const std::string& id, const std::string& icon, const std::stri
     words->SetContainerStyle(style);
     auto heading = MakeLine(id + ".title", title, kTitleHeight, SizeHeading(), TextPrimary,
                             UltraCanvas::FontWeight::Bold);
+    heading->SetWrap(UltraCanvas::TextWrap::WrapWord);
     words->AddChild(heading);
     if (!text.empty()) {
         auto line = MakeLine(id + ".text", text, textHeight, SizeBody(), TextSecondary);
@@ -799,6 +824,30 @@ MakeDialogHeader(const std::string& id, const std::string& icon, const std::stri
         0, std::max(kTile, kTitleHeight + (text.empty() ? 0.0f : 2.0f + textHeight))));
     header->layoutItem.SetFlexShrink(0).SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Stretch);
     return header;
+}
+
+// Makes room in a dialog's head for its title and explaining text, `width` being
+// what the head has: a translation often needs a line more than the English the
+// head was made for. Returns the height gained, for the dialog to grow by. Call
+// it once the head is in its dialog.
+inline float FitDialogHeader(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& header, float width) {
+    if (!header || header->GetChildren().size() < 2) return 0.0f;
+    const auto words = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasContainer>(header->GetChildren()[1]);
+    if (!words) return 0.0f;
+    const float room = width - kDialogTile - kDialogTileGap;
+    float before = 0.0f, after = 0.0f;
+    for (const auto& child : words->GetChildren()) {
+        const auto line = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasLabel>(child);
+        if (!line) continue;
+        const float given = line->size.height.value;
+        const float gap = before > 0.0f ? 2.0f : 0.0f;
+        before += gap + given;
+        after  += gap + given + FitWrapped(line, room, given);
+    }
+    before = std::max(kDialogTile, before);
+    after  = std::max(kDialogTile, after);
+    header->SetElementSize(header->size.width, UltraCanvas::CSSLayout::Dimension::Px(after));
+    return after - before;
 }
 
 // A 1px horizontal rule for flex columns.

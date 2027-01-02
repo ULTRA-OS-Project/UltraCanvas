@@ -5,7 +5,10 @@
 <div class="narrow" style="max-width:760px">
   <h1>Cloud storage</h1>
   {% if user.is_authenticated %}
-  <p class="mt-3">Your account <b>{{ user.email }}</b> has <b>{{ limit }}</b>{% if free == limit %}, free{% endif %}.</p>
+  <p class="mt-3">Your account <b>{{ user.email }}</b> has <b>{{ limit }}</b>{% if free == limit %}, free{% endif %}{% if usage.used %}, and uses <b>{{ usage.used|filesizeformat }}</b> of it{% endif %}.</p>
+  {% if usage.used %}<div class="progress" role="progressbar" aria-label="Storage used" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar{% if percent >= 95 %} bg-warning{% endif %}" style="width:{{ percent }}%"></div></div>{% endif %}
+  {% if stopped %}<div class="alert alert-warning mt-3"><b>Your account stores nothing new at the moment.</b> The reason: {{ stopped }}<br>Nothing is deleted: you can fetch, move and delete every file. If you think this is a mistake, write to <a href="mailto:{{ support }}">{{ support }}</a>.</div>{% endif %}
+  {% if usage.used > usage.limit %}<div class="alert alert-warning mt-3">This is more than the account may keep. Nothing is deleted, and you can fetch every file; new ones are refused until there is room.</div>{% endif %}
   {% else %}
   <p class="mt-3">Every account has <b>{{ free }}</b> free. <a href="{% url 'account:signin' %}?next={% url 'storage:home' %}">Sign in</a> to see yours.</p>
   {% endif %}
@@ -30,15 +33,17 @@
   <section class="section">
     <h2 class="mb-2">{% if mine %}Another amount{% else %}More storage{% endif %}</h2>
     <div class="card"><div class="table-responsive px-2 py-1"><table class="table align-middle">
-      <thead><tr><th>In all</th><th class="text-end">By the month</th><th class="text-end">By the year</th></tr></thead>
+      <thead><tr><th>In all</th>{% for cycle in cycles %}<th class="text-end">By the {{ cycle }}</th>{% endfor %}</tr></thead>
       <tbody>
+      {% if some_free %}<tr><td><b>Free</b> <span class="text-secondary">{{ free }}</span></td><td class="text-end text-secondary" colspan="{{ cycles|length }}">without paying</td></tr>{% endif %}
       {% for row in offers %}
-      <tr><td><b>{{ row.plan.name }}</b></td>
+      <tr><td><b>{{ row.plan.title|default:row.plan.size }}</b>{% if row.plan.title %} <span class="text-secondary">{{ row.plan.size }}</span>{% endif %}{% if row.plan.ends %}<div class="small text-secondary">can be bought until {{ row.plan.ends|date:"j F Y" }}</div>{% endif %}</td>
         {% for offer in row.prices %}<td class="text-end">{% if offer.yours %}<span class="text-secondary">Yours</span>{% elif offer.price %}<a class="btn btn-soft-primary btn-sm" href="{% url 'storage:buy' row.plan.gigabytes offer.pricing %}">{{ offer.price }} {{ currency }}</a>{% endif %}</td>
         {% endfor %}</tr>
       {% endfor %}
       </tbody>
     </table></div></div>
+    {% if chat_paid > chat_free %}<p class="mt-2 mb-0">With any of them <b>ChatCube</b> sends files up to {{ chat_paid|filesizeformat }}: encrypted on your computer, kept in your storage, and whoever receives one needs no account.</p>{% endif %}
     <p class="small text-secondary mt-2 mb-0">A subscription, until you cancel it: on this page, at any time, for the end of the time that is paid.</p>
   </section>
   {% endif %}

@@ -7,8 +7,6 @@
 // as UOS-Settings' Language page would set it) until it is picked again:
 // the demo's pages are built in English, so what changes is what Tr gives
 // from then on.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"

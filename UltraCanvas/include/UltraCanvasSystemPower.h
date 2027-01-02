@@ -31,10 +31,11 @@
 // the compositor's ext-idle-notify in a Wayland build; logind on the system
 // bus for the inhibitors, the backlight where its file is not writable, and
 // the suspend; /sys/class/backlight and /sys/class/power_supply).
-// On Windows and macOS only HasSystemPowerManager() answers (true); the
-// rest says "not available" (-1, false), as it does everywhere else.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
+// Windows and macOS dim the screen and suspend themselves
+// (HasSystemPowerManager() is true); the idle time, whether a program keeps
+// the screen on and whether the computer runs on its battery are read there
+// too, the brightness and suspending say "not available". Everywhere else
+// nothing is read (-1, false).
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSYSTEMPOWER_H
@@ -46,7 +47,8 @@ namespace UltraCanvas {
 
     class UltraCanvasSystemPower {
     public:
-        // "logind+x11", "logind", or "null" where nothing is read.
+        // "logind+x11", "logind", "windows", "macos", or "null" where nothing
+        // is read.
         static std::string GetBackendName();
 
         // ===== WHO DIMS AND SUSPENDS =====

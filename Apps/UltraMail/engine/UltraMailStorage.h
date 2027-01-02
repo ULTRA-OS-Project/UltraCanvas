@@ -24,7 +24,6 @@
 // Reading takes either form - a plain file is one not converted yet - and
 // EncryptStoredBodies converts the plain ones in the background.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -87,10 +86,13 @@ bool SealBody(const StorageKey& key, const std::string& raw, std::string& out);
 bool OpenBody(const StorageKey& key, const std::string& stored, std::string& out);
 
 // A message file read (and opened with the body key); false, with `error`,
-// when it cannot be read or does not open.
-bool ReadBodyFile(const std::string& path, std::string& out, std::string* error = nullptr);
+// when it cannot be read or does not open - the latter sets `undecryptable`.
+bool ReadBodyFile(const std::string& path, std::string& out, std::string* error = nullptr,
+                  bool* undecryptable = nullptr);
 // A message file written - sealed with the body key when there is one - to
-// `<path>.part` and moved into place, so a reader never sees half of one.
+// a file of its own beside it and moved into place, so a reader never sees
+// half of one - and two writers of the same message (a download of the whole
+// folder, and the reader opening it) leave the one or the other, not a mix.
 bool WriteBodyFile(const std::string& path, const std::string& raw, std::string* error = nullptr);
 
 // Every plain *.eml under `mailDir` sealed in place with the body key,

@@ -1,7 +1,5 @@
 // core/UltraCanvasPasswordRuleLegend.cpp
 // Interactive password requirements checklist component
-// Version: 1.3.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasPasswordRuleLegend.h"
 #include "UltraCanvasDrawnMarks.h"
@@ -49,15 +47,41 @@ namespace UltraCanvas {
         }
     }
 
+    PasswordRuleLegendConfig PasswordRuleLegendConfig::FromTheme(const UltraCanvasTheme& theme,
+                                                                 const PasswordRuleLegendConfig& base) {
+        PasswordRuleLegendConfig c = base;
+        const ThemeRoles& r = theme.roles;
+        c.textColor = r.ink;
+        c.metColor = theme.Role("password-rule.met", base.metColor);
+        c.unmetColor = theme.Role("password-rule.unmet", r.danger);
+        return c;
+    }
+
     UltraCanvasPasswordRuleLegend::UltraCanvasPasswordRuleLegend(const std::string &id, float x, float y, float w,
                                                                  float h)
             : UltraCanvasUIElement(id, x, y, w, h) {
         lastUpdateTime = std::chrono::steady_clock::now();
         SetupDefaultRules();
+        ApplyThemeIfFollowing();
     }
 
     void UltraCanvasPasswordRuleLegend::SetConfig(const PasswordRuleLegendConfig &newConfig) {
+        const bool byHand = !IsApplyingTheme();
+        if (byHand) {
+            // Whether a colour the theme sets was chosen: neither the struct's
+            // default (a config made to set the style) nor the one in use (a
+            // config read with GetConfig and changed elsewhere).
+            const PasswordRuleLegendConfig stock;
+            auto chosen = [](const Color& given, const Color& inUse, const Color& byDefault) {
+                return given != inUse && given != byDefault;
+            };
+            if (chosen(newConfig.textColor, config.textColor, stock.textColor) ||
+                chosen(newConfig.unmetColor, config.unmetColor, stock.unmetColor)) {
+                StyleSetByHand();
+            }
+        }
         config = newConfig;
+        if (byHand) ApplyThemeIfFollowing();   // the theme's colours over the new config's defaults
         RequestRedraw();
     }
 

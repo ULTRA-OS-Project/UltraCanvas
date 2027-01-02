@@ -1,9 +1,9 @@
 // Apps/UltraMail/engine/UltraMailFeedPublisher.cpp
 // See UltraMailFeedPublisher.h.
-// Version: 0.2.0 - Notify and the click on a notification
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailFeedPublisher.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <chrono>
@@ -14,6 +14,8 @@
 #endif
 
 namespace UltraMail {
+
+using UltraCanvas::Tr;
 
 namespace {
 
@@ -190,7 +192,7 @@ std::string FeedPublisher::Notify(const MailNotification& notification) {
     n.summary = notification.summary;
     n.body = notification.body;
     n.icon = notification.iconPath;
-    n.actions = {{"default", "Open"}};
+    n.actions = {{"default", Tr("Open")}};
     n.launch = notification.launch;
     UltraCanvas::JSONValue body = UltraMessage::MakeSystemNotification(n);
     body.Set("accountId", notification.accountId);

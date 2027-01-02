@@ -21,14 +21,13 @@
 // The focus outline: border and an inner line in focusBorderColor while the
 // dropdown is focused and closed, read back from the window's pixels.
 //
+// A button's keys too: Space and Return click the focused button, and with
+// Super, Ctrl or Alt held they do not - Super+Space is the next keyboard
+// layout.
+//
 // Every event goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
 // DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where that fails.
-// Version: 1.3.0 - the focus outline on real pixels; a skip fails under ULTRACANVAS_TEST_DISPLAY_REQUIRED
-// Version: 1.2.0 - type-ahead, through the focused dropdown and through its open list
-// Version: 1.1.0 - the dropdown takes the keyboard focus: Tab, a click, Down / Space
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -93,6 +92,20 @@ void Key(UltraCanvasApplication& app, const std::shared_ptr<UltraCanvasWindow>& 
     e.targetWindow = window;
     e.nativeWindowHandle = window->GetNativeHandle();
     app.DispatchEvent(e);
+}
+
+// A key pressed and let go with a modifier held, or none.
+void Press(UltraCanvasApplication& app, const std::shared_ptr<UltraCanvasWindow>& window, UCKeys key,
+           bool UCEvent::*held = nullptr) {
+    for (const UCEventType type : {UCEventType::KeyDown, UCEventType::KeyUp}) {
+        UCEvent e;
+        e.type = type;
+        e.virtualKey = key;
+        if (held) e.*held = true;
+        e.targetWindow = window;
+        e.nativeWindowHandle = window->GetNativeHandle();
+        app.DispatchEvent(e);
+    }
 }
 
 // A letter as the Linux backend sends it: the key and its text.
@@ -195,6 +208,19 @@ int main() {
          !dropdown->IsDropdownOpen() && dropdown->IsFocused());
     Key(app, window, UCKeys::Tab);
     TEST("Tab moves on from it", button->IsFocused());
+
+    // ----- The keys of a focused button -----
+    int clicks = 0;
+    button->onClick = [&clicks]() { ++clicks; };
+    Press(app, window, UCKeys::Space);
+    Press(app, window, UCKeys::Return);
+    TEST("Space and Return click the focused button", clicks == 2 && !button->IsPressed());
+    Press(app, window, UCKeys::Space, &UCEvent::meta);
+    Press(app, window, UCKeys::Space, &UCEvent::ctrl);
+    Press(app, window, UCKeys::Return, &UCEvent::alt);
+    TEST("with Super, Ctrl or Alt held they do not", clicks == 2 && !button->IsPressed());
+    Key(app, window, UCKeys::Tab);
+    Key(app, window, UCKeys::Tab);
 
     // ----- A click on an entry of the open list still chooses it -----
     // The list opens under the button (20, 44); rows are 24 high after a

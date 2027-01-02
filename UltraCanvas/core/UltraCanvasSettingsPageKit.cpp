@@ -2,12 +2,6 @@
 // See the header. The look came from UltraFiler's settings window
 // (Apps/UltraFiler/UltraFilerSettingsDialog.cpp), where it was written
 // first; UltraSnip copied it, and the copy became this kit.
-// Version: 1.3.0 - FollowKitLook: every element built here takes its roles again on a theme change
-// Version: 1.2.1 - a scrolling page keeps the theme's scroll bar (MakePage built a fresh ContainerStyle)
-// Version: 1.2.0 - the colours and sizes are the theme's (UltraCanvasSettingsPageKit.h)
-// Version: 1.1.0 - ShowSaveSettingsDialog
-// Version: 1.0.0
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSettingsPageKit.h"
@@ -215,6 +209,20 @@ void AddBodyCaption(PageParts& parts, const std::string& id, const std::string& 
     parts.body->AddChild(l);
 }
 
+std::shared_ptr<UltraCanvasContainer> MakeCard(const std::string& id) {
+    auto card = std::make_shared<UltraCanvasContainer>(id);
+    card->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    card->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    card->SetPadding(10, 12, 10, 12);
+    const auto look = [](UltraCanvasUIElement& e) {
+        e.SetBackgroundColor(NoteBackground());
+        e.SetBorders(1.0f, Rule(), ThemeRadius::Surface);
+    };
+    look(*card);
+    FollowKitLook(card, look);
+    return card;
+}
+
 // ===== CONTROLS =====
 
 std::string IconPath(const std::string& fileName) {
@@ -225,7 +233,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::
                                               std::function<void()> onClick, const std::string& iconFile) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(TextFontSize());
-    b->SetCornerRadius(4.0f);
     b->SetColors(ButtonFace(), ButtonHover());
     b->SetTextColors(TextColor());
     b->SetBorder(1.0f, Rule());
@@ -383,7 +390,6 @@ std::shared_ptr<UltraCanvasContainer> MakeSliderRow(const std::string& id, const
 std::shared_ptr<UltraCanvasButton> MakeColorBox(const std::string& id, const Color& color, const std::string& tooltip,
                                                 std::function<void()> onClick) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 56, 24, "");
-    b->SetCornerRadius(3.0f);
     // Same colour in every state: a colour box that changes shade under the
     // pointer no longer shows the colour it stands for.
     b->SetColors(color, color, color, color);
@@ -525,8 +531,17 @@ bool UltraCanvasSettingsWindow::Create(UltraCanvasWindowBase* parent, const std:
     return true;
 }
 
-void UltraCanvasSettingsWindow::AddSection(const std::string& id, const std::string& text) {
-    AddTreeNode("settings", id, text);
+void UltraCanvasSettingsWindow::AddSection(const std::string& id, const std::string& text,
+                                           const std::string& iconFile) {
+    if (!tree) return;
+    TreeNodeData data;
+    data.nodeId = id;
+    data.text = text;
+    if (!iconFile.empty()) {
+        const int side = std::max(16, tree->GetRowHeight() - 8);
+        data.leftIcon = TreeNodeIcon(IconPath(iconFile), side, side);
+    }
+    tree->AddNode("settings", data);
 }
 
 void UltraCanvasSettingsWindow::AddTreeNode(const std::string& parentId, const std::string& id,
@@ -612,6 +627,9 @@ void UltraCanvasSettingsWindow::SelectPage(const std::string& pageId) {
         // opened for its row to be on screen at all.
         for (TreeNode* parent = node->parent; parent; parent = parent->parent) tree->ExpandNode(parent);
         tree->SelectNode(node);
+        // With several sections open the row may be below the tree's edge. (A
+        // tree that has no size yet shows its first rows, as it opens.)
+        if (tree->GetHeight() > 0) tree->ScrollTo(node);
     }
     ShowPage(pageId);
 }

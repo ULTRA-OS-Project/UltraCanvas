@@ -11,7 +11,6 @@
 // installed over the files FontFinder installed before; a file of the same
 // name the user installed themselves is left alone, and the install stops
 // with that said.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

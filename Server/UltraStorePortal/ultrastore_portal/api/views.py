@@ -15,8 +15,6 @@ reads:
 
 Errors are {"error", "error_description"} with a 4xx status. Everything a
 GET answers is public, so any origin may read it.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -78,7 +76,7 @@ def card(app: App) -> dict:
     out = catalog.app_object(app)
     return {
         "id": app.app_id, "name": app.name, "publisher": {"id": app.publisher.slug, "name": app.publisher.name},
-        "summary": app.summary, "category": app.category, "icon": out.get("icon", ""), "pricing": out["pricing"], "game": out.get("game"),
+        "summary": app.summary, "category": app.category, "icon": out.get("icon", ""), "pricing": out["pricing"], "game": out.get("game"), "rating": out.get("rating"),
         "featured": app.featured, "version": release.version if release else "",
         "updated": release.published_at.strftime("%Y-%m-%d") if release and release.published_at else "",
         "systems": sorted({p.os for p in packages}),
@@ -123,7 +121,7 @@ def categories(request):
 
 @require_GET
 def publisher(request, slug: str):
-    found = Publisher.objects.filter(slug=slug, state=Publisher.APPROVED).first()
+    found = Publisher.objects.filter(slug=slug, state=Publisher.APPROVED, advertiser_only=False).first()
     if found is None:
         return error(404, "no_such_publisher", "The store has no publisher with this id")
     return answer({"id": found.slug, "name": found.name, "url": found.website, "description": found.description,

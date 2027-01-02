@@ -1,24 +1,5 @@
 // include/UltraCanvasVideoPlayerElement.h
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
-// Version: 0.3.0 - full screen: VideoPlayerStyle::showFullScreenButton (a button in the bar, a double click on
-//                  the picture), onFullScreenRequested asks the host for the screen, SetFullScreen says it has it;
-//                  the keys of a player that has it (Escape, F11, Space, Left, Right)
-// Version: 0.2.0 - VideoPlayerStyle::FromTheme, ApplyTheme: the player takes the theme's accent; a SetStyle by
-//                  hand stops the following
-// Version: 0.1.6
-// Last Modified: 2026-12-22
-// V0.1.6: VideoPlayerStyle::showSafeArea draws a dashed title-safe guide
-//   (safeAreaInset of the picture in from each edge, safeAreaColor) over it;
-//   zoomReferenceHeight makes a Pixels zoom relative to a picture of that
-//   height (a proxy file's zoom agrees with the original's).
-// V0.1.5: VideoPlayerStyle::videoFit (Contain, Cover, Pixels with zoomPercent)
-//   and videoInset place the picture as a host's own frame surface does, so a
-//   player shown in its place puts the picture where the surface had it.
-// V0.1.4: LoadFrom* resets the per-file frame state; HasVideoFrame() reports
-//   whether a frame of the current source has been shown yet (hosts use it to
-//   request a still frame explicitly when the load-time preroll delivered none).
-// V0.1.3: The transport bar is drawn greyed out and stops responding to input
-//   when no media is loaded (VideoPlayerStyle::disabledColor).
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -28,6 +9,7 @@
 #include "UltraCanvasVideoPlayer.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasTimer.h"
+#include <atomic>
 #include <string>
 #include <memory>
 #include <functional>
@@ -139,6 +121,9 @@ public:
     std::function<void()> onPause;
     std::function<void()> onStop;
     std::function<void(double)> onSeek;
+    // The clip ran to its end. On the UI thread, after the player is done with
+    // it: loading the next clip here, or destroying the player, is fine. Not
+    // called when another source was loaded, or this one played again, by then.
     std::function<void()> onEnded;
     std::function<void(const std::string& filePath)> onFileOpened;
     std::function<void()> onOpenCancelled;
@@ -152,6 +137,11 @@ public:
 private:
     std::shared_ptr<UltraCanvasVideoPlayer> player;
     VideoPlayerStyle style;
+
+    // Which source this is, counted up by every load and unload; -1 once the
+    // element is gone. Shared with the reports of the player's threads, which
+    // can outlive both.
+    const std::shared_ptr<std::atomic<int>> sourceTurn = std::make_shared<std::atomic<int>>(0);
 
     // Frame upload target. Re-inited when frame dimensions change.
     std::shared_ptr<UCPixmap> framePixmap;
@@ -188,6 +178,7 @@ private:
     double lastInteractionTime = 0.0;
 
     void HookPlayerCallbacks();
+    void LetGoOfSource();              // the decoder stops; its reports still on the way are dropped
     void ResetFrameState();            // per-source state, cleared by LoadFrom*
     void Relayout();
     void StartFrameTimer();

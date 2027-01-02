@@ -6,8 +6,6 @@
 # connection store, the Browse pager, the SQL runner) and is what
 # Tests/UltraDBAdmin compiles headless; ui/ is the window.
 #
-# Version: 0.2.0 - ultradbadmin-relay; the browser build (UltraDBAdmin.html)
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # Needs the UltraCanvas UI library, built by add_subdirectory(UltraCanvas)
@@ -36,6 +34,7 @@ add_executable(UltraDBAdmin
     engine/DbAdminCompare.cpp
     engine/DbAdminConnections.cpp
     engine/DbAdminDocuments.cpp
+    engine/DbAdminDuckdb.cpp
     engine/DbAdminDump.cpp
     engine/DbAdminEditBuffer.cpp
     engine/DbAdminExport.cpp
@@ -48,6 +47,7 @@ add_executable(UltraDBAdmin
     engine/DbAdminRelations.cpp
     engine/DbAdminRoutines.cpp
     engine/DbAdminSearch.cpp
+    engine/DbAdminSequence.cpp
     engine/DbAdminServer.cpp
     engine/DbAdminSnippets.cpp
     engine/DbAdminSqlLog.cpp

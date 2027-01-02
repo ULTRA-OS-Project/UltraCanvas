@@ -48,6 +48,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
+| `onFileDownloaded` | `std::function<void(const std::string& path)> onFileDownloaded` | A file iCloud (or another provider) had not put on the device came while the viewer downloaded it to show it: its path, once it is here - whether or not it is still the one on show. For a host whose list of the folder marks such files (a file display to list it again). |
 | `onCurrentFileChanged` | `std::function<void(const std::string& path)> onCurrentFileChanged` | The file on show changed: the path now shown, the one being loaded (see OpenFileWhenShown), or "" when nothing is. For a window title. |
 | `onAutoReplayChanged` | `std::function<void(bool on)> onAutoReplayChanged` | The toggle was flipped (by the user or SetAutoReplay) - for a host that keeps the choice in its settings. |
 | `onFullScreenChanged` | `std::function<void(bool on)> onFullScreenChanged` | Full screen began or ended (by the user or SetFullScreen). |
@@ -92,6 +93,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPhoneLayout` | `void SetPhoneLayout(bool on)` | For a window the size of a phone, worked with a finger: in place of the path bar and the toolbar a header with a Back button, what is shown (two lines, see SetCaptionProvider) and a "more" button - the viewer's menu - and under the picture the information line with Details, every button 44 points high. A finger's tap … |
 | `SetCaptionProvider` | `void SetCaptionProvider(CaptionProvider provider)` |  |
 | `SetPhoneBarsHidden` | `void SetPhoneBarsHidden(bool hidden)` | The phone layout's bars, put aside by a tap or this. |
+| `ShowSaveDialog` | `void ShowSaveDialog()` | Save as... (the toolbar's button, the menus, Ctrl+S): the Save dialog for what is on show - a picture with its edits in any bitmap type, a drawing in any vector or bitmap type, a recording or a video in the types this build encodes, anything else as itself or as a similar type … |
 | `SetRememberPasswords` | `void SetRememberPasswords(bool remember)` |  |
 | `SetForgetPasswordsAfterIdle` | `void SetForgetPasswordsAfterIdle(std::chrono::seconds idle)` |  |
 | `SetGrabFocusOnAttach` | `void SetGrabFocusOnAttach(bool grab)` | Whether the widget takes the keyboard focus when it is added to a window (default true). Turn it off when the host wants to place the initial focus itself. |
@@ -102,7 +104,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `IsLoading` | `bool IsLoading() const` | True from one of the WhenShown calls until its file is opened, and while the current file is being fetched; the path it shows, if known. |
+| `IsLoading` | `bool IsLoading() const` | True from one of the WhenShown calls until its file is opened, and while the current file is being fetched or downloaded; the path it shows, if known. |
 | `GetLoadingPath` | `const std::string& GetLoadingPath() const` |  |
 | `GetCount` | `size_t GetCount() const` |  |
 | `GetCurrentIndex` | `size_t GetCurrentIndex() const` |  |
@@ -119,11 +121,13 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetVideoPreviewMode` | `VideoPreviewMode GetVideoPreviewMode() const` |  |
 | `GetVideoPreviewClipSeconds` | `float GetVideoPreviewClipSeconds() const` |  |
 | `IsPlayingMedia` | `bool IsPlayingMedia() const` | True while the shown file is a video or a sound that is playing (the muted PreviewClip included); false when it is paused, stopped, ended or not a video or sound at all. For a host deciding whether it may reopen the shown file - reopening restarts playback from the start. |
+| `GetSoundDuration` | `double GetSoundDuration() const` | The length in seconds of the sound on show; 0 when what is shown is not a sound, or is one no decoder here could open. |
 | `GetSurface` | `UltraCanvasMediaSurface* GetSurface() const` |  |
 | `GetTransparentBackground` | `TransparentImageBackground GetTransparentBackground() const` |  |
 | `GetTransparentColor` | `Color GetTransparentColor() const` |  |
 | `GetAutoBackdropColor` | `Color GetAutoBackdropColor() const` | The colour Auto picked for the file on show (white when nothing shown has transparency, or Auto is not in force). |
 | `GetFitEnlarges` | `bool GetFitEnlarges() const` |  |
+| `IsZoomedToFit` | `bool IsZoomedToFit() const` | True while a picture or drawing is shown fitted, neither enlarged nor reduced by hand. A document or book does not say: false. |
 | `GetTransparencyPaletteVisible` | `bool GetTransparencyPaletteVisible() const` |  |
 | `GetTransparencyPalette` | `UltraCanvasColorSwatchBar* GetTransparencyPalette() const` | The strip itself, for hosts that want their own colours or metrics (SetColors / GetStyle). Null when the viewer has not built it yet. |
 | `IsPDFThumbnailWidthAbsolute` | `bool IsPDFThumbnailWidthAbsolute() const` |  |
@@ -264,14 +268,14 @@ Methods: `IsIdentity`
 
 ### struct `MediaViewerTools`
 
-The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls Print is the one tool that stays on the toolbar for every file, greyed where it does not apply: a bitmap or a drawing, a PDF, a word-processing document and a deck shown as its slides print (not while one waits for Unlock) - not a video, a sound, a 3D model, or anything else yet.
+The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save (with its edits, in any bitmap type) SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image), save PDF, e-book zoom, save audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else save: text, spreadsheet, font and 3D model views bring their own controls Save as and Print stay on the toolbar for every file, greyed where they do not apply. Save as is there for every file that opened (not while it waits for Unlock): where nothing above says otherwise, as itself - a copy - or as a similar type (UltraCanvasFileLoader::AddConversionSaveTypes): a document, page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt, a deck, a spreadsheet, a 3D model or a layered image as another of its kind. Print is for a bitmap or a drawing, a PDF, a word-processing document and a deck shown as its slides - not a video, a sound, a 3D model, or anything else yet.
 
 | Field | Declaration | Notes |
 |---|---|---|
 | `zoom` | `bool zoom = false` | zoom out / zoom level / zoom in / fit |
 | `transform` | `bool transform = false` | rotate left / right, mirror horizontally / vertically |
 | `colour` | `bool colour = false` | adjustments panel and Curves (with its histogram) |
-| `save` | `bool save = false` | Save as... (a picture with its edits, a drawing, a recording, a video) |
+| `save` | `bool save = false` | Save as... (what is on show, as its own or a similar type) |
 | `unlock` | `bool unlock = false` | Unlock... (a password-protected file not unlocked yet) |
 | `repair` | `bool repair = false` | Repair... (a damaged video whose damage leaves something to repair) |
 | `print` | `bool print = false` | Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck) |

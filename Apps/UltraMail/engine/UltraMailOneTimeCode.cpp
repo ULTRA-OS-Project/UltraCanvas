@@ -1,7 +1,5 @@
 // Apps/UltraMail/engine/UltraMailOneTimeCode.cpp
 // One-time codes in a message: see UltraMailOneTimeCode.h.
-// Version: 0.1.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailOneTimeCode.h"
 

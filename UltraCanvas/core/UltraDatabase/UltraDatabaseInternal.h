@@ -2,12 +2,6 @@
 // Internal shared declarations for the UltraDatabase core: the connection
 // manager (registry + handle tables) and the built-in SQLite driver
 // accessor. Not a public header.
-// Version: 0.7.0 - IsDocumentStore (the relay's server)
-// Version: 0.6.0 - NextHandle (UltraDatabaseAsync.cpp)
-// Version: 0.5.0 - the SQL Server driver's internals; the MongoDB driver
-// Version: 0.4.0 - the encrypting SQLite VFS's internals (UltraDatabaseSqliteCipher.cpp)
-// Version: 0.3.0 - the MySQL / MariaDB driver's internals
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -59,6 +53,10 @@ IUltraDbDriverPlugin* BuiltinMssqlDriver();
 
 // The MongoDB driver, when the build found libmongoc; nullptr otherwise.
 IUltraDbDriverPlugin* BuiltinMongoDriver();
+
+// The DuckDB driver (UltraDatabaseDuckdb.h), always built: it finds its
+// library at run time. nullptr only in the browser.
+IUltraDbDriverPlugin* BuiltinDuckdbDriver();
 
 // The "relay" driver (UltraDatabaseRelay.h), always built: it needs no
 // library, only the transport an application installs.
@@ -112,10 +110,19 @@ UltraDbResult MssqlRowLocks(const std::string& sql, std::string& out);
 // a build without libpq - see UltraDatabasePostgresSql.cpp.
 std::string PostgresPlatzhalter(const std::string& sql);
 
+// What PostgreSQL treats as text, a quoted name or a comment, starting at `i`,
+// and the index just past it, or `i` itself when none starts there.
+size_t PostgresUeberspringen(const std::string& sql, size_t i);
+
 // A PostgreSQL script cut into its statements, as psql cuts it: at the
 // semicolons outside text, comments and SQL-standard function bodies. Each
 // trimmed, without its ';'; empty ones dropped. For UltraDb_ExecBatch.
 std::vector<std::string> PostgresAnweisungen(const std::string& sql);
+
+// A DuckDB script cut into its statements at the semicolons outside text and
+// comments. Each trimmed, without its ';'; empty ones dropped. For
+// UltraDb_ExecBatch, and needs no library: UltraDatabaseDuckdbDriver.cpp.
+std::vector<std::string> DuckdbStatements(const std::string& sql);
 
 // One value as MongoDB Canonical Extended JSON, as UltraDb_DocBindJson binds
 // it: a JSON string, {"$numberLong": ...}, {"$numberDouble": ...},
@@ -186,6 +193,16 @@ UltraDbResult MssqlListObjects(IUltraDbConnection& conn, const std::string& sche
                                std::vector<UltraDbObjectSummary>& out);
 UltraDbResult MssqlDescribeTable(IUltraDbConnection& conn, const std::string& schema,
                                  const std::string& table, UltraDbTableSchema& out);
+
+// How values of a DuckDB column come back, by its type's name as DuckDB
+// writes it ("DECIMAL(12,2)", "VARCHAR[]").
+UltraDbType DuckdbValueTypeForType(const std::string& type);
+
+UltraDbResult DuckdbListSchemas(IUltraDbConnection& conn, std::vector<std::string>& out);
+UltraDbResult DuckdbListObjects(IUltraDbConnection& conn, const std::string& schema,
+                                std::vector<UltraDbObjectSummary>& out);
+UltraDbResult DuckdbDescribeTable(IUltraDbConnection& conn, const std::string& schema,
+                                  const std::string& table, UltraDbTableSchema& out);
 
 // ---- Server administration, per engine (UltraDatabaseServerViews.cpp) ----
 // Plain SQL over the connection interface, in the columns

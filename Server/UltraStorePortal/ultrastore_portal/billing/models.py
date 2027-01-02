@@ -1,17 +1,5 @@
 """A purchase: the order a store or a visitor opened, and every movement of
 money on it - the sale, a subscription's renewals, refunds, a chargeback.
-
-Version: 0.13.0 - room for any provider's ids; recurring_end_due: a
-                  recurring payment the provider still has to end
-Version: 0.12.0 - an order of the store's own cloud storage (is_storage)
-Version: 0.11.0 - an order's buyer: the account that bought, when it is known
-Version: 0.10.0 - a payment's boost_amount: what of the publisher's share an
-                  affiliate's boost took (affiliates/services.py)
-Version: 0.9.0 - the buyer's country on an order; a payment's VAT and the
-                 payout it was paid in; VatRate, Invoice, Payout
-Version: 0.7.0 - a payment carries its split: the store's fee, and the
-                 publisher's share (split.py)
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -25,6 +13,7 @@ from django.conf import settings
 
 from ..store import constants
 from ..store.models import App, Publisher
+from . import parcels
 
 
 def _order_id() -> str:
@@ -159,6 +148,12 @@ class Payment(models.Model):
     @property
     def is_reversal(self) -> bool:
         return self.kind not in (self.SALE, self.RENEWAL)
+
+    @property
+    def waits_for(self) -> str:
+        """What the share of goods waits for before the days until it can be
+        paid out begin: "sending", "delivery" or "" (parcels.py)."""
+        return "" if self.is_reversal or self.payout_id is not None else parcels.waits_for(self.order)
 
     @property
     def signed_amount(self):

@@ -19,6 +19,7 @@
   - [Sub-Dial](#sub-dial)
   - [Display Options](#display-options)
   - [Digital Display & Clock](#digital-display--clock)
+  - [Clock Designs](#clock-designs)
   - [Stopwatch Controls](#stopwatch-controls)
   - [Callbacks](#callbacks)
 - [Examples](#examples)
@@ -59,6 +60,7 @@ All modes share the same value model (`min`/`max`/`current`), the same colour an
 - **Progress & linear meters**: Linear Bar, LED bar, Segmented (brick) bar, Multi-Pointer bar, Bar with arrow, Linear Scale
 - **Round (CircularRing) gauges**: solid-arc, segmented, dashed and chunky "segmented-ring" styles, with optional liquid surface fill (straight or waved), faded colours, and a centre value/label/icon
 - **Specialized shapes**: Battery (bar or LED pointer), Thermometer, Cylinder, Digital LED/LCD panel
+- **Clock designs**: `AnalogClock` in twelve designs - a station clock, Roman numerals, a pilot's watch, a sky with the sun and the moon, rings, a clock radio, an LCD watch ... - with or without the seconds, 12 or 24 hours
 - **Live displays**: Analog Clock and Digital clock mode tick once a second; Stopwatch has Start/Stop/Reset controls
 - **Decorations**: coloured `GaugeRangeSegment` zones, `GaugeThreshold` markers, `GaugeExternalPointer` arrows and a secondary `GaugeSubDial`
 - **Built-in centre icons**: battery and bolt glyphs for round gauges
@@ -95,7 +97,7 @@ enum class GaugeMode {
     Semicircular,       // 180° arc gauge with needle (temperature, sales)
     Quadrant,           // 90° arc gauge
     Compass,            // 360° compass with cardinal directions
-    AnalogClock,        // analog clock with hour/minute/second hands
+    AnalogClock,        // a clock that keeps time, in one of twelve designs (SetClockDesign)
     Stopwatch,          // stopwatch with optional sub-dial
 
     // Progress / bar
@@ -300,6 +302,59 @@ void SetSegmentCount(int count);     // LED / segmented bar segments
 void SetDigitalClock(bool en);
 // Comma-separated font fallback list, e.g. "DSEG7 Classic,Monospace".
 void SetDigitalFontFamily(const std::string& family);
+// The seconds and 12 or 24 hours, for this clock and for AnalogClock.
+void SetClockSeconds(bool show);             // on by default
+void SetClockHours(GaugeClockHours hours);   // AsRegion (the default), TwentyFour, Twelve
+```
+
+With `AsRegion` the figures of an `AnalogClock` design follow the region's
+formats (`UltraLocalisation::CurrentFormats`); the `Digital` mode's clock
+counts 24 hours unless it is told `Twelve`.
+
+### Clock Designs
+
+```cpp
+void SetClockDesign(GaugeClockDesign design);   // AnalogClock's look, Classic by default
+void SetClockCompact(bool compact);             // Classic fills the element, for a bar or a row
+```
+
+`UltraCanvasGaugeClockDesigns.h` (included with the element) lists them:
+
+| `GaugeClockDesign` | id | What it is |
+|---|---|---|
+| `Classic` | `classic` | the gauge's own dial: ticks, numbers (`SetShowLabels`), three hands |
+| `Station` | `station` | a railway station's white dial with bars and a red second hand |
+| `Minimal` | `minimal` | a thin ring, four marks, the seconds a dot on the ring |
+| `Roman` | `roman` | an ivory dial with Roman numerals; it has no seconds |
+| `Pilot` | `pilot` | an airman's black dial, a triangle at twelve, luminous numbers |
+| `Bauhaus` | `bauhaus` | a red disc for the hours, a blue bar for the minutes, a yellow triangle for the seconds |
+| `DayAndNight` | `daynight` | the sky of the hour: the sun crosses it by day, the moon among stars by night |
+| `Rings` | `rings` | hours, minutes and seconds as three rings that fill, the time in the middle |
+| `Digital` | `digital` | hours and minutes on two flaps, the seconds a line under them |
+| `SevenSegments` | `segments` | a clock radio's red segments on black, a lighter red when they are small |
+| `Lcd` | `lcd` | a digital watch: dark segments on a grey-green display |
+| `Figures` | `figures` | the time as text and nothing else |
+
+`Minimal`, `Rings`, `Digital` and `Figures` are drawn in the clock's colours
+(`SetClockHandColor`, `SetClockTickColor`, `SetBackgroundColor`,
+`SetTrackColor`, and `SetGaugeColor` for the seconds); the others have their
+own on any ground. Every design but `Classic` fills the element, under the
+title if it has one, and draws fewer marks when it is small, so it works at
+44 px in a status bar as at 400. The two displays of segments are drawn on
+whole pixels there, without the unlit segments, and write PM as a dot.
+
+For a list of them - a menu, a gallery, a settings file:
+
+```cpp
+const std::vector<GaugeClockDesign>& GetGaugeClockDesigns();
+std::string GetGaugeClockDesignName(GaugeClockDesign design);   // translated: "Station clock"
+std::string GetGaugeClockDesignId(GaugeClockDesign design);     // "station"
+bool GetGaugeClockDesignById(const std::string& id, GaugeClockDesign& design);
+bool IsGaugeClockDial(GaugeClockDesign design);                 // as wide as high, not a line of figures
+bool HasGaugeClockSeconds(GaugeClockDesign design);
+float GetGaugeClockHeight(GaugeClockDesign design, float width, bool seconds = true);
+std::string FormatGaugeClockTime(const std::tm& time, GaugeClockHours hours = GaugeClockHours::AsRegion,
+                                 bool seconds = false);         // "14:05", "2:05 PM"
 ```
 
 ### Stopwatch Controls
@@ -403,6 +458,16 @@ night->SetShowLabels(false);
 night->SetBackgroundColor(Colors::Black);
 night->SetClockHandColor(Colors::White);
 night->SetClockTickColor(Color(255, 255, 255, 140));
+```
+
+Another design is one call; here the clock of a bar, 48 px, without the
+seconds:
+
+```cpp
+auto sky = CreateGaugeDiagramElement("sky", 0, 0, 48, 48);
+sky->SetMode(GaugeMode::AnalogClock);
+sky->SetClockDesign(GaugeClockDesign::DayAndNight);
+sky->SetClockSeconds(false);
 ```
 
 ### 5. Stopwatch with Start/Stop/Reset
@@ -728,7 +793,8 @@ slider->onValueChanged = [gaugePtr](float v) {
   `AddExternalPointer` is for `LinearMultiPointer` / `LinearWithArrow`; and the
   ring-centre icon/label options apply only to `CircularRing`.
 - **Let live modes own their timers.** `AnalogClock`, the `Digital` clock and a
-  running `Stopwatch` redraw themselves once a second; you don't need to push
+  running `Stopwatch` redraw themselves when the second changes (a clock without
+  seconds: the minute); you don't need to push
   values to keep them ticking.
 - **Use `onGaugeValueChange` for read-back.** It fires for every value change,
   whether driven by a slider, by `SetValue()` or by the stopwatch — ideal for

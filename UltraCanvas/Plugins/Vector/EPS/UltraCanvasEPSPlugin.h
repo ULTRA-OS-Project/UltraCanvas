@@ -7,8 +7,6 @@
 // therefore embeds a small PostScript interpreter — scanner, operand /
 // dictionary / execution stacks, procedures, control flow, the graphics and
 // path operators — and plays the program back through IRenderContext.
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -34,7 +32,8 @@ namespace UltraCanvas {
         std::map<std::string, size_t> unknownOperators;
         std::vector<std::string> warnings;
         void Warn(const std::string& msg) {
-            if (warnings.size() < 64) warnings.push_back(msg);
+            // Some quote the program, which can hold a name of any length.
+            if (warnings.size() < 64) warnings.push_back(msg.substr(0, 300));
         }
     };
 

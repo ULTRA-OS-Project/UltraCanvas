@@ -4,11 +4,6 @@
 // HTMLElementBuilder with BuildOptions::interactiveForms - collects the
 // controls that count, submits, resets, and keeps what the reader typed
 // across a rebuild of the page.
-// Version: 1.1.0 - file uploads: FormSubmission::files (multipart file parts),
-//                  FormController's File kind, SetFiles; ActivateControl for a
-//                  <label>'s click
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #pragma once
 

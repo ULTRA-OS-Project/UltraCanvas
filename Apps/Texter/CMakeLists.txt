@@ -1,7 +1,5 @@
 # CMakeLists.txt
 # UltraTexter - Standalone Text Editor Application
-# Version: 1.0.0
-# Last Modified: 2026-01-24
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -221,6 +219,10 @@ if(ULTRACANVAS_PLUGIN_TARGETS)
     target_link_libraries(UltraTexter PRIVATE
             ${ULTRACANVAS_PLUGIN_TARGETS}
     )
+endif()
+# Insert > Image: any drawing or 3D model a format plugin reads
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraTexter PRIVATE UltraCanvasAllFormats)
 endif()
 
 # Compile features

@@ -1,20 +1,12 @@
 // UltraCanvasVectorStorage.cpp
 // Implementation of the Vector Graphics Storage System for UltraCanvas
-// Version: 1.2.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another
-//                  corner (the XAR converter's and the XAR plugin's renderer's); Xara's stock
-//                  arrowheads a third of the size they were, as Xara draws them;
-//                  VectorMould::AffineAt, the straight map nearest a mould; MakeDiamondFill,
-//                  Xara's diamond fill as a padded picture
-// Version: 1.1.3 - VectorText::GetBoundingBox counts every line of a text set over several
-//                  (a span with a Position of its own starts one), anchored each on its own,
-//                  in characters, not bytes, with their letter spacing
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 #include "UltraCanvasClipboardDib.h" // EncodePng (diamond fills)
 #include "DataFormats/UltraCanvasVectorPathOps.h"
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -752,21 +744,53 @@ std::vector<Point2Dd> VectorPath::Flatten(float tolerance) const {
 
 // ===== TEXT ELEMENTS IMPLEMENTATION =====
 
+namespace {
+    // Set by the renderer before main() runs, so it is ready before any other
+    // file's statics are (constant initialisation).
+    constinit std::atomic<TextRunMeasurer> textRunMeasurer{nullptr};
+}
+
+void SetTextRunMeasurer(TextRunMeasurer measurer) { textRunMeasurer.store(measurer); }
+TextRunMeasurer GetTextRunMeasurer() { return textRunMeasurer.load(); }
+
 // VectorText
 Rect2Dd VectorText::GetBoundingBox() const {
-    // An estimate (no font engine here): each character is taken as 0.6 of
-    // its span's size wide plus its letter spacing, each line 1.2 of the
-    // size tall from an ascent of one size above the baseline. A span with
-    // a Position of its own starts a chunk there - a line of a text set over
-    // several - which the anchor places on its own start, as the renderer
-    // does; so every line counts, not the first one stretched by the
-    // others' characters.
+    // Each span is as wide as the renderer draws it and as tall as its
+    // font's line (TextRunMeasurer); without a font engine a character is
+    // taken as 0.6 of its span's size wide plus its letter spacing, and a
+    // line as 1.2 of the size tall from one size above the baseline. A span
+    // with a Position of its own starts a chunk there - a line of a text set
+    // over several - which the anchor places on its own start, as the
+    // renderer does; so every line counts, not the first one stretched by
+    // the others' characters.
     auto glyphs = [](const std::string& s) {
         size_t n = 0;
         for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
         return n;
     };
-    struct Piece { double x, y, width, size; };
+    const TextRunMeasurer measure = GetTextRunMeasurer();
+    auto extentOf = [&](const std::string& words, const VectorTextStyle& given) {
+        const float size = given.FontSize > 0 ? given.FontSize : BaseStyle.FontSize;
+        TextRunExtent extent;
+        bool measured = false;
+        if (measure && size > 0) {
+            if (given.FontSize > 0 && !given.FontFamily.empty()) {
+                measured = measure(words, given, extent);
+            } else {                       // what the span leaves open is the text's
+                VectorTextStyle style = given;
+                style.FontSize = size;
+                if (style.FontFamily.empty()) style.FontFamily = BaseStyle.FontFamily;
+                measured = measure(words, style, extent);
+            }
+        }
+        if (!measured) {
+            extent.Width = std::max(0.0, static_cast<double>(glyphs(words)) * (size * 0.6 + given.LetterSpacing));
+            extent.Ascent = size;
+            extent.Descent = size * 0.2;
+        }
+        return extent;
+    };
+    struct Piece { double x, y; TextRunExtent extent; };
     struct Chunk { Point2Dd start; std::vector<Piece> pieces; double width = 0; };
     std::vector<Chunk> chunks(1);
     chunks[0].start = Position;
@@ -775,12 +799,9 @@ Rect2Dd VectorText::GetBoundingBox() const {
             if (!chunks.back().pieces.empty()) chunks.emplace_back();
             chunks.back().start = *span.Position;
         }
-        const float size = span.Style.FontSize > 0 ? span.Style.FontSize : BaseStyle.FontSize;
-        const double n = static_cast<double>(glyphs(span.Text));
-        const double width = n * (size * 0.6 + span.Style.LetterSpacing);
         Chunk& c = chunks.back();
-        c.pieces.push_back({c.width, c.start.y, std::max(0.0, width), size});
-        c.width += width;
+        c.pieces.push_back({c.width, c.start.y, extentOf(span.Text, span.Style)});
+        c.width += c.pieces.back().extent.Width;
     }
 
     bool any = false;
@@ -795,9 +816,12 @@ Rect2Dd VectorText::GetBoundingBox() const {
         if (BaseStyle.Anchor == TextAnchor::Middle) shift = -c.width / 2.0;
         else if (BaseStyle.Anchor == TextAnchor::End) shift = -c.width;
         for (const auto& p : c.pieces)
-            add(c.start.x + shift + p.x, p.y - p.size, p.width, p.size * 1.2);
+            add(c.start.x + shift + p.x, p.y - p.extent.Ascent, p.extent.Width, p.extent.Ascent + p.extent.Descent);
     }
-    if (!any) add(Position.x, Position.y - BaseStyle.FontSize, 0, BaseStyle.FontSize * 1.2);
+    if (!any) {
+        const TextRunExtent line = extentOf(std::string(), BaseStyle);
+        add(Position.x, Position.y - line.Ascent, 0, line.Ascent + line.Descent);
+    }
 
     Rect2Dd bbox{x0, y0, x1 - x0, y1 - y0};
     if (Transform.has_value()) {

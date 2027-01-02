@@ -1,7 +1,6 @@
 // Tests/UltraMail/test_foldernames.cpp
 // How folder names read: by the separator the server lists, so a Courier-style
 // "INBOX.Drafts" is Drafts under the inbox and not a folder of that name.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"
@@ -111,4 +110,25 @@ TEST(can_delete_folder_keeps_the_ones_mail_needs) {
     REQUIRE(CanDeleteFolder(year, all, &why));
     REQUIRE(why.empty());
     REQUIRE(CanDeleteFolder(other, all));           // "Workshop" is not below "Work"
+}
+
+TEST(folders_to_download_come_in_the_order_they_are_looked_for) {
+    auto with = [](const std::string& name, FolderRole role, bool selectable = true) {
+        Folder f = F(name, "/");
+        f.role = role;
+        f.selectable = selectable;
+        return f;
+    };
+    const std::vector<Folder> folders = {
+        with("INBOX", FolderRole::Inbox), with("[Gmail]", FolderRole::Normal, /*selectable=*/false),
+        with("[Gmail]/All Mail", FolderRoleFromString("all")), with("[Gmail]/Spam", FolderRole::Junk),
+        with("[Gmail]/Bin", FolderRole::Trash), with("Archive", FolderRole::Archive),
+        with("Drafts", FolderRole::Drafts), with("Projects", FolderRole::Normal),
+        with("Sent", FolderRole::Sent) };
+    const std::vector<std::string> expected = { "Sent", "Drafts", "Archive", "Projects",
+                                                "[Gmail]/Bin", "[Gmail]/Spam", "[Gmail]/All Mail" };
+    REQUIRE(FoldersToDownload(folders) == expected);
+    // Nothing beside the inbox: nothing to ask about.
+    REQUIRE(FoldersToDownload({ with("INBOX", FolderRole::Inbox) }).empty());
+    REQUIRE_EQ(ToString(FolderRole::All), std::string("all"));
 }

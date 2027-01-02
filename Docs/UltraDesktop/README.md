@@ -170,10 +170,16 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
 - Every screen's bars show the same badges, tray icons and device states, and
   all running applications, or with `appsShown` `screen` those of their own
   screen (below). A click acts on its own screen - the
-  panels, the window pictures, the menus and the boards open there.
+  panels, the window pictures, the menus and the boards open there, and so do
+  the programs started: UltraDesktop names the monitor last clicked on
+  (`SetLaunchScreenProvider`), and a program that runs already brings its
+  window over. A board, the clipboard, the Apps window, the Task Manager or
+  the clock's settings open on another monitor come over with the click.
 - The desktop icons and the sticky notes are the primary monitor's; files
   dropped on another screen's wallpaper join them. Notifications show on the
-  primary monitor, Alt+Tab, the Super key and Super+V open there.
+  primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
+  mouse pointer is on (on Wayland, which does not say where that is, the
+  primary one).
 - **Desktop layout** and **Taskbar position** on the right-click menus of a
   bar or the wallpaper change the screen they were opened on.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
@@ -185,7 +191,7 @@ does one thing on all of them.
 
 ### The order of the running applications
 
-`appOrder` - UOS-Settings, *Handling > Taskbar > App order*:
+`appOrder` - UOS-Settings, *Desktop > Taskbar > App order*:
 
 - `automatic` (the default): by last use. The application used last is on
   top of an upright bar (`appOrderVertical`: `top`, or `bottom`) and on the
@@ -201,7 +207,7 @@ does one thing on all of them.
 
 ### The applications of each screen
 
-`appsShown` - UOS-Settings, *Handling > Taskbar > Apps shown* - matters where
+`appsShown` - UOS-Settings, *Desktop > Taskbar > Apps shown* - matters where
 more than one screen has a taskbar:
 
 - `all` (the default): every taskbar shows all running applications.
@@ -221,17 +227,22 @@ stands for all UltraFiler windows.
 ### Right bar
 
 - **Clock**, at the top of the bar, white on black (black on white in the
-  light theme): by default the
-  framework's gauge element in its analog clock mode
-  ([UltraCanvasGaugeDiagramElement](../UltraCanvas/UltraCanvasGaugeExamples.md)),
-  which ticks on its own, over the date ("30 Oct"); the tooltip has the
-  whole date and time. A right click chooses how it shows: *Analog clock
-  with the date*, *Analog clock*, *Digital clock with the date*, *Digital
-  clock* (21:50) or *Digital clock with seconds* (21:50:52), kept as
-  `clockStyle` in the settings. A click opens the clock panel beside the
-  bar: the time large as an analog face and in figures (the gauge's digital
-  clock), today in words, and the month on the calendar view with today
-  marked.
+  light theme): the framework's gauge element in its clock mode
+  ([UltraCanvasGaugeDiagramElement](../UltraCanvas/UltraCanvasGaugeExamples.md#clock-designs)),
+  which keeps time on its own, by default the classic dial over the date
+  ("30 Oct"); the tooltip has the whole date and time. A click opens the
+  clock panel beside the bar: the time large, in the bar's design and in
+  figures (the gauge's digital clock), today in words, the month on the
+  calendar view with today marked, and **Clock settings...**.
+- **Clock settings** (`UltraDesktopClockSettings`), which a right click on the
+  clock opens: on the left the clock as the bar shows it, larger, on the bar's
+  ground; on the right the gauge's twelve designs as small clocks that run
+  (`UltraCanvasGalleryPicker`), **Seconds** on or off (the Roman dial has
+  none), **Hours** as the regional format writes them, 24 or 12, the **Name of
+  the day** (off, *Mo*, *Monday*) and the **Date** (off, *28 Dec*, *28/12*,
+  *28/12/2026*), each choice written as it reads today. A change shows on every
+  screen's bar at once; **Restore defaults** is the dial over the date. Kept as
+  `clock` in the settings.
 - **Weather**, under the clock: the picture for the weather now
   (`media/icons/weather/*.svg`, from the WMO code Open-Meteo answers) over
   the temperature; the tooltip names the place and the weather. A click
@@ -250,12 +261,26 @@ stands for all UltraFiler windows.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  *screenshot* and *UltraToDo* ([UltraToDo](../UltraToDo/README.md) as a board),
   each with the application's own icon in its colours
   (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
+  Those three toggles and UltraToDo show one at a time: opening one closes the one that was
+  open, also when it opens from a menu, the weather panel or a file dropped on
+  the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
+  The clipboard and the screenshot are applications with windows of their own
+  and leave the boards as they are.
+  UltraToDo's board is a window of UltraToDo, which alone keeps the tasks and
+  their reminders: the button starts `UltraToDo --board <place>` with the work
+  area of its monitor, and the running copy takes it (`ToggleToDoBoard`). The
+  desktop knows the board among the windows by its title, *UltraToDo* without
+  a version (`DesktopSettings::IsToDoBoard`), so the button also follows when
+  the board is closed from its own cross; the board is not on the taskbar or
+  among the windows of Alt+Tab, nor minimised with a desktop's windows. When
+  the bars move, `--move-board` moves it once they have settled. It is not
+  opened again when the desktop starts.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it
@@ -265,12 +290,12 @@ stands for all UltraFiler windows.
   off the tools for 1.5 s, so a button never moves from under it, and when
   the bars are built. The counts, in the order shown, are `toolUses` in the
   settings; they all halve once they add up past 1,000, so the order follows
-  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop → Toolbar →
   *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
   menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
-  `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
+  `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → Taskbar → *Tool applications*,
   or the wallpaper's right-click menu). A click
   on the screenshot button opens [UltraSnip](../UltraSnip/README.md) to snip
   an area; its right-click menu offers a window, the whole screen, a video
@@ -295,7 +320,7 @@ stands for all UltraFiler windows.
   focus before it was clicked. Up / Down choose, Enter copies, Delete deletes (with Undo), F2
   edits in [UltraClipboard](../UltraClipboard/README.md), Escape closes; the
   *Recording* switch pauses the history and *Open UltraClipboard* shows all
-  of it. Right-click the button for *Pause recording*, *Quick panel (Super+V)*
+  of it. Right-click the button for *Pause recording*, *Quick panel*
   and *Clear history*; while recording is paused the button is crossed out.
   Where UltraClipboard is not installed beside the desktop, the button opens
   the quick panel instead.
@@ -311,7 +336,7 @@ stands for all UltraFiler windows.
   *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
   red off; the menu stays open after a switch, so the icon can be switched
   back on at once - or
-  UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
+  UOS-Settings > Desktop > Toolbar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
@@ -323,6 +348,7 @@ stands for all UltraFiler windows.
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up |
+  | struck-through symbol | switched off | all microphones, all cameras |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -332,7 +358,7 @@ stands for all UltraFiler windows.
   the white outline. Charging: green with a white bolt. At the first
   warning level or below (25 % unless changed) on battery: red.
   The percentage badge can be switched off - *Show the percentage* on the
-  battery's right-click menu, or UOS-Settings > Desktop > Battery
+  battery's right-click menu, or UOS-Settings > Desktop > Toolbar > *Battery*
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
 
   **Battery warnings.** When the battery, not charging, has fallen to the
@@ -413,6 +439,28 @@ stands for all UltraFiler windows.
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **Microphone and webcam, switched off**: their panels begin with *All
+  microphones* / *All cameras* and a *Switch off* button (*Switch on* once they
+  are off). It is for every program and every device at once, and the icon is
+  struck through for as long as it lasts. While a panel is open it follows what
+  happens: a program that starts or stops listening shows within three seconds.
+  - *Microphones* are muted in the sound server - PulseAudio or PipeWire on
+    Linux, every capture endpoint on Windows. A program that is listening goes
+    on and hears silence. What the loudspeaker plays is no microphone and is
+    left alone, so a recording of the computer's sound still has it.
+  - *Cameras* on Linux are taken from the system through the USB device's
+    `authorized` switch: gone for every program, one that is filming included,
+    until they are switched on, plugged in again or the computer restarts. The
+    switch belongs to the administrator, so the panel says that it *asks for
+    the administrator's password* (`pkexec`) unless a distribution has made it
+    writable. A camera's built-in microphone goes with it, and a camera that is
+    not connected by USB cannot be switched: the panel says so.
+  - On Windows the cameras' switch is the person's own privacy setting
+    (Settings > Privacy & security > Camera); a program that is already filming
+    may keep its picture until it is restarted. Where an administrator has
+    switched the cameras off for the whole computer, or UltraDesktop runs from
+    the Microsoft Store, the panel says why it cannot switch them.
+  - Not on macOS, where UltraDesktop is no shell.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -475,8 +523,10 @@ stands for all UltraFiler windows.
   volume on a slider, its mute on a switch - through the sound server
   (PulseAudio or PipeWire on Linux, Core Audio on Windows; the panel says so
   when none answers). The icon shows a red dot while muted and reads the
-  volume again every ten seconds, so a change made with the keyboard's
-  volume keys shows.
+  output again every two seconds, so a change made with the keyboard's
+  volume keys shows. It is a headset instead of a loudspeaker while the sound
+  goes to headphones, a headset or earphones, and blue while the output -
+  either kind - is connected by Bluetooth; the tooltip says both in words.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
   tray programs register with - the programs' icons are reached from the
@@ -517,8 +567,10 @@ Appearance.conf once (`lookMigrated`), unless a look was chosen there
 already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
-  with every picture type this build reads, through FileLoader), *Default
-  wallpaper* (when another is set), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
+  with every bitmap, layered image, drawing and 3D type this build reads,
+  through FileLoader's `AddPictureLoadTypes`), *Default
+  wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
+  size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
   (*Drop on sticker board*, *Drop on desktop*; below), *Arrange icons* (with
   the desktop icons), *Notes on the wallpaper*, *Display settings...* and *Desktop settings...* (UOS-Settings).
@@ -534,6 +586,62 @@ already.
   virtual desktop, a service icon): the taskbar's edge, the theme and
   *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
   *Theme* as submenus.
+
+**The background** is a picture file (`wallpaper`) or the *live Earth*
+(`liveEarth`): the newest picture of one of the Earth widget's ten views,
+fetched again at an interval (*New picture*: every 10 or 30 minutes, every
+hour, every 3 - the default - or 6 hours, once a day).
+`UltraDesktopLiveWallpaper` does it on a worker thread.
+
+- *High resolution* (the default) asks for as many pixels as the largest screen
+  shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
+  screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
+  about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
+- Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
+  and Asia and Australia each as a globe: shown whole whatever *Wallpaper size* says, in the
+  middle of the screen, with black around it. The space in the picture itself,
+  in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
+  edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
+  on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
+  `EarthView::srs` `AUTO:42003`); the globe of Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen. The map of it is as sharp as a Full HD
+  screen; on a 4K one it is a little soft (23 pixels a degree is all the web map has).
+- The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
+  and its facts beside it): it shows at once when the desktop starts, with or
+  without a network, and a new one is looked for only when it is due. A failed
+  try keeps it and is repeated after five minutes. Before the first picture is
+  there, the picture file shows.
+- A line in the bottom right corner names the moment the picture shows and its
+  source; *About the picture...* on the menu has the credit in full. *Look for a
+  new one now* does not wait for the interval.
+- *Change wallpaper...* and *Default wallpaper* end it.
+
+The picture file is any FileLoader makes a picture of:
+
+- a **photo** or other bitmap is scaled to the screen as it is decoded, and an
+  animated GIF or WebP plays;
+- a **drawing** (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF,
+  ODG), a PDF's first page, a **layered image** (`.ucd`, `.ucraster`) and a
+  **3D model** (STL, OBJ, STEP, 3DS, COLLADA, ...) are converted for each
+  screen: `UltraDesktopWallpaperPictures` has `UltraCanvasFileLoader::LoadPicture`
+  draw them on a worker thread in the screen's own pixels and by *Wallpaper
+  size*, on white paper for a drawing and before a dark backdrop for a model.
+  What the screen showed stays until the picture is there. It is made again when
+  the screen's size changes, and kept in the thumbnail cache, so it is there at
+  once at the next start.
+
+Which types those are depends on the format plugins, all of which the desktop
+links (`UltraCanvasAllFormats`); inside MobilePC, which links none, it is
+bitmaps, layered images, SVG, STL and what else the framework itself reads. A
+file nothing reads shows the framework's landscape; `ULTRACANVAS_DEBUG_LOG=1`
+says why.
+
+*Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
+off* (the default), *Show the whole picture* (bars where the proportions differ,
+black beside the Earth) and *Stretch to the screen*. To fill a screen the live
+Earth is asked for a landscape of its region (`EarthView::landscape`), so nothing
+is cut off at the top and the bottom. While a round Earth is shown there is
+nothing to choose, and the menu and UOS-Settings gray the choice out.
 
 **Files dropped on the wallpaper** go where `dropFilesOn` says:
 
@@ -581,6 +689,8 @@ UOS-Settings is followed within a second.
   application installed by its package appears without being told about
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
+  With another key or a mouse button pressed while Super is held - Super+Space
+  for the next keyboard layout - it does not.
   - **Categories.** *Recent* (the last applications started - from this
     window or a taskbar pin - eight by default; the suite's own
     applications are not repeated here while the suite's group stands
@@ -622,7 +732,7 @@ UOS-Settings is followed within a second.
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
-    Settings > Launcher > Display > *Sub-categories*) is split into its kinds - Web
+    Settings > Apps > Apps window > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
   - **A card per category.** Each category is a card: a coloured bar at its
@@ -646,12 +756,12 @@ UOS-Settings is followed within a second.
     (104 px at least); the cards' are 104 px wide.
   - **Icons with or without a plate.** An icon stands alone, or on a plate -
     a light rounded square behind it, white in the light look: UOS-Settings
-    > Launcher > Display > *App icons* (`appsIconPlate` in the desktop's
+    > Apps > Apps window > *App icons* (`appsIconPlate` in the desktop's
     settings, off unless chosen). The icon is in the same place either way.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
-    UOS-Settings > Launcher > Display > *Apps window*; kept as `appsDisplay` in the
-    desktop's settings, the group boxes unless chosen otherwise; a settings
+    UOS-Settings > Apps > Apps window > *Layout*; kept as `appsDisplay` in the
+    desktop's settings, the cards unless chosen otherwise; a settings
     file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
     tree, a split category's sub-categories under it, beside a list of the
@@ -694,11 +804,19 @@ UOS-Settings is followed within a second.
   one; *Close* brings it to the front first, so a program that asks "Save
   the changes?" asks where it is seen; *Kill task* ends the program at once
   after asking, for one that does not close. The desktop's own windows (the
-  Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
-  interfaces — on the framework's hardware panel on the second.
-- **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
-  the RAM disc path, the file manager program, the number of virtual
-  desktops - are the *Desktop* page of UOS-Settings. They live in the
+  Task Manager itself, its dialogs, the Sticker board) are not listed. The
+  second tab, *Memory*, lists every application by the memory it holds, the
+  largest first - services and programs without a window too, all processes of
+  one together - with its share of the computer's memory, under how much of
+  that is in use; it is read on a worker thread every two seconds, while the
+  tab is in front. A click on a column's title sorts by it, a second one turns
+  the order round (`SortApplicationMemory`), and the order holds from reading
+  to reading. The third is the machine — CPU load and temperature,
+  memory, storage, the interfaces — on the framework's hardware panel.
+- **Settings**: the desktop's settings - each screen's bars, the taskbar's and
+  the toolbar's order, the wallpaper, the RAM disc path, the file manager
+  program, the battery warnings - are pages of UOS-Settings
+  ([where each is](../UOSSettings/README.md#pages)). They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
   the bars in place when UOS-Settings changed one of them.
 - **Widget board** (the four-tile button, or *Widget board* on the
@@ -708,9 +826,61 @@ UOS-Settings is followed within a second.
   `https://store.ultraos.eu/news/v1/posts`, each with its category and
   day, pinned ones first, a pinned post's cover small beside its title -
   written by the team on the store portal's operator pages or in ULTRA OS
-  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather, a
-  news feed (RSS or Atom; the headlines open in the browser), stocks (price
-  and the day's change from Yahoo Finance's chart API, delayed), a clock, a
+  News Admin, `Server/UltraStorePortal`, *ULTRA OS News*), the weather (a map
+  pin opens a search for the place on the card; the round plus adds a weather
+  card for a place of its own, `DesktopWidget::ownPlace`, beside it), a
+  news feed (RSS or Atom; the headlines open in the browser; under the logo of
+  its website, found the way UltraMail finds a sender's, `UltraNetSiteIcon.h`,
+  and kept two weeks in the cache folder `site-icons`; the headlines short, whole
+  or whole with their text, chosen with three icons beside the card's buttons;
+  the feed chosen on a menu of over 850, of every country, by country or by
+  language, `UltraDesktopNewsSources.h`, or by its address; the round plus puts another
+  news card beside it), stocks (price
+  and the day's change from Yahoo Finance's chart API, delayed), stock
+  indexes (S&P 500, DAX, Nikkei 225, ...: the level and the day's change as
+  *Values*, or with the last month's closes under each as *Graphs*, on the
+  chart engine's line chart; **Indexes** ticks them on a menu by region or
+  takes any symbol; side by side on a card wide enough), commodities (the
+  same card for gold, silver, platinum, copper, oil, gas and crops: futures
+  prices from Yahoo Finance, each with the unit it is for), exchange rates (the
+  same card for currencies, *Values* or *Graphs*, with a converter at its top: an
+  amount and its currency, and what it is in each of the others, reckoned as it
+  is typed; the first card's currency is the region's, `CurrencyOfLocale`;
+  **Currencies** ticks them by region or takes any code. Each currency is read
+  against the US dollar and the rate between two others reckoned from both,
+  `RateBetween`: Yahoo Finance lacks some pairs, has others without their past
+  days or with wrong ones, and rounds a small one to nothing. A graph's past days
+  are the European Central Bank's reference rates for the currencies it sets one
+  for (about thirty) and for the others the rates of other central banks, which
+  frankfurter.dev puts together (`OfficialRates`; no key, an open project).
+  Where neither answers they are Yahoo's: there a day that does not fit the days
+  around it is left out, and a currency whose past does not fit today's rate has
+  no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
+  list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
+  weekend the other currency's last rate stands), the Earth (one of
+  ten pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  temperature against normal, in which El Nino shows, a day's rain and snow,
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
+  a map and as a globe,
+  Europe alone with its coastlines, which show under winter's clouds too, and, by
+  daylight, India and the Middle East; from the Japan Meteorological Agency, by
+  daylight, Asia and Australia, as a map - put together from the square tiles of the
+  agency's web map, `UltraDesktopEarthTiles` - and as a globe; the satellites' ones
+  every ten or fifteen minutes;
+  `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
+  the air (NOAA's worldwide daily figure, its change over one and ten years
+  and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
+  cores up to 1958, measured in the air after it, the newest years from NOAA's
+  daily file - or of the last ten years with and without the seasons), an
+  internet radio (the stations of a country, of a country in one language, or of a
+  language, or found by name, in
+  the Radio Browser directory - radio-browser.info, open, no key - the most
+  listened to first; a click plays one, with the title of what is on under its
+  name; an MP3 stream, a stream's address typed in too; it goes on playing while
+  the board is hidden, stops with its card, and never starts by itself,
+  `UltraDesktopRadio.h`), a clock
+  (the gauge element's eleven designs on the palette's menu, with or without
+  the seconds), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -721,13 +891,22 @@ UOS-Settings is followed within a second.
   `MemoryInfo::usage` of the same reading) and air quality at the
   weather's place (Open-Meteo's air quality API: the European or, with
   imperial units, the US index, PM2.5, PM10, ozone, NO2, UV, pollen).
-  **Add widget**, **Arrange**, **Refresh** and **Close** in its bar; **Edit** and
-  **Remove** on each card. A card is dragged by its surface (a press no
+  **Add widget** (a round green plus), **Refresh**, **Arrange** and **Close** in its
+  bar, pictures with their words in the tooltip; on each card a
+  wastebasket that removes it and, where there is something to choose, a button
+  for it. A board nobody has opened (`firstBoard`) is laid out for the screen when
+  it first is: ten cards in columns, each at the foot of the shortest, the news
+  down to the bottom edge, and stock indexes, commodities and the system monitor
+  where there is room (`LayOutFirstBoard`), with the news feed of the reader's
+  language and country (`FirstNewsSource`) and the region's currency. A card is dragged by its surface (a press no
   button, headline or field takes bubbles to the board, which moves the
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot, and **Arrange** puts them back in the flex rows. A card follows the
+  place (`WidgetSettings::FindPlace`) at its kind's `UsualHeight` - for a list, when that is not in sight, the
+  tallest place that is, down to `LeastHeight` - and is scrolled to, and **Arrange** puts them back in the flex
+  rows. Added to a board in rows whose end is out of sight while there is room among the cards, it has the
+  others keep their places too (`MakeRoomFor`). A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -738,8 +917,13 @@ UOS-Settings is followed within a second.
   same thing twice. Open-Meteo needs no key. Share prices come from Yahoo
   Finance's chart API (no key, undocumented, so it may change or refuse) or
   Finnhub's quote API (documented, with a free key kept in a vault), each
-  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); the card's
-  foot names the source. *Widget settings...* under **Add widget** opens
+  the other's fallback (`StockSourceOrder`, `FetchStockQuote`); stock
+  indexes, commodities and exchange rates are asked of Yahoo Finance first whatever
+  the setting says, as Finnhub's free quotes have none of them, and no past closes;
+  the card's foot names the source. NASA's daily pictures, NOAA's figure and the
+  central banks' rates (read only while a card shows graphs of exchange rates)
+  are new once a day and asked for every three hours at most; a picture is fetched only
+  when its time is newer than the one on the card. *Widget settings...* under **Add widget** opens
   UOS-Settings on *Desktop > Widgets*.
 - **Sticker board** (the pinboard button): files and notes sorted into
   categories on a Kanban board that fills the whole space between the bars.
@@ -752,16 +936,30 @@ UOS-Settings is followed within a second.
   and the system's icon for anything else (a folder, an archive). It starts with *Docs*,
   *Work* and *Home*. Drop files from the file manager onto a category and
   they are added to it straight away, without a question; a file already on
-  the board moves to the category it was dropped on. A double-click opens a
-  file with its default application; cards are dragged from one category to
-  another, and *+ Add card* writes a note. *+ Add category* adds a category,
+  the board moves to the category it was dropped on. **Paste on the board**
+  (Ctrl+V, Cmd+V on macOS, Shift+Insert) asks for the category: a dialog
+  shows small previews of what is on the clipboard - files, a picture or a
+  text - and the categories as buttons that look like their headers on the
+  board, with *+ Add category* for a new one. *Paste here* on a category's
+  right-click menu needs no question. A pasted picture has no file of its
+  own, so the board keeps it as one in its data folder (`stickerboard`);
+  that file goes with its card, into the trash. A text becomes a note, its
+  first line the title; one longer than 16 KB becomes a text file.
+  *+ Add card* opens a dialog for a new card: a title and a text, an area to
+  drag files into with *Add file* and *Paste* in it, a priority, a due date,
+  a person and tags. The paste key works anywhere in it: files and pictures
+  join the card's files, text the field that is typed in. Several files
+  become a card each. A double-click opens a file with its default
+  application and a note in the same dialog; *Edit* on the right-click menu
+  opens it for a file's card too, to give it another title or a text. Cards
+  are dragged from one category to another. *+ Add category* adds a category,
   scrolls to it when the board is too wide to show them all, and lets you
   type its name (double-click a category's title to rename it later). The
   picker in the bar switches the display style: *Sticky notes*, *Poster*,
   *Schematic* or *Dark*. A right click on a card offers *Open*, *Copy* (the
   file onto the clipboard, as the file manager copies it), *Delete* (into the
   trash, after a question), *Remove from the board* and *Move to* another
-  category; on a note, *Open*, *Copy* its text and *Delete* it (after a
+  category; on a note, *Edit*, *Copy* its text and *Delete* it (after a
   question). The Delete key does what *Delete* does, after the same question,
   as on the desktop icons; *Remove from the board* takes a card off without
   touching its file. *Display*,
@@ -770,12 +968,40 @@ UOS-Settings is followed within a second.
   default) or *Thumbnail and text in a row*, and sets the size of the *Mouse
   hover preview* (*Small*, *Medium*, *Large*): when the pointer stops on a
   file's card, a larger picture of it opens beside the card.
-  The *Desktop* page of UOS-Settings has the same two choices. The board,
+  UOS-Settings' *Desktop > Sticker board* has the same two choices. The board,
   its style and its display are kept.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
   dragged by its top bar, cycled through six paper colours and closed with
-  ×. Notes come back where they were.
+  ×. Notes come back where they were. Between the notes the wallpaper is as
+  it is without them: its right-click menu, files dropped on it, the desktop
+  icons (`UltraDesktopStickerboard::Contains`).
+
+### The Earth's past pictures
+
+The Earth card keeps every picture it is given (`EarthArchive`): the hub writes
+it on the worker thread that fetched it, in
+`<local data folder>/UltraDesktop/Earth/<view>/2026-12-24T160000Z.jpg` - so also
+while the board is hidden, as long as an Earth card is on it. All of a week's are
+kept, and one in three hours of a month's (`EarthTimesToDrop`; a view with one
+picture a day keeps each). "Now" is the newest picture's own time, so a computer
+with a wrong clock loses nothing. When the desktop starts, the newest kept one is
+shown until the service has answered.
+
+Under the picture (`UltraDesktopEarthPlayer`) are a play button, a slider over
+the pictures of `period` - the card's menu, *Past pictures* - and a film button.
+The slider follows the newest picture while it is at its end; the line under the
+card names the time of the picture shown. Playing takes about a quarter of a
+minute for a week (`EarthMovieRate`: 8 to 24 pictures a second, 3 for a month or
+less of daily ones), and stops when the board is put away. It
+draws the kept pictures themselves, so it needs no video decoder and works on
+every platform.
+
+The film button writes the same pictures as a file (`EarthMovie`) through
+VideoFX's frame recorder: WebM by default, or another type `UltraCanvasFileLoader`
+offers for a video, by the name's ending, with a line under each picture for its time and its
+source. A desktop built without VideoFX has no such button. The file appears
+only when it is complete; one that is cancelled leaves nothing.
 
 ### Notifications
 
@@ -813,7 +1039,7 @@ keyboard focus.
 
 ### The other layouts
 
-Chosen in UOS-Settings (*Desktop > Layout*, three pictures) or under
+Chosen in UOS-Settings (*Desktop > Screens and layout*, three pictures) or under
 **Desktop layout** on the wallpaper's and the bars' right-click menus; the
 desktop rebuilds itself in place. The groups, their buttons, menus, badges
 and panels are the ones described above - only where they sit differs.
@@ -824,9 +1050,9 @@ and panels are the ones described above - only where they sit differs.
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
 | `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
-In `dock` and `panel` the clock is a box with the time over the date: the
-`digital*` styles as they are, the `analog*` ones as their digital
-counterparts (the face needs an upright bar's box). **Taskbar position** is
+In `dock` and `panel`, and on a toolbar along the top or the bottom, the clock
+lies: a dial has the name of the day and the date beside it, figures have them
+in one line under the time (`ClockPlace`). **Taskbar position** is
 there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
 reads *right* from it. `RoomOfBars` says how much room each layout's bars
 take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
@@ -835,18 +1061,23 @@ which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
-the `Layouts` table in `UltraDesktopSettings.cpp`.
+the `Layouts` table in `UltraDesktopSettings.cpp`. The Windows installer's
+*Desktop Layout* page shows the same three (`Windows/Installer/UltraCanvasSetup.nsi`)
+and has UltraDesktop keep the choice with `--set-layout`: a layout added to the
+table is added there too.
 
 ## Command line
 
 ```
 UltraDesktop                    open the desktop
 UltraDesktop --edge bottom      taskbar on the bottom edge for this run
+UltraDesktop --set-layout dock  keep a layout (bars, dock, panel) in the settings and exit
 UltraDesktop --settings <file>  another settings file
 UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit
 UltraDesktop --devices          print the device activity and exit
 UltraDesktop --screenshot [f]   capture the screen (default: the Pictures folder)
+UltraDesktop --command <name>   ask the running desktop for one thing and exit
 UltraDesktop --use-as-desktop   Windows: in place of the Windows desktop from now on
 UltraDesktop --restore-desktop  Windows: back to the Windows desktop, and exit
 UltraDesktop --session          started by the sign-in: close when switched back
@@ -855,6 +1086,25 @@ UltraDesktop --version | --help
 
 The headless modes print what the module sees, which makes it checkable over
 ssh (`--windows` needs a display; `--apps` and `--devices` do not).
+
+`--command` is for a compositor's key bindings. A Wayland client may not take
+a key for itself, and the portal that would do it (`GlobalShortcuts`) is not in
+the wlroots backend, so under labwc or sway the binding runs this command,
+which hands the name to the running desktop (`UltraCanvasSingleInstance`) and
+quits; it never opens a desktop itself. The names, as
+`UltraDesktopWindow::RunCommand` knows them:
+
+| Name | What it does |
+|---|---|
+| `applications` | opens the Apps window; closes it when it has the keyboard |
+| `clipboard` | the clipboard panel, as Super+V |
+| `snip` | a screenshot of a rectangle (UltraSnip) |
+| `lock` | locks the screen |
+| `tasks` | the running programs |
+| `settings` | UOS-Settings |
+
+ULTRA OS's own session binds them in
+`Distro/packages/ultraos/session/labwc/rc.xml`.
 
 On Windows `UltraDesktop.exe` is a GUI program, so no console window flashes
 up when the sign-in, the Start menu or UOS-Settings starts it. Beside it,
@@ -885,10 +1135,14 @@ earlier versions kept under `~/.config` is moved on the first start):
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",
   "wallpaper": "",
+  "wallpaperFit": "fill",
+  "liveEarth": "",
+  "liveEarthMinutes": 180,
+  "liveEarthHighResolution": true,
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
-  "clockStyle": "analog-date",
+  "clock": { "design": "classic", "seconds": true, "hours": "region", "date": "short", "weekday": "none" },
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
@@ -912,17 +1166,46 @@ earlier versions kept under `~/.config` is moved on the first start):
                "stocksSource": "yahoo", "stocksKeyStamp": 0,
                "board": [ { "id": "w1", "kind": "clock" }, { "id": "w2", "kind": "weather" },
                           { "id": "w3", "kind": "news", "feed": "https://feeds.bbci.co.uk/news/world/rss.xml" },
-                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] } ] },
+                          { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
+                          { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
+                          { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
+                          { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
-  "startWithDesktop": [ "ChatCube", "UltraMail" ]
+  "startWithDesktop": [ "ChatCube", "UltraMail" ],
+  "shortcuts": { "apps": "Ctrl+Alt+A", "lock": "" }
 }
 ```
+
+`shortcuts` are the key combinations that work from any program, chosen in
+UOS-Settings under *Desktop > Keyboard shortcuts*. Only what differs from the
+desktop's own is in the file; an empty text is no shortcut. The spelling is
+that of [KeyShortcut](../UltraCanvas/UltraCanvasShortcutInput.md).
+
+| Action | What it does | As the desktop comes |
+|---|---|---|
+| `apps` | opens Applications | `Super`, by itself (none beside Explorer) |
+| `switch-windows` | the overview of the open windows; with Shift added, backwards | `Alt+Tab` (none beside Explorer) |
+| `clipboard` | the clipboard's quick panel | `Super+V` |
+| `snip` | UltraSnip snips an area | `Super+Shift+S` |
+| `lock` | locks the screen | `Super+L` (none beside Explorer) |
+
+A running desktop takes a change over within a second, and lets its shortcuts
+go while a field of that page waits for a new combination
+(`desktop.json.shortcuts-held` beside the settings file, for a minute at most),
+so the combination it has itself can be pressed there. One that another
+program holds is written to the log at the start. The tooltips and menus name
+the combination that works.
 
 An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS A.avif`.
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
 a build that cannot read AVIF (no libheif - Android's, whose APK carries only
 the JPEGs) shows that, and the framework's `media/images/landscape.jpg` only
-where neither can be read. An
+where neither can be read. `wallpaperFit` is `fill` (the default), `whole` or
+`stretch`. `liveEarth` names a view of the Earth widget (`display` of an `earth`
+card, below) to show in the wallpaper's place, empty for none;
+`liveEarthMinutes`, 10 to 10080, is how often a new picture is looked for, and
+`liveEarthHighResolution` whether it has the screen's own pixels. An
 empty `ramDiscPath` leaves the RAM disc button out; `"ultrafiler"`, the
 default, asks UltraFiler for its RAM disc (with another `filerProgram` the
 button just opens it), and a folder opens that folder. A file holding the
@@ -941,21 +1224,42 @@ Windows the shortcut's path or `store:<AppUserModelID>`.
 desktop icons' places in the work area by name, and forgets one whose entry
 has gone. `theme` records what the bars show, `dark` or `light` - the look
 itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
-choice was handed to it; `clockStyle` one of
-`analog-date` (the default), `analog`, `digital-date`, `digital` and
-`digital-seconds`.
+choice was handed to it; `clock` is the toolbar's clock: its `design`
+(`classic`, `station`, `minimal`, `roman`, `pilot`, `bauhaus`, `daynight`,
+`rings`, `digital`, `segments`, `lcd` or `figures`), whether it shows the `seconds`,
+its `hours` (`region`, `24` or `12`), the `date` (`none`, `short`, `numbers`
+or `year`) and the `weekday` (`none`, `short` or `long`). A file from before
+it has `clockStyle` instead (`analog-date`, `analog`, `digital-date`,
+`digital` or `digital-seconds`), which is taken over.
 `widgets` is the weather and the widget board: the place (its name as the
 search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
 (`refreshMinutes`, 10 to 240), whether the weather shows beside the clock and
 whether the board was open; `board` lists its cards in order, each `kind`
-one of `weather`, `news` (with its `feed`), `stocks` (with its `symbols`, as
-Yahoo Finance writes them), `clock`, `system` (the system monitor), `memory`
-(what the memory is used for) and `air` (air quality at the weather's
-place). A card dragged to a place of its own has `x` and `y` (pixels from
+one of `weather` (the desktop's place, or with `ownPlace` true its own `placeName`,
+`latitude` and `longitude`), `news` (with its `feed`, and `display` `summary`, the
+default, `short` or `full`), `stocks` (with its `symbols`, as
+Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
+`display` `values`, the default, or `graphs`), `commodities` (the same two),
+`currencies` (exchange rates: the `base` currency and the `amount` of it that is
+converted, the others in `symbols`, all by their three-letter codes, and the same
+`display`),
+`earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
+(with Africa), `europe-globe`, `europe-closeup`, `india`, `asia` (with Australia) or `asia-globe`, and `period`,
+how far back its slider goes, `week`, the default, `day` or `month`), `co2`
+(`display` `history`, the default, every year since 1880, or `recent`),
+`radio` (the `station` last played, by its stream's address, with its `stationName`
+and `stationId` in the directory; which stations are listed, by `country`, `language`,
+both or `search`; and the `volume`, 0 to 1),
+`clock` (`display` one of the designs of the toolbar's clock, `classic` by
+default, and `seconds`), `system` (the system monitor), `memory`
+(what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
+quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
 sized at its corner `width` and `height` (without them the standard 336 px
-wide, as tall as what it shows). Without `board` the board starts with a clock, the weather, the BBC's world news and five stocks.
+wide, as tall as what it shows). Without `board`, or with `firstBoard` true, it is a board nobody has opened yet:
+the first opening lays it out for the screen, chooses its news feed and
+currencies, and takes `firstBoard` away.
 `stocksSource` is `yahoo` (the default) or `finnhub`: which source a price
 is asked from first, the other standing in when it fails - Finnhub only with
 a key. The key is not in this file: it is kept in an encrypted
@@ -969,8 +1273,8 @@ and `UltraMail` are the ones it offers; empty (the default), none.
 ## Programs that start with the desktop
 
 Some programs can start with the desktop, unseen, so they are at work or
-ready before they are asked for. Tick them in UOS-Settings > Desktop >
-*Start with the desktop*, or on the settings button's right-click menu
+ready before they are asked for. Tick them in UOS-Settings > Apps >
+Startup > *Start with the desktop*, or on the settings button's right-click menu
 (*Start with the desktop*). Three seconds after the desktop starts - so it
 shows first - each ticked one that is not running yet is started:
 
@@ -1045,7 +1349,8 @@ ends the trial.
 Any one of these switches over, for this account only, without administrator
 rights:
 
-- **UOS-Settings → Desktop → At sign-in**: *UltraDesktop beside Explorer*;
+- **UOS-Settings → Apps → Startup → At sign-in**: *UltraDesktop beside
+  Explorer*;
 - the settings button's right-click menu: *Use as the Windows desktop (beside
   Explorer)*;
 - `UltraDesktop --use-as-desktop` (what the installer's finish page runs).
@@ -1068,7 +1373,7 @@ of the three ways below says why instead of switching (the note under the
 list in UOS-Settings, *Use instead of Explorer...* on the menu, the command's
 output). Beside Explorer is the Windows 10 mode.
 
-- **UOS-Settings → Desktop → At sign-in**: *UltraDesktop instead of
+- **UOS-Settings → Apps → Startup → At sign-in**: *UltraDesktop instead of
   Explorer*;
 - the settings button's right-click menu: *Use instead of Explorer (from the
   next sign-in)*;
@@ -1144,7 +1449,7 @@ has the guard start the programs that start with Windows also beside it.
 
 ### Back to the Windows desktop
 
-- UOS-Settings → Desktop → At sign-in: *The Windows desktop*;
+- UOS-Settings → Apps → Startup → At sign-in: *The Windows desktop*;
 - the settings button's right-click menu: *Switch back to the Windows
   desktop*;
 - `UltraDesktop --restore-desktop` — also from Task Manager when nothing else
@@ -1169,6 +1474,6 @@ same.
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
-| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
+| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, switching the microphones off through their endpoints' mute and the cameras through the account's privacy setting, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |

@@ -1,3 +1,27 @@
+#### 2027-01-02 *0.8.11*
+- **A lost connection is explained in the system's language** on the error page
+  and in the list of downloads, no longer in the network library's English.
+
+#### 2026-12-28 *0.8.10*
+- **Readable in the dark look.** The downloads panel's states ("Saved - 146 KB",
+  the progress, a failure), the title of an error, and an app's question for the
+  camera or microphone kept the light look's colours on a dark window: dark grey
+  and dark red on black, white on pale yellow. They follow the theme now, and
+  the panel's frame is no longer a bright line.
+- **A settings window.** The toolbar's *Settings* button opens it; it takes the
+  place of the *Theme* button, whose choice - System, Light or Dark - is its
+  first page.
+- **Settings > Display > Tab style:** six looks for the tabs, each shown by an
+  example - rounded tabs (as until now, set apart more from the strip), a filled
+  or an outlined capsule, boxes, a line below or above the open tab. A pick
+  shows at once and is kept.
+- **UltraWeb speaks the user's language.** The toolbar (*Open*, *Reload*,
+  *Downloads*), the tooltips, *New tab*, the status bar, the downloads panel,
+  the file dialogs and every error message were English whatever the language;
+  they are translated into all 30, and each button is as wide as its text.
+- Sizes and numbers follow the language ("1,5 MB von 20 MB (7 %)"), and a whole
+  size has no decimal: "20 MB", not "20.0 MB".
+
 #### 2026-12-12 *0.8.9*
 - **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice. System follows the desktop, Light and Dark hold for UltraWeb alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

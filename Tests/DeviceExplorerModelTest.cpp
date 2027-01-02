@@ -11,8 +11,6 @@
 //
 // Fake devices registered with the manager stand in for hardware, so it runs
 // the same everywhere - no display, no printer, no camera.
-// Version: 1.0.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "DeviceExplorerModel.h"
@@ -168,6 +166,24 @@ int main() {
           "filter matches the connection");
     Check(GroupDevices(full, DeviceGrouping::Category, "no such thing").empty(),
           "filter that matches nothing leaves an empty tree");
+
+    // ===== NAMES WITH ACCENTS =====
+    std::cout << "Names with accents\n";
+    DeviceInventory accents;
+    for (const char* name : {"Zebra", "Überwachung", "Uhr", "Élan", "Editor"}) {
+        DeviceRecord record;
+        record.info = MakeInfo(name, name, IODeviceCategory::Printer, IODeviceTransport::USB, name);
+        accents.devices.push_back(record);
+    }
+    std::string order, backends;
+    for (const auto& group : GroupDevices(accents, DeviceGrouping::Category))
+        for (const DeviceRecord* device : group.devices) order += device->info.name + " ";
+    for (const auto& group : GroupDevices(accents, DeviceGrouping::Backend)) backends += group.title + " ";
+    Check(order == "Editor Élan Überwachung Uhr Zebra ", "devices are with their letter: " + order);
+    Check(backends == order, "backends too: " + backends);
+    Check(GroupDevices(accents, DeviceGrouping::Backend, "ÜBER").size() == 1 &&
+          GroupDevices(accents, DeviceGrouping::Backend, "élan").size() == 1 &&
+          GroupDevices(accents, DeviceGrouping::Backend, "elan").size() == 1, "found typed either way");
 
     // ===== DETAILS =====
     std::cout << "Details\n";

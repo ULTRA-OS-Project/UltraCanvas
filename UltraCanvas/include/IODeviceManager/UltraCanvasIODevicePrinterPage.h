@@ -14,7 +14,6 @@
 // Keeping the target abstract is what makes the layout testable: pagination,
 // scaling and centring are ordinary arithmetic that must not need a printer
 // - or Windows - to verify.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

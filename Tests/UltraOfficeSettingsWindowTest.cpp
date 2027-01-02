@@ -8,7 +8,7 @@
 //     window is resized; the share and the fit are saved;
 //   - the Settings window opens on each of its pages; a value changed there
 //     is saved, applies to the open document at once (the author name, the
-//     zoom, the gridlines), reads back when the window is opened again, and a
+//     zoom, the gridlines, the tabs' look), reads back when the window is opened again, and a
 //     new tab starts with it;
 //   - the Start tab: its title in a column at the left of a wide window, the
 //     three new kinds as tiles in one row, and no "+" while Start is alone;
@@ -30,9 +30,11 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasGalleryPicker.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasSettingsPageKit.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasTextInput.h"
@@ -84,7 +86,7 @@ float PageOnScreen(const UltraCanvasRichTextEdit& edit) {
     return edit.GetEffectivePageSetup().widthPt * (96.0f / 72.0f) * edit.GetZoom();
 }
 float ViewWidth(const UltraCanvasRichTextEdit& edit) {
-    return edit.GetWidth() - 2.0f * edit.GetStyle().padding - edit.GetStyle().scrollbarWidth;
+    return edit.GetWidth() - 2.0f * edit.GetStyle().padding - edit.GetStyle().scrollbarStyle.Gutter();
 }
 
 // The view group sits at the right end of the toolbar, its tools all on it.
@@ -381,8 +383,8 @@ int main() {
     auto* dialog = UltraOffice::GetSettingsDialog();
     Check(dialog && dialog->window, "File > Settings opens it");
     if (dialog && dialog->window) {
-        const std::vector<std::string> pages = {UltraOffice::kSettingsGeneral, UltraOffice::kSettingsSaving,
-                                                UltraOffice::kSettingsDocuments, UltraOffice::kSettingsSpreadsheets,
+        const std::vector<std::string> pages = {UltraOffice::kSettingsGeneral, UltraOffice::kSettingsTabs,
+                                                UltraOffice::kSettingsSaving, UltraOffice::kSettingsDocuments, UltraOffice::kSettingsSpreadsheets,
                                                 UltraOffice::kSettingsPresentations};
         for (const std::string& page : pages) {
             dialog->SelectPage(page);
@@ -409,6 +411,21 @@ int main() {
         auto* sheet = Find<UltraCanvasSpreadsheet>(window.get(), "office-spreadsheet");
         Check(sheet && !sheet->GetShowGridlines(), "the open spreadsheet hides its gridlines at once");
 
+        // Tab style: the strip follows a pick, and Restore defaults.
+        auto* strip = Find<UltraCanvasTabbedContainer>(window.get(), "office-tabs");
+        auto* designs = Find<UltraCanvasGalleryPicker>(dialog->window.get(), "office-set-tabs-designs");
+        Check(strip && designs && GetPickedTabDesign(*designs) == TabDesign::LineBelow &&
+                  strip->GetTabStyle() == TabStyle::Modern, "Tab style opens on the line below the open tab");
+        if (strip && designs) {
+            designs->SetAccessibleValueText(TabDesignLabel(TabDesign::FilledCapsule));
+            Check(strip->GetTabStyle() == TabStyle::Pill, "a design picked: the strip shows it at once");
+            Check(window->Settings().GetTabDesign() == TabDesign::FilledCapsule, "...and it is kept");
+            dialog->resets[UltraOffice::kSettingsTabs].action();
+            Check(strip->GetTabStyle() == TabStyle::Modern && GetPickedTabDesign(*designs) == TabDesign::LineBelow,
+                  "Restore defaults: the line again, in the strip and on the page");
+            designs->SetAccessibleValueText(TabDesignLabel(TabDesign::Boxes));
+        }
+
         dialog->window->Close();
         PumpUntil(app, *window, [] { return UltraOffice::GetSettingsDialog() == nullptr; });
         Check(UltraOffice::GetSettingsDialog() == nullptr, "Close closes it");
@@ -418,7 +435,7 @@ int main() {
         stored.Load();
         const UltraOffice::OfficeSettings onDisk(stored);
         Check(onDisk.GetAuthorName() == "Grace Hopper" && !onDisk.GetShowGridlines() &&
-                  onDisk.GetDocumentFit() == UltraOffice::DocumentFit::WholePage,
+                  onDisk.GetDocumentFit() == UltraOffice::DocumentFit::WholePage && onDisk.GetTabDesign() == TabDesign::Boxes,
               "saved in " + PathToUtf8(PathFromUtf8(stored.File()).filename()));
 
         // Opened again: the values read back.

@@ -35,16 +35,6 @@
 //   - ForceRemove: each volume written out, locked if it can be, dismounted
 //     anyway - the handles programs hold on it go dead - then ejected as
 //     SafelyRemove ejects.
-// Version: 1.2.1 - a program's account also from the session manager (WTSEnumerateProcessesW) when its
-//                  token is not readable; CanCloseHolder refuses a system account not this process's
-//                  own, and both CanClose* refuse a program whose account is not known
-// Version: 1.2.0 - ListHolders (with the debug privilege when elevated; a session-0 holder, or one
-//                  under a system account not this process's own, is a service),
-//                  AdministratorWouldSeeMore, CanCloseHolder, CanCloseHolderAsAdministrator,
-//                  CloseHolder (never a critical process), ForceRemove
-// Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00
@@ -54,6 +44,7 @@
 
 #include "UltraCanvasRemovableDrivesBackend.h"
 #include "UltraCanvasElevatedFileOperations.h"
+#include "UltraCanvasWindowsFileDescription.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -445,39 +436,6 @@ namespace {
         return 0;
     }
 
-    // The program's own description ("Microsoft Word") from its version
-    // resource; empty without one. version.dll is loaded when asked, so the
-    // library links no more than it did.
-    std::string FileDescription(const std::wstring& program) {
-        using SizeFn = DWORD(WINAPI*)(LPCWSTR, LPDWORD);
-        using InfoFn = BOOL(WINAPI*)(LPCWSTR, DWORD, DWORD, LPVOID);
-        using QueryFn = BOOL(WINAPI*)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
-        static HMODULE dll = ::LoadLibraryExW(L"version.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!dll || program.empty()) return std::string();
-        auto sizeOf = reinterpret_cast<SizeFn>(reinterpret_cast<void*>(::GetProcAddress(dll, "GetFileVersionInfoSizeW")));
-        auto infoOf = reinterpret_cast<InfoFn>(reinterpret_cast<void*>(::GetProcAddress(dll, "GetFileVersionInfoW")));
-        auto query = reinterpret_cast<QueryFn>(reinterpret_cast<void*>(::GetProcAddress(dll, "VerQueryValueW")));
-        if (!sizeOf || !infoOf || !query) return std::string();
-        DWORD ignored = 0;
-        const DWORD size = sizeOf(program.c_str(), &ignored);
-        if (size == 0) return std::string();
-        std::vector<BYTE> data(size);
-        if (!infoOf(program.c_str(), 0, size, data.data())) return std::string();
-        struct Translation { WORD language, codePage; };
-        Translation* translations = nullptr;
-        UINT length = 0;
-        if (!query(data.data(), L"\\VarFileInfo\\Translation", reinterpret_cast<LPVOID*>(&translations), &length) ||
-            length < sizeof(Translation))
-            return std::string();
-        wchar_t key[64];
-        swprintf(key, 64, L"\\StringFileInfo\\%04x%04x\\FileDescription",
-                 translations[0].language, translations[0].codePage);
-        wchar_t* text = nullptr;
-        if (!query(data.data(), key, reinterpret_cast<LPVOID*>(&text), &length) || !text || length == 0)
-            return std::string();
-        return Trim(WideToUtf8(text));
-    }
-
     // explorer.exe - the file manager, and the taskbar and desktop as well.
     bool IsExplorer(const std::string& program) {
         const size_t slash = program.find_last_of("\\/");
@@ -834,7 +792,7 @@ std::vector<DriveHolder> ListHolders(const std::vector<std::string>& mountPoints
         auto info = processes.find(pid);
         if (info != processes.end()) {
             holder.program = WideToUtf8(info->second.program.c_str());
-            holder.name = FileDescription(info->second.program);
+            holder.name = WindowsFileDescription(info->second.program);
             if (holder.name.empty()) {
                 std::string exe = WideToUtf8(info->second.exeName.c_str());
                 if (exe.size() > 4 && _stricmp(exe.c_str() + exe.size() - 4, ".exe") == 0) exe.resize(exe.size() - 4);

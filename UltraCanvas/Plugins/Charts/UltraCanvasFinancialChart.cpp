@@ -1,10 +1,9 @@
 // Plugins/Charts/UltraCanvasFinancialChart.cpp
 // Financial chart element with OHLC candlestick and enhanced separate volume chart rendering
-// Version: 1.3.0
-// Last Modified: 2025-09-15
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasFinancialChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat - dot-decimal, non-throwing
 #include "UltraCanvasTooltipManager.h"
 #include <fstream>
@@ -263,11 +262,10 @@ namespace UltraCanvas {
             ctx->DrawLine({priceRenderArea.x - 5, y}, { priceRenderArea.x, y});
 
             // Format and draw price label
-            std::ostringstream priceLabel;
-            priceLabel << std::fixed << std::setprecision(2) << "$" << priceValue;
+            const std::string priceLabel = "$" + ChartNumber(priceValue, 2);
 
-            Size2Di textSize = ctx->GetTextLineDimensions(priceLabel.str());
-            ctx->DrawText(priceLabel.str(), {priceRenderArea.x - textSize.width - 8, y - textSize.height/2});
+            Size2Di textSize = ctx->GetTextLineDimensions(priceLabel);
+            ctx->DrawText(priceLabel, {priceRenderArea.x - textSize.width - 8, y - textSize.height/2});
         }
 
         // Draw shared X-axis labels (dates) for price chart
@@ -814,13 +812,11 @@ namespace UltraCanvas {
 
     std::string UltraCanvasFinancialChartElement::GenerateFinancialTooltip(const FinancialChartDataPoint &point) {
         std::ostringstream tooltip;
-        tooltip << std::fixed << std::setprecision(2);
-
         tooltip << "Date: " << point.date << "\n";
-        tooltip << "Open: $" << point.open << "\n";
-        tooltip << "High: $" << point.high << "\n";
-        tooltip << "Low: $" << point.low << "\n";
-        tooltip << "Close: $" << point.close << "\n";
+        tooltip << "Open: $" << ChartNumber(point.open, 2) << "\n";
+        tooltip << "High: $" << ChartNumber(point.high, 2) << "\n";
+        tooltip << "Low: $" << ChartNumber(point.low, 2) << "\n";
+        tooltip << "Close: $" << ChartNumber(point.close, 2) << "\n";
         tooltip << "Volume: " << FormatVolumeValue(point.volume);
 
         return tooltip.str();

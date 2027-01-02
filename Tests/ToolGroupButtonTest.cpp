@@ -13,9 +13,6 @@
 //
 // Runs headless under Xvfb. Skips - rather than fails - when there is no
 // display, so it stays usable on a bare CI machine.
-// Version: 1.1.0 - the bar wears the current look (dark, light, a change while it is out)
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

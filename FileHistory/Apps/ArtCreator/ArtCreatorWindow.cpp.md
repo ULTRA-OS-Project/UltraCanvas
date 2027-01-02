@@ -1,0 +1,38 @@
+# Apps/ArtCreator/ArtCreatorWindow.cpp
+
+- **1.30.1** (2027-01-01) the corners are the theme's
+- **1.30.0** (2026-12-29) GetActiveDocument: the drawing shown, for an extension (ArtCreatorExtension.h)
+- **1.29.0** the drawings' tabs in one of the framework's designs (UltraCanvasTabDesign), chosen in Edit > Settings > Display > Tab style; the open one was hard to tell
+- **1.28.0** the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar), no longer on the toolbar
+- **1.27.0** a recording follows the drawing and shows in the status bar; Undo of a colour dragged in the picker or on the ramp gives back the looks from before the drag; all a script did is undone in one, and a page step is on its list before the pages change (the steps made on the page were lost while it was out)
+- **1.26.0** one undo list per drawing: adding, deleting (no longer asked first), moving and renaming a page are undone and redone with the edits, in the order made, the page concerned shown; a page is dragged to its place in the Pages card
+- **1.25.0** RefreshDrawing; while a script runs, what shows the drawing waits for its end
+- **1.24.0** Export's settings after the system's save window are FileLoader's own step (UltraCanvasFileLoader::SaveFileDialog), no longer this window's
+- **1.23.0** Export's settings show a preview of the file, the drawing drawn at the size chosen
+- **1.22.0** SetLineWidth: one way to change the line width, for every tool's width field and the Line width commands; it reaches the selection as it is typed, and leaves the line's option cells standing (they were rebuilt under a held arrow or a typed number)
+- **1.21.0** the page manager is a card in the right-hand panel (Pages, under Layers, two pages to a row), and every card there folds to its title, remembered (panels.folded)
+- **1.20.2** a click that selects (the Selector's cancelled edit) no longer marks the drawing changed
+- **1.20.1** the status bar's page box ("Page 3 of 12", after the zoom); Page Up / Page Down step through the pages
+- **1.20.0** pages and the page manager: a drawing holds pages (MakePage, ShowPage, SetPages), a column of thumbnails with New page / Duplicate / Delete / Help..., the Page menu's commands; Open reads every page (LoadVectorPages: XAR, PDF, DOCX, ODT, DOC) and Save keeps every page in XAR and PDF, the page shown as a copy in a format with one page
+- **1.19.0** Open and Save As take their file types from FileLoader alone (no list kept here); Export asks a bitmap type's size and settings after the system's save window, puts the proposed name's type first, and writes a copy: the drawing stays its own file
+- **1.18.1** the transform fields' lock, rotation centre button and rotation / shear marks take the look: they stayed light-styled, their dark icons unseen on a dark bar
+- **1.18.0** the line's options as samples of the line (picture lists) with a style of dashes among them; a line's width set here keeps its dashes' proportions
+- **1.17.0** the option bar: the bar under the toolbar shows the options of the tool in use and nothing else - the Selector's transform fields with its handles, arrange and align buttons, every other tool's own cells, a line's options after them - in a strip that scrolls where they are wider than the window; no Tool Options or Line card
+- **1.16.0** the line width rows follow the zoom and the line colour (RefreshLineWidthPreviews); the Crop tool hides the selection frame; a cropped picture is "1 cropped picture"; the transform fields keep their 11 pt through a theme change (SetFontSize)
+- **1.15.1** a text typed on the page keeps its lines' baselines a line spacing apart, as the drawing does: a line of a larger font, or of two fonts, no longer lower
+- **1.15.0** ObjectCountOf (a host asks whether a file it handed over was read)
+- **1.14.0** the text bar's font list (the framework's font picker): the drawing's fonts under "In this document", the recent fonts kept in the settings (text.recentfonts)
+- **1.13.0** several drawings per window, in tabs over the canvas (BuildTabs, AddDrawingTab, SwitchToTab): New, Open, a drop, the command line and a second start add a tab, Open takes an untouched new drawing's place and brings a drawing open already forward; Close Tab asks for an unsaved drawing, closing the window or quitting asks once for all of them
+- **1.12.0** selected words of a text being typed take a letter spacing and a colour of their own (the fill colour, picked while words are selected), as they took a font, size and style; the drawing keeps both per span. A size typed into the text bar (or a font looked up by its letters) no longer runs the window's shortcuts - Ctrl+A finished the text, and the size went to all of it
+- **1.11.0** text is typed on the page (an UltraCanvasRichTextEdit over the canvas, at its zoom, in the text's font, colour, alignment and spacing) and edited where it lies; the text bar - font, size, bold, italic, underline, strikethrough, alignment, line and letter spacing - in the transform bar's place with the Text tool; the Text dialog is gone
+- **1.10.1** Convert to Editable Shapes is Ctrl+Shift+C: the menu showed Ctrl+Shift+S, which is Save As
+- **1.10.0** the right panel's sections are SectionCard group boxes on the section page, as UltraPaint's, with a smaller caption; Tool Options, Gradient (was Fill) and Line show only while their tool is active; the transform bar's ratio lock holds for the selector's handles, its percentage fields have no arrows and every field steps by 1; the Line card also with the Selector or Shape Editor while a line is selected
+- **1.9.0** the colour picker opens with the design and channels it was left with (ArtCreatorSettings: picker.design, picker.channels in config.ini)
+- **1.8.2** the colour picker offers its design list, folds its channels and is as tall as its content (SetAutoHeight)
+- **1.8.1** the colour picker in the framework's light style (ColorPickerStyle::Light)
+- **1.8.0** icon mode: File > New Icon (16 to 256 px), an Icon panel with the icon size, a pixel grid, pointer snapping that puts lines of odd pixel widths on pixel centres, Arrange > Snap to Pixels, the page drawn at the icon's size with its soft pixels, marked on the canvas too; Export writes the icon at its size; Object > line widths in pixels (1 to 4 px: icon pixels in icon mode); the tool palette in groups with fold-out bars, as UltraPaint's
+- **1.7.0** BringForward: restores and raises the window
+- **1.6.0** Export offers FileLoader's types (AddVectorDocumentSaveTypes): every vector writer and every bitmap type this build writes - PNG, JPEG, WebP, AVIF, HEIC, TIFF, GIF, QOI, ICO ... - and saves through UltraCanvasFileLoader::SaveVectorDocument, a bitmap drawn at the size the Settings give, sharp at any
+- **1.5.0** icons redrawn on pixel grids, in three sets: the palette's tools at 28 px (media/icons/artcreator/28) in 36 px buttons, the toolbar and panel icons on a 24 px grid (toolbars draw them at 24 px now), and a 16 px set for every menu entry (media/icons/artcreator/16); flat palette and toolbar buttons, as UltraPaint's
+- **1.4.0** flat one-tone icons throughout: the menu set's for the file and edit commands (was the black Texter set), and an icon on most menu items
+- **1.3.0**

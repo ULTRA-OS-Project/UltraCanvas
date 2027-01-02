@@ -17,8 +17,6 @@
 // is taller than the viewport, and the scrollbar appears by itself. When the
 // text does fit, nothing is drawn that was not drawn before.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -70,7 +68,7 @@ inline ScrollingText MakeScrollingText(const std::string& id,
 
     // The bar is drawn in the right-hand padding, so reserving its width here
     // keeps it off the text instead of on top of the last few characters.
-    block.View->SetPadding(0.0f, static_cast<float>(style.scrollbarStyle.trackSize), 0.0f, 0.0f);
+    block.View->SetPadding(0.0f, static_cast<float>(style.scrollbarStyle.Gutter()), 0.0f, 0.0f);
 
     // No explicit size: the engine gives the label the viewport's width and
     // measures its height from the text, which is what makes the container

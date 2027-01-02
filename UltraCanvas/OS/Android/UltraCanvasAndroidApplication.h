@@ -3,15 +3,6 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
-// Version: 1.2.2 - a tap on the field that has the caret asks for the soft keyboard again (tapToCheck)
-// Version: 1.2.1 - fingerDown: a pending keyboard hide waits until the finger lifts
-// Version: 1.2.0 - the soft keyboard's height (SetKeyboardHeightFromJava): the phone's windows are
-//                 laid out above it
-// Version: 1.1.0 - the phone's windows are a stack (UltraCanvasScreenWindowStack): the top one has the
-//                 screen, the finger and the keys
-// Version: 1.0.1 - firstTapLogged
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -102,6 +93,10 @@ namespace UltraCanvas {
         // Whether this window is the one that presents onto the surface.
         bool HasPhoneScreen(const UltraCanvasAndroidWindow* window) const;
 
+        // Desktop mode: the window a title bar belongs to, so that a modal
+        // window's own title bar takes presses (UltraCanvasApplicationBase).
+        UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) override;
+
         // Run a nested pump until `isResolved()` returns true, for a modal
         // Java dialog whose answer arrives on the Java UI thread. Returns
         // false if the activity is being destroyed instead (no answer will
@@ -168,6 +163,7 @@ namespace UltraCanvas {
         void WakeUpEventLoop() override;
         void InitializeWakeUp() override;
         void ShutdownWakeUp() override;
+        HostAppearance DetectHostAppearanceNative() override;
         FontStyle DetectSystemFontStyleNative() override;
         FontStyle DetectMonospacedFontStyleNative() override;
         void LoadBundledFontsNative() override;

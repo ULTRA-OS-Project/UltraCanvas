@@ -1,17 +1,18 @@
 // UltraCloud/providers/UltraCloudNextcloud.cpp
-// Version: 0.1.1 - modify: Delete and Rename come with the WebDAV base
-// Version: 0.1.0
-// Last Modified: 2026-09-03
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudNextcloud.h>
+#include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed
 
 #include <DataFormats/UltraCanvasJSON.h>
 #include <UltraNet/UltraNetUrl.h>
 
+#include <cstdio>
 #include <ctime>
 #include <string>
 
 namespace UltraCloud {
+
+using internal::Failed;
 
 std::string NextcloudDavUrl(const std::string& serverUrl, const std::string& username,
                             const std::string& path) {
@@ -47,6 +48,24 @@ std::string BuildOcsShareForm(const std::string& path, const ShareLinkOptions& o
     return form;
 }
 
+namespace {
+// When a link ends, from the answer's "expiration": "2027-12-31 23:59:59", or
+// "2027-12-31 00:00:00" from older servers, whose links end as that day begins.
+// It is in the time zone of the person's account and names none; read as this
+// computer's, where the same person sits. 0 for null: the link does not end.
+int64_t ExpirationOf(const std::string& text) {
+    std::tm t{};
+    const int read = std::sscanf(text.c_str(), "%4d-%2d-%2d %2d:%2d:%2d", &t.tm_year, &t.tm_mon, &t.tm_mday,
+                                 &t.tm_hour, &t.tm_min, &t.tm_sec);
+    if (read != 6 && read != 3) return 0;
+    t.tm_year -= 1900;
+    t.tm_mon -= 1;
+    t.tm_isdst = -1;
+    const std::time_t end = std::mktime(&t);
+    return end > 0 ? static_cast<int64_t>(end) : 0;
+}
+} // namespace
+
 bool ParseOcsShareResponse(const std::string& json, ShareLink& out, std::string& error) {
     using namespace UltraCanvas;
     JSONParseResult pr;
@@ -68,6 +87,7 @@ bool ParseOcsShareResponse(const std::string& json, ShareLink& out, std::string&
         const JSONValue& id = data["id"];
         out.id = id.IsString() ? id.GetString() : std::to_string(id.GetInteger(0));
     }
+    out.expiresAt = ExpirationOf(data["expiration"].GetString());
     return true;
 }
 
@@ -97,13 +117,14 @@ Result NextcloudProvider::CreateShareLink(const Account& account, const Credenti
 
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "share " + remotePath);
+    Result r = FromHttp(net, resp, TrBoth("share {0}", remotePath));
     if (!r) return r;
 
     std::string error;
     if (!ParseOcsShareResponse(std::string(resp.body.begin(), resp.body.end()), out, error))
-        return Result::Error(ResultCode::Server, "share " + remotePath + ": " + error, resp.statusCode);
-    out.expiresAt = options.expiresAt;
+        return Result::Error(ResultCode::Server,
+                             Failed(TrBoth("share {0}", remotePath), error), resp.statusCode);
+    if (out.expiresAt == 0) out.expiresAt = options.expiresAt;   // an answer without a date
     return Result::Ok();
 }
 

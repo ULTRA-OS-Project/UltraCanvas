@@ -2,9 +2,6 @@
 // The downloads of this run, for the downloads panel: what each one is, where
 // it goes, how far it got and how it ended. No UI here (the panel,
 // ui/UltraWebDownloadsPanel, shows it), so it is tested on its own.
-// Version: 0.2.0 - speed and time left; Ellipsize for long names
-// Version: 0.1.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -51,9 +48,9 @@ public:
     const DownloadEntry* Find(int id) const;
     int RunningCount() const;
 
-    // Its state as the panel says it: "4.2 MB of 20.0 MB (21%) - 1.3 MB/s,
-    // 12 s left", "Saved - 20.0 MB", "Failed: the server answered 404",
-    // "Cancelled".
+    // Its state as the panel says it, in the user's language: "4.2 MB of
+    // 20 MB (21%) - 1.3 MB/s, 12 s left", "Saved - 20 MB", "Failed: the
+    // server answered 404", "Cancelled".
     static std::string Describe(const DownloadEntry& entry);
     // "12 s left", "4 min left", "1 h 5 min left": the time `remaining` bytes
     // take at `bytesPerSecond` ("" when the speed is not known).

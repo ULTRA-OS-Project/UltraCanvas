@@ -12,9 +12,6 @@
 //
 // Headless: the view is laid out by the CSSLayout engine on an offscreen
 // render context; "the next turn of the UI loop" is a queue the test runs.
-// Version: 1.1.0 - SetOpensWebLinks, Clear
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWebView.h"

@@ -1,0 +1,42 @@
+# Keeps the repository's releases to the newest five versions, the newest two
+# x.y.0 and the newest with macOS archives (scripts/prune_releases.py, which
+# explains the rule and what is never touched: the releases that are not
+# versions, drafts, every tag).
+#
+# Each version of main is a release of about 1.5 GB (build.yml's publish-sdk),
+# several a day, and none was ever removed: 365 of them on 2026-12-27, 342 GB.
+name: Release prune
+
+on:
+  # On a timer rather than after a release: GitHub sends no event for what
+  # GITHUB_TOKEN does, and it both starts every release build and makes every
+  # release.
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List what would be deleted, delete nothing"
+        type: boolean
+        default: false
+
+# Deleting releases. The job runs the script from the branch it is started
+# on - the timer's is main - never a pull request's code.
+permissions:
+  contents: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-22.04
+    # A deletion a second or two: the first run has 360 to do.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/prune_releases.py
+          sparse-checkout-cone-mode: false
+      - name: Delete the releases of old versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/prune_releases.py --repo "${{ github.repository }}" $DRY_RUN

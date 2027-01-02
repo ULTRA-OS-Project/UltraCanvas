@@ -5,11 +5,11 @@
 #   UltraPasswordCore  static lib: the group/entry model, the encrypted vault
 #                      file (also the export format), CSV exchange and the
 #                      password generator and the default vault location.
-#                      Depends only on UltraCrypt, so the
+#                      Depends only on UltraCrypt and UltraLocalisation (the
+#                      order of names and the search), both UI-free, so the
 #                      whole security-relevant surface builds and tests headless
 #                      (Tests/UltraPasswordTests.cpp).
 #   UltraPassword      the GUI, built only when the framework is available.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraCrypt)
@@ -32,7 +32,7 @@ target_compile_features(UltraPasswordCore PUBLIC cxx_std_20)
 target_include_directories(UltraPasswordCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/UltraCanvas/include)
-target_link_libraries(UltraPasswordCore PUBLIC UltraCrypt)
+target_link_libraries(UltraPasswordCore PUBLIC UltraCrypt UltraLocalisation)
 
 # ===========================================================================
 # GUI

@@ -18,6 +18,8 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
 - [UltraCanvasMediaViewerWindow](../../UltraCanvas/UltraCanvasMediaViewerWindow.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasThemeShapeProposal](../../UltraCanvas/UltraCanvasThemeShapeProposal.md)
 
 ## Creating it
 
@@ -93,6 +95,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the glyphs, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` |  |
 | `EntryAtPoint` | `size_t EntryAtPoint(int localX, int localY) const` | The entry under a point in the viewer's own coordinates, or NoEntry. |

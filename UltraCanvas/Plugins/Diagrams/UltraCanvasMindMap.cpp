@@ -1,8 +1,5 @@
 // Plugins/Diagrams/UltraCanvasMindMap.cpp
 // Interactive mind map element
-// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMindMap.h"
@@ -2186,7 +2183,9 @@ bool UltraCanvasMindMap::HandleKeyDown(const UCEvent& event) {
             break;
 
         case UCKeys::Space:
-            if (!primarySelection.empty()) {
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (!event.ctrl && !event.alt && !event.meta && !primarySelection.empty()) {
                 ToggleCollapsed(primarySelection);
                 return true;
             }

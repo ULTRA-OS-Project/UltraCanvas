@@ -71,6 +71,14 @@ UltraIMResult r = UltraIM_SendText("direct", conversationId, text, options);
 if (!r) { /* mark the row Failed */ }
 ```
 
+`UltraIM_FetchConversations` asks every connected provider and merges what
+they answer. One with the `PeerToPeer` capability keeps its chats on the
+device: it is asked from the moment it signs in, also while it cannot
+connect (`Connecting`, `Reconnecting`, `Error`), so an application can show
+those chats, and `UltraIM_FetchMessages` their history, with no server in
+reach. An application with several networks need not wait for one of them:
+each signs in, fails and comes back by itself.
+
 A group after it is made (the `ManageGroups` capability):
 `UltraIM_RenameGroup(provider, conversation, title, cb)`,
 `UltraIM_AddGroupMembers(provider, conversation, {ids}, cb)` - both answer
@@ -113,6 +121,22 @@ Deleting a request is `UltraIM_LeaveConversation`; adding the person by
 their id (`UltraIM_AddContact`) accepts it. `ConversationUpdate` follows an
 acceptance, `ConversationRemove` a block.
 
+The security code: what the user and one person compare, face to face or in a
+video call, to know that they have each other's key and nobody is in between.
+Both see the same digits (`UltraIMSecurityCode::groups`). Show it beside who
+the person is, never as something to send in the same chat - somebody in
+between would change it. Once the user says that it matched, the provider
+keeps that on this device: `UltraIMConversation::isVerified` is set and a
+`ConversationUpdate` follows. ChatCube Direct answers it; a network without one
+says `CapabilityMissing`.
+
+```cpp
+UltraIM_FetchSecurityCode("direct", contactId, [](const UltraIMResult& r, const UltraIMSecurityCode& code) {
+    if (r) { /* code.groups: "48780", "28718", ...; code.isVerified, code.hasForwardSecrecy */ }
+});
+UltraIM_SetContactVerified("direct", contactId, true, onResult);    // false takes it back
+```
+
 Lines about a group's members arrive as `SystemEvent` messages. Their `text`
 is English; `notice` and `noticeNames` say the same thing for an application
 that shows it in the reader's language (`UltraIMNotice`: added, joined, left,
@@ -139,6 +163,19 @@ clear them (`nullptr`) before the tiles go. `UltraIM_AcceptCall(..., video)`
 says whether our camera goes on; `UltraIM_SetCallCamera` turns it off and on
 during the call, and the other side gets `CallMediaChange` (`isVideo` = the
 camera is on), so it can show a caption instead of a frozen picture.
+
+Sharing the screen: `UltraIM_CanShareScreen(provider, callId)` says whether
+the call can carry it - a video call, or a voice call whose other side can
+show a screen (ChatCube Direct: both said so in the invite and the accept,
+and the voice call got a video track for it). `UltraIM_SetCallScreenShare(
+provider, callId, true, width, height)` starts it - the size of the area
+shared, which the provider sends as sharp as its network allows (ChatCube
+Direct: fitted into 1920 x 1080, ten pictures a second, the bit rate after
+the size) - and stops the camera meanwhile; the application then hands
+every picture to `UltraIM_SendCallScreenFrame` from its capture thread
+(RGBA, any size), and `false` ends it, the camera coming back if it was on.
+The other side gets `CallMediaChange` with `isScreenShare` (and `isVideo`):
+show the picture whole, not mirrored, and large enough to read.
 
 A sign-in that takes more than one round (Telegram: the phone number, the
 code Telegram sends, the two-step password, a name for a new account)
@@ -206,6 +243,62 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Changing a message.** `UltraIM_EditMessage(provider, conversation, message, words)`
+gives one of our own messages new words. It takes a message from the moment
+the application shows it, also one that is still being sent - a picture that
+takes minutes to upload keeps nobody from correcting its caption:
+
+- *before it is handed to its provider* (it waits behind others, or is being
+  prepared): the application says that it exists with
+  `UltraIM_AnnounceMessage(provider, message)` when it shows it, and the
+  provider is given the new words when `UltraIM_Send...` runs;
+- *while its file goes up*: the provider asks for the words when it writes
+  the message (`UltraIM_WordsToSend`), so they go along;
+- *after they have gone, before the network confirmed it*: UltraIM keeps the
+  words and passes them on as an edit once the message is `Sent`, and until
+  then the network's own copies are shown with the new words, not the old.
+
+`UltraIM_CanEditMessage(provider, message)` says whether a message can be
+changed now - ask it for the menu or the button. An edit that is refused
+after `UltraIM_EditMessage` answered `Ok` (it was too late, the message was
+deleted meanwhile) comes as a `MessageEditFailed` event, with the words the
+others still have in `message.text` and the reason in `errorText`. Words
+kept for a message that is never sent, or when the application ends before it
+is, are not sent later - except in ChatCube Direct, which keeps its outbox.
+
+```cpp
+UltraIMMessage message;                 // what the chat shows at once
+message.providerId = "matrix";
+message.conversationId = conversationId;
+message.clientMessageId = message.messageId = UltraIM_NewClientMessageId();
+message.type = UltraIMMessageType::Image;
+message.text = "teh view";
+message.isOwn = true;
+message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+UltraIM_AnnounceMessage("matrix", message);
+
+UltraIMSendOptions options;
+options.clientMessageId = message.clientMessageId;
+UltraIM_SendImage("matrix", conversationId, "/home/me/view.jpg", message.text, options);
+
+if (UltraIM_CanEditMessage("matrix", message))          // at any time from here on
+    UltraIM_EditMessage("matrix", conversationId, message.clientMessageId, "the view");
+```
+
+| Provider | A text | A caption once it was sent | A caption while the file goes up |
+|---|---|---|---|
+| ChatCube Direct | any time | yes, also without words | goes along with a file stored online, else as an edit |
+| Matrix, Mastodon, Mattermost, Zulip | any time | yes, also without words | goes along |
+| Signal | any time | yes: the file goes with the edit, so it has to be on this device | goes along |
+| Telegram | any time | yes, also without words | as an edit, right after the message |
+| XMPP | any time | no | goes along |
+| IRC | no | - | - |
+
+A provider says what it can do besides a sent text with `GetEditSupport()`
+(`UltraIMEditSupport`: `captions`, `beforeSent` for one with an outbox of its
+own, `lateWords` for one that calls `UltraIM_WordsToSend`); it reports a
+refused edit with `MessageEditFailed`.
+
 **Reacting to a message.** A message's `reactions` are the emoji people chose
 and how many each; `ownReactions` are those of this account among them.
 Where a provider has the `Reactions` capability - Telegram, so far; the
@@ -229,6 +322,65 @@ UltraIM_FetchReactionChoices("telegram", message.conversationId, message.message
 The new counts come as a `MessageUpdate` event, as when somebody else reacts.
 A messenger that allows one reaction per person puts a new one in place of
 the last by itself.
+
+**Reporting to the moderators.** A provider whose `UltraIMProviderInfo::reporting`
+is true (Telegram, and ChatCube Direct with relay 1.18.0) takes a report of a
+chat, or of messages in it, with `UltraIM_Report`. The network leads, a step at a time. The first call
+names no reason, and each answer (`UltraIMReportState`) says what the next
+call must bring, until it says `Done`:
+
+- `ChooseOption`: one of `options`, in the network's own words (`title`
+  asks which).
+- `AddText`: a few words with `optionId`, or none when `textOptional`.
+- `ChooseMessages`: this reason is about messages, so report one of them
+  instead of the chat.
+
+```cpp
+void ReportStep(const std::string& chat, const std::vector<std::string>& messages,
+                const std::string& option = "", const std::string& text = "") {
+    UltraIM_Report("telegram", chat, messages, option, text,
+                   [chat, messages](const UltraIMResult& result, const UltraIMReportState& state) {
+        if (!result) return;                            // result.message says why
+        if (state.step == UltraIMReportStep::ChooseOption && !state.options.empty())
+            ReportStep(chat, messages, state.options.front().id);  // offer them all; one chosen
+        else if (state.step == UltraIMReportStep::AddText)
+            ReportStep(chat, messages, state.optionId, "Pretends to be my bank");
+        // Done: made; ChooseMessages: report a message instead
+    });
+}
+```
+
+ChatCube Direct's report goes to whoever runs the relay. Its options are the
+reasons the relay takes (`violence`, `fraud`, ...); a `+` after the one chosen
+says that the words were asked for already, so an empty text is an answer and
+not a reason to ask. Of the messages named, up to 20 go with it: sender, time,
+kind and text - never a picture or a file, since the relay cannot read what it
+carries. A public group can be reported by its id without being in it.
+
+**The terms, and the end of an account.** Which version of its service's terms
+the owner accepted is kept with `UltraIM_AcceptTerms(provider, "1.0", cb)`:
+before there is an account, the provider remembers it and tells the service at
+the first sign-in. `UltraIMAccountProfile::acceptedTerms` is the version
+accepted last, on any of the account's devices; an older one never replaces it.
+
+`UltraIM_DeleteAccount(provider, code, cb)` deletes the account for good, where
+`UltraIMProviderInfo::accountDeletion` is set (ChatCube Direct with relay
+1.18.0): at the service with everything kept there about it, and on this device
+with its chats. An `AccountGone` event follows, and the account's other devices
+do the same when they hear of it. Only the main device can (`PermissionDenied`
+elsewhere). `NeedsInput` asks for the authenticator's code when one confirms
+such things, `AuthFailed` says it was wrong, `NotConnected` that nothing was
+deleted because the service could not be reached. An account that was deleted
+elsewhere without the key's word for it - on the relay's web page - only shows
+in `UltraIMDeviceSafety::isDeletedAtService`: this device keeps its chats until
+the owner deletes them with the same call.
+
+```cpp
+UltraIM_DeleteAccount("direct", "", [](const UltraIMResult& result) {
+    if (result.code == UltraIMResultCode::NeedsInput) { /* ask for the authenticator's code, call again with it */ }
+    else if (!result) { /* result.message says why; nothing was deleted */ }
+});
+```
 
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
 finds messages by their words, or everything of one kind - the
@@ -393,12 +545,16 @@ wrong one) with the provider's `authStep` `Password`
 **Confirming the e-mail and phone; account recovery** (the `AccountRecovery`
 capability). `UltraIMAccountProfile` also says what the service says:
 `emailVerified` (the link e-mailed there was opened) / `phoneVerified` (the
-code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`
-and `recoveryEnabled`. A changed address gets a link that confirms it when
+code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`,
+`emailLinkFailed` and `phoneCodeFailed` (the last link for this address, the
+last code for this number, could not be sent: there is none to wait for) and
+`recoveryEnabled`. A changed address gets a link that confirms it when
 opened, a changed number a code: `UltraIM_VerifyContact(provider,
 UltraIMContactChannel::Phone, code, cb)` sends the code back,
 `UltraIM_ResendContactCode(provider, channel, cb)` asks for another link or
-code. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
+code, and fails when it could not be sent. After a sign-in, or a changed
+address or number, a `ProfileChange` event says that `emailLinkFailed` or
+`phoneCodeFailed` is set: fetch the profile again. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
 address confirmed) or off. On a computer without the account,
 `UltraIM_StartRecovery(provider, server, address, cb)` has a link e-mailed
 to the account's address - the `UltraIMRecoveryChallenge` looks the same for
@@ -408,7 +564,144 @@ the owner opened it and approved: `NeedsInput` while not yet (ask again in a
 few seconds), `AuthFailed` once it expired, `Ok` with the account on this
 computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
-both.
+both - unless it is none of that account's devices (`isNotListedHere`,
+below). There the account's key, which it has, and the link are enough:
+recovery need not have been on, `UltraIMRecoveryChallenge::linkSent` says
+that the link is on its way, and an address that is not the account's
+confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
+an older relay sends a link only to an account with recovery on, and leaves
+`linkSent` false).
+
+An account may not be able to chat before its e-mail address is confirmed
+(ChatCube Direct with relay 1.20): `waitsForEmail` says so. Sending, calling,
+adding a contact, accepting a request and making or joining a group are then
+refused with `PermissionDenied`; what others send arrives, and what waits in
+the outbox leaves once the address is confirmed. A `ProfileChange` event says
+when it changes - at once when the e-mailed link is opened. A host shows why,
+and offers `UltraIM_ResendContactCode` and the profile.
+
+**What an SMS costs.** A code by SMS is paid for by whoever runs the service,
+so a service may text one only for an account whose owner pays for a plan
+(ChatCube Direct with relay 1.19.0: the plan of the owner's ULTRA OS
+account). The profile says `phoneCodesAvailable` (the service texts codes and
+can tell a plan), `paidPlan` and `paidUntil` (seconds since 1970; the plan the
+service knows for this account). The application gets a **pass** from where
+the plan is paid - ChatCube from the owner's cloud account,
+`UltraCloud::CloudService::GetPlanPass` - and
+`UltraIM_ShowPlanPass(provider, pass, cb)` hands it over: `Ok` once the
+service took it, `PermissionDenied` for a pass it does not take or a plan that
+has ended, `CapabilityMissing` for a service that checks none. Without a plan
+a number is kept, not confirmed, and `UltraIM_ResendContactCode` for the phone
+answers `PermissionDenied`.
+
+**The account back by its phone number.** Where the profile says
+`phoneRecoveryAvailable`, `UltraIM_StartRecovery` takes the account's
+confirmed phone number in place of the address: the link is texted, and the
+challenge says `byPhone` and `waitSeconds`. A number can come into other
+hands, so the account is handed over only that long after the link was
+confirmed - a day, as ChatCube's relay is set. `UltraIM_FinishRecovery` says
+`NeedsInput` all that time, and `AuthFailed` when the owner stopped it. The
+provider keeps such a recovery while it waits, also across a restart:
+`UltraIM_GetPendingRecovery(provider, out)` answers what it kept - the
+service, the recovery's id, the number it was asked with, and `releaseAt`
+(seconds since 1970) once the link was confirmed - or false for none, and
+`UltraIM_FinishRecovery` with that id takes it up again. On every device
+signed in to the account a `ProfileChange` event says that such a recovery was
+confirmed: the profile's `recoveryWaitingUntil` is when the account is handed
+over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it. The
+computer that asked gives it up with `UltraIM_CancelRecovery(provider)`:
+nothing is kept of it, and the account does not come there (a recovery by the
+address too).
+
+**One account on several devices.** A provider whose
+`UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
+account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
+each, the main one first, with its name, whether it is this device, whether
+it is online and when it was last - and lets the owner name one
+(`UltraIM_RenameDevice`). One more is linked in a *pairing*
+(`UltraIMDeviceLink`): `UltraIM_StartDeviceLink(provider, server, deviceName,
+cb)` on the new device, which has no account yet, answers a pairing code and
+the text of a QR code to show; `UltraIM_JoinDeviceLink(provider, {code,
+password, otpCode}, cb)` on the account's main device takes that code - typed,
+or the QR code's text - after what protects sign-in there (`NeedsInput` says
+what is missing, `AuthFailed` that it is wrong). From then on each step is a
+`DeviceLinkChange` event (`UltraIMEvent::deviceLink`, and
+`UltraIM_GetDeviceLink`): `Compare` - both devices show `number`, and the
+owner says on each whether it is the same - or, after a QR code, `Approve`
+on the main device alone; `UltraIM_ConfirmDeviceLink(provider, true, cb)`
+is the owner's yes, `false` or `UltraIM_CancelDeviceLink` ends the pairing.
+`Done` on the new device means the account is on it and `UltraIM_SignIn`
+signs in; `Failed` carries why. A `DevicesChange` event says the list
+changed, with the id of a device that was just linked in `contactId` - an
+application tells its owner on every device. In a 1:1 chat a line says when
+the other person's devices change (`UltraIMNotice::DeviceLinked`,
+`DeviceRemoved`, `MainDeviceChanged`, `DeviceListConflict`).
+
+**A device taken out, and the spare key.** `UltraIM_GetDeviceSafety(provider)`
+says what the device at hand can do (`UltraIMDeviceSafety`: main or linked,
+whether a device can be logged out from here and what confirms it - a link
+to which address, or the code of an authenticator (`logOutByCode`) - whether
+this device may choose that (`canSetLogOutCode`), and whether it keeps the
+spare key).
+
+| | on | |
+|---|---|---|
+| `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
+| `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent, `PluginError` that it could not be (nothing changes then). `UltraIMDevice::isLoggedOut` once confirmed. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
+| `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
+| `UltraIM_StartDeviceLink`, or `UltraIM_StartRecovery` | a device that has the account and is none of its devices, because another one is its main device (`UltraIMDeviceSafety::isNotListedHere`) | is linked, or recovers the account and becomes the main device - keeping its chats, its password and what waits to be sent |
+| `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
+| `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
+| `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
+| `UltraIM_RemoveLogOutCode(provider, cb)` | the main device | the e-mailed link confirms a logout again |
+| `UltraIM_MakeSpareKey(provider, device, cb)` | the main device | draws the passphrase of a spare key for a linked device: six words, answered once, to show and have written down |
+| `UltraIM_GiveSpareKey(provider, typed, cb)` | the main device | the words typed back: only then is the copy made and sent. `AuthFailed` says what is wrong with what was typed |
+| `UltraIM_BecomeMainDevice(provider, passphrase, cb)` | the device that keeps it | opens the copy and makes this device the account's main one; the device that was main is out |
+| `UltraIM_DeleteSpareKey(provider, cb)` | the device that keeps it | forgets the copy |
+
+An `AccountGone` event also comes to a device that was removed, or replaced
+as the main device, when it learns so: the application is back at its first
+page. A `DevicesChange` event with an `errorText` carries something to tell
+the owner (a spare key the other device did not take).
+
+**The earlier chats on a device that was linked.** A linked device has what
+was written since it was linked. `UltraIM_RequestHistory(provider, scope,
+cb)` asks another of the account's devices for what was written before:
+`UltraIMHistoryScope::Everything`, `Recent` (the last 30 days - and
+`Everything` later brings the rest), or `Nothing` to call it off, keeping
+what came. It goes on by itself, also after a restart, until it is all
+there. `UltraIM_GetHistoryState(provider)` says where it stands
+(`UltraIMHistoryState`: whether there is a device to ask at all
+(`supported`), what was asked for, `finished`, `waiting` - no device is
+there to give it right now, which an application says, since the owner can
+do something about it - and how many chats and messages came). A
+`HistoryChange` event comes when that changes (`conversationId` empty) and
+when a chat got earlier messages (`conversationId` names it): they stand
+where they belong, above what was there, and `FetchMessages` pages through
+them. A message that came this way has its preview and not its file:
+`UltraIM_DownloadAttachment` fetches the file from another of the account's
+devices, and answers `NotConnected` when none of them can be reached and
+`NotFound` when those that can do not have it. A device that was away for
+longer than its service keeps a message fetches what it missed the same
+way, by itself (`UltraIMHistoryState::catchingUp`).
+
+**The earlier chats are the owner's to give.** What was written since a
+device was linked is given to it whenever it asks. What was written before
+is given unasked only by the main device, to a device it linked a moment
+ago; otherwise the device that has the messages asks its owner first. On
+that device `UltraIMHistoryState::asks` lists who asks and waits
+(`UltraIMHistoryAsk`: the device, how far back it asks - `sinceMs`, 0 for
+everything - and since when), a `HistoryChange` event says that the list
+changed, and `UltraIM_AnswerHistoryAsk(provider, deviceId, allow, cb)` is
+the owner's answer: allowed, the device is given the messages as far back
+as it asked, from then on without a question; refused, it is told so
+(`NotFound`: that device does not ask). An application asks the owner when
+an entry appears - by the device's name from `UltraIM_FetchDevices` - and
+makes "no" the answer of a careless Enter. On the device that asked,
+`awaitsApproval` says that it waits for that answer and `approvalDeviceId`
+on which device; `refused` that the owner said no there, after which
+nothing more is asked for until `UltraIM_RequestHistory` is called again.
 
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
@@ -455,7 +748,23 @@ public:
                    UltraIMMessagesCallback done) { FetchMessages(conversationId, beforeMessageId, limit, done); },
             search, std::move(onResult));
     }
-    // (the rest of the interface)
+
+    // What every provider has to have:
+    std::string GetProviderId() const override;         // stable: "direct", "matrix", ...
+    std::string GetDisplayName() const override;
+    std::string GetVersion() const override;
+    UltraIMCapabilityFlags GetCapabilities() const override;
+    UltraIMLoginType GetLoginType() const override;
+    UltraIMResult Initialize(const UltraIMConfig& config, UltraIMEventSink sink) override;
+    void Shutdown() override;
+    void SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) override;
+    void SignOut() override;
+    UltraIMConnectionState GetConnectionState() const override;
+    void FetchConversations(UltraIMConversationsCallback onResult) override;
+    void FetchMessages(const std::string& conversationId, const std::string& beforeMessageId, int limit,
+                       UltraIMMessagesCallback onResult) override;
+    UltraIMResult SendText(const std::string& conversationId, const std::string& text,
+                           const UltraIMSendOptions& options) override;
 };
 ```
 
@@ -574,6 +883,275 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   lists them. `RemoveGroupMember` alone only takes someone out. A newcomer sees what
   is written after they join. On an older relay the three answer
   `CapabilityMissing` ("needs ChatCube relay 1.5 or later").
+- **Encryption** (`DirectRatchet.h`, `DirectSessions.h`, `DirectKeys.cpp`;
+  the protocol: `Docs/Research/ChatCubeDirectPlan.md` §4): every message is
+  sealed with a key of its own that both sides throw away once it is used, so
+  a stolen device or identity key does not open what was recorded before. The
+  keys come from X25519 and ML-KEM-768 together, so a later quantum computer
+  does not open it either. The private keys are in the record (schema 7:
+  `prekeys`, `peers`, `sessions`, `message_keys`), which is encrypted and
+  overwrites what it deletes. The public keys to begin a session with are at
+  the relay (1.9.0), sent over the local network's connection, and inside a
+  message to somebody whose ChatCube or relay is older.
+  - *What cannot be read* - this device's record was lost, or an old copy of
+    it brought back - is asked for again by itself (a `resend` body), and the
+    sender's ChatCube sends it once more, a file's parts read anew from the
+    file. So a copy of what the relay took stays in the outbox until the other
+    side says it arrived, for at most 35 days; seven in a group, where nobody
+    says so.
+    Somebody who only asks to be let in is not answered, here neither: what
+    they wrote for a record that is lost is gone.
+  - *Between devices*: a session is between two devices, each with a key of
+    its own (*Devices* below), and a message is sealed once for every device
+    of its recipient. Nothing is sealed under the two IDs' keys.
+- **Devices** (`DirectDevices.h`, `DirectOwnDevices.cpp`; the design:
+  `Docs/Research/ChatCubeMultiDeviceDesignProposal.md`): the first step
+  towards one ID on several devices. Every device has a key of its own, made
+  at its first sign-in and kept in the vault beside the ID's (`device`), and
+  which devices belong to an ID is a list the ID signs - a log like a group's
+  member list (`main`, `add`, `remove`, `leave`; `MakeDeviceEntry`,
+  `ApplyDeviceEntry`, `FollowDeviceList`). A ChatCube begins its ID's list
+  with itself as the main device, keeps it in its record (the setting
+  `own_devices`: every entry as it was signed, followed again from the first
+  at each start) and in step with the relay's copy (relay 1.10.0): what the relay has more of is checked and taken, what the device
+  has more of is handed over, and an entry the ID's key did not sign is not
+  followed. `GetDeviceId()` and `GetOwnDevices()` on the provider say where
+  it stands.
+  - *Everything is a device's* (relay 1.11.0): the device signs in with its
+    own key (`LoginToRelay`), publishes its own prekeys, and the ID's key
+    registers the ID and signs the list - a computer that only has the ID's
+    key is not one of its devices and is told so, unless a recovery its
+    owner approved makes it the main device (`EnrollDevice`).
+  - *Others' devices* (`DirectPeerDevices.cpp`): the list of everyone a copy
+    is sealed for is read from the relay, followed by the same rules and
+    kept (the setting `devices:<user>`); of someone who has not let the
+    owner in, and of a ChatCube on the local network, one device is known by
+    its certificate. A device the relay names and the ID did not sign for
+    gets no copy.
+  - *Addresses*: the outbox, the sessions and what is on its way are kept by
+    `<user>/<device>` (`DeviceAddress`); an envelope names both devices
+    (`fd`, `td`), which are sealed in with the rest of it. A direct link
+    reaches the main device; a copy for another device goes through the relay.
+  - *Linking a device* (`DirectLinking.h`, `DirectLinkDevices.cpp`; relay
+    1.12.0): the new device opens a pairing at the relay with nobody signed
+    in and shows its code and a QR code; the main device joins with either.
+    In frames the relay carries and cannot read, the new device commits to a
+    key before it sees the other's and reveals it after, the two agree on a
+    key (X25519, HKDF over everything said), and both show six digits of it
+    all - somebody in between cannot make the two the same, so the owner
+    compares them, and each device asks. A QR code needs no number: it
+    carries the beginning of the new device's commitment and a secret the
+    main device proves it read. Then the new device says its key, with a
+    proof that it holds it; the main device signs it into the ID's list
+    (`add`), tells the relay, and hands over the grant: the ID's public key,
+    its name, the relay, the list - never the ID's key. The new device
+    checks that the list is that ID's own and names it, keeps it (the vault
+    item `linked`), and signs in with its device key.
+  - *A linked device* (`IsLinkedDevice`) holds no ID key, so what is signed
+    with it is the main device's to do, and the linked one says so: account
+    recovery, linking another device. It links directly with the devices of
+    the owner's contacts, takes part on the local network, calls and is
+    called, and makes groups and changes who is in them, as the main device
+    does (below).
+  - *A group's entry signed by a device* (`DirectRoster.h`; relay 1.14.0).
+    The main device signs a change to a group's member list with the ID's
+    key, as before. A linked device signs it with its own
+    (`SignRosterEntry`): the entry names the device (`device`), carries its
+    key (`dkey`) and the ID's certificate for that key (`cert`), and what is
+    signed is `"chatcube-group-v2\n"`, the fields of the first form, and
+    the device. Whoever follows the list checks that the key is the ID's,
+    the certificate that key's word for the device's key, and that the
+    device's key signed (`ApplyRosterEntry`) - which says the device *was*
+    its actor's. That it still is, the relay asks when the entry comes in:
+    it takes one from that device alone, signed in. A reader of the list
+    cannot ask afterwards - the list has to hold for whoever reads it
+    later. With a relay before 1.14 a linked device says that making and
+    changing groups is its main device's there (`OlderRelayForGroups`).
+  - *A direct link is between two devices* (`LinkManager`, keyed by the
+    device's address). Signalling is a device's own: signed with its key
+    over `"chatcube-signal-v2\n" from \n fromDevice \n to \n toDevice \n
+    session \n kind \n data`, with `fd` and `td` beside the signature
+    (`SendSignal`). The relay hands a signal to every device of the person
+    it is for; a device takes it when it names that device, comes from
+    somebody the owner let in, and is signed with the key their list has for
+    the device it names (`TakeSignal` - one taken off the list has none).
+    A copy for a device goes over the link with that device, and through
+    the relay while there is none. A link is begun when there is something
+    to send and the person is online; a device a link did not open to, or
+    whose link ended, is left alone for `linkRetryMs` (a minute), unless its
+    owner comes online meanwhile - so the device of theirs that is switched
+    off is not offered a link for every message. Signalling is not kept for
+    a device that is not connected, and nobody says so to whoever sent it:
+    a person is online with one device, and an offer for another, which
+    connects a moment later, is gone. So when both sides have offered, the
+    smaller address keeps its offer and makes it anew: the other's offer
+    shows that the other is there now to hear it
+    (`LinkManager::HandleSignal`). A link that takes another's place does so
+    in one step, and an attempt that failed ends itself alone, by its
+    session (`LinkManager::Drop`). The owner's own devices
+    link to each other when they are on one local network, which carries
+    their signalling (the relay carries none to oneself): what the owner
+    writes and does on one is then on the other without the relay.
+  - *A call rings on every device* of the person called. The invite is a
+    signal to the person, which names no device (`"td": "*"`, taken for a
+    call's signals alone - a link's must name its device); every device of
+    theirs rings. The first to answer has the call: from then on it is
+    between two devices (`Call::peerDevice` - the device that invited, the
+    first that answered), what follows goes to that device alone, and a
+    signal for the call from any other device is not heard. The caller's
+    `hangup` that names who took it (`by`, `answered`) goes to the person
+    again, and the other devices stop ringing: "answered elsewhere",
+    "declined elsewhere". Not handled: two people calling each other at the
+    same moment from different devices - a third device may ring until the
+    ring time is over.
+  - *The owner's own devices* get a copy of what the owner writes -
+    `{"type": "own", "peer": whom it was for, "body": {...}}`, sealed for
+    each as for anybody (`QueueOwnCopies`, `HandleOwnBody`) - and file it as
+    their owner's own message: texts, files and their parts, edits, what was
+    taken back, and whom the owner let in (`accept`). Each confirms its copy
+    (`own-receipt`). A confirmation from the other person that arrives
+    before the copy is kept until it does. Somebody who is not let in is
+    shown the main device alone, so that device passes their words on
+    (`via: main`), and only it may: a linked device cannot put words into
+    anybody else's mouth.
+  - *What the owner does to a chat* holds on their other devices too
+    (`DirectOwnState.cpp`): `{"type": "state", "<what>": {...}}`, sealed
+    for each of them, kept until it confirms (`own-receipt`), and taken
+    from the owner's own devices alone - a body from anybody else is theirs,
+    whatever it calls itself. `read` (`MarkRead`): the chat and the time
+    its newest message was sent; the others count it read up to then
+    (`Store::MarkReadElsewhere`), a message from before the mark that gets
+    there later included, and report nothing to its sender - the device it
+    was read on did. A mark reaches no further than a little past the
+    device's own now (`ReadMarkWithin`), and a request is not read this
+    way. `deleted` (`DeleteMessage` for oneself): the message by its id and
+    its sender; one that is not there yet does not appear when it comes.
+    `gone` (`LeaveConversation` of a chat with one person): deleted there
+    too, unless something newer has come meanwhile - a group is left, and
+    its list says so. `block` (`BlockContact`, `UnblockContact`): at once,
+    and sealed; the relay's list of blocks still reaches a device at its
+    next sign-in.
+  - *A device that is out* (`DirectDevicesOut.cpp`; relay 1.13.0 for the
+    logout). `RemoveDevice` on the main device writes `remove` into the
+    list, `LeaveDevice` on a linked one `leave`, signed with its own key
+    (`WriteOwnEntry`: signed over the list as it stands, read again and
+    signed again when it moved meanwhile). Everybody forgets their sessions
+    with a device that left a list they follow (`ForgetDevice`). The device
+    itself learns from the relay - at its sign-in, or when its connection
+    ends and it asks why (`CheckSession`, `RenewSession`) - and believes it
+    as far as the list bears it out (`WasTakenOut`): then the ID is on it no
+    more (`ForgetIdentityHere`: the vault's `identity`, `linked`, `device`,
+    its sessions, and the chats when the entry said `erase`). The record
+    notes whose chats it holds (the setting `owner`): kept, they are there
+    again for the same ID and deleted before another one opens them.
+    `LogOutDevice` asks the relay to let another device in no more; the
+    relay names such devices (`skip`), and nothing is sealed for them
+    (`IsSkipped`) - the relay's word, and so only ever a reason to send
+    less. A device that was logged out keeps everything and goes on asking,
+    so that it is connected again by itself once it is let back in.
+  - *A device that is back before everybody knows.* The relay tells the
+    people who write to an ID one after the other that a device was let back
+    in, and until it has told somebody they skip that device. So a message
+    for a skipped device is not left out but held back in the outbox
+    (`HoldBack`, `OutboxEntry::withheld`), and the relay is asked at once
+    who is logged out now (`AskAboutWithheld`: `GET
+    /v1/users/{id}/devices`, whose `skip` every relay since 1.13 sends). A
+    device that is back gets the copy, a file's parts cut from the file
+    again; for one that is still out the copy is dropped, and does not reach
+    it later either (`SettleWithheld`). This holds for the owner's own other
+    devices as for anybody's, for a message that went over a direct link,
+    and over a restart. Receipts and pictures are not held back. A message
+    written with no relay in reach is asked about once there is one, when it
+    leaves: it is for the devices that are let in then.
+  - *A device linked a moment ago.* The same delay, with a new device: until
+    somebody has been told of it, they write for the devices they know. So
+    each message keeps by which state of the list it was written
+    (`OutboxEntry::listSeq`), and what takes it says how far the list is by
+    then - the relay in its answer (`devices`, since 1.11), and over a direct
+    link, which no relay answers, the device at the other end in its
+    confirmation (`"devices"` in the `ack` frame). When that is further
+    (`NoteLeftBy`), a note stays in the outbox, the list is read, and each
+    device that came on it in between (`ListedDevice::sinceSeq`) gets the
+    message as well, a file's parts cut from the file again (`SendLate`).
+    What had left before a device was linked is not sent to it. This holds
+    for a change and a deletion as for a message, in a group, for the
+    owner's own other devices, and over a restart. A message that was still
+    waiting for a device when that left the list - a main device that was
+    replaced - goes to the one that came instead (`PassOnOutbox`). A
+    ChatCube from before says nothing in its `ack`, and then only the
+    relay's answer counts.
+  - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
+    confirming link goes to the owner's mailbox, which whoever took a device
+    may read on it. So the main device can register an authenticator with
+    the relay (`StartLogOutCodeSetup` makes the key and its `otpauth://`
+    link, issuer "ChatCube logout"; `FinishLogOutCodeSetup` sends the key
+    and the first code): from then on `LogOutDevice` and `AskBackIn` take
+    the code, the device is logged out or let back in at once, and no link
+    is e-mailed. The relay checks the code and so keeps the key - unlike
+    the authenticator that protects a device's sign-in, whose key stays in
+    the device's vault. Only the main device chooses; every device learns
+    what confirms a logout with the owner's device list (`NoteLogoutOffer`:
+    `logout_by`, `logout_code_available`) and keeps it among its start
+    settings (`logout_by_code`), so that a main device that was logged out
+    knows what to ask its owner for.
+  - *The spare key* (`DirectSpareKey.h`, `DirectSpareDevices.cpp`,
+    `DirectWordList.cpp`): six words drawn evenly from the EFF's long list
+    of 7776 - about 77 bits; ChatCube draws them and takes none of the
+    owner's making, since the copy can be tried against at leisure. The
+    ID's 64-byte key under Argon2id (64 MiB, 3 passes) and
+    XChaCha20-Poly1305, bound to the ID and to the device that keeps it.
+    `MakeSpareKey` draws, `GiveSpareKey` takes the words typed back and only
+    then seals the copy for that one device (`{"type": "spare"}`); the
+    device keeps it in its vault (`spare`), from its ID's main device alone
+    and only when it keeps none. `BecomeMainDevice` opens it, checks that
+    the key's hash is the ID, writes a `main` entry that names this device's
+    own key, keeps the ID's key as a main device does and begins its session
+    anew as one: the same device to everybody, now the main one.
+  - *The earlier history* (`DirectOwnHistory.cpp`, `DirectHistory.h`): a
+    device asks another of its owner's for the chats it has and then, chat
+    by chat, for pages of messages before a place (`{"type":
+    "history-request"}`, answered by `{"type": "history"}`), newest first.
+    Both are sealed like every body between two devices, and go over the
+    direct link between the two alone (`SendOverLinkOnly`) - the relay never
+    holds the history. `LinkWithOwnDevice` builds that link: on the local
+    network, or through a relay that passes a device's signals to its own
+    ID's other devices (1.15, `own_signals`). Where it stands is in the
+    record's settings (`history/...`), so it goes on after a restart; it
+    turns to the next device when one is not there, and a device the owner
+    had logged out is neither given the history nor asked for it. An answer
+    is taken only for the question that was asked, and one that does not
+    get on is taken for the end. `RequestHistory`, `GetHistoryState`, the
+    `HistoryChange` event. Who is given how much is one rule
+    (`DirectHistory.h`: `HistoryGivingFor`): what was written since the
+    asking device was linked, always; what was written before, unasked only
+    by the main device within `historyAllowMs` of linking it, else after
+    the owner allowed it there (`AnswerHistoryAsk`; kept as
+    `history-grant/<device>`, forgotten at a logout). A request that is not
+    given is answered `{"type": "history-wait"}` - `approval`, and later
+    `allowed` or `refused` - to a device that says it understands that.
+    A device that asks turns to the main device first, so that no other
+    device asks its owner about what that one gives unasked.
+  - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
+    brings a message's preview, not its file. `DownloadAttachment` asks
+    another of the owner's devices for it (`{"type": "file-request"}`: the
+    message, and which parts), which answers part by part (`{"type":
+    "file-part"}`, 32 KB each, eight to a question) or that it does not have
+    it. The parts are kept and put together as those from a file's sender
+    are (`TryAssemble`: the size and the hash the message names). Over the
+    direct link only; one file at a time; a device that has it not, gives
+    something else or answers nothing is passed by for the next. A *large
+    file* (over 64 MiB) does not come this way: its message says where it is
+    stored (`cloud`, as in the message itself), and it is fetched from there
+    (*Large files*, below) - with the other device switched off, too. From a
+    ChatCube that does not say so, the provider answers `CapabilityMissing`
+    at once: the file is opened on the device that has it.
+  - *Catching up*: the relay says how long a message waits for a device
+    that is away (`keeps_seconds`, relay 1.15). A device that signs in
+    after a longer absence (`last_online` in its record) asks the others
+    for every chat's messages since then - a second round of the history's
+    questions (`catchup/...` in the settings), begun by itself
+    (`NoteOnline`, `BeginCatchUp`).
+  - Not yet between devices: the owner's picture.
 - **Local record:** contacts and their keys, conversations, history and the
   outbox in `<dataDirectory>/direct/direct.sqlite3` (UltraDatabase).
   `FetchMessages` answers from it; nothing waits for the network. The file is
@@ -584,6 +1162,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   `direct.json` beside it. The folder and its files are the user's alone
   (0700, 0600). Not encrypted: the pictures and files that arrived, in
   `media` and `pictures`.
+  A message has a **place** in its conversation (`messages.ord`, schema 9):
+  the order messages arrived in, as a number that never goes back and is
+  the message's own time where that is later. The pages of a chat, its last
+  line and the search go by it. It is what lets older messages from another
+  of the owner's devices stand where they belong (`Store::HistoryPage`,
+  `ImportHistory`; `DirectHistory.h` is the form they travel in): such a
+  message keeps the place it had on the device it came from. A record from
+  before gets its places when it is opened (`FillPlaces`).
 - **Deleting** (`DeleteMessage`, `GetDeleteChoices`): anyone deletes any
   message for themselves. For everyone, its sender deletes a text until
   the other person has read it, a picture, video or file at any time, and
@@ -605,7 +1191,10 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
   the message's path, and take it only from the message's own sender - and
   only when it is newer than the last one, so an old edit sent again changes
-  nothing.
+  nothing. A message can be changed before it has left (`beforeSent`): the
+  `edit` for a device waits in the outbox until the message itself has gone
+  to it, and a large file that is still being stored takes the new words
+  along - nobody sees the old ones.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
@@ -662,12 +1251,20 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   at all (none given, none remembered) works on the local network only;
   `credentials.localNetwork` adds it next to a relay (both remembered). The
   provider listens on a free TCP port and announces itself over mDNS
-  (`_chatcube._tcp`, TXT `id=` and `name=`; UltraNet's mDNS plug-in), browses
-  for the others, and keeps a connection to every contact it sees there.
-  Both ends of a connection prove their identity - each signs the other's
-  fresh nonce, and the id must be the hash of the key - and it then carries
-  the same signed signalling as the relay socket, so chat links and calls are
-  set up over it unchanged (preferred over the relay when both are there).
+  (`_chatcube._tcp`, TXT `id=`, `dev=` and `name=`; UltraNet's mDNS plug-in),
+  browses for the others, and keeps a connection to every device it sees
+  there of a contact - and of the owner. A connection is between two
+  devices (`DirectLan.h`, hello `v` 2): each shows its ID's key, its own
+  key and the ID's certificate for it, and signs the other's fresh nonce
+  with its own key over both devices' addresses (`"chatcube-lan-v2"`). The
+  id must be the hash of the ID's key and the certificate that key's word
+  for the device; the provider then refuses a device that a list it follows
+  has taken out (`AcceptsLanDevice` - the certificate still holds, the list
+  says more). So a linked device, which holds no ID key, takes part like
+  the main one. The connection carries the same signed signalling as the
+  relay socket, so chat links and calls are set up over it unchanged
+  (preferred over the relay when both are there) - and links between the
+  owner's own devices, which the relay does not set up.
   `UltraIM_FetchNearbyContacts` lists the ChatCubes nearby that are not
   contacts yet (`NearbyChange` when that changes); `AddContact` on one
   connects and finishes once the handshake has proven its key. A contact is
@@ -724,8 +1321,59 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   length (`UltraIMSendOptions::durationSeconds`, for a video too) rides
   in the body as `ms`. Only the relay's text queue is involved, so a relay in service
   needs no change.
+- **Large files** (over 64 MiB) go through an online storage of the sender's,
+  which the application gives (*A storage for large files*, below); without
+  one, or without room in it, sending one is `Unsupported` or
+  `PermissionDenied` as before. The file is sealed on the disk first
+  (`DirectFileSeal.h`): segments of 64 KiB, each XChaCha20-Poly1305 under a
+  key drawn for this one file, with the segment's number and whether it is the
+  last as its nonce - none can be left out, exchanged or cut off. Then it is
+  stored, and only then the message leaves, as every message does, with the
+  key and the word the storage gives the file out for:
+
+  ```
+  {"type": "text", "text": "...", "cloud_file":
+     {what a "file" body has, "cloud": {"store", "share", "key", "alg", "size"}}}
+  ```
+
+  It is a text to a ChatCube that does not know large files, which shows it.
+  The receiver fetches the file with `DownloadAttachment`, from a storage the
+  application knows and from no address the message names; nothing of it is
+  handed out before its last segment has opened. Both directions run on
+  threads of their own, tell their progress as `TransferProgress`, go on after a
+  restart (`cloud_files` in the store) and are tried again, later each time,
+  after a failure of the network. Deleting the message for everyone deletes
+  the file in the storage. The key stays in the record, which is encrypted,
+  for as long as the message does: another of the owner's devices that gets
+  the message with the history fetches the file with it. It goes with the
+  message, whoever deletes that, and with the chat.
 - **Not yet:** group calls, several devices per identity, groups without a
   relay, a file asked for later rather than pushed.
+
+### A storage for large files
+
+A network whose own way of sending ends at some size can hand larger files to
+an online storage of the owner's. The application has the storage and the
+account in it; a provider has the interface, `IUltraIMFileStore`
+(`UltraIMTypes.h`), set once before `UltraIM_Initialize`:
+
+```cpp
+UltraIM_SetFileStore(storage);      // std::shared_ptr<IUltraIMFileStore>; null: none
+```
+
+| Call | Is |
+|---|---|
+| `State()` | whether it is ready, and the largest file it takes; answers at once |
+| `Put(localPath, name, watch, stored)` | stores a file and answers with the storage's name and the word somebody else fetches it by |
+| `Fetch(stored, localPath, expectedBytes, watch)` | a file somebody else stored, without an account; goes on with what is at `localPath` |
+| `Remove(name)` | deletes it; asked for whether the storage is ready or not |
+
+All but `State` wait for the network and are called from a thread that may.
+`NetworkError`, `Timeout` and `RateLimited` are worth another try, every other
+failure is not, and its message is for the owner to read. The storage encrypts
+nothing: the provider does, before `Put`. ChatCube's is the ULTRA OS Cloud
+(`Apps/ChatCube/ui/ChatCubeCloud.h`, over
+[UltraCloud](../UltraCloud/README.md)).
 
 Tests: `Tests/UltraIM/DirectProviderTests.cpp` - the envelope and the store,
 then two providers against a relay started from `Server/ChatCubeRelay` (P2P
@@ -739,12 +1387,58 @@ and skips without one, unless `ULTRAIM_TEST_RELAY_REQUIRED` is set (CI).
 with a client of its own, a member who sends parts of another's file, a relay
 whose database is changed behind its back (a member nobody added, an edit
 replayed), and the files on the disk.
+`Tests/UltraIM/DirectSessionTests.cpp`: the sessions - messages out of order,
+both sides beginning at once, a record lost or brought back; a thief with
+both devices and everything that ever passed the relay, who opens none of it;
+a relay without prekeys.
+`Tests/UltraIM/DirectDeviceTests.cpp`: an ID's device list - only the ID adds
+a device (not another ID, not a device, not the relay), a device taken out
+stays out, a list is only ever continued; and against the relay: begun at
+sign-in, read on another computer, a list begun with no relay, two
+beginnings, a relay that lacks entries, a relay that made a device up; then
+several devices of one ID end to end - linking, what the owner's devices tell
+each other, calls and groups from any of them, a device taken out, and the
+history, its files and what a device missed, brought from another device. Part
+`back` has somebody write who still takes a device that is back for logged out
+- words, a change, a file, to a group, over a link, from the owner's own other
+device - and to one that really is out, which gets none of it. Part `late` has
+them write by a list of devices that has moved on, in the same ways, and to a
+device that is not on it any more: a device linked before the message left has
+it once, and nothing from before it was linked. It runs for longer than a test
+may on a build machine, so ctest runs it in four goes (`DirectDeviceTests`,
+`DirectDeviceLinkTests`, `DirectDeviceHistoryTests`, `DirectDeviceFileTests`:
+the program's `go:devices`, `go:links`, `go:history`, `go:files`); with no
+argument it runs everything, with a part's name that part alone.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
 connection - and two that find each
 other over mDNS alone, which skips without a responder unless
 `ULTRAIM_TEST_MDNS_REQUIRED` is set (CI starts Avahi).
+`Tests/UltraIM/DirectLinkTests.cpp`: how a direct link comes about, with two
+ends in one program and signalling that is lost where the test wants it - an
+offer that reached nobody, two offers at once, an offer that comes in while
+one is being made here, or while something here keeps asking for a link. It
+needs no relay.
+
+A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
+none of its devices, because another one began the ID's list
+(`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
+on it, and its chats and what was written on it meanwhile stay and go out.
+
+A sixth (`DirectDeviceEndTests`, `go:end`) is about the end of an ID: the terms
+accepted reach the relay and the owner's other device; reports of a person, a
+message, a group; the ID deleted by its main device, which the linked one, a
+contact and a group all see; not by a linked one, not without the
+authenticator's code; and deleted on the relay's web page, where the device
+only says so.
+
+A seventh (`DirectDeviceEmailTests`, `go:email`) has a relay of its own, one
+that lets nobody chat before their e-mail address is confirmed: what is
+refused until the link is opened and what waits and goes then, the address
+changed on one of the ID's devices, and an ID recovered by an address nobody
+had confirmed. The other suites' relay does not ask
+(`CHATCUBE_RELAY_REQUIRE_EMAIL=0`): their people give no address.
 
 ## Provider: Matrix
 
@@ -977,6 +1671,14 @@ process.
   its creator, with everyone counted in `UltraIMConversation::memberCount`;
   the page is asked for again when someone joins or leaves. A channel lists
   none (its subscribers are not members to manage).
+- **Bans:** `BlockGroupMember` is Telegram's ban (`banChatMember` for good,
+  what they wrote kept): the member is out and cannot come back by an invite
+  link or on their own until unbanned. `UnblockGroupMember` sets their
+  status to left, which takes them off the list without putting them back.
+  `FetchBlockedMembers` lists a supergroup's banned (`getSupergroupMembers`
+  with `supergroupMembersFilterBanned`, the first 200). A basic group keeps no
+  such list, since a ban there is a removal, so its list is empty. All three
+  are an administrator's right: `PermissionDenied` to anyone else.
 - **Voice notes:** `SendVoiceNote` sends Telegram's own voice message
   (`inputMessageVoiceNote`, the length in whole seconds) for an Ogg Opus
   recording - the only kind its apps play as one; any other recording goes
@@ -1006,6 +1708,14 @@ process.
   taken back. `FetchReactionChoices` lists `getMessageAvailableReactions`:
   its top, recent and popular emoji, each once, without the custom ones and
   those that take Premium.
+- **Reports:** `Report` is `reportChat`, with the chat's id, the reported
+  messages (none for the chat as a whole), the option chosen and the text.
+  Telegram answers with what it needs next:
+  - `reportChatResultOptionRequired`: the reasons, in the account's language.
+    The ids are Telegram's own (base64) and are handed back as they came.
+  - `reportChatResultTextRequired`: some words, which may be optional.
+  - `reportChatResultMessagesRequired`: the messages are needed.
+  - `reportChatResultOk`: the report is made.
 - **Search:** one chat at a time, by Telegram's own search
   (`searchChatMessages`, with its filters for photos, videos, documents and
   links): the whole history, without downloading it, and matched as

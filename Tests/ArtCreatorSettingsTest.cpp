@@ -11,17 +11,11 @@
 // It also keeps the rotation handle's look (handles.rotation) and the
 // transform bar's centre fields (transform.centre), and two windows that
 // change different settings through Update keep each other's changes. The
-// text bar's recent fonts (text.recentfonts) go to the file and back.
+// text bar's recent fonts (text.recentfonts) go to the file and back, and so
+// does each design of the tabs (display.tabs.design).
 //
 // The settings folder is pointed at a scratch folder first, so the user's own
 // settings are never read or written. Headless.
-// Version: 1.4.0 - the right-hand cards folded (panels.folded)
-// Version: 1.3.0 - the look (desktop / light / dark)
-// Version: 1.2.0 - the text bar's recent fonts
-// Version: 1.1.0 - the rotation keys; Update keeps another window's changes; no
-//                  temporary file is left behind
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorSettings.h"
@@ -274,6 +268,26 @@ int main() {
         loaded = ArtCreatorSettings();
         loaded.Load();
         TEST("and all open again reads back as none folded", loaded.foldedPanels.empty());
+    }
+
+    // ===== How the tabs look =====
+    {
+        std::filesystem::remove(path);
+        ArtCreatorSettings window;
+        window.Load();
+        TEST("the open tab is a filled capsule at first", window.tabDesign == TabDesign::FilledCapsule);
+        bool kept = true;
+        for (TabDesign design : AllTabDesigns()) {
+            window.Update([design](ArtCreatorSettings& s) { s.tabDesign = design; });
+            ArtCreatorSettings loaded;
+            loaded.Load();
+            kept = kept && loaded.tabDesign == design;
+        }
+        TEST("every tab design goes to the file and back", kept);
+        std::ofstream(path) << "display.tabs.design = no-such-design\n";
+        ArtCreatorSettings loaded;
+        loaded.Load();
+        TEST("a word that is no design leaves the default", loaded.tabDesign == ArtCreatorSettings::kDefaultTabDesign);
     }
 
     std::filesystem::remove_all(scratch);

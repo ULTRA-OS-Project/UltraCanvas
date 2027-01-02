@@ -1,8 +1,4 @@
 // include/UltraCanvasDatePicker.h
-// Version: 1.3.0 - 2026-12-14 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
-// Version: 1.2.0 - CalendarStyle::FromTheme, DatePickerStyle::FromTheme, ApplyTheme on the calendar view and the
-//                  two pickers: they follow the theme; a SetStyle by hand stops the following
-// Version: 1.1.0 - the calendar names follow a language switched at run time
 // Calendar / date-selection widgets for UltraCanvas.
 //
 // This header provides two complementary widgets that cover the common
@@ -23,24 +19,11 @@
 //                                "dropdown" philosophy). Combines fast keyboard
 //                                entry with point-and-click browsing.
 //
-// Version: 1.4.0 - 2026-10-20 - SetPlaceholder reaches the field after it was built (it kept
-//                  "Select a date" whatever was set later); GetPlaceholder reads it back
-// Version: 1.3.2 - 2026-10-11 - the range field's separator is an en dash: the bundled UI
-//                  font has no arrow glyph
-// Version: 1.3.1 - 2026-09-25 - the calendar is kept inside the window vertically too
-//                  (CalculatePopupPosition): pinned to the top edge where it fits neither
-//                  below nor above the field, so its header stays reachable
-// Version: 1.3.0 - 2026-08-09 - the typed field is a real UltraCanvasTextInput child and both
-//                  widgets derive from UltraCanvasContainer; the popup takes the keyboard off
-//                  the field while open; range, week and multiple modes are read-only
-// Version: 1.1.0 - 2026-06-17 - several months per view, stacked or side by side (SetMonthsPerView,
-//                  CalendarOrientation)
-// Version: 1.0.0 - 2026-06-14 - UltraCanvasCalendarView and UltraCanvasDatePicker
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasUIElement.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasEvent.h"
@@ -143,7 +126,7 @@ namespace UltraCanvas {
         Color backgroundColor       = Colors::White;
         Color borderColor           = Color(180, 180, 180, 255);
         float borderWidth           = 1.0f;
-        float cornerRadius          = 4.0f;
+        float cornerRadius          = ThemeRadius::Surface;   // or a number of pixels, as the cells'
 
         // Header / navigation bar
         Color headerBackgroundColor = Colors::White;
@@ -183,12 +166,15 @@ namespace UltraCanvas {
         float footerHeight          = 32.0f;
         float panelPadding          = 8.0f;
         float weekNumberColumnWidth = 26.0f;
-        float cellCornerRadius      = 4.0f;
+        float cellCornerRadius      = ThemeRadius::Mark;
 
         // Fonts
         std::string fontFamily;
         float fontSize              = 12.0f;
         float headerFontSize        = 13.0f;
+
+        // The bar beside the scrolling strip of months
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
 
         // The theme's roles: the raised surface for the panel and its header
         // with hairlines, ink for the cells and the header, muted ink for
@@ -384,7 +370,7 @@ namespace UltraCanvas {
         struct MultiLayout {
             Rect2Df panelsArea;
             Rect2Df footer, todayButton, clearButton;
-            Rect2Df scrollTrack;
+            Rect2Df scrollStrip;          // the scrollbar's room beside the months
             bool hasScrollbar = false;
             float panelMain = 0;
         };
@@ -393,7 +379,7 @@ namespace UltraCanvas {
         float ViewportMain(const MultiLayout& ml) const;
         float ContentMain(const MultiLayout& ml) const;
         std::vector<std::pair<Rect2Df, long>> VisiblePanels(const MultiLayout& ml) const;
-        Rect2Df ThumbRect(const MultiLayout& ml) const;
+        void LayoutScrollbar(const MultiLayout& ml);
         void ClampScroll(const MultiLayout& ml);
         void AnimateScrollBy(float delta, const MultiLayout& ml);
         UCDate FirstCellFor(int year, int month) const;
@@ -457,9 +443,7 @@ namespace UltraCanvas {
         // a month and switching navigation mode position it directly.
         UltraCanvasSmoothScroll scrollAnim;
         UCDate scrollFrom, scrollTo;         // explicit scroll range (empty = derive)
-        bool draggingThumb = false;
-        float dragStartOffset = 0.0f;
-        Point2Df dragStartPos;
+        PaintedScrollbar scrollbar;
 
         std::vector<std::string> weekdayNames;   // Sunday-first, short
         std::vector<std::string> monthNamesLong;
@@ -492,7 +476,7 @@ namespace UltraCanvas {
         Color caretColor        = Colors::Black;
 
         float borderWidth   = 1.0f;
-        float cornerRadius   = 3.0f;
+        float cornerRadius   = ThemeRadius::Control;   // or a number of pixels
         float paddingLeft    = 8.0f;
         float buttonWidth    = 28.0f;
 
@@ -529,7 +513,7 @@ namespace UltraCanvas {
             : UltraCanvasDatePicker(identifier, -1, -1, w, h) {}
         explicit UltraCanvasDatePicker(const std::string& identifier)
             : UltraCanvasDatePicker(identifier, -1, -1, -1, -1) {}
-        ~UltraCanvasDatePicker() override = default;
+        ~UltraCanvasDatePicker() override;
 
         // ===== CONFIG =====
         void SetSelectionMode(DateSelectionMode mode);
@@ -546,6 +530,8 @@ namespace UltraCanvas {
         const std::string& GetDateFormat() const { return dateFormat; }
         // The hint shown while no date is in: reaches the field, whenever it
         // is set (until 2026-10 the field kept the hint it was made with).
+        // Until one is set it is "Select a date" in the current language,
+        // again when that changes.
         void SetPlaceholder(const std::string& text);
         const std::string& GetPlaceholder() const { return placeholder; }
 
@@ -618,7 +604,9 @@ namespace UltraCanvas {
         bool calendarOpen = false;
 
         std::string dateFormat = "yyyy-MM-dd";
-        std::string placeholder = "Select a date";
+        std::string placeholder;         // "Select a date", translated, until the application sets one
+        bool customPlaceholder = false;
+        int languageHandler = 0;         // UltraLocalisation change handler, removed in the destructor
         bool allowTextInput = true;
 
         // The editable field. Always present; read-only when typing does
@@ -648,7 +636,7 @@ namespace UltraCanvas {
         UltraCanvasDateRangePicker(const std::string& identifier, float x, float y, float w, float h);
         UltraCanvasDateRangePicker(const std::string& identifier, float w, float h)
             : UltraCanvasDateRangePicker(identifier, -1, -1, w, h) {}
-        ~UltraCanvasDateRangePicker() override = default;
+        ~UltraCanvasDateRangePicker() override;
 
         // ===== MODE =====
         void SetMode(DateRangePickerMode m);
@@ -664,6 +652,9 @@ namespace UltraCanvas {
 
         // ===== CONFIG =====
         void SetDateFormat(const std::string& fmt);
+        // The hints of the empty field(s). Until they are set they are
+        // "Check-in" and "Check-out" in the current language, again when
+        // that changes.
         void SetFieldLabels(const std::string& startLbl, const std::string& endLbl);
         void SetMinNights(int n);             // end >= start + n (default 1)
         void SetMaxNights(int n);             // <= 0 means unlimited
@@ -693,6 +684,8 @@ namespace UltraCanvas {
 
     private:
         void Rebuild();
+        void ResolveFieldLabels();       // the picker's own labels, in the current language
+        void ShowFieldLabels();          // startLabel / endLabel -> the fields' hints
         void LayoutFields();
         void ApplyConstraintsToCalendars();
         bool BaseSelectable(const UCDate& d) const;     // min/max + blocked + user predicate
@@ -713,8 +706,10 @@ namespace UltraCanvas {
         CalendarOrientation calOrientation = CalendarOrientation::Vertical;
         CalendarNavMode calNavMode = CalendarNavMode::Paged;
         std::string dateFormat = "yyyy-MM-dd";
-        std::string startLabel = "Check-in";
-        std::string endLabel = "Check-out";
+        std::string startLabel;          // "Check-in", translated, until SetFieldLabels
+        std::string endLabel;            // "Check-out", the same
+        bool customFieldLabels = false;
+        int languageHandler = 0;         // UltraLocalisation change handler, removed in the destructor
         std::set<long> blockedOrdinals;
         std::function<bool(const UCDate&)> userPredicate;
         DatePickerStyle style;

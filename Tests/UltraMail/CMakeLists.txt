@@ -15,7 +15,10 @@ set(ULTRAMAIL_TEST_SOURCES
     test_inlineimages.cpp
     test_messagefilter.cpp
     test_bodytext.cpp
+    test_prefetch.cpp
+    test_workers.cpp
     test_messagesort.cpp
+    test_datetext.cpp
     test_foldernames.cpp
     test_syncengine.cpp
     test_discovery.cpp
@@ -37,6 +40,7 @@ set(ULTRAMAIL_TEST_SOURCES
     test_paths.cpp
     test_storage.cpp
     test_securemime.cpp
+    test_accountremoval.cpp
     test_resulttext.cpp
     # The Settings window's preferences file: plain C++, no UI.
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Apps/UltraMail/ui/UltraMailPreferences.cpp

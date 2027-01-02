@@ -13,13 +13,10 @@
 // new start sent), stopped by their expiry, by their message (just before
 // it), by their stop, and by signing out.
 // Skips without python3, unless ULTRAIM_TEST_ZULIP_REQUIRED is set.
-// Version: 0.2.1 - reactions: left and taken back, counted per emoji, the organization's own by :name:
-// Version: 0.2.0 - typing indicators both ways; the typist's start told again until stop, message or expiry
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"
+#include "FakeProvider.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
@@ -661,7 +658,9 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     aliceEvents.Clear();
     UltraIMSendOptions photo;
     photo.clientMessageId = "client-photo";
-    CHECK(alice->SendImage("dm:11", UltraCanvas::PathToUtf8(png), "a photo", photo));
+    // (Its caption was corrected while it went up: Bob only ever sees the new one.)
+    CHECK(ChangeOnTheWay("zulip", "dm:11", "client-photo", "a foto", "a photo"));
+    CHECK(alice->SendImage("dm:11", UltraCanvas::PathToUtf8(png), "a foto", photo));
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& x) {
         return x.type == UltraIMEventType::MessageDelivered && x.message.clientMessageId == "client-photo";
     }, &e));
@@ -690,6 +689,20 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
         return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.attachment.isDownloaded;
     }, &e));
     CHECK(ReadBytes(e.message.attachment.localPath) == pngBytes);
+    // The caption changed once it is there, taken away and put back: the picture stays.
+    for (const std::string caption : {"a better photo", "", "a photo"}) {
+        CHECK(alice->EditMessage("dm:11", "client-photo", caption));
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.clientMessageId == "client-photo" &&
+                   x.message.isEdited && x.message.text == caption;
+        }, &e));
+        CHECK(e.message.type == UltraIMMessageType::Image && e.message.attachment.isDownloaded);
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.isEdited &&
+                   x.message.text == caption;
+        }, &e));
+        CHECK(e.message.type == UltraIMMessageType::Image && e.message.attachment.fileName == "photo.png");
+    }
 
     // Any file: a document with a name of another script.
     const fs::path pdf = base / UltraCanvas::PathFromUtf8("r\xC3\xA9sum\xC3\xA9 \xE0\xB8\x97\xE0\xB8\x94.pdf");

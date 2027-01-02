@@ -1,26 +1,13 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
-// Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
-// Version: 1.21.0 - ScrollTo measures the rows first: a row that came on show since the last
-//                  frame (its parent opened through TreeNode::Expand) is reached, not stopped
-//                  short of at the old end of the list
-// Version: 1.20.0 - a finger's drag scrolls the rows; one on the scrollbar is the bar's
-// Version: 1.19.0 - SetNodeVisible: shows / hides a node and measures the rows again
-// Version: 1.18.0 - the stock selection blue drawn as the theme's accent (UltraCanvasTheme::Accented)
-// Version: 1.17.0 - SelectedRowTextColor: a selected row's text contrasts with the selection
-// Version: 1.11.0 - the +/- box in its own border and symbol colours (SetExpandButtonColors)
-// Version: 1.8.0 - TreeExpanderStyle::Chevron, the expand button as an arrow
-// Version: 1.7.0 - a loading row (TreeNodeData::loading) slides a thin bar along its foot
-// Version: 1.6.0 - SetFilterText: rows hidden by a filter (TreeNode::IsShown)
-// Version: 1.5.0 - keys read UCKeys and work once the tree is focused; focus ring
-// Version: 1.3.0 - GetRequiredWidth, the width the widest row on show needs
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasTooltipManager.h"
 #include "HTMLReader/HTMLDocument.h"   // HTML::ExtractPlainText: what a markup row shows
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -28,7 +15,6 @@
 #include <unordered_map>
 #include <algorithm>
 #include <cmath>
-#include <cctype>
 
 namespace UltraCanvas {
     TreeNode::TreeNode(const TreeNodeData &nodeData, TreeNode *parentNode)
@@ -149,25 +135,13 @@ namespace UltraCanvas {
         return visible;
     }
 
-    namespace {
-        // Case-insensitive lexicographic less-than (ASCII), matching the
-        // std::tolower idiom used elsewhere in the framework.
-        bool CaseInsensitiveTextLess(const std::string &a, const std::string &b) {
-            return std::lexicographical_compare(
-                    a.begin(), a.end(), b.begin(), b.end(),
-                    [](unsigned char c1, unsigned char c2) {
-                        return std::tolower(c1) < std::tolower(c2);
-                    });
-        }
-    }
-
     void TreeNode::SortChildNodes(bool recursive, bool ascending) {
         std::sort(children.begin(), children.end(),
                   [ascending](const std::unique_ptr<TreeNode> &a,
                               const std::unique_ptr<TreeNode> &b) {
                       return ascending
-                             ? CaseInsensitiveTextLess(a->data.text, b->data.text)
-                             : CaseInsensitiveTextLess(b->data.text, a->data.text);
+                             ? UltraLocalisation::CompareText(a->data.text, b->data.text) < 0
+                             : UltraLocalisation::CompareText(b->data.text, a->data.text) < 0;
                   });
         if (recursive) {
             for (auto &child: children) {
@@ -192,7 +166,7 @@ namespace UltraCanvas {
                                      ? a->data.accessSequence < b->data.accessSequence
                                      : a->data.accessSequence > b->data.accessSequence;
                           }
-                          return CaseInsensitiveTextLess(a->data.text, b->data.text);
+                          return UltraLocalisation::CompareText(a->data.text, b->data.text) < 0;
                       });
             if (recursive) {
                 for (auto &child: children) {
@@ -1098,16 +1072,7 @@ namespace UltraCanvas {
             UpdateRowTooltip(event, nullptr);
         }
 
-        if (verticalScrollbar->IsVisible()) {
-            auto sbB = verticalScrollbar->GetBounds();
-            if (sbB.Contains(event.pointer) || verticalScrollbar->IsDragging()) {
-                UCEvent localEvent = event;
-                localEvent.pointer = event.pointer - sbB.TopLeft();
-                if (verticalScrollbar->OnEvent(localEvent)) {
-                    return true;
-                }
-            }
-        }
+        if (verticalScrollbar->TakeFromView(event)) return true;
 
         // The floating scroll buttons sit on top of the rows, so they get first
         // refusal on pointer events inside their rects.
@@ -1256,6 +1221,10 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTreeView::Render(IRenderContext *ctx, const Rect2Df& dirtyRect) {
+        // Another width of the scrollbars in the theme since they were placed
+        if (verticalScrollbar->IsVisible() && verticalScrollbar->GetWidth() != verticalScrollbar->GetStyle().Gutter()) {
+            UpdateScrollbars();
+        }
         // Draw background / border
         UltraCanvasUIElement::Render(ctx, dirtyRect);
         // Build local-space content rect (ctx is translated to element origin)
@@ -1337,7 +1306,7 @@ namespace UltraCanvas {
             int localPaddingY = GetBorderTopWidth();
             int paddingW = GetWidth() - GetTotalBorderHorizontal();
             int paddingH = GetHeight() - GetTotalBorderVertical();
-            int scrollbarWidth = verticalScrollbar->GetStyle().trackSize;
+            int scrollbarWidth = verticalScrollbar->GetStyle().Gutter();
             int sbX = localPaddingX + paddingW - scrollbarWidth;
             int sbY = localPaddingY + headerHeight;
             int sbHeight = paddingH - headerHeight;
@@ -2102,10 +2071,19 @@ namespace UltraCanvas {
             // Route through the scrollbar so wheel scrolling is smoothly
             // animated; one line step = one row, wheelScrollLines rows/notch.
             verticalScrollbar->GetStyleRef().scrollSpeed = std::max(1, rowHeight);
-            return verticalScrollbar->ScrollByWheel(event.wheelDelta);
+            return verticalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         int scrollAmount = event.wheelDelta * rowHeight * 3; // Scroll 3 rows per wheel notch
         ScrollBy(-scrollAmount);
+        return true;
+    }
+
+    bool UltraCanvasTreeView::OnWheelTravel(const UCEvent &event) {
+        // The rows follow a touchpad's travel as it comes, through the
+        // scrollbar; a tree with no bar showing has nothing to scroll and
+        // leaves the travel to the view around it.
+        if (IsDisabled() || !IsVisible() || !verticalScrollbar->IsVisible()) return false;
+        HandleMouseWheel(event);
         return true;
     }
 
@@ -2197,16 +2175,23 @@ namespace UltraCanvas {
                     ExpandFirstChildNode(focusedNode);
                 }
                 return true;
-            case UCKeys::Space:
+            case UCKeys::Space: {
+                const bool ticks = showCheckboxes && focusedNode->data.showCheckbox;
+                // Ctrl+Space adds the row to a multi-selection. Any other
+                // modifier makes it somebody's shortcut (Super+Space is the
+                // next keyboard layout), not the tree's key.
+                const bool adds = event.ctrl && !ticks && selectionMode == TreeSelectionMode::Multiple;
+                if (event.alt || event.meta || (event.ctrl && !adds)) return false;
                 // With check flags on, the space bar is the keyboard equivalent of
                 // clicking the box - the row is already focused, so selecting it
                 // again would do nothing visible.
-                if (showCheckboxes && focusedNode->data.showCheckbox) {
+                if (ticks) {
                     ToggleNodeCheck(focusedNode);
                 } else {
-                    SelectNode(focusedNode, event.ctrl && selectionMode == TreeSelectionMode::Multiple);
+                    SelectNode(focusedNode, adds);
                 }
                 return true;
+            }
             case UCKeys::Home: {
                 TreeNode *first = GetFirstVisibleNode();
                 while (IsSteppedOverByKeys(first)) first = GetNextVisibleNode(first);
@@ -2406,7 +2391,7 @@ namespace UltraCanvas {
 
     void UltraCanvasTreeView::CreateScrollbar() {
         verticalScrollbar = std::make_shared<UltraCanvasScrollbar>(
-                GetIdentifier() + "_vscroll", 0, 0, scrollbarStyle.trackSize, 100,
+                GetIdentifier() + "_vscroll", 0, 0, scrollbarStyle.Gutter(), 100,
                 ScrollbarOrientation::Vertical);
         verticalScrollbar->onScrollChange = [this](int pos) {
             scrollAnim.Cancel();   // the scrollbar owns the position here
@@ -2414,6 +2399,7 @@ namespace UltraCanvas {
             RequestRedraw();
         };
         verticalScrollbar->SetStyle(scrollbarStyle);
+        verticalScrollbar->SetView(this);
         verticalScrollbar->SetVisible(false);
     }
 
@@ -2422,7 +2408,7 @@ namespace UltraCanvas {
         if (verticalScrollbar) {
             verticalScrollbar->SetStyle(scrollbarStyle);
         }
-        // The track size feeds row width (rows shrink by sbWidth) and the
+        // The bar's width feeds row width (rows shrink by sbWidth) and the
         // scrollbar's own bounds, both resolved in UpdateScrollbars().
         UpdateScrollbars();
         RequestRedraw();

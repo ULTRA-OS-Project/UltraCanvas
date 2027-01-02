@@ -5,8 +5,6 @@
 // file display lists such a file under its own name and size, and fetches it
 // before opening it. Off iOS the folder calls answer that there is nothing
 // to keep and nothing to fetch.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"
@@ -110,6 +108,20 @@ int main() {
               "nor a path that does not exist");
     }
 
+    std::cout << "\nThe stand-in's path for a file's\n";
+    {
+        const std::string file = PathToUtf8(root / "Report 2026.pdf");
+        const std::string standIn = FolderAccess::CloudPlaceholderPath(file);
+        Check(standIn == PathToUtf8(root / ".Report 2026.pdf.icloud"),
+              "beside the file, \".<name>.icloud\" -> \"" + standIn + "\"");
+        std::string name;
+        uint64_t size = 0;
+        WriteTextFile(PathFromUtf8(standIn), PlaceholderPlist("Report 2026.pdf", 9));
+        Check(FolderAccess::ReadCloudPlaceholder(standIn, name, size) && name == "Report 2026.pdf",
+              "and it reads back as that file");
+        Check(FolderAccess::CloudPlaceholderPath("").empty(), "no name, no stand-in");
+    }
+
 #ifndef ULTRACANVAS_IOS
     std::cout << "\nOff iOS\n";
     Check(!FolderAccess::Supported(), "folder access is not offered");
@@ -121,6 +133,12 @@ int main() {
     FolderAccess::Download(PathToUtf8(root / "Report.pdf"),
                            [&](bool ok, const std::string&) { called = true; okSeen = ok; });
     Check(called && okSeen, "and a download reports success at once");
+    std::string why = "unchanged";
+    bool asked = false;
+    Check(FolderAccess::DownloadNow(PathToUtf8(root / "Report.pdf"), why,
+                                    [&]() { asked = true; return true; }) &&
+                  why.empty() && !asked,
+          "a worker's download returns at once, with no reason and no Cancel asked");
 #endif
 
     fs::remove_all(root, ec);

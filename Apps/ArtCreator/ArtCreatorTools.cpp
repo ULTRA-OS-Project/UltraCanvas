@@ -3,57 +3,6 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
-// Version: 1.13.0 - the line width field is a list of widths (0 to 36 pt) and a field to type any other in,
-//                  applied as it is typed; with the drawing tools it changes the selected shapes too;
-//                  0 is no line
-// Version: 1.12.2 - the wave forms Triangle and Square have their own catalogue entries, apart from
-//                   the arrowhead shapes of the same English names (a square wave is no "Quadrat")
-// Version: 1.12.1 - the line gallery's own logic moved to ArtCreatorLineGallery.h (header-only, tested)
-// Version: 1.12.0 - options shown as what they do: the line's arrowheads, profile, brush and dashes (a new
-//                  option) as rendered samples in their lists, a bevel's profile and a colour run
-//                  likewise; a choice of a few as a switch of icons, a yes-or-no as an icon that
-//                  stays pressed
-// Version: 1.11.0 - cropping as the Selector's middle handles: a click on the selected picture steps
-//                  Scale, Crop, Rotate, the handles switch (three icons) stands in both tools'
-//                  options, and the Crop tool's handles are crop marks, not squares
-// Version: 1.10.0 - the tools' options are cells of the option bar (ArtOptionBar), two rows of them,
-//                  not rows of a card: every ArtOptionWidgets helper makes either
-// Version: 1.9.1 - the Speech Bubble's Tail option adds Swept and Flush (the flush tail's first tip
-//                 straight down from the body's left side; no bend grip)
-// Version: 1.9.0 - option dropdowns, checkboxes and length fields in the labels' 11 pt (SetFontSize, kept
-//                 through a theme change); the line width row (a field from 0.25 pt and a sample at the zoom); the
-//                 Spiral and Wave tools, whose options reshape the selected spirals and waves,
-//                 and a wave's grip that sets the length of a full wave; the Speech Bubble tool,
-//                 its tail's tip a grip, its tail straight, curved (a second grip bends it) or a
-//                 thought bubble's shrinking dots (how many an option), its body rounded, oval
-//                 or a cloud of puffs; the Crop tool (a picture's crop as a ClipView keyhole,
-//                 eight handles, the whole picture faint while dragging); a double-click on a
-//                 picture with the Selector crops it
-// Version: 1.8.0 - rounded corners: Rectangle and Quick Shape share a Rounded corners section (a
-//                 switch and the radius in the page's unit) that rounds new shapes and the
-//                 selected ones, and two round grips on a shape's first corner that round
-//                 its corners when dragged along its sides
-// Version: 1.7.0 - the Text tool types on the page (requestText at a point or in the clicked
-//                 text), its options on the window's text bar instead of a card; a
-//                 double-click on a text with the Selector opens it for typing
-// Version: 1.6.1 - the icon bars' dividers take their room from the toolbar's groupSpacing
-// Version: 1.6.0 - the Selector turns the selection by the rotation handle (the frame hidden
-//                 while it turns, the angle in the status line), a Dial / Stem switch for
-//                 that handle, a moved rotation centre goes with a moved selection, and the
-//                 edge handles skew along the frame's own edges
-// Version: 1.5.0 - the Selector's sections each in a rounded framed group box, captioned
-//                 small at the right of its top line; Scale / Rotate with icons; 1 px
-//                 above and below the icon bars
-// Version: 1.4.0 - the Selector's panel: a Scale / Rotate switch that follows the handles,
-//                 Arrange, Align and Distribute as flat icon bars greyed until the
-//                 selection is large enough; quieter captions with air above them, and
-//                 text buttons sharing their row's width equally
-// Version: 1.3.0 - the selector's handles keep the aspect ratio under the transform bar's lock
-//                 (an edge handle scales both ways about its middle; shift frees a corner)
-// Version: 1.2.2 - the arrow keys nudge by one icon pixel in icon mode
-// Version: 1.2.1 - the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
-// Version: 1.2.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorTools.h"
@@ -280,6 +229,7 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
     slider->SetStep(step);
     slider->SetValue(value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    slider->SetFocusOnClick(false);   // the canvas keeps the keys: the arrows nudge, Space pans
     if (inBar) slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     else slider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(slider);
@@ -361,7 +311,7 @@ void AddButtonRow(UltraCanvasContainer& panel, const std::string& id,
         auto btn = std::make_shared<UltraCanvasButton>(id + "-" + std::to_string(i++), 0, 0, 0, inBar ? kCellH : kButtonH, b.first);
         ButtonStyle st = btn->GetStyle();
         st.fontSize = 11.0f;
-        st.cornerRadius = 5.0f;
+        st.cornerRadius = ThemeRadius::Control;
         btn->SetStyle(st);
         if (inBar) btn->SetPadding(1, 8);
         btn->onClick = b.second;
@@ -406,7 +356,7 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
             ButtonStyle flat = b->GetStyle();
             flat.normalColor = Colors::Transparent;
             flat.borderWidth = 0;
-            flat.cornerRadius = 5.0f;
+            flat.cornerRadius = ThemeRadius::Control;
             flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
             flat.pressedColor = look.dark ? Color(255, 255, 255, 40) : Color(0, 0, 0, 30);
             b->SetStyle(flat);
@@ -453,7 +403,7 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
         b->SetElementSize(Size2Df(kIconButton, kIconButton));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         ButtonStyle flat = b->GetStyle();
-        flat.cornerRadius = 6.0f;
+        flat.cornerRadius = ThemeRadius::Control;
         flat.pressedColor = ArtLook(Colors::ListRowSelected);
         b->SetStyle(flat);
         // The icons are drawn dark grey: under a dark look, in the ink.
@@ -489,7 +439,7 @@ std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, co
     // right.
     box->SetFrameStyle(GroupBoxFrameStyle::Framed);
     box->SetTitleAlignment(GroupBoxTitleAlignment::Right);
-    st.cornerRadius = 10.0f;
+    st.cornerRadius = ThemeRadius::Surface;
     st.backgroundColor = GroupBoxVisualStyle::SectionPageColor();
     st.titleIndent = 10.0f;
     st.titleGap = 3.0f;
@@ -663,7 +613,7 @@ std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& pan
     auto sw = CreateSegmentedControl(id, 0, 0, 0, inBar ? kCellH : kButtonH);
     SegmentedControlStyle st = sw->GetStyle();
     st.fontSize = 11.0f;
-    st.cornerRadius = 5.0f;
+    st.cornerRadius = ThemeRadius::Control;
     st.paddingVertical = inBar ? 2 : 3;
     st.iconAsMask = true;
     st.iconSpacing = 5;
@@ -732,7 +682,7 @@ std::shared_ptr<UltraCanvasSegmentedControl> AddIconSwitch(UltraCanvasContainer&
     auto sw = CreateSegmentedControl(id, 0, 0, width, inBar ? kCellH : kButtonH);
     SegmentedControlStyle st = sw->GetStyle();
     st.fontSize = 11.0f;
-    st.cornerRadius = 5.0f;
+    st.cornerRadius = ThemeRadius::Control;
     st.paddingVertical = inBar ? 2 : 3;
     st.iconAsMask = true;
     sw->SetStyle(st);
@@ -770,7 +720,7 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconToggles(UltraCanvasContai
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         // On is the accent, as a wash: as the tool in use in the palette.
         ButtonStyle st = b->GetStyle();
-        st.cornerRadius = 5.0f;
+        st.cornerRadius = ThemeRadius::Control;
         st.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
         st.pressedColor = look.roles.accent.WithAlpha(look.dark ? 110 : 70);
         b->SetStyle(st);
@@ -807,6 +757,42 @@ void ApplyNewShapeStyle(VectorElement& element, const ArtToolContext& ctx) {
         element.Style.Stroke = st;
     } else {
         element.Style.Stroke.reset();
+    }
+}
+
+bool GradientEnds(const VectorElement& e, Point2Dd& a, Point2Dd& b) {
+    if (!e.Style.Fill.has_value()) return false;
+    auto* g = std::get_if<GradientData>(&*e.Style.Fill);
+    if (!g) return false;
+    if (auto* l = std::get_if<LinearGradientData>(g)) {
+        if (l->Units != GradientUnits::UserSpaceOnUse) return false;
+        a = e.LocalToGlobal(l->Start); b = e.LocalToGlobal(l->End);
+        return true;
+    }
+    if (auto* r = std::get_if<RadialGradientData>(g)) {
+        if (r->Units != GradientUnits::UserSpaceOnUse) return false;
+        a = e.LocalToGlobal(r->Center);
+        b = e.LocalToGlobal(Point2Dd(r->Center.x + r->Radius, r->Center.y));
+        return true;
+    }
+    return false;
+}
+
+void SetGradient(VectorElement& e, bool radial, const Point2Dd& from, const Point2Dd& to, const std::vector<GradientStop>& stops) {
+    const Point2Dd la = e.GlobalToLocal(from), lb = e.GlobalToLocal(to);
+    if (radial) {
+        RadialGradientData r;
+        r.Units = GradientUnits::UserSpaceOnUse;
+        r.Center = r.FocalPoint = la;
+        r.Radius = static_cast<float>(std::max(1.0, std::hypot(lb.x - la.x, lb.y - la.y)));
+        r.Stops = stops;
+        e.Style.Fill = GradientData{r};
+    } else {
+        LinearGradientData l;
+        l.Units = GradientUnits::UserSpaceOnUse;
+        l.Start = la; l.End = lb;
+        l.Stops = stops;
+        e.Style.Fill = GradientData{l};
     }
 }
 
@@ -1373,37 +1359,39 @@ public:
                   });
         handleStyle->SetTooltip(Tr("Rotation handle: a dial of degrees round the centre, or a stem to a knob beyond the frame"));
         // The order in the stack above, the spacing below it.
+        // The buttons are the menus' commands.
+        const auto run = [&ctx](const char* id) { return [&ctx, id]() { if (ctx.runCommand) ctx.runCommand(id); }; };
         auto arrange = AddSection(panel, "ac-sel-arrange", Tr("Arrange"));
         arrangeButtons = AddIconBar(*arrange, "ac-sel-z", {
-            { icon("to-front.svg"), Tr("Bring to front"), [&ctx]() { Reorder(ctx, ZOrderMove::ToFront, Tr("Bring to Front")); } },
-            { icon("forward.svg"), Tr("Bring forward"), [&ctx]() { Reorder(ctx, ZOrderMove::Forward, Tr("Bring Forward")); } },
-            { icon("backward.svg"), Tr("Send backward"), [&ctx]() { Reorder(ctx, ZOrderMove::Backward, Tr("Send Backward")); } },
-            { icon("to-back.svg"), Tr("Send to back"), [&ctx]() { Reorder(ctx, ZOrderMove::ToBack, Tr("Send to Back")); } },
+            { icon("to-front.svg"), Tr("Bring to front"), run("arrange.to-front") },
+            { icon("forward.svg"), Tr("Bring forward"), run("arrange.forward") },
+            { icon("backward.svg"), Tr("Send backward"), run("arrange.backward") },
+            { icon("to-back.svg"), Tr("Send to back"), run("arrange.to-back") },
         });
         distributeButtons = AddIconBar(*arrange, "ac-sel-di", {
-            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalCenters); } },
-            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalCenters); } },
+            { icon("distribute-h.svg"), Tr("Horizontal centres evenly"), run("distribute.hcentres") },
+            { icon("distribute-v.svg"), Tr("Vertical centres evenly"), run("distribute.vcentres") },
             { "", "", nullptr },
-            { icon("space-h.svg"), Tr("Equal horizontal gaps"), [&ctx]() { Distribute(ctx, DistributeMode::HorizontalGaps); } },
-            { icon("space-v.svg"), Tr("Equal vertical gaps"), [&ctx]() { Distribute(ctx, DistributeMode::VerticalGaps); } },
+            { icon("space-h.svg"), Tr("Equal horizontal gaps"), run("distribute.hgaps") },
+            { icon("space-v.svg"), Tr("Equal vertical gaps"), run("distribute.vgaps") },
         });
         // Across in the upper row, down in the lower.
         auto alignBox = AddSection(panel, "ac-sel-align", Tr("Align"));
         auto align = AddIconBar(*alignBox, "ac-sel-al", {
-            { icon("align-left.svg"), Tr("Align left edges"), [&ctx]() { Align(ctx, AlignMode::Left); } },
-            { icon("align-hcentre.svg"), Tr("Align horizontal centres"), [&ctx]() { Align(ctx, AlignMode::HorizontalCenter); } },
-            { icon("align-right.svg"), Tr("Align right edges"), [&ctx]() { Align(ctx, AlignMode::Right); } },
+            { icon("align-left.svg"), Tr("Align left edges"), run("align.left") },
+            { icon("align-hcentre.svg"), Tr("Align horizontal centres"), run("align.hcentre") },
+            { icon("align-right.svg"), Tr("Align right edges"), run("align.right") },
             { "", "", nullptr },
-            { icon("align-page.svg"), Tr("Centre on page"), [&ctx]() { CentreOnPage(ctx); } },
+            { icon("align-page.svg"), Tr("Centre on page"), run("align.page") },
         });
         // The page centres a single object too; the edges need two.
         pageButton = align.back();
         align.pop_back();
         alignButtons = align;
         const auto down = AddIconBar(*alignBox, "ac-sel-alv", {
-            { icon("align-top.svg"), Tr("Align top edges"), [&ctx]() { Align(ctx, AlignMode::Top); } },
-            { icon("align-vcentre.svg"), Tr("Align vertical centres"), [&ctx]() { Align(ctx, AlignMode::VerticalCenter); } },
-            { icon("align-bottom.svg"), Tr("Align bottom edges"), [&ctx]() { Align(ctx, AlignMode::Bottom); } },
+            { icon("align-top.svg"), Tr("Align top edges"), run("align.top") },
+            { icon("align-vcentre.svg"), Tr("Align vertical centres"), run("align.vcentre") },
+            { icon("align-bottom.svg"), Tr("Align bottom edges"), run("align.bottom") },
         });
         alignButtons.insert(alignButtons.end(), down.begin(), down.end());
         UpdateButtons(ctx);
@@ -1433,41 +1421,6 @@ private:
     void SyncModeSwitch(ArtToolContext& ctx) {
         const int index = ctx.canvas->GetHandleMode() == VectorHandleMode::Rotate ? kHandlesRotate : kHandlesScale;
         if (modeSwitch && modeSwitch->GetSelectedIndex() != index) modeSwitch->SetSelectedIndex(index);
-    }
-
-    // As the Arrange menu's: inside one history edit, the selection found
-    // again in the snapshot afterwards.
-    static void Reorder(ArtToolContext& ctx, ZOrderMove move, const std::string& label) {
-        if (ctx.selection->Empty()) return;
-        auto ids = ctx.selection->Ids();
-        ctx.history->Record(label, [&]() { ReorderElements(ctx.selection->Elements(), move); });
-        ReselectByIds(ctx, ids);
-    }
-
-    static void Align(ArtToolContext& ctx, AlignMode mode) {
-        if (ctx.selection->Count() < 2) return;
-        auto ids = ctx.selection->Ids();
-        ctx.history->Record(Tr("Align"), [&]() { AlignElements(ctx.selection->Elements(), mode); });
-        ReselectByIds(ctx, ids);
-    }
-
-    static void CentreOnPage(ArtToolContext& ctx) {
-        auto doc = ctx.getDocument ? ctx.getDocument() : nullptr;
-        if (ctx.selection->Empty() || !doc) return;
-        auto ids = ctx.selection->Ids();
-        const Rect2Dd page(0, 0, doc->Size.width, doc->Size.height);
-        ctx.history->Record(Tr("Centre on Page"), [&]() {
-            AlignElements(ctx.selection->Elements(), AlignMode::HorizontalCenter, page);
-            AlignElements(ctx.selection->Elements(), AlignMode::VerticalCenter, page);
-        });
-        ReselectByIds(ctx, ids);
-    }
-
-    static void Distribute(ArtToolContext& ctx, DistributeMode mode) {
-        if (ctx.selection->Count() < 3) return;
-        auto ids = ctx.selection->Ids();
-        ctx.history->Record(Tr("Distribute"), [&]() { DistributeElements(ctx.selection->Elements(), mode); });
-        ReselectByIds(ctx, ids);
     }
 
     void DragHandle(ArtToolContext& ctx, const VectorPointerEvent& e) {
@@ -2274,7 +2227,7 @@ protected:
         toggle->SetPressed(o.roundCorners);
         toggle->SetTooltip(Tr("Round the corners of rectangles, polygons and stars"));
         ButtonStyle st = toggle->GetStyle();
-        st.cornerRadius = 6.0f;
+        st.cornerRadius = ThemeRadius::Control;
         st.pressedColor = ArtLook(Colors::ListRowSelected);
         toggle->SetStyle(st);
         const UltraCanvasTheme& look = UltraCanvasTheme::Current();
@@ -3848,26 +3801,6 @@ private:
         SetPatternTileCorners(*p, ltl, ltr, lbl);
     }
 
-    // The gradient's start and end in document space (linear: start / end;
-    // radial: centre / a point on the radius).
-    static bool GradientEnds(const VectorElement& e, Point2Dd& a, Point2Dd& b) {
-        if (!e.Style.Fill.has_value()) return false;
-        auto* g = std::get_if<GradientData>(&*e.Style.Fill);
-        if (!g) return false;
-        if (auto* l = std::get_if<LinearGradientData>(g)) {
-            if (l->Units != GradientUnits::UserSpaceOnUse) return false;
-            a = e.LocalToGlobal(l->Start); b = e.LocalToGlobal(l->End);
-            return true;
-        }
-        if (auto* r = std::get_if<RadialGradientData>(g)) {
-            if (r->Units != GradientUnits::UserSpaceOnUse) return false;
-            a = e.LocalToGlobal(r->Center);
-            b = e.LocalToGlobal(Point2Dd(r->Center.x + r->Radius, r->Center.y));
-            return true;
-        }
-        return false;
-    }
-
     static void SetGradientEnds(VectorElement& e, const Point2Dd& a, const Point2Dd& b) {
         auto* g = std::get_if<GradientData>(&*e.Style.Fill);
         if (!g) return;
@@ -3891,22 +3824,7 @@ private:
     }
 
     void ApplyGradient(ArtToolContext& ctx, VectorElement& e, const Point2Dd& from, const Point2Dd& to) {
-        const auto stops = StopsFor(ctx, e);
-        const Point2Dd la = e.GlobalToLocal(from), lb = e.GlobalToLocal(to);
-        if (ctx.options->fillKind == 2) {
-            RadialGradientData r;
-            r.Units = GradientUnits::UserSpaceOnUse;
-            r.Center = r.FocalPoint = la;
-            r.Radius = static_cast<float>(std::max(1.0, std::hypot(lb.x - la.x, lb.y - la.y)));
-            r.Stops = stops;
-            e.Style.Fill = GradientData{r};
-        } else {
-            LinearGradientData l;
-            l.Units = GradientUnits::UserSpaceOnUse;
-            l.Start = la; l.End = lb;
-            l.Stops = stops;
-            e.Style.Fill = GradientData{l};
-        }
+        SetGradient(e, ctx.options->fillKind == 2, from, to, StopsFor(ctx, e));
     }
 
     ElementPtr target;

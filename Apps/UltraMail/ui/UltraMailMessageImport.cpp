@@ -1,18 +1,21 @@
 // Apps/UltraMail/ui/UltraMailMessageImport.cpp
 // A message file as the RFC 5322 message Import uploads - see
 // UltraMailMessageImport.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailMessageImport.h"
 
 #include "UltraCanvasOutlookMessage.h"
+#include <UltraLocalisation/UltraLocalisation.h>
 #include <UltraNet/UltraNetMime.h>
 
 #include <algorithm>
 #include <cctype>
 
 namespace UltraMail {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace {
 
@@ -107,20 +110,20 @@ bool MessageFileToRfc822(const std::string& fileName, const std::vector<uint8_t>
         UltraCanvas::UCOutlookMessage msg;
         std::string why;
         if (!msg.LoadFromMemory(bytes, why)) {
-            error = "It is not an Outlook message (" + why + ").";
+            error = TrF("It is not an Outlook message ({0}).", why);
             return false;
         }
         raw = OutlookToRfc822(msg);
         return true;
     }
     if (ext != "eml" && ext != "emlx") {
-        error = "UltraMail imports .eml, .emlx and .msg files.";
+        error = Tr("UltraMail imports .eml, .emlx and .msg files.");
         return false;
     }
     std::string text(bytes.begin(), bytes.end());
     if (ext == "emlx") text = MessageOfEmlx(text);
     if (!LooksLikeMessage(text)) {
-        error = "It holds no e-mail message.";
+        error = Tr("It holds no e-mail message.");
         return false;
     }
     raw = std::move(text);

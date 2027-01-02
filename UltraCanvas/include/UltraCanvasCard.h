@@ -16,8 +16,6 @@
 // buttons, laid out as a flex column; this class adds the structure, the
 // states and the surface.
 //
-// Version: 1.1.0 - CardStyle::FromTheme, ApplyTheme: the card follows the theme; a SetStyle by hand stops the following
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 #include "UltraCanvasContainer.h"
@@ -38,11 +36,17 @@ namespace UltraCanvas {
         Color highlightBorderColor = Colors::Selection;        // highlighted or selected
         float borderWidth          = 1.0f;
         float highlightBorderWidth = 2.0f;
-        float cornerRadius         = 10.0f;
+        float cornerRadius         = ThemeRadius::Surface;   // or a number of pixels
         float padding              = 12.0f;
         float gap                  = 8.0f;        // between header, content and actions
         float iconSize             = 32.0f;
         float iconGap              = 10.0f;
+        // A rounded tile behind the icon, which is drawn iconPadding inside
+        // it: an icon made for white paper - a website's - can be read on a
+        // dark card then. Transparent: no tile.
+        Color iconBackgroundColor  = Colors::Transparent;
+        float iconPadding          = 0.0f;
+        float iconCornerRadius     = ThemeRadius::Control;
         FontStyle titleFont;                       // bold 14 by default
         FontStyle subtitleFont;                    // 12 by default
         Color titleColor           = Color(30, 30, 36, 255);

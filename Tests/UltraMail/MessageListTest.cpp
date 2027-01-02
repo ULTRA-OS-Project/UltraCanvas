@@ -15,10 +15,16 @@
 // out from here hands the selection to the one after it.
 //
 // The filter panel beside the search field narrows the list by an address,
-// the subject and a span of days, together.
+// the subject and a span of days, together. Its two date fields show a whole
+// date however narrow the list is: there its Clear button goes under them.
+// The list's title ends in "…" there when it is too long, and the whole of it
+// is the tooltip under the pointer.
 //
 // The search field finds a word in the text of the downloaded messages, read
 // off the UI thread, as well as in the sender and the subject.
+//
+// While a message is read, the five below it and the two above are made
+// ready: those on this computer read ahead, the others asked for.
 //
 // A deletion shows while the server works on it: the rows red and counted in
 // the title, each one out of the list as the server confirms it.
@@ -28,22 +34,19 @@
 //
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
-// Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
-// Version: 1.3.0 - so does what the search field holds
-// Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
-// Version: 1.1.0 - the search field looks in the messages' text
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDatePicker.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasListView.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSplitPane.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasWindow.h"
 #include "UltraMailMailView.h"
 #include "UltraMailStorage.h"
@@ -57,6 +60,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -119,6 +123,7 @@ UCEvent Key(UCKeys key, bool shift = false, bool ctrl = false) {
 class TestApplication : public UltraCanvasApplication {
 public:
     using UltraCanvasApplicationBase::ProcessPostedTasks;
+    using UltraCanvasApplicationBase::ProcessTimers;
 };
 
 std::vector<int64_t> Uids(const std::vector<MessageEnvelope>& mail) {
@@ -336,6 +341,80 @@ int main() {
     view.SetCriteria({});
     TEST("no condition: everything again", view.ShownMessages().size() == 81);
 
+    // ----- its date fields, in a wide and in the narrowest list -----
+    auto* split = dynamic_cast<UltraCanvasSplitPane*>(root->FindChildById("mailInnerSplit"));
+    auto* from  = dynamic_cast<UltraCanvasDatePicker*>(root->FindChildById("messageFilterFrom"));
+    auto* to    = dynamic_cast<UltraCanvasDatePicker*>(root->FindChildById("messageFilterTo"));
+    auto* clear = root->FindChildById("messageFilterClear");
+    TEST("the panel has its date fields and its Clear button", split && from && to && clear);
+    if (funnel && panel && split && from && to && clear) {
+        funnel->onClick();
+        const auto topOf    = [](UltraCanvasUIElement* e) { return e->GetPositionInWindow().y; };
+        const auto bottomOf = [&](UltraCanvasUIElement* e) { return topOf(e) + e->GetHeight(); };
+        const auto rightOf  = [](UltraCanvasUIElement* e) { return e->GetPositionInWindow().x + e->GetWidth(); };
+        // What a field needs for a whole date, beside its margin and button.
+        IRenderContext* ctx = window->GetRenderContext();
+        ctx->SetFontFace(from->GetStyle().fontFamily, FontWeight::Normal, FontSlant::Normal);
+        ctx->SetFontSize(from->GetStyle().fontSize);
+        const float needed = static_cast<float>(ctx->GetTextLineWidth("2026-12-24"))
+                           + from->GetStyle().paddingLeft + from->GetStyle().buttonWidth;
+
+        split->SetPaneFixedSize(0, 520);
+        frames();
+        TEST("a wide list has the dates and Clear in one row",
+             bottomOf(clear) <= bottomOf(from) + 1 && bottomOf(to) <= bottomOf(from) + 1);
+        TEST("a wide list's date fields show a whole date", from->GetWidth() >= needed && to->GetWidth() >= needed);
+        split->SetPaneFixedSize(0, 300);
+        frames();
+        std::cerr << "      300 px: fields " << from->GetWidth() << " / " << to->GetWidth()
+                  << ", a date needs " << needed << std::endl;
+        TEST("the narrowest list's date fields show a whole date",
+             from->GetWidth() >= needed && to->GetWidth() >= needed);
+        TEST("... beside each other, with Clear under them",
+             topOf(from) == topOf(to) && topOf(clear) >= bottomOf(from));
+        TEST("... all of it inside the panel, and the list under it",
+             bottomOf(clear) <= bottomOf(panel) + 1 && rightOf(to) <= rightOf(panel) + 1
+             && topOf(list) >= bottomOf(clear));
+        funnel->onClick();
+
+        // ----- the list's title there: all 81 selected make it a long one -----
+        list->OnEvent(Key(UCKeys::A, /*shift=*/false, /*ctrl=*/true));
+        frames();
+        const std::string mark = "\xE2\x80\xA6";
+        const std::string whole = box->GetTitle();
+        const std::string cut   = box->GetShownTitle();
+        std::cerr << "      300 px: \"" << cut << "\" of \"" << whole << "\"" << std::endl;
+        TEST("a title too long for the list ends in an ellipsis",
+             whole.find("81 selected") != std::string::npos && cut != whole
+             && cut.size() > mark.size() && cut.compare(cut.size() - mark.size(), mark.size(), mark) == 0);
+        const auto pointAt = [&](UCEventType type, int x, int y) {
+            UCEvent event;
+            event.type = type;
+            event.pointer = Point2Di(x, y);
+            const Point2Df origin = box->GetPositionInWindow();
+            event.pointerWindow = Point2Di(static_cast<int>(origin.x) + x, static_cast<int>(origin.y) + y);
+            box->OnEvent(event);
+        };
+        const auto tooltipShows = [&](const std::string& text) {
+            return (UltraCanvasTooltipManager::IsVisible() || UltraCanvasTooltipManager::IsPending())
+                   && UltraCanvasTooltipManager::GetCurrentText() == text;
+        };
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        pointAt(UCEventType::MouseMove, 60, 8);
+        TEST("and the whole of it is the tooltip under the pointer", tooltipShows(whole));
+        pointAt(UCEventType::MouseLeave, -1, -1);
+        TEST("which goes with the pointer", !UltraCanvasTooltipManager::IsPending());
+        split->SetPaneFixedSize(0, 520);
+        frames();
+        TEST("a wide list shows the whole title", box->GetShownTitle() == whole);
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        pointAt(UCEventType::MouseMove, 60, 8);
+        TEST("and needs no tooltip for it",
+             !UltraCanvasTooltipManager::IsPending() && !UltraCanvasTooltipManager::IsVisible());
+        selection->Select(0);
+        frames();
+    }
+
     // ----- the search field and the messages' text -----
     namespace fs = std::filesystem;
     const fs::path mailDir = fs::temp_directory_path() / "ultramail-message-list-test";
@@ -353,6 +432,88 @@ int main() {
         writeBody(42, "text/plain", "Nothing of interest here.");
     TEST("three message bodies are on disk", written);
     view.SetMailDir(PathToUtf8(mailDir));
+
+    // ----- the messages around the one being read -----
+    {
+        std::vector<std::vector<int64_t>> asked;
+        view.onPrefetchBodies = [&](std::vector<MessageEnvelope> mail) { asked.push_back(Uids(mail)); };
+        auto wait = [&](const std::function<bool()>& done, int forMs) {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(forMs);
+            while (std::chrono::steady_clock::now() < deadline) {
+                app.ProcessTimers();
+                app.ProcessPostedTasks();
+                window->UpdateAndRender();
+                if (done()) return true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            return done();
+        };
+        const std::vector<MessageEnvelope> shown = view.ShownMessages();
+        auto uid = [&](int row) { return shown[static_cast<std::size_t>(row)].uid; };
+        auto ready = [&](int row) {
+            BodyStamp stamp;
+            const MessageEnvelope& m = shown[static_cast<std::size_t>(row)];
+            return StampOf(CachedBodyPath(PathToUtf8(mailDir), "erika", "INBOX", m.uid), stamp) &&
+                   view.Prepared().Has(MessageKey(m), stamp);
+        };
+        // Row 20 is read; one below and one above are on this computer.
+        const bool there = writeBody(uid(20), "text/plain", "Read now.") &&
+                           writeBody(uid(21), "text/plain", "Next.") &&
+                           writeBody(uid(18), "text/plain", "Two above.");
+        // Rows stepped over quickly ask for nothing; the one stayed on does.
+        selection->Select(10);
+        selection->Select(15);
+        selection->Select(20);
+        TEST("nothing is fetched ahead inside the click", asked.empty());
+        TEST("the messages around it are asked for, once",
+             there && wait([&]() { return !asked.empty(); }, 5000) && asked.size() == 1);
+        TEST("five below and two above, the nearest first, those on this computer left out",
+             asked.size() == 1 && asked[0] == (std::vector<int64_t>{uid(19), uid(22), uid(23), uid(24), uid(25)}));
+        TEST("those on this computer are read ahead",
+             wait([&]() { return ready(21) && ready(18); }, 5000));
+        TEST("none of them is marked read or selected",
+             Uids(view.SelectedMessages()) == std::vector<int64_t>{uid(20)});
+
+        // One of them arrives, as the application downloads it.
+        writeBody(uid(22), "text/plain", "Two below.");
+        view.BodyArrived(shown[22]);
+        TEST("a downloaded one is read ahead as well", wait([&]() { return ready(22); }, 5000));
+
+        // At the ends of the list there are fewer.
+        asked.clear();
+        selection->Select(0);
+        TEST("the first message has none above",
+             wait([&]() { return !asked.empty(); }, 5000) &&
+             asked[0] == (std::vector<int64_t>{uid(1), uid(2), uid(3), uid(4), uid(5)}));
+        asked.clear();
+        selection->Select(static_cast<int>(shown.size()) - 1);
+        const int last = static_cast<int>(shown.size()) - 1;
+        TEST("the last message has none below",
+             wait([&]() { return !asked.empty(); }, 5000) &&
+             asked[0] == (std::vector<int64_t>{uid(last - 1), uid(last - 2)}));
+
+        // Bodies downloaded in the background reach their rows.
+        MessageSecurity security;
+        security.level = ThreatLevel::Clean;
+        security.verifiedDomain = "example.com";
+        security.verifiedBy = "DKIM";
+        security.attachments = 2;
+        auto tooltip = [&](int row) {
+            return GetStringValue(list->GetModel()->GetData(ListIndex{row, 1}, ListDataRole::ToolTipRole));
+        };
+        const std::string before = tooltip(30);
+        store.SetSecurity("erika", "INBOX", uid(30), security);
+        view.BodiesArrived("erika", "INBOX", {uid(30)});
+        TEST("a message downloaded in the background gets its verdict in the list", tooltip(30) != before);
+        const std::string plain = tooltip(31);
+        store.SetSecurity("erika", "INBOX", uid(31), security);
+        view.Reload();
+        TEST("and so does one a mail check brought, at the refresh after it", tooltip(31) != plain);
+        view.onPrefetchBodies = nullptr;
+        selection->Select(0);
+        frames();
+    }
+
     auto* search = dynamic_cast<UltraCanvasTextInput*>(root->FindChildById("messageSearch"));
     TEST("the list has its search field", search != nullptr);
     if (search && written) {

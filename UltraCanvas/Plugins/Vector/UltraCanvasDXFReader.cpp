@@ -27,31 +27,9 @@
 // millimetres). Entities keep their real layers; layers that
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
-// counted and reported, never dropped silently.
-// Version: 1.4.0 - the budget of block references is the caller's
-//                  (ConversionOptions::MaxBlockReferenceElements, 500,000 elements unless
-//                  set) instead of a fixed 250,000 that the fuzzer's limits had chosen; the
-//                  budget starts again for the real pass - the measuring pass had spent it,
-//                  so a drawing past half of it lost content and one past all of it was empty
-// Version: 1.3.0 - the budget of block references counts what they draw - elements, points
-//                  and path commands - instead of records by their length in the file: 250,000
-//                  plain elements as before, or sixteen million points - a long polyline or
-//                  hatch inside a block costs about a fifth of what it did
-// Version: 1.2.4 - the budget of block references is 250,000 records, not two million
-//                  (a 1.3 KB file reached two gigabytes), and a long record spends
-//                  more of it; a hatch's path, edge, vertex, knot and control-point
-//                  counts are limited to the tags its record holds (found by
-//                  DxfReaderFuzzer in CI)
-// Version: 1.2.3 - a colour or vertex index of the most negative int is no longer
-//                  negated (found by DxfReaderFuzzer in CI)
-// Version: 1.2.2 - a whole number too long for an int is read as the largest one
-//          (ParseInt / ParseLong) where atoi left the result undefined
-// Version: 1.2.1 - a damaged file's numbers: a spline whose degree its control points
-//                  cannot carry read past them, and an arc between far-apart angles
-//                  took a step per turn (or never ended)
-// Version: 1.2.0 - a hatch is filled even-odd (odd parity), as CAD programs fill it
-// Version: 1.1.0
-// Last Modified: 2026-12-12
+// counted and reported, never dropped silently, and what a limit cut short
+// (an INSERT array's cap, the block reference budget, nesting and a block
+// inside itself, a polyface's size) is reported on a line of its own.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -265,16 +243,23 @@ public:
         }
         ScanSpaces();
 
-        // Pass 1: build with a plain Y flip to measure the drawing's real
-        // extents (block content, arcs and text included).
+        // Pass 1: measure the drawing's real extents under a plain Y flip
+        // (block content, arcs and text included) - see MeasureDrawing. The
+        // flip maps from the origin, so the page the header declares is kept
+        // aside to be compared with what is measured.
+        const double declaredMinX = extMinX, declaredMinY = extMinY;
+        const double declaredMaxX = extMaxX, declaredMaxY = extMaxY;
+        auto takeDeclared = [&] {
+            extMinX = declaredMinX; extMinY = declaredMinY;
+            extMaxX = declaredMaxX; extMaxY = declaredMaxY;
+            declaredPage = true;
+        };
         quiet = true;
         extMinX = extMinY = 0;
         pageH = unitsH = 0;
         unitScale = 1.0;
-        auto probe = Build();
-        double bx0, by0, bx1, by1;
-        bool haveBounds = probe && DocumentBounds(*probe, bx0, by0, bx1, by1);
-        probe.reset();   // measured; the real document need not share memory with it
+        double bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+        bool haveBounds = MeasureDrawing(bx0, by0, bx1, by1);
         if (haveBounds) {
             // Raw y = -docY under the flip-only mapping.
             double gx0 = bx0, gx1 = bx1, gy0 = -by1, gy1 = -by0;
@@ -282,19 +267,20 @@ public:
             if (margin < 1e-9) margin = 1;
             gx0 -= margin; gy0 -= margin; gx1 += margin; gy1 += margin;
             bool declaredContains = hasExtents &&
-                    extMinX <= gx0 + margin && extMinY <= gy0 + margin &&
-                    extMaxX >= gx1 - margin && extMaxY >= gy1 - margin &&
-                    (extMaxX - extMinX) < 4 * (gx1 - gx0) + 1 &&
-                    (extMaxY - extMinY) < 4 * (gy1 - gy0) + 1;
-            declaredPage = declaredContains;
-            if (!declaredContains) {
+                    declaredMinX <= gx0 + margin && declaredMinY <= gy0 + margin &&
+                    declaredMaxX >= gx1 - margin && declaredMaxY >= gy1 - margin &&
+                    (declaredMaxX - declaredMinX) < 4 * (gx1 - gx0) + 1 &&
+                    (declaredMaxY - declaredMinY) < 4 * (gy1 - gy0) + 1;
+            if (declaredContains) {
+                takeDeclared();
+            } else {
                 extMinX = gx0; extMinY = gy0; extMaxX = gx1; extMaxY = gy1;
                 hasExtents = true;
             }
         } else if (!hasExtents) {
             ComputeExtentsFromTags();
         } else {
-            declaredPage = true;
+            takeDeclared();
         }
         pageW = extMaxX - extMinX;
         pageH = extMaxY - extMinY;
@@ -319,8 +305,8 @@ public:
             else if (maxDim > 10000) unitScale = 10000.0 / maxDim;
         } else if (maxDim < 200 || maxDim > 20000) {
             // Declared extents are still drawing units, not points: the
-            // millennium-falcon sample declares 58 x 42 (metres), which as
-            // points is a 2 cm page under 1 pt pens - solid black. Keep a
+            // cable-stayed-bridge sample declares 138 x 60 (metres), which as
+            // points is a 5 cm page under 1 pt pens - next to solid. Keep a
             // declared page that is already a usable size; bring the rest
             // into range like an undeclared one.
             unitScale = (maxDim < 200 ? 1000.0 : 10000.0) / maxDim;
@@ -332,7 +318,8 @@ public:
         // Pass 2: the real document.
         quiet = false;
         skipped.clear();
-        expansionCost = 0;   // the measuring pass spent it; this pass draws the same again
+        limited.clear();
+        expansionCost = 0;   // the measuring pass counted it; this pass draws the same
         warnedSplineApprox = warnedHatchPattern = false;
         doc = Build();
         if (!doc) return nullptr;
@@ -345,6 +332,14 @@ public:
             msg << "DXF import: unsupported entity types skipped:";
             for (const auto& [type, count] : skipped) {
                 msg << " " << type << " (x" << count << ")";
+            }
+            warn(msg.str());
+        }
+        if (!limited.empty()) {
+            std::ostringstream msg;
+            msg << "DXF import: limits reached:";
+            for (const auto& [what, count] : limited) {
+                msg << " " << what << " (x" << count << ")";
             }
             warn(msg.str());
         }
@@ -369,8 +364,11 @@ private:
     bool quiet = false;
     std::shared_ptr<VectorDocument> doc;
     std::map<std::string, std::shared_ptr<VectorLayer>> layerGroups;
-    std::map<std::string, int> skipped;
+    std::map<std::string, int> skipped;   // entity types (and kinds) the reader does not read
+    std::map<std::string, int> limited;   // what a limit cut short: too large, too deep, too many
     bool warnedSplineApprox = false, warnedHatchPattern = false;
+
+    struct MeasureSink;
 
     // Parsing context: where entities go and what they inherit.
     struct Ctx {
@@ -387,7 +385,46 @@ private:
         // cancel. The hostel sample inserts its details at 1054x: a 1 pt pen
         // came out 1054 units wide and a quarter of the sheet was solid black.
         double penScale = 1.0;
+        // While measuring: where what is drawn here is collected, in this
+        // context's coordinates. Null at the top, which grows the bounds.
+        MeasureSink* sink = nullptr;
     };
+
+    // ===== MEASURING =====
+    //
+    // The page is the drawing's real extents, so the drawing is gone through
+    // once before it is built. Nothing is kept of that pass but points: an
+    // element is made, the corners of its box noted (of a text, its anchor)
+    // and the element dropped. A block is measured once for each layer it
+    // can inherit - its outline is the convex hull of its points, and the
+    // box of a convex hull under an insert's transform is the box of the
+    // points under it - and every further insert places that outline. So
+    // measuring takes time by the size of the file, not by what the block
+    // references multiply it to.
+    //
+    // The pass counts the budget as the building pass spends it, so that a
+    // drawing past the budget is measured as far as it is drawn. An outline
+    // stands for an expansion only where that expansion would run the same:
+    // it was whole (no reference in it refused as recursive, too deep or
+    // past the budget), it fits the depth left here, and it fits the budget
+    // left here. Otherwise the block is gone through again.
+    struct MeasureSink {
+        std::vector<Point2Dd> points;
+        bool drew = false;           // an element was added, whatever its box
+    };
+    struct BlockOutline {
+        std::vector<Point2Dd> points;
+        bool drew = false;
+        size_t cost = 0;             // what expanding it spends of the budget
+        int height = 0;              // how many levels of references it holds
+    };
+    static constexpr int kMaxBlockDepth = 16;
+    bool measuring = false;
+    std::map<std::string, BlockOutline> outlines;   // block + '\n' + inherited layer
+    size_t measureRefusals = 0;      // references refused so far
+    int measureDeepest = 0;          // deepest context entered so far
+    bool boundsAny = false;
+    double boundsX0 = 0, boundsY0 = 0, boundsX1 = 0, boundsY1 = 0;
 
     // What block references have made of the drawing so far. A block is
     // written once and drawn wherever it is inserted, so a small file can ask
@@ -420,7 +457,8 @@ private:
     // True while block references may still draw; counts `units` more.
     bool SpendExpansion(size_t units) {
         if (expansionCost >= maxExpansionCost) {
-            ++skipped["INSERT(drawing too large)"];
+            ++limited["INSERT(drawing too large)"];
+            ++measureRefusals;
             return false;
         }
         expansionCost += units;
@@ -700,27 +738,45 @@ private:
         return doc;
     }
 
-    // Bounds of everything in the document, transforms applied.
-    static void AccumulateBounds(const std::shared_ptr<VectorElement>& el, const Affine& acc,
-                                 bool& any, double& x0, double& y0, double& x1, double& y1) {
+    // Measures the drawing; false when it has no extent to speak of.
+    bool MeasureDrawing(double& x0, double& y0, double& x1, double& y1) {
+        measuring = true;
+        outlines.clear();
+        measureRefusals = 0;
+        measureDeepest = 0;
+        boundsAny = false;
+        expansionCost = 0;
+        Ctx ctx;
+        ParseEntityRange(entStart, entEnd, ctx, true);
+        measuring = false;
+        outlines.clear();
+        x0 = boundsX0; y0 = boundsY0; x1 = boundsX1; y1 = boundsY1;
+        return boundsAny && (x1 - x0 > 1e-9 || y1 - y0 > 1e-9);
+    }
+
+    // A measured point, in `ctx`'s coordinates.
+    void Emit(const Ctx& ctx, const Point2Dd& p) {
+        if (!std::isfinite(p.x) || !std::isfinite(p.y)) return;
+        if (ctx.sink) { ctx.sink->points.push_back(p); return; }
+        if (!boundsAny) { boundsX0 = boundsX1 = p.x; boundsY0 = boundsY1 = p.y; boundsAny = true; }
+        boundsX0 = std::min(boundsX0, p.x); boundsX1 = std::max(boundsX1, p.x);
+        boundsY0 = std::min(boundsY0, p.y); boundsY1 = std::max(boundsY1, p.y);
+    }
+
+    // The points that bound `el`, transforms applied.
+    void EmitBounds(const Ctx& ctx, const std::shared_ptr<VectorElement>& el, const Affine& acc) {
         if (!el) return;
         if (auto group = std::dynamic_pointer_cast<VectorGroup>(el)) {
             Affine next = acc;
             if (group->Transform.has_value()) next = acc * Affine::FromMatrix(*group->Transform);
-            for (const auto& child : group->Children) {
-                AccumulateBounds(child, next, any, x0, y0, x1, y1);
-            }
+            for (const auto& child : group->Children) EmitBounds(ctx, child, next);
             return;
         }
         if (el->Type == VectorElementType::Text) {
             // The text box is a character-count estimate; only the anchor
             // is trusted for the extents.
             const auto* t = static_cast<const VectorText*>(el.get());
-            Point2Dd p = acc.Apply(t->Position.x, t->Position.y);
-            if (!std::isfinite(p.x) || !std::isfinite(p.y)) return;
-            if (!any) { x0 = x1 = p.x; y0 = y1 = p.y; any = true; }
-            x0 = std::min(x0, p.x); x1 = std::max(x1, p.x);
-            y0 = std::min(y0, p.y); y1 = std::max(y1, p.y);
+            Emit(ctx, acc.Apply(t->Position.x, t->Position.y));
             return;
         }
         Rect2Dd box = el->GetBoundingBox();
@@ -732,23 +788,58 @@ private:
         const double xs[2] = {static_cast<double>(box.x), static_cast<double>(box.x + box.width)};
         const double ys[2] = {static_cast<double>(box.y), static_cast<double>(box.y + box.height)};
         for (double px : xs) {
-            for (double py : ys) {
-                Point2Dd p = local.Apply(px, py);
-                if (!std::isfinite(p.x) || !std::isfinite(p.y)) continue;
-                if (!any) { x0 = x1 = p.x; y0 = y1 = p.y; any = true; }
-                x0 = std::min(x0, p.x); x1 = std::max(x1, p.x);
-                y0 = std::min(y0, p.y); y1 = std::max(y1, p.y);
-            }
+            for (double py : ys) Emit(ctx, local.Apply(px, py));
         }
     }
 
-    static bool DocumentBounds(const VectorDocument& d, double& x0, double& y0,
-                               double& x1, double& y1) {
-        bool any = false;
-        for (const auto& layer : d.Layers) {
-            AccumulateBounds(layer, Affine(), any, x0, y0, x1, y1);
+    // What a group would have been: `inner`, collected in the group's own
+    // coordinates, placed in `ctx` by the group's transform. The building
+    // pass keeps the transform in a float matrix, so the same is used here.
+    void EmitGroup(const Ctx& ctx, const std::vector<Point2Dd>& inner, bool drew,
+                   const Affine& transform) {
+        if (!drew) return;                       // an empty group is not added
+        if (ctx.depth > 0) expansionCost += kElementCost;   // the group itself
+        if (ctx.sink) ctx.sink->drew = true;
+        const Affine placed = Affine::FromMatrix(transform.ToMatrix());
+        for (const Point2Dd& p : inner) Emit(ctx, placed.Apply(p.x, p.y));
+    }
+
+    // The convex hull of `points` (Andrew's monotone chain). Coordinates are
+    // brought into [-1, 1] for the turn test, so that a damaged file's
+    // 1e300 cannot overflow it.
+    static std::vector<Point2Dd> ConvexHull(std::vector<Point2Dd> points) {
+        if (points.size() <= 8) return points;
+        std::sort(points.begin(), points.end(), [](const Point2Dd& a, const Point2Dd& b) {
+            return a.x < b.x || (a.x == b.x && a.y < b.y);
+        });
+        points.erase(std::unique(points.begin(), points.end(),
+                                 [](const Point2Dd& a, const Point2Dd& b) {
+                                     return a.x == b.x && a.y == b.y;
+                                 }),
+                     points.end());
+        if (points.size() <= 3) return points;
+        double largest = 0;
+        for (const Point2Dd& p : points) {
+            largest = std::max(largest, std::max(std::fabs(p.x), std::fabs(p.y)));
         }
-        return any && (x1 - x0 > 1e-9 || y1 - y0 > 1e-9);
+        if (!(largest > 0)) return points;
+        const auto turn = [largest](const Point2Dd& o, const Point2Dd& a, const Point2Dd& b) {
+            const double ox = o.x / largest, oy = o.y / largest;
+            return (a.x / largest - ox) * (b.y / largest - oy) -
+                   (a.y / largest - oy) * (b.x / largest - ox);
+        };
+        std::vector<Point2Dd> hull(2 * points.size());
+        size_t k = 0;
+        for (size_t i = 0; i < points.size(); ++i) {                    // lower
+            while (k >= 2 && turn(hull[k - 2], hull[k - 1], points[i]) <= 0) --k;
+            hull[k++] = points[i];
+        }
+        for (size_t i = points.size() - 1, lower = k + 1; i > 0; --i) {  // upper
+            while (k >= lower && turn(hull[k - 2], hull[k - 1], points[i - 1]) <= 0) --k;
+            hull[k++] = points[i - 1];
+        }
+        hull.resize(k - 1);
+        return hull;
     }
 
     std::shared_ptr<VectorLayer> GetLayer(const std::string& name) {
@@ -1185,6 +1276,11 @@ private:
         // Inside a block reference: counted against the budget. The element
         // is made already; the next record is where the budget stops.
         if (ctx.depth > 0 && el) expansionCost += ExpansionCostOf(*el);
+        if (measuring) {
+            if (ctx.sink) ctx.sink->drew = true;
+            EmitBounds(ctx, el, Affine());
+            return;
+        }
         if (ctx.parent) {
             ctx.parent->AddChild(std::move(el));
             return;
@@ -1206,8 +1302,17 @@ private:
             return;
         }
         Affine pm = PageMap();
+        const Affine placed = pm * ocs * pm.Inverse();
+        if (measuring) {
+            MeasureSink inner;
+            Ctx sub = ctx;
+            sub.sink = &inner;
+            fn(sub);
+            EmitGroup(ctx, inner.points, inner.drew, placed);
+            return;
+        }
         auto group = std::make_shared<VectorGroup>();
-        group->Transform = (pm * ocs * pm.Inverse()).ToMatrix();
+        group->Transform = placed.ToMatrix();
         Ctx sub = ctx;
         sub.parent = group;
         fn(sub);
@@ -1386,7 +1491,7 @@ private:
             }
         }
         if (verts.empty() || faces.empty()) return;
-        if (faces.size() > 200000) { ++skipped["POLYLINE(polyface too large)"]; return; }
+        if (faces.size() > 200000) { ++limited["POLYLINE(polyface too large)"]; return; }
         for (const auto& f : faces) {
             std::vector<Point2Dd> pts;
             for (int idx : f) {
@@ -1811,6 +1916,7 @@ private:
     // (block -> world, DXF Y-up) into a group added for entity `e`.
     void ExpandBlock(const std::vector<Tag>& e, Ctx& ctx, const std::string& name,
                      const BlockDef& def, const Affine& T, const Color& byBlock) {
+        if (measuring) { MeasureBlock(e, ctx, name, def, T, byBlock); return; }
         if (!SpendExpansion(kRecordCost)) return;
         Affine pm = PageMap();
         Affine G = pm * T * pm.Inverse();
@@ -1831,6 +1937,57 @@ private:
         if (!group->Children.empty()) AddTo(e, ctx, group);
     }
 
+    // ExpandBlock while measuring: the block's outline, placed.
+    void MeasureBlock(const std::vector<Tag>& e, Ctx& ctx, const std::string& name,
+                      const BlockDef& def, const Affine& T, const Color& byBlock) {
+        const std::string layer = EffectiveLayerName(e, ctx);
+        const int depth = ctx.depth + 1;
+        Affine pm = PageMap();
+        Affine G = pm * T * pm.Inverse();
+        // The building pass leaves an identity off the group.
+        const Affine placed = G.IsIdentity() ? Affine() : G;
+        const std::string key = name + '\n' + layer;
+
+        auto known = outlines.find(key);
+        if (known != outlines.end()) {
+            const BlockOutline& o = known->second;
+            if (depth + o.height <= kMaxBlockDepth && expansionCost < maxExpansionCost &&
+                o.cost < maxExpansionCost - expansionCost) {
+                expansionCost += o.cost;
+                measureDeepest = std::max(measureDeepest, depth + o.height);
+                EmitGroup(ctx, o.points, o.drew, placed);
+                return;
+            }
+        }
+
+        const size_t costBefore = expansionCost;
+        if (!SpendExpansion(kRecordCost)) return;
+        MeasureSink inner;
+        Ctx sub;
+        sub.sink = &inner;
+        sub.layerOverride = layer;
+        sub.byBlock = &byBlock;
+        sub.depth = depth;
+        sub.penScale = ctx.penScale * std::sqrt(std::fabs(G.a * G.d - G.b * G.c));
+        sub.blockStack = ctx.blockStack;
+        sub.blockStack.push_back(name);
+        const size_t refusalsBefore = measureRefusals;
+        const int deepestBefore = measureDeepest;
+        measureDeepest = depth;
+        ParseEntityRange(def.start, def.end, sub, false);
+
+        BlockOutline o;
+        o.points = ConvexHull(std::move(inner.points));
+        o.drew = inner.drew;
+        o.cost = expansionCost - costBefore;
+        o.height = measureDeepest - depth;
+        measureDeepest = std::max(measureDeepest, deepestBefore);
+        EmitGroup(ctx, o.points, o.drew, placed);
+        if (measureRefusals == refusalsBefore && known == outlines.end()) {
+            outlines.emplace(key, std::move(o));
+        }
+    }
+
     void ParseInsert(const std::vector<Tag>& e, Ctx& ctx) {
         const std::string* name = FS(e, 2);
         if (!name) return;
@@ -1839,9 +1996,10 @@ private:
             ++skipped["INSERT(missing block)"];
             return;
         }
-        if (ctx.depth > 16 ||
+        if (ctx.depth > kMaxBlockDepth ||
             std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
-            ++skipped["INSERT(recursive)"];
+            ++limited["INSERT(recursive)"];
+            ++measureRefusals;
             return;
         }
         std::string layerName;
@@ -1853,7 +2011,11 @@ private:
         double rot = F(e, 50) * kPi / 180.0;
         int cols = std::max(1, FI(e, 70, 1)), rows = std::max(1, FI(e, 71, 1));
         double cs = F(e, 44), rs = F(e, 45);
-        if (static_cast<long long>(cols) * rows > 4096) { cols = rows = 1; }
+        if (static_cast<long long>(cols) * rows > 4096) {
+            // Drawn once where it stands rather than not at all - and said.
+            cols = rows = 1;
+            ++limited["INSERT(array of more than 4096 cells, drawn once)"];
+        }
         Affine ocs = OcsProjection(F(e, 210, 0), F(e, 220, 0), F(e, 230, 1));
         Affine rotate = Affine::Rotate(rot);
         for (int r = 0; r < rows; ++r) {
@@ -1874,9 +2036,10 @@ private:
         if (it == blocks.end()) { ++skipped["DIMENSION(missing block)"]; return; }
         // A dimension inside the block it draws through, like an INSERT of
         // its own block, would expand without end.
-        if (ctx.depth > 16 ||
+        if (ctx.depth > kMaxBlockDepth ||
             std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
-            ++skipped["DIMENSION(recursive)"];
+            ++limited["DIMENSION(recursive)"];
+            ++measureRefusals;
             return;
         }
         std::string layerName;

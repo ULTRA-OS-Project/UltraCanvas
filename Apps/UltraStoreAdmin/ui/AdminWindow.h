@@ -8,21 +8,13 @@
 // use - so the window and the command line never disagree. The slow ones
 // (a new key's Argon2id seal, a publish, a translation) run on a worker
 // thread and report through UltraCanvasApplication::PostToUIThread.
-// Version: 0.7.0 - the Apps and components page: the table with its filters and search
-// Version: 0.6.0 - the Overview as the design's dashboard: the tiles, revenue by week, top apps, latest sales, the publish, the translations, the keys
-// Version: 0.5.0 - the Finance page: the statement, net by month, the apps, the partners and their payouts, the reversals
-// Version: 0.5.0 - the Marketplace page and the notices banner removed with the marketplace service (2026-12-04)
-// Version: 0.4.0 - the Marketplace page and the notices banner
-// Version: 0.3.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
-// Version: 0.3.0 - the Affiliates and codes page
-// Version: 0.2.0 - the upload to the host on the Publish page
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "AdminDatabase.h"
 #include "Finance.h"
 #include "PackageStore.h"
+#include "PortalQueue.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
@@ -39,9 +31,13 @@
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
 
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -115,6 +111,33 @@ private:
     std::string FinancePeriod() const;          // the period the dropdown names
     std::string AppName(const std::string& id) const;
 
+    // ----- what waits at the portal (AdminWaitingPage.cpp) -----
+    // Asked every five minutes while an operator is signed in: the number in
+    // the sidebar, the banner above every page, the page with the entries,
+    // and a desktop notification for what came since the program started.
+    void StartPortal();                               // the session kept, the timer, the first question
+    void StopPortal();
+    std::string PortalFile() const;
+    void AskPortal();
+    void SignInAtPortal();                            // the dialog
+    void SignOutAtPortal();
+    void OpenPortalPage(const std::string& url);      // in the browser, the portal's own pages only
+    void BuildWaitingBanner();
+    void BuildWaitingPage();
+    void RefreshWaiting();
+    void RefreshWaitingBanner();
+    void TellOnDesktop(const std::vector<WaitingItem>& fresh);
+    void PresentWaiting();   // the window in front, on that page: a notification was clicked
+    // Shared with the threads that ask: they reach the application through
+    // it and find `app` null once the window is gone.
+    struct PortalLink {
+        std::mutex mutex;
+        std::condition_variable finished;
+        UltraCanvas::UltraCanvasApplication* app = nullptr;
+        int out = 0;                                  // questions on their way
+    };
+    template <class T> void PortalTask(std::function<T()> work, std::function<void(const T&)> done);
+
     // ----- the component form (AdminComponentPage.cpp) -----
     void BuildComponentPage();
     void ShowComponent(const std::string& id);      // loads the draft and fills the form
@@ -167,6 +190,21 @@ private:
     bool shellRebuildPosted_ = false;
     bool shellRebuildPending_ = false;      // asked for while a job ran
     std::map<std::string, std::shared_ptr<Container>> pages_;
+    // what waits at the portal
+    std::shared_ptr<PortalLink> portalLink_;
+    PortalSettings portal_;
+    UltraCanvas::TimerId portalTimer_ = UltraCanvas::InvalidTimerId;
+    bool portalAsking_ = false;
+    std::optional<WaitingList> waiting_;              // what was last heard; nothing before the first answer
+    std::string waitingCheckedAt_, waitingError_;     // when that was, "14:32"; why the last question got no answer
+    std::set<std::string> waitingTold_;               // the entries known (NewSince)
+    bool waitingToldKnown_ = false;                   // false until the first answer: what it holds is not news
+    std::shared_ptr<Container> waitingBanner_, waitingBody_;
+    std::shared_ptr<Label> waitingBannerTitle_, waitingBannerText_;
+    std::shared_ptr<Button> waitingBannerGo_, waitingBannerHide_, waitingCheck_, waitingSign_;
+    uint64_t endpoint_ = 0;                           // on the UltraMessage bus, for the notifications
+    bool busFailed_ = false;
+    std::shared_ptr<std::set<std::string>> postedNotifications_ = std::make_shared<std::set<std::string>>();   // under the link's mutex
     std::string currentPage_;
     int appsSection_ = -1, componentsSection_ = -1;
 

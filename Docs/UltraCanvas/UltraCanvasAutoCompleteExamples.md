@@ -41,7 +41,7 @@
 ## Features
 
 - **Static and Dynamic Modes**: Pre-populated item lists or runtime suggestion callbacks
-- **Substring Filtering**: Filters items as the user types
+- **Substring Filtering**: Filters items as the user types; capitals make no difference in any script, and accents may be left out (`uber` suggests `Übersetzer`)
 - **Scrollable Popup**: Built-in scrollbar for long suggestion lists
 - **Item Values**: Each item has a display text and a separate programmatic value
 - **Configurable Trigger**: Minimum character count before the popup opens
@@ -150,7 +150,7 @@ struct AutoCompleteStyle {
 
     // Dimensions
     float borderWidth     = 1.0f;
-    float itemHeight      = 24.0f;
+    float itemHeight      = 0.0f;   // 0: UltraCanvasTheme::RowHeight(); RowHeight() is the height either way
     int   maxVisibleItems = 8;
     int   maxPopupWidth   = 400;
     int   minPopupWidth   = 100;        // however narrow the field is

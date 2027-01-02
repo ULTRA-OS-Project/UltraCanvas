@@ -1,7 +1,5 @@
 // LanguageDetectTest.cpp
 // Test suite for DetectLanguageFromContent - the language of text with no file name
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 //
 // Text pasted into a new, empty UltraTexter tab has no file name to go by, so

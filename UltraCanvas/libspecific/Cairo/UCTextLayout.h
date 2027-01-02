@@ -1,8 +1,5 @@
 // libspecific/Cairo/UCTextLayout.h
 // Pango text layout wrapper for UltraCanvas Framework
-// Version: 1.2.0 - GetCursorRect
-// Version: 1.1.1
-// Last Modified: 2026-08-08
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -99,8 +96,6 @@ namespace UltraCanvas {
         VerticalAlignment valign = VerticalAlignment::Top;
         UCLayoutExtents extents;
         bool extentsDirty = true;
-        double cachedAscentPU = 0;
-        double cachedDescentPU = 0;
         // TextWrap::WrapNone is in effect. Pango has no "never wrap" flag: a
         // no-wrap layout is one Pango is told to keep to a single line per
         // paragraph and ellipsize. See ApplyPangoHeight().

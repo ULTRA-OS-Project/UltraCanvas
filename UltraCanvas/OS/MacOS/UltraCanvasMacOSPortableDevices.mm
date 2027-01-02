@@ -21,11 +21,10 @@
 // The first look at a device opens a session and waits for its catalog. On an
 // iPhone that needs the phone unlocked and "Trust This Computer" accepted;
 // until then the session does not open, and the error says so.
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #import <Foundation/Foundation.h>
 #import <ImageCaptureCore/ImageCaptureCore.h>
@@ -225,8 +224,9 @@ namespace UltraCanvas {
             });
         }
 
-        const char* kReadOnly =
-                "Image Capture can copy files off this device, but not change what is on it";
+        std::string ReadOnlyText() {
+            return Tr("Image Capture can copy files off this device, but not change what is on it");
+        }
 
         class ImageCaptureBackend final : public IPortableDeviceBackend {
         public:
@@ -249,7 +249,7 @@ namespace UltraCanvas {
                     if (!failure.empty()) {
                         result->error = failure;
                     } else if (item && ![item isKindOfClass:[ICCameraFolder class]]) {
-                        result->error = "\"" + names.back() + "\" is a file, not a folder";
+                        result->error = TrF("\"{0}\" is a file, not a folder", names.back());
                     } else {
                         for (ICCameraItem* child in ChildrenOf(nsId, item)) {
                             PortableDeviceEntry e;
@@ -265,7 +265,7 @@ namespace UltraCanvas {
                     result->done.store(true);
                 });
                 if (!WaitFor([result]() { return result->done.load(); }, std::chrono::seconds(30))) {
-                    error = "the device did not answer";
+                    error = Tr("the device did not answer");
                     return false;
                 }
                 if (!result->error.empty()) { error = result->error; return false; }
@@ -287,7 +287,7 @@ namespace UltraCanvas {
                     std::string failure;
                     ICCameraItem* item = Find(nsId, names, failure);
                     if (!failure.empty() || ![item isKindOfClass:[ICCameraFile class]]) {
-                        result->error = failure.empty() ? "that is a folder, not a file" : failure;
+                        result->error = failure.empty() ? Tr("that is a folder, not a file") : failure;
                         result->done.store(true);
                         return;
                     }
@@ -335,24 +335,24 @@ namespace UltraCanvas {
 
             bool Upload(const std::string&, const std::string&, const std::string&,
                         const PortableDeviceProgress&, std::string& error) override {
-                error = kReadOnly;
+                error = ReadOnlyText();
                 return false;
             }
             bool MakeFolder(const std::string&, const std::string&, std::string& error) override {
-                error = kReadOnly;
+                error = ReadOnlyText();
                 return false;
             }
             bool Delete(const std::string&, const std::string&, std::string& error) override {
-                error = kReadOnly;
+                error = ReadOnlyText();
                 return false;
             }
             bool Rename(const std::string&, const std::string&, const std::string&,
                         std::string& error) override {
-                error = kReadOnly;
+                error = ReadOnlyText();
                 return false;
             }
             bool Space(const std::string&, uint64_t&, uint64_t&, std::string& error) override {
-                error = "Image Capture does not say how full a device is";
+                error = Tr("Image Capture does not say how full a device is");
                 return false;
             }
 
@@ -406,7 +406,7 @@ namespace UltraCanvas {
             static ICCameraItem* Find(NSString* deviceId, const std::vector<std::string>& names,
                                       std::string& failure) {
                 ICCameraDevice* camera = [g_helper cameraWithId:deviceId];
-                if (!camera) { failure = "the device is no longer connected"; return nil; }
+                if (!camera) { failure = Tr("the device is no longer connected"); return nil; }
                 NSArray<ICCameraItem*>* level = camera.contents;
                 ICCameraItem* item = nil;
                 for (const std::string& name : names) {
@@ -467,15 +467,15 @@ namespace UltraCanvas {
                     if (failed != Shared().openErrors.end()) { openError = failed->second; return true; }
                     return Shared().ready.count(deviceId) != 0;
                 }, std::chrono::seconds(30));
-                if (missing->load()) { error = "the device is no longer connected"; return false; }
+                if (missing->load()) { error = Tr("the device is no longer connected"); return false; }
                 if (!openError.empty()) {
-                    error = "the device could not be opened (" + openError + "). On an iPhone or "
-                            "iPad: unlock it and tap \"Trust\" when it asks.";
+                    error = TrF("the device could not be opened ({0}). On an iPhone or iPad: "
+                                "unlock it and tap \"Trust\" when it asks.", openError);
                     return false;
                 }
                 if (!ready) {
-                    error = "The device did not answer. On an iPhone or iPad: unlock it and tap "
-                            "\"Trust\" when it asks, then open it again.";
+                    error = Tr("The device did not answer. On an iPhone or iPad: unlock it and "
+                               "tap \"Trust\" when it asks, then open it again.");
                     return false;
                 }
                 return true;

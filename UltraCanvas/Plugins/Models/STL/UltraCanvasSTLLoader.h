@@ -1,8 +1,6 @@
 // Plugins/Models/STL/UltraCanvasSTLLoader.h
 // Self-contained STL (stereolithography) mesh loader and saver
 // Supports both ASCII and binary STL, in both directions (load + save)
-// Version: 1.0.0
-// Last Modified: 2026-06-21
 // Author: UltraCanvas Framework
 #pragma once
 

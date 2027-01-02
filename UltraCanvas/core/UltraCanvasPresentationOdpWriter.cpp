@@ -2,16 +2,6 @@
 // OpenDocument presentation (.odp / .otp / .fodp) writer - see
 // UltraCanvasPresentationOdp.h: a PptxPresentation written as an Impress deck
 // LibreOffice and the reader open.
-// Version: 1.2.0 - group shapes as draw:g, nested; a picture's crop as its style's fo:clip; a table in a
-//                  deck without a theme no longer reads past the theme's colours
-// Version: 1.1.0 - the deck's masters as master pages (name, background, placeholder frames, their
-//                  presentation styles), its layouts as presentation page layouts, each slide on its
-//                  layout's master; transitions (smil type, speed, auto-advance, the exact length
-//                  as the page's anim:transitionFilter)
-// Version: 1.0.1 - a turned shape's gradient is turned with it (ODF's angle is on the page), and a
-//                  radial gradient starts at the edge, as ODF reads it
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasOdfChart.h"
 #include "UltraCanvasPathUtf8.h"
@@ -212,6 +202,61 @@ std::string EnhancedPath(const std::vector<RichShape::PathPoint>& path, bool& op
     open = !closed;
     // An open outline (a bent connector) is not filled.
     return out.empty() ? out : out + (open ? " F N" : " N");
+}
+
+// A DrawingML preset as LibreOffice writes one it read from a .pptx: its
+// name as draw:type "ooxml-<preset>", its adjust values as draw:modifiers
+// (the preset's order and units), the outline and text area worked out for
+// the shape's size - in a 21600-unit box, each path with its own fill and
+// stroke - and its mirroring as draw:mirror-* (the caller turns it the
+// other way when one side is mirrored: ODF mirrors after the turn). Empty
+// for a name the presets lack.
+std::string PresetEnhancedGeometry(const PptxShape& shape) {
+    DrawingMLPresetGeometry preset;
+    const double w = static_cast<double>(std::max<int64_t>(1, shape.width));
+    const double h = static_cast<double>(std::max<int64_t>(1, shape.height));
+    if (!EvaluateDrawingMLPreset(shape.geometry, w, h, shape.adjustValues, preset) || preset.paths.empty()) return "";
+    auto v = [](double f) { return std::to_string(static_cast<long long>(std::llround(f * 21600.0))); };
+    auto x = [&](float f) { return v(f); };
+    auto y = [&](float f) { return v(f); };
+    std::string path;
+    for (const DrawingMLPresetPath& part : preset.paths) {
+        using Op = RichShape::PathPoint::Op;
+        for (const RichShape::PathPoint& p : part.points) {
+            switch (p.op) {
+                case Op::Move: path += (path.empty() ? "M " : " M ") + x(p.x) + " " + y(p.y); break;
+                case Op::Line: path += " L " + x(p.x) + " " + y(p.y); break;
+                case Op::Curve:
+                    path += " C " + x(p.c1x) + " " + y(p.c1y) + " " + x(p.c2x) + " " + y(p.c2y) + " " + x(p.x) + " " + y(p.y);
+                    break;
+                case Op::Close: path += " Z"; break;
+            }
+        }
+        // LibreOffice's shades: H darker, I a little darker, J lighter, K a little lighter.
+        switch (part.fill) {
+            case DrawingMLPathFill::NoFill: path += " F"; break;
+            case DrawingMLPathFill::Darken: path += " H"; break;
+            case DrawingMLPathFill::DarkenLess: path += " I"; break;
+            case DrawingMLPathFill::Lighten: path += " J"; break;
+            case DrawingMLPathFill::LightenLess: path += " K"; break;
+            case DrawingMLPathFill::Normal: break;
+        }
+        if (!part.stroked) path += " S";
+        path += " N";
+    }
+    std::string modifiers;
+    std::vector<DrawingMLAdjustValue> adjust = DrawingMLPresetAdjustDefaults(shape.geometry);
+    for (DrawingMLAdjustValue& value : adjust) {
+        for (const DrawingMLAdjustValue& stated : shape.adjustValues)
+            if (stated.name == value.name && std::isfinite(stated.value)) value.value = stated.value;
+        modifiers += (modifiers.empty() ? "" : " ") + std::to_string(static_cast<long long>(std::llround(value.value)));
+    }
+    std::string mirror;
+    if (shape.flipH) mirror += " draw:mirror-horizontal=\"true\"";
+    if (shape.flipV) mirror += " draw:mirror-vertical=\"true\"";
+    return " draw:type=\"ooxml-" + shape.geometry + "\"" + (modifiers.empty() ? "" : " draw:modifiers=\"" + modifiers + "\"") +
+           mirror + " draw:text-areas=\"" + v(preset.textLeft) + " " + v(preset.textTop) + " " + v(preset.textRight) + " " +
+           v(preset.textBottom) + "\" draw:enhanced-path=\"" + path + "\"";
 }
 
 // ----- Automatic styles, each written once for its properties -----
@@ -642,16 +687,9 @@ private:
                Paragraphs(shape.paragraphs, shape.kind) + "</draw:text-box></draw:frame>";
     }
 
-    // A text box, or a shape with a fill, an outline or an outline of its own.
-    std::string Drawn(const PptxShape& shape) {
-        const bool plainBox = shape.customPath.empty() && (shape.geometry.empty() || shape.geometry == "rect") &&
-                              Colour(shape.fill).empty() && shape.gradientStops.size() < 2 && Colour(shape.line).empty() &&
-                              !shape.flipH && !shape.flipV && shape.textRotation == 0;
-        const std::string style = styles_->Get("graphic", "gr", GraphicProperties(shape, true));
-        if (plainBox) {
-            return "<draw:frame draw:style-name=\"" + style + "\" draw:layer=\"layout\"" + Name(shape, "TextBox") +
-                   Place(shape) + "><draw:text-box>" + Paragraphs(shape.paragraphs, shape.kind) + "</draw:text-box></draw:frame>";
-        }
+    // The outline a shape is drawn in, for draw:enhanced-geometry: a kind ODF
+    // names, else a path.
+    static std::string OutlineGeometry(const PptxShape& shape) {
         std::string geometry;
         RichShape outline;
         if (!shape.customPath.empty()) {
@@ -692,13 +730,37 @@ private:
             }
             default: geometry = " draw:type=\"rectangle\""; break;
         }
+        return geometry;
+    }
+
+    // A text box, or a shape with a fill, an outline or an outline of its own.
+    std::string Drawn(const PptxShape& shape) {
+        const bool plainBox = shape.customPath.empty() && (shape.geometry.empty() || shape.geometry == "rect") &&
+                              Colour(shape.fill).empty() && shape.gradientStops.size() < 2 && Colour(shape.line).empty() &&
+                              !shape.flipH && !shape.flipV && shape.textRotation == 0;
+        const std::string style = styles_->Get("graphic", "gr", GraphicProperties(shape, true));
+        if (plainBox) {
+            return "<draw:frame draw:style-name=\"" + style + "\" draw:layer=\"layout\"" + Name(shape, "TextBox") +
+                   Place(shape) + "><draw:text-box>" + Paragraphs(shape.paragraphs, shape.kind) + "</draw:text-box></draw:frame>";
+        }
+        // A preset (but a plain ellipse, which ODF names) as its exact
+        // outline, keeping its name and adjust values; else the outline drawn.
+        std::string geometry;
+        if (shape.customPath.empty() && !shape.geometry.empty() && shape.geometry != "rect" && shape.geometry != "ellipse")
+            geometry = PresetEnhancedGeometry(shape);
+        // A preset mirrored by ODF's draw:mirror-*, which mirrors after the
+        // turn: one side mirrored, it is turned the other way round.
+        PptxShape placed = shape;
+        if (!geometry.empty() && shape.flipH != shape.flipV && std::fmod(shape.rotationDeg, 360.0) != 0)
+            placed.rotationDeg = 360.0 - std::fmod(shape.rotationDeg, 360.0);
+        if (geometry.empty()) geometry = OutlineGeometry(shape);
         // Vertical text: the text area turned (counter-clockwise; PowerPoint's
         // vert reads downwards, vert270 upwards).
         std::string textTurn;
         if (shape.textRotation == 90) textTurn = " draw:text-rotate-angle=\"270\"";
         else if (shape.textRotation == 270) textTurn = " draw:text-rotate-angle=\"90\"";
         return "<draw:custom-shape draw:style-name=\"" + style + "\" draw:layer=\"layout\"" + Name(shape, "Shape") +
-               Place(shape) + ">" + Paragraphs(shape.paragraphs, shape.kind) +
+               Place(placed) + ">" + Paragraphs(shape.paragraphs, shape.kind) +
                "<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\"" + geometry + textTurn + "/></draw:custom-shape>";
     }
 
@@ -709,9 +771,21 @@ private:
         if (Colour(lined.line).empty()) lined.line = "000000";
         const std::string style = styles_->Get("graphic", "gr", GraphicProperties(lined, false));
         RichShape outline;
+        DrawingMLPresetGeometry preset;
+        const bool straight = shape.geometry.empty() || shape.geometry == "line" ||
+                              shape.geometry.rfind("straightConnector", 0) == 0;
         if (!shape.customPath.empty()) {
             outline.kind = RichShape::Kind::Path;
             outline.path = shape.customPath;
+        } else if (!straight &&
+                   EvaluateDrawingMLPreset(shape.geometry, static_cast<double>(std::max<int64_t>(1, shape.width)),
+                                           static_cast<double>(std::max<int64_t>(1, shape.height)), shape.adjustValues,
+                                           preset)) {
+            // A bent or curved connector where its adjust values put the bends.
+            outline.kind = RichShape::Kind::Path;
+            for (const DrawingMLPresetPath& part : preset.paths)
+                if (part.stroked) outline.path.insert(outline.path.end(), part.points.begin(), part.points.end());
+            if (outline.path.empty()) outline.kind = RichShape::Kind::Line;
         } else if (!outline.ApplyPreset(shape.geometry.empty() ? "line" : shape.geometry) ||
                    (outline.kind != RichShape::Kind::Path && outline.kind != RichShape::Kind::Line)) {
             outline.kind = RichShape::Kind::Line;

@@ -1,76 +1,12 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
-// Version: 0.34.0 - Desktop: "Traffic graph" and "Traffic icons" removed, as the desktop's upload and
-//                  download icons are
-// Version: 0.33.0 - Handling > Taskbar: Apps shown - all on every taskbar, or on each its screen's
-//                  (appsShown_); the texts call the bar with the clock the toolbar, as the pages do
-// Version: 0.32.0 - Desktop: with more than one screen a picture of them on top, and under it the
-//                  chosen screen's own layout, taskbar and toolbar, each at an edge or not shown;
-//                  Handling > Taskbar: the running applications' order - last used first or manual
-// Version: 0.31.3 - Desktop: the note for a copy that cannot switch desktops (the MSIX one) is
-//                  translated, its "At sign-in" heading with it
-// Version: 0.31.2 - Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows
-//                  can make that switch (not Windows 10), with the reason where it cannot; an
-//                  account that already runs instead keeps its choice in the list
-// Version: 0.31.1 - Desktop: the note under "At sign-in" says that Windows' Settings and the
-//                  other Store apps open instead of Explorer on Windows 11 only
-// Version: 0.31.0 - Desktop: "Tool order" - the right bar's tools most used first, or in a fixed
-//                  order (toolOrder_)
-// Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
-// Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
-//                  Card headings (the category names' size)
-// Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
-// Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
-//                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
-// Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
-// Version: 0.26.0 - Launcher > Display: the Apps window's rows moved here from Desktop, and
-//                  App icons - each icon alone or on a background plate (appsIconPlate_)
-// Version: 0.25.0 - Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
-// Version: 0.24.1 - Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
-// Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
-// Version: 0.23.0 - Desktop: the span of the traffic panel's graph
-// Version: 0.22.0 - Desktop: the desktop's layout, chosen from three pictures
-// Version: 0.21.0 - Language > Formats: numbers, dates and times from the system's regional settings or the
-//                   language (Language.conf's formats=), with an example of each
-// Version: 0.20.0 - Language > Translations is gone: the localisation editor is
-//                  UOS-Localisation, a program of its own, which the Language
-//                  page's "Translate applications..." button starts
-// Version: 0.18.1 - the scrolled pages and tables take the theme's scrollbars
-//                  (ContainerStyle::FromTheme), not the light default
-// Version: 0.18.0 - Desktop > Theme is the system look (Appearance.conf), the
-//                  same as Appearance > Look: one look for every application
-// Version: 0.19.0 - the Desktop page's captions and the Global / Individual, folder and emoji switches go through Tr;
-//                  the caption column is as wide as its widest caption
-// Version: 0.18.0 - Appearance > Look: Light text, Firm or Plain (Appearance.conf's lighttext)
-// Version: 0.17.0 - Desktop > Info bar: a switch for each icon of the desktop's
-//                  info panel; --page opens the window on a page (ShowSettingsPage)
-// Version: 0.16.0 - Desktop: the battery's percentage badge, on or off
-// Version: 0.15.0 - every text through Tr / TrF / TrN; the window's colours and sizes are the theme's (the kit's functions)
-// Version: 0.14.0 - Appearance > Look: Appearance.conf (the look, accent, font, size, scale, contrast)
-//                  with a preview strip styled from the theme the choices give
-// Version: 0.13.0 - Network > Proxy: the proxy every ULTRA OS application connects
-//                  through (Proxy.conf, the shared proxy settings dialog)
-// Version: 0.12.0 - Desktop: where files dropped on the wallpaper go
-// Version: 0.11.0 - Desktop: the bars' theme (dark or light)
-// Version: 0.10.0 - on UltraCanvasSettingsPageKit (the window, the tree, the bottom bar,
-//                   the page switching, MakeLabel); the logo as the kit's sidebar header
-// Version: 0.9.0 - Desktop: the Sticker board's card display and hover preview size
-// Version: 0.8.1 - the Language and Translations pages, the page tree and the window's buttons go through Tr
-// Version: 0.8.0 - Language > Translations: the localisation editor (UltraCanvasLocalisationEditor)
-// Version: 0.7.0 - the Language page: the language every application shows, Language.conf
-// Version: 0.6.1 - the ULTRA OS logo over the page tree
-// Version: 0.6.0 - Desktop: "Start with the desktop" (ChatCube, UltraMail)
-// Version: 0.5.1 - Desktop: from an MSIX package, why "At sign-in" is missing
-// Version: 0.5.0 - Notifications > Registrations: listed, and removed with one button
-// Version: 0.4.0 - Appearance > Emoji: colour, black and white, or the system's
-// Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
-// Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
-// Version: 0.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
+
+#include "UOSSettingsPictureChoice.h"
+#include "UOSSettingsPictures.h"
 
 #include "UltraCanvasCheckbox.h"
 #include "UltraDesktopSettings.h"   // Apps/UltraDesktop: the desktop's settings file
@@ -80,9 +16,11 @@
 #include "UltraDesktopWidgetFeeds.h"   // the place search, WeatherPlace
 
 #include "UltraCanvasButton.h"
+#include "UltraCanvasColorSwatchBar.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasEmojiSettings.h"
 #include "UltraCanvasAppearanceSettings.h"
@@ -100,7 +38,9 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"   // PathToUtf8
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
+#include "UltraCanvasScreenPicture.h"   // a screen as a monitor, a laptop, a tablet
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasShortcutInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
@@ -111,6 +51,7 @@
 #include <cstdio>
 #include <iterator>
 #include <cstdlib>
+#include <cstring>
 #include <set>
 #include <utility>
 #include <vector>
@@ -154,43 +95,103 @@ namespace {
     inline Color MutedTextColor()   { return UltraCanvasTheme::Current().roles.inkMuted; }
     inline Color RuleColor()        { return UltraCanvasTheme::Current().roles.line; }
     inline Color HeaderBackground() { return UltraCanvasTheme::Current().roles.well; }
-    constexpr int kSidebarWidth = 180;
-    // The ULTRA OS logo over the page tree: ultraos-logo-light.png, 384 x 200.
+    // As wide as the longest name of a page in any language needs, a scroll
+    // bar beside it ("Vertrauenswürdige Zertifikate", "Caixas de diálogo de ficheiros").
+    constexpr int kSidebarWidth = 264;
+    constexpr int kSidebarRow = 28;
+    constexpr int kSidebarIndent = 26;   // a page's name under its section's, past the icon
+    // The ULTRA OS logo over the page tree, with its lettering under the
+    // emblem as the desktop's taskbar shows it: ultraos-logo-text-*.png,
+    // 384 x 234.
     constexpr int kLogoWidth = 132;
-    constexpr int kLogoHeight = 132 * 200 / 384;
+    constexpr int kLogoHeight = 132 * 234 / 384;
+    // The version drawn for the ground it stands on: the lettering is black
+    // in the one for a light look, white in the one for a dark look.
+    std::string LogoFile() {
+        return GetResourcesDir() + (UltraCanvasTheme::Current().dark ? "media/icons/desktop/ultraos-logo-text-dark.png"
+                                                                     : "media/icons/desktop/ultraos-logo-text-light.png");
+    }
     using SettingsPageKit::kPagePadding;
-    constexpr int kTextWidth   = 520;
-    constexpr int kNoteWidth   = 510;
+    constexpr int kWindowWidth  = 978;
+    constexpr int kWindowHeight = 660;
+    constexpr int kTextWidth   = 630;
+    constexpr int kNoteWidth   = 610;
+    // A card of settings: what is wrapped in it, the space over its heading
+    // and between two of them side by side, and the fields of its rows.
+    constexpr int kCardWidth   = 604;
+    constexpr int kGroupGap    = 16;
+    constexpr int kColumnGap   = 14;
+    constexpr int kFieldWidth  = 260;
+    constexpr int kNumberWidth = 120;
+    constexpr int kShortcutWidth = 210;   // "Super+Ctrl+Alt+Shift+Backspace" is the longest there is
+    // The pictures: three to a card, and a bar's five places.
+    constexpr int kThirdTile   = 192;
+    constexpr int kPlaceTile   = 112;
+    constexpr int kPlacePicture = 62;
+    constexpr int kPreviewWidth  = 304;   // the wallpaper on a 16:9 screen
+    constexpr int kPreviewHeight = 171;
 
     // Table geometry: the application column and the switch column are
     // fixed, the folder column takes the rest.
     constexpr int kAppColumnWidth    = 170;
-    constexpr int kScopeColumnWidth  = 180;
+    constexpr int kScopeColumnWidth  = 220;
     constexpr int kRowHeight         = 34;
     constexpr int kScopeSwitchHeight = 24;
     // Room at the right of every row for the rows' vertical scrollbar, which
     // is drawn over them; the header keeps the same so the columns line up.
     constexpr int kScrollbarRoom = 22;
 
-    constexpr const char* kPageDesktop        = "desktop";
-    constexpr const char* kPageInfoBar        = "desktop/info-bar";
-    constexpr const char* kPageWidgets        = "desktop/widgets";
-    constexpr const char* kSectionHandling    = "handling";
-    constexpr const char* kPageHandlingTaskbar = "handling/taskbar";
-    constexpr const char* kSectionLauncher    = "launcher";
-    constexpr const char* kPageLauncherDisplay = "launcher/display";
-    constexpr const char* kSectionFileDialogs = "file-dialogs";
-    constexpr const char* kPageLastFolder     = "file-dialogs/last-folder";
-    constexpr const char* kSectionAppearance  = "appearance";
-    constexpr const char* kPageEmoji          = "appearance/emoji";
-    constexpr const char* kPageLook           = "appearance/look";
-    constexpr const char* kPageLanguage       = "language";
-    constexpr const char* kSectionNotifications = "notifications";
-    constexpr const char* kPageRegistrations  = "notifications/registrations";
-    constexpr const char* kSectionDevices     = "devices";
-    constexpr const char* kPageCertificates   = "devices/certificates";
-    constexpr const char* kSectionNetwork     = "network";
-    constexpr const char* kPageProxy          = "network/proxy";
+    constexpr const char* kSectionAppearance = "appearance";
+    constexpr const char* kPageLook          = "appearance/look";
+    constexpr const char* kPageWallpaper     = "appearance/wallpaper";
+    constexpr const char* kPageEmoji         = "appearance/emoji";
+    constexpr const char* kSectionDesktop    = "desktop";
+    constexpr const char* kPageScreens       = "desktop/screens";
+    constexpr const char* kPageTaskbar       = "desktop/taskbar";
+    constexpr const char* kPageToolbar       = "desktop/toolbar";
+    constexpr const char* kPageWidgets       = "desktop/widgets";
+    constexpr const char* kPageBoard         = "desktop/sticker-board";
+    constexpr const char* kPageShortcuts     = "desktop/shortcuts";
+    constexpr const char* kSectionApps       = "apps";
+    constexpr const char* kPageAppsWindow    = "apps/window";
+    constexpr const char* kPageStartup       = "apps/startup";
+    constexpr const char* kSectionFiles      = "files";
+    constexpr const char* kPageFiler         = "files/file-manager";
+    constexpr const char* kPageLastFolder    = "files/file-dialogs";
+    constexpr const char* kPagePower         = "power";
+    constexpr const char* kPageLanguage      = "language";
+    constexpr const char* kPageRegistrations = "notifications";
+    constexpr const char* kSectionNetwork    = "network";
+    constexpr const char* kPageProxy         = "network/proxy";
+    constexpr const char* kPageCertificates  = "network/certificates";
+
+    // The pages' ids until 0.39, which a desktop of an earlier version, a
+    // script or a shortcut still asks for; and a section's own id, for its
+    // first page.
+    struct PageAlias { const char* id; const char* page; };
+    constexpr PageAlias kPageAliases[] = {
+        {"desktop", kPageScreens},
+        {"desktop/info-bar", kPageToolbar},
+        {"handling", kPageTaskbar},
+        {"handling/taskbar", kPageTaskbar},
+        {"launcher", kPageAppsWindow},
+        {"launcher/display", kPageAppsWindow},
+        {"file-dialogs", kPageLastFolder},
+        {"file-dialogs/last-folder", kPageLastFolder},
+        {"notifications/registrations", kPageRegistrations},
+        {"devices", kPageCertificates},
+        {"devices/certificates", kPageCertificates},
+        {"appearance", kPageLook},
+        {"apps", kPageAppsWindow},
+        {"files", kPageFiler},
+        {"network", kPageProxy},
+    };
+    std::string PageFor(const std::string& id) {
+        for (const PageAlias& alias : kPageAliases) {
+            if (id == alias.id) return alias.page;
+        }
+        return id;
+    }
 
     // Notification registrations table: the application column is fixed, the
     // click handler takes the rest.
@@ -201,11 +202,6 @@ namespace {
     constexpr int kDeviceColumnWidth  = 150;
     constexpr int kAddressColumnWidth = 170;
     constexpr int kForgetColumnWidth  = 90;
-
-    // Segment order of the emoji switch.
-    constexpr int kSegmentEmojiColour     = 0;
-    constexpr int kSegmentEmojiMonochrome = 1;
-    constexpr int kSegmentEmojiSystem     = 2;
 
     // One width for a column of captions: the widest caption's, measured in
     // the font it is drawn in, so a translated caption is never cut short
@@ -233,10 +229,26 @@ namespace {
     constexpr int kScreensHeight = 150;
     constexpr int kScreenFrame = 5;
     constexpr int kChosenBorder = 2;   // of it, the line in the accent colour
-    // The taskbar and toolbar rows' value beside the edges' names.
+    constexpr int kOnlyScreenHeight = 96;   // a single screen's, beside its name
+    // The taskbar's and the toolbar's value beside the edges' names.
     constexpr const char* kBarNotShown = "off";
+    // The default wallpaper among the pictures; the settings have "" for it.
+    constexpr const char* kDefaultWallpaper = "default";
 
-    // A picture that is a choice (a screen, a layout): the chosen one in a
+    // The places a bar can have, each drawn, and none.
+    std::vector<PictureOption> BarPlaces(const std::vector<UltraDesktop::TaskbarEdge>& edges) {
+        using Edge = UltraDesktop::TaskbarEdge;
+        std::vector<PictureOption> places;
+        for (const Edge edge : edges) {
+            const std::string name = edge == Edge::Left ? Tr("Left") : edge == Edge::Right ? Tr("Right")
+                                   : edge == Edge::Top  ? Tr("Top")  : Tr("Bottom");
+            places.push_back({UltraDesktop::TaskbarEdgeName(edge), name, [edge] { return Pictures::BarAt(edge, true); }, ""});
+        }
+        places.push_back({kBarNotShown, Tr("Not shown"), [] { return Pictures::BarAt(Edge::Left, false); }, ""});
+        return places;
+    }
+
+    // A picture that is a choice (a screen): the chosen one in a
     // frame of the accent colour, which the pressed look alone hardly shows
     // around a picture. Again after every theme change.
     void ShowChosen(UltraCanvasUIElement& element) {
@@ -245,18 +257,17 @@ namespace {
         button.SetBorder(kChosenBorder, button.IsPressed() ? roles.accent : roles.line);
     }
 
-    // One screen in the picture of the screens: a wallpaper, the bars the
-    // desktop has there, and the screen's number. Schematic, as the layouts'
-    // pictures: the bars are a little thicker than to scale, dark in either
-    // look, as they are on those.
-    std::string ScreenPicture(int width, int height, const UltraDesktop::ScreenBars& bars, int number) {
+    // What a screen shows in its picture: the bars the desktop has there on a
+    // wallpaper, its number (0: none) and what it is called. Schematic, as the
+    // layouts' pictures: the bars are a little thicker than to scale, dark in
+    // either look, as they are on those.
+    std::string ScreenWithBars(const Size2Di& screen, const UltraDesktop::ScreenBars& bars, int number,
+                               const std::string& name) {
         using Edge = UltraDesktop::TaskbarEdge;
+        const int width = screen.width;
+        const int height = screen.height;
         const int thick = std::clamp(height / 13, 4, 10);
-        std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_string(width) + "\" height=\"" +
-                          std::to_string(height) + "\" viewBox=\"0 0 " + std::to_string(width) + " " +
-                          std::to_string(height) + "\"><defs><linearGradient id=\"w\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
-                          "<stop offset=\"0\" stop-color=\"#16324a\"/><stop offset=\"1\" stop-color=\"#2f8aa3\"/>"
-                          "</linearGradient></defs>";
+        std::string svg = ScreenPicture::Wallpaper(screen);
         const auto box = [&svg](int x, int y, int w, int h, const char* fill, int round) {
             svg += "<rect x=\"" + std::to_string(x) + "\" y=\"" + std::to_string(y) + "\" width=\"" + std::to_string(w) +
                    "\" height=\"" + std::to_string(h) + "\" rx=\"" + std::to_string(round) + "\" fill=\"" + fill + "\"/>";
@@ -277,7 +288,6 @@ namespace {
                 box(upright ? x + side : x + at, upright ? y + at : y + side, size, size, "#e9ebee", 1);
             }
         };
-        box(0, 0, width, height, "url(#w)", 2);
         int left = 0, top = 0, right = width, bottom = height;   // what the bars leave
         const auto lay = [&](Edge edge, int size, bool taskbar) {
             switch (edge) {
@@ -304,12 +314,8 @@ namespace {
                 if (bars.toolbar && UltraDesktop::IsVerticalEdge(bars.toolbarEdge) != lying) lay(bars.toolbarEdge, thick, false);
             }
         }
-        const int size = std::max(10, height / 3);
-        svg += "<text x=\"" + std::to_string((left + right) / 2) + "\" y=\"" +
-               std::to_string((top + bottom) / 2 + size * 36 / 100) + "\" font-family=\"sans-serif\" font-weight=\"bold\" "
-               "font-size=\"" + std::to_string(size) + "\" fill=\"#ffffff\" text-anchor=\"middle\">" +
-               std::to_string(number) + "</text></svg>";
-        return svg;
+        if (number == 0) return svg;
+        return svg + ScreenPicture::Caption(Rect2Di(left, top, right - left, bottom - top), std::to_string(number), name);
     }
 
     // Segment order of every Global | Individual switch.
@@ -452,62 +458,245 @@ namespace {
         }
         return notes;
     }
+
+    // ----- A page of cards -----
+    // The one look of the pages that hold choices: the title, what the page is
+    // for, groups of settings in cards - each under its heading, with the
+    // choices as pictures or, name left and field right, in rows - and the
+    // notes at the foot. It scrolls when it is longer than the window.
+    std::shared_ptr<UltraCanvasContainer> MakeScrollPage(const std::string& id, const std::string& titleText,
+                                                         const std::string& captionText) {
+        auto page = std::make_shared<UltraCanvasContainer>(id);
+        page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+        const auto scrolls = [](UltraCanvasUIElement& e) {
+            ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
+            cs.autoShowScrollbars = true;
+            cs.autoShowHorizontalScrollbar = false;
+            static_cast<UltraCanvasContainer&>(e).SetContainerStyle(cs);
+        };
+        scrolls(*page);
+        SettingsPageKit::FollowKitLook(page, scrolls);
+        auto title = MakeLabel(id + "-title", titleText, TitleFontSize());
+        title->SetFontWeight(FontWeight::Bold);
+        page->AddChild(title);
+        auto caption = MakeText(id + "-caption", captionText);
+        caption->SetMargin(6, 0, 0, 0);
+        page->AddChild(caption);
+        return page;
+    }
+
+    // Several things of a page that are shown and hidden together.
+    std::shared_ptr<UltraCanvasContainer> MakePart(const std::string& id) {
+        auto part = std::make_shared<UltraCanvasContainer>(id);
+        part->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        part->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        return part;
+    }
+
+    // A group of settings: its heading, unless that is empty, and the card
+    // that holds it.
+    std::shared_ptr<UltraCanvasContainer> AddGroup(UltraCanvasContainer& parent, const std::string& id,
+                                                   const std::string& heading) {
+        auto card = SettingsPageKit::MakeCard(id);
+        if (heading.empty()) {
+            card->SetMargin(kGroupGap, 0, 0, 0);
+        } else {
+            auto label = MakeLabel(id + "-heading", heading);
+            label->SetFontWeight(FontWeight::Bold);
+            label->SetMargin(kGroupGap, 0, 0, 0);
+            parent.AddChild(label);
+            card->SetMargin(6, 0, 0, 0);
+        }
+        parent.AddChild(card);
+        return card;
+    }
+
+    // Two groups side by side, each as wide as the other.
+    std::shared_ptr<UltraCanvasContainer> AddColumns(UltraCanvasContainer& page, const std::string& id) {
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(kColumnGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        page.AddChild(row);
+        return row;
+    }
+    std::shared_ptr<UltraCanvasContainer> AddColumnGroup(UltraCanvasContainer& columns, const std::string& id,
+                                                         const std::string& heading) {
+        auto column = MakePart(id + "-column");
+        column->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        column->size.width = CSSLayout::Dimension::Px(0);
+        auto card = AddGroup(*column, id, heading);
+        card->layoutItem.SetFlexGrow(1);   // two cards beside each other end at one height
+        columns.AddChild(column);
+        return card;
+    }
+
+    // "caption                    [field] [extra]" in a card. `width` 0: the
+    // field as wide as it is.
+    void AddRow(UltraCanvasContainer& card, const std::string& id, const std::string& caption,
+                const std::shared_ptr<UltraCanvasUIElement>& field, int width = kFieldWidth,
+                const std::shared_ptr<UltraCanvasUIElement>& extra = nullptr) {
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->size.height = CSSLayout::Dimension::Px(30);
+        auto label = MakeLabel(id + "-label", caption);
+        label->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        label->size.width = CSSLayout::Dimension::Px(0);
+        row->AddChild(label);
+        if (width > 0) field->size.width = CSSLayout::Dimension::Px(static_cast<float>(width));
+        for (const auto& element : {field, extra}) {
+            if (!element) continue;
+            element->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+            row->AddChild(element);
+        }
+        card.AddChild(row);
+    }
+
+    // A picture before a checkbox: `line`, a one-colour icon, drawn in the
+    // colour of the text.
+    std::shared_ptr<UltraCanvasContainer> MakeIconRow(const std::string& id, const std::string& file, bool line,
+                                                      const std::shared_ptr<UltraCanvasUIElement>& box,
+                                                      const std::string& use = "") {
+        auto row = std::make_shared<UltraCanvasContainer>(id);
+        row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        const float side = line ? 18.0f : 28.0f;
+        auto icon = std::make_shared<UltraCanvasImageElement>(id + "-icon", 0.0f, 0.0f, side, side);
+        icon->SetFitMode(ImageFitMode::Contain);
+        icon->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        if (line) {
+            const auto inked = [](UltraCanvasUIElement& e) { static_cast<UltraCanvasImageElement&>(e).SetMaskColor(TextColor()); };
+            inked(*icon);
+            SettingsPageKit::FollowKitLook(icon, inked);
+        }
+        icon->LoadFromFile(file);
+        row->AddChild(icon);
+        box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        if (use.empty()) {
+            row->AddChild(box);
+            return row;
+        }
+        // What the box is for, under its name.
+        auto lines = MakePart(id + "-lines");
+        lines->AddChild(box);
+        auto text = MakeText(id + "-use", use, kCardWidth - 70, NoteFontSize(), NoteTextColor());
+        text->SetMargin(0, 0, 0, 24);
+        lines->AddChild(text);
+        row->AddChild(lines);
+        return row;
+    }
+
+    // "UltraMail - new mail is fetched ...": what follows the name.
+    std::string UseOf(const UltraDesktop::StartupProgram& program) {
+        std::string text = UltraDesktop::StartupProgramLabel(program);
+        const std::string name = UltraDesktop::StartupProgramName(program);
+        if (text.compare(0, name.size(), name) != 0) return text;
+        text.erase(0, name.size());
+        // Past the dash - each language has its own.
+        for (bool more = true; more;) {
+            more = false;
+            for (const char* mark : {" ", "-", "\xE2\x80\x93", "\xE2\x80\x94"}) {
+                if (text.rfind(mark, 0) != 0) continue;
+                text.erase(0, std::strlen(mark));
+                more = true;
+            }
+        }
+        return text;
+    }
+
+    // The notes at the foot of a page of cards, clear of the last card.
+    void AddNotes(const std::shared_ptr<UltraCanvasContainer>& page, const std::string& id,
+                  const std::vector<std::string>& texts) {
+        auto spacer = std::make_shared<UltraCanvasContainer>(id + "-spacer");
+        spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(0);
+        spacer->size.height = CSSLayout::Dimension::Px(20);
+        page->AddChild(spacer);
+        page->AddChild(MakeNotes(id, texts));
+    }
+    std::string SettingsFileNote() { return TrF("Settings file: {0}", UltraDesktop::DesktopSettings::DefaultPath()); }
+    std::string SavedAtOnceNote() {
+        return Tr("Changes are saved at once - a text field when you leave it or press "
+                  "Return - and a running desktop takes them over within a second.");
+    }
 } // namespace
 
 UOSSettingsWindow::UOSSettingsWindow(std::string version) : version_(std::move(version)) {}
 
-UOSSettingsWindow::~UOSSettingsWindow() = default;
+UOSSettingsWindow::~UOSSettingsWindow() {
+    HoldDesktopShortcuts(false);   // closed while a field was listening
+}
 
 bool UOSSettingsWindow::Create() {
-    // The ULTRA OS logo over the page tree - the version drawn for a light
-    // ground, as the desktop's taskbar shows the one for a dark ground.
+    // The ULTRA OS logo over the page tree, the other version of it when the
+    // look changes between light and dark.
     auto logo = std::make_shared<UltraCanvasImageElement>("uos-logo", 0, 0, kLogoWidth, kLogoHeight);
     logo->SetFitMode(ImageFitMode::Contain);
-    logo->LoadFromFile(GetResourcesDir() + "media/icons/desktop/ultraos-logo-light.png");
+    logo->LoadFromFile(LogoFile());
+    SettingsPageKit::FollowKitLook(logo, [](UltraCanvasUIElement& e) {
+        static_cast<UltraCanvasImageElement&>(e).LoadFromFile(LogoFile());
+    });
     logo->SetElementSize(Size2Df(static_cast<float>(kLogoWidth), static_cast<float>(kLogoHeight)));
     logo->layoutItem.SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
     logo->SetMargin(14, 0, 10, 0);
     logo->SetTooltip(Tr("ULTRA OS"));
 
     SettingsPageKit::SettingsWindowOptions options;
-    options.width = 860;
-    options.height = 580;
+    options.width = kWindowWidth;
+    options.height = kWindowHeight;
     options.treeWidth = kSidebarWidth;
     options.sidebarHeader = logo;
     options.dialog = false;              // the settings are the application: its main window
     options.closeLabel = Tr("Close");
     // Every app shows its version in its main window title (AGENTS.md).
     if (!UltraCanvasSettingsWindow::Create(nullptr, "UOS-Settings " + version_, options)) return false;
+    // No frame around the page tree: with the logo above it, it is one sidebar.
+    tree->SetBorders(0);
 
-    AddTreeNode("settings", kPageDesktop, Tr("Desktop"));
-    AddTreeNode(kPageDesktop, kPageInfoBar, Tr("Info bar"));
-    AddTreeNode(kPageDesktop, kPageWidgets, Tr("Widgets"));
-    AddTreeNode("settings", kSectionHandling, Tr("Handling"));
-    AddTreeNode(kSectionHandling, kPageHandlingTaskbar, Tr("Taskbar"));
-    AddTreeNode("settings", kSectionLauncher, Tr("Launcher"));
-    AddTreeNode(kSectionLauncher, kPageLauncherDisplay, Tr("Display"));
-    AddTreeNode("settings", kPageLanguage, Tr("Language"));
-    AddTreeNode("settings", kSectionFileDialogs, Tr("File dialogs"));
-    AddTreeNode(kSectionFileDialogs, kPageLastFolder, Tr("Last used folder"));
-    AddTreeNode("settings", kSectionAppearance, Tr("Appearance"));
+    // By subject, the most often changed first, as the settings of other
+    // systems are. A section with its icon; a page under it by name.
+    tree->SetRowHeight(kSidebarRow);
+    tree->SetIndentSize(kSidebarIndent);
+    tree->SetExpanderStyle(TreeExpanderStyle::Chevron);
+    AddSection(kSectionAppearance, Tr("Appearance"), "settings/appearance.svg");
     AddTreeNode(kSectionAppearance, kPageLook, Tr("Look"));
+    AddTreeNode(kSectionAppearance, kPageWallpaper, Tr("Wallpaper"));
     AddTreeNode(kSectionAppearance, kPageEmoji, Tr("Emoji"));
-    AddTreeNode("settings", kSectionNotifications, Tr("Notifications"));
-    AddTreeNode(kSectionNotifications, kPageRegistrations, Tr("Registrations"));
-    AddTreeNode("settings", kSectionDevices, Tr("Devices"));
-    AddTreeNode(kSectionDevices, kPageCertificates, Tr("Trusted certificates"));
-    AddTreeNode("settings", kSectionNetwork, Tr("Network"));
+    AddSection(kSectionDesktop, Tr("Desktop"), "settings/desktop.svg");
+    AddTreeNode(kSectionDesktop, kPageScreens, Tr("Screens and layout"));
+    AddTreeNode(kSectionDesktop, kPageTaskbar, Tr("Taskbar"));
+    AddTreeNode(kSectionDesktop, kPageToolbar, Tr("Toolbar"));
+    AddTreeNode(kSectionDesktop, kPageWidgets, Tr("Widgets"));
+    AddTreeNode(kSectionDesktop, kPageBoard, Tr("Sticker board"));
+    AddTreeNode(kSectionDesktop, kPageShortcuts, Tr("Keyboard shortcuts"));
+    AddSection(kSectionApps, Tr("Apps"), "settings/apps.svg");
+    AddTreeNode(kSectionApps, kPageAppsWindow, Tr("Apps window"));
+    AddTreeNode(kSectionApps, kPageStartup, Tr("Startup"));
+    AddSection(kSectionFiles, Tr("Files"), "settings/files.svg");
+    AddTreeNode(kSectionFiles, kPageFiler, Tr("File manager"));
+    AddTreeNode(kSectionFiles, kPageLastFolder, Tr("File dialogs"));
+    AddSection(kPagePower, Tr("Power"), "settings/power.svg");
+    AddSection(kPageLanguage, Tr("Language"), "settings/language.svg");
+    AddSection(kPageRegistrations, Tr("Notifications"), "settings/notifications.svg");
+    AddSection(kSectionNetwork, Tr("Network"), "settings/network.svg");
     AddTreeNode(kSectionNetwork, kPageProxy, Tr("Proxy"));
+    AddTreeNode(kSectionNetwork, kPageCertificates, Tr("Trusted certificates"));
 
-    BuildDesktopPage();
-    BuildInfoBarPage();
-    BuildWidgetsPage();
-    BuildHandlingPage();
-    BuildLauncherPage();
-    BuildLastFolderPage();
-    BuildLanguagePage();
     BuildLookPage();
+    BuildWallpaperPage();
     BuildEmojiPage();
+    BuildScreensPage();
+    BuildTaskbarPage();
+    BuildToolbarPage();
+    BuildWidgetsPage();
+    BuildBoardPage();
+    BuildShortcutsPage();
+    BuildAppsWindowPage();
+    BuildStartupPage();
+    BuildFilerPage();
+    BuildLastFolderPage();
+    BuildPowerPage();
+    BuildLanguagePage();
     BuildNotificationsPage();
     BuildCertificatesPage();
     AddPage(kPageProxy, MakeProxySettingsPage("uos-proxy", window.get()));
@@ -515,26 +704,29 @@ bool UOSSettingsWindow::Create() {
     // Another application may have written a page's file since it was
     // built: a page is re-read on the way in, shown as it is now.
     onPageShown = [this](const std::string& pageId) {
-        if (pageId == kPageLastFolder) RefreshLastFolderPage();
-        if (pageId == kPageDesktop) RefreshDesktopPage();
-        if (pageId == kPageInfoBar) RefreshInfoBarPage();
-        if (pageId == kPageWidgets) RefreshWidgetsPage();
-        if (pageId == kPageHandlingTaskbar) RefreshHandlingPage();
-        if (pageId == kPageLauncherDisplay) RefreshLauncherPage();
-        if (pageId == kPageCertificates) RefreshCertificatesPage();
         if (pageId == kPageLook) RefreshLookPage();
+        if (pageId == kPageWallpaper) RefreshWallpaperPage();
         if (pageId == kPageEmoji) RefreshEmojiPage();
+        if (pageId == kPageScreens) RefreshScreensPage();
+        if (pageId == kPageTaskbar) RefreshTaskbarPage();
+        if (pageId == kPageToolbar) RefreshToolbarPage();
+        if (pageId == kPageWidgets) RefreshWidgetsPage();
+        if (pageId == kPageBoard) RefreshBoardPage();
+        if (pageId == kPageShortcuts) RefreshShortcutsPage();
+        if (pageId == kPageAppsWindow) RefreshAppsWindowPage();
+        if (pageId == kPageStartup) RefreshStartupPage();
+        if (pageId == kPageFiler) RefreshFilerPage();
+        if (pageId == kPageLastFolder) RefreshLastFolderPage();
+        if (pageId == kPagePower) RefreshPowerPage();
         if (pageId == kPageLanguage) RefreshLanguagePage();
         if (pageId == kPageRegistrations) RefreshNotificationsPage();
+        if (pageId == kPageCertificates) RefreshCertificatesPage();
     };
-    // Opens on the desktop's page - what the desktop's settings button is
-    // usually pressed for - with the Handling, Launcher and File dialogs
-    // sections open below it. Show() shows the window.
-    Finish(kPageDesktop, /*show=*/false);
-    if (TreeNode* section = tree->FindNode(kSectionHandling)) tree->ExpandNode(section);
-    if (TreeNode* section = tree->FindNode(kSectionLauncher)) tree->ExpandNode(section);
-    if (TreeNode* section = tree->FindNode(kSectionFileDialogs)) tree->ExpandNode(section);
-    SelectPage(kPageDesktop);
+    // Opens on the desktop's screens and layout - what the desktop's settings
+    // button is usually pressed for - with that section open and the others
+    // as one line each. Show() shows the window.
+    Finish(kPageScreens, /*show=*/false);
+    SelectPage(kPageScreens);
     return true;
 }
 
@@ -543,457 +735,946 @@ void UOSSettingsWindow::Show() {
 }
 
 void UOSSettingsWindow::ShowSettingsPage(const std::string& pageId) {
-    if (pageId.empty() || pages.find(pageId) == pages.end()) return;
-    SelectPage(pageId);
+    const std::string page = PageFor(pageId);
+    if (page.empty() || pages.find(page) == pages.end()) return;
+    SelectPage(page);
 }
 
-// ===== DESKTOP > INFO BAR =====
+// ===== WHAT THE PAGES SHARE =====
 
-void UOSSettingsWindow::BuildInfoBarPage() {
-    auto page = std::make_shared<UltraCanvasContainer>("uos-page-infobar");
-    page->layout.SetFlexColumn().SetFlexGap(0)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    {
-        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
-        cs.autoShowScrollbars = true;
-        cs.autoShowHorizontalScrollbar = false;
-        page->SetContainerStyle(cs);
-    }
-
-    auto title = MakeLabel("uos-ib-title", Tr("Info bar"), TitleFontSize());
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-    auto caption = MakeText("uos-ib-caption",
-            Tr("The info icons on the desktop's toolbar. Untick one and it "
-               "leaves the bar; the desktop takes the change over within a second."));
-    caption->SetMargin(6, 0, 10, 0);
-    page->AddChild(caption);
-
-    infoItems_.clear();
-    for (const UltraDesktop::InfoItem& item : UltraDesktop::DesktopSettings::InfoItems()) {
-        const std::string id = std::string("uos-ib-") + item.id;
-        auto box = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 520, 26, UltraDesktop::InfoItemLabel(item));
-        box->layoutItem.SetFlexShrink(0);
-        box->onStateChanged = [this](CheckedState, CheckedState) {
-            if (!refreshing_) SaveInfoBarPage();
-        };
-        infoItems_.emplace_back(item.id, box);
-        page->AddChild(box);
-    }
-
-    infoBarStatus_ = MakeLabel("uos-ib-status", "", TextFontSize(), MutedTextColor());
-    infoBarStatus_->SetMargin(10, 0, 0, 0);
-    page->AddChild(infoBarStatus_);
-
-    auto spacer = std::make_shared<UltraCanvasContainer>("uos-ib-spacer");
-    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    spacer->size.height = CSSLayout::Dimension::Px(24);
-    page->AddChild(spacer);
-    page->AddChild(MakeNotes("uos-ib-note", {
-            Tr("The same is on the desktop: the right-click menu of an icon of the info "
-               "bar has the icon's name at its top, with a switch that hides or shows the "
-               "icon, and \"Info bar icons...\", which opens this page. The battery's "
-               "right-click menu also switches its percentage badge (Desktop > Battery)."),
-            Tr("A hidden icon's service keeps running: a hidden battery still warns "
-               "when it runs low, and a hidden mail icon still lets UltraMail fetch "
-               "mail.")}));
-
-    pages[kPageInfoBar] = page;
-    pageArea->AddChild(page);
+void UOSSettingsWindow::AddStatus(const std::shared_ptr<UltraCanvasContainer>& page, const std::string& pageId) {
+    auto line = MakeText("uos-status-" + pageId, "", kTextWidth, TextFontSize(), MutedTextColor());
+    line->SetMargin(10, 0, 0, 0);
+    line->SetVisible(false);
+    page->AddChild(line);
+    status_[pageId] = line;
 }
 
-void UOSSettingsWindow::RefreshInfoBarPage() {
+void UOSSettingsWindow::ShowStatus(const std::string& pageId, const std::string& text) {
+    const auto at = status_.find(pageId);
+    if (at == status_.end()) return;
+    at->second->SetText(text);
+    at->second->SetVisible(!text.empty());
+}
+
+UltraDesktop::DesktopSettings UOSSettingsWindow::ReadDesktop(const std::string& pageId) {
     UltraDesktop::DesktopSettings settings;
     std::string error;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    const bool read = settings.Load(path, &error);
-    refreshing_ = true;
-    for (auto& [id, box] : infoItems_) box->SetChecked(settings.ShowsInfoItem(id));
-    refreshing_ = false;
-    if (infoBarStatus_) {
-        infoBarStatus_->SetText(read ? TrF("Settings file: {0}", path)
-                                     : TrF("The settings file could not be read: {0}", error));
-    }
+    const bool read = settings.Load(UltraDesktop::DesktopSettings::DefaultPath(), &error);
+    ShowStatus(pageId, read ? "" : TrF("The settings file could not be read: {0}", error));
+    return settings;
 }
 
-void UOSSettingsWindow::SaveInfoBarPage() {
-    if (refreshing_) return;
+bool UOSSettingsWindow::ChangeDesktop(const std::string& pageId,
+                                      const std::function<void(UltraDesktop::DesktopSettings&)>& change) {
+    if (refreshing_) return false;   // a page being filled, not a person choosing
     const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    if (path.empty()) return;
-    // Read, change, write: only the icons are this page's.
+    if (path.empty()) return false;
+    // Read, change, write: only what was chosen. The rest of the file - the
+    // sticky notes, the widgets, another page's settings - is as the desktop
+    // or another window wrote it last.
     UltraDesktop::DesktopSettings settings;
     std::string error;
     settings.Load(path, &error);
-    for (const auto& [id, box] : infoItems_) settings.SetShowsInfoItem(id, box->IsChecked());
-    if (!settings.Save(path, &error)) {
-        if (infoBarStatus_) infoBarStatus_->SetText(TrF("Not saved: {0}", error));
-        return;
-    }
-    if (infoBarStatus_) infoBarStatus_->SetText(TrF("Saved to {0}", path));
+    change(settings);
+    const bool saved = settings.Save(path, &error);
+    ShowStatus(pageId, saved ? "" : TrF("Not saved: {0}", error));
+    return saved;
 }
 
-// ===== HANDLING > TASKBAR =====
+std::shared_ptr<UltraCanvasDropdown> UOSSettingsWindow::MakeList(const std::string& id,
+        const std::vector<std::pair<std::string, std::string>>& items,
+        std::function<void(const std::string& value)> onChosen) {
+    auto list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, kFieldWidth, 28);
+    for (const auto& [text, value] : items) list->AddItem(text, value);
+    // A copy of the value: what is written may fill the list again.
+    list->onSelectionChanged = [this, onChosen = std::move(onChosen)](int, const DropdownItem& item) {
+        const std::string value = item.value;
+        if (!refreshing_) onChosen(value);
+    };
+    return list;
+}
 
-void UOSSettingsWindow::BuildHandlingPage() {
-    auto page = std::make_shared<UltraCanvasContainer>("uos-page-handling");
-    page->layout.SetFlexColumn().SetFlexGap(0)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+// ===== DESKTOP > SCREENS AND LAYOUT =====
+
+void UOSSettingsWindow::BuildScreensPage() {
+    auto page = MakeScrollPage("uos-page-desktop", Tr("Screens and layout"),
+            Tr("How the ULTRA OS desktop is arranged: its layout, and where the taskbar and the "
+               "toolbar are - on each screen as you like it there."));
+
+    // Several screens: a picture of them, as they stand beside each other,
+    // each with its bars. What is under it is the chosen screen's own.
+    // Filled in RefreshScreens.
+    screensBox_ = MakePart("uos-dt-screens");
     {
-        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
-        cs.autoShowScrollbars = true;
-        cs.autoShowHorizontalScrollbar = false;
-        page->SetContainerStyle(cs);
+        auto card = AddGroup(*screensBox_, "uos-dt-screens-group", Tr("Screens"));
+        screensPicture_ = std::make_shared<UltraCanvasContainer>("uos-dt-screens-picture");
+        screensPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        card->AddChild(screensPicture_);
+        // Wrapped: a main screen that is a laptop's own has a long title.
+        screenName_ = MakeText("uos-dt-screen-name", "", kCardWidth);
+        screenName_->SetFontWeight(FontWeight::Bold);
+        card->AddChild(screenName_);
+        card->AddChild(MakeText("uos-dt-screens-hint",
+                Tr("Click a screen: its layout, its taskbar and its toolbar are chosen below."),
+                kCardWidth, NoteFontSize(), NoteTextColor()));
+    }
+    page->AddChild(screensBox_);
+
+    // A single one: nothing to choose, so its picture with what it is.
+    onlyScreen_ = MakePart("uos-dt-only-screen");
+    {
+        auto card = AddGroup(*onlyScreen_, "uos-dt-only-screen-group", "");
+        card->layout.SetFlexRow().SetFlexGap(16).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        onlyScreenPicture_ = std::make_shared<UltraCanvasImageElement>("uos-dt-only-screen-picture", 0, 0,
+                                                                       2 * kOnlyScreenHeight, kOnlyScreenHeight);
+        onlyScreenPicture_->SetFitMode(ImageFitMode::Contain);
+        onlyScreenPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        card->AddChild(onlyScreenPicture_);
+        onlyScreenName_ = MakeText("uos-dt-only-screen-name", "", kCardWidth - 16 - 2 * kOnlyScreenHeight);
+        onlyScreenName_->SetFontWeight(FontWeight::Bold);
+        card->AddChild(onlyScreenName_);
+    }
+    page->AddChild(onlyScreen_);
+
+    // The desktop's layouts. One click chooses and writes.
+    {
+        auto card = AddGroup(*page, "uos-dt-layout", Tr("Layout"));
+        layouts_ = std::make_shared<PictureChoice>("uos-dt-layouts", 192, 112);
+        std::vector<PictureOption> options;
+        for (const UltraDesktop::DesktopLayoutChoice& choice : UltraDesktop::DesktopSettings::Layouts()) {
+            options.push_back({choice.id, UltraDesktop::DesktopLayoutLabel(choice), nullptr,
+                               GetResourcesDir() + choice.thumbnail});
+        }
+        layouts_->SetOptions(std::move(options));
+        layouts_->onChosen = [this](const std::string& id) {
+            ChangeScreenBars([&id](UltraDesktop::ScreenBars& bars) { bars.ChooseLayout(id); });
+        };
+        card->AddChild(layouts_);
     }
 
-    auto title = MakeLabel("uos-hd-title", Tr("Taskbar"), TitleFontSize());
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-
-    auto body = std::make_shared<UltraCanvasContainer>("uos-hd-body");
-    body->layout.SetFlexColumn().SetFlexGap(8)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    body->SetMargin(14, 0, 0, 0);
-
-    // caption | field, the captions in one column (FitCaptionColumn).
-    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
-    const auto addRow = [&](const std::string& id, const std::string& captionText,
-                            std::shared_ptr<UltraCanvasDropdown>& list,
-                            const std::vector<std::pair<std::string, std::string>>& items) {
-        auto row = std::make_shared<UltraCanvasContainer>(id + "-row");
-        row->layout.SetFlexRow().SetFlexGap(8)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        row->size.height = CSSLayout::Dimension::Px(30);
-        auto label = MakeLabel(id + "-label", captionText);
-        captions.push_back(label);
-        row->AddChild(label);
-        list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, 220, 28);
-        for (const auto& [text, value] : items) list->AddItem(text, value);
-        list->onSelectionChanged = [this](int, const DropdownItem&) {
-            if (!refreshing_) SaveHandlingPage();
+    // The two bars, each at an edge or not shown. The pictures are the places
+    // the layout has for it (ShowScreenBars).
+    {
+        auto card = AddGroup(*page, "uos-dt-edge-group", Tr("Taskbar"));
+        card->AddChild(MakeText("uos-dt-edge-about",
+                Tr("The ULTRA OS button, the Applications button, the running and the pinned applications."),
+                kCardWidth, NoteFontSize(), NoteTextColor()));
+        barEdge_ = std::make_shared<PictureChoice>("uos-dt-edge", kPlaceTile, kPlacePicture);
+        barEdge_->onChosen = [this](const std::string& where) {
+            ChangeScreenBars([&where](UltraDesktop::ScreenBars& bars) {
+                bars.taskbar = where != kBarNotShown;
+                // The panel layout has both bars in one.
+                if (bars.layout == "panel") bars.toolbar = bars.taskbar;
+                // The dock's place is fixed: the edge kept is the other layouts'.
+                if (bars.taskbar && bars.layout != "dock") UltraDesktop::ParseTaskbarEdge(where, bars.taskbarEdge);
+            });
         };
-        list->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        list->size.width = CSSLayout::Dimension::Px(0);
-        row->AddChild(list);
-        body->AddChild(row);
+        card->AddChild(barEdge_);
+    }
+    toolbarPart_ = MakePart("uos-dt-toolbar-part");
+    {
+        auto card = AddGroup(*toolbarPart_, "uos-dt-toolbar-edge-group", Tr("Toolbar"));
+        card->AddChild(MakeText("uos-dt-toolbar-edge-about",
+                Tr("The clock, the weather, the virtual desktops, the tools and the info icons."),
+                kCardWidth, NoteFontSize(), NoteTextColor()));
+        toolbarEdge_ = std::make_shared<PictureChoice>("uos-dt-toolbar-edge", kPlaceTile, kPlacePicture);
+        toolbarEdge_->onChosen = [this](const std::string& where) {
+            ChangeScreenBars([&where](UltraDesktop::ScreenBars& bars) {
+                bars.toolbar = where != kBarNotShown;
+                if (bars.toolbar && bars.layout == "bars") UltraDesktop::ParseTaskbarEdge(where, bars.toolbarEdge);
+            });
+        };
+        card->AddChild(toolbarEdge_);
+    }
+    page->AddChild(toolbarPart_);
+
+    AddStatus(page, kPageScreens);
+    AddNotes(page, "uos-dt-note", {SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPageScreens, page);
+}
+
+void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& settings) {
+    if (!screensPicture_) return;
+    // As the desktop does: its main screen is the primary monitor, and one
+    // that shows the same area (mirrored) has no bars of its own.
+    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    std::vector<ScreenTile> found;
+    if (!screens.empty()) {
+        const auto primary = std::find_if(screens.begin(), screens.end(),
+                                          [](const DesktopScreenInfo& screen) { return screen.primary; });
+        const DesktopScreenInfo main = primary == screens.end() ? screens.front() : *primary;
+        found.push_back({"", main, nullptr});
+        for (const DesktopScreenInfo& area : screens) {
+            const bool inside = area.x >= main.x && area.y >= main.y && area.x + area.width <= main.x + main.width &&
+                                area.y + area.height <= main.y + main.height;
+            if (inside || area.width <= 0 || area.height <= 0) continue;
+            found.push_back({UltraDesktop::DesktopScreenKey(area.name, area.x, area.y, area.width, area.height), area,
+                             nullptr});
+        }
+    }
+    const bool same = std::equal(found.begin(), found.end(), screenTiles_.begin(), screenTiles_.end(),
+                                 [](const ScreenTile& a, const ScreenTile& b) {
+                                     // Another monitor on the same connection is another screen to name.
+                                     return a.key == b.key && a.area == b.area && a.area.model == b.area.model &&
+                                            a.area.pixelWidth == b.area.pixelWidth &&
+                                            a.area.pixelHeight == b.area.pixelHeight &&
+                                            a.area.widthMillimetres == b.area.widthMillimetres &&
+                                            a.area.heightMillimetres == b.area.heightMillimetres;
+                                 });
+    if (!same || screenTiles_.empty()) {
+        for (const ScreenTile& tile : screenTiles_) {
+            if (tile.button) screensPicture_->RemoveChild(tile.button);
+        }
+        screenTiles_ = std::move(found);
+        if (screenTiles_.size() > 1) {
+            // All of them in one scale, where they stand, with a little air
+            // between two that touch.
+            int left = screenTiles_[0].area.x, top = screenTiles_[0].area.y;
+            int right = left + screenTiles_[0].area.width, bottom = top + screenTiles_[0].area.height;
+            for (const ScreenTile& tile : screenTiles_) {
+                left = std::min(left, tile.area.x);
+                top = std::min(top, tile.area.y);
+                right = std::max(right, tile.area.x + tile.area.width);
+                bottom = std::max(bottom, tile.area.y + tile.area.height);
+            }
+            const float scale = std::min(static_cast<float>(kCardWidth) / static_cast<float>(right - left),
+                                         static_cast<float>(kScreensHeight) / static_cast<float>(bottom - top));
+            // A screen under another one stands lower by what is under that
+            // one: its stand has to fit between the two.
+            const auto standsAbove = [this](const ScreenTile& tile) {
+                int above = 0;
+                const DesktopScreenInfo* under = &tile.area;
+                // Bounded by the number of screens: each step goes up by one.
+                for (size_t step = 0; under && step < screenTiles_.size(); ++step) {
+                    const DesktopScreenInfo* next = nullptr;
+                    for (const ScreenTile& other : screenTiles_) {
+                        if (other.area.y + other.area.height > under->y) continue;
+                        // The lowest top edge leaves room for the most above.
+                        if (!next || other.area.y > next->y) next = &other.area;
+                    }
+                    if (next) ++above;
+                    under = next;
+                }
+                return above;
+            };
+            int pictureBottom = 0;
+            for (ScreenTile& tile : screenTiles_) {
+                const int x = static_cast<int>(std::lround(static_cast<float>(tile.area.x - left) * scale)) + 2;
+                const int y = static_cast<int>(std::lround(static_cast<float>(tile.area.y - top) * scale)) + 2 +
+                              standsAbove(tile) * ScreenPicture::kTallestStand;
+                const int width = std::max(24, static_cast<int>(static_cast<float>(tile.area.width) * scale) - 4);
+                tile.screenHeight = std::max(24, static_cast<int>(static_cast<float>(tile.area.height) * scale) - 4) -
+                                    2 * kScreenFrame;
+                const int height = tile.screenHeight + 2 * kScreenFrame +
+                                   ScreenPicture::StandHeight(ScreenPicture::ShapeOf(tile.area), tile.screenHeight);
+                pictureBottom = std::max(pictureBottom, y + height + 2);
+                tile.button = std::make_shared<UltraCanvasButton>(
+                        "uos-dt-screen-" + std::to_string(&tile - screenTiles_.data() + 1), x, y, width, height, "");
+                tile.button->layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
+                constexpr int kPadding = kScreenFrame - kChosenBorder;
+                tile.button->SetPadding(kPadding, kPadding, kPadding, kPadding);
+                tile.button->SetIconPosition(ButtonIconPosition::Center);
+                tile.button->SetIconSize(width - 2 * kScreenFrame, height - 2 * kScreenFrame);
+                tile.button->SetCanToggled(true);
+                // A radio button: a click on the chosen one keeps it.
+                tile.button->onToggle = [this, key = tile.key](bool) {
+                    if (!refreshing_) ChooseScreen(key);
+                };
+                SettingsPageKit::FollowKitLook(tile.button, ShowChosen);
+                screensPicture_->AddChild(tile.button);
+            }
+            screensPicture_->size.height = CSSLayout::Dimension::Px(pictureBottom);
+        }
+        screensPicture_->InvalidateLayout();
+    }
+    if (std::none_of(screenTiles_.begin(), screenTiles_.end(),
+                     [this](const ScreenTile& tile) { return tile.key == screen_; })) {
+        screen_.clear();   // unplugged: back to the main one
+    }
+    const bool several = screenTiles_.size() > 1;
+    if (screensBox_) screensBox_->SetVisible(several);
+    if (onlyScreen_) onlyScreen_->SetVisible(screenTiles_.size() == 1);
+}
+
+void UOSSettingsWindow::ShowScreenBars(const UltraDesktop::DesktopSettings& settings) {
+    const bool was = refreshing_;
+    refreshing_ = true;   // showing what is chosen must not write the file
+    std::vector<DesktopScreenInfo> screens;
+    for (const ScreenTile& tile : screenTiles_) screens.push_back(tile.area);
+    if (screens.size() == 1 && onlyScreenPicture_ && onlyScreenName_) {
+        // "Built-in screen of XPS 13 9310, 13.4″, 1920 × 1200, 169 DPI"
+        const DesktopScreenInfo& only = screens[0];
+        const std::string name = ScreenPicture::TitleOf(only).full;
+        onlyScreenName_->SetText((name.empty() ? "" : name + ", ") + ScreenPicture::MeasuresOf(only));
+        const ScreenShape shape = ScreenPicture::ShapeOf(only);
+        // An ultrawide one is drawn lower, so the name keeps its room.
+        const int width = std::min(2 * kOnlyScreenHeight, kOnlyScreenHeight * only.width / std::max(1, only.height));
+        const int height = width * only.height / std::max(1, only.width);
+        onlyScreenPicture_->SetElementSize(Size2Df(static_cast<float>(width),
+                static_cast<float>(height + ScreenPicture::StandHeight(shape, height))));
+        onlyScreenPicture_->LoadFromImage(ScreenPicture::Make(shape, width, height, [&settings](const Size2Di& screen) {
+            return ScreenWithBars(screen, settings.BarsOn(""), 0, "");
+        }));
+    }
+    for (size_t i = 0; i < screenTiles_.size(); ++i) {
+        const ScreenTile& tile = screenTiles_[i];
+        const int number = static_cast<int>(i) + 1;
+        const std::string name = ScreenPicture::LineOf(screens, i, number);
+        if (tile.key == screen_ && screenName_) screenName_->SetText(name);
+        if (!tile.button) continue;
+        tile.button->SetIcon(ScreenPicture::Make(
+                ScreenPicture::ShapeOf(tile.area), tile.button->GetWidth() - 2 * kScreenFrame, tile.screenHeight,
+                [&](const Size2Di& screen) {
+                    return ScreenWithBars(screen, settings.BarsOn(tile.key), number,
+                                          ScreenPicture::TitleOf(screens, i).shown);
+                }));
+        tile.button->SetTooltip(name);
+        tile.button->SetPressed(tile.key == screen_);
+        ShowChosen(*tile.button);
+    }
+
+    const UltraDesktop::ScreenBars bars = settings.BarsOn(screen_);
+    // None is the chosen one on a screen that shows neither bar.
+    layouts_->SetValue(bars.Empty() ? "" : bars.layout);
+    using Edge = UltraDesktop::TaskbarEdge;
+    const auto show = [](PictureChoice& choice, const std::vector<Edge>& places, bool shown, Edge edge) {
+        choice.SetOptions(BarPlaces(places));
+        const bool there = std::find(places.begin(), places.end(), edge) != places.end();
+        choice.SetValue(shown ? UltraDesktop::TaskbarEdgeName(there ? edge : places.front()) : kBarNotShown);
     };
-    const auto addHeading = [&body](const std::string& id, const std::string& text) {
-        auto heading = MakeLabel(id, text);
-        heading->SetFontWeight(FontWeight::Bold);
-        body->AddChild(heading);
-    };
+    if (bars.layout == "dock") {
+        show(*barEdge_, {Edge::Bottom}, bars.taskbar, Edge::Bottom);
+        show(*toolbarEdge_, {Edge::Top}, bars.toolbar, Edge::Top);
+    } else if (bars.layout == "panel") {
+        show(*barEdge_, {Edge::Left, Edge::Right}, !bars.Empty(), bars.taskbarEdge);
+    } else {
+        const std::vector<Edge> edges = {Edge::Left, Edge::Right, Edge::Top, Edge::Bottom};
+        show(*barEdge_, edges, bars.taskbar, bars.taskbarEdge);
+        show(*toolbarEdge_, edges, bars.toolbar, bars.toolbarEdge);
+    }
+    // One panel holds both bars: it is where the taskbar is.
+    toolbarPart_->SetVisible(bars.layout != "panel");
+    refreshing_ = was;
+}
 
-    addHeading("uos-hd-icons", Tr("App icons"));
-    addRow("uos-hd-shown", Tr("Apps shown"), appsShown_,
-           {{Tr("All apps"), "all"}, {Tr("Only apps on the same screen"), "screen"}});
-    addRow("uos-hd-order", Tr("App order"), appOrder_,
-           {{Tr("Automatic"), "automatic"}, {Tr("Manual"), "manual"}});
-    addHeading("uos-hd-placing", Tr("Placing rule"));
-    addRow("uos-hd-vertical", Tr("Vertical bar"), appOrderVertical_,
-           {{Tr("Last on top"), "top"}, {Tr("Last on bottom"), "bottom"}});
-    addRow("uos-hd-horizontal", Tr("Horizontal bar"), appOrderHorizontal_,
-           {{Tr("Last on the right"), "right"}, {Tr("Last on the left"), "left"}});
-    FitCaptionColumn(captions);
-    page->AddChild(body);
+void UOSSettingsWindow::ChooseScreen(const std::string& screen) {
+    screen_ = screen;
+    ShowScreenBars(ReadDesktop(kPageScreens));
+}
 
-    handlingStatus_ = MakeLabel("uos-hd-status", "", TextFontSize(), MutedTextColor());
-    handlingStatus_->SetMargin(10, 0, 0, 0);
-    page->AddChild(handlingStatus_);
+void UOSSettingsWindow::ChangeScreenBars(const std::function<void(UltraDesktop::ScreenBars&)>& change) {
+    if (refreshing_) return;
+    UltraDesktop::DesktopSettings changed;
+    ChangeDesktop(kPageScreens, [&](UltraDesktop::DesktopSettings& settings) {
+        UltraDesktop::ScreenBars bars = settings.BarsOn(screen_);
+        change(bars);
+        settings.SetBarsOn(bars);
+        changed = settings;
+    });
+    ShowScreenBars(changed);
+}
 
-    auto spacer = std::make_shared<UltraCanvasContainer>("uos-hd-spacer");
-    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    spacer->size.height = CSSLayout::Dimension::Px(24);
-    page->AddChild(spacer);
-    page->AddChild(MakeNotes("uos-hd-note", {
+void UOSSettingsWindow::RefreshScreensPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageScreens);
+    refreshing_ = true;
+    RefreshScreens(settings);
+    ShowScreenBars(settings);
+    refreshing_ = false;
+}
+
+// ===== DESKTOP > TASKBAR =====
+
+void UOSSettingsWindow::BuildTaskbarPage() {
+    auto page = MakeScrollPage("uos-page-handling", Tr("Taskbar"),
+            Tr("The icons of the running applications: in what order they stand, and which ones a taskbar shows."));
+
+    {
+        auto card = AddGroup(*page, "uos-hd-order-group", Tr("App order"));
+        appOrder_ = std::make_shared<PictureChoice>("uos-hd-order");
+        appOrder_->SetOptions({{"automatic", Tr("Automatic"), [] { return Pictures::AppOrder(false); }, ""},
+                               {"manual", Tr("Manual"), [] { return Pictures::AppOrder(true); }, ""}});
+        appOrder_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) { s.appOrder = value; });
+            ShowPlacingUse(value);
+        };
+        card->AddChild(appOrder_);
+    }
+
+    // Where the application used last goes: a lying bar's end and an upright
+    // one's, side by side.
+    auto placing = AddColumns(*page, "uos-hd-placing");
+    {
+        auto card = AddColumnGroup(*placing, "uos-hd-horizontal-group", Tr("Horizontal bar"));
+        appOrderHorizontal_ = std::make_shared<PictureChoice>("uos-hd-horizontal");
+        appOrderHorizontal_->SetOptions(
+                {{"left", Tr("Last on the left"), [] { return Pictures::PlacingHorizontal(true); }, ""},
+                 {"right", Tr("Last on the right"), [] { return Pictures::PlacingHorizontal(false); }, ""}});
+        appOrderHorizontal_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) { s.appOrderHorizontal = value; });
+        };
+        card->AddChild(appOrderHorizontal_);
+    }
+    {
+        auto card = AddColumnGroup(*placing, "uos-hd-vertical-group", Tr("Vertical bar"));
+        appOrderVertical_ = std::make_shared<PictureChoice>("uos-hd-vertical");
+        appOrderVertical_->SetOptions(
+                {{"top", Tr("Last on top"), [] { return Pictures::PlacingVertical(false); }, ""},
+                 {"bottom", Tr("Last on bottom"), [] { return Pictures::PlacingVertical(true); }, ""}});
+        appOrderVertical_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) { s.appOrderVertical = value; });
+        };
+        card->AddChild(appOrderVertical_);
+    }
+
+    auto which = AddColumns(*page, "uos-hd-which");
+    {
+        auto card = AddColumnGroup(*which, "uos-hd-shown-group", Tr("Apps shown"));
+        appsShown_ = std::make_shared<PictureChoice>("uos-hd-shown");
+        appsShown_->SetOptions({{"all", Tr("All apps"), [] { return Pictures::AppsShown(false); }, ""},
+                                {"screen", Tr("Only apps on the same screen"), [] { return Pictures::AppsShown(true); }, ""}});
+        appsShown_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) { s.appsShown = value; });
+        };
+        card->AddChild(appsShown_);
+    }
+    {
+        // UltraClipboard, UltraSnip and UltraToDo: only on the toolbar's tool
+        // group, or listed on the taskbar as well.
+        auto card = AddColumnGroup(*which, "uos-dt-toolapps-group", Tr("Tool applications"));
+        toolApps_ = std::make_shared<PictureChoice>("uos-dt-toolapps");
+        toolApps_->SetOptions({{"group", Tr("Only on the tool group"), [] { return Pictures::ToolApps(false); }, ""},
+                               {"taskbar", Tr("On the taskbar too"), [] { return Pictures::ToolApps(true); }, ""}});
+        toolApps_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) {
+                s.toolAppsOnTaskbar = value == "taskbar";
+            });
+        };
+        card->AddChild(toolApps_);
+    }
+
+    AddStatus(page, kPageTaskbar);
+    AddNotes(page, "uos-hd-note", {
+            Tr("Automatic: the application you used last moves to the end of the bar chosen "
+               "here. The icons keep their places while the pointer is on them. Manual: an "
+               "icon stays where you drag it, and new applications join at the end."),
             Tr("Only apps on the same screen: with more than one taskbar, each shows the "
                "applications whose windows are on its screen. Those on a screen without a "
                "taskbar are on the main screen's."),
-            Tr("Automatic: the application you used last moves to the end of the bar chosen "
-               "here. The icons keep their places while the pointer is on them. Manual: an "
-               "icon stays where you drag it, and new applications join at the end.")}));
-
-    pages[kPageHandlingTaskbar] = page;
-    pageArea->AddChild(page);
+            Tr("UltraClipboard, UltraSnip and UltraToDo have buttons on the toolbar; their windows show on the taskbar only when chosen here."),
+            SettingsFileNote()});
+    AddPage(kPageTaskbar, page);
 }
 
-void UOSSettingsWindow::RefreshHandlingPage() {
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    const bool read = settings.Load(path, &error);
-    refreshing_ = true;
-    const bool manual = settings.appOrder == "manual";
-    if (appsShown_) appsShown_->SetSelectedIndex(settings.appsShown == "screen" ? 1 : 0, false);
-    if (appOrder_) appOrder_->SetSelectedIndex(manual ? 1 : 0, false);
-    if (appOrderVertical_) {
-        appOrderVertical_->SetSelectedIndex(settings.appOrderVertical == "bottom" ? 1 : 0, false);
-        appOrderVertical_->SetDisabled(manual);
-    }
-    if (appOrderHorizontal_) {
-        appOrderHorizontal_->SetSelectedIndex(settings.appOrderHorizontal == "left" ? 1 : 0, false);
-        appOrderHorizontal_->SetDisabled(manual);
-    }
-    refreshing_ = false;
-    if (handlingStatus_) {
-        handlingStatus_->SetText(read ? TrF("Settings file: {0}", path)
-                                      : TrF("The settings file could not be read: {0}", error));
-    }
+void UOSSettingsWindow::ShowPlacingUse(const std::string& order) {
+    appOrderVertical_->SetDisabled(order == "manual");
+    appOrderHorizontal_->SetDisabled(order == "manual");
 }
 
-void UOSSettingsWindow::SaveHandlingPage() {
-    if (refreshing_ || !appsShown_ || !appOrder_ || !appOrderVertical_ || !appOrderHorizontal_) return;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    if (path.empty()) return;
-    // Read, change, write: only the order is this page's.
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    settings.Load(path, &error);
-    settings.appsShown = appsShown_->GetSelectedIndex() == 1 ? "screen" : "all";
-    settings.appOrder = appOrder_->GetSelectedIndex() == 1 ? "manual" : "automatic";
-    settings.appOrderVertical = appOrderVertical_->GetSelectedIndex() == 1 ? "bottom" : "top";
-    settings.appOrderHorizontal = appOrderHorizontal_->GetSelectedIndex() == 1 ? "left" : "right";
-    appOrderVertical_->SetDisabled(settings.appOrder == "manual");
-    appOrderHorizontal_->SetDisabled(settings.appOrder == "manual");
-    if (!handlingStatus_) return;
-    handlingStatus_->SetText(settings.Save(path, &error) ? TrF("Saved to {0}", path) : TrF("Not saved: {0}", error));
+void UOSSettingsWindow::RefreshTaskbarPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageTaskbar);
+    appsShown_->SetValue(settings.appsShown);
+    toolApps_->SetValue(settings.toolAppsOnTaskbar ? "taskbar" : "group");
+    appOrder_->SetValue(settings.appOrder);
+    appOrderVertical_->SetValue(settings.appOrderVertical);
+    appOrderHorizontal_->SetValue(settings.appOrderHorizontal);
+    ShowPlacingUse(settings.appOrder);
 }
 
-// ===== LAUNCHER > DISPLAY =====
+// ===== DESKTOP > TOOLBAR =====
 
-void UOSSettingsWindow::BuildLauncherPage() {
-    auto page = std::make_shared<UltraCanvasContainer>("uos-page-launcher");
-    page->layout.SetFlexColumn().SetFlexGap(0)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+void UOSSettingsWindow::BuildToolbarPage() {
+    auto page = MakeScrollPage("uos-page-infobar", Tr("Toolbar"),
+            Tr("The bar with the clock, the virtual desktops, the tools and the info icons."));
+
+    auto pictures = AddColumns(*page, "uos-ib-pictures");
     {
-        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
-        cs.autoShowScrollbars = true;
-        cs.autoShowHorizontalScrollbar = false;
-        page->SetContainerStyle(cs);
+        // The order of the tools: the ones used most first, or always the same.
+        auto card = AddColumnGroup(*pictures, "uos-dt-toolorder-group", Tr("Tool order"));
+        toolOrder_ = std::make_shared<PictureChoice>("uos-dt-toolorder");
+        toolOrder_->SetOptions({{"use", Tr("Most used first"), [] { return Pictures::ToolOrder(false); }, ""},
+                                {"fixed", Tr("Fixed"), [] { return Pictures::ToolOrder(true); }, ""}});
+        toolOrder_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageToolbar, [&value](UltraDesktop::DesktopSettings& s) { s.toolOrder = value; });
+        };
+        card->AddChild(toolOrder_);
     }
-
-    auto title = MakeLabel("uos-la-title", Tr("Display"), TitleFontSize());
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-    auto caption = MakeText("uos-la-caption",
-            Tr("The launcher - the desktop's Apps window, which lists every installed "
-               "application: how it shows them."));
-    caption->SetMargin(6, 0, 0, 0);
-    page->AddChild(caption);
-
-    auto body = std::make_shared<UltraCanvasContainer>("uos-la-body");
-    body->layout.SetFlexColumn().SetFlexGap(8)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    body->SetMargin(14, 0, 0, 0);
-
-    // caption | field, the captions in one column (FitCaptionColumn).
-    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
-    auto addRow = [&](const std::string& id, const std::string& captionText,
-                      const std::shared_ptr<UltraCanvasUIElement>& field) {
-        auto row = std::make_shared<UltraCanvasContainer>(id);
-        row->layout.SetFlexRow().SetFlexGap(8)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        row->size.height = CSSLayout::Dimension::Px(30);
-        auto label = MakeLabel(id + "-label", captionText);
-        captions.push_back(label);
-        row->AddChild(label);
-        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        field->size.width = CSSLayout::Dimension::Px(0);
-        row->AddChild(field);
-        body->AddChild(row);
-    };
-
-    // How the window shows the groups, when a category is split into its
-    // sub-categories, and how many applications Recent shows. (On the
-    // Desktop page until 0.26.0; the identifiers are the ones they had.)
-    appsDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appsdisplay", 0, 0, 200, 28);
-    appsDisplay_->AddItem(Tr("Cards"), "cards");
-    appsDisplay_->AddItem(Tr("Group boxes"), "groups");
-    appsDisplay_->AddItem(Tr("Tree and list"), "tree");
-    appsDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveLauncherPage();
-    };
-    addRow("uos-dt-appsdisplay-row", Tr("Apps window"), appsDisplay_);
-
-    appsSplit_ = std::make_shared<UltraCanvasDropdown>("uos-dt-appssplit", 0, 0, 200, 28);
-    for (int above : kAppsSplitChoices) {
-        appsSplit_->AddItem(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
-                            std::to_string(above));
-    }
-    appsSplit_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveLauncherPage();
-    };
-    addRow("uos-dt-appssplit-row", Tr("Sub-categories"), appsSplit_);
-
-    recentShown_ = std::make_shared<UltraCanvasDropdown>("uos-dt-recent", 0, 0, 120, 28);
-    for (int shown : kRecentShownChoices) recentShown_->AddItem(std::to_string(shown), std::to_string(shown));
-    recentShown_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveLauncherPage();
-    };
-    addRow("uos-dt-recent-row", Tr("Recent shows"), recentShown_);
-
-    // Each application's icon alone - the default - or on a plate: a light
-    // rounded square behind it, white in the light look.
-    appsIconPlate_ = std::make_shared<UltraCanvasCheckbox>("uos-la-iconplate", 0, 0, 420, 26,
-                                                           Tr("On a background plate"));
-    appsIconPlate_->SetTooltip(Tr("A light rounded square behind each application's icon - white in the light look. Off: the icon alone."));
-    appsIconPlate_->onStateChanged = [this](CheckedState, CheckedState) {
-        if (!refreshing_) SaveLauncherPage();
-    };
-    addRow("uos-la-iconplate-row", Tr("App icons"), appsIconPlate_);
-
-    // The cards' look: the sub-categories side by side under their headings
-    // (classic), or each in a box of its own with its name small on top; and
-    // how large a card's heading - the category's name - is.
-    appsCardStyle_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardstyle", 0, 0, 200, 28);
-    appsCardStyle_->AddItem(Tr("Classic"), "classic");
-    appsCardStyle_->AddItem(Tr("Sub-categories in boxes"), "boxed");
-    appsCardStyle_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveLauncherPage();
-    };
-    addRow("uos-la-cardstyle-row", Tr("Card style"), appsCardStyle_);
-
-    appsCardHeading_ = std::make_shared<UltraCanvasDropdown>("uos-la-cardheading", 0, 0, 120, 28);
-    for (int size : kCardHeadingChoices) {
-        appsCardHeading_->AddItem(TrF("{0} px", std::to_string(size)), std::to_string(size));
-    }
-    appsCardHeading_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveLauncherPage();
-    };
-    addRow("uos-la-cardheading-row", Tr("Card headings"), appsCardHeading_);
-
-    // The applications removed from the Apps window (its right-click menu):
-    // how many, and a button that lists them all again.
     {
-        auto field = std::make_shared<UltraCanvasContainer>("uos-la-removed");
-        field->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        removedApps_ = MakeLabel("uos-la-removed-count", "", TextFontSize());
-        removedApps_->layoutItem.SetFlexShrink(0);
-        field->AddChild(removedApps_);
-        showRemovedApps_ = std::make_shared<UltraCanvasButton>("uos-la-removed-show", 0, 0, 150, 28,
-                                                                Tr("Show them again"));
-        showRemovedApps_->SetFontSize(TextFontSize());
-        showRemovedApps_->layoutItem.SetFlexShrink(0);
-        showRemovedApps_->SetOnClick([this]() {
-            const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-            if (path.empty()) return;
-            UltraDesktop::DesktopSettings settings;
-            std::string error;
-            settings.Load(path, &error);
-            settings.hiddenApps.clear();
-            if (!settings.Save(path, &error) && launcherStatus_) {
-                launcherStatus_->SetText(TrF("Not saved: {0}", error));
-                return;
-            }
-            RefreshLauncherPage();
+        // The battery: its percentage as a badge, or the icon alone (whose
+        // fill shows the level either way).
+        auto card = AddColumnGroup(*pictures, "uos-dt-battery-group", Tr("Battery"));
+        battery_ = std::make_shared<PictureChoice>("uos-dt-battery");
+        battery_->SetOptions({{"percent", Tr("Icon and percentage"), [] { return Pictures::BatteryIcon(true); }, ""},
+                              {"icon", Tr("Icon only"), [] { return Pictures::BatteryIcon(false); }, ""}});
+        battery_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageToolbar, [&value](UltraDesktop::DesktopSettings& s) {
+                s.batteryPercent = value == "percent";
+            });
+        };
+        card->AddChild(battery_);
+    }
+
+    {
+        auto card = AddGroup(*page, "uos-dt-desktops-group", "");
+        std::vector<std::pair<std::string, std::string>> counts;
+        for (int i = 1; i <= 9; ++i) counts.emplace_back(std::to_string(i), std::to_string(i));
+        desktops_ = MakeList("uos-dt-desktops", counts, [this](const std::string& value) {
+            ChangeDesktop(kPageToolbar, [&value](UltraDesktop::DesktopSettings& s) {
+                s.virtualDesktops = std::clamp(std::atoi(value.c_str()), 1, 9);
+            });
         });
-        field->AddChild(showRemovedApps_);
-        addRow("uos-la-removed-row", Tr("Removed apps"), field);
+        AddRow(*card, "uos-dt-desktops-row", Tr("Virtual desktops"), desktops_, kNumberWidth);
     }
 
-    FitCaptionColumn(captions);
-    page->AddChild(body);
+    {
+        auto card = AddGroup(*page, "uos-ib-group", Tr("Info bar"));
+        card->layout.SetFlexGap(2);
+        auto about = MakeText("uos-ib-about",
+                Tr("The info icons on the desktop's toolbar. Untick one and it "
+                   "leaves the bar; the desktop takes the change over within a second."),
+                kCardWidth, NoteFontSize(), NoteTextColor());
+        about->SetMargin(0, 0, 6, 0);
+        card->AddChild(about);
+        infoItems_.clear();
+        for (const UltraDesktop::InfoItem& item : UltraDesktop::DesktopSettings::InfoItems()) {
+            const std::string id = item.id;
+            auto box = std::make_shared<UltraCanvasCheckbox>("uos-ib-" + id, 0, 0, kCardWidth - 32, 26,
+                                                             UltraDesktop::InfoItemLabel(item));
+            box->onStateChanged = [this, id](CheckedState, CheckedState now) {
+                ChangeDesktop(kPageToolbar, [&](UltraDesktop::DesktopSettings& s) {
+                    s.SetShowsInfoItem(id, now == CheckedState::Checked);
+                });
+            };
+            infoItems_.emplace_back(id, box);
+            // The icon it is on the bar, in the text's colour.
+            const std::string picture = id == "tray" ? "other" : id;
+            card->AddChild(MakeIconRow("uos-ib-row-" + id, GetResourcesDir() + "media/icons/desktop/" + picture + ".svg",
+                                       /*line=*/true, box));
+        }
+    }
 
-    launcherStatus_ = MakeLabel("uos-la-status", "", TextFontSize(), MutedTextColor());
-    launcherStatus_->SetMargin(10, 0, 0, 0);
-    page->AddChild(launcherStatus_);
-
-    auto spacer = std::make_shared<UltraCanvasContainer>("uos-la-spacer");
-    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    spacer->size.height = CSSLayout::Dimension::Px(24);
-    page->AddChild(spacer);
-    page->AddChild(MakeNotes("uos-la-note", {
-            Tr("The Apps window sorts the applications into Office, Internet, "
-               "Graphics, Video, Audio, CAD, Games, Tools and System, after the "
-               "ones started last (Recent) and the ULTRA OS app suite. A category "
-               "with more applications than the Sub-categories choice is split into "
-               "its kinds - Web browsers, Painting, Board games. Apps window shows "
-               "them as group boxes, with your taskbar's pins first, as a card per "
-               "category, or as a tree beside a list; the switch at the window's top "
-               "left changes it too."),
-            Tr("Removed apps: the applications you removed from the Apps window with its "
-               "right-click menu - they stay installed. Show them again lists them all "
-               "again. An application you dropped on the Apps window is added to it; "
-               "removing it lets it go."),
-            Tr("Card style and Card headings: how the cards show a split category - its "
-               "sub-categories side by side under their names, or each in a box of its "
-               "own - and how large the category's name is on its card. The settings "
-               "button at the Apps window's top right opens this page."),
-            Tr("App icons: each application's icon alone, or on a background plate - a "
-               "light rounded square, white in the light look. The icons stand in the "
-               "same columns either way."),
-            Tr("Changes are saved at once, and a running desktop takes them over "
-               "within a second - an open Apps window too.")}));
-
-    pages[kPageLauncherDisplay] = page;
-    pageArea->AddChild(page);
+    AddStatus(page, kPageToolbar);
+    AddNotes(page, "uos-ib-note", {
+            Tr("The same is on the desktop: the right-click menu of an icon of the info "
+               "bar has the icon's name at its top, with a switch that hides or shows the "
+               "icon, and \"Info bar icons...\", which opens this page. The battery's "
+               "right-click menu also switches its percentage badge."),
+            Tr("A hidden icon's service keeps running: a hidden battery still warns "
+               "when it runs low, and a hidden mail icon still lets UltraMail fetch "
+               "mail."),
+            Tr("Virtual desktops are asked of the window manager, which may offer a different number."),
+            SettingsFileNote()});
+    AddPage(kPageToolbar, page);
 }
 
-void UOSSettingsWindow::RefreshLauncherPage() {
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    const bool read = settings.Load(path, &error);
+void UOSSettingsWindow::RefreshToolbarPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageToolbar);
     refreshing_ = true;
-    if (appsDisplay_) {
-        appsDisplay_->SetSelectedIndex(settings.appsDisplay == "groups" ? 1 : settings.appsDisplay == "tree" ? 2 : 0,
-                                       false);
+    toolOrder_->SetValue(settings.toolOrder);
+    battery_->SetValue(settings.batteryPercent ? "percent" : "icon");
+    desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
+    for (auto& [id, box] : infoItems_) box->SetChecked(settings.ShowsInfoItem(id));
+    refreshing_ = false;
+}
+
+// ===== DESKTOP > STICKER BOARD =====
+
+void UOSSettingsWindow::BuildBoardPage() {
+    auto page = MakeScrollPage("uos-page-board", Tr("Sticker board"),
+            Tr("The board of notes and files over the desktop: how its cards look, and whether "
+               "files dropped on the wallpaper go there."));
+    {
+        auto card = AddGroup(*page, "uos-dt-boarddisplay-group", Tr("Cards"));
+        boardDisplay_ = std::make_shared<PictureChoice>("uos-dt-boarddisplay", kThirdTile);
+        boardDisplay_->SetOptions(
+                {{"text", Tr("Text only"), [] { return Pictures::StickerCard(Pictures::Card::Text); }, ""},
+                 {"thumbnail", Tr("Thumbnail and text"), [] { return Pictures::StickerCard(Pictures::Card::Thumbnail); }, ""},
+                 {"row", Tr("Thumbnail and text in a row"), [] { return Pictures::StickerCard(Pictures::Card::Row); }, ""}});
+        boardDisplay_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageBoard, [&value](UltraDesktop::DesktopSettings& s) { s.categoryBoard.display = value; });
+        };
+        card->AddChild(boardDisplay_);
     }
-    if (appsSplit_) appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
-    if (recentShown_) recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
-    if (appsIconPlate_) appsIconPlate_->SetChecked(settings.appsIconPlate);
-    if (appsCardStyle_) appsCardStyle_->SetSelectedIndex(settings.appsCardStyle == "boxed" ? 1 : 0, false);
-    if (removedApps_) {
-        removedApps_->SetText(settings.hiddenApps.empty()
-                ? Tr("None")
-                : TrN("1 application", "{n} applications", static_cast<long long>(settings.hiddenApps.size())));
+    {
+        // The preview that opens when the pointer rests on a card.
+        auto card = AddGroup(*page, "uos-dt-boardpreview-group", Tr("Hover preview"));
+        boardPreview_ = std::make_shared<PictureChoice>("uos-dt-boardpreview", kThirdTile);
+        boardPreview_->SetOptions({{"small", Tr("Small"), [] { return Pictures::HoverPreview(0); }, ""},
+                                   {"medium", Tr("Medium"), [] { return Pictures::HoverPreview(1); }, ""},
+                                   {"large", Tr("Large"), [] { return Pictures::HoverPreview(2); }, ""}});
+        boardPreview_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageBoard, [&value](UltraDesktop::DesktopSettings& s) { s.categoryBoard.hoverPreview = value; });
+        };
+        card->AddChild(boardPreview_);
     }
-    if (showRemovedApps_) showRemovedApps_->SetDisabled(settings.hiddenApps.empty());
-    if (appsCardHeading_) {
-        appsCardHeading_->SetSelectedIndex(NearestChoice(kCardHeadingChoices, settings.appsCardHeadingSize), false);
+    {
+        auto card = AddGroup(*page, "uos-dt-drop-group", Tr("Dropped files"));
+        dropFiles_ = std::make_shared<PictureChoice>("uos-dt-drop", kThirdTile);
+        dropFiles_->SetOptions(
+                {{"board", Tr("Sticker board (Unsorted)"), [] { return Pictures::DroppedFiles(false); }, ""},
+                 {"desktop", Tr("Desktop (as icons)"), [] { return Pictures::DroppedFiles(true); }, ""}});
+        dropFiles_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageBoard, [&value](UltraDesktop::DesktopSettings& s) { s.dropFilesOn = value; });
+        };
+        card->AddChild(dropFiles_);
+    }
+    AddStatus(page, kPageBoard);
+    AddNotes(page, "uos-board-note", {SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPageBoard, page);
+}
+
+void UOSSettingsWindow::RefreshBoardPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageBoard);
+    const std::string& display = settings.categoryBoard.display;
+    boardDisplay_->SetValue(display == "text" || display == "row" ? display : "thumbnail");
+    const std::string& preview = settings.categoryBoard.hoverPreview;
+    boardPreview_->SetValue(preview == "small" || preview == "large" ? preview : "medium");
+    dropFiles_->SetValue(settings.dropFilesOn == "desktop" ? "desktop" : "board");
+}
+
+// ===== DESKTOP > KEYBOARD SHORTCUTS =====
+
+namespace {
+    // Whether the desktop is the session's own - always on Linux, on Windows
+    // where it takes Explorer's place - and with it the Super key, Alt+Tab
+    // and Super+L (ShortcutAction::sessionKey).
+    bool DesktopOwnsSession() {
+        return !UltraCanvasDesktopShell::CanReplaceSystemDesktop() ||
+               UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead;
+    }
+
+    // Whether a program other than the desktop holds `keys`: asked by taking
+    // the combination for a moment, which the desktop itself has not got yet.
+    bool HeldByAnotherProgram(const std::string& action, const std::string& keys) {
+        if (keys.empty() || UltraCanvasGlobalShortcut::IsSessionManaged()) return false;
+        UltraCanvasGlobalShortcut probe;
+        const auto nothing = [] {};
+        // As the desktop asks for it (UltraDesktopWindow::ApplyShortcuts).
+        return action == "switch-windows" ? !probe.StartExclusive(keys, nothing) : !probe.Start(keys, nothing);
+    }
+} // namespace
+
+void UOSSettingsWindow::BuildShortcutsPage() {
+    auto page = MakeScrollPage("uos-page-shortcuts", Tr("Keyboard shortcuts"),
+            Tr("The key combinations that open something of the desktop from any program. "
+               "Click one, then press the new combination."));
+    auto card = AddGroup(*page, "uos-sc-group", "");
+    shortcutRows_.clear();
+    for (const UltraDesktop::ShortcutAction& action : UltraDesktop::DesktopSettings::ShortcutActions()) {
+        const std::string id = action.id;
+        if (id == "lock" && !UltraCanvasDesktopShell::CanLockSession()) continue;
+        ShortcutRow row;
+        row.action = id;
+        const std::string label = UltraDesktop::ShortcutActionLabel(action);
+        row.field = CreateShortcutInput("uos-sc-" + id, 0, 0, kShortcutWidth, 28);
+        row.field->SetAccessibleName(label);
+        row.field->onAccept = [this, id](const KeyShortcut& shortcut) { return AcceptShortcut(id, shortcut); };
+        row.field->onChanged = [this, id](const KeyShortcut& shortcut) { SaveShortcut(id, shortcut.ToString()); };
+        row.field->onListening = [this](bool listening) {
+            if (listening) ShowStatus(kPageShortcuts, "");
+            HoldDesktopShortcuts(listening);
+        };
+        row.reset = CreateButton("uos-sc-reset-" + id, 0, 0, 100, 28, Tr("Reset"));
+        row.reset->onClick = [this, id]() {
+            const std::string usual = UltraDesktop::DesktopSettings::DefaultShortcut(id, DesktopOwnsSession());
+            if (AcceptShortcut(id, KeyShortcut::Parse(usual))) SaveShortcut(id, usual);
+        };
+        AddRow(*card, "uos-sc-row-" + id, label, row.field, kShortcutWidth, row.reset);
+        shortcutRows_.push_back(std::move(row));
+    }
+    AddStatus(page, kPageShortcuts);
+
+    std::vector<std::string> notes = {
+            Tr("A shortcut has the Super key (the one with the Windows logo), Ctrl or Alt in it, or is a "
+               "function key, Print or Pause by itself; the Super key alone counts too. While a field "
+               "waits, Backspace takes its shortcut away and Escape keeps it."),
+            Tr("Switching between windows: with Shift added the combination goes backwards, and the chosen "
+               "window comes to the front when the keys are let go.")};
+    // Whose keys come first: Explorer's, the compositor's or the window manager's.
+    if (!DesktopOwnsSession()) {
+        notes.push_back(Tr("Beside Explorer the Windows key by itself, Alt+Tab and Windows+L stay Windows' own: "
+                           "what they open here has no shortcut until one is chosen."));
+    }
+    if (UltraCanvasGlobalShortcut::IsSessionManaged()) {
+        notes.push_back(Tr("In a Wayland session the compositor gives out the shortcuts: it may ask before a "
+                           "change works, and it keeps the combinations it uses itself."));
+    } else if (!UltraCanvasDesktopShell::CanReplaceSystemDesktop()) {
+        notes.push_back(Tr("A combination that the window manager or another program has already - Alt+Tab, with "
+                           "many window managers - stays theirs, and does not arrive here to be chosen."));
+    }
+    notes.push_back(SettingsFileNote());
+    AddNotes(page, "uos-sc-note", notes);
+    AddPage(kPageShortcuts, page);
+}
+
+void UOSSettingsWindow::RefreshShortcutsPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageShortcuts);
+    const bool owns = DesktopOwnsSession();
+    for (ShortcutRow& row : shortcutRows_) {
+        const std::string usual = UltraDesktop::DesktopSettings::DefaultShortcut(row.action, owns);
+        const std::string now = settings.Shortcut(row.action, owns);
+        row.field->SetShortcut(KeyShortcut::Parse(now));
+        row.reset->SetDisabled(now == usual);
+        row.reset->SetTooltip(TrF("Back to {0}", usual.empty() ? Tr("None") : usual));
+    }
+}
+
+bool UOSSettingsWindow::AcceptShortcut(const std::string& action, const KeyShortcut& shortcut) {
+    const std::string keys = shortcut.ToString();
+    const std::string user = ReadDesktop(kPageShortcuts).ShortcutUsedBy(keys, action, DesktopOwnsSession());
+    for (const UltraDesktop::ShortcutAction& other : UltraDesktop::DesktopSettings::ShortcutActions()) {
+        if (user != other.id) continue;
+        ShowStatus(kPageShortcuts, TrF("{0} is used already: {1}", keys, UltraDesktop::ShortcutActionLabel(other)));
+        return false;
+    }
+    return true;
+}
+
+void UOSSettingsWindow::SaveShortcut(const std::string& action, const std::string& shortcut) {
+    const bool held = HeldByAnotherProgram(action, shortcut);
+    const bool saved = ChangeDesktop(kPageShortcuts, [&](UltraDesktop::DesktopSettings& s) {
+        s.SetShortcut(action, shortcut, DesktopOwnsSession());
+    });
+    if (!saved) return;
+    RefreshShortcutsPage();
+    if (held) {
+        ShowStatus(kPageShortcuts, TrF("{0} belongs to another program at the moment, and does nothing here until "
+                                       "that program lets go of it.", shortcut));
+    }
+}
+
+void UOSSettingsWindow::HoldDesktopShortcuts(bool hold) {
+    if (hold == holdsShortcuts_) return;
+    holdsShortcuts_ = hold;
+    UltraDesktop::DesktopSettings::HoldShortcuts(UltraDesktop::DesktopSettings::DefaultPath(), hold);
+}
+
+// ===== APPEARANCE > WALLPAPER =====
+
+void UOSSettingsWindow::BuildWallpaperPage() {
+    auto page = MakeScrollPage("uos-page-wallpaper", Tr("Wallpaper"),
+            Tr("The picture behind the desktop, or in its place the newest one of the Earth from space."));
+    {
+        auto card = AddGroup(*page, "uos-dt-wallpaper-group", "");
+        // The wallpaper as the screen shows it, and beside it where it is from.
+        auto row = std::make_shared<UltraCanvasContainer>("uos-dt-wallpaper-row");
+        row->layout.SetFlexRow().SetFlexGap(16).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        wallpaperPreview_ = std::make_shared<UltraCanvasImageElement>("uos-dt-wallpaper-preview", 0, 0,
+                                                                      kPreviewWidth, kPreviewHeight);
+        wallpaperPreview_->SetBackgroundColor(Colors::Black);   // beside a whole picture, as on the desktop
+        wallpaperPreview_->SetBorders(1.0f, RuleColor(), 6.0f);
+        SettingsPageKit::FollowKitLook(wallpaperPreview_, [](UltraCanvasUIElement& e) { e.SetBorders(1.0f, RuleColor(), 6.0f); });
+        wallpaperPreview_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        row->AddChild(wallpaperPreview_);
+        auto from = std::make_shared<UltraCanvasContainer>("uos-dt-wallpaper-from");
+        from->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+        from->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        wallpaperName_ = MakeText("uos-dt-wallpaper-name", "", kCardWidth - kPreviewWidth - 16);
+        wallpaperName_->SetFontWeight(FontWeight::Bold);
+        from->AddChild(wallpaperName_);
+        wallpaper_ = std::make_shared<UltraCanvasTextInput>("uos-dt-wallpaper", 0, 0, kCardWidth - kPreviewWidth - 16, 28);
+        wallpaper_->SetPlaceholder(Tr("ULTRA OS A (the default picture)"));
+        wallpaper_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        // Written when it is left or Return is pressed - not per keystroke,
+        // which would give the desktop a new background for every letter.
+        const auto typed = [this]() {
+            if (refreshing_ || wallpaper_->GetText() == ReadDesktop(kPageWallpaper).wallpaper) return;
+            ChooseWallpaper(wallpaper_->GetText());
+        };
+        wallpaper_->onEnterPressed = [typed](const std::string&) {
+            typed();
+            return true;
+        };
+        wallpaper_->onFocusLost = typed;
+        from->AddChild(wallpaper_);
+        auto browse = std::make_shared<UltraCanvasButton>("uos-dt-browse", 0, 0, 110, 28, Tr("Browse..."));
+        browse->SetFontSize(TextFontSize());
+        browse->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        browse->SetOnClick([this]() { BrowseWallpaper(); });
+        from->AddChild(browse);
+        row->AddChild(from);
+        card->AddChild(row);
+        // The pictures that ship with ULTRA OS, and the person's own when it is one.
+        wallpapers_ = std::make_shared<PictureChoice>("uos-dt-wallpapers");
+        wallpapers_->onChosen = [this](const std::string& value) { ChooseWallpaper(value); };
+        card->AddChild(wallpapers_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dt-wallpaper-fit-group", Tr("Wallpaper size"));
+        wallpaperFit_ = std::make_shared<PictureChoice>("uos-dt-wallpaper-fit", kThirdTile);
+        wallpaperFit_->SetOptions(
+                {{"fill", Tr("Fill the screen, edges cut off"), [] { return Pictures::WallpaperFit(Pictures::Fit::Fill); }, ""},
+                 {"whole", Tr("Show the whole picture"), [] { return Pictures::WallpaperFit(Pictures::Fit::Whole); }, ""},
+                 {"stretch", Tr("Stretch to the screen"), [] { return Pictures::WallpaperFit(Pictures::Fit::Stretch); }, ""}});
+        wallpaperFit_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageWallpaper, [&value](UltraDesktop::DesktopSettings& s) { s.wallpaperFit = value; });
+            RefreshWallpaperPage();
+        };
+        card->AddChild(wallpaperFit_);
+    }
+
+    // A picture of the Earth from space in the wallpaper's place, where the
+    // desktop can fetch one.
+    if (UltraDesktop::WidgetNetworkAvailable()) {
+        auto card = AddGroup(*page, "uos-dt-live-earth-group", Tr("Live Earth"));
+        card->AddChild(MakeText("uos-dt-live-earth-about",
+                Tr("The newest picture of the Earth from space in place of the wallpaper."), kCardWidth,
+                NoteFontSize(), NoteTextColor()));
+        std::vector<std::pair<std::string, std::string>> views = {{Tr("Off"), ""}};
+        for (const UltraDesktop::EarthView& view : UltraDesktop::EarthViews()) {
+            views.emplace_back(UltraDesktop::EarthViewName(view.id), view.id);
+        }
+        liveEarth_ = MakeList("uos-dt-live-earth", views, [this](const std::string& value) {
+            ChangeDesktop(kPageWallpaper, [&value](UltraDesktop::DesktopSettings& s) { s.liveEarth = value; });
+            RefreshWallpaperPage();
+        });
+        AddRow(*card, "uos-dt-live-earth-row", Tr("Live Earth"), liveEarth_);
+        liveEarthEvery_ = MakeList("uos-dt-live-earth-every", {}, [this](const std::string& value) {
+            ChangeDesktop(kPageWallpaper, [&value](UltraDesktop::DesktopSettings& s) {
+                s.liveEarthMinutes = std::atoi(value.c_str());
+            });
+        });
+        AddRow(*card, "uos-dt-live-earth-every-row", Tr("New picture"), liveEarthEvery_);
+        liveEarthSize_ = MakeList("uos-dt-live-earth-size",
+                                  {{Tr("High resolution"), "high"}, {Tr("Standard"), "standard"}},
+                                  [this](const std::string& value) {
+            ChangeDesktop(kPageWallpaper, [&value](UltraDesktop::DesktopSettings& s) {
+                s.liveEarthHighResolution = value == "high";
+            });
+        });
+        liveEarthSize_->SetTooltip(Tr("High resolution downloads up to a few megabytes for each picture, standard a quarter of that."));
+        AddRow(*card, "uos-dt-live-earth-size-row", Tr("Picture quality"), liveEarthSize_);
+    }
+    AddStatus(page, kPageWallpaper);
+    AddNotes(page, "uos-wp-note", {SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPageWallpaper, page);
+}
+
+void UOSSettingsWindow::RefreshWallpaperPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageWallpaper);
+    const auto& shipped = UltraDesktop::DesktopSettings::ShippedWallpapers();
+    const UltraDesktop::EarthView* earth = liveEarth_ ? UltraDesktop::FindEarthView(settings.liveEarth) : nullptr;
+    // A round Earth is always shown whole; the choice for the other pictures
+    // stays in the settings and is back with them.
+    const std::string fit = earth ? UltraDesktop::EarthWallpaperFit(*earth, settings.wallpaperFit) : settings.wallpaperFit;
+    const bool own = !settings.wallpaper.empty() &&
+                     std::none_of(shipped.begin(), shipped.end(), [&settings](const UltraDesktop::ShippedWallpaper& picture) {
+                         return settings.wallpaper == picture.name;
+                     });
+
+    refreshing_ = true;
+    if (!wallpaper_->IsFocused()) wallpaper_->SetText(settings.wallpaper);
+    std::vector<PictureOption> pictures;
+    for (const UltraDesktop::ShippedWallpaper& picture : shipped) {
+        // The default one is stored as "", whatever it is in a later version.
+        pictures.push_back({pictures.empty() ? kDefaultWallpaper : picture.name, picture.name, nullptr,
+                            GetResourcesDir() + picture.thumbnail});
+    }
+    const ImageFitMode shownAs = fit == "whole"     ? ImageFitMode::Contain
+                                 : fit == "stretch" ? ImageFitMode::Fill
+                                                    : ImageFitMode::Cover;
+    // An own picture may have been moved, or its path mistyped. A drawing or
+    // a 3D model is made into one, as the desktop does; the page is
+    // refreshed when it is there.
+    const bool made = own && UltraDesktop::UltraDesktopWallpaperPictures::Makes(settings.wallpaper);
+    UltraDesktop::UltraDesktopWallpaperPictures::Answer picture;
+    if (made) {
+        if (!wallpaperPictures_) {
+            wallpaperPictures_ = std::make_unique<UltraDesktop::UltraDesktopWallpaperPictures>(
+                    [this]() { RefreshWallpaperPage(); });
+        }
+        picture = wallpaperPictures_->Picture(settings.wallpaper, kPreviewWidth, kPreviewHeight,
+                                              window ? window->GetDeviceScale() : 1.0f, shownAs);
+    }
+    const bool readable = !own || (made ? picture.picture || picture.making
+                                        : wallpaperPreview_->LoadFromFile(settings.wallpaper));
+    if (own) {
+        pictures.push_back({settings.wallpaper, Tr("Own picture"),
+                            readable ? std::function<std::string()>() : [] { return Pictures::NoPicture(); },
+                            readable && !made ? settings.wallpaper : std::string(), picture.picture});
+    }
+    wallpapers_->SetOptions(std::move(pictures));
+    wallpapers_->SetValue(earth ? "" : settings.wallpaper.empty() || settings.wallpaper == shipped.front().name
+                                               ? kDefaultWallpaper : settings.wallpaper);
+    wallpaperFit_->SetValue(fit);
+    wallpaperFit_->SetDisabled(earth && earth->globe);
+    if (liveEarth_) {
+        int index = 0;
+        const auto& views = UltraDesktop::EarthViews();
+        for (size_t i = 0; i < views.size(); ++i) {
+            if (views[i].id == settings.liveEarth) index = static_cast<int>(i) + 1;
+        }
+        liveEarth_->SetSelectedIndex(index, false);
+        // With the file's own interval when it is none of those offered.
+        std::vector<int> times(std::begin(UltraDesktop::kLiveEarthMinutes), std::end(UltraDesktop::kLiveEarthMinutes));
+        if (std::find(times.begin(), times.end(), settings.liveEarthMinutes) == times.end()) {
+            times.push_back(settings.liveEarthMinutes);
+        }
+        std::sort(times.begin(), times.end());
+        liveEarthEvery_->ClearItems();
+        for (const int minutes : times) {
+            liveEarthEvery_->AddItem(UltraDesktop::LiveEarthEveryWords(minutes), std::to_string(minutes));
+        }
+        const auto at = std::find(times.begin(), times.end(), settings.liveEarthMinutes);
+        liveEarthEvery_->SetSelectedIndex(static_cast<int>(at - times.begin()), false);
+        liveEarthSize_->SetSelectedIndex(settings.liveEarthHighResolution ? 0 : 1, false);
+        liveEarthEvery_->SetDisabled(!earth);
+        liveEarthSize_->SetDisabled(!earth);
     }
     refreshing_ = false;
-    if (launcherStatus_) {
-        launcherStatus_->SetText(read ? TrF("Settings file: {0}", path)
-                                      : TrF("The settings file could not be read: {0}", error));
-    }
-}
 
-void UOSSettingsWindow::SaveLauncherPage() {
-    if (refreshing_) return;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    if (path.empty()) return;
-    // Read, change, write: only the Apps window's choices are this page's.
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    settings.Load(path, &error);
-    if (appsDisplay_) {
-        const int chosen = appsDisplay_->GetSelectedIndex();
-        settings.appsDisplay = chosen == 1 ? "groups" : chosen == 2 ? "tree" : "cards";
-    }
-    if (appsSplit_) settings.appsSplitAbove = ChoiceAt(kAppsSplitChoices, appsSplit_->GetSelectedIndex(), 8);
-    if (recentShown_) settings.recentAppsShown = ChoiceAt(kRecentShownChoices, recentShown_->GetSelectedIndex(), 8);
-    if (appsIconPlate_) settings.appsIconPlate = appsIconPlate_->IsChecked();
-    if (appsCardStyle_) settings.appsCardStyle = appsCardStyle_->GetSelectedIndex() == 1 ? "boxed" : "classic";
-    if (appsCardHeading_) {
-        settings.appsCardHeadingSize = ChoiceAt(kCardHeadingChoices, appsCardHeading_->GetSelectedIndex(), 13);
-    }
-    if (!settings.Save(path, &error)) {
-        if (launcherStatus_) launcherStatus_->SetText(TrF("Not saved: {0}", error));
+    // What the screen shows: the picture in its size, or a drawing of the
+    // Earth for the live one, which the desktop fetches.
+    wallpaperPreview_->SetFitMode(shownAs);
+    const std::string fileName = own ? PathToUtf8(PathFromUtf8(settings.wallpaper).filename()) : std::string();
+    if (earth || !readable) {
+        const std::string svg = earth ? Pictures::Earth() : Pictures::NoPicture();
+        wallpaperPreview_->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
+        wallpaperName_->SetText(earth ? UltraDesktop::EarthViewName(earth->id)
+                                      : fileName + "\n" + Tr("The picture could not be read."));
         return;
     }
-    if (launcherStatus_) launcherStatus_->SetText(TrF("Saved to {0}", path));
+    if (made) {
+        wallpaperPreview_->LoadFromPixmap(picture.picture);   // empty while it is made
+        wallpaperName_->SetText(fileName);
+        return;
+    }
+    // A shipped one from its JPEG, which every build can read.
+    std::string file = settings.wallpaper;
+    for (const UltraDesktop::ShippedWallpaper& picture : shipped) {
+        if (settings.wallpaper == picture.name || (settings.wallpaper.empty() && &picture == &shipped.front())) {
+            file = GetResourcesDir() + picture.thumbnail;
+        }
+    }
+    wallpaperPreview_->LoadFromFile(file);
+    wallpaperName_->SetText(own ? fileName
+                                : settings.wallpaper.empty() ? std::string(shipped.front().name) : settings.wallpaper);
+}
+
+void UOSSettingsWindow::ChooseWallpaper(const std::string& picture) {
+    const std::string wanted = picture == kDefaultWallpaper ? std::string() : picture;
+    if (!ChangeDesktop(kPageWallpaper, [&wanted](UltraDesktop::DesktopSettings& s) {
+            s.wallpaper = wanted;
+            s.liveEarth.clear();   // else the picture would stay hidden behind it
+        })) {
+        return;
+    }
+    refreshing_ = true;
+    wallpaper_->SetText(wanted);
+    refreshing_ = false;
+    RefreshWallpaperPage();
+}
+
+void UOSSettingsWindow::BrowseWallpaper() {
+    FileDialogOptions options;
+    options.title = Tr("Choose a wallpaper");
+    options.parentWindow = window.get();
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
+    UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result,
+                                                          const std::string& path) {
+        if (result == DialogResult::OK && !path.empty() && wallpaper_) ChooseWallpaper(path);
+    });
 }
 
 // ===== DESKTOP > WIDGETS =====
@@ -1325,340 +2006,232 @@ void UOSSettingsWindow::StoreStocksKey(const std::string& key) {
     });
 }
 
-// ===== DESKTOP =====
+// ===== APPS > APPS WINDOW =====
 
-void UOSSettingsWindow::BuildDesktopPage() {
-    auto page = std::make_shared<UltraCanvasContainer>("uos-page-desktop");
-    page->layout.SetFlexColumn().SetFlexGap(0)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+void UOSSettingsWindow::BuildAppsWindowPage() {
+    auto page = MakeScrollPage("uos-page-launcher", Tr("Apps window"),
+            Tr("The launcher - the desktop's Apps window, which lists every installed "
+               "application: how it shows them."));
     {
-        // The longest page: in a large desktop font its rows outgrow the
-        // window, so it scrolls rather than losing its last rows under the bar.
-        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
-        cs.autoShowScrollbars = true;
-        cs.autoShowHorizontalScrollbar = false;
-        page->SetContainerStyle(cs);
-    }
-
-    auto title = MakeLabel("uos-dt-title", Tr("Desktop"), TitleFontSize());
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-    auto caption = MakeText("uos-dt-caption",
-            Tr("The ULTRA OS desktop (UltraDesktop): where its taskbar sits, the "
-            "picture behind it, and what its buttons open."));
-    caption->SetMargin(6, 0, 0, 0);
-    page->AddChild(caption);
-
-    auto body = std::make_shared<UltraCanvasContainer>("uos-dt-body");
-    body->layout.SetFlexColumn().SetFlexGap(8)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    body->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    body->SetMargin(14, 0, 0, 0);
-
-    // caption | field [| extra], the captions in one column.
-    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
-    auto addRow = [&](const std::string& id, const std::string& captionText,
-                      const std::shared_ptr<UltraCanvasUIElement>& field,
-                      const std::shared_ptr<UltraCanvasUIElement>& extra = nullptr) {
-        auto row = std::make_shared<UltraCanvasContainer>(id);
-        row->layout.SetFlexRow().SetFlexGap(8)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        row->size.height = CSSLayout::Dimension::Px(30);
-        auto label = MakeLabel(id + "-label", captionText);
-        // The column's width is set once every row is in (FitCaptionColumn).
-        captions.push_back(label);
-        row->AddChild(label);
-        field->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        field->size.width = CSSLayout::Dimension::Px(0);
-        row->AddChild(field);
-        if (extra) {
-            extra->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-            row->AddChild(extra);
-        }
-        body->AddChild(row);
-    };
-    // A text field is written when it is left or Return is pressed - not per
-    // keystroke, which would rebuild the desktop for every letter.
-    auto wireText = [this](const std::shared_ptr<UltraCanvasTextInput>& input) {
-        input->onEnterPressed = [this](const std::string&) {
-            SaveDesktopPage();
-            return true;
+        auto card = AddGroup(*page, "uos-dt-appsdisplay-group", Tr("Layout"));
+        appsDisplay_ = std::make_shared<PictureChoice>("uos-dt-appsdisplay", kThirdTile);
+        appsDisplay_->SetOptions(
+                {{"cards", Tr("Cards"), [] { return Pictures::AppsWindowAs(Pictures::AppsWindow::Cards); }, ""},
+                 {"groups", Tr("Group boxes"), [] { return Pictures::AppsWindowAs(Pictures::AppsWindow::Groups); }, ""},
+                 {"tree", Tr("Tree and list"), [] { return Pictures::AppsWindowAs(Pictures::AppsWindow::Tree); }, ""}});
+        appsDisplay_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageAppsWindow, [&value](UltraDesktop::DesktopSettings& s) { s.appsDisplay = value; });
+            ShowCardsUse(value);
         };
-        input->onFocusLost = [this]() { SaveDesktopPage(); };
-    };
-
-    // Several screens: a picture of them, as they stand beside each other,
-    // each with its bars. The layout and the two rows below it are the chosen
-    // screen's own. Filled in RefreshScreens.
+        card->AddChild(appsDisplay_);
+    }
+    auto pictures = AddColumns(*page, "uos-la-pictures");
     {
-        screensBox_ = std::make_shared<UltraCanvasContainer>("uos-dt-screens");
-        screensBox_->layout.SetFlexColumn().SetFlexGap(8)
-                           .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        screensBox_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        auto heading = MakeLabel("uos-dt-screens-label", Tr("Screens"));
-        heading->SetFontWeight(FontWeight::Bold);
-        screensBox_->AddChild(heading);
-        screensPicture_ = std::make_shared<UltraCanvasContainer>("uos-dt-screens-picture");
-        screensPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        screensBox_->AddChild(screensPicture_);
-        screensBox_->AddChild(MakeText("uos-dt-screens-hint",
-                Tr("Click a screen: its layout, its taskbar and its toolbar are chosen below."),
-                kTextWidth, TextFontSize(), MutedTextColor()));
-        screenName_ = MakeLabel("uos-dt-screen-name", "");
-        screenName_->SetFontWeight(FontWeight::Bold);
-        screenName_->SetMargin(6, 0, 0, 0);
-        screensBox_->AddChild(screenName_);
-        body->AddChild(screensBox_);
+        // The cards' look: the sub-categories side by side under their
+        // headings (classic), or each in a box of its own with its name small
+        // on top.
+        auto card = AddColumnGroup(*pictures, "uos-la-cardstyle-group", Tr("Card style"));
+        appsCardStyle_ = std::make_shared<PictureChoice>("uos-la-cardstyle");
+        appsCardStyle_->SetOptions({{"classic", Tr("Classic"), [] { return Pictures::CardStyle(false); }, ""},
+                                    {"boxed", Tr("Sub-categories in boxes"), [] { return Pictures::CardStyle(true); }, ""}});
+        appsCardStyle_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageAppsWindow, [&value](UltraDesktop::DesktopSettings& s) { s.appsCardStyle = value; });
+        };
+        card->AddChild(appsCardStyle_);
+    }
+    {
+        // Each application's icon alone - the default - or on a plate: a
+        // light rounded square behind it, white in the light look.
+        auto card = AddColumnGroup(*pictures, "uos-la-iconplate-group", Tr("App icons"));
+        appsIconPlate_ = std::make_shared<PictureChoice>("uos-la-iconplate");
+        appsIconPlate_->SetOptions({{"alone", Tr("Icon only"), [] { return Pictures::AppIcons(false); }, ""},
+                                    {"plate", Tr("On a background plate"), [] { return Pictures::AppIcons(true); }, ""}});
+        appsIconPlate_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageAppsWindow, [&value](UltraDesktop::DesktopSettings& s) { s.appsIconPlate = value == "plate"; });
+        };
+        card->AddChild(appsIconPlate_);
+    }
+    {
+        // How large a card's heading - the category's name - is, when a
+        // category is split into its sub-categories, and how many
+        // applications Recent shows.
+        auto card = AddGroup(*page, "uos-la-rows", "");
+        std::vector<std::pair<std::string, std::string>> items;
+        for (int size : kCardHeadingChoices) items.emplace_back(TrF("{0} px", std::to_string(size)), std::to_string(size));
+        appsCardHeading_ = MakeList("uos-la-cardheading", items, [this](const std::string& value) {
+            ChangeDesktop(kPageAppsWindow, [&value](UltraDesktop::DesktopSettings& s) {
+                s.appsCardHeadingSize = std::atoi(value.c_str());
+            });
+        });
+        AddRow(*card, "uos-la-cardheading-row", Tr("Card headings"), appsCardHeading_);
+        items.clear();
+        for (int above : kAppsSplitChoices) {
+            items.emplace_back(above == 0 ? Tr("Never") : TrF("Above {0} applications", std::to_string(above)),
+                               std::to_string(above));
+        }
+        appsSplit_ = MakeList("uos-dt-appssplit", items, [this](const std::string& value) {
+            ChangeDesktop(kPageAppsWindow, [&value](UltraDesktop::DesktopSettings& s) {
+                s.appsSplitAbove = std::atoi(value.c_str());
+            });
+        });
+        AddRow(*card, "uos-dt-appssplit-row", Tr("Sub-categories"), appsSplit_);
+        items.clear();
+        for (int shown : kRecentShownChoices) items.emplace_back(std::to_string(shown), std::to_string(shown));
+        recentShown_ = MakeList("uos-dt-recent", items, [this](const std::string& value) {
+            ChangeDesktop(kPageAppsWindow, [&value](UltraDesktop::DesktopSettings& s) {
+                s.recentAppsShown = std::atoi(value.c_str());
+            });
+        });
+        AddRow(*card, "uos-dt-recent-row", Tr("Recent shows"), recentShown_);
+
+        // The applications removed from the Apps window (its right-click
+        // menu): how many, and a button that lists them all again.
+        removedApps_ = MakeLabel("uos-la-removed-count", "", TextFontSize(), MutedTextColor());
+        showRemovedApps_ = std::make_shared<UltraCanvasButton>("uos-la-removed-show", 0, 0, 170, 28,
+                                                                Tr("Show them again"));
+        showRemovedApps_->SetFontSize(TextFontSize());
+        showRemovedApps_->SetOnClick([this]() {
+            ChangeDesktop(kPageAppsWindow, [](UltraDesktop::DesktopSettings& s) { s.hiddenApps.clear(); });
+            RefreshAppsWindowPage();
+        });
+        AddRow(*card, "uos-la-removed-row", Tr("Removed apps"), removedApps_, 0, showRemovedApps_);
     }
 
-    // The desktop's layouts, each with its picture; the chosen one stays
-    // pressed. One click chooses and writes.
+    AddStatus(page, kPageAppsWindow);
+    AddNotes(page, "uos-la-note", {
+            Tr("The Apps window sorts the applications into Office, Internet, "
+               "Graphics, Video, Audio, CAD, Games, Tools and System, after the "
+               "ones started last (Recent) and the ULTRA OS app suite. A category "
+               "with more applications than the Sub-categories choice is split into "
+               "its kinds - Web browsers, Painting, Board games. Apps window shows "
+               "them as group boxes, with your taskbar's pins first, as a card per "
+               "category, or as a tree beside a list; the switch at the window's top "
+               "left changes it too."),
+            Tr("Removed apps: the applications you removed from the Apps window with its "
+               "right-click menu - they stay installed. Show them again lists them all "
+               "again. An application you dropped on the Apps window is added to it; "
+               "removing it lets it go."),
+            Tr("Card style and Card headings: how the cards show a split category - its "
+               "sub-categories side by side under their names, or each in a box of its "
+               "own - and how large the category's name is on its card. The settings "
+               "button at the Apps window's top right opens this page."),
+            Tr("App icons: each application's icon alone, or on a background plate - a "
+               "light rounded square, white in the light look. The icons stand in the "
+               "same columns either way."),
+            Tr("Changes are saved at once, and a running desktop takes them over "
+               "within a second - an open Apps window too."),
+            SettingsFileNote()});
+    AddPage(kPageAppsWindow, page);
+}
+
+// The two choices about the cards are for the window that shows cards.
+void UOSSettingsWindow::ShowCardsUse(const std::string& display) {
+    appsCardStyle_->SetDisabled(display != "cards");
+    appsCardHeading_->SetDisabled(display != "cards");
+}
+
+void UOSSettingsWindow::RefreshAppsWindowPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageAppsWindow);
+    const std::string display = settings.appsDisplay == "groups" || settings.appsDisplay == "tree" ? settings.appsDisplay
+                                                                                                   : "cards";
+    refreshing_ = true;
+    appsDisplay_->SetValue(display);
+    appsCardStyle_->SetValue(settings.appsCardStyle == "boxed" ? "boxed" : "classic");
+    appsIconPlate_->SetValue(settings.appsIconPlate ? "plate" : "alone");
+    appsSplit_->SetSelectedIndex(NearestChoice(kAppsSplitChoices, settings.appsSplitAbove), false);
+    recentShown_->SetSelectedIndex(NearestChoice(kRecentShownChoices, settings.recentAppsShown), false);
+    appsCardHeading_->SetSelectedIndex(NearestChoice(kCardHeadingChoices, settings.appsCardHeadingSize), false);
+    ShowCardsUse(display);
+    removedApps_->SetText(settings.hiddenApps.empty()
+            ? Tr("None")
+            : TrN("1 application", "{n} applications", static_cast<long long>(settings.hiddenApps.size())));
+    showRemovedApps_->SetDisabled(settings.hiddenApps.empty());
+    refreshing_ = false;
+}
+
+// ===== APPS > STARTUP =====
+
+void UOSSettingsWindow::BuildStartupPage() {
+    auto page = MakeScrollPage("uos-page-startup", Tr("Startup"),
+            Tr("What starts by itself, so that it is ready when you need it."));
     {
-        auto heading = MakeLabel("uos-dt-layout-label", Tr("Layout"));
-        heading->SetFontWeight(FontWeight::Bold);
-        body->AddChild(heading);
-        auto tiles = std::make_shared<UltraCanvasContainer>("uos-dt-layouts");
-        tiles->layout.SetFlexRow().SetFlexGap(12).SetFlexWrap(CSSLayout::FlexWrap::Wrap)
-                     .SetFlexAlignItems(CSSLayout::AlignItems::Start);
-        tiles->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        tiles->SetMargin(0, 0, 6, 0);
-        layoutTiles_.clear();
-        for (const UltraDesktop::DesktopLayoutChoice& choice : UltraDesktop::DesktopSettings::Layouts()) {
-            const std::string id = choice.id;
-            auto tile = std::make_shared<UltraCanvasButton>("uos-dt-layout-" + id, 0, 0, 184, 150,
-                                                            UltraDesktop::DesktopLayoutLabel(choice));
-            tile->SetIcon(GetResourcesDir() + choice.thumbnail);
-            tile->SetIconSize(160, 100);
-            tile->SetIconPosition(ButtonIconPosition::Top);
-            tile->SetIconSpacing(8);
-            tile->SetCanToggled(true);
-            tile->SetTooltip(UltraDesktop::DesktopLayoutLabel(choice));
-            tile->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-            // A tile is a radio button: a click on the chosen one keeps it.
-            tile->onToggle = [this, id](bool) {
-                if (refreshing_) return;
-                ChangeScreenBars([&id](UltraDesktop::ScreenBars& bars) { bars.ChooseLayout(id); });
+        // What starts with the desktop, unseen (UltraDesktop's own list):
+        // ChatCube and UltraMail minimized, UltraClipboard and
+        // UltraNotifications with no window, the Sticker board made ready.
+        auto card = AddGroup(*page, "uos-dt-startup-group", Tr("Start with the desktop"));
+        startup_.clear();
+        for (const UltraDesktop::StartupProgram& program : UltraDesktop::DesktopSettings::StartupPrograms()) {
+            const std::string name = program.program;
+            auto box = std::make_shared<UltraCanvasCheckbox>("uos-dt-startup-" + name, 0, 0, kCardWidth - 40, 22,
+                                                             UltraDesktop::StartupProgramName(program));
+            box->onStateChanged = [this, name](CheckedState, CheckedState now) {
+                ChangeDesktop(kPageStartup, [&](UltraDesktop::DesktopSettings& s) {
+                    s.SetStartsWithDesktop(name, now == CheckedState::Checked);
+                });
             };
-            SettingsPageKit::FollowKitLook(tile, ShowChosen);
-            layoutTiles_.emplace_back(id, tile);
-            tiles->AddChild(tile);
+            startup_.emplace_back(name, box);
+            card->AddChild(MakeIconRow("uos-dt-startup-row-" + name,
+                                       GetResourcesDir() + "media/appicon/" +
+                                               (name == "StickerBoard" ? "UltraStickerboard.svg" : name + ".png"),
+                                       /*line=*/false, box, UseOf(program)));
         }
-        body->AddChild(tiles);
     }
 
-    // The two bars, each at an edge or not shown. The items are the places
-    // the layout has for it (ShowScreenBars).
-    barEdge_ = std::make_shared<UltraCanvasDropdown>("uos-dt-edge", 0, 0, 200, 28);
-    barEdge_->SetTooltip(Tr("The ULTRA OS button, the Applications button, the running and the pinned applications."));
-    barEdge_->onSelectionChanged = [this](int, const DropdownItem& item) {
-        if (refreshing_) return;
-        ChangeScreenBars([where = item.value](UltraDesktop::ScreenBars& bars) {
-            bars.taskbar = where != kBarNotShown;
-            // The panel layout has both bars in one.
-            if (bars.layout == "panel") bars.toolbar = bars.taskbar;
-            // The dock's place is fixed: the edge kept is the other layouts'.
-            if (bars.taskbar && bars.layout != "dock") UltraDesktop::ParseTaskbarEdge(where, bars.taskbarEdge);
-        });
-    };
-    addRow("uos-dt-edge-row", Tr("Taskbar"), barEdge_);
-
-    toolbarEdge_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolbar-edge", 0, 0, 200, 28);
-    toolbarEdge_->SetTooltip(Tr("The clock, the weather, the virtual desktops, the tools and the info icons."));
-    toolbarEdge_->onSelectionChanged = [this](int, const DropdownItem& item) {
-        if (refreshing_) return;
-        ChangeScreenBars([where = item.value](UltraDesktop::ScreenBars& bars) {
-            bars.toolbar = where != kBarNotShown;
-            if (bars.toolbar && bars.layout == "bars") UltraDesktop::ParseTaskbarEdge(where, bars.toolbarEdge);
-        });
-    };
-    addRow("uos-dt-toolbar-edge-row", Tr("Toolbar"), toolbarEdge_);
-
-    allScreens_ = MakeLabel("uos-dt-all-screens", Tr("All screens"));
-    allScreens_->SetFontWeight(FontWeight::Bold);
-    allScreens_->SetMargin(8, 0, 0, 0);
-    body->AddChild(allScreens_);
-
-    theme_ = std::make_shared<UltraCanvasDropdown>("uos-dt-theme", 0, 0, 200, 28);
-    // The look of every application, the desktop's bars included - the
-    // same setting as Appearance > Look, written to Appearance.conf.
-    theme_->AddItem(Tr("Dark"), "dark");
-    theme_->AddItem(Tr("Light"), "light");
-    theme_->AddItem(Tr("As the system"), "system");
-    theme_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-theme-row", Tr("Theme"), theme_);
-
-    dropFiles_ = std::make_shared<UltraCanvasDropdown>("uos-dt-drop", 0, 0, 200, 28);
-    dropFiles_->AddItem(Tr("Sticker board (Unsorted)"), "board");
-    dropFiles_->AddItem(Tr("Desktop (as icons)"), "desktop");
-    dropFiles_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-drop-row", Tr("Dropped files"), dropFiles_);
-
-    // The battery on the right bar: its percentage as a badge, or the icon
-    // alone (whose fill shows the level either way).
-    battery_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery", 0, 0, 220, 28);
-    battery_->AddItem(Tr("Icon and percentage"), "percent");
-    battery_->AddItem(Tr("Icon only"), "icon");
-    battery_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-battery-row", Tr("Battery"), battery_);
-
-    // The battery warnings: the desktop says so when the battery, not
-    // charging, has fallen to the first level, and again - until closed -
-    // at the second. Each at one of a few levels, or off; the items are
-    // filled in RefreshDesktopPage, with the level the settings hold.
-    batteryLow_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery-low", 0, 0, 220, 28);
-    batteryLow_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-battery-low-row", Tr("First battery warning"), batteryLow_);
-    batteryCritical_ = std::make_shared<UltraCanvasDropdown>("uos-dt-battery-critical", 0, 0, 220, 28);
-    batteryCritical_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-battery-critical-row", Tr("Second battery warning"), batteryCritical_);
-
-    // While nobody is at the computer: when the desktop dims the screen and
-    // when it suspends the computer, on the battery and on mains power.
-    // Each after one of a few times, or never; the items are filled in
-    // RefreshDesktopPage. Where something else does this already - another
-    // desktop's power manager, Windows, macOS - the desktop leaves it alone,
-    // and the fields say so.
-    std::string powerManager;
-    const bool managed = UltraCanvasSystemPower::HasSystemPowerManager(&powerManager);
-    const auto addIdle = [&](std::shared_ptr<UltraCanvasDropdown>& list, const std::string& id,
-                             const std::string& caption) {
-        list = std::make_shared<UltraCanvasDropdown>(id, 0, 0, 220, 28);
-        list->onSelectionChanged = [this](int, const DropdownItem&) {
-            if (!refreshing_) SaveDesktopPage();
-        };
-        if (managed) {
-            list->SetTooltip(TrF("Not used in this session: {0} dims the screen and suspends the computer itself.",
-                                 powerManager));
-        }
-        addRow(id + "-row", caption, list);
-    };
-    addIdle(idleDim_, "uos-dt-idle-dim", Tr("Dim the screen after"));
-    addIdle(idleSuspendBattery_, "uos-dt-idle-suspend-battery", Tr("Suspend on battery after"));
-    addIdle(idleSuspendMains_, "uos-dt-idle-suspend-mains", Tr("Suspend on mains power after"));
-
-    wallpaper_ = std::make_shared<UltraCanvasTextInput>("uos-dt-wallpaper", 0, 0, 260, 28);
-    wallpaper_->SetPlaceholder(Tr("ULTRA OS A (the default picture)"));
-    wireText(wallpaper_);
-    auto browse = std::make_shared<UltraCanvasButton>("uos-dt-browse", 0, 0, 90, 28, Tr("Browse..."));
-    browse->SetFontSize(TextFontSize());
-    browse->SetOnClick([this]() { BrowseWallpaper(); });
-    addRow("uos-dt-wallpaper-row", Tr("Wallpaper"), wallpaper_, browse);
-
-    ramDisc_ = std::make_shared<UltraCanvasTextInput>("uos-dt-ramdisc", 0, 0, 260, 28);
-    ramDisc_->SetPlaceholder(Tr("None: no RAM disc button"));
-    ramDisc_->SetTooltip(Tr("\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button."));
-    wireText(ramDisc_);
-    addRow("uos-dt-ramdisc-row", Tr("RAM disc"), ramDisc_);
-
-    filer_ = std::make_shared<UltraCanvasTextInput>("uos-dt-filer", 0, 0, 260, 28);
-    wireText(filer_);
-    addRow("uos-dt-filer-row", Tr("File manager"), filer_);
-
-    desktops_ = std::make_shared<UltraCanvasDropdown>("uos-dt-desktops", 0, 0, 120, 28);
-    for (int i = 1; i <= 9; ++i) desktops_->AddItem(std::to_string(i), std::to_string(i));
-    desktops_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-desktops-row", Tr("Virtual desktops"), desktops_);
-
-    // UltraClipboard, UltraSnip and UltraToDo: only on the right bar's tool
-    // group, or listed on the taskbar as well.
-    toolApps_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolapps", 0, 0, 220, 28);
-    toolApps_->AddItem(Tr("Only on the tool group"), "group");
-    toolApps_->AddItem(Tr("On the taskbar too"), "taskbar");
-    toolApps_->SetTooltip(Tr("UltraClipboard, UltraSnip and UltraToDo have buttons on the toolbar; their windows show on the taskbar only when chosen here."));
-    toolApps_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-toolapps-row", Tr("Tool applications"), toolApps_);
-
-    // The order of those tools: the ones used most first, or always the same.
-    toolOrder_ = std::make_shared<UltraCanvasDropdown>("uos-dt-toolorder", 0, 0, 220, 28);
-    toolOrder_->AddItem(Tr("Most used first"), "use");
-    toolOrder_->AddItem(Tr("Fixed"), "fixed");
-    toolOrder_->SetTooltip(Tr("The tools used more often come first, or all keep their usual order."));
-    toolOrder_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-toolorder-row", Tr("Tool order"), toolOrder_);
-
-    // The Sticker board: how a card shows its file, and the size of the
-    // preview that opens when the pointer rests on one.
-    boardDisplay_ = std::make_shared<UltraCanvasDropdown>("uos-dt-boarddisplay", 0, 0, 220, 28);
-    boardDisplay_->AddItem(Tr("Text only"), "text");
-    boardDisplay_->AddItem(Tr("Thumbnail and text"), "thumbnail");
-    boardDisplay_->AddItem(Tr("Thumbnail and text in a row"), "row");
-    boardDisplay_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-boarddisplay-row", Tr("Sticker board cards"), boardDisplay_);
-
-    boardPreview_ = std::make_shared<UltraCanvasDropdown>("uos-dt-boardpreview", 0, 0, 120, 28);
-    boardPreview_->AddItem(Tr("Small"), "small");
-    boardPreview_->AddItem(Tr("Medium"), "medium");
-    boardPreview_->AddItem(Tr("Large"), "large");
-    boardPreview_->onSelectionChanged = [this](int, const DropdownItem&) {
-        if (!refreshing_) SaveDesktopPage();
-    };
-    addRow("uos-dt-boardpreview-row", Tr("Hover preview"), boardPreview_);
+    std::vector<std::string> notes = {
+            Tr("A program that starts with the desktop opens minimized a few seconds "
+               "after it - unless it is running already - and keeps working in the "
+               "background: ChatCube receives messages, UltraMail fetches mail and "
+               "shows the unread count on the desktop's mail icon. The desktop's "
+               "settings button offers the same choice on its right-click menu.")};
 
     // Only where there is a system desktop to take the place of (Windows).
     if (UltraCanvasDesktopShell::CanReplaceSystemDesktop()) {
-        systemDesktop_ = std::make_shared<UltraCanvasDropdown>("uos-dt-replace", 0, 0, 300, 28);
-        systemDesktop_->AddItem(Tr("The Windows desktop"), "none");
-        systemDesktop_->AddItem(Tr("UltraDesktop beside Explorer"), "beside");
         // Instead of Explorer where Windows can make that switch - and for
         // an account that already runs so on a Windows that cannot (Windows
         // 10, switched by an earlier version): the list shows what is true,
         // and the other two are its ways out.
-        if (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
-            UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead) {
-            systemDesktop_->AddItem(Tr("UltraDesktop instead of Explorer"), "instead");
+        const bool instead = UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
+                             UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead;
+        std::vector<std::pair<std::string, std::string>> items = {{Tr("The Windows desktop"), "none"},
+                                                                  {Tr("UltraDesktop beside Explorer"), "beside"}};
+        if (instead) items.emplace_back(Tr("UltraDesktop instead of Explorer"), "instead");
+        auto card = AddGroup(*page, "uos-dt-replace-group", "");
+        systemDesktop_ = MakeList("uos-dt-replace", items, [this](const std::string& value) {
+            SetSystemDesktop(value == "instead" ? DesktopReplacement::Instead
+                             : value == "beside" ? DesktopReplacement::Beside
+                                                 : DesktopReplacement::Off);
+        });
+        AddRow(*card, "uos-dt-replace-row", Tr("At sign-in"), systemDesktop_, 300);
+        if (!instead) {
+            notes.push_back(
+                Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
+                   "with the session and Explorer's taskbar hides itself, while "
+                   "Explorer's tray, notifications and Start menu keep working - from "
+                   "now on."));
+        } else {
+            notes.push_back(
+                Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
+                   "with the session and Explorer's taskbar hides itself, while "
+                   "Explorer's tray, notifications and Start menu keep working - from "
+                   "now on. Instead of Explorer, UltraDesktop is the whole desktop from "
+                   "the next sign-in: it shows the programs' tray icons and offers "
+                   "sign out, restart and shut down; Explorer does not start, and with "
+                   "it go the parts of Windows it hosts (the Start menu, the quick "
+                   "settings, the notification centre). Should UltraDesktop fail, "
+                   "Explorer starts in its place for that session."));
+            notes.push_back(
+                Tr("Windows' own Settings and the other Microsoft Store apps need a part "
+                   "of Windows that Explorer brings up. Instead of Explorer they open on "
+                   "Windows 11, which has a stand-in for it that UltraDesktop starts; on "
+                   "Windows 10 they do not open - use the Control Panel there, or "
+                   "UltraDesktop beside Explorer."));
         }
-        systemDesktop_->onSelectionChanged = [this](int index, const DropdownItem&) {
-            if (refreshing_) return;
-            SetSystemDesktop(index == 2 ? DesktopReplacement::Instead
-                             : index == 1 ? DesktopReplacement::Beside
-                                          : DesktopReplacement::Off);
-        };
-        addRow("uos-dt-replace-row", Tr("At sign-in"), systemDesktop_);
+        notes.push_back(
+            Tr("\"The Windows desktop\", or \"Switch back to the Windows desktop\" on "
+               "the desktop's settings button, brings Explorer back at once. If the "
+               "desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", "
+               "UltraDesktop --restore-desktop."));
     }
-    FitCaptionColumn(captions);
-    page->AddChild(body);
-
-    // What starts with the desktop, unseen (UltraDesktop's own list):
-    // ChatCube and UltraMail minimized, UltraClipboard and
-    // UltraNotifications with no window, the Sticker board made ready.
-    auto startupTitle = MakeLabel("uos-dt-startup-title", Tr("Start with the desktop"), TextFontSize());
-    startupTitle->SetFontWeight(FontWeight::Bold);
-    startupTitle->SetMargin(16, 0, 4, 0);
-    page->AddChild(startupTitle);
-    startup_.clear();
-    for (const UltraDesktop::StartupProgram& program : UltraDesktop::DesktopSettings::StartupPrograms()) {
-        const std::string id = std::string("uos-dt-startup-") + program.program;
-        auto box = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 520, 26, UltraDesktop::StartupProgramLabel(program));
-        box->layoutItem.SetFlexShrink(0);
-        box->onStateChanged = [this](CheckedState, CheckedState) {
-            if (!refreshing_) SaveDesktopPage();
-        };
-        startup_.emplace_back(program.program, box);
-        page->AddChild(box);
-    }
-
     // Windows, but a copy that cannot switch (the Microsoft Store one, whose
     // registry changes sign-in never sees): say why the choice is missing.
     if (const std::string why = UltraCanvasDesktopShell::GetSystemDesktopSwitchUnavailableReason();
@@ -1678,393 +2251,29 @@ void UOSSettingsWindow::BuildDesktopPage() {
         page->AddChild(note);
     }
 
-    desktopStatus_ = MakeLabel("uos-dt-status", "", TextFontSize(), MutedTextColor());
-    desktopStatus_->SetMargin(10, 0, 0, 0);
-    page->AddChild(desktopStatus_);
-
-    auto spacer = std::make_shared<UltraCanvasContainer>("uos-dt-spacer");
-    spacer->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    spacer->size.height = CSSLayout::Dimension::Px(24);
-    page->AddChild(spacer);
-
-    std::vector<std::string> noteTexts = {
-            Tr("Changes are saved at once - a text field when you leave it or press "
-               "Return - and a running desktop takes them over within a second."),
-            Tr("The RAM disc button: \"ultrafiler\" has UltraFiler show its RAM disc, "
-               "or offer to make one when there is none; a folder opens that folder; "
-               "empty, no button. The file manager is the program its folder buttons start. "
-               "Virtual desktops are asked of the window manager, which may offer a "
-               "different number."),
-            Tr("A program that starts with the desktop opens minimized a few seconds "
-               "after it - unless it is running already - and keeps working in the "
-               "background: ChatCube receives messages, UltraMail fetches mail and "
-               "shows the unread count on the desktop's mail icon. The desktop's "
-               "settings button offers the same choice on its right-click menu.")};
-    // What "instead of Explorer" means - where that choice is in the list.
-    const bool insteadListed =
-        systemDesktop_ && (UltraCanvasDesktopShell::CanReplaceSystemDesktop(DesktopReplacement::Instead) ||
-                           UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead);
-    if (systemDesktop_ && !insteadListed) {
-        noteTexts.push_back(
-            Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
-               "with the session and Explorer's taskbar hides itself, while "
-               "Explorer's tray, notifications and Start menu keep working - from "
-               "now on."));
-    }
-    if (insteadListed) {
-        noteTexts.push_back(
-            Tr("At sign-in, for this account: beside Explorer, UltraDesktop starts "
-               "with the session and Explorer's taskbar hides itself, while "
-               "Explorer's tray, notifications and Start menu keep working - from "
-               "now on. Instead of Explorer, UltraDesktop is the whole desktop from "
-               "the next sign-in: it shows the programs' tray icons and offers "
-               "sign out, restart and shut down; Explorer does not start, and with "
-               "it go the parts of Windows it hosts (the Start menu, the quick "
-               "settings, the notification centre). Should UltraDesktop fail, "
-               "Explorer starts in its place for that session."));
-        noteTexts.push_back(
-            Tr("Windows' own Settings and the other Microsoft Store apps need a part "
-               "of Windows that Explorer brings up. Instead of Explorer they open on "
-               "Windows 11, which has a stand-in for it that UltraDesktop starts; on "
-               "Windows 10 they do not open - use the Control Panel there, or "
-               "UltraDesktop beside Explorer."));
-    }
-    if (systemDesktop_) {
-        noteTexts.push_back(
-            Tr("\"The Windows desktop\", or \"Switch back to the Windows desktop\" on "
-               "the desktop's settings button, brings Explorer back at once. If the "
-               "desktop ever does not respond: Ctrl+Shift+Esc, \"Run new task\", "
-               "UltraDesktop --restore-desktop."));
-    }
-    auto notes = MakeNotes("uos-dt-note", noteTexts);
-    page->AddChild(notes);
-
-    pages[kPageDesktop] = page;
-    pageArea->AddChild(page);
+    AddStatus(page, kPageStartup);
+    notes.push_back(SettingsFileNote());
+    AddNotes(page, "uos-startup-note", notes);
+    AddPage(kPageStartup, page);
 }
 
-void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& settings) {
-    if (!screensPicture_) return;
-    // As the desktop does: its main screen is the primary monitor, and one
-    // that shows the same area (mirrored) has no bars of its own.
-    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
-    std::vector<ScreenTile> found;
-    if (!screens.empty()) {
-        const auto primary = std::find_if(screens.begin(), screens.end(),
-                                          [](const DesktopScreenInfo& screen) { return screen.primary; });
-        const DesktopScreenInfo main = primary == screens.end() ? screens.front() : *primary;
-        found.push_back({"", main, nullptr});
-        for (const DesktopScreenInfo& area : screens) {
-            const bool inside = area.x >= main.x && area.y >= main.y && area.x + area.width <= main.x + main.width &&
-                                area.y + area.height <= main.y + main.height;
-            if (inside || area.width <= 0 || area.height <= 0) continue;
-            found.push_back({UltraDesktop::DesktopScreenKey(area.name, area.x, area.y, area.width, area.height), area,
-                             nullptr});
-        }
-    }
-    const bool same = std::equal(found.begin(), found.end(), screenTiles_.begin(), screenTiles_.end(),
-                                 [](const ScreenTile& a, const ScreenTile& b) { return a.key == b.key && a.area == b.area; });
-    if (!same || screenTiles_.empty()) {
-        for (const ScreenTile& tile : screenTiles_) {
-            if (tile.button) screensPicture_->RemoveChild(tile.button);
-        }
-        screenTiles_ = std::move(found);
-        if (screenTiles_.size() > 1) {
-            // All of them in one scale, where they stand, with a little air
-            // between two that touch.
-            int left = screenTiles_[0].area.x, top = screenTiles_[0].area.y;
-            int right = left + screenTiles_[0].area.width, bottom = top + screenTiles_[0].area.height;
-            for (const ScreenTile& tile : screenTiles_) {
-                left = std::min(left, tile.area.x);
-                top = std::min(top, tile.area.y);
-                right = std::max(right, tile.area.x + tile.area.width);
-                bottom = std::max(bottom, tile.area.y + tile.area.height);
-            }
-            const float scale = std::min(static_cast<float>(kTextWidth) / static_cast<float>(right - left),
-                                         static_cast<float>(kScreensHeight) / static_cast<float>(bottom - top));
-            screensPicture_->size.height =
-                    CSSLayout::Dimension::Px(std::ceil(static_cast<float>(bottom - top) * scale));
-            for (ScreenTile& tile : screenTiles_) {
-                const int x = static_cast<int>(std::lround(static_cast<float>(tile.area.x - left) * scale)) + 2;
-                const int y = static_cast<int>(std::lround(static_cast<float>(tile.area.y - top) * scale)) + 2;
-                const int width = std::max(24, static_cast<int>(static_cast<float>(tile.area.width) * scale) - 4);
-                const int height = std::max(24, static_cast<int>(static_cast<float>(tile.area.height) * scale) - 4);
-                tile.button = std::make_shared<UltraCanvasButton>(
-                        "uos-dt-screen-" + std::to_string(&tile - screenTiles_.data() + 1), x, y, width, height, "");
-                tile.button->layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
-                constexpr int kPadding = kScreenFrame - kChosenBorder;
-                tile.button->SetPadding(kPadding, kPadding, kPadding, kPadding);
-                tile.button->SetIconPosition(ButtonIconPosition::Center);
-                tile.button->SetIconSize(width - 2 * kScreenFrame, height - 2 * kScreenFrame);
-                tile.button->SetCanToggled(true);
-                // A radio button, as the layout tiles.
-                tile.button->onToggle = [this, key = tile.key](bool) {
-                    if (!refreshing_) ChooseScreen(key);
-                };
-                SettingsPageKit::FollowKitLook(tile.button, ShowChosen);
-                screensPicture_->AddChild(tile.button);
-            }
-        }
-        screensPicture_->InvalidateLayout();
-    }
-    if (std::none_of(screenTiles_.begin(), screenTiles_.end(),
-                     [this](const ScreenTile& tile) { return tile.key == screen_; })) {
-        screen_.clear();   // unplugged: back to the main one
-    }
-    const bool several = screenTiles_.size() > 1;
-    if (screensBox_) screensBox_->SetVisible(several);
-    if (allScreens_) allScreens_->SetVisible(several);
-}
-
-void UOSSettingsWindow::ShowScreenBars(const UltraDesktop::DesktopSettings& settings) {
-    const bool was = refreshing_;
-    refreshing_ = true;   // showing what is chosen must not write the file
-    for (size_t i = 0; i < screenTiles_.size(); ++i) {
-        const ScreenTile& tile = screenTiles_[i];
-        // "Screen 2 - HDMI-1, 1280 × 1024"
-        std::string name = tile.key.empty() ? TrF("Screen {0} (main screen)", std::to_string(i + 1))
-                                            : TrF("Screen {0}", std::to_string(i + 1));
-        name += " - ";
-        if (!tile.area.name.empty()) name += tile.area.name + ", ";
-        name += std::to_string(tile.area.width) + " × " + std::to_string(tile.area.height);
-        if (tile.key == screen_ && screenName_) screenName_->SetText(name);
-        if (!tile.button) continue;
-        const std::string svg = ScreenPicture(tile.button->GetWidth() - 2 * kScreenFrame,
-                                              tile.button->GetHeight() - 2 * kScreenFrame, settings.BarsOn(tile.key),
-                                              static_cast<int>(i) + 1);
-        tile.button->SetIcon(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
-        tile.button->SetTooltip(name);
-        tile.button->SetPressed(tile.key == screen_);
-        ShowChosen(*tile.button);
-    }
-
-    const UltraDesktop::ScreenBars bars = settings.BarsOn(screen_);
-    // None is the chosen one on a screen that shows neither bar.
-    for (const auto& [id, tile] : layoutTiles_) {
-        if (!tile) continue;
-        tile->SetPressed(!bars.Empty() && id == bars.layout);
-        ShowChosen(*tile);
-    }
-    const auto fill = [](UltraCanvasDropdown& list, const std::vector<UltraDesktop::TaskbarEdge>& places, bool shown,
-                         UltraDesktop::TaskbarEdge edge) {
-        list.ClearItems();
-        int index = static_cast<int>(places.size());   // the last item: not shown
-        for (size_t i = 0; i < places.size(); ++i) {
-            const char* value = UltraDesktop::TaskbarEdgeName(places[i]);
-            switch (places[i]) {
-                case UltraDesktop::TaskbarEdge::Left:   list.AddItem(Tr("Left"), value); break;
-                case UltraDesktop::TaskbarEdge::Right:  list.AddItem(Tr("Right"), value); break;
-                case UltraDesktop::TaskbarEdge::Top:    list.AddItem(Tr("Top"), value); break;
-                case UltraDesktop::TaskbarEdge::Bottom: list.AddItem(Tr("Bottom"), value); break;
-            }
-            if (shown && (places[i] == edge || i == 0)) index = static_cast<int>(i);
-        }
-        list.AddItem(Tr("Not shown"), kBarNotShown);
-        list.SetSelectedIndex(index, false);
-    };
-    using Edge = UltraDesktop::TaskbarEdge;
-    if (barEdge_ && toolbarEdge_) {
-        if (bars.layout == "dock") {
-            fill(*barEdge_, {Edge::Bottom}, bars.taskbar, Edge::Bottom);
-            fill(*toolbarEdge_, {Edge::Top}, bars.toolbar, Edge::Top);
-        } else if (bars.layout == "panel") {
-            fill(*barEdge_, {Edge::Left, Edge::Right}, !bars.Empty(), bars.taskbarEdge);
-            fill(*toolbarEdge_, {Edge::Left, Edge::Right}, !bars.Empty(), bars.taskbarEdge);
-        } else {
-            const std::vector<Edge> edges = {Edge::Left, Edge::Right, Edge::Top, Edge::Bottom};
-            fill(*barEdge_, edges, bars.taskbar, bars.taskbarEdge);
-            fill(*toolbarEdge_, edges, bars.toolbar, bars.toolbarEdge);
-        }
-        // One panel holds both: it is where the taskbar row says.
-        toolbarEdge_->SetDisabled(bars.layout == "panel");
-    }
-    refreshing_ = was;
-}
-
-void UOSSettingsWindow::ChooseScreen(const std::string& screen) {
-    screen_ = screen;
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    settings.Load(UltraDesktop::DesktopSettings::DefaultPath(), &error);
-    ShowScreenBars(settings);
-}
-
-void UOSSettingsWindow::ChangeScreenBars(const std::function<void(UltraDesktop::ScreenBars&)>& change) {
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    if (path.empty()) return;
-    // Read, change, write: only this screen's bars.
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    settings.Load(path, &error);
-    UltraDesktop::ScreenBars bars = settings.BarsOn(screen_);
-    change(bars);
-    settings.SetBarsOn(bars);
-    const bool saved = settings.Save(path, &error);
-    ShowScreenBars(settings);
-    if (desktopStatus_) desktopStatus_->SetText(saved ? TrF("Saved to {0}", path) : TrF("Not saved: {0}", error));
-}
-
-void UOSSettingsWindow::RefreshDesktopPage() {
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    const bool read = settings.Load(path, &error);
-
+void UOSSettingsWindow::RefreshStartupPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageStartup);
     refreshing_ = true;
-    RefreshScreens(settings);
-    ShowScreenBars(settings);
-    if (theme_) {
-        const std::string look = AppearanceSettings::Load().look;
-        theme_->SetSelectedIndex(look == "dark" ? 0 : look == "light" ? 1 : 2, false);
-    }
-    if (dropFiles_) dropFiles_->SetSelectedIndex(settings.dropFilesOn == "desktop" ? 1 : 0, false);
-    if (battery_) battery_->SetSelectedIndex(settings.batteryPercent ? 0 : 1, false);
-    // "Off", the levels offered and - between them, where it belongs - a
-    // level written into the file by hand.
-    const auto fillLevels = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current) {
-        std::vector<int> levels(offered, offered + count);
-        if (current > 0 && std::find(levels.begin(), levels.end(), current) == levels.end()) levels.push_back(current);
-        std::sort(levels.begin(), levels.end());
-        list.ClearItems();
-        list.AddItem(Tr("Off"), "0");
-        int index = 0;
-        for (size_t i = 0; i < levels.size(); ++i) {
-            list.AddItem(TrF("At {0}%", levels[i]), std::to_string(levels[i]));
-            if (levels[i] == current) index = static_cast<int>(i) + 1;
-        }
-        list.SetSelectedIndex(index, false);
-    };
-    if (batteryLow_) {
-        fillLevels(*batteryLow_, UltraDesktop::kBatteryLowLevels, std::size(UltraDesktop::kBatteryLowLevels),
-                   settings.batteryLowPercent);
-    }
-    if (batteryCritical_) {
-        fillLevels(*batteryCritical_, UltraDesktop::kBatteryCriticalLevels,
-                   std::size(UltraDesktop::kBatteryCriticalLevels), settings.batteryCriticalPercent);
-    }
-    // "Never", then the times offered and the one the settings hold.
-    const auto fillMinutes = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current) {
-        std::vector<int> times(offered, offered + count);
-        if (current > 0 && std::find(times.begin(), times.end(), current) == times.end()) times.push_back(current);
-        std::sort(times.begin(), times.end());
-        list.ClearItems();
-        list.AddItem(Tr("Never"), "0");
-        int index = 0;
-        for (size_t i = 0; i < times.size(); ++i) {
-            list.AddItem(TrF("{0} min", times[i]), std::to_string(times[i]));
-            if (times[i] == current) index = static_cast<int>(i) + 1;
-        }
-        list.SetSelectedIndex(index, false);
-    };
-    if (idleDim_) {
-        fillMinutes(*idleDim_, UltraDesktop::kIdleDimMinutes, std::size(UltraDesktop::kIdleDimMinutes),
-                    settings.idleDimMinutes);
-    }
-    if (idleSuspendBattery_) {
-        fillMinutes(*idleSuspendBattery_, UltraDesktop::kIdleSuspendMinutes,
-                    std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendBatteryMinutes);
-    }
-    if (idleSuspendMains_) {
-        fillMinutes(*idleSuspendMains_, UltraDesktop::kIdleSuspendMinutes,
-                    std::size(UltraDesktop::kIdleSuspendMinutes), settings.idleSuspendMainsMinutes);
-    }
-    if (wallpaper_) wallpaper_->SetText(settings.wallpaper);
-    if (ramDisc_) ramDisc_->SetText(settings.ramDiscPath);
-    if (filer_) filer_->SetText(settings.filerProgram);
-    if (desktops_) desktops_->SetSelectedIndex(std::clamp(settings.virtualDesktops, 1, 9) - 1, false);
-    if (toolApps_) toolApps_->SetSelectedIndex(settings.toolAppsOnTaskbar ? 1 : 0, false);
-    if (toolOrder_) toolOrder_->SetSelectedIndex(settings.toolOrder == "fixed" ? 1 : 0, false);
-    if (boardDisplay_) {
-        const std::string& display = settings.categoryBoard.display;
-        boardDisplay_->SetSelectedIndex(display == "text" ? 0 : display == "row" ? 2 : 1, false);
-    }
-    if (boardPreview_) {
-        const std::string& preview = settings.categoryBoard.hoverPreview;
-        boardPreview_->SetSelectedIndex(preview == "small" ? 0 : preview == "large" ? 2 : 1, false);
-    }
     for (auto& [program, box] : startup_) box->SetChecked(settings.StartsWithDesktop(program));
-    if (systemDesktop_) {
-        const DesktopReplacement mode = UltraCanvasDesktopShell::GetSystemDesktopReplacement();
-        systemDesktop_->SetSelectedIndex(mode == DesktopReplacement::Instead ? 2
-                                         : mode == DesktopReplacement::Beside ? 1 : 0,
-                                         false);
-    }
     refreshing_ = false;
-    if (desktopStatus_) {
-        desktopStatus_->SetText(read ? TrF("Settings file: {0}", path)
-                                     : TrF("The settings file could not be read: {0}", error));
-    }
+    ShowSystemDesktop();
 }
 
-void UOSSettingsWindow::SaveDesktopPage() {
-    if (refreshing_) return;
-    const std::string path = UltraDesktop::DesktopSettings::DefaultPath();
-    if (path.empty()) return;
-    // Read, change, write: the sticky notes in the same file are the
-    // desktop's, and whatever it wrote last is kept.
-    UltraDesktop::DesktopSettings settings;
-    std::string error;
-    settings.Load(path, &error);
-    // The screens' bars are written on their own (ChangeScreenBars).
-    std::string appearanceError;   // Appearance.conf refused, said after the desktop's file
-    if (theme_) {
-        // Appearance.conf, not the desktop's file: every application's look.
-        AppearanceSettings appearance = AppearanceSettings::Load();
-        const int index = theme_->GetSelectedIndex();
-        const std::string look = index == 0 ? "dark" : index == 1 ? "light" : "system";
-        if (appearance.look != look) {
-            appearance.look = look;
-            if (!appearance.Save(&appearanceError) && appearanceError.empty())
-                appearanceError = "?";
-        }
-    }
-    if (dropFiles_) settings.dropFilesOn = dropFiles_->GetSelectedIndex() == 1 ? "desktop" : "board";
-    if (battery_) settings.batteryPercent = battery_->GetSelectedIndex() != 1;
-    // The item's value is its level, "0" for off.
-    const auto level = [](const UltraCanvasDropdown& list, int otherwise) {
-        const DropdownItem* item = list.GetSelectedItem();
-        return item && !item->value.empty() ? std::atoi(item->value.c_str()) : otherwise;
-    };
-    if (batteryLow_) settings.batteryLowPercent = level(*batteryLow_, settings.batteryLowPercent);
-    if (batteryCritical_) settings.batteryCriticalPercent = level(*batteryCritical_, settings.batteryCriticalPercent);
-    UltraDesktop::SanitizeBatteryLevels(settings.batteryLowPercent, settings.batteryCriticalPercent);
-    // The item's value is its time in minutes, "0" for never.
-    if (idleDim_) settings.idleDimMinutes = level(*idleDim_, settings.idleDimMinutes);
-    if (idleSuspendBattery_) {
-        settings.idleSuspendBatteryMinutes = level(*idleSuspendBattery_, settings.idleSuspendBatteryMinutes);
-    }
-    if (idleSuspendMains_) {
-        settings.idleSuspendMainsMinutes = level(*idleSuspendMains_, settings.idleSuspendMainsMinutes);
-    }
-    UltraDesktop::SanitizeIdleMinutes(settings.idleDimMinutes, settings.idleSuspendBatteryMinutes,
-                                      settings.idleSuspendMainsMinutes);
-    if (wallpaper_) settings.wallpaper = wallpaper_->GetText();
-    if (ramDisc_) settings.ramDiscPath = ramDisc_->GetText();   // "" = no RAM disc button
-    if (filer_ && !filer_->GetText().empty()) settings.filerProgram = filer_->GetText();
-    if (desktops_) settings.virtualDesktops = std::clamp(desktops_->GetSelectedIndex() + 1, 1, 9);
-    if (toolApps_) settings.toolAppsOnTaskbar = toolApps_->GetSelectedIndex() == 1;
-    if (toolOrder_) settings.toolOrder = toolOrder_->GetSelectedIndex() == 1 ? "fixed" : "use";
-    if (boardDisplay_) {
-        const int index = boardDisplay_->GetSelectedIndex();
-        settings.categoryBoard.display = index == 0 ? "text" : index == 2 ? "row" : "thumbnail";
-    }
-    if (boardPreview_) {
-        const int index = boardPreview_->GetSelectedIndex();
-        settings.categoryBoard.hoverPreview = index == 0 ? "small" : index == 2 ? "large" : "medium";
-    }
-    for (const auto& [program, box] : startup_) settings.SetStartsWithDesktop(program, box->IsChecked());
-    if (!settings.Save(path, &error)) {
-        if (desktopStatus_) desktopStatus_->SetText(TrF("Not saved: {0}", error));
-        return;
-    }
-    if (desktopStatus_) {
-        // The desktop's file was saved; the look, which lives in
-        // Appearance.conf, may not have been - said with the system's reason.
-        desktopStatus_->SetText(appearanceError.empty()
-                ? TrF("Saved to {0}", path)
-                : TrF("Saved to {0}. The look could not be saved to {1}: {2}", path,
-                      PathToUtf8(AppearanceSettings::FilePath()), appearanceError));
-    }
+// The choice shows what is true, not what was asked for.
+void UOSSettingsWindow::ShowSystemDesktop() {
+    if (!systemDesktop_) return;
+    const DesktopReplacement mode = UltraCanvasDesktopShell::GetSystemDesktopReplacement();
+    refreshing_ = true;
+    systemDesktop_->SetSelectedIndex(mode == DesktopReplacement::Instead ? 2
+                                     : mode == DesktopReplacement::Beside ? 1 : 0,
+                                     false);
+    refreshing_ = false;
 }
 
 void UOSSettingsWindow::SetSystemDesktop(DesktopReplacement how) {
@@ -2073,7 +2282,7 @@ void UOSSettingsWindow::SetSystemDesktop(DesktopReplacement how) {
     const std::string program = UltraCanvasDesktopShell::FindProgram("UltraDesktop");
     if (how == DesktopReplacement::Beside) {
         if (UltraCanvasDesktopShell::ReplaceSystemDesktop(program, {"--session"}, &error, how)) {
-            status = "UltraDesktop is the desktop now and at every sign-in; Explorer's taskbar hides itself.";
+            status = Tr("UltraDesktop is the desktop now and at every sign-in; Explorer's taskbar hides itself.");
             // Now, not only from the next sign-in - unless it is open already.
             bool running = false;
             for (const DesktopWindowInfo& w : UltraCanvasDesktopShell::ListWindows()) {
@@ -2095,34 +2304,158 @@ void UOSSettingsWindow::SetSystemDesktop(DesktopReplacement how) {
     }
     if (status.empty()) {
         status = TrF("Not changed: {0}", error);
-        // The choice shows what is true, not what was asked for.
-        refreshing_ = true;
-        if (systemDesktop_) {
-            const DesktopReplacement mode = UltraCanvasDesktopShell::GetSystemDesktopReplacement();
-            systemDesktop_->SetSelectedIndex(mode == DesktopReplacement::Instead ? 2
-                                             : mode == DesktopReplacement::Beside ? 1 : 0,
-                                             false);
-        }
-        refreshing_ = false;
+        ShowSystemDesktop();
     }
-    if (desktopStatus_) desktopStatus_->SetText(status);
+    ShowStatus(kPageStartup, status);
 }
 
-void UOSSettingsWindow::BrowseWallpaper() {
-    FileDialogOptions options;
-    options.title = Tr("Choose a wallpaper");
-    options.parentWindow = window.get();
-    options.AddFilter(Tr("Pictures"), std::vector<std::string>{"jpg", "jpeg", "png", "webp",
-                                                           "avif", "heic", "bmp"});
-    UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result,
-                                                          const std::string& path) {
-        if (result != DialogResult::OK || path.empty() || !wallpaper_) return;
-        wallpaper_->SetText(path);
-        SaveDesktopPage();
+// ===== FILES > FILE MANAGER =====
+
+void UOSSettingsWindow::BuildFilerPage() {
+    auto page = MakeScrollPage("uos-page-filer", Tr("File manager"),
+            Tr("What the folder buttons and the RAM disc button of the desktop open."));
+    auto card = AddGroup(*page, "uos-dt-filer-group", "");
+    // A text field is written when it is left or Return is pressed - not per
+    // keystroke, which would rebuild the desktop for every letter.
+    const auto field = [&](std::shared_ptr<UltraCanvasTextInput>& input, const std::string& id,
+                           const std::string& caption, std::function<void(const std::string&)> write) {
+        input = std::make_shared<UltraCanvasTextInput>(id, 0, 0, kFieldWidth, 28);
+        input->onEnterPressed = [write](const std::string& text) {
+            write(text);
+            return true;
+        };
+        input->onFocusLost = [write, raw = input.get()]() { write(raw->GetText()); };
+        AddRow(*card, id + "-row", caption, input, 340);
+    };
+    field(filer_, "uos-dt-filer", Tr("File manager"), [this](const std::string& text) {
+        if (text.empty()) return;   // there is always one
+        ChangeDesktop(kPageFiler, [&text](UltraDesktop::DesktopSettings& s) { s.filerProgram = text; });
     });
+    field(ramDisc_, "uos-dt-ramdisc", Tr("RAM disc"), [this](const std::string& text) {
+        ChangeDesktop(kPageFiler, [&text](UltraDesktop::DesktopSettings& s) { s.ramDiscPath = text; });
+    });
+    ramDisc_->SetPlaceholder(Tr("None: no RAM disc button"));
+    AddStatus(page, kPageFiler);
+    AddNotes(page, "uos-filer-note", {
+            Tr("\"ultrafiler\": UltraFiler shows its RAM disc, or offers to make one. A folder: that folder opens. Empty: no RAM disc button."),
+            SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPageFiler, page);
 }
 
-// ===== FILE DIALOGS > LAST USED FOLDER =====
+void UOSSettingsWindow::RefreshFilerPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageFiler);
+    refreshing_ = true;
+    filer_->SetText(settings.filerProgram);
+    ramDisc_->SetText(settings.ramDiscPath);
+    refreshing_ = false;
+}
+
+// ===== POWER =====
+
+void UOSSettingsWindow::BuildPowerPage() {
+    auto page = MakeScrollPage("uos-page-power", Tr("Power"),
+            Tr("When the desktop warns that the battery runs low, and what it does while nobody is "
+               "at the computer."));
+    {
+        // The desktop says so when the battery, not charging, has fallen to
+        // the first level, and again - until closed - at the second. Each at
+        // one of a few levels, or off; the items are filled in
+        // RefreshPowerPage, with the level the settings hold.
+        auto card = AddGroup(*page, "uos-dt-battery-warnings", Tr("Battery warnings"));
+        batteryGauge_ = std::make_shared<UltraCanvasImageElement>("uos-dt-battery-gauge", 0, 0, 300, 74);
+        batteryGauge_->SetFitMode(ImageFitMode::Contain);
+        batteryGauge_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
+        card->AddChild(batteryGauge_);
+        SettingsPageKit::FollowKitLook(batteryGauge_, [this](UltraCanvasUIElement&) { ShowBatteryGauge(); });
+        batteryLow_ = MakeList("uos-dt-battery-low", {}, [this](const std::string& value) {
+            ChangePower([&value](UltraDesktop::DesktopSettings& s) { s.batteryLowPercent = std::atoi(value.c_str()); });
+        });
+        AddRow(*card, "uos-dt-battery-low-row", Tr("First battery warning"), batteryLow_, kNumberWidth);
+        batteryCritical_ = MakeList("uos-dt-battery-critical", {}, [this](const std::string& value) {
+            ChangePower([&value](UltraDesktop::DesktopSettings& s) { s.batteryCriticalPercent = std::atoi(value.c_str()); });
+        });
+        AddRow(*card, "uos-dt-battery-critical-row", Tr("Second battery warning"), batteryCritical_, kNumberWidth);
+    }
+    {
+        // When the desktop dims the screen and when it suspends the computer,
+        // on the battery and on mains power. Each after one of a few times, or
+        // never. Where something else does this already - another desktop's
+        // power manager, Windows, macOS - the desktop leaves it alone, and the
+        // page says so.
+        auto card = AddGroup(*page, "uos-dt-idle", Tr("While nobody is at the computer"));
+        std::string powerManager;
+        if (UltraCanvasSystemPower::HasSystemPowerManager(&powerManager)) {
+            card->AddChild(MakeText("uos-dt-idle-managed",
+                    TrF("Not used in this session: {0} dims the screen and suspends the computer itself.", powerManager),
+                    kCardWidth, NoteFontSize(), NoteTextColor()));
+        }
+        idleDim_ = MakeList("uos-dt-idle-dim", {}, [this](const std::string& value) {
+            ChangePower([&value](UltraDesktop::DesktopSettings& s) { s.idleDimMinutes = std::atoi(value.c_str()); });
+        });
+        AddRow(*card, "uos-dt-idle-dim-row", Tr("Dim the screen after"), idleDim_, kNumberWidth);
+        idleSuspendBattery_ = MakeList("uos-dt-idle-suspend-battery", {}, [this](const std::string& value) {
+            ChangePower([&value](UltraDesktop::DesktopSettings& s) { s.idleSuspendBatteryMinutes = std::atoi(value.c_str()); });
+        });
+        AddRow(*card, "uos-dt-idle-suspend-battery-row", Tr("Suspend on battery after"), idleSuspendBattery_, kNumberWidth);
+        idleSuspendMains_ = MakeList("uos-dt-idle-suspend-mains", {}, [this](const std::string& value) {
+            ChangePower([&value](UltraDesktop::DesktopSettings& s) { s.idleSuspendMainsMinutes = std::atoi(value.c_str()); });
+        });
+        AddRow(*card, "uos-dt-idle-suspend-mains-row", Tr("Suspend on mains power after"), idleSuspendMains_, kNumberWidth);
+    }
+    AddStatus(page, kPagePower);
+    AddNotes(page, "uos-power-note", {SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPagePower, page);
+}
+
+void UOSSettingsWindow::ChangePower(const std::function<void(UltraDesktop::DesktopSettings&)>& change) {
+    const bool saved = ChangeDesktop(kPagePower, [&change](UltraDesktop::DesktopSettings& s) {
+        change(s);
+        // The second level is below the first, the screen dims before it suspends.
+        UltraDesktop::SanitizeBatteryLevels(s.batteryLowPercent, s.batteryCriticalPercent);
+        UltraDesktop::SanitizeIdleMinutes(s.idleDimMinutes, s.idleSuspendBatteryMinutes, s.idleSuspendMainsMinutes);
+    });
+    if (saved) RefreshPowerPage();   // which may have moved the other one
+}
+
+void UOSSettingsWindow::ShowBatteryGauge() {
+    const std::string svg = Pictures::BatteryLevels(batteryLowShown_, batteryCriticalShown_);
+    batteryGauge_->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
+}
+
+void UOSSettingsWindow::RefreshPowerPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPagePower);
+    // "Off" or "Never", the values offered and - between them, where it
+    // belongs - one written into the file by hand.
+    const auto fill = [](UltraCanvasDropdown& list, const int* offered, size_t count, int current, bool percent) {
+        std::vector<int> values(offered, offered + count);
+        if (current > 0 && std::find(values.begin(), values.end(), current) == values.end()) values.push_back(current);
+        std::sort(values.begin(), values.end());
+        list.ClearItems();
+        list.AddItem(percent ? Tr("Off") : Tr("Never"), "0");
+        int index = 0;
+        for (size_t i = 0; i < values.size(); ++i) {
+            list.AddItem(percent ? TrF("At {0}%", values[i]) : TrF("{0} min", values[i]), std::to_string(values[i]));
+            if (values[i] == current) index = static_cast<int>(i) + 1;
+        }
+        list.SetSelectedIndex(index, false);
+    };
+    refreshing_ = true;
+    fill(*batteryLow_, UltraDesktop::kBatteryLowLevels, std::size(UltraDesktop::kBatteryLowLevels),
+         settings.batteryLowPercent, true);
+    fill(*batteryCritical_, UltraDesktop::kBatteryCriticalLevels, std::size(UltraDesktop::kBatteryCriticalLevels),
+         settings.batteryCriticalPercent, true);
+    fill(*idleDim_, UltraDesktop::kIdleDimMinutes, std::size(UltraDesktop::kIdleDimMinutes), settings.idleDimMinutes, false);
+    fill(*idleSuspendBattery_, UltraDesktop::kIdleSuspendMinutes, std::size(UltraDesktop::kIdleSuspendMinutes),
+         settings.idleSuspendBatteryMinutes, false);
+    fill(*idleSuspendMains_, UltraDesktop::kIdleSuspendMinutes, std::size(UltraDesktop::kIdleSuspendMinutes),
+         settings.idleSuspendMainsMinutes, false);
+    refreshing_ = false;
+    batteryLowShown_ = settings.batteryLowPercent;
+    batteryCriticalShown_ = settings.batteryCriticalPercent;
+    ShowBatteryGauge();
+}
+
+// ===== FILES > FILE DIALOGS =====
 
 void UOSSettingsWindow::BuildLastFolderPage() {
     auto page = std::make_shared<UltraCanvasContainer>("uos-page-last-folder");
@@ -2132,7 +2465,7 @@ void UOSSettingsWindow::BuildLastFolderPage() {
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                     .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
-    auto title = MakeLabel("uos-lf-title", Tr("Last used folder"), TitleFontSize());
+    auto title = MakeLabel("uos-lf-title", Tr("File dialogs"), TitleFontSize());
     title->SetFontWeight(FontWeight::Bold);
     page->AddChild(title);
     auto caption = MakeText("uos-lf-caption",
@@ -2142,23 +2475,13 @@ void UOSSettingsWindow::BuildLastFolderPage() {
     caption->SetMargin(6, 0, 0, 0);
     page->AddChild(caption);
 
-    // ----- the switch -----
-    auto modeRow = std::make_shared<UltraCanvasContainer>("uos-lf-mode-row");
-    modeRow->layout.SetFlexRow().SetFlexGap(12)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    modeRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    modeRow->size.height = CSSLayout::Dimension::Px(32);
-    modeRow->SetMargin(14, 0, 0, 0);
-    modeRow->AddChild(MakeLabel("uos-lf-mode-label", Tr("Applications use:")));
-    modeSwitch_ = MakeScopeSwitch("uos-lf-mode", 320, 28);
-    modeSwitch_->SetSegmentText(kSegmentGlobal, Tr("One common folder"));
-    modeSwitch_->SetSegmentText(kSegmentIndividual, Tr("Their own folders"));
-    modeSwitch_->onSegmentSelected = [this](int index) {
-        if (refreshing_) return;
-        SetMode(index == kSegmentIndividual);
-    };
-    modeRow->AddChild(modeSwitch_);
-    page->AddChild(modeRow);
+    // ----- the choice -----
+    auto card = AddGroup(*page, "uos-lf-mode-group", Tr("Last used folder"));
+    lastFolderMode_ = std::make_shared<PictureChoice>("uos-lf-mode", kThirdTile);
+    lastFolderMode_->SetOptions({{"global", Tr("One common folder"), [] { return Pictures::LastFolder(false); }, ""},
+                                 {"individual", Tr("Their own folders"), [] { return Pictures::LastFolder(true); }, ""}});
+    lastFolderMode_->onChosen = [this](const std::string& value) { SetMode(value == "individual"); };
+    card->AddChild(lastFolderMode_);
 
     // ----- the table: header + scrolling rows -----
     tableNote_ = MakeText("uos-lf-table-note", "", kTextWidth, TextFontSize(), NoteTextColor());
@@ -2226,8 +2549,7 @@ void UOSSettingsWindow::RefreshLastFolderPage() {
 
     refreshing_ = true;
     const bool individual = settings.lastFolderMode == LastFolderScope::Individual;
-    if (modeSwitch_)
-        modeSwitch_->SetSelectedIndex(individual ? kSegmentIndividual : kSegmentGlobal);
+    lastFolderMode_->SetValue(individual ? "individual" : "global");
     if (tableNote_) {
         tableNote_->SetText(individual
                 ? Tr("Choose for each application whether it shares the common folder "
@@ -2237,7 +2559,7 @@ void UOSSettingsWindow::RefreshLastFolderPage() {
     }
     for (auto& [name, row] : rows_) {
         const std::string folder = settings.LastFolderFor(name);
-        row.folder->SetText(folder.empty() ? "(not used yet)" : folder);
+        row.folder->SetText(folder.empty() ? Tr("(not used yet)") : folder);
         row.folder->SetTextColor(folder.empty() ? MutedTextColor() : TextColor());
         row.folder->SetTooltip(folder);
         // Under one common folder the per-application choice does not apply:
@@ -2293,39 +2615,24 @@ void UOSSettingsWindow::BuildEmojiPage() {
     caption->SetMargin(6, 0, 0, 0);
     page->AddChild(caption);
 
-    auto styleRow = std::make_shared<UltraCanvasContainer>("uos-em-style-row");
-    styleRow->layout.SetFlexRow().SetFlexGap(12)
-                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    styleRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    styleRow->size.height = CSSLayout::Dimension::Px(32);
-    styleRow->SetMargin(14, 0, 0, 0);
-    styleRow->AddChild(MakeLabel("uos-em-style-label", Tr("Emoji:")));
-    emojiStyle_ = std::make_shared<UltraCanvasSegmentedControl>("uos-em-style", 0, 0, 380, 28);
-    {
-        SegmentedControlStyle style = emojiStyle_->GetStyle();
-        style.fontSize = TextFontSize();
-        style.paddingVertical = 2;
-        style.paddingHorizontal = 8;
-        emojiStyle_->SetStyle(style);
-    }
-    emojiStyle_->AddSegment(Tr("Colour"));            // kSegmentEmojiColour
-    emojiStyle_->AddSegment(Tr("Black and white"));   // kSegmentEmojiMonochrome
-    emojiStyle_->AddSegment(Tr("System"));            // kSegmentEmojiSystem
-    emojiStyle_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    emojiStyle_->onSegmentSelected = [this](int index) {
-        if (refreshing_) return;
+    auto card = AddGroup(*page, "uos-em-style-group", "");
+    emojiStyle_ = std::make_shared<PictureChoice>("uos-em-style", kThirdTile);
+    emojiStyle_->SetOptions(
+            {{"colour", Tr("Colour"), [] { return Pictures::Emoji(Pictures::EmojiAs::Colour); }, ""},
+             {"monochrome", Tr("Black and white"), [] { return Pictures::Emoji(Pictures::EmojiAs::Monochrome); }, ""},
+             {"system", Tr("System"), [] { return Pictures::Emoji(Pictures::EmojiAs::System); }, ""}});
+    emojiStyle_->onChosen = [this](const std::string& value) {
         EmojiSettings settings;
-        settings.style = index == kSegmentEmojiMonochrome ? EmojiStyle::Monochrome
-                       : index == kSegmentEmojiSystem     ? EmojiStyle::System
-                                                          : EmojiStyle::Colour;
+        settings.style = value == "monochrome" ? EmojiStyle::Monochrome
+                       : value == "system"     ? EmojiStyle::System
+                                               : EmojiStyle::Colour;
         if (emojiStatus_) {
             emojiStatus_->SetText(settings.Save()
                     ? Tr("Saved. Applications started from now on draw emoji this way.")
                     : TrF("Could not write {0}.", PathToUtf8(EmojiSettings::FilePath())));
         }
     };
-    styleRow->AddChild(emojiStyle_);
-    page->AddChild(styleRow);
+    card->AddChild(emojiStyle_);
 
     // In the style this window started with: the setting takes effect when
     // an application starts, this one included.
@@ -2363,11 +2670,7 @@ void UOSSettingsWindow::BuildEmojiPage() {
 void UOSSettingsWindow::RefreshEmojiPage() {
     if (!emojiStyle_) return;
     const EmojiStyle style = EmojiSettings::Load().style;
-    refreshing_ = true;
-    emojiStyle_->SetSelectedIndex(style == EmojiStyle::Monochrome ? kSegmentEmojiMonochrome
-                                : style == EmojiStyle::System     ? kSegmentEmojiSystem
-                                                                  : kSegmentEmojiColour);
-    refreshing_ = false;
+    emojiStyle_->SetValue(style == EmojiStyle::Monochrome ? "monochrome" : style == EmojiStyle::System ? "system" : "colour");
 }
 
 // ===== APPEARANCE > LOOK =====
@@ -2382,51 +2685,28 @@ namespace {
     const double kFontSizes[] = {8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24};
     const int kScales[] = {100, 110, 125, 150, 175, 200};
     constexpr int kSegmentSystem = 0;
+    // The words in the file, in the order the page offers them.
+    const char* const kBarWidths[3] = {"slim", "normal", "wide"};
+    const char* const kBarShows[3] = {"always", "pointing", "system"};
+    const char* const kCorners[3] = {"square", "soft", "round"};
+
+    // The name of a colour in the person's language; "" for one of their own.
+    std::string AccentName(const std::string& accent) {
+        if (accent == "system") return Tr("System");
+        for (const AccentChoice& choice : kAccents) {
+            if (accent == choice.hex) return Tr(choice.name);
+        }
+        return "";
+    }
 }
 
 void UOSSettingsWindow::BuildLookPage() {
-    auto page = std::make_shared<UltraCanvasContainer>("uos-page-look");
-    page->layout.SetFlexColumn().SetFlexGap(0)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    {
-        // Its rows, preview and notes outgrow the window at a large font,
-        // so it scrolls rather than cutting the notes off at the bottom.
-        ContainerStyle cs = ContainerStyle::FromTheme();   // the theme's scrollbars
-        cs.autoShowScrollbars = true;
-        cs.autoShowHorizontalScrollbar = false;
-        page->SetContainerStyle(cs);
-    }
-
-    auto title = MakeLabel("uos-look-title", Tr("Look"), TitleFontSize());
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-    auto caption = MakeText("uos-look-caption",
+    auto page = MakeScrollPage("uos-page-look", Tr("Look"),
             Tr("The look every application takes: light or dark, the accent colour, the "
-               "font and its size, the text scale and high contrast. System follows the "
+               "font and its size, the text scale, high contrast and the scrollbars. System follows the "
                "computer's own setting; a choice here overrules it for every application "
                "at once, and a running application follows within a moment."));
-    caption->SetMargin(6, 0, 0, 0);
-    page->AddChild(caption);
 
-    // Every row's caption in one column, as wide as the widest caption
-    // (FitCaptionColumn, below): the controls all start at one x, in every
-    // language, instead of each just after its own caption.
-    std::vector<std::shared_ptr<UltraCanvasLabel>> captions;
-    auto row = [&](const std::string& id, const std::string& label, int topMargin) {
-        auto r = std::make_shared<UltraCanvasContainer>(id);
-        r->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        r->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        r->size.height = CSSLayout::Dimension::Px(32);
-        r->SetMargin(static_cast<float>(topMargin), 0, 0, 0);
-        auto l = MakeLabel(id + "-label", label);
-        captions.push_back(l);
-        r->AddChild(l);
-        page->AddChild(r);
-        return r;
-    };
     auto segmented = [&](const std::string& id, const std::vector<std::string>& segments, int width) {
         auto control = std::make_shared<UltraCanvasSegmentedControl>(id, 0, 0, static_cast<float>(width), 28);
         SegmentedControlStyle style = control->GetStyle();
@@ -2446,24 +2726,73 @@ void UOSSettingsWindow::BuildLookPage() {
         return d;
     };
 
-    look_ = segmented("uos-look-look", {Tr("System"), Tr("Light"), Tr("Dark")}, 300);
-    row("uos-look-look-row", Tr("Look:"), 14)->AddChild(look_);
+    {
+        auto card = AddGroup(*page, "uos-look-look-group", "");
+        look_ = std::make_shared<PictureChoice>("uos-look-look", kThirdTile);
+        look_->SetOptions({{"system", Tr("System"), [] { return Pictures::Look(Pictures::LookOf::System); }, ""},
+                           {"light", Tr("Light"), [] { return Pictures::Look(Pictures::LookOf::Light); }, ""},
+                           {"dark", Tr("Dark"), [] { return Pictures::Look(Pictures::LookOf::Dark); }, ""}});
+        look_->onChosen = [this](const std::string&) { SaveLook(); };
+        card->AddChild(look_);
+    }
+    {
+        // The accent: the computer's own (the swatch half light, half dark),
+        // one of ours, or any colour by its number. The field is what is
+        // written, empty for the computer's.
+        auto card = AddGroup(*page, "uos-look-accent-group", Tr("Accent"));
+        auto row = std::make_shared<UltraCanvasContainer>("uos-look-accent-row");
+        row->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        accent_ = std::make_shared<UltraCanvasColorSwatchBar>("uos-look-accent", 0, 0, 0, 0);
+        {
+            ColorSwatchBarStyle& style = accent_->GetStyle();
+            style.swatchSize = style.minSwatchSize = 28.0f;
+            style.cornerRadius = 14.0f;
+            style.spacing = 8.0f;
+            style.padding = 2.0f;
+            style.selectedBorderWidth = 3.0f;
+        }
+        // The chosen one's ring in the colour of the text: in the accent's, as
+        // elsewhere, it could not be seen around that very colour.
+        const auto ringed = [](UltraCanvasUIElement& e) {
+            static_cast<UltraCanvasColorSwatchBar&>(e).GetStyle().selectedBorder = TextColor();
+        };
+        ringed(*accent_);
+        SettingsPageKit::FollowKitLook(accent_, ringed);
+        std::vector<Color> colors;
+        for (const AccentChoice& choice : kAccents) {
+            Color color;
+            ColorFromHex(choice.hex, color);
+            colors.push_back(color);
+        }
+        accent_->SetColors(colors);
+        accent_->SetShowAutoEntry(true);
+        accent_->SetElementSize(Size2Df(accent_->GetPreferredWidth(), 32.0f));
+        accent_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        accent_->onAutoSelected = [this]() {
+            accentHex_->SetText("");
+            SaveLook();
+        };
+        accent_->onColorSelected = [this](const Color& color) {
+            accentHex_->SetText(HexOfColor(color));
+            SaveLook();
+        };
+        row->AddChild(accent_);
+        accentName_ = MakeLabel("uos-look-accent-name", "");
+        accentName_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        accentName_->size.width = CSSLayout::Dimension::Px(0);
+        row->AddChild(accentName_);
+        accentHex_ = std::make_shared<UltraCanvasTextInput>("uos-look-accent-hex", 0, 0, 110, 28);
+        accentHex_->SetPlaceholder("#rrggbb");
+        accentHex_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        accentHex_->onEnterPressed = [this](const std::string&) { if (!refreshing_) SaveLook(); return true; };
+        accentHex_->onFocusLost = [this]() { if (!refreshing_) SaveLook(); };
+        row->AddChild(accentHex_);
+        card->AddChild(row);
+    }
 
-    auto accentRow = row("uos-look-accent-row", Tr("Accent:"), 10);
-    accent_ = dropdown("uos-look-accent", 160);
-    accent_->AddItem(DropdownItem(Tr("System")));
-    for (const AccentChoice& choice : kAccents) accent_->AddItem(DropdownItem(Tr(choice.name)));
-    accent_->AddItem(DropdownItem(Tr("Other...")));
-    accentRow->AddChild(accent_);
-    accentHex_ = std::make_shared<UltraCanvasTextInput>("uos-look-accent-hex", 0, 0, 110, 28);
-    accentHex_->SetPlaceholder("#rrggbb");
-    accentHex_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    accentHex_->onEnterPressed = [this](const std::string&) { if (!refreshing_) SaveLook(); return true; };
-    accentHex_->onFocusLost = [this]() { if (!refreshing_) SaveLook(); };
-    accentRow->AddChild(accentHex_);
-
-    auto fontRow = row("uos-look-font-row", Tr("Font:"), 10);
-    font_ = dropdown("uos-look-font", 260);
+    auto text = AddGroup(*page, "uos-look-text-group", Tr("Text"));
+    font_ = dropdown("uos-look-font", kFieldWidth);
     font_->AddItem(DropdownItem(Tr("System")));
     fontFamilies_ = GetInstalledFontFamilies();
     std::sort(fontFamilies_.begin(), fontFamilies_.end());
@@ -2472,27 +2801,32 @@ void UOSSettingsWindow::BuildLookPage() {
         item.fontFamily = family;   // each family shown in itself
         font_->AddItem(item);
     }
-    fontRow->AddChild(font_);
-    fontSize_ = dropdown("uos-look-size", 110);
+    fontSize_ = dropdown("uos-look-size", kNumberWidth);
     fontSize_->AddItem(DropdownItem(Tr("System")));
     for (double size : kFontSizes) {
-        char text[16];
-        std::snprintf(text, sizeof(text), "%g pt", size);
-        fontSize_->AddItem(DropdownItem(text));
+        char points[16];
+        std::snprintf(points, sizeof(points), "%g pt", size);
+        fontSize_->AddItem(DropdownItem(points));
     }
-    fontRow->AddChild(fontSize_);
-
-    auto scaleRow = row("uos-look-scale-row", Tr("Text scale:"), 10);
-    scale_ = dropdown("uos-look-scale", 110);
+    AddRow(*text, "uos-look-font-row", Tr("Font"), font_, kFieldWidth, fontSize_);
+    scale_ = dropdown("uos-look-scale", kNumberWidth);
     for (int percent : kScales) scale_->AddItem(DropdownItem(std::to_string(percent) + " %"));
-    scaleRow->AddChild(scale_);
-
+    AddRow(*text, "uos-look-scale-row", Tr("Text scale"), scale_, kNumberWidth);
     contrast_ = segmented("uos-look-contrast", {Tr("System"), Tr("High"), Tr("Normal")}, 300);
-    row("uos-look-contrast-row", Tr("Contrast:"), 10)->AddChild(contrast_);
-
+    AddRow(*text, "uos-look-contrast-row", Tr("Contrast"), contrast_, 300);
     lightText_ = segmented("uos-look-lighttext", {Tr("Firm"), Tr("Plain")}, 200);
-    row("uos-look-lighttext-row", Tr("Light text:"), 10)->AddChild(lightText_);
-    FitCaptionColumn(captions);
+    AddRow(*text, "uos-look-lighttext-row", Tr("Light text"), lightText_, 200);
+
+    auto shape = AddGroup(*page, "uos-look-shape-group", Tr("Shape"));
+    barWidth_ = segmented("uos-look-bar-width", {Tr("Slim"), Tr("Normal"), Tr("Wide")}, 300);
+    AddRow(*shape, "uos-look-bar-width-row", Tr("Scrollbars"), barWidth_, 300);
+    barShow_ = dropdown("uos-look-bar-show", 300);
+    barShow_->AddItem(DropdownItem(Tr("Always")));
+    barShow_->AddItem(DropdownItem(Tr("While pointing at the view")));
+    barShow_->AddItem(DropdownItem(Tr("System")));
+    AddRow(*shape, "uos-look-bar-show-row", Tr("Show scrollbars"), barShow_, 300);
+    corners_ = segmented("uos-look-corners", {Tr("Square"), Tr("Soft"), Tr("Round")}, 300);
+    AddRow(*shape, "uos-look-corners-row", Tr("Corners"), corners_, 300);
 
     // The preview: a few elements styled from the theme the choices give,
     // on that theme's panel - the page shows the result by being it.
@@ -2523,6 +2857,14 @@ void UOSSettingsWindow::BuildLookPage() {
         previewControls->AddChild(e);
     }
     lookPreview_->AddChild(previewControls);
+    // The names of the accent colours: a list too long for its four rows.
+    previewList_ = std::make_shared<UltraCanvasListView>("uos-look-preview-list", 0, 0, 240, 100);
+    auto names = std::make_shared<UltraCanvasSimpleListModel>();
+    for (const AccentChoice& choice : kAccents) names->AddItem(Tr(choice.name));
+    previewList_->SetModel(names);
+    previewList_->SetRowHeight(24);
+    previewList_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    lookPreview_->AddChild(previewList_);
     page->AddChild(lookPreview_);
 
     lookStatus_ = MakeLabel("uos-look-status", "", TextFontSize(), MutedTextColor());
@@ -2540,6 +2882,9 @@ void UOSSettingsWindow::BuildLookPage() {
             Tr("The text scale multiplies the computer's own: 125 % makes every text a quarter larger."),
             Tr("Firm light text is drawn a little stronger on a dark ground, so it reads as "
                "clearly as dark text on a light one; Plain draws every text once."),
+            Tr("Scrollbars shown only while pointing appear when the pointer is over a view and "
+               "while it scrolls; System does as this computer does. The corners are those of "
+               "buttons, fields, lists and menus, and of the scrollbars' ends."),
             Tr("Written to Appearance.conf in the UltraCanvas settings folder; a running "
                "application follows it within a moment, as it follows a change of the desktop."),
             Tr("ULTRACANVAS_HOST_APPEARANCE still overrules it for one run.")});
@@ -2554,16 +2899,8 @@ void UOSSettingsWindow::RefreshLookPage() {
     if (!look_) return;
     const AppearanceSettings s = AppearanceSettings::Load();
     refreshing_ = true;
-    look_->SetSelectedIndex(s.look == "light" ? 1 : s.look == "dark" ? 2 : kSegmentSystem);
-    int accentIndex = 0;
-    if (s.accent != "system") {
-        accentIndex = 1 + static_cast<int>(std::size(kAccents));   // Other...
-        for (size_t i = 0; i < std::size(kAccents); ++i) {
-            if (s.accent == kAccents[i].hex) accentIndex = static_cast<int>(i) + 1;
-        }
-    }
-    accent_->SetSelectedIndex(accentIndex);
-    accentHex_->SetText(s.accent == "system" ? std::string() : s.accent);
+    look_->SetValue(s.look == "light" || s.look == "dark" ? s.look : "system");
+    ShowAccent(s.accent);
     int fontIndex = 0;
     for (size_t i = 0; i < fontFamilies_.size(); ++i) {
         if (fontFamilies_[i] == s.font) fontIndex = static_cast<int>(i) + 1;
@@ -2581,31 +2918,57 @@ void UOSSettingsWindow::RefreshLookPage() {
     scale_->SetSelectedIndex(scaleIndex);
     contrast_->SetSelectedIndex(s.contrast == "high" ? 1 : s.contrast == "normal" ? 2 : kSegmentSystem);
     lightText_->SetSelectedIndex(s.lightText == "plain" ? 1 : 0);
+    const auto place = [](const char* const (&words)[3], const std::string& word, int standard) {
+        for (int i = 0; i < 3; ++i) {
+            if (word == words[i]) return i;
+        }
+        return standard;
+    };
+    barWidth_->SetSelectedIndex(place(kBarWidths, s.scrollbar, 1));
+    barShow_->SetSelectedIndex(place(kBarShows, s.scrollbarShow, 0));
+    corners_->SetSelectedIndex(place(kCorners, s.corners, 1));
     refreshing_ = false;
     RefreshLookPreview();
 }
 
+void UOSSettingsWindow::ShowAccent(const std::string& accent) {
+    Color color;
+    if (accent == "system") {
+        accent_->SelectAuto();
+    } else if (ColorFromHex(accent, color)) {
+        accent_->SelectColor(color);   // none of them for one of the person's own
+    } else {
+        accent_->ClearSelection();
+    }
+    accentName_->SetText(AccentName(accent));
+    accentHex_->SetText(accent == "system" ? std::string() : accent);
+}
+
 void UOSSettingsWindow::SaveLook() {
     if (!look_) return;
-    AppearanceSettings s;
-    const int look = look_->GetSelectedIndex();
-    s.look = look == 1 ? "light" : look == 2 ? "dark" : "system";
-    const int accent = accent_->GetSelectedIndex();
-    if (accent >= 1 && accent <= static_cast<int>(std::size(kAccents))) {
-        s.accent = kAccents[accent - 1].hex;
-    } else if (accent > static_cast<int>(std::size(kAccents))) {
-        Color color;
-        s.accent = ColorFromHex(accentHex_->GetText(), color) ? HexOfColor(color) : "system";
-    }
+    // Over what the file says: lines of a later version stay in it.
+    AppearanceSettings s = AppearanceSettings::Load();
+    s.look = look_->GetValue();
+    Color accent;
+    s.accent = ColorFromHex(accentHex_->GetText(), accent) ? HexOfColor(accent) : "system";
     const int font = font_->GetSelectedIndex();
-    if (font >= 1 && font <= static_cast<int>(fontFamilies_.size())) s.font = fontFamilies_[static_cast<size_t>(font - 1)];
+    s.font = font >= 1 && font <= static_cast<int>(fontFamilies_.size()) ? fontFamilies_[static_cast<size_t>(font - 1)] : "system";
     const int size = fontSize_->GetSelectedIndex();
-    if (size >= 1 && size <= static_cast<int>(std::size(kFontSizes))) s.fontSize = kFontSizes[size - 1];
+    s.fontSize = size >= 1 && size <= static_cast<int>(std::size(kFontSizes)) ? kFontSizes[size - 1] : 0.0;
     const int scale = scale_->GetSelectedIndex();
-    if (scale >= 0 && scale < static_cast<int>(std::size(kScales))) s.scale = kScales[scale] / 100.0;
+    s.scale = scale >= 0 && scale < static_cast<int>(std::size(kScales)) ? kScales[scale] / 100.0 : 1.0;
     const int contrast = contrast_->GetSelectedIndex();
     s.contrast = contrast == 1 ? "high" : contrast == 2 ? "normal" : "system";
     s.lightText = lightText_->GetSelectedIndex() == 1 ? "plain" : "firm";
+    // A line the file does not have is written when it says something else
+    // than what holds without it.
+    const auto take = [](std::string& line, const char* const (&words)[3], int chosen, int standard) {
+        if (chosen < 0 || chosen > 2 || (line.empty() && chosen == standard)) return;
+        line = words[chosen];
+    };
+    take(s.scrollbar, kBarWidths, barWidth_->GetSelectedIndex(), 1);
+    take(s.scrollbarShow, kBarShows, barShow_->GetSelectedIndex(), 0);
+    take(s.corners, kCorners, corners_->GetSelectedIndex(), 1);
     // The system's reason goes with the path: "could not be written" alone
     // left a report with nothing to go on (in use? access denied?).
     std::string why;
@@ -2616,7 +2979,7 @@ void UOSSettingsWindow::SaveLook() {
                 : TrF("Could not write {0}: {1}", PathToUtf8(AppearanceSettings::FilePath()), why));
     }
     refreshing_ = true;
-    accentHex_->SetText(s.accent == "system" ? std::string() : s.accent);
+    ShowAccent(s.accent);
     refreshing_ = false;
     RefreshLookPreview();
 }
@@ -2629,15 +2992,20 @@ void UOSSettingsWindow::RefreshLookPreview() {
     AppearanceSettings::Load().ApplyTo(host);
     const UltraCanvasTheme theme = UltraCanvasTheme::FromHost(host);
     lookPreview_->SetBackgroundColor(theme.roles.panel);
-    lookPreview_->SetBorders(1, theme.roles.line, 6);
+    lookPreview_->SetBorders(1, theme.roles.line, ThemeRadius::Surface);
     previewLabel_->SetStyle(LabelStyle::FromTheme(theme, previewLabel_->GetStyle()));
     previewButton_->SetStyle(ButtonStyle::FromTheme(theme, previewButton_->GetStyle(), ButtonVariant::Primary));
     previewInput_->SetStyle(TextInputStyle::FromTheme(theme, previewInput_->GetStyle()));
     previewPick_->SetStyle(DropdownStyle::FromTheme(theme, previewPick_->GetStyle()));
+    ListViewStyle list = ListViewStyle::FromTheme(theme, previewList_->GetStyle());
+    list.scrollbarStyle = list.scrollbarStyle.WithShape(theme.shape.scrollbar);
+    previewList_->SetStyle(list);
+    previewList_->SetBackgroundColor(list.backgroundColor);
+    previewList_->SetBorders(1, theme.roles.lineStrong);
     lookPreview_->RequestRedraw();
 }
 
-// ===== NOTIFICATIONS > REGISTRATIONS =====
+// ===== NOTIFICATIONS =====
 
 void UOSSettingsWindow::BuildNotificationsPage() {
     auto page = std::make_shared<UltraCanvasContainer>("uos-page-registrations");
@@ -2954,7 +3322,7 @@ void UOSSettingsWindow::ShowFormatsExample() {
             UltraLocalisation::FormatDatePattern(local, formats->shortTime, *formats)));
 }
 
-// ===== DEVICES > TRUSTED CERTIFICATES =====
+// ===== NETWORK > TRUSTED CERTIFICATES =====
 
 void UOSSettingsWindow::BuildCertificatesPage() {
     auto page = std::make_shared<UltraCanvasContainer>("uos-page-certificates");
@@ -3053,7 +3421,7 @@ void UOSSettingsWindow::RefreshCertificatesPage() {
         const IODeviceTrustedCertificate& certificate = found->second;
         // A key learned before the device's name was known, or for one only
         // ever named by its address, has none to show.
-        row.name->SetText(certificate.name.empty() ? "(name not known)" : certificate.name);
+        row.name->SetText(certificate.name.empty() ? Tr("(name not known)") : certificate.name);
         row.name->SetTextColor(certificate.name.empty() ? MutedTextColor() : TextColor());
         row.name->SetTooltip(certificate.name);
         // "sha256//" is the form the pin is stored in, not part of the key.
@@ -3091,10 +3459,9 @@ void UOSSettingsWindow::ForgetCertificate(const std::string& address) {
     // matters more just now.
     if (certificateStatus_) {
         certificateStatus_->SetText(forgotten
-                ? "Forgot the key of " + device + "; it is learned again the next "
-                  "time the device is reached."
-                : "Could not forget the key of " + device + " - " +
-                  PathToUtf8(IODeviceTrustedCertificatesFile()) + " could not be written.");
+                ? TrF("Forgot the key of {0}; it is learned again the next time the device is reached.", device)
+                : TrF("Could not forget the key of {0}: {1} could not be written.", device,
+                      PathToUtf8(IODeviceTrustedCertificatesFile())));
     }
 }
 

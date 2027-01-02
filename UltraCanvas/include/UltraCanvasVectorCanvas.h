@@ -13,24 +13,6 @@
 //
 // The raster twin is UltraCanvasPaintSurface; the read-only viewer is
 // UltraCanvasVectorElement. This one edits.
-// Version: 1.7.0 - scrollbars: one along the bottom and one down the right, each while the page is
-//                  not all in view on its axis (SetShowScrollbars, GetHorizontalScrollbar,
-//                  GetVerticalScrollbar); CanvasArea leaves them out
-// Version: 1.6.0 - a finger's drag on the canvas is the canvas's; it never scrolls the view around it
-// Version: 1.5.0 - follows the theme: the pasteboard and the rulers take the look (the page keeps its colour)
-// Version: 1.4.0 - onFilesDroppedAt: dropped files with the document point they were dropped on
-// Version: 1.3.0 - Make/Register descriptor: "vector-canvas" in the element registry, bundled or as a runtime module
-// Version: 1.2.0 - ZoomToPageWidth: the page's width across the canvas area, the view's
-//                  vertical position kept
-// Version: 1.1.1 - the frame measures the lines' width (VectorEdit::PaintBounds), once per
-//                  paint or hit test
-// Version: 1.1.0 - Rotate mode: one object's own turned frame (SelectionFrame), a rotation
-//                  handle from the centre (VectorRotationHandleStyle Dial / Stem), the frame
-//                  hidden while turning (SetDraggedHandle), onHandleModeChanged and
-//                  onRotationCenterChanged; a moved centre stays while the same objects stay
-//                  selected
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -397,8 +379,8 @@ private:
     UltraCanvasScrollbar* draggedScrollbar = nullptr;   // its thumb is being dragged
     bool pointerOnScrollbar = false;
     // What the bars were last set for; Render sets them again when it moved.
-    std::array<double, 9> scrollbarsSetFor{};
-    std::array<double, 9> ScrollbarInputs() const;
+    std::array<double, 10> scrollbarsSetFor{};
+    std::array<double, 10> ScrollbarInputs() const;
 
     // workspace
     bool showRulers = true;

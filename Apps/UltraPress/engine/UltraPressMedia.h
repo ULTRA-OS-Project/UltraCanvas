@@ -4,9 +4,6 @@
 // clean name, removed when nothing needs them, and every reference a page
 // makes to one checked against the folder. Headless; the editor's library
 // dialog and `ultrapress media` are two faces of it.
-// Version: 0.7.1 - ImageDimensions from the file's header; PruneMedia; a clean name for an imported file
-// Version: 0.6.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -78,6 +75,18 @@ std::vector<ValidationIssue> ValidateMedia(const Site& site, const std::string& 
 // file of the library is returned as it is, not copied.
 bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath,
                  std::string& error);
+
+// Whether a browser shows the picture file at `path` in a page: PNG, JPEG,
+// GIF, WebP, AVIF and SVG. By its name.
+bool ShownByBrowsers(const std::string& path);
+
+// ImportMedia for a picture of a page: the file as it is when browsers show
+// it, else as a PNG or JPEG made of it - a TIFF, a camera's photo, a drawing,
+// a 3D model, whatever UltraCanvasFileLoader reads as a picture. `error` says
+// why a file cannot be one. May take seconds for a large 3D model; needs no
+// window, so a worker thread can do it.
+bool ImportPicture(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath,
+                   std::string& error);
 
 // Removes a file of the library. Refuses a path outside media/, and - with a
 // site - one a page still uses, naming where.

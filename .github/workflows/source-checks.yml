@@ -99,6 +99,30 @@ jobs:
             python3 scripts/check_changelog.py
           fi
 
+      # What a change did to a single source file is a note in
+      # FileHistory/pending, not a `// Version:` line in the file's head, where
+      # every two branches that touch the file conflict.
+      - name: File histories - notes in FileHistory/pending, none in a file's head (file_history.py)
+        if: *ran
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            python3 scripts/file_history.py check --base FETCH_HEAD --head "${{ github.event.pull_request.head.sha }}"
+          else
+            python3 scripts/file_history.py check
+          fi
+
+      # A merge commit the pull request carries that leaves out a build-file
+      # line one side added - the resolution that takes the side which moved a
+      # block of CMakeLists.txt into a file of its own loses what main added
+      # to the block meanwhile, and nothing fails at compile time (#1504).
+      # Pull requests only: main takes squash merges, it has none to check.
+      - name: Build-file lines a merge dropped (check_merge_drops.py)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' }}
+        run: |
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          python3 scripts/check_merge_drops.py --base FETCH_HEAD --head "${{ github.event.pull_request.head.sha }}"
+
       # --- was llms-txt.yml -------------------------------------------------
       # llms.txt / llms-full.txt are the whole corpus and are written on main
       # after the merge (llms-regenerate.yml); a pull request that carries
@@ -139,6 +163,10 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -v
       # On a pull request also: a text the branch adds to any set comes
       # translated in every language (--base, against the merge base).
+      # On main, a key a catalogue holds twice is a note, not a failure
+      # (--duplicates note): each of two pull requests can be clean and their
+      # merge still hold the same new text twice, which locale-dedupe.yml
+      # repairs in a commit of its own - a pull request is failed for it.
       - name: Locale catalogues (check_locale_catalogues.py)
         if: *ran
         run: |
@@ -146,7 +174,7 @@ jobs:
             git fetch --no-tags origin "${{ github.base_ref }}"
             python3 scripts/check_locale_catalogues.py --strict --base FETCH_HEAD
           else
-            python3 scripts/check_locale_catalogues.py --strict
+            python3 scripts/check_locale_catalogues.py --strict --duplicates note
           fi
 
       # --- was locale-numbers.yml -------------------------------------------
@@ -206,11 +234,18 @@ jobs:
       - name: Element catalogue - every element is in it (check_element_catalogue.py)
         if: *ran
         run: python3 scripts/check_element_catalogue.py --strict
+      - name: Showcase catalogue - current with the DemoApp's pages (generate_showcase_catalogue.py)
+        if: *ran
+        run: python3 scripts/generate_showcase_catalogue.py --check
 
       # --- was notification-activators.yml ----------------------------------
       - name: Notification activators (check_notification_activators.py)
         if: *ran
         run: python3 scripts/check_notification_activators.py --strict
+
+      - name: The order of names - the table of letters is current (generate_text_order_letters.py)
+        if: *ran
+        run: python3 scripts/generate_text_order_letters.py --check
 
       # --- was ultravideo-tokens.yml ----------------------------------------
       - name: UltraVideo tokens - the generated files are current (generate_ultravideo_tokens.py)

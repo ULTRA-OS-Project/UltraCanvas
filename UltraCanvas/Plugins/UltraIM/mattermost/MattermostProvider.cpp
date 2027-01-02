@@ -1,12 +1,5 @@
 // Plugins/UltraIM/mattermost/MattermostProvider.cpp
 // Mattermost - the channels and direct messages of a Mattermost server as UltraIM conversations
-// Version: 0.2.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
-// Version: 0.2.1 - reactions: a post's metadata.reactions, each emoji (its Mattermost name as the
-//                  character, a custom one as :name:) with how many chose it; a MessageUpdate when they change
-// Version: 0.2.0 - typing indicators both ways: POST /api/v4/users/me/typing, and a WebSocket for the
-//                  others' typing (its UltraNet callbacks chained to those installed before)
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "MattermostProvider.h"
@@ -1945,7 +1938,8 @@ UltraIMResult MattermostProvider::SendPost(const std::string& conversationId, co
         }
         JSONValue body = JSONValue::MakeObject();
         body.Set("channel_id", JSONValue(conversationId));
-        body.Set("message", JSONValue(text));
+        // (As they are now: they may have changed while the file went up.)
+        body.Set("message", JSONValue(UltraIM_WordsToSend(providerId_, clientId, text)));
         if (!rootId.empty()) body.Set("root_id", JSONValue(rootId));
         if (!fileId.empty()) {
             JSONValue ids = JSONValue::MakeArray();
@@ -2068,7 +2062,20 @@ UltraIMResult MattermostProvider::EditMessage(const std::string& conversationId,
         JSONValue body = JSONValue::MakeObject();
         body.Set("message", JSONValue(newText));
         const MattermostResponse r = Request("PUT", "/api/v4/posts/" + postId + "/patch", &body, 30000);
-        if (!r.Ok()) return;
+        if (!r.Ok()) {
+            UltraIMEvent e;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto old = byId_.find(postId);
+                if (old == byId_.end()) return;
+                e.message = old->second;
+            }
+            e.type = UltraIMEventType::MessageEditFailed;
+            e.providerId = providerId_;
+            e.conversationId = conversationId;
+            e.errorText = r.error;
+            return Emit(e);
+        }
         Prepare({r.body});
         UltraIMMessage m;
         {

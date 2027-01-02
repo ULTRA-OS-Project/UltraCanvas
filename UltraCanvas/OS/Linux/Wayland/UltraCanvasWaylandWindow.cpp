@@ -1,15 +1,5 @@
 // OS/Linux/Wayland/UltraCanvasWaylandWindow.cpp
 // A window on Wayland. See the header.
-// Version: 0.7.0 - SetBadgeCount: the number on the application's icon (com.canonical.Unity.LauncherEntry)
-// Version: 0.6.0 - WindowType::Popup beside a layer-shell desktop: the overlay layer, no keys
-// Version: 0.5.0 - WindowType::Tooltip: placed by its parent like a popup or a panel, with
-//                  no input region and never the keys
-// Version: 0.4.0 - panels of a layer-shell desktop as layer surfaces, popups of
-//                  a toplevel as xdg_popup; the session lock surface; file drags
-// Version: 0.3.0 - RaiseAndFocus through xdg-activation
-// Version: 0.2.0 - Desktop windows on the layer shell; the reserved edges
-// Version: 0.1.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandWindow.h"
@@ -209,12 +199,8 @@ namespace UltraCanvas {
             xdg_surface_add_listener(xdgSurface, &kXdgSurfaceListener, this);
             toplevel = xdg_surface_get_toplevel(xdgSurface);
             xdg_toplevel_add_listener(toplevel, &kToplevelListener, this);
-            xdg_toplevel_set_title(toplevel, config_.title.c_str());
-            xdg_toplevel_set_app_id(toplevel, AppId().c_str());
+            DescribeToplevel();
             if (config_.parentWindow) SetTransientParent(config_.parentWindow);
-            ApplySizeLimits();
-            ApplyDecoration();
-            ApplyType();
 
             // A desktop window without the layer shell takes the screen (the
             // largest output) as its size.
@@ -550,6 +536,15 @@ namespace UltraCanvas {
         FinishConfigure(first);
     }
 
+    void UltraCanvasWaylandWindow::DescribeToplevel() {
+        if (!toplevel) return;
+        xdg_toplevel_set_title(toplevel, config_.title.c_str());
+        xdg_toplevel_set_app_id(toplevel, AppId().c_str());
+        ApplySizeLimits();
+        ApplyDecoration();
+        ApplyType();
+    }
+
     void UltraCanvasWaylandWindow::ApplyDecoration() {
         auto* app = App();
         if (!app || !toplevel) return;
@@ -774,6 +769,13 @@ namespace UltraCanvas {
         // one that could not be placed stays hidden.
         if (popupWanted && !popup && (!app || !CreatePopupRole(app))) return;
         if (panelLayer) ApplyPanelPosition();
+        // Unmapping discarded what the compositor knew about the window
+        // (xdg_toplevel): without its application id a taskbar has a window
+        // of nobody's. The parent is not named again: it may be gone.
+        if (toplevelForgotten) {
+            toplevelForgotten = false;
+            DescribeToplevel();
+        }
         // The first commit without a buffer asks for the initial configure;
         // the first frame goes up once it is acked (HandleSurfaceConfigure).
         // A lock surface is configured on creation and must not be
@@ -803,6 +805,7 @@ namespace UltraCanvas {
             wl_surface_attach(surface, nullptr, 0, 0);
             wl_surface_commit(surface);
             configured = false;
+            toplevelForgotten = toplevel != nullptr;
         }
         if (auto* app = App()) app->Flush();
         _windowVisible = false;

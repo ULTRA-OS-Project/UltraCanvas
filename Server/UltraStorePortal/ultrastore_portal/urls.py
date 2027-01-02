@@ -1,44 +1,31 @@
 """Every address of the store, all under the one root - and the account's,
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
-
-Version: 0.11.0 - v1/stripe/webhook
-Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
-Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
-                 operator news/
-Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
-                 two-factor/; admin/login/ is the account's sign-in
-Version: 0.7.0 - the feedback board's JSON service: feedback/
-Version: 0.6.0 - the account's JSON service: v1/me/recovery-keys, v1/recovery-keys/<id>;
-                 account/recovery-keys/<id>/remove/
-Version: 0.5.0 - advertising: promote/, console apps/<id>/promote/,
-                 operator promote/, v1/promote/
-Version: 0.4.0 - the OpenID Connect endpoints; the account's pages on the
-                 account's host; sso/callback
-Version: 0.3.0 - console: icon/, packages/<n>/edit/
-Version: 0.1.0
 """
 
 from django.conf import settings
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.views import redirect_to_login
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
+from .api import chatcube as chatcube_api
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
+from .api import parcels as parcels_api
 from .api import promote as ads
+from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
+from .api import storage_admin
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
-from .identity.hosts import account_page
-from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storage, storefront
+from .identity.hosts import account_page, on_account_host
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -67,6 +54,10 @@ store_patterns = ([
     path("apps/<appid:app_id>/download/<int:pk>/", storefront.download, name="download"),
     path("apps/<appid:app_id>/report/", storefront.report, name="report"),
     path("apps/<appid:app_id>/buy/", pay.buy, name="buy"),
+    path("apps/<appid:app_id>/reviews/", reviews.all_reviews, name="app_reviews"),
+    path("apps/<appid:app_id>/reviews/<int:pk>/helpful/", reviews.helpful, name="review_helpful"),
+    path("apps/<appid:app_id>/reviews/<int:pk>/report/", reviews.report, name="review_report"),
+    path("apps/<appid:app_id>/review/", reviews.write, name="review_write"),
     path("reports/<str:public_id>/", storefront.report_outcome, name="report_outcome"),
     path("publisher/<slug:slug>/", storefront.publisher_page, name="publisher"),
     path("terms/", storefront.terms, name="terms"),
@@ -78,6 +69,7 @@ account_patterns = ([
     path("signup/", account_page(account.signup), name="signup"),
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
+    path("shield/", account_page(account.shield_ask), name="shield"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
     path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),
@@ -178,6 +170,7 @@ console_patterns = ([
     path("quotes/<int:pk>/", shops_console.quote_answer, name="quote_answer"),
     path("reviews/", shops_console.reviews, name="reviews"),
     path("reviews/<int:pk>/reply/", shops_console.review_reply, name="review_reply"),
+    path("reviews/apps/<int:pk>/reply/", reviews.answer, name="app_review_reply"),
     path("apps/<appid:app_id>/", console.app_overview, name="app"),
     path("apps/<appid:app_id>/listing/", console.app_listing, name="listing"),
     path("apps/<appid:app_id>/icon/", console.icon_upload, name="icon_upload"),
@@ -200,7 +193,9 @@ operator_patterns = ([
     path("packages/<int:pk>/", operator.package, name="package"),
     path("apps/", operator.apps, name="apps"),
     path("apps/<appid:app_id>/<slug:action>/", operator.app_action, name="app_action"),
+    path("products/<appid:app_id>/", operator.product, name="product"),
     path("reports/<int:pk>/", operator.report, name="report"),
+    path("reviews/<int:pk>/", reviews.operator_review, name="review"),
     path("orders/", operator.orders, name="orders"),
     path("orders/<int:pk>/", operator.order, name="order"),
     path("tax/", operator.tax_page, name="tax"),
@@ -212,7 +207,13 @@ operator_patterns = ([
     path("affiliates/payouts/<int:pk>/", affiliates.operator_payout, name="affiliate_payout"),
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
+    path("promote/policy/", promote.operator_policy, name="policy"),
+    path("promote/ads/", direct_ads.operator_ads, name="ads"),
+    path("promote/ads/<int:pk>/", direct_ads.operator_ads, name="ad"),
     path("storage/", storage.operator_storage, name="storage"),
+    path("storage/accounts/", storage_accounts.operator_accounts, name="storage_accounts"),
+    path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
+    path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
@@ -244,9 +245,48 @@ api_patterns = ([
     path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    # The pass a ChatCube relay takes for a paid plan (api/chatcube.py).
+    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
+    path("storage/list", storage_api.listing, name="storage_list"),
+    path("storage/folder", storage_api.folder, name="storage_folder"),
+    path("storage/upload", storage_api.upload, name="storage_upload"),
+    path("storage/finish", storage_api.finish, name="storage_finish"),
+    path("storage/cancel", storage_api.cancel, name="storage_cancel"),
+    path("storage/download", storage_api.download, name="storage_download"),
+    path("storage/move", storage_api.move, name="storage_move"),
+    path("storage/delete", storage_api.delete, name="storage_delete"),
+    path("storage/share", storage_api.share, name="storage_share"),
+    path("storage/unshare", storage_api.unshare, name="storage_unshare"),
+    path("storage/shared", storage_api.shared, name="storage_shared"),
+    # The team's application UltraCloud Admin (api/storage_admin.py).
+    path("storage/admin/economics", storage_admin.route(GET=storage_admin.figures), name="storage_economics"),
+    path("storage/admin/hosters", storage_admin.route(GET=storage_admin.hosters, POST=storage_admin.hoster_add), name="storage_hosters"),
+    path("storage/admin/hosters/<int:pk>", storage_admin.route(PUT=storage_admin.hoster_put, DELETE=storage_admin.hoster_delete), name="storage_hoster"),
+    path("storage/admin/hosters/<int:pk>/prices", storage_admin.route(POST=storage_admin.price_put), name="storage_hoster_prices"),
+    path("storage/admin/hosters/<int:pk>/prices/<int:price>", storage_admin.route(DELETE=storage_admin.price_delete), name="storage_hoster_price"),
+    path("storage/admin/payments", storage_admin.route(PUT=storage_admin.payments), name="storage_payments"),
+    path("storage/admin/plans", storage_admin.route(GET=storage_admin.plans, POST=storage_admin.plan_add), name="storage_admin_plans"),
+    path("storage/admin/plans/<int:pk>", storage_admin.route(PUT=storage_admin.plan_put, DELETE=storage_admin.plan_delete), name="storage_admin_plan"),
+    path("storage/admin/settings", storage_admin.route(PUT=storage_admin.settings_put), name="storage_admin_settings"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
+    path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
+    path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),
+    path("affiliates/me/phone", referrals.programme_route(POST=referrals.send_code), name="affiliate_phone"),
+    path("affiliates/me/phone/confirm", referrals.programme_route(POST=referrals.confirm_code), name="affiliate_phone_confirm"),
+    path("affiliates/me/pause", referrals.programme_route(POST=referrals.pause), name="affiliate_pause"),
+    path("affiliates/me/resume", referrals.programme_route(POST=referrals.resume), name="affiliate_resume"),
+    path("affiliates/me/sanctions/<int:pk>/statement", referrals.programme_route(POST=referrals.statement), name="affiliate_statement"),
+    path("affiliates/me/numbers", referrals.programme_route(GET=referrals.numbers), name="affiliate_numbers"),
+    path("affiliates/me/commissions", referrals.programme_route(GET=referrals.commissions), name="affiliate_commissions"),
+    path("affiliates/me/products", referrals.programme_route(GET=referrals.products), name="affiliate_products"),
+    path("affiliates/me/payouts", referrals.programme_route(GET=referrals.payouts), name="affiliate_payouts"),
+    path("affiliates/me/payouts/<int:pk>", referrals.programme_route(GET=referrals.payout), name="affiliate_payout"),
+    path("affiliates/me/payouts/<int:pk>/csv", referrals.programme_route(GET=referrals.payout_csv), name="affiliate_payout_csv"),
+    path("parcels", parcels_api.parcels, name="parcels"),
+    path("parcels/seen", parcels_api.parcels_seen, name="parcels_seen"),
+    path("purchases", purchases_api.purchases, name="purchases"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),
@@ -294,7 +334,10 @@ feedback_patterns = ([
 # runs one must still reach the console.
 promote_patterns = ([
     path("", promote.home, name="home"),
+    path("places/", direct_ads.places, name="places"),
+    path("advertise/", direct_ads.advertise, name="advertise"),
     path("campaigns/<int:pk>/", promote.campaign, name="campaign"),
+    path("campaigns/<int:pk>/ad/", direct_ads.change, name="direct_edit"),
     path("campaigns/<int:pk>/edit/", promote.campaign_edit, name="campaign_edit"),
     path("campaigns/<int:pk>/words/", promote.campaign_words, name="campaign_words"),
     path("campaigns/<int:pk>/bids/", promote.campaign_bids, name="campaign_bids"),
@@ -353,15 +396,23 @@ operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
     path("signout", operators.route(POST=operators.signout), name="signout"),
     path("me", operators.route(GET=operators.me), name="me"),
+    path("waiting", operators.route(GET=operators.waiting), name="waiting"),
 ], "operators")
 
 
 def admin_signin(request):
+    target = request.GET.get("next") or reverse("admin:index")
     if not request.user.is_authenticated:
-        return redirect_to_login(request.GET.get("next") or reverse("admin:index"))
-    if not request.user.is_staff:
-        raise PermissionDenied   # signed in, and not an operator: signing in again changes nothing
-    return redirect("admin:index")
+        return redirect_to_login(target)
+    if request.user.is_staff:
+        return redirect("admin:index")
+    # Signed in, and not an operator: another of their accounts may be one.
+    # They pick it, or add it, on the chooser; nothing goes on by itself, so
+    # a wrong pick comes back here once and does not go round.
+    if not on_account_host(request):
+        return sso.start(request, target=target, choose=True)
+    messages.warning(request, f"{request.user.email} is not an operator's account. Choose one that is.")
+    return redirect_to_login(target, reverse("account:choose"))
 
 
 urlpatterns = [

@@ -1,11 +1,9 @@
 // Plugins/Charts/UltraCanvasParallelCoordinateChart.cpp
 // Parallel coordinate chart element - first native client of the chart engine
-// Version: 1.0.1 - the shared common-scale axis declares ChartAxisRole::Value
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasParallelCoordinateChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasTooltipManager.h"
 #include <algorithm>
@@ -572,7 +570,7 @@ bool UltraCanvasParallelCoordinateChartElement::OnEvent(const UCEvent& event) {
                         if (k) text << "\n";
                         text << model.DimensionName(dim) << ": ";
                         const double value = record.values[dim];
-                        if (std::isfinite(value)) text << value;
+                        if (std::isfinite(value)) text << ChartNumberShort(value);
                         else text << "-";
                     }
                     const Point2Di windowPos = MapFromLocal(mousePos, nullptr);

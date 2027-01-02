@@ -8,8 +8,6 @@
 // UI-free and thread-agnostic: an instance is used from one thread at a
 // time, the one that created it. UltraWeb runs its guests on the UI thread.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

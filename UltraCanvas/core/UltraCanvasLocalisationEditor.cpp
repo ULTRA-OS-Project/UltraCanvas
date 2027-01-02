@@ -1,16 +1,5 @@
 // core/UltraCanvasLocalisationEditor.cpp
 // See UltraCanvasLocalisationEditor.h.
-// Version: 1.3.0 - two arrangements (LocalisationEditorLayout): Compact, as before,
-//                 for a page or a dialog; Window, for UOS-Localisation - the choices
-//                 on two rows, the grid beside a panel with the selected row whole
-//                 and its edit. The parts are made once (MakeParts) and placed
-// Version: 1.2.0 - the actions (Undo, Draft, Export, Save, Close) on a row of their
-//                 own: in a narrow page they cut the two switches' labels short;
-//                 "Compare with" on the second row, beside Show
-// Version: 1.1.0 - MarkColors: the grid's marks and the status line in the
-//                 theme's colours in a dark look; ApplyTheme fills the rows again
-// Version: 1.0.0
-// Last Modified: 2026-11-22
 // Author: UltraCanvas Framework
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasConfig.h"           // GetResourcesDir
@@ -63,10 +52,6 @@ const char* kStandard = "Standard";
 std::string Lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
-}
-
-bool ContainsText(const std::string& haystack, const std::string& needle) {
-    return Lower(haystack).find(Lower(needle)) != std::string::npos;
 }
 
 std::string TrimSlash(std::string s) {
@@ -1219,7 +1204,7 @@ void UltraCanvasLocalisationEditor::ArrangeWindow() {
 void UltraCanvasLocalisationEditor::ApplyDetailLook(const UltraCanvasTheme& theme) {
     if (!detailPanel) return;
     detailPanel->SetBackgroundColor(theme.roles.well);
-    detailPanel->SetBorders(1.0f, theme.roles.line, 4.0f);
+    detailPanel->SetBorders(1.0f, theme.roles.line, ThemeRadius::Control);
     const Color muted = MarkColorsFor(theme).muted;
     if (detailSets) detailSets->SetTextColor(muted);
 }
@@ -1414,11 +1399,10 @@ void UltraCanvasLocalisationEditor::RebuildColumns() {
 }
 
 bool UltraCanvasLocalisationEditor::RowPasses(const LocalisationRow& row) const {
-    if (!search.empty() && !ContainsText(row.key, search) && !ContainsText(row.shown, search) && !ContainsText(row.compare, search)) {
-        bool inSet = false;
-        for (const auto& t : row.texts) if (ContainsText(t.second, search)) { inSet = true; break; }
-        if (!inSet) return false;
-    }
+    const auto found = [this](const std::string& text) { return UltraLocalisation::ContainsText(text, search); };
+    if (!found(row.key) && !found(row.shown) && !found(row.compare) &&
+        std::none_of(row.texts.begin(), row.texts.end(), [&found](const auto& text) { return found(text.second); }))
+        return false;
     if (statusFilter.empty()) return true;
     if (statusFilter == "untranslated") return row.status == LocalisationRowStatus::Untranslated;
     if (statusFilter == "draft") return row.draft || draftedKeys.count(row.key) > 0;

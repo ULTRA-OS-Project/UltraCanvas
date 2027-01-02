@@ -1,18 +1,12 @@
 // UltraCloud/core/UltraCloudHttp.cpp
-// Version: 0.9.0 - an upload the account has no room for is StorageFull
-// Version: 0.8.0 - DownloadToFile hands back the answer's headers (`answered`)
-// Version: 0.7.0 - DownloadToFile continues a partial copy (SetThreadDownloadContinues)
-// Version: 0.6.0 - DownloadToFile: a download is written to disk as it arrives
-// Version: 0.5.0 - a request called off (the thread's abort check) is Cancelled,
-//                  not a network failure
-// Version: 0.4.0 - a throttled request is sent again after the wait the
-//                  service asks for (RateLimitPolicy)
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudHttp.h>
 #include <UltraCloud/UltraCloudLog.h>
+#include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed
 
 #include <UltraCanvasPathUtf8.h>
+
+#include "UltraCloudInternal.h"   // FileSize
 
 #include <algorithm>
 #include <chrono>
@@ -25,6 +19,8 @@
 #include <thread>
 
 namespace UltraCloud {
+
+using internal::Failed;
 
 namespace {
 
@@ -93,10 +89,10 @@ long long AskedWait(const std::string& retryAfter) {
 }
 
 // "it asks to wait 30 s" / "it gives no time to wait".
-std::string WaitText(const std::string& retryAfter) {
+LocalisedText WaitText(const std::string& retryAfter) {
     const long long seconds = AskedWait(retryAfter);
-    if (seconds < 0) return "it gives no time to wait";
-    return "it asks to wait " + std::to_string(seconds) + " s";
+    if (seconds < 0) return TrBoth("it gives no time to wait");
+    return TrBoth("it asks to wait {0} s", seconds);
 }
 
 thread_local RateLimitPolicy t_rateLimit;
@@ -138,6 +134,14 @@ UltraNetResult HttpProviderBase::SendWith(
         request.options.credentials.password = credentials.password;
     }
     if (request.options.timeoutMs == 0) request.options.timeoutMs = 120000;
+    // How far a file's upload is, for whoever asked (SetThreadTransferProgress):
+    // of the whole file, also when this request carries one part of it.
+    if (!request.bodyFilePath.empty() && !request.onUploadProgress && ThreadTransferProgress()) {
+        request.onUploadProgress = [progress = ThreadTransferProgress(), before = request.bodyFileOffset,
+                                    total = internal::FileSize(request.bodyFilePath)](int64_t now, int64_t) {
+            progress(before + now, total);
+        };
+    }
 
     // The method and the URL go to the log; the headers - Authorization among
     // them - and the body do not.
@@ -178,7 +182,7 @@ UltraNetResult HttpProviderBase::SendWith(
 
         // Throttled: wait as long as the service asks - or 1, 2, 4 s when it
         // does not say - and send the same request again.
-        const std::string limiting = "The service is limiting requests: " + WaitText(retryAfter);
+        const std::string limiting = "The service is limiting requests: " + WaitText(retryAfter).english;
         long long wait = AskedWait(retryAfter);
         if (wait < 0) wait = 1LL << (attempt - 1 < 10 ? attempt - 1 : 10);
         if (wait < 1) wait = 1;   // "0": come back at once - not in the same breath
@@ -219,10 +223,11 @@ UltraNetResult HttpProviderBase::SendWith(
 Result HttpProviderBase::DownloadToFile(const Credentials& credentials,
                                         UltraNetHttpRequest request,
                                         const std::string& localPath,
-                                        const std::string& what,
+                                        const LocalisedText& what,
                                         UltraNetResponse* answered) const {
     if (localPath.empty())
-        return Result::Error(ResultCode::InvalidArgument, what + ": no local file given");
+        return Result::Error(ResultCode::InvalidArgument,
+                             Failed(what, TrBoth("no local file given")));
     // As asked, for a second try from the start (a 416 below).
     const UltraNetHttpRequest asked = request;
 
@@ -286,6 +291,11 @@ Result HttpProviderBase::DownloadToFile(const Credentials& credentials,
                           static_cast<std::streamsize>(chunk.size()));
         if (!target->out) target->writeFailed = true;
     };
+    if (!request.onDownloadProgress && ThreadTransferProgress()) {
+        request.onDownloadProgress = [target, progress = ThreadTransferProgress()](int64_t now, int64_t total) {
+            if (target->accepted) progress(now, total > 0 ? total : -1);
+        };
+    }
     // A download is as long as the file is large: no limit on the whole
     // transfer, only on a server that has stopped sending.
     if (request.options.timeoutMs == 0) request.options.timeoutMs = -1;
@@ -340,7 +350,8 @@ Result HttpProviderBase::DownloadToFile(const Credentials& credentials,
     };
     if (target->writeFailed) {
         discard();
-        return Result::Error(ResultCode::IoError, what + ": cannot write " + localPath);
+        return Result::Error(ResultCode::IoError,
+                             Failed(what, TrBoth("cannot write {0}", localPath)));
     }
     Result r = FromHttp(net, response, what);
     if (!r) {
@@ -355,7 +366,7 @@ Result HttpProviderBase::DownloadToFile(const Credentials& credentials,
 }
 
 Result HttpProviderBase::FromHttp(const UltraNetResult& net, const UltraNetResponse& response,
-                                  const std::string& what) {
+                                  const LocalisedText& what) {
     const int status = response.statusCode;
     const std::string reason = status >= 400 ? ServerErrorReason(BodyText(response)) : "";
     const std::string retryAfter = response.headers.Get("Retry-After");
@@ -368,28 +379,28 @@ Result HttpProviderBase::FromHttp(const UltraNetResult& net, const UltraNetRespo
     Result r;
     if (status >= 400 && IsThrottled(status, retryAfter, reason)) {
         r = Result::Error(ResultCode::RateLimited,
-                          what + ": the service is limiting requests - " + WaitText(retryAfter) +
-                                  " (" + statusText() + ")",
+                          Failed(what, TrBoth("the service is limiting requests - {0} ({1})",
+                                              WaitText(retryAfter), statusText())),
                           status);
     } else if (IsStorageFull(status, reason)) {
         r = Result::Error(ResultCode::StorageFull,
-                          what + ": the storage is full (" + statusText() + ")", status);
+                          Failed(what, TrBoth("the storage is full ({0})", statusText())), status);
     } else if (status == 401) {
-        r = Result::Error(ResultCode::AuthFailed, what + ": sign-in rejected (" + statusText() + ")",
+        r = Result::Error(ResultCode::AuthFailed, Failed(what, TrBoth("sign-in rejected ({0})", statusText())),
                           status);
     } else if (status == 403) {
-        r = Result::Error(ResultCode::AuthFailed, what + ": not allowed (" + statusText() + ")",
+        r = Result::Error(ResultCode::AuthFailed, Failed(what, TrBoth("not allowed ({0})", statusText())),
                           status);
     } else if (status == 404) {
-        r = Result::Error(ResultCode::NotFound, what + ": not found (" + statusText() + ")", status);
+        r = Result::Error(ResultCode::NotFound, Failed(what, TrBoth("not found ({0})", statusText())), status);
     } else if (status >= 400) {
-        r = Result::Error(ResultCode::Server, what + ": " + statusText(), status);
+        r = Result::Error(ResultCode::Server, Failed(what, statusText()), status);
     } else if (!net && net.code == UltraNetResultCode::Cancelled) {
         // Called off by the caller (UltraNet_SetThreadAbortCheck): nothing
         // went wrong with the network.
-        r = Result::Error(ResultCode::Cancelled, what + ": called off", status);
+        r = Result::Error(ResultCode::Cancelled, Failed(what, TrBoth("called off")), status);
     } else if (!net) {
-        r = Result::Error(ResultCode::Network, what + ": " + net.message, status);
+        r = Result::Error(ResultCode::Network, Failed(what, UltraNet_ResultText(net)), status);
     } else {
         return Result::Ok();
     }

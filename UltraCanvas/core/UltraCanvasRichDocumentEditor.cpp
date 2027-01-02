@@ -7,32 +7,6 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
-// Version: 1.14.0 - CorrectWord; Undo and Redo report an automatic correction
-// Version: 1.13.0 - table lines and looks: CellsOfScope, GetCellBorders, SetCellBorders, RestyleCellBorders,
-//                   Get / SetCellShading of a scope, RichTableDesigns, ApplyTableDesign, InsertTable with a
-//                   design, SetTableColumnWidths; SetTableProperties shows a header row; rows and columns
-//                   added or deleted at a table's edge keep its frame; SetListMarker's whole list level
-// Version: 1.12.0 - GetFrameIndexAt, FindFrame, GetChart, SetChart: a frame's chart changed in one undo step
-//                   (the frame recorded in it)
-// Version: 1.11.0 - Get/SetTableProperties: the borders' line style (RichTableProperties::borderStyle, mixed
-//                   when the lines differ; set with the style as read, each line keeps its own)
-// Version: 1.10.0 - bold in a heading as it is drawn: GetFormatState reads a heading's text as bold
-//                  unless notBold, and bold off there sets it notBold (regular)
-// Version: 1.9.0 - RichCharFormatDelta::setNotBold; bold on, or clearing the formatting, clears notBold
-// Version: 1.8.0 - GetEffectiveParagraphFormat, GetListMarker / SetListMarker / EndList, GetCellShading / SetCellShading;
-//                  SplitTableCell fills every slot it frees (cells after the span no longer slide into them)
-// Version: 1.7.0 - heading sections: HeadingSectionEnd, SiblingHeading, MoveHeadingSection (up / down),
-//                  ChangeHeadingSectionLevel
-// Version: 1.6.0 - SetParagraphFormat, SetPageSetup (the page in the undo step), SetTableProperties,
-//                  SetImageWrap / GetImageWrap, PreviousChange, NextComment
-// Version: 1.5.0 - InsertChart: a chart frame in the line at the caret
-// Version: 1.4.0 - SetFloatOffset; text frames and drawings are addressed like pictures, and
-//                  a resized drawing keeps the size its shapes were drawn for
-// Version: 1.3.0 - letter spacing: a delta sets a run's own, the format state reports it, a
-//                  changed character style restyles it
-// Version: 1.2.1 - RunsText is UCRichDocument::ConcatenateRunText (one definition of
-//                  the text positions index into)
-// Version: 1.2.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichDocumentEditor.h"
@@ -1200,6 +1174,19 @@ void UCRichDocumentEditor::ReplaceRange(const RichDocRange& range, const std::st
     NotifySelectionChanged();
 }
 
+bool UCRichDocumentEditor::HasMixedFormatting(const RichDocPosition& start, const RichDocPosition& end) const {
+    const RichTextRun* first = nullptr;
+    int at = 0;
+    for (const RichTextRun& run : GetBlock(start.blockIndex).runs) {
+        const int from = at + (run.lineBreakBefore ? 1 : 0);
+        at = from + static_cast<int>(run.text.size());
+        if (from >= end.byteOffset || at <= start.byteOffset) continue;
+        if (first && !first->HasSameFormatting(run)) return true;
+        first = &run;
+    }
+    return false;
+}
+
 bool UCRichDocumentEditor::CorrectWord(const RichDocRange& range, const std::string& replacement, bool automatic) {
     const RichDocPosition start = ClampPosition(range.start);
     const RichDocPosition end = ClampPosition(range.end);
@@ -1214,7 +1201,24 @@ bool UCRichDocumentEditor::CorrectWord(const RichDocRange& range, const std::str
     pendingFormatValid = false;
     {
         EditScope scope(*this, start.blockIndex, 1);
-        ReplaceRangeInternal(RichDocRange(start, end), replacement);
+        // Two words, or the parts of one: where they are formatted differently,
+        // only the letters that change are replaced, and the rest keeps its look.
+        size_t same = 0, sameBehind = 0;
+        if (!trackChanges && word.find(' ') != replacement.find(' ') && HasMixedFormatting(start, end)) {
+            const auto isInsideLetter = [](const std::string& text, size_t at) {
+                return at < text.size() && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80;
+            };
+            const size_t shorter = std::min(word.size(), replacement.size());
+            while (same < shorter && word[same] == replacement[same]) same++;
+            while (same > 0 && (isInsideLetter(word, same) || isInsideLetter(replacement, same))) same--;
+            while (sameBehind < shorter - same &&
+                   word[word.size() - 1 - sameBehind] == replacement[replacement.size() - 1 - sameBehind]) sameBehind++;
+            while (sameBehind > 0 && isInsideLetter(word, word.size() - sameBehind)) sameBehind--;
+        }
+        ReplaceRangeInternal(
+            RichDocRange({start.blockIndex, start.byteOffset + static_cast<int>(same)},
+                         {start.blockIndex, end.byteOffset - static_cast<int>(sameBehind)}),
+            replacement.substr(same, replacement.size() - same - sameBehind));
 
         // What follows the word has moved by what the block grew: with changes
         // tracked, the word stays in the text beside its replacement.
@@ -3506,18 +3510,32 @@ bool UCRichDocumentEditor::GetTableProperties(int blockIndex, RichTablePropertie
         if (!row.cells.empty()) { first = &row.cells.front(); break; }
     }
     if (block.tableBordersFromDocument) {
-        out.borderWidthPt = first ? first->borderTop.widthPt : 0.0f;
+        // The width, colour and style of the first line a cell draws (0 when
+        // none does), and whether every other side is of them too: a side
+        // with no line differs in width from one with a line.
+        out.borderWidthPt = 0.0f;
         out.borderColor = first ? first->borderTop.color : std::string();
-        // The style of the first line a cell draws, and whether every other
-        // line is of it too.
         bool seen = false;
         for (const RichTableRow& row : block.tableRows) {
             for (const RichTableCell& cell : row.cells) {
                 for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
                     if (!side->IsVisible()) continue;
-                    if (!seen) out.borderStyle = side->style;
-                    else if (side->style != out.borderStyle) out.borderStyleMixed = true;
+                    if (!seen) {
+                        out.borderWidthPt = side->widthPt;
+                        out.borderColor = side->color;
+                        out.borderStyle = side->style;
+                    } else {
+                        if (side->color != out.borderColor) out.borderColorMixed = true;
+                        if (side->style != out.borderStyle) out.borderStyleMixed = true;
+                    }
                     seen = true;
+                }
+            }
+        }
+        for (const RichTableRow& row : block.tableRows) {
+            for (const RichTableCell& cell : row.cells) {
+                for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
+                    if (side->widthPt != out.borderWidthPt) out.borderWidthMixed = true;
                 }
             }
         }
@@ -3526,6 +3544,14 @@ bool UCRichDocumentEditor::GetTableProperties(int blockIndex, RichTablePropertie
     if (first) {
         out.cellPaddingPt = first->paddingLeftPt;
         out.verticalAlign = first->verticalAlign;
+        for (const RichTableRow& row : block.tableRows) {
+            for (const RichTableCell& cell : row.cells) {
+                for (float side : {cell.paddingTopPt, cell.paddingBottomPt, cell.paddingLeftPt, cell.paddingRightPt}) {
+                    if (side != out.cellPaddingPt) out.cellPaddingMixed = true;
+                }
+                if (cell.verticalAlign != out.verticalAlign) out.verticalAlignMixed = true;
+            }
+        }
     }
     return true;
 }
@@ -3537,11 +3563,26 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
     if (properties.borderWidthPt < 0.0f) {
         properties.borderStyle = RichBorderStyle::Solid;
         properties.borderStyleMixed = false;
+        properties.borderWidthMixed = properties.borderColorMixed = false;
     }
     RichTableProperties now;
     if (!GetTableProperties(blockIndex, now) || now == properties) return false;
-    // Lines of several styles, the style left as read: each keeps its own.
-    const bool keepStyles = properties.borderStyleMixed && now.borderStyleMixed && properties.borderStyle == now.borderStyle;
+    // A property is changed when its value is not the one read, or its mixed
+    // flag was turned off (every line or cell to have it now). One left as
+    // read stays as each line and cell had it.
+    const bool linesFromDocument = properties.borderWidthPt >= 0.0f;
+    const bool linesTurnedOn = linesFromDocument && now.borderWidthPt < 0.0f;
+    auto changed = [](bool differs, bool wasMixed, bool isMixed) { return differs || (wasMixed && !isMixed); };
+    const bool setWidth = linesTurnedOn ||
+        changed(properties.borderWidthPt != now.borderWidthPt, now.borderWidthMixed, properties.borderWidthMixed);
+    const bool setColour = linesTurnedOn ||
+        changed(properties.borderColor != now.borderColor, now.borderColorMixed, properties.borderColorMixed);
+    const bool setStyle = linesTurnedOn ||
+        changed(properties.borderStyle != now.borderStyle, now.borderStyleMixed, properties.borderStyleMixed);
+    const bool setPadding =
+        changed(properties.cellPaddingPt != now.cellPaddingPt, now.cellPaddingMixed, properties.cellPaddingMixed);
+    const bool setVertical =
+        changed(properties.verticalAlign != now.verticalAlign, now.verticalAlignMixed, properties.verticalAlignMixed);
     {
         EditScope scope(*this, blockIndex, 1);
         RichDocBlock& block = doc->blocks[static_cast<size_t>(blockIndex)];
@@ -3554,7 +3595,7 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
             // The header is the first row's; turning it off clears every row's.
             block.tableRows[r].header = properties.headerRow && r == 0;
         }
-        block.tableBordersFromDocument = properties.borderWidthPt >= 0.0f;
+        block.tableBordersFromDocument = linesFromDocument;
         // Where the document has the table's lines, it has its header's look
         // too: bold on a grey fill, or - switched off - neither.
         if (block.tableBordersFromDocument && properties.headerRow != now.headerRow && !block.tableRows.empty()) {
@@ -3562,22 +3603,19 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
             const std::string fill = first.cells.empty() ? std::string() : first.cells.front().backgroundColor;
             SetHeaderLook(first, properties.headerRow, !properties.headerRow ? std::string() : fill.empty() ? kHeaderFill : fill);
         }
-        RichBorder line;
-        line.widthPt = std::max(0.0f, properties.borderWidthPt);
-        line.color = properties.borderColor;
-        line.style = properties.borderStyle;
+        const float lineWidth = std::max(0.0f, properties.borderWidthPt);
         const float padding = properties.cellPaddingPt >= 0.0f ? properties.cellPaddingPt : -1.0f;
         for (RichTableRow& row : block.tableRows) {
             for (RichTableCell& cell : row.cells) {
-                if (properties.borderWidthPt >= 0.0f) {
+                if (linesFromDocument) {
                     for (RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
-                        const RichBorderStyle own = side->style;
-                        *side = line;
-                        if (keepStyles) side->style = own;
+                        if (setWidth) side->widthPt = lineWidth;
+                        if (setColour) side->color = properties.borderColor;
+                        if (setStyle) side->style = properties.borderStyle;
                     }
                 }
-                cell.paddingTopPt = cell.paddingBottomPt = cell.paddingLeftPt = cell.paddingRightPt = padding;
-                cell.verticalAlign = properties.verticalAlign;
+                if (setPadding) cell.paddingTopPt = cell.paddingBottomPt = cell.paddingLeftPt = cell.paddingRightPt = padding;
+                if (setVertical) cell.verticalAlign = properties.verticalAlign;
             }
         }
     }

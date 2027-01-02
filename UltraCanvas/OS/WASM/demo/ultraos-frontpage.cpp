@@ -21,10 +21,6 @@
 // page and a reload opens the same page again. The query form rather than a
 // path because a static server (serve.py) serves only the demo's own file.
 // On the desktop the same pages are shown without an address bar.
-// Version: 2.1.0 - pages of the demo under the History API (PushUrl, SetOnNavigate)
-// Version: 2.0.0 - the real page: navigation menus, offers, variants, FAQ, contact
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindow.h"

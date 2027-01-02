@@ -1,7 +1,5 @@
 // VirtualFS/include/VirtualFS/VirtualFSRamDisk.h
 // OS-visible RAM disc provisioning for VirtualFS
-// Version: 1.2.0 - VirtualFS_GetPreferredRamDiskBacking answers once per process
-// Last Modified: 2026-10-13
 // Author: ULTRA OS Framework
 #pragma once
 

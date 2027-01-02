@@ -11,61 +11,6 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
-// Version: 2.9.0 - the Adjust panel (UltraPaintAdjustPanel) in the right panel's place: CmdAdjust,
-//                  its preview, Apply and Reset, its histogram; CmdCurves and CmdColourToAlpha are gone
-// Version: 2.8.0 - ApplyLook: what the window styled by hand follows a change of the look
-// Version: 2.7.0 - ImageSizeOf: the size of the image open from a file (MobilePC's emulator
-//                  test asks it after handing UltraPaint a picture)
-// Version: 2.6.0 - DocumentFonts: the image's fonts for the text bar's font list
-// Version: 2.5.0 - closing the window and Quit ask Save / Don't save / Cancel for each unsaved
-//                  image in turn (ReviewUnsavedTabs); files dropped on the start page open
-// Version: 2.4.0 - closing a tab with unsaved changes asks Save / Don't save / Cancel
-//                  (AskSaveBeforeClosing); CmdSave / CmdSaveAs take what to do once saved
-// Version: 2.3.0 - the start page (Create new bitmap, Paste image, Clipboard history) in place of
-//                  a blank canvas while no image is open; CmdClipboardHistory
-// Version: 2.2.0 - PastedFrom / PastedText: a paste's status line as one translatable sentence per source
-// Version: 2.1.0 - lastScaleOptions: Scale Image offers the resampling method and sharpening chosen last
-// Version: 2.0.0 - images in tabs: DocumentTab (document + its own surface), the tab strip
-//                  over the canvas, AddDocumentTab / SwitchToTab / CloseTab, OpenPaths,
-//                  OpenInRunningWindow; New, Open and a new image go to a tab
-// Version: 1.9.0 - the user's own palettes kept (picker.userpalettes); a hovered palette
-//                  swatch floods the picker
-// Version: 1.8.5 - DropPasswords forgets its passwords when the desktop session locks
-//                  (UltraCanvasSessionLock); a drop's first file then asks again
-// Version: 1.8.4 - DropPasswords: every password given in a drop (up to eight, newest
-//                  first) is tried on each protected file after it, not only the last
-// Version: 1.8.3 - DropPassword: the password given for one file of a drop is tried first
-//                  on the next protected file of it, and forgotten when the drop is done;
-//                  PasteAsNewImage says what it pasted
-// Version: 1.8.2 - LoadDocumentAsking: a protected file asks for its password wherever a
-//                  file is read - each of a multi-file drop in turn (ApplyImports), a
-//                  pasted one; AskForFilePassword's notOpened
-// Version: 1.8.1 - AskForFilePassword: one password question for a protected *.ucd and a
-//                  protected PDF; ImportFile takes the PDF's password on to the rasterizer
-// Version: 1.8.0 - password-protected *.ucd: CmdPassword (File > Password Protection...),
-//                  OpenProtectedFile asks for a file's password, SaveLossQuestion
-// Version: 1.7.0 - the palette rows under the picker (UltraCanvasColorPaletteManager):
-//                  palettes added from a gallery, an entry set with a right click;
-//                  RememberPalettes keeps them between starts
-// Version: 1.6.2 - RememberColourPicker: the picker opens as it was left
-// Version: 1.7.0 - the text bar (UltraCanvasTextFormatBar) under the toolbar with the Text tool:
-//                  strikethrough, line and letter spacing join the font, size, style and
-//                  alignment; ReturnKeyboardToText is the bar's onControlDone
-// Version: 1.6.1 - ReturnKeyboardToText: a Text option's list closed without a choice gives
-//                  the keyboard back to the text being typed
-// Version: 1.6.0 - the Text tool types on the canvas: an UltraCanvasRichTextEdit over the
-//                  canvas at its zoom edits a text layer; Layer > Edit Text / Rasterize Layer
-// Version: 1.5.0 - the right panel's sections are group boxes (optionsPanel, layersPanel)
-// Version: 1.4.0 - BringForward: restores and raises the window (a file handed over by a
-//                  second start opens in a window of its own and comes to the front)
-// Version: 1.3.0 - toolSlots: the palette's tools in groups, one slot each, with a fold-out bar
-// Version: 1.2.0 - the mouse pointer magnification glass (a loupe over the canvas while the
-//                  rectangle selection is active) and Edit > Settings... with its page
-// Version: 1.1.3 - StartLayerRename / FinishLayerRename: a layer is renamed in the list
-// Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
-// Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
-// Version: 1.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -136,6 +81,15 @@ public:
     // focus: what a file a second start handed over opened in comes forward.
     void BringForward();
 
+    // ===== FOR AN EXTENSION (UltraPaintExtension.h) =====
+    // The menu bar, to add entries to.
+    UltraCanvasMenu& GetMenuBar() { return *menuBar; }
+    // The image in the tab shown, with a text being typed finished first -
+    // it is part of the image a command works on; null on the start page.
+    std::shared_ptr<UCRasterDocument> GetActiveDocument();
+    // The parent of a dialog about this window's images.
+    UltraCanvasWindow* GetHostWindow() const { return window.get(); }
+
 private:
     // ----- window registry -----
     static std::vector<std::shared_ptr<UltraPaintWindow>>& OpenWindows();
@@ -157,6 +111,8 @@ private:
     // The Adjust panel's open sections into the settings file.
     void RememberAdjustSections();
     void BuildStatusBar();
+    void StyleTabStrip();  // the image tabs in the design chosen in the settings
+    void StyleZoomBar();   // the zoom buttons in the look in force, on the status bar's ground
     // What this window styled by hand, in the look in force: called when the
     // theme changes (the desktop's look, or Settings > Display > Theme).
     void ApplyLook();
@@ -172,7 +128,7 @@ private:
     // ----- documents in tabs -----
     // One open image: its document and the surface that shows it (each tab
     // keeps its own zoom and scroll). `document` and `surface` below are the
-    // active tab's.
+    // active tab's. The start page's tab (ShowStartTab) has neither.
     struct DocumentTab {
         std::shared_ptr<UCRasterDocument> document;
         std::shared_ptr<UltraCanvasPaintSurface> surface;
@@ -191,9 +147,14 @@ private:
     // The start page: what the window shows while no image is open (at the
     // start, and once the last tab has closed) - Create new bitmap, Paste
     // image and Clipboard history, one under the other in the middle of the
-    // canvas area. `document` and `surface` are null while it shows.
+    // canvas area. `document` and `surface` are null while it shows. With
+    // images open it is a tab of its own, under the strip.
     void BuildStartPage();
     void ShowStartPage(bool show);
+    // The strip's "+": the start page in a tab, the one already there or a
+    // new one. The image made, pasted or opened from it takes that tab.
+    void ShowStartTab();
+    bool IsStartTab(int index) const;
     // The images copied last (the clipboard history's 20 newest), as
     // thumbnails to pick one from: it opens as a new image.
     void CmdClipboardHistory();
@@ -377,9 +338,15 @@ private:
     void CmdPasteLastImage();
     void CmdDelete();
     void CmdFill(bool foreground);
+    void CmdSwapColours();
+    void CmdDefaultColours();   // black on white
     void CmdScaleImage();
     void CmdCanvasSize();
     void CmdCropToSelection();
+    // Mirrors what is selected - on the active layer, in its place - or the
+    // whole image when nothing is.
+    void CmdFlip(bool horizontal);
+    void CmdRotate90(bool clockwise);
     void CmdFlatten();
     void CmdLayerAdd();
     void CmdLayerDuplicate();
@@ -405,6 +372,13 @@ private:
     // ----- tools -----
     void SelectTool(PaintToolId id);
     void RebuildToolOptions();
+    // The end of the main toolbar is the active tool's: the commands that go
+    // with it (UltraPaintWindow.cpp: ToolActionIds). Rebuild puts the tool's
+    // buttons there; Update greys the ones with nothing to work on, and names
+    // the mirror buttons after what they mirror.
+    void BuildToolActions();
+    void RebuildToolActions();
+    void UpdateToolActions();
     void RebuildLayerPanel();
     // Rebuilds the layer list once the current event has been handled: the
     // request usually comes from a widget in that list (a row's button or
@@ -490,6 +464,9 @@ private:
     // Follows the pointer: the view, and the corner when the pointer comes
     // near. `view` is the pointer in the surface's own coordinates.
     void UpdateMagnifier(double imageX, double imageY, const Point2Di& view);
+    // Turns the glass on the image pixel the point is in: that whole pixel at
+    // its centre, so the crosshair's diagonals meet the pixel's corners.
+    void AimMagnifier(double imageX, double imageY);
     // Moves the glass to `corner` (0 top-left, 1 top-right, 2 bottom-left,
     // 3 bottom-right) of the canvas.
     void PlaceMagnifier(int corner);
@@ -511,6 +488,9 @@ private:
     // Shows the open adjustment again on the image as it is now, once the
     // current event has been handled.
     void SchedulePreviewRefresh();
+    // The image on show is about to be left for another tab: its layer gets
+    // its own pixels back. The preview goes on on the next image shown.
+    void LiftPreview();
 #endif
 
     // ----- the Adjust panel -----
@@ -533,12 +513,13 @@ private:
     std::shared_ptr<UltraCanvasWindow>         window;
     std::shared_ptr<UltraCanvasMenu>           menuBar;
     std::shared_ptr<UltraCanvasToolbar>        toolbar;
+    std::shared_ptr<UltraCanvasToolbar>        zoomBar;          // the zoom buttons, at the status bar's right end
     std::shared_ptr<UltraCanvasContainer>      body;          // palette | surface | right panel
     std::shared_ptr<UltraCanvasToolbar>        palette;
     std::shared_ptr<UltraCanvasContainer>      canvasColumn;  // the tab strip over the pages
     std::shared_ptr<UltraCanvasTabbedContainer> tabStrip;
     std::shared_ptr<UltraCanvasContainer>      tabPages;      // the tabs' surfaces, the glass, the text editor
-    std::shared_ptr<UltraCanvasContainer>      startPage;     // in place of the strip and pages while no image is open
+    std::shared_ptr<UltraCanvasContainer>      startPage;     // in place of the pages while no image is on show
     std::vector<std::shared_ptr<DocumentTab>>  documentTabs;  // in the strip's order
     int activeTab = -1;
     int surfaceSerial = 0;                                    // names each tab's surface
@@ -572,6 +553,17 @@ private:
     int                                        themeHandler = 0;   // UltraCanvasTheme::AddChangeHandler's id
     std::shared_ptr<UltraCanvasLabel>          statusPos, statusZoom, statusSize, statusHint;
     std::shared_ptr<UltraCanvasButton>         undoButton, redoButton;
+    // A command a tool can put on the main toolbar, and what it works on.
+    struct ToolAction {
+        enum class Needs { Nothing, Image, Selection, TextLayer };
+        std::string id;             // as ToolActionIds names it
+        std::string iconPath;
+        std::string tooltip;
+        Needs needs = Needs::Image;
+        std::function<void()> run;
+    };
+    std::vector<ToolAction>                    toolActions;       // every one of them
+    std::vector<std::string>                   shownToolActions;  // the ids on the toolbar, "|" a separator
     // The palette's slots, one per tool group (UltraPaintWindow.cpp:
     // PaletteGroups), top to bottom.
     std::vector<std::shared_ptr<UltraCanvasToolGroupButton>> toolSlots;

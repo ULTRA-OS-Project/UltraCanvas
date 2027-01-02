@@ -1,18 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
-// Version: 0.2.0 - the database file is encrypted (Store::Open with a key, which the vault keeps); StartFile: the few
-//                  settings needed before the vault is open; a contact's state (known, request, accepted,
-//                  blocked); a file's parts kept by who sent them; an edit older than the last one refused;
-//                  a deleted message does not come back; a group's verified member list (schema 6)
-// Version: 0.1.6 - RewriteAttachmentPaths: the files of the messages kept, told where they were moved to
-// Version: 0.1.5 - HasOutbox: whether a copy with such an id still waits for a recipient
-// Version: 0.1.4 - EditText: a message changed by its sender, marked edited (schema 5)
-// Version: 0.1.3 - RemoveMessage, IsReadReported; what was deleted while still on its way (NoteDeleted, IsDeleted)
-// Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
-// Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -70,6 +58,86 @@ struct OutboxEntry {
     std::string body;               // plaintext body JSON, sealed when sent
     int64_t     timestampMs = 0;
     int         attempts = 0;
+    // For a device that is logged out as far as is known here: not sent, but
+    // held until the relay has said whether it still is (Store::AskedWithheld).
+    bool        withheld = false;
+    // How far the list of the recipient's devices was that this message was
+    // written by: there is a copy for each device of that list. -1: not of
+    // interest, or no longer (Store::NoteLeft).
+    int64_t     listSeq = -1;
+    // Above 0 the row is no copy but a note, and its recipient a user id
+    // alone: when the message left, their list was at this number, and the
+    // devices that came on it after listSeq have no copy yet. Below 0: the
+    // copy has arrived, before anyone said how far the list was (ConfirmOutbox).
+    int64_t     listUpTo = 0;
+};
+
+// ---- what a session with forward secrecy keeps (DirectSessions.h) -----------------
+
+// A prekey bundle of the owner's, and its private halves.
+struct StoredPrekeys {
+    std::string          id;
+    int64_t              createdMs = 0;
+    std::string          bundle;            // JSON, as published
+    std::vector<uint8_t> secret;            // PrekeySecret::Pack
+};
+
+// Someone the owner has a session with, or may begin one with.
+struct StoredPeer {
+    std::string userId;
+    std::string session;                    // the one messages go out in ("": the next begins one)
+    int64_t     startedMs = 0;              // when it became that
+    std::string bundle;                     // their prekeys, JSON ("": not known)
+    bool        secrecy = false;            // they were seen to have sessions: nothing goes to them without
+};
+
+// The key of one message of theirs: kept while the message is missing (or being
+// read), empty once it was read - the nonce then tells a copy of it from
+// another message in its place.
+struct StoredMessageKey {
+    std::string          chain;
+    uint32_t             number = 0;
+    std::vector<uint8_t> key;
+    std::string          nonce;
+};
+
+// A file too large for the relay, which goes through a storage
+// (DirectCloudFiles.h): how far it is.
+enum class CloudFileState {
+    ToStore = 0,        // ours: to be sealed and stored
+    ToSend = 1,         // it is stored: its message is to leave
+    Sent = 2,           // done: the message left - or it was fetched, and is here
+    ToRemove = 3,       // deleted for everyone: it is to go from the storage too
+    ThereForUs = 4,     // theirs, or sent by the owner from another device: fetched when asked for
+    ToFetch = 5         // asked for
+};
+
+struct StoredCloudFile {
+    std::string    sender;
+    std::string    fileId;              // its name in the storage too
+    std::string    conversationId;
+    std::string    clientId;            // the message's
+    CloudFileState state = CloudFileState::ToStore;
+    std::string    store;               // UltraIMStoredFile
+    std::string    share;
+    std::string    key;                 // base64; kept for as long as the message is here
+    int64_t        sealedBytes = 0;     // 0: not sealed yet
+    std::string    draft;               // ToStore: the message's body, but for where the file is
+    int64_t        createdMs = 0;
+};
+
+// One message as a device of the owner's has it: what goes from device to
+// device when the history comes along (DirectHistory.h).
+struct HistoryRecord {
+    UltraIMMessage message;
+    // Its place among the conversation's messages on the device it comes
+    // from. There it follows the order they arrived in; here it puts a
+    // message from before where it belongs.
+    int64_t     place = 0;
+    bool        readReported = true;    // somebody else's: its reading was reported to them
+    int64_t     editedMs = 0;           // when its last edit was made (0: none)
+    std::string fileHash;               // its file's SHA-256, as its sender gave it
+    StoredCloudFile cloud;              // where its large file is stored, and the key (share empty: not known)
 };
 
 // The settings needed before the vault - and with it the database - is open:
@@ -129,7 +197,22 @@ public:
     std::vector<StoredContact> ListContacts(ContactState state);
     ContactState GetContactState(const std::string& userId);
     void SetContactState(const std::string& userId, ContactState state);
+    // When the owner compared the security code with them (0: not). It is of
+    // the key they have: with another one it would be gone (UpsertContact).
+    void    SetVerified(const std::string& userId, int64_t ms);
+    int64_t VerifiedMs(const std::string& userId);
     void SetTheyAccepted(const std::string& userId, bool accepted);
+    // Somebody is let in, or asks to be: who they are to the owner and what
+    // their chat is, in one step. Both can happen at the same moment, on two
+    // threads - the owner adds somebody who is just adding the owner - and
+    // whoever was let in stays in, whichever comes first.
+    //
+    // Let in: a contact, and their request, if there is one, answered.
+    void LetIn(const std::string& userId);
+    // They ask: `chat`, the one with them, is added as a request - and as a
+    // contact's, when they were let in meanwhile. A chat with them that is
+    // there stays as it is, and so do they (outAdded false). false: blocked.
+    bool AddRequest(const UltraIMConversation& chat, bool& outAdded);
 
     // ---- groups' member lists -------------------------------------------------
     bool GetRoster(const std::string& conversationId, StoredRoster& out);
@@ -147,6 +230,14 @@ public:
     int  CountRequests();
     int  CountIncoming(const std::string& conversationId);
     void ClearUnread(const std::string& conversationId);
+    // Read on another of the owner's devices, up to the message sent at
+    // `upToMs`: every incoming message up to then counts as read here too,
+    // and is not reported to its sender again - that device did. The mark is
+    // kept: a message sent before it that gets here later comes in as read
+    // (AddMessage). How many were unread until now.
+    int  MarkReadElsewhere(const std::string& conversationId, int64_t upToMs);
+    // When the newest message somebody else wrote in a conversation was sent (0: none).
+    int64_t NewestIncomingMs(const std::string& conversationId);
 
     // ---- messages -----------------------------------------------------------
     // False when the conversation already holds this client id (a message
@@ -195,9 +286,27 @@ public:
                                          const std::string& clientId) {
         return "m/" + conversationId + "/" + sender + "/" + clientId;
     }
-    // Oldest first; beforeClientId "" = the newest page.
+    // Oldest first; beforeClientId "" = the newest page. By their place:
+    // the order they arrived in, and for messages brought from another of
+    // the owner's devices, the place they had there.
     std::vector<UltraIMMessage> Messages(const std::string& conversationId,
                                          const std::string& beforeClientId, int limit);
+
+    // ---- the history from another device (DirectHistory.h) ---------------------
+    // A conversation's messages whose place is before `beforePlace`
+    // (INT64_MAX: from the newest) and not before `sincePlace` (0: all of
+    // them), newest first, about `limit` - a page never ends between two
+    // messages of one place. `nextPlace`: where the next, older page begins
+    // (0: these were the last).
+    std::vector<HistoryRecord> HistoryPage(const std::string& conversationId, int64_t beforePlace,
+                                           int64_t sincePlace, int limit, int64_t& nextPlace);
+    // Messages another of the owner's devices had. Those this device has not
+    // - and did not delete - are added where they belong; the conversation's
+    // last line and unread count follow. How many were added.
+    int ImportHistory(const std::string& conversationId, const std::vector<HistoryRecord>& records);
+    // How many messages a conversation holds, and the place of its oldest (0: none).
+    int     CountMessages(const std::string& conversationId);
+    int64_t OldestPlace(const std::string& conversationId);
     // What a search is for, newest first (UltraIMMessageSearch: one
     // conversation or, with conversationId "", all of them). The cursor is
     // the place in the history the page before stopped at.
@@ -209,10 +318,51 @@ public:
     // ---- outbox -------------------------------------------------------------
     void AddOutbox(const OutboxEntry& entry);
     void RemoveOutbox(const std::string& clientId, const std::string& recipient);
+    // What is still to be sent.
     std::vector<OutboxEntry> Outbox(const std::string& recipient = std::string());
-    // Whether a copy whose id starts with `idPrefix` still waits for `recipient`
+    // The relay has it: no longer sent, but kept until the recipient says it
+    // arrived (RemoveOutbox) - with a new device, or a lost database, they
+    // cannot read what waited for them, and ask for it again (SendAgain:
+    // false when it is not kept, or was sent again too often).
+    void SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs);
+    bool SendAgain(const std::string& clientId, const std::string& recipient);
+    // Its device has it: gone - or, while nobody has said how far the list
+    // of devices was when it left (NoteLeft), gone with that word. A device
+    // can be quicker to confirm a message than the relay to answer.
+    void ConfirmOutbox(const std::string& clientId, const std::string& recipient);
+    // A row's recipient is a device's address, "<user>/<device>"
+    // (DirectDevices.h) - or the user id alone while their devices are not
+    // known. The two below take a person's rows, for any of their devices.
+    // Everything for someone alone (not a group's), sent or not.
+    void DropDirectOutbox(const std::string& userId);
+    // Whether a copy whose id starts with `idPrefix` still waits for `userId`
     // (the bodies are not read: a picture's is tens of kilobytes).
-    bool HasOutbox(const std::string& idPrefix, const std::string& recipient);
+    bool HasOutbox(const std::string& idPrefix, const std::string& userId);
+    // How many copies for somebody's devices the relay took and that are
+    // kept until their arrival is confirmed - all of them, or those whose
+    // id starts with `idPrefix`.
+    int CountKeptOutbox(const std::string& userId, const std::string& idPrefix = std::string());
+    // A copy of a message for one of `userId`'s devices has left, or can not
+    // any more, and their list was at `listSeq` then. True when that is
+    // further than the list the message was written by: a note of it is here
+    // now (OutboxEntry::listUpTo), held back like the copies below. The first
+    // word that is `exact` settles it - what they link after a message has
+    // left does not get that message -, one that is not may be behind, and
+    // only counts for the devices it knows of. To be called while the copy's
+    // row is still here.
+    bool NoteLeft(const std::string& clientId, const std::string& userId, int64_t listSeq, bool exact);
+    // The notes about `userId` whose devices are known when their list is at `listSeq`.
+    std::vector<OutboxEntry> LateCopies(const std::string& userId, int64_t listSeq);
+    // Copies held back (OutboxEntry::withheld), and those notes: about whose
+    // devices there are any; those of one person marked as asked about -
+    // whether there were any - and, with the answer, the marked ones, which
+    // are then sent after all (each on its own) or, a device's together,
+    // dropped.
+    std::vector<std::string> WithheldUsers();
+    bool AskedWithheld(const std::string& userId);
+    std::vector<OutboxEntry> Withheld(const std::string& userId);
+    void ReleaseWithheld(const std::string& clientId, const std::string& recipient);
+    void DropWithheld(const std::string& address);
 
     // Every message's file and preview picture passed through `moved`, which
     // answers where a path is now ("" or the same path: where it was); the
@@ -226,6 +376,8 @@ public:
     void AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,
                  int64_t nowMs);
     int  CountParts(const std::string& sender, const std::string& fileId);
+    // The first part that is not here yet (0: none is; the count: all are).
+    int  FirstMissingPart(const std::string& sender, const std::string& fileId);
     std::vector<std::vector<uint8_t>> Parts(const std::string& sender, const std::string& fileId);     // by seq
     void RemoveParts(const std::string& sender, const std::string& fileId);
     // The parts someone sent whose message is not here (yet).
@@ -233,7 +385,51 @@ public:
     // Those that have waited since before `beforeMs` go.
     void RemoveOrphanParts(int64_t beforeMs);
 
+    // ---- files that go through a storage (DirectCloudFiles.h) --------------------
+    bool AddCloudFile(const StoredCloudFile& file);     // false: it is there already
+    bool GetCloudFile(const std::string& sender, const std::string& fileId, StoredCloudFile& out);
+    std::vector<StoredCloudFile> CloudFiles(CloudFileState state);      // oldest first
+    // `file` as it is now, if it was in the state `from` until now - false
+    // when somebody changed it meanwhile (deleted the message, say).
+    bool UpdateCloudFile(const StoredCloudFile& file, CloudFileState from);
+    void RemoveCloudFile(const std::string& sender, const std::string& fileId);
+
+    // ---- sessions with forward secrecy (DirectSessions.h) ------------------------
+    // The prekeys published now; those of an id, published now or before.
+    bool CurrentPrekeys(StoredPrekeys& out);
+    bool GetPrekeys(const std::string& id, StoredPrekeys& out);
+    void PutPrekeys(const StoredPrekeys& prekeys, int64_t nowMs);
+    StoredPeer GetPeer(const std::string& userId);
+    void PutPeer(const StoredPeer& peer);
+    // False when there is no such session; an empty state: it is over.
+    bool GetSession(const std::string& peer, const std::string& id, std::vector<uint8_t>& state);
+    // The session's new state, the keys of messages that came with it and,
+    // where it changed, the peer - all of it or, answering false, nothing.
+    bool PutSession(const std::string& peer, const std::string& id, const std::vector<uint8_t>& state, int64_t nowMs,
+                    const std::vector<StoredMessageKey>& keys, const StoredPeer* peerNow);
+    bool GetMessageKey(const std::string& peer, const std::string& session, const std::string& chain, uint32_t number,
+                       StoredMessageKey& out);
+    // The message is read: its key goes, its nonce stays.
+    void EraseMessageKey(const std::string& peer, const std::string& session, const std::string& chain,
+                         uint32_t number, const std::string& nonce);
+    // What nothing can need any more goes: replaced prekeys, unused sessions
+    // and keys of messages that never came, older than `beforeMs`; sent
+    // copies nobody confirmed, a group's older than `groupBeforeMs`.
+    void PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs);
+    // Every session, every key of a message and this device's own prekeys:
+    // those from before sessions were between devices open nothing any more.
+    void DropSessions();
+    // A device that is off its ID's list: the sessions with it, its keys,
+    // and what waited to go to it.
+    void DropDevice(const std::string& address);
+    // Everything that waits to go out (this device left its ID).
+    void DropOutbox();
+
 private:
+    // Up to when a conversation was read on another device (0: no mark); the caller holds the lock.
+    int64_t ReadElsewhereLocked(const std::string& conversationId);
+    void PutConversationLocked(const UltraIMConversation& conversation);
+
     std::string connection_;
     std::string providerId_ = "direct";
     std::mutex  mutex_;

@@ -4,37 +4,29 @@
 // config.ini - ~/.config/UltraCanvas/ArtCreator/config.ini on Linux). It
 // keeps the colour picker the way it was left: the design chosen in its list
 // and whether its channels are open. The picker changes them, so they are
-// saved as they change; there is no settings window. It also keeps the
+// saved as they change. It also keeps the
 // colour palettes under the picker (picker.palettes) and the palettes the
 // user made in the palette manager (picker.userpalettes), the look of the
 // rotation handle (handles.rotation) and whether the transform bar shows
 // the rotation centre on the page or from the middle of the selection
 // (transform.centre); the Selector's panel and the bar change those. And the
-// fonts chosen last in the text bar's font list (text.recentfonts), and
-// whether the page manager shows (view.pages).
+// fonts chosen last in the text bar's font list (text.recentfonts),
+// whether the page manager shows (view.pages), the syntax chosen in the
+// Script Editor (script.syntax), and how the tabs look (display.tabs.design),
+// which is chosen in the settings window (Edit > Settings).
 //
 // Every open window - in this process or another - keeps its own copy, read
 // when it opened, and changes the file through Update: the file is read
 // again, only the change is made to it, and it is written whole by a rename,
 // so a window never writes another's changes back to what they were.
-// Version: 1.8.0 - panels.folded: the right-hand cards folded to their title (colour, gradient,
-//                  layers, pages, icon)
-// Version: 1.7.0 - view.pages: whether the page manager shows
-// Version: 1.6.0 - look: View > Look (desktop / light / dark)
-// Version: 1.5.0 - text.recentfonts: the text bar's recent fonts
-// Version: 1.4.0 - Update: a change made to the file as it is now, not to the copy the
-//                  window opened with; Save writes through a temporary file and a rename
-// Version: 1.3.0 - handles.rotation (dial / stem) and transform.centre (absolute / relative)
-// Version: 1.2.0 - picker.userpalettes: the palettes made with "Add palette"
-// Version: 1.1.0 - picker.palettes: the palette rows under the colour picker
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraCanvasColorPicker.h"    // ColorPickerWheelStyle and its names
 #include "UltraCanvasVectorCanvas.h"   // VectorRotationHandleStyle
 #include "UltraCanvasSettingsFolder.h"
+#include "UltraCanvasTabDesign.h"
+#include "UltraScript/UltraScriptParser.h"
 
 #include <filesystem>
 #include <fstream>
@@ -95,10 +87,21 @@ public:
     enum class Look { Desktop, Light, Dark };
     Look look = Look::Desktop;
 
+    // ===== TABS =====
+    // Edit > Settings > Display > Tab style: how the tabs of the open
+    // drawings look, one of the framework's designs.
+    static constexpr TabDesign kDefaultTabDesign = TabDesign::FilledCapsule;
+    TabDesign tabDesign = kDefaultTabDesign;
+
     // ===== TEXT =====
     // The fonts chosen last in the text bar's font list, newest first, the
     // names separated by commas (which no family name has).
     std::vector<std::string> recentFonts;
+
+    // ===== SCRIPTS =====
+    // The syntax chosen in the Script Editor's list; a recorded script is
+    // written in it too.
+    UltraScriptSyntax scriptSyntax = UltraScriptSyntax::Modern;
 
     // ===== THE FILE =====
     // Empty when the environment names no home to keep settings in.
@@ -163,6 +166,12 @@ public:
             else if (it->second == "light") look = Look::Light;
             else if (it->second == "dark") look = Look::Dark;
         }
+        it = kv.find("display.tabs.design");
+        if (it != kv.end()) tabDesign = TabDesignFromId(it->second, tabDesign);
+        it = kv.find("script.syntax");
+        if (it != kv.end())
+            for (const auto s : { UltraScriptSyntax::Modern, UltraScriptSyntax::Natural, UltraScriptSyntax::Classic })
+                if (it->second == UltraScriptSyntaxName(s)) scriptSyntax = s;
         it = kv.find("text.recentfonts");
         if (it != kv.end()) recentFonts = SplitNames(it->second);
         return true;
@@ -212,6 +221,8 @@ private:
         file << "view.pages = " << (showPageManager ? "shown" : "hidden") << "\n";
         file << "panels.folded = " << JoinNames(foldedPanels) << "\n";
         file << "look = " << (look == Look::Light ? "light" : look == Look::Dark ? "dark" : "desktop") << "\n";
+        file << "display.tabs.design = " << TabDesignId(tabDesign) << "\n";
+        file << "script.syntax = " << UltraScriptSyntaxName(scriptSyntax) << "\n";
         if (!recentFonts.empty()) file << "text.recentfonts = " << JoinNames(recentFonts) << "\n";
         file.flush();
         return file.good();

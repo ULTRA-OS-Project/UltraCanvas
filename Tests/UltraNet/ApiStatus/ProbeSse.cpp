@@ -1,7 +1,6 @@
 // Tests/UltraNet/ApiStatus/ProbeSse.cpp
 // Probes for UltraNet/UltraNetSse.h — the chunk parser and the two HTTP
 // front-ends. The loopback origin serves a spec-shaped event stream on /sse.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

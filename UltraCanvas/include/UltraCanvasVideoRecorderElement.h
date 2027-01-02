@@ -1,11 +1,5 @@
 // include/UltraCanvasVideoRecorderElement.h
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
-// Version: 0.2.0 - VideoRecorderStyle::FromTheme, ApplyTheme: the recorder takes the theme's danger; a SetStyle
-//                  by hand stops the following
-// Version: 0.1.1
-// Last Modified: 2026-11-10
-// V0.1.1: Expose onError so hosts can surface camera/pipeline failures (a silent
-//   backend error otherwise leaves a stale status message on screen).
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -15,9 +9,11 @@
 #include "UltraCanvasVideoRecorder.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasTimer.h"
+#include <atomic>
 #include <string>
 #include <memory>
 #include <functional>
+#include <thread>
 
 namespace UltraCanvas {
 
@@ -42,6 +38,23 @@ struct VideoRecorderStyle {
     // and the hit test, not just the paint.
     bool  showRecordButton = true;
     int   targetFps = 30;
+
+    // How the camera's picture sits in the element: Contain shows all of it,
+    // with the stage at its sides; Cover fills the element and cuts off what
+    // does not fit - a phone's viewfinder. The frames of GetPreviewFrame are
+    // whole either way.
+    ImageFitMode previewFit = ImageFitMode::Contain;
+    // The element's rounded corners.
+    float cornerRadius = 0.0f;
+
+    // Two fingers moved apart on the preview zoom the camera, where it can
+    // (UltraCanvasVideoRecorder::GetMaxZoom), as far as this: beyond some ten
+    // times a phone's camera only enlarges its pixels. 1.0: they do nothing.
+    double pinchZoomLimit = 10.0;
+
+    // The bar at the bottom is there for what is in it: with the record
+    // button, the elapsed time and the camera list all off, there is none.
+    bool  HasControlBar() const { return showRecordButton || showElapsedTime || showCameraSelect; }
 
     // A recorder is a dark stage with a translucent bar whatever the
     // window: the theme gives it danger for the record button; the stage
@@ -92,7 +105,8 @@ public:
     // on-screen label. If the preview is already live (and not mid-recording),
     // it is restarted on the newly chosen device.
     void SelectCamera(const std::string& deviceId, const std::string& displayLabel);
-    const std::string& GetCameraLabel() const { return currentCameraLabel; }
+    // The camera's name as the selector shows it.
+    std::string GetCameraLabel() const;
 
     // ===== STYLE =====
     void SetStyle(const VideoRecorderStyle& s);
@@ -103,17 +117,29 @@ public:
     std::shared_ptr<UltraCanvasVideoRecorder> GetRecorder() const { return recorder; }
 
     // ===== EVENTS =====
+    // On the UI thread, all of them: what the camera reports on a thread of its
+    // own comes with the event loop's next turn.
     std::function<void()> onRecordStarted;
     std::function<void()> onRecordStopped;
     std::function<void(const std::string& filePath)> onSaved;
     std::function<void(CameraPermission)> onPermissionChanged;
     std::function<void(const std::string& message)> onError;
+    // The person zoomed with two fingers, to this factor; SetZoom of the
+    // recorder does not call it.
+    std::function<void(double factor)> onZoomChanged;
 
     // ===== UIElement OVERRIDES =====
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
 
 private:
+    // What the camera's threads ask of the element: whose thread it is, whether
+    // it is still there, and which opening of the camera they speak of
+    const std::thread::id uiThread = std::this_thread::get_id();
+    const std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    std::atomic<int> cameraTurn{0};
+    void OnUIThread(std::function<void()> task);
+
     std::shared_ptr<UltraCanvasVideoRecorder> recorder;
     VideoRecorderStyle style;
 
@@ -125,6 +151,10 @@ private:
     TimerId frameTimerId = InvalidTimerId;
     bool pulseOn = false;
     bool previewLive = true;   // false: hold the first grabbed frame as a still
+    // A pinch in progress: the event's scale and the zoom it began from
+    bool pinching = false;
+    double pinchBaseScale = 1.0;
+    double pinchBaseZoom = 1.0;
 
     Rect2Di videoRect;
     Rect2Di controlBarRect;
@@ -132,7 +162,7 @@ private:
     Rect2Di timeLabelRect;
     Rect2Di cameraSelectRect;
 
-    std::string currentCameraLabel = "Default camera";
+    std::string currentCameraLabel;                 // empty: the default camera
     std::shared_ptr<class UltraCanvasMenu> cameraPopupMenu;
 
     void HookRecorderCallbacks();
@@ -144,8 +174,9 @@ private:
     void DrawVideoSurface(IRenderContext* ctx);
     void DrawControlBar(IRenderContext* ctx);
     void OpenCameraPicker();
+    bool HandlePinch(const UCEvent& event);
     static std::string FormatTime(double seconds);
-    static Rect2Di FitContain(const Rect2Di& dst, int srcW, int srcH);
+    static Rect2Di FitPreview(const Rect2Di& dst, int srcW, int srcH, ImageFitMode fit);
 };
 
 // ===== FACTORIES =====

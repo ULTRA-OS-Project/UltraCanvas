@@ -2,8 +2,6 @@
 // Value types of the UltraMessage channel: results, handles, the envelope,
 // the message, connect / send / subscribe options, journal queries.
 // Design: Docs/Research/UltraMessageDesignProposal.md (§5, §6.1).
-// Version: 0.2.0 - UltraMsgConnectOptions::autoReconnect
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -263,6 +261,22 @@ struct UltraMsgFieldSpec {
     std::string name;
     std::string type;                // "string" | "integer" | "number" | "boolean" | "object" | "array"
     bool required = false;
+};
+
+// ---------------------------------------------------------------------------
+// Permissions (§10): which application may drive which
+// ---------------------------------------------------------------------------
+
+// Allowed once by the user, for one caller, its program file and one target.
+// Application ids are written without the ".instance" of a single-instance
+// endpoint, so both endpoints of a program are the same application.
+struct UltraMsgPermission {
+    std::string caller;              // "org.ultraos.artcreator"
+    std::string callerName;          // what it calls itself: "ArtCreator"
+    std::string callerProgram;       // its program file as the broker found it; empty where the OS does not say
+    std::string target;              // "org.ultraos.ultrapaint"
+    std::string targetName;          // "UltraPaint"
+    int64_t     grantedAtMs = 0;
 };
 
 struct UltraMsgTopicSchema {

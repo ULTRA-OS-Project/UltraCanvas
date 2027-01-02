@@ -12,10 +12,6 @@
 // cached by (entry, device-pixel cell edge). Scrolling therefore only costs
 // the cells that newly come into view, and changing the size drops the cache
 // rather than showing stale sizes.
-// Version: 1.1.0 - the information line, the empty state and an unnamed face read in the
-//          person's language (Tr / TrN / TrF): "1194 glyphs" stayed English in every one
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontViewer.h"
@@ -39,7 +35,8 @@ namespace UltraCanvas {
         constexpr int kMaxCellSize = 200;
         constexpr int kControlBarHeight = 30;
         constexpr int kInfoBarHeight = 22;
-        constexpr int kScrollbarWidth = 14;
+        // The bar's width, from the theme
+        int BarWidth() { return ScrollbarStyle().Gutter(); }
         constexpr int kWheelStep = 60;
 
         std::string FormatCodepoint(uint32_t cp) {
@@ -93,6 +90,7 @@ namespace UltraCanvas {
                                             static_cast<float>(kMinCellSize),
                                             static_cast<float>(kMaxCellSize));
         sizeSlider->SetValue(static_cast<float>(cellSize));
+        sizeSlider->SetFocusOnClick(false);   // the arrow keys go on moving the selection
         sizeSlider->onValueChanged = [this](float v) {
             if (syncingControls) return;
             SetCellSize(static_cast<int>(std::lround(v)));
@@ -103,7 +101,7 @@ namespace UltraCanvas {
         AddChild(infoLabel);
 
         scrollbar = std::make_shared<UltraCanvasScrollbar>(
-                GetIdentifier() + "-scroll", 0, 0, kScrollbarWidth, 100,
+                GetIdentifier() + "-scroll", 0, 0, BarWidth(), 100,
                 ScrollbarOrientation::Vertical);
         scrollbar->onScrollChange = [this](int position) {
             if (syncingControls) return;
@@ -192,7 +190,7 @@ namespace UltraCanvas {
             const Rect2Di grid = GridArea();
             PlaceChild(scrollbar, static_cast<float>(grid.x + grid.width),
                        static_cast<float>(grid.y),
-                       static_cast<float>(kScrollbarWidth),
+                       static_cast<float>(BarWidth()),
                        static_cast<float>(std::max(1, grid.height)));
         }
         SyncScrollbar();
@@ -200,7 +198,8 @@ namespace UltraCanvas {
 
     void UltraCanvasFontViewer::ReflowForSize() {
         const float w = GetWidth(), h = GetHeight();
-        if (w == reflowedWidth && h == reflowedHeight) return;
+        if (w == reflowedWidth && h == reflowedHeight && reflowedBar == BarWidth()) return;
+        reflowedBar = BarWidth();
         reflowedWidth = w;
         reflowedHeight = h;
         // The column count is a function of the width, so everything derived
@@ -299,7 +298,7 @@ namespace UltraCanvas {
         syncingControls = true;
         rangePicker->ClearItems();
         for (const FontCoverageRange& r : face.Ranges()) {
-            rangePicker->AddItem(r.name + "  (" + std::to_string(r.count) + ")");
+            rangePicker->AddItem(r.label + "  (" + std::to_string(r.count) + ")");
         }
         if (!face.Ranges().empty()) rangePicker->SetSelectedIndex(0, false);
         syncingControls = false;
@@ -317,7 +316,7 @@ namespace UltraCanvas {
         const int top = controlsVisible ? kControlBarHeight : 0;
         const int bottom = controlsVisible ? kInfoBarHeight : 0;
         return Rect2Di(style.contentPadding, top + style.contentPadding,
-                       std::max(0, w - style.contentPadding * 2 - kScrollbarWidth),
+                       std::max(0, w - style.contentPadding * 2 - BarWidth()),
                        std::max(0, h - top - bottom - style.contentPadding * 2));
     }
 
@@ -620,6 +619,14 @@ namespace UltraCanvas {
     }
 
     // ===== INPUT =====
+
+    bool UltraCanvasFontViewer::OnWheelTravel(const UCEvent& event) {
+        // The glyphs follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent.
+        if (GetMaxScroll() <= 0) return false;
+        scrollAnim.MoveByTravel(-static_cast<double>(event.WheelTravel()), kWheelStep, 0, GetMaxScroll());
+        return true;
+    }
 
     bool UltraCanvasFontViewer::OnEvent(const UCEvent& event) {
         // Children first: a dropdown that is open owns the pointer.

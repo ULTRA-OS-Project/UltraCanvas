@@ -1,25 +1,5 @@
 // Apps/DemoApp/UltraCanvasDemo.h
 // Comprehensive demonstration program showing all UltraCanvas display elements
-// Version: 1.0.16 - CreateSpiralChartExamples
-// Version: 1.0.15 - pageRebuildPending: the page shown is rebuilt on a theme switch
-// Version: 1.0.14 - the header and the legend follow the theme (OnThemeChanged)
-// Version: 1.0.13 - CreateRidgelineChartExamples
-// Version: 1.0.12 - CreateThemeExamples (Modules > Theme)
-// Version: 1.0.11 - CreateHistogramChartExamples
-// Version: 1.0.10 - AddControlChartCard (the Line Chart page's control chart)
-// Version: 1.0.9 - CreateTernaryChartExamples
-// Version: 1.0.8 - treeFilterInput: a filter field over the component tree,
-//                 with a "Reset" button inside it (OnTreeFilterChanged)
-// Version: 1.0.7 - CreateListViewDashboardExamples is gone: the domain dashboard
-//                 is the last section of CreateListViewExamples' page
-// Version: 1.0.6 - DemoIconPath, SetFlatButtonIcon: flat icons instead of glyphs
-// Version: 1.0.5 - Run(showInfoWindow): the About window can be left out at start
-// Version: 1.0.4 - CreateListViewDashboardExamples: the domain dashboard, ported to
-//                 the list view
-// Version: 1.0.3 - CreateDomainTableDemo is gone with UltraCanvasTableDemo.cpp, which
-//                 was in no build
-// Version: 1.0.2
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 //
 // One rule that every example file here follows, because the demo is the
@@ -70,6 +50,8 @@
 
 namespace UltraCanvas {
 
+    class DemoTranslation;
+
 // ===== DEMO COMPONENT CATEGORIES =====
     enum class DemoCategory {
         BasicUI,
@@ -117,7 +99,9 @@ namespace UltraCanvas {
         InfoWindow();
         ~InfoWindow();
 
-        bool Initialize(UltraCanvasWindowBase* parent = nullptr);
+        // The size is what a desktop gives it; a phone gives it the screen.
+        // The layout audit asks for a phone's sizes.
+        bool Initialize(UltraCanvasWindowBase* parent = nullptr, int width = 630, int height = 625);
         void SetOkCallback(std::function<void()> callback);
 
     private:
@@ -232,6 +216,9 @@ namespace UltraCanvas {
         bool pageRebuildPending = false;
         std::shared_ptr<UltraCanvasUIElement> currentDisplayElement;
         bool infoWindowShown = false;
+        // Tools > Translation: the text, the translator and the downloads, which
+        // go on while another page is open (UltraCanvasTranslationExamples.cpp)
+        std::shared_ptr<DemoTranslation> translation;
 
     public:
         UltraCanvasDemoApplication();
@@ -553,6 +540,10 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasUIElement> CreateVectorizerExamples();
 #endif
         std::shared_ptr<UltraCanvasUIElement> CreateTextRenderingSettingsExamples();
+        std::shared_ptr<UltraCanvasUIElement> CreateSpellCheckerExamples();
+#ifdef ULTRACANVAS_DEMO_HAS_TRANSLATION
+        std::shared_ptr<UltraCanvasUIElement> CreateTranslationExamples();
+#endif
         std::shared_ptr<UltraCanvasUIElement> CreateImagePerformanceTest();
         std::shared_ptr<UltraCanvasContainer> CreateBitmapFormatDemoPage(
                 const std::string& format,

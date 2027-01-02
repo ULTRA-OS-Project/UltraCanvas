@@ -8,9 +8,6 @@
 // through untouched. c3 is Cairo's alpha byte on little-endian, which makes
 // the "c3 unchanged" fast ops (DIFF/LUMA/RGB) hit exactly like standard
 // QOI's alpha-unchanged ops.
-// Version: 1.1.0 - an opaque (RGB24) pixmap keeps its format through the blob ("QCPO")
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "QoiPixmapCodec.h"
 #include <cstring>

@@ -1,54 +1,12 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
-// Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
-//                  position on that parent: unplaced, it opened at the platform's default (the
-//                  primary monitor on Windows, the main screen on macOS), not on the parent's
-//                  monitor; FindActiveWindow and CenterOnActiveWindow
-// Version: 1.15.1 - a popup's own window at a negative place on the screen (its window on a monitor
-//                  left of or above the primary one) is put there when made: Windows and macOS read a
-//                  negative configured position as none given, and the menu opened elsewhere
-// Version: 1.15.0 - IsAlive: the registry of live windows, asked by pointer; the destructor has
-//                  its elements forget the window before it releases them (ForgetDestroyedWindow)
-// Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
-//                  onWindowMove never heard it
-// Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
-// Version: 1.13.0 - HandlePopupEscapeKey: one popup per Escape press; the release closes nothing
-// Version: 1.12.0 - a popup's own window is kept above its window only (its parent), not above every
-//                  window: another program's window put in front covers the menu too; above every
-//                  window still for a desktop's, a notification's, an overlay's or an always-on-top one
-// Version: 1.11.0 - a window that moved with a menu open closes it (ClosePopupsIfWindowMoved: X11, where
-//                  the window manager keeps the title-bar press, and macOS); popups in their own windows
-//                  close when the focus goes to another window of the application too (not only to
-//                  another program), unless to a dialog of their window; and when their window is
-//                  hidden or minimised
-// Version: 1.10.0 - ClosePopupsOnFramePress (a press on the frame is a click outside the popups);
-//                  MovePopupHostsWithWindow puts the popups' windows beside a moved window at once
-// Version: 1.9.0 - a popup in its own window: its outline keeps pixels from a quarter opaque, and they are
-//                  shown at full strength in their own colour (ShowPopupOpaque) - the border round a
-//                  menu's corners no longer breaks off, washed white on Windows or dark on X11
-// Version: 1.8.2 - a layout a frame invalidated while drawing is laid out and drawn at the next frame
-// Version: 1.8.1 - on macOS too
-// Version: 1.8.0 - every popup in a window of its own (WindowType::Popup), above every other
-//                  window: made as it opens, placed, sized and cut to its outline as it is
-//                  drawn, closed with it; the popup stays this window's in every other way
-// Version: 1.7.1 - a change of scale goes to the tooltip manager, which draws the tooltip
-//                  again in its own window rather than hiding it
-// Version: 1.7.0 - Close() kept back by onWindowClosing restores a minimized
-//                  window, so the question it asks is seen
-// Version: 1.6.0 - RefreshAfterFontChange(): a new layout and a full repaint, popups too
-// Version: 1.5.0 - popups are blended over the window with their alpha (rounded corners
-//                  show what is beneath) and a popup's drop shadow is painted under it
-// Version: 1.4.1 - IsWindowFocused() without an application is false, not a crash
-// Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
-//                  the window content beneath, so a popup can fade as a whole
-// Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTooltipManager.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasFileDragIcon.h"
 
@@ -690,7 +648,13 @@ namespace UltraCanvas {
     void UltraCanvasWindowBase::HandleResizeEvent(int width, int height) {
         // A resize we did not initiate that changes the size is a user/WM drag;
         // remember it so continuous fit-to-content stops overriding their choice.
-        if (!_expectProgrammaticResize && (width != config_.width || height != config_.height)) {
+        // Nor is a late report of our own resize one: X11 tells the size before
+        // once more after it, and only then the new size.
+        const Size2Di told(width, height);
+        const bool arrived = told == _fittedTo;
+        const bool late = _fitTries > 0 && told == _fittedFrom;
+        if (arrived) _fitTries = 0;
+        if (!_expectProgrammaticResize && !arrived && !late && (width != config_.width || height != config_.height)) {
             _userResized = true;
         }
         config_.width = width;
@@ -825,6 +789,17 @@ namespace UltraCanvas {
 
         if (newW == static_cast<int>(GetWidth()) && newH == static_cast<int>(GetHeight()))
             return false;
+
+        // Asked for again and again and never given: a window manager that
+        // keeps a size of its own. It is the one to have the say, then.
+        const Size2Di wanted(newW, newH);
+        _fitTries = wanted == _fittedTo ? _fitTries + 1 : 1;
+        _fittedTo = wanted;
+        _fittedFrom = Size2Di(config_.width, config_.height);
+        if (_fitTries > 4) {
+            _userResized = true;
+            return false;
+        }
 
         // Our own resize: flag it so the native resize event it provokes is not
         // mistaken for a user drag (see HandleResizeEvent).
@@ -1819,6 +1794,11 @@ namespace UltraCanvas {
                     config_.x < 0 && config_.y < 0 &&
                     (config_.type == WindowType::Standard || config_.type == WindowType::Dialog)) {
                     CenterOnParent(config_.parentWindow);
+                } else if (!config_.parentWindow && config_.type == WindowType::Standard) {
+                    // The application's first window: on the monitor it was
+                    // started from (UltraCanvasLaunchScreen.h).
+                    if (config_.x < 0 && config_.y < 0) OpenOnStartScreen();
+                    ForgetStartScreen();
                 }
             } else {
                 debugOutput << "UltraCanvasWindowBase::Create CreateRenderContext failed" << std::endl;
@@ -2084,6 +2064,84 @@ namespace UltraCanvas {
 
     void UltraCanvasWindowBase::CenterOnActiveWindow() {
         if (UltraCanvasWindowBase* active = FindActiveWindow(this)) CenterOnParent(active);
+    }
+
+    namespace {
+        // Read and written on the UI thread only.
+        LaunchScreen g_requestedScreen;
+
+        // Centred on `area`; a window larger than it keeps its title bar and
+        // left edge on it.
+        void PlaceOnArea(UltraCanvasWindowBase& window, const Rect2Di& area) {
+            int width = 0, height = 0;
+            window.GetNativeWindowSize(width, height);
+            // Twice at most: on a monitor of another scale the window changes
+            // its size in pixels as it arrives.
+            for (int pass = 0; pass < 2; ++pass) {
+                window.SetWindowPosition(area.x + std::max(0, (area.width - width) / 2),
+                                         area.y + std::max(0, (area.height - height) / 2));
+                int w = 0, h = 0;
+                window.GetNativeWindowSize(w, h);
+                if (w == width && h == height) break;
+                width = w;
+                height = h;
+            }
+        }
+    }
+
+    void UltraCanvasWindowBase::OpenOnStartScreen() {
+        LaunchScreen start;
+        if (!GetStartScreen(start)) return;
+        // One monitor: the platform's own place for a new window is right.
+        const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+        if (screens.size() < 2) return;
+        const int cx = start.x + start.width / 2, cy = start.y + start.height / 2;
+        const bool there = std::any_of(screens.begin(), screens.end(), [cx, cy](const DesktopScreenInfo& s) {
+            return cx >= s.x && cx < s.x + s.width && cy >= s.y && cy < s.y + s.height;
+        });
+        if (there) PlaceOnArea(*this, Rect2Di(start.x, start.y, start.width, start.height));
+    }
+
+    bool UltraCanvasWindowBase::MoveToScreenArea(const Rect2Di& area) {
+        if (!_created || area.width <= 0 || area.height <= 0 || _state == WindowState::Fullscreen) return false;
+        int x = 0, y = 0, width = 0, height = 0;
+        GetScreenBounds(x, y, width, height);
+        const int cx = x + width / 2, cy = y + height / 2;
+        if (cx >= area.x && cx < area.x + area.width && cy >= area.y && cy < area.y + area.height) return false;
+        const bool maximized = _state == WindowState::Maximized;
+        if (maximized) Restore();
+        PlaceOnArea(*this, area);
+        if (maximized) Maximize();
+        return true;
+    }
+
+    bool UltraCanvasWindowBase::MoveToScreenOfWindow(UltraCanvasWindowBase* referenceWindow) {
+        if (!referenceWindow || referenceWindow == this) return false;
+        int x = 0, y = 0, width = 0, height = 0;
+        referenceWindow->GetScreenBounds(x, y, width, height);
+        return MoveToScreenArea(Rect2Di(x, y, width, height));
+    }
+
+    void UltraCanvasWindowBase::SetRequestedScreen(const LaunchScreen* screen) {
+        g_requestedScreen = screen ? *screen : LaunchScreen();
+    }
+
+    void UltraCanvasWindowBase::FollowRequestedScreen(bool beingShown) {
+        if (!g_requestedScreen.IsValid() || (!beingShown && !g_requestedScreen.moveOpenWindow)) return;
+        if (config_.type != WindowType::Standard && config_.type != WindowType::Dialog) return;
+        const Rect2Di area(g_requestedScreen.x, g_requestedScreen.y, g_requestedScreen.width,
+                           g_requestedScreen.height);
+        UltraCanvasWindowBase* parent = GetParentWindow();
+        if (parent && parent != this) {
+            // A dialog goes where its window goes, and over it.
+            if (beingShown) return;
+            parent->FollowRequestedScreen(false);
+            int x = 0, y = 0, width = 0, height = 0;
+            parent->GetScreenBounds(x, y, width, height);
+            MoveToScreenArea(Rect2Di(x, y, width, height));
+            return;
+        }
+        MoveToScreenArea(area);
     }
 
     void UltraCanvasWindowBase::CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow) {

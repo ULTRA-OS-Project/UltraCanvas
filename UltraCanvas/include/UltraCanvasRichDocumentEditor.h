@@ -15,43 +15,6 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
-// Version: 1.14.0 - CorrectWord: a word replaced with the caret, the selection and the typing format kept;
-//                   onAutoCorrectionUndone
-// Version: 1.13.0 - tables: SetCellBorders / RestyleCellBorders / GetCellBorders (the lines round and
-//                   between the selected cells, a row, a column or the table: RichTableScope,
-//                   RichTableLines), GetCellShading / SetCellShading of a scope, ApplyTableDesign
-//                   (RichTableDesign), SetTableColumnWidths; a header row switched on in a table with
-//                   lines of its own looks like one; a row or column added at a table's edge keeps
-//                   its frame; SetListMarker with only a caret changes the whole list level
-// Version: 1.12.0 - a chart in a frame changed: GetFrameIndexAt, FindFrame, GetChart, SetChart (one undo
-//                   step: the frame is part of it, UndoStep::frameChanged)
-// Version: 1.11.0 - RichTableProperties::borderStyle / borderStyleMixed: the line style of a table's
-//                   borders (solid, dashed, dotted, double), read and set with the rest
-// Version: 1.10.0 - CaretInBoldParagraph
-// Version: 1.9.0 - RichCharFormatDelta::setNotBold / notBold
-// Version: 1.8.0 - what the tool panels show and set: GetEffectiveParagraphFormat (RichParagraphFormatState:
-//                  each value as it applies - the paragraph's, its style's, the view's - and where the
-//                  selection's paragraphs differ); GetListMarker / SetListMarker / EndList (RichListMarker,
-//                  a list style); GetCellShading / SetCellShading; each set one undo step
-// Version: 1.7.0 - heading sections, what a navigator moves: HeadingSectionEnd, MoveHeadingSection,
-//                  MoveHeadingSectionUp / Down, ChangeHeadingSectionLevel (promote, demote), each
-//                  one undo step; SiblingHeading
-// Version: 1.6.0 - what the document dialogs set, each one undo step: SetParagraphFormat
-//                  (RichParagraphFormat), SetPageSetup (the page is part of the step),
-//                  SetTableProperties (RichTableProperties), SetImageWrap (a picture of its own
-//                  paragraph floats as a picture in the line); PreviousChange, NextComment
-// Version: 1.5.0 - InsertChart: a chart in the line at the caret (a frame holding its data and its drawing)
-// Version: 1.4.1 - DocumentStart is the first cell of a table that opens the
-//                  document, where a new document's caret starts too: on the
-//                  table outside its cells it stood the whole table high
-// Version: 1.4.0 - SetFloatOffset: a floating object moved to offsets; the picture calls
-//                  (IsImageAt, SetImageSize) take text frames and drawings too
-// Version: 1.3.0 - a run's own letter spacing as a format: RichCharFormatDelta::
-//                  setLetterSpacing, RichCharFormatState::letterSpacingPt
-// Version: 1.2.0 - the highlight colour (background behind the text) as a
-//                  format: RichCharFormatDelta::setHighlight, SetHighlightColor,
-//                  RichCharFormatState::highlightColor
-// Version: 1.1.0
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -269,9 +232,14 @@ struct RichTableProperties {
     bool autoFit = false;               // columns widen to hold their content
     bool headerRow = false;             // the first row is a header row
     // Lines round every cell: < 0 = the view's own grid (no lines of the
-    // document's), 0 = none, > 0 = lines this wide, in borderColor.
+    // document's), 0 = none, > 0 = lines this wide, in borderColor. Read from
+    // the first line a cell draws; borderWidthMixed / borderColorMixed when
+    // the cells' lines are not all of one width / colour (a Word table's
+    // thick frame round thin inner lines, or lines on some sides only).
     float borderWidthPt = -1.0f;
     std::string borderColor;            // "#RRGGBB"; empty = automatic (black)
+    bool borderWidthMixed = false;
+    bool borderColorMixed = false;
     // How the lines are drawn: solid, dashed, dotted or double. Read from the
     // first line a cell draws; borderStyleMixed when the cells' lines are not
     // all of one style. Set with the mixed flag still on and the style as
@@ -281,6 +249,15 @@ struct RichTableProperties {
     bool borderStyleMixed = false;
     float cellPaddingPt = -1.0f;        // < 0 = the view's default
     RichVerticalAlign verticalAlign = RichVerticalAlign::Top;
+    // The cells' paddings (every side of every cell) or vertical alignments
+    // are not all the first cell's.
+    bool cellPaddingMixed = false;
+    bool verticalAlignMixed = false;
+    // SetTableProperties changes a line's width, colour or style, a cell's
+    // padding or alignment, only where that property was changed: a value
+    // other than the one read, or its mixed flag turned off. Everything left
+    // as read stays as each line and cell had it - turning on the header row
+    // keeps a Word table's frame, its inner lines and its cells' paddings.
     bool operator==(const RichTableProperties& other) const = default;
 };
 
@@ -449,7 +426,8 @@ public:
     void DeleteRange(const RichDocRange& range);
     void ReplaceRange(const RichDocRange& range, const std::string& utf8);
     // Replaces the word at `range` (inside one block's text) as a spelling
-    // correction does: the replacement takes the word's formatting, and the
+    // correction does: the replacement takes the word's formatting - two words
+    // put right together ("mor eintelligent") keep each its own - and the
     // caret, the selection and the format chosen for the next letter stay as
     // they are - a caret inside the word goes behind it. One undo step, also
     // in the middle of a typing run. `automatic`: the user did not ask for it,
@@ -1020,6 +998,8 @@ private:
                          int& top, int& left, int& bottom, int& right) const;
     void InsertLineBreakInternal();
     void ReplaceRangeInternal(const RichDocRange& range, const std::string& utf8);
+    // Within one block.
+    bool HasMixedFormatting(const RichDocPosition& start, const RichDocPosition& end) const;
     void ApplyCharFormatToRangeInternal(const RichDocRange& range,
                                         const RichCharFormatDelta& delta);
     void SplitBlockInternal();

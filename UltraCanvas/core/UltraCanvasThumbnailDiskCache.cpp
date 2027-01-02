@@ -1,10 +1,6 @@
 // core/UltraCanvasThumbnailDiskCache.cpp
 // Thumbnails kept as files between runs. See UltraCanvasThumbnailDiskCache.h
 // for what is stored and why.
-// Version: 1.3.0 - CarryOver: a copied, moved or renamed file takes its thumbnails along (the
-//                  sizes asked for in this run are remembered for it)
-// Version: 1.2.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasThumbnailDiskCache.h"

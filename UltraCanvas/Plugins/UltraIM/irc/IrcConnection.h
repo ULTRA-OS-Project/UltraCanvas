@@ -8,8 +8,6 @@
 // writes between reads. UltraNet tells a read that waited out its time
 // (Timeout: quiet) from a connection that closed or broke, and raises no
 // SIGPIPE on a write to a closed one.
-// Version: 0.1.1 - UltraNet's Timeout read as quiet; SIGPIPE left to UltraNet
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #pragma once
 

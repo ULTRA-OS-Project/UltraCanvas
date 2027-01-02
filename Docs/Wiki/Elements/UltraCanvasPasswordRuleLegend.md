@@ -55,7 +55,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `SetConfig` | `void SetConfig(const PasswordRuleLegendConfig& newConfig)` |  |
+| `SetConfig` | `void SetConfig(const PasswordRuleLegendConfig& newConfig)` | A config that chooses a text or an unmet colour of its own stops the legend following the theme; one that sets only the style, the icons or the sizes (its colours the defaults, or the ones in use) keeps it following, in the theme's colours. |
 | `SetStyle` | `void SetStyle(LegendStyle style)` |  |
 | `SetShowMetRules` | `void SetShowMetRules(bool show)` |  |
 | `SetAnimationEnabled` | `void SetAnimationEnabled(bool enabled)` |  |
@@ -79,6 +79,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `LinkToInput` | `void LinkToInput(UltraCanvasTextInput* input)` |  |
 | `UnlinkInput` | `void UnlinkInput()` |  |
 | `UpdateFromPassword` | `void UpdateFromPassword(const std::string& password)` |  |
@@ -128,6 +129,8 @@ Hooks for a class that derives from this one.
 | `metIcon` | `std::string metIcon = "✓"` | Icons. A tick, cross or circle (✓ ✔ ✗ ✘ ✕ × ○ ●) is drawn as a shape iconSize wide, since the bundled UI font has none of them; any other string is drawn as text. Checkmark |
 | `unmetIcon` | `std::string unmetIcon = "✗"` | Cross |
 | `bulletIcon` | `std::string bulletIcon = "•"` | Bullet point |
+
+Methods: `FromTheme`
 
 ---
 

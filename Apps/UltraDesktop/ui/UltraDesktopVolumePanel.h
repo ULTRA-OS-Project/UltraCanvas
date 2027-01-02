@@ -4,7 +4,6 @@
 // read from and written to the sound server through
 // UltraCanvasDesktopShell (PulseAudio or PipeWire on Linux, Core Audio on
 // Windows). Where no sound server answers the panel says so instead.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -41,6 +40,7 @@ private:
     void WriteVolume();
 
     std::function<void()> onChanged_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> title_;    // "Loudspeaker" or "Headphones"
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> device_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasSlider> slider_;

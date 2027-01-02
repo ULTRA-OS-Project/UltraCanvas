@@ -78,10 +78,14 @@ cursor. `RemoveLane` moves its cards to the default lane (-1).
 
 `AddCard(columnId, title, laneId = -1)` appends and records a creation
 history entry. Per-card setters: `SetCardTitle`, `SetCardDescription`,
-`SetCardAssignee`, `SetCardPriority` (`NoPriority`..`Urgent`),
+`SetCardLink`, `SetCardAssignee`, `SetCardPriority` (`NoPriority`..`Urgent`),
 `SetCardDueDate` / `ClearCardDueDate`, `SetCardColor`, `SetCardBlocked`
 (draws a red edge stripe; the reason joins the tooltip), `SetCardTags` /
 `AddCardTag`.
+
+`KanbanCard::link` is what a card stands for outside the board: a file's
+path, a web address. It is kept and saved with the card and named in its
+tooltip; opening it is the application's.
 
 A card can carry a picture - a file's thumbnail, a photo - drawn above its
 title in a band `style.cardImageHeight` high (0 turns pictures off). The
@@ -103,7 +107,7 @@ board->EditStyle().cardImageHeight = 56.0f;
 board->EditStyle().centerCardTitle = true;   // the name centred under the picture
 board->StyleChanged();
 board->cardImageProvider = [&thumbnails](const KanbanCard& card) -> std::shared_ptr<UCPixmap> {
-    auto found = thumbnails.find(card.description);   // the card's file
+    auto found = thumbnails.find(card.link);   // the card's file
     return found == thumbnails.end() ? nullptr : found->second;
 };
 ```
@@ -217,8 +221,21 @@ lists Overdue plus every priority actually used on the board.
   Save/Cancel/Delete; Tab cycles fields, Enter saves, Esc cancels. Each
   column shows a dashed "+ Add card" button; "+" past the last column adds a
   column; double-clicking a column header renames it inline; Del removes the
-  selected card. Programmatic access: `OpenCardEditor(id)`,
-  `CloseCardEditor(save)`, `SetEditable(bool)`.
+  selected card. The paste key (Ctrl+V, Cmd+V, Shift+Insert) puts the
+  clipboard's text into the editor's field or the column title that is open
+  for typing. Programmatic access: `OpenCardEditor(id)`,
+  `CloseCardEditor(save)`, `SetEditable(bool)`; `IsTyping()` says whether the
+  editor or a column title is open, so a window's own shortcuts can leave the
+  keyboard to it.
+- **A card dialog of your own** in place of the editor: `onAddCard(columnId)`
+  runs when "+ Add card" is pressed, `onEditCard(cardId)` when a card is
+  double-clicked. Return true and the board does nothing more - no empty
+  card, no editor, no `onCardDoubleClick`; return false for the built-in way.
+- **A column as a button**, for a dialog that asks which column something
+  goes to: `GetColumnCaption(columnId)` is the title as the header writes it
+  (capitals, the number of cards), `GetColumnButtonStyle(columnId)` a
+  `ButtonStyle` (`UltraCanvasButton.h`) in the header's colour, ink, font and
+  corners.
 - **Files from outside** (any board, editable or not): set `onFilesDropped`
   and files dragged in from a file manager or the desktop land on the column
   under the pointer; the column is highlighted while they hover it. What the
@@ -246,6 +263,18 @@ lists Overdue plus every priority actually used on the board.
   timer there. The host decides when it opens and makes the picture.
   `GetCardBounds(cardId)` is a card's rectangle as last laid out.
 
+<!-- doc-check: std::shared_ptr<UltraCanvasKanbanBoardElement> board; std::shared_ptr<UltraCanvasContainer> choices; int chosen = -1; -->
+```cpp
+for (const KanbanColumn& column : board->GetKanbanDataSource()->GetColumns()) {
+    auto button = CreateButton("Choose." + std::to_string(column.id), 0, 0, 160, 34,
+                               board->GetColumnCaption(column.id));
+    button->SetStyle(board->GetColumnButtonStyle(column.id));
+    button->SetFollowTheme(false);   // the column's colours, not the theme's
+    button->onClick = [&, id = column.id]() { chosen = id; };
+    choices->AddChild(button);
+}
+```
+
 Callbacks:
 
 ```cpp
@@ -254,6 +283,8 @@ board->onCardAdded = [](int id) { /* added */ };          // Via the editor UI
 board->onCardRemoved = [](int id) { /* removed */ };
 board->onCardClick = [](int id) { /* clicked */ };
 board->onCardDoubleClick = [](int id) { /* double-clicked */ };
+board->onAddCard = [](int columnId) { return false; };      // true = the application adds the card
+board->onEditCard = [](int id) { return false; };           // true = the application edits it
 board->onSelectionChanged = [](int id) { /* selected */ };   // -1 = cleared
 board->onWipExceeded = [](int columnId) { /* over WIP limit */ };
 board->onBoardChanged = []() { /* changed */ };             // Any editor mutation

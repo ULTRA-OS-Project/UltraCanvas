@@ -1,0 +1,23 @@
+# UltraCanvas/include/HTMLReader/HTMLElementBuilder.h
+
+- **1.21.0** (2026-12-12) BuildResult::textRuns: every label with the nodes it shows, for an editor that changes a text in place (HTMLSourceText.h)
+- **1.20.0** BuildOptions::onLinkedImageContextMenu: a right-click on a linked picture, with its href (Copy link)
+- **1.19.0** BuildOptions::mediaFactory and MediaRequest: <video> and <audio> as players the host builds, sized as a browser sizes them; their fallback content without one
+- **1.18.0** onLinkActivatedNewWindow: a link whose target names another window (target="_blank", <base target>) goes there
+- **1.17.0** onChooseFiles (file uploads); a <label>'s text acts on its control
+- **1.16.0** BuildOptions::interactiveForms / onFormSubmit and BuildResult::forms: real form widgets and FormController
+- **1.15.0** runBoxes: inline elements' backgrounds and borders drawn by the label (LabelTextBox)
+- **1.14.0** @import: ExpandImports puts imported sheets before the importing sheet's rules
+- **1.13.0** AppendInlineSpace: an inline element's horizontal margin, border and padding as room in its run
+- **1.12.0** flex and grid containers on the CSSLayout flex / grid engines: BuildContentInto, BuildItemsInto, BuildItem, EstimateContentWidth
+- **1.11.0** BuildOptions::selectableText: the text can be selected across the whole tree and copied (BuildResult::textSelection)
+- **1.10.0** BuildOptions::linkTooltips (a link's href as a tooltip, or not)
+- **1.9.0** merged with main's 1.3.0 (a list marker carried into the item's first block)
+- **1.8.0** ApplyBoxStyle: width / height are the content's (CSS content-box) unless box-sizing: border-box or `borderBoxSizes`
+- **1.7.0** ApplyBorders; collapsed table borders
+- **1.6.0** the gap between images is a space measured in their font
+- **1.5.0** images in a block without text share a wrapping line
+- **1.4.0** background-repeat
+- **1.3.0** background-position
+- **1.2.0** viewport width for @media; background images; margin: auto
+- **1.1.0** tables on the CSSLayout table engine; inline-block boxes

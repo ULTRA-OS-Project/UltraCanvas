@@ -2,12 +2,12 @@
 // The publish folder onto a host, through a transport that only records:
 // the order (catalog.json last), what is skipped as unchanged, what a broken
 // upload leaves for the next one, the schemes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 
 #include "Uploader.h"
 
+#include <algorithm>
 #include <filesystem>
 
 using namespace UltraStoreAdmin;
@@ -99,6 +99,25 @@ TEST(the_catalog_goes_last_and_an_unchanged_file_is_not_sent_again) {
     options.everything = true;
     RecordingTransport t5;
     REQUIRE_EQ(UploadPublishFolder(t5, "sftp://deploy@host/srv/store/v1", options).Value().filesSent, size_t(3));
+    RemoveDir(dir);
+}
+
+TEST(the_pages_go_after_the_files_they_name) {
+    const std::string dir = TempDir("upload-pages");
+    const std::string out = PublishFolder(dir);
+    for (const char* file : {"404.html", "index.html", "index.html.gz", "app/x/index.html", "assets/site.css", "search/en.json"}) {
+        std::filesystem::create_directories(UltraCanvas::PathFromUtf8(Join(out, file)).parent_path());
+        REQUIRE(WriteFile(Join(out, file), "x"));
+    }
+    const auto files = FilesToSend(out);
+    REQUIRE(files.Ok());
+    REQUIRE_EQ(files.Value().size(), size_t(10));
+    const auto at = [&](const std::string& file) { return std::find(files.Value().begin(), files.Value().end(), file) - files.Value().begin(); };
+    for (const char* page : {"404.html", "index.html", "index.html.gz", "app/x/index.html"}) {
+        REQUIRE(at("assets/site.css") < at(page) && at("search/en.json") < at(page) && at("media/org.ultraos.hello/icon.png") < at(page));
+        REQUIRE(at(page) < at("catalog.json.sig"));
+    }
+    REQUIRE_EQ(files.Value().back(), std::string("catalog.json"));
     RemoveDir(dir);
 }
 

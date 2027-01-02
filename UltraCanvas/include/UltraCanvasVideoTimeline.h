@@ -20,20 +20,10 @@
 // left to the end of the clip before it (or to 0); Shift+click moves every
 // clip after the gap with it. Both are reported as one Move change.
 //
-// Version: 1.8.0 - a finger's drag on the timeline is the timeline's; it never scrolls the view around it
-// Version: 1.7.0 - FromTheme takes the theme's families; the SetStyle rule and the constructor tail
-// Version: 1.6.0 - MakeVideoTimelineDescriptor / RegisterVideoTimelineElement: the element in
-//                  the element registry as "video-timeline", bundled or as a runtime module
-// Version: 1.5.0 - filmstrips cover the whole clip at any zoom (time-aligned slots, only those in view)
-// Version: 1.4.0 - the close-gap button: a |<- in each gap of a free track moves the clip after it left to close it
-// Version: 1.3.0 - SetDropFeedback: the ring and the insertion marker of a drop the application carries, in one call; a DragLeave clears them
-// Version: 1.2.0 - SetDropTargetClip: the clip an application-carried drop (an effect) would land on
-// Version: 1.1.0 - ApplyTheme
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasRenderContext.h"
@@ -96,7 +86,7 @@ struct VideoTimelineStyle {
     Color dropSoft        = Color(11, 106, 166, 31);
     Color rangeFill       = Color(166, 90, 0, 36);
     Color mutedHatch      = Color(244, 245, 247, 153);
-    Color scrollbar       = Color(122, 130, 139, 120);
+    ScrollbarStyle scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light());   // the bar under the tracks
     // sizes
     float rulerHeight     = 28.0f;
     float headerWidth     = 200.0f;
@@ -107,10 +97,9 @@ struct VideoTimelineStyle {
     float clipBandHeight  = 16.0f;
     float handleWidth     = 8.0f;    // hit width of a trim handle; drawn 3 px wide
     float playheadWidth   = 2.0f;
-    float scrollbarHeight = 8.0f;
     float snapTolerancePx = 8.0f;
     float minTransitionPx = 22.0f;
-    float cornerRadius    = 4.0f;
+    float cornerRadius    = 4.0f;   // own corners: a clip's
     // fonts; sizes in pixels, as the sizes above
     std::string fontFamily = "Ubuntu";
     std::string monoFamily = "Ubuntu Mono";
@@ -309,6 +298,7 @@ private:
     void DrawPlayhead(IRenderContext* ctx, const Rect2Df& body);
     void DrawDragFeedback(IRenderContext* ctx, const Rect2Df& lanes);
     void DrawReadout(IRenderContext* ctx, const std::string& text, float x, float y);
+    void LayoutScrollbar();
     void DrawScrollbar(IRenderContext* ctx, const Rect2Df& body);
     void DrawBadge(IRenderContext* ctx, const std::string& text, float right, float top, float height,
                    const Color& fill, const Color& ink, float& left);
@@ -394,7 +384,7 @@ private:
     std::string dropTargetClip;        // SetDropTargetClip
     std::string dropLabel;             // SetDropFeedback's readout; empty for a file drop
     double DropTime(const TimelineTrack& track, double seconds) const;   // where a drop on the track lands
-    double scrollDragStart = 0.0;
+    PaintedScrollbar scrollbar;
 
     std::shared_ptr<bool> aliveToken = std::make_shared<bool>(true);   // providers answering after the element is gone are ignored
     std::map<FilmstripKey, std::vector<UCPixmapPtr>> filmstrips;

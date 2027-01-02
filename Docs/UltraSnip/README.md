@@ -88,8 +88,10 @@ With two or more monitors connected, *Full screen* asks which (from *Start*,
 `UltraSnip --screen` or the desktop's *Snip the whole screen*; the Print
 Screen key brings the bar up first, and its *Start* asks): the screen
 freezes, dimmed, and a small window at the centre of the monitor the
-pointer is on shows one panel a monitor - that monitor's part of the
-frozen screen, and its number under it - and *All*. Each monitor's number
+pointer is on shows one panel a monitor - drawn as what it is, a monitor on
+its stand or a laptop, with its part of the frozen screen in it, its number
+and its name under it (*2 - DELL U2720Q*), its size and resolution in the
+tooltip - and *All*, the monitors where they stand beside each other. Each monitor's number
 is also drawn large in its middle on the dimmed screen, as display
 settings show them, so the panels and the screens match:
 
@@ -156,9 +158,32 @@ with *Save as* (a copy under another name) and *Open folder*. The file is
 written as it goes, so a recording cut short by a crash or a power cut still
 plays up to its last seconds.
 
-Not yet: sound (the microphone, the loudspeaker), the pointer in the
-recording, and a recording on a build whose VideoFX has no FFmpeg - *Start*
-says so then, and pictures still work.
+*Settings > Videos > Recording* says what is in the recording besides the
+picture, each with a tick of its own:
+
+- **Computer's sound** - what the loudspeaker plays, every program together.
+  On at first. Windows (WASAPI loopback) and Linux (PulseAudio, or PipeWire
+  through its PulseAudio service). macOS has no such source, so the tick is
+  grey there, as it is on a computer without a sound server.
+- **Microphone** - the system's default one. Off at first, because a recording
+  that listens without being asked to would be a surprise. With it on, a
+  recording does not start while no microphone is connected or the microphone
+  is switched off (UltraDesktop's microphone icon), and the message says which
+  it is and where to switch it off: an explanation recorded without its voice
+  would be noticed only afterwards.
+- **Mouse pointer** - drawn where it is, in the shape it has. On at first.
+  Windows, macOS, X11 with the XFixes extension, and Wayland compositors with
+  `wlr-screencopy` (labwc, Sway, Hyprland - ULTRA OS's own session is labwc).
+  GNOME and KDE on Wayland do not offer it, so the tick is grey there.
+
+Both sounds are mixed into one track (48 kHz stereo; AAC in MP4 and Matroska,
+Opus in WebM), and a pause is left out of the sound as it is of the picture.
+When the computer's sound cannot be opened the recording is made without it,
+and when the microphone goes away in the middle the picture goes on; the status
+line says so after *Stop*. With both ticks off the file has no sound track.
+
+Not yet: a recording on a build whose VideoFX has no FFmpeg - *Start* says so
+then, and pictures still work.
 
 ## Settings
 
@@ -171,7 +196,7 @@ is saved.
 |---|---|
 | Pictures > File type | The type a picture is written as. The useful ones come first - PNG, JPEG XL, AVIF, HEIC, WebP, JPEG - each greyed when this build cannot write it, and *Another type* lists every other picture type this build writes. *Settings for .type* opens the type's own quality and compression settings, the same ones the framework's Save dialog keeps for every application. The clipboard always gets a PNG. A type the build cannot write falls back to PNG and says so. |
 | Pictures > Saving | Whether every picture is written as it is taken, whether it goes to the clipboard, and the folder it is written to (*Choose folder*, or back to Pictures/Screenshots). |
-| Videos > Recording | The recording's container - MP4 with H.264, Matroska with H.264, WebM with VP9, each greyed when the build's FFmpeg lacks the encoder - the frame rate (5 to 60 a second) and the folder. |
+| Videos > Recording | The recording's container - MP4 with H.264, Matroska with H.264, WebM with VP9, each greyed when the build's FFmpeg lacks the encoder - the frame rate (5 to 60 a second), what is in the recording besides the picture (*Computer's sound*, *Microphone*, *Mouse pointer*; see *Videos*) and the folder. |
 | Display > Mouse pointer magnification glass | The glass that shows the pixels around the pointer enlarged while you choose an area (see *The magnification glass*): whether it shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x; 4x unless you change it - and how large it is (100 to 400 pixels, 180 at first). |
 | Behaviour > After a snip | Whether the UltraSnip window appears with the result after a snip started from the desktop's button, the shortcut or the command line, or stays out of the way: the picture is saved and copied and nothing appears (a recording still shows its bar). A snip taken from the window always returns to it. |
 
@@ -197,10 +222,11 @@ change is kept in the settings folder and shows at the next start.
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
 | `ui/UltraSnipCapture.*` | No UI: the monitors a whole-screen capture shows and their pictures made small (`ScreensInShot`, `ShrinkToFit`), where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
-| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
+| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the sound and the pointer of a recording, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
-| `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate, with the pointer where asked, into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipSound.*` | The recording's sound: `SoundMixer` lays what each source delivers on the recording's clock, fills in silence where nothing plays and mixes them (no device in it, so `Tests/UltraSnipSoundTest.cpp` runs it); `UltraSnipSound` opens the computer's sound and the microphone through `UltraCanvasAudioRecorder` in live mode |
 | `ui/UltraSnipScreenChooser.*` | Which monitor a whole-screen snip takes: a window kept above the dimmed screen with an `UltraCanvasButton` a monitor (its part of the capture as the icon, its number as the text) and *All*; the monitors and their pictures come from `ScreensInShot` and `ShrinkToFit` in `ui/UltraSnipCapture.*` |
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |

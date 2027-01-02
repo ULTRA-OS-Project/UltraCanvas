@@ -24,9 +24,6 @@
 //
 // Usage: VectorLocaleTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - OpenDocument Drawing (its flat XML form)
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 
 #include "LocaleTestSupport.h"   // InLocale, CommaDecimalLocale - both switches

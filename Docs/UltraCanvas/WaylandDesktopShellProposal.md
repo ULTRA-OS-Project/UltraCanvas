@@ -210,7 +210,7 @@ one, where the capabilities allow. The manager's `done` wakes the monitor.
 A compositor without the manager (sway 1.9, weston) has one desktop. The
 protocol ties no toplevel to a workspace and foreign toplevels name none,
 so a window's `virtualDesktop` is −1 and `MoveWindowToVirtualDesktop`
-answers false. Compositors that speak it: sway 1.11, labwc 0.9, KWin.
+answers false. Compositors that speak it: sway 1.11, labwc 0.8.3, KWin.
 
 ### 4.4 Screenshots and global shortcuts (built): the portals
 
@@ -228,7 +228,11 @@ exchange is a Request whose Response is awaited.
   `DesktopScreenImage` holds and deletes it at once - the portal cannot
   hand pixels over, so the file exists for the moment between the two,
   which the QR enrolment that uses it has to live with. `CaptureScreenArea`
-  crops that. A portal that asks the user is waited for, up to a minute.
+  asks the compositor first, through `wlr-screencopy-unstable-v1`
+  (`UltraCanvasWaylandScreenCopy.cpp`): pixels in memory, quick enough for a
+  recording, and with the pointer where asked. Where the compositor has no
+  such protocol it crops the portal's picture, which has no pointer. A portal
+  that asks the user is waited for, up to a minute.
 - `UltraCanvasGlobalShortcut` is `GlobalShortcuts`: `CreateSession`, one
   shortcut bound with the accelerator as its preferred trigger in the
   shortcuts specification's spelling (`Ctrl+Alt+V` → `CTRL+ALT+v`,

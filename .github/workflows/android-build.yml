@@ -2,8 +2,8 @@ name: Android build
 
 # Builds the framework for Android against a real cross-compiled sysroot:
 # scripts/android-bootstrap-sysroot.sh builds cairo, pango, glib, harfbuzz,
-# fontconfig, freetype, tinyxml2, fmt and libvips (with its JPEG, PNG, WebP,
-# TIFF, EXIF and colour management codecs) with vcpkg and the runner's NDK,
+# fontconfig, freetype, tinyxml2, fmt, zbar and libvips (with its JPEG, PNG,
+# WebP, TIFF, EXIF and colour management codecs) with vcpkg and the runner's NDK,
 # and the core library is then compiled with the NDK's toolchain against them
 # - libvips included, as on every platform - and so is the demo, linked into
 # libUltraCanvasDemo.so and packaged with scripts/android-package-apk.sh into
@@ -37,6 +37,11 @@ name: Android build
 # permission prompt, the grid, a photo opened, one taken while it runs, and
 # access to chosen photos only (scripts/android-emulator-ultraalbum.sh).
 #
+# QRreader (Apps/QRreader: the QR codes of a picture, or under the camera)
+# likewise: QRreader-<abi>, run by the emulator-qrreader job with a picture
+# another app hands it and with the emulator's camera
+# (scripts/android-emulator-qrreader.sh).
+#
 # The chatcube job builds ChatCube for Android the same way: the sysroot with
 # its chatcube feature as well (UltraNet's OpenSSL, c-ares and curl, SQLite,
 # libsodium, Opus - android-bootstrap-sysroot.sh --with-chatcube), the core
@@ -50,6 +55,19 @@ name: Android build
 # emulator against a relay started on the runner: sign-up in its two steps,
 # the Chats, Me and New chat pages, a group, and its composer above the soft
 # keyboard (scripts/android-emulator-chatcube.sh), a screenshot of each.
+#
+# Signing: a build of main signs its APKs with the project's own key, kept in
+# the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD, so a new build
+# installs over the old one. A pull request's build, a branch's, and main's
+# while the secrets are not set, sign with a key made for the run
+# (UltraCanvas/OS/Android/packaging/README.md, *Signing*).
+#
+# A release: build.yml starts this workflow with `release` once it has made
+# a version's GitHub release. That run builds UltraAlbum, MobilePC, QRreader
+# and ChatCube for arm64-v8a alone, from the version's commit, and the
+# publish-apks job attaches each to the release as <App>-Android-arm64.apk.
+# By hand (Run workflow on main, `release` ticked, `sha` the version's
+# commit) it does the same for a release that has none.
 #
 # Also once a week on main, to keep that cache warm for everyone. A cache a
 # pull request saves can be read by that pull request alone; only main's are
@@ -71,6 +89,7 @@ on:
     paths:
       - '.github/workflows/android-build.yml'
       - 'scripts/android-bootstrap-sysroot.sh'
+      - 'scripts/vcpkg-install.sh'
       - 'scripts/vcpkg_seed_gnu_sources.py'
       - 'scripts/android-package-apk.sh'
       - 'scripts/strip_method_parameters.py'
@@ -78,6 +97,7 @@ on:
       - 'scripts/android-mobilepc-smoke.sh'
       - 'scripts/android-emulator-chatcube.sh'
       - 'scripts/android-emulator-ultraalbum.sh'
+      - 'scripts/android-emulator-qrreader.sh'
       - 'UltraCanvas/OS/Android/**'
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
@@ -92,6 +112,8 @@ on:
       - 'Apps/ChatCube/**'
       - 'Apps/MobilePC/**'
       - 'Apps/UltraAlbum/**'
+      - 'Apps/QRreader/**'
+      - 'Tests/QRreader/**'
       - 'Apps/UltraDesktop/**'
       - 'Apps/Texter/**'
       - 'Apps/UltraViewer/**'
@@ -99,6 +121,7 @@ on:
       - 'Apps/ArtCreator/**'
       - 'Apps/UltraFiler/**'
       - 'MacOS/deps/ports/libvips/**'
+      - 'MacOS/deps/ports/zbar/**'
       - 'CMakeLists.txt'
       - 'UltraCanvas/CMakeLists.txt'
   push:
@@ -106,6 +129,7 @@ on:
     paths:
       - '.github/workflows/android-build.yml'
       - 'scripts/android-bootstrap-sysroot.sh'
+      - 'scripts/vcpkg-install.sh'
       - 'scripts/vcpkg_seed_gnu_sources.py'
       - 'scripts/android-package-apk.sh'
       - 'scripts/strip_method_parameters.py'
@@ -113,6 +137,7 @@ on:
       - 'scripts/android-mobilepc-smoke.sh'
       - 'scripts/android-emulator-chatcube.sh'
       - 'scripts/android-emulator-ultraalbum.sh'
+      - 'scripts/android-emulator-qrreader.sh'
       - 'UltraCanvas/OS/Android/**'
       - 'UltraCanvas/core/UltraCanvasEmbedded*'
       - 'UltraCanvas/core/UltraCanvasHostedApps.cpp'
@@ -127,6 +152,8 @@ on:
       - 'Apps/ChatCube/**'
       - 'Apps/MobilePC/**'
       - 'Apps/UltraAlbum/**'
+      - 'Apps/QRreader/**'
+      - 'Tests/QRreader/**'
       - 'Apps/UltraDesktop/**'
       - 'Apps/Texter/**'
       - 'Apps/UltraViewer/**'
@@ -134,9 +161,19 @@ on:
       - 'Apps/ArtCreator/**'
       - 'Apps/UltraFiler/**'
       - 'MacOS/deps/ports/libvips/**'
+      - 'MacOS/deps/ports/zbar/**'
       - 'CMakeLists.txt'
       - 'UltraCanvas/CMakeLists.txt'
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Build UltraAlbum, MobilePC, QRreader and ChatCube and attach them to the GitHub release of the commit's version - main only"
+        type: boolean
+        default: false
+      sha:
+        description: "Commit to build, on main (empty = branch head)"
+        type: string
+        default: ""
   # Mondays 03:17 UTC: off the hour, when GitHub's scheduler is least
   # crowded. A schedule always runs on the default branch.
   schedule:
@@ -148,9 +185,11 @@ on:
 # skipped, must not cancel the pull request's build in progress. So does a
 # run started by hand (Run workflow - the Android-only build, as build.yml's
 # one-row inputs are for the desktop rows): in the branch's group a push to
-# its pull request cancelled it.
+# its pull request cancelled it. And a release's run has a group for its
+# commit: a group keeps one waiting run, so of three releases made close
+# together the second would have been dropped.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:emulator' && '-other-label' || '' }}${{ github.event_name == 'workflow_dispatch' && '-dispatch' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci:emulator' && '-other-label' || '' }}${{ inputs.release && format('-release-{0}', inputs.sha || github.sha) || (github.event_name == 'workflow_dispatch' && '-dispatch' || '') }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -171,9 +210,10 @@ jobs:
       # that touched the paths above). The list is chosen whole: a row
       # dropped with `exclude` comes back as a job of its own from its
       # `include` entry (build.yml's gate says how). A pull request labelled
-      # `ci:emulator` builds both, as main does, for the emulator jobs.
+      # `ci:emulator` builds both, as main does, for the emulator jobs. A
+      # release's run builds what it attaches, arm64-v8a alone.
       matrix:
-        include: ${{ fromJSON((github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:emulator')) && '[{"abi":"arm64-v8a","triplet":"arm64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
+        include: ${{ fromJSON((inputs.release || github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:emulator')) && '[{"abi":"arm64-v8a","triplet":"arm64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
     env:
       ABI: ${{ matrix.abi }}
       TRIPLET: ${{ matrix.triplet }}
@@ -182,7 +222,32 @@ jobs:
       # honours VCPKG_DOWNLOADS over its own downloads/ folder).
       VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg/downloads
     steps:
+      # Before anything of that commit runs: main's builds hold the signing
+      # key, so a commit named by hand must be one main has. And a release's
+      # run ends here, not after the build, when it could not attach the APK.
+      - name: Check the commit and the release asked for
+        if: inputs.release || inputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+          SHA: ${{ inputs.sha || github.sha }}
+          HAVE_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          set -eu
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit id, not '$SHA'"; exit 1; }
+          status=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
+          case "$status" in
+            identical|behind) ;;
+            *) echo "::error::$SHA is not on main ($status)"; exit 1 ;;
+          esac
+          [ "$RELEASE" = true ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a release is built from main, not $GITHUB_REF"; exit 1; }
+          [ "$HAVE_KEY" = true ] || { echo "::error::ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are not set - UltraCanvas/OS/Android/packaging/README.md, Signing"; exit 1; }
+
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
 
       # The packages and package lists of the last run on main, as build.yml's
       # Linux rows keep them (scripts/ci-apt.sh cache-in): fetched only when
@@ -227,7 +292,7 @@ jobs:
           key: apt-debs-android-host-ubuntu-24.04-${{ steps.apt-keep.outputs.hash }}
 
       # vcpkg's binary cache: each library it built, as one archive per
-      # package. Keyed by the manifest, the libvips overlay and the script
+      # package. Keyed by the manifest, the overlay ports and the script
       # (which pins the vcpkg commit), and `restore-keys` falls back to the
       # newest cache. Saved only when the run built something - a failed run
       # too, so the libraries it did build are kept - because a cache saved
@@ -242,9 +307,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.VCPKG_CACHE }}
-          key: android-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            android-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-
+            android-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-
             android-vcpkg-${{ env.TRIPLET }}-
 
       # vcpkg's downloads: the source archives and patches a port fetches
@@ -271,9 +336,9 @@ jobs:
             ${{ env.VCPKG_DOWNLOADS }}
             !${{ env.VCPKG_DOWNLOADS }}/tools
             !${{ env.VCPKG_DOWNLOADS }}/temp
-          key: android-vcpkg-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            android-vcpkg-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-
+            android-vcpkg-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-
             android-vcpkg-downloads-
 
       # What the two caches held when restored, as a hash of their file names
@@ -314,7 +379,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ env.VCPKG_CACHE }}
-          key: android-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save vcpkg downloads
         if: always() && steps.caches-after.outputs.downloads != steps.caches-before.outputs.downloads
@@ -324,7 +389,7 @@ jobs:
             ${{ env.VCPKG_DOWNLOADS }}
             !${{ env.VCPKG_DOWNLOADS }}/tools
             !${{ env.VCPKG_DOWNLOADS }}/temp
-          key: android-vcpkg-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # What vcpkg's logs say when a port fails: the build trees hold them.
       - name: Upload vcpkg logs
@@ -354,6 +419,15 @@ jobs:
             -DPKG_CONFIG_ARGN=--static \
             -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--error-limit=0 \
             -DCMAKE_BUILD_TYPE=Release
+          # The core configures without them, and the app then opens no .ogg,
+          # .opus or .m4a file or saves no .opus: say so here instead.
+          for codec in ULTRACANVAS_HAS_VORBIS ULTRACANVAS_HAS_OPUSFILE \
+                       ULTRACANVAS_HAS_OPUSENC ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE; do
+            grep -q "$codec" build-android/build.ninja || {
+              echo "::error::the core was configured without $codec (libvorbis, opusfile or libopusenc missing from the sysroot?)"
+              exit 1
+            }
+          done
 
       # -k 0: past a failing source, so one run lists every one (the core
       # was never compiled for Android before this workflow).
@@ -369,6 +443,7 @@ jobs:
       # missing from the sysroot's link lists shows, which the static core
       # cannot show.
       - name: Build the demo app library
+        if: ${{ !inputs.release }}
         run: |
           sysroot="$RUNNER_TEMP/android-sysroot/$TRIPLET"
           export PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig"
@@ -381,6 +456,7 @@ jobs:
       # the library's dynamic symbol table - one missing is an app that shows
       # nothing, or one that crashes on its first keystroke.
       - name: Check the demo library's entry points
+        if: ${{ !inputs.release }}
         run: |
           lib="$(find build-android -name libUltraCanvasDemo.so -print -quit)"
           if [ -z "$lib" ]; then
@@ -406,6 +482,10 @@ jobs:
       # signature. The script verifies the signature and prints what a device
       # reads from the package (name, SDK levels, native code).
       - name: Package the demo APK
+        if: ${{ !inputs.release }}
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           scripts/android-package-apk.sh --abi "$ABI" \
             --lib build-android/lib/libUltraCanvasDemo.so \
@@ -413,6 +493,7 @@ jobs:
             --ndk "$ANDROID_NDK_LATEST_HOME"
 
       - name: Upload the demo APK
+        if: ${{ !inputs.release }}
         uses: actions/upload-artifact@v6
         with:
           name: UltraCanvasDemo-${{ matrix.abi }}
@@ -451,6 +532,9 @@ jobs:
       # Its own manifest, assets and icon, and its own version (line 1 of
       # Docs/MobilePC/CHANGELOG.md).
       - name: Package the MobilePC APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/MobilePC/CHANGELOG.md)"
           scripts/android-package-apk.sh --abi "$ABI" \
@@ -500,6 +584,9 @@ jobs:
       # Its own manifest, assets and icon, and its own version (line 1 of
       # Docs/UltraAlbum/CHANGELOG.md).
       - name: Package the UltraAlbum APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/UltraAlbum/CHANGELOG.md)"
           scripts/android-package-apk.sh --abi "$ABI" \
@@ -516,6 +603,59 @@ jobs:
         with:
           name: UltraAlbum-${{ matrix.abi }}
           path: apk/UltraAlbum-${{ matrix.abi }}.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # QRreader: the QR codes of a picture or under the camera, against the
+      # same sysroot (zbar is in it for this).
+      - name: Build the QRreader app library
+        run: |
+          sysroot="$RUNNER_TEMP/android-sysroot/$TRIPLET"
+          export PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig"
+          cmake --build build-android --target QRreader --parallel "$(nproc)" -- -k 0
+
+      # As the demo's: the activity's entry point and every native method.
+      - name: Check the QRreader library's entry points
+        run: |
+          lib="$(find build-android -name libQRreader.so -print -quit)"
+          if [ -z "$lib" ]; then
+            echo "::error::libQRreader.so was not built"
+            exit 1
+          fi
+          readelf="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          exported="$("$readelf" --dyn-syms --wide "$lib" | awk '$7 != "UND" {print $8}')"
+          missing=0
+          for sym in ANativeActivity_onCreate $(grep -ho 'Java_org_ultraos_[A-Za-z0-9_]*(' UltraCanvas/OS/Android/*.cpp | tr -d '(' | sort -u); do
+            if ! grep -qx "$sym" <<<"$exported"; then
+              echo "::error::$lib does not export $sym"
+              missing=1
+            fi
+          done
+          ls -l "$lib"
+          exit "$missing"
+
+      # Its own manifest, assets and icon, and its own version (line 1 of
+      # Docs/QRreader/CHANGELOG.md).
+      - name: Package the QRreader APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: |
+          version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/QRreader/CHANGELOG.md)"
+          scripts/android-package-apk.sh --abi "$ABI" \
+            --lib "$(find build-android -name libQRreader.so -print -quit)" \
+            --out "apk/QRreader-$ABI.apk" \
+            --ndk "$ANDROID_NDK_LATEST_HOME" \
+            --manifest Apps/QRreader/android/AndroidManifest.xml \
+            --assets Apps/QRreader/android/assets.txt \
+            --icon media/appicon/QRreader.png \
+            --version-name "$version"
+
+      - name: Upload the QRreader APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: QRreader-${{ matrix.abi }}
+          path: apk/QRreader-${{ matrix.abi }}.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -545,14 +685,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"abi":"x86_64","triplet":"x64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
+        include: ${{ fromJSON(inputs.release && '[{"abi":"arm64-v8a","triplet":"arm64-android"}]' || github.event_name == 'pull_request' && '[{"abi":"x86_64","triplet":"x64-android"}]' || '[{"abi":"arm64-v8a","triplet":"arm64-android"},{"abi":"x86_64","triplet":"x64-android"}]') }}
     env:
       ABI: ${{ matrix.abi }}
       TRIPLET: ${{ matrix.triplet }}
       VCPKG_CACHE: ${{ github.workspace }}/.vcpkg/binary-cache
       VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg/downloads
     steps:
+      # As in the android job.
+      - name: Check the commit and the release asked for
+        if: inputs.release || inputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE: ${{ inputs.release }}
+          SHA: ${{ inputs.sha || github.sha }}
+          HAVE_KEY: ${{ secrets.ANDROID_KEYSTORE != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          set -eu
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit id, not '$SHA'"; exit 1; }
+          status=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
+          case "$status" in
+            identical|behind) ;;
+            *) echo "::error::$SHA is not on main ($status)"; exit 1 ;;
+          esac
+          [ "$RELEASE" = true ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::a release is built from main, not $GITHUB_REF"; exit 1; }
+          [ "$HAVE_KEY" = true ] || { echo "::error::ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are not set - UltraCanvas/OS/Android/packaging/README.md, Signing"; exit 1; }
+
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
 
       - name: Restore the apt package cache
         uses: actions/cache/restore@v5
@@ -578,9 +741,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.VCPKG_CACHE }}
-          key: android-vcpkg-chatcube-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-chatcube-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            android-vcpkg-chatcube-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-
+            android-vcpkg-chatcube-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-
             android-vcpkg-chatcube-${{ env.TRIPLET }}-
             android-vcpkg-${{ env.TRIPLET }}-
 
@@ -591,7 +754,7 @@ jobs:
             ${{ env.VCPKG_DOWNLOADS }}
             !${{ env.VCPKG_DOWNLOADS }}/tools
             !${{ env.VCPKG_DOWNLOADS }}/temp
-          key: android-vcpkg-chatcube-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-chatcube-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             android-vcpkg-chatcube-downloads-
             android-vcpkg-downloads-
@@ -625,7 +788,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ env.VCPKG_CACHE }}
-          key: android-vcpkg-chatcube-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-chatcube-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save vcpkg downloads
         if: always() && steps.caches-after.outputs.downloads != steps.caches-before.outputs.downloads
@@ -635,7 +798,7 @@ jobs:
             ${{ env.VCPKG_DOWNLOADS }}
             !${{ env.VCPKG_DOWNLOADS }}/tools
             !${{ env.VCPKG_DOWNLOADS }}/temp
-          key: android-vcpkg-chatcube-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: android-vcpkg-chatcube-downloads-${{ hashFiles('UltraCanvas/OS/Android/packaging/vcpkg*.json', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/android-bootstrap-sysroot.sh') }}-${{ env.TRIPLET }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload vcpkg logs
         if: failure()
@@ -703,6 +866,9 @@ jobs:
           exit "$missing"
 
       - name: Package the ChatCube APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(head -1 Docs/ChatCube/CHANGELOG.md | grep -o '\*[0-9][0-9.]*\*' | tr -d '*')"
           scripts/android-package-apk.sh --abi "$ABI" \
@@ -733,6 +899,84 @@ jobs:
             build-android/CMakeFiles/CMakeConfigureLog.yaml
           if-no-files-found: ignore
 
+  # The phone's applications on the version's GitHub release, where anyone can
+  # download them without signing in and nothing expires. The names carry no
+  # version, so https://github.com/<repo>/releases/latest/download/<App>-Android-arm64.apk
+  # is always the newest release's. Each job's applications are attached when
+  # that job succeeded: a ChatCube that does not build keeps none
+  # of the others off the release, and its own job is red.
+  publish-apks:
+    name: Attach the APKs to the release
+    needs: [android, chatcube]
+    if: ${{ !cancelled() && inputs.release && github.ref == 'refs/heads/main' && (needs.android.result == 'success' || needs.chatcube.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the version's changelog
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          sparse-checkout: Docs/UltraCanvas/CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
+      - name: Download UltraAlbum
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: UltraAlbum-arm64-v8a
+          path: apk
+
+      - name: Download MobilePC
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: MobilePC-arm64-v8a
+          path: apk
+
+      - name: Download QRreader
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: QRreader-arm64-v8a
+          path: apk
+
+      - name: Download ChatCube
+        if: needs.chatcube.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: ChatCube-arm64-v8a
+          path: apk
+
+      # A commit from before the packaging script knew the key signs with the
+      # run's own, which no later version could be installed over.
+      - name: Check who signed them
+        run: |
+          set -eu
+          apksigner="$(printf '%s\n' "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
+          for apk in apk/*.apk; do
+            echo "$apk"
+            "$apksigner" verify --print-certs "$apk" | tee signer.txt
+            grep -q 'certificate SHA-256 digest' signer.txt || { echo "::error::no signer found in $apk"; exit 1; }
+            if grep -q 'CN=Android Debug' signer.txt; then
+              echo "::error::$apk is signed with a key made for the run, not the project's: nothing attached"
+              exit 1
+            fi
+          done
+
+      - name: Attach them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          version=$(sed -nE '1s/^#### [0-9-]+ \*([0-9]+\.[0-9]+\.[0-9]+)\*.*/\1/p' Docs/UltraCanvas/CHANGELOG.md)
+          [ -n "$version" ] || { echo "::error::no version on the first line of Docs/UltraCanvas/CHANGELOG.md"; exit 1; }
+          for apk in apk/*-arm64-v8a.apk; do mv "$apk" "${apk%-arm64-v8a.apk}-Android-arm64.apk"; done
+          gh release upload "v$version" apk/*-Android-arm64.apk --repo "$REPO" --clobber
+          echo "https://github.com/$REPO/releases/tag/v$version" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The demo, run: the x86_64 APK installed on an API 30 emulator on the
   # runner's KVM, started, and required to present a first frame with content
   # (scripts/android-emulator-smoke.sh, which waits for the window backend's
@@ -752,7 +996,7 @@ jobs:
     needs: android
     # It runs the x86_64 APK, which main builds, and a pull request labelled
     # ci:emulator (see the android job).
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')
+    if: (github.event_name != 'pull_request' && !inputs.release) || contains(github.event.pull_request.labels.*.name, 'ci:emulator')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -819,7 +1063,7 @@ jobs:
     # It runs the x86_64 APK, which main builds, and a pull request labelled
     # ci:emulator. Not after a run whose android job was skipped (a label
     # other than ci:emulator added): there is no APK to download.
-    if: ${{ !cancelled() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -863,7 +1107,7 @@ jobs:
   emulator-ultraalbum:
     name: android emulator (UltraAlbum, Android 14)
     needs: android
-    if: ${{ !cancelled() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -902,11 +1146,59 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # QRreader, run: a picture with a QR code put into the emulator's gallery
+  # and handed over as a gallery app would, its link read and opened; the
+  # camera's permission and the camera itself. The emulator's camera looks
+  # into its virtual room, where a poster with the same code hangs.
+  emulator-qrreader:
+    name: android emulator (QRreader, Android 14)
+    needs: android
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the x86_64 QRreader APK
+        uses: actions/download-artifact@v6
+        with:
+          name: QRreader-x86_64
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run QRreader on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+            -camera-back virtualscene -virtualscene-poster wall=${{ github.workspace }}/Tests/QRreader/poster.jpg
+          script: CAMERA_READS=1 scripts/android-emulator-qrreader.sh apk/QRreader-x86_64.apk qrreader-emulator
+
+      - name: Upload the screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-emulator-qrreader
+          path: qrreader-emulator/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # ChatCube, run: the x86_64 APK on a phone-sized emulator (the pixel_6
   # profile: 1080x2400 at 420 dpi, as the demo's second leg), against a
   # ChatCube relay (Server/ChatCubeRelay) started on the runner - the
   # emulator reaches the runner's loopback at 10.0.2.2. The script makes a
-  # ChatCube ID through sign-up's two steps, opens the Chats, Me and New chat
+  # ChatCube ID through sign-up's four steps, opens the Chats, Me and New chat
   # pages, makes a group and types in its composer with the soft keyboard up,
   # which must leave the composer above the keyboard, then sends a message
   # with a link and taps the link, which must open it, and double-taps a word,
@@ -915,7 +1207,7 @@ jobs:
   emulator-chatcube:
     name: android emulator (ChatCube, 420 dpi)
     needs: chatcube
-    if: ${{ !cancelled() && needs.chatcube.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.chatcube.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

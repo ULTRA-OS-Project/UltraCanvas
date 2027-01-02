@@ -1,7 +1,8 @@
 // OS/Linux/UltraCanvasLinuxDesktopShellAudio.cpp
-// The loudspeaker's volume, for the X11 backend of UltraCanvasDesktopShell:
-// the default sink of the sound server through libpulse, which PulseAudio
-// and PipeWire (whose pipewire-pulse serves the same protocol) both answer.
+// The loudspeaker's volume and the microphones' switch, for the X11 and the
+// Wayland backend of UltraCanvasDesktopShell: the default sink and every
+// source of the sound server through libpulse, which PulseAudio and PipeWire
+// (whose pipewire-pulse serves the same protocol) both answer.
 //
 // libpulse is loaded at run time (dlopen) rather than linked: the framework
 // does not depend on a sound server - the audio engine plays through
@@ -14,9 +15,6 @@
 // Each call runs its own mainloop to completion: connect, one or two
 // requests, disconnect - a few milliseconds, with a deadline so a hung
 // server never holds the desktop.
-// Version: 1.0.1 - the messages go through Tr
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -27,6 +25,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include <dlfcn.h>
 
@@ -60,6 +59,8 @@ namespace {
         uint32_t cookie;
         pa_channel_map channel_map;
     };
+    // As far as it is read: the name comes first in every version.
+    struct pa_sink_port_info { const char* name; const char* description; };
     struct pa_sink_info {
         const char* name;
         uint32_t index;
@@ -82,16 +83,31 @@ namespace {
         uint32_t card;
         uint32_t n_ports;
         void** ports;
-        void* active_port;
+        pa_sink_port_info* active_port;   // nullptr: the output has no ports
         uint8_t n_formats;
         void** formats;
     };
+    // As far as it is read
+    struct pa_source_info {
+        const char* name;
+        uint32_t index;
+        const char* description;
+        pa_sample_spec sample_spec;
+        pa_channel_map channel_map;
+        uint32_t owner_module;
+        pa_cvolume volume;
+        int mute;
+        uint32_t monitor_of_sink;         // kInvalidIndex: a microphone; else what an output plays
+        const char* monitor_of_sink_name;
+    };
+    constexpr uint32_t kInvalidIndex = 0xFFFFFFFFU;                           // PA_INVALID_INDEX
     enum { kContextReady = 4, kContextFailed = 5, kContextTerminated = 6 };   // pa_context_state_t
     enum { kOperationRunning = 0 };                                           // pa_operation_state_t
     constexpr int kContextNoAutoSpawn = 0x0001;                               // PA_CONTEXT_NOAUTOSPAWN
 
     using ServerInfoCallback = void (*)(pa_context*, const pa_server_info*, void*);
     using SinkInfoCallback = void (*)(pa_context*, const pa_sink_info*, int eol, void*);
+    using SourceInfoCallback = void (*)(pa_context*, const pa_source_info*, int eol, void*);
     using SuccessCallback = void (*)(pa_context*, int success, void*);
 
     struct Pulse {
@@ -111,10 +127,14 @@ namespace {
                                                          SuccessCallback, void*) = nullptr;
         pa_operation* (*context_set_sink_mute_by_name)(pa_context*, const char*, int, SuccessCallback,
                                                        void*) = nullptr;
+        pa_operation* (*context_get_source_info_list)(pa_context*, SourceInfoCallback, void*) = nullptr;
+        pa_operation* (*context_set_source_mute_by_index)(pa_context*, uint32_t, int, SuccessCallback,
+                                                          void*) = nullptr;
         int (*operation_get_state)(pa_operation*) = nullptr;
         void (*operation_unref)(pa_operation*) = nullptr;
         pa_volume_t (*cvolume_avg)(const pa_cvolume*) = nullptr;
         pa_cvolume* (*cvolume_set)(pa_cvolume*, unsigned channels, pa_volume_t) = nullptr;
+        const char* (*proplist_gets)(pa_proplist*, const char* key) = nullptr;
     };
 
     std::mutex g_pulseMutex;
@@ -150,10 +170,13 @@ namespace {
                     Load(handle, "pa_context_get_sink_info_by_name", p.context_get_sink_info_by_name) &&
                     Load(handle, "pa_context_set_sink_volume_by_name", p.context_set_sink_volume_by_name) &&
                     Load(handle, "pa_context_set_sink_mute_by_name", p.context_set_sink_mute_by_name) &&
+                    Load(handle, "pa_context_get_source_info_list", p.context_get_source_info_list) &&
+                    Load(handle, "pa_context_set_source_mute_by_index", p.context_set_source_mute_by_index) &&
                     Load(handle, "pa_operation_get_state", p.operation_get_state) &&
                     Load(handle, "pa_operation_unref", p.operation_unref) &&
                     Load(handle, "pa_cvolume_avg", p.cvolume_avg) &&
-                    Load(handle, "pa_cvolume_set", p.cvolume_set);
+                    Load(handle, "pa_cvolume_set", p.cvolume_set) &&
+                    Load(handle, "pa_proplist_gets", p.proplist_gets);
                 if (ok) g_pulse = p;
                 else dlclose(handle);
             }
@@ -243,6 +266,8 @@ namespace {
             std::string description;
             pa_cvolume volume{};
             bool muted = false;
+            AudioOutputHints hints;
+            const Pulse* pulse = nullptr;   // for the callback, which gets nothing else
         };
 
         bool DefaultSink(Sink& sink, std::string& error) {
@@ -255,6 +280,7 @@ namespace {
                 error = Tr("The sound server has no default output.");
                 return false;
             }
+            sink.pulse = &pa;
             auto onSink = [](pa_context*, const pa_sink_info* info, int eol, void* into) {
                 if (eol > 0 || !info) return;
                 auto* s = static_cast<Sink*>(into);
@@ -263,6 +289,17 @@ namespace {
                 s->description = info->description ? info->description : "";
                 s->volume = info->volume;
                 s->muted = info->mute != 0;
+                // The properties of the sound card are among the output's own,
+                // with PulseAudio as with PipeWire.
+                const auto property = [&](const char* key) {
+                    const char* value = info->proplist ? s->pulse->proplist_gets(info->proplist, key) : nullptr;
+                    return std::string(value ? value : "");
+                };
+                s->hints.formFactor = property("device.form_factor");
+                s->hints.bus = property("device.bus");
+                s->hints.api = property("device.api");
+                s->hints.id = s->name;
+                if (info->active_port && info->active_port->name) s->hints.port = info->active_port->name;
             };
             if (!Finish(pa.context_get_sink_info_by_name(context, defaultName.c_str(), onSink, &sink), error))
                 return false;
@@ -270,6 +307,37 @@ namespace {
                 error = TrF("The sound server's default output \"{0}\" is gone.", defaultName);
                 return false;
             }
+            return true;
+        }
+
+        // Every microphone: the sources that are not what an output plays.
+        struct Microphone {
+            uint32_t index = kInvalidIndex;
+            std::string name;
+            std::string description;
+            bool muted = false;
+        };
+
+        // The default one first. False when the server did not answer; none
+        // is an answer.
+        bool Microphones(std::vector<Microphone>& found, std::string& error) {
+            std::string defaultName;
+            auto onServer = [](pa_context*, const pa_server_info* info, void* into) {
+                if (info && info->default_source_name) *static_cast<std::string*>(into) = info->default_source_name;
+            };
+            if (!Finish(pa.context_get_server_info(context, onServer, &defaultName), error)) return false;
+            auto onSource = [](pa_context*, const pa_source_info* info, int eol, void* into) {
+                if (eol != 0 || !info || info->monitor_of_sink != kInvalidIndex) return;
+                Microphone microphone;
+                microphone.index = info->index;
+                microphone.name = info->name ? info->name : "";
+                microphone.description = info->description ? info->description : "";
+                microphone.muted = info->mute != 0;
+                static_cast<std::vector<Microphone>*>(into)->push_back(std::move(microphone));
+            };
+            if (!Finish(pa.context_get_source_info_list(context, onSource, &found), error)) return false;
+            std::stable_partition(found.begin(), found.end(),
+                                  [&defaultName](const Microphone& m) { return m.name == defaultName; });
             return true;
         }
 
@@ -304,6 +372,7 @@ DesktopAudioOutput ReadAudioOutput() {
     out.available = true;
     out.device = sink.description.empty() ? sink.name : sink.description;
     out.muted = sink.muted;
+    DescribeAudioOutput(out, sink.hints);
     const pa_volume_t average = pulse->cvolume_avg(&sink.volume);
     out.volumePercent = static_cast<int>((static_cast<uint64_t>(average) * 100 + kVolumeNorm / 2) / kVolumeNorm);
     return out;
@@ -338,6 +407,55 @@ bool SetAudioOutputMuted(bool muted, std::string& error) {
     return session.Succeeded(pulse->context_set_sink_mute_by_name(session.context, sink.name.c_str(), muted ? 1 : 0,
                                                                   &Session::OnSuccess, &success),
                              error, success);
+}
+
+// ===== THE MICROPHONES =====
+
+DesktopAudioInput ReadAudioInput() {
+    DesktopAudioInput out;
+    const Pulse* pulse = LoadPulse(out.error);
+    if (!pulse) return out;
+    Session session(*pulse);
+    std::vector<Session::Microphone> microphones;
+    if (!session.Connect(out.error) || !session.Microphones(microphones, out.error)) return out;
+    out.count = static_cast<int>(microphones.size());
+    if (microphones.empty()) {
+        out.error = Tr("No microphone is connected.");
+        return out;
+    }
+    out.available = true;
+    out.device = microphones.front().description.empty() ? microphones.front().name
+                                                         : microphones.front().description;
+    out.muted = std::all_of(microphones.begin(), microphones.end(),
+                            [](const Session::Microphone& m) { return m.muted; });
+    return out;
+}
+
+bool SetAudioInputsMuted(bool muted, std::string& error) {
+    const Pulse* pulse = LoadPulse(error);
+    if (!pulse) return false;
+    Session session(*pulse);
+    std::vector<Session::Microphone> microphones;
+    if (!session.Connect(error) || !session.Microphones(microphones, error)) return false;
+    if (microphones.empty()) {
+        error = Tr("No microphone is connected.");
+        return false;
+    }
+    // Every one is tried, also after one that refused: switching off, as few
+    // as possible stay on
+    bool all = true;
+    for (const Session::Microphone& microphone : microphones) {
+        if (microphone.muted == muted) continue;
+        int success = 0;
+        std::string reason;
+        if (!session.Succeeded(pulse->context_set_source_mute_by_index(session.context, microphone.index,
+                                                                       muted ? 1 : 0, &Session::OnSuccess, &success),
+                               reason, success)) {
+            if (all) error = reason;
+            all = false;
+        }
+    }
+    return all;
 }
 
 } // namespace DesktopShellBackend

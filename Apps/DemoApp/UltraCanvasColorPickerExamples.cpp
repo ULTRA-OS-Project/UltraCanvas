@@ -1,16 +1,5 @@
 // Apps/DemoApp/UltraCanvasColorPickerExamples.cpp
 // Demonstration of the comprehensive colour picker widget.
-// Version: 1.8.0 - the variants row shows the save-space layout (SetSaveSpace) of the
-//                  colour circle, with the design selector
-// Version: 1.7.0 - the slider design shows its transparency bar; the comments
-//                  name the three sliders
-// Version: 1.6.0 - the shared page look (UltraCanvasDemoPageKit): cards and
-//                  wrapping rows instead of fixed columns, captions sized to fit
-// Version: 1.5.0 - the colour + intensity sliders sit in a toolbox column with a
-//                  palette: design selector, collapsible channels, auto height
-// Version: 1.4.0 - the full picker shows the design selector
-// Version: 1.3.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

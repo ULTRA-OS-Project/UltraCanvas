@@ -7,20 +7,20 @@
 // it is what the blocking calls use, and the fallback when the socket drops.
 // Frames that arrive before the prompt_id is known are queued rather than
 // dropped: ComfyUI starts talking as soon as the socket opens.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "ComfyUIRun.h"
 
 #include "UltraAIJobPoll.h"
 #include "UltraAIMultipart.h"
+#include "UltraAIOwnUse.h"
 
 #include <atomic>
 #include <cctype>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <sstream>
@@ -95,7 +95,7 @@ bool Submit(const RunContext& ctx, const json& graph, std::string& outPromptId,
     net.url       = ctx.baseUrl + "/prompt";
     net.timeoutMs = ctx.timeoutMs;
     net.headers   = Headers(ctx, /*json=*/true);
-    net.body      = body.dump();
+    net.body      = Dump(body);
 
     Error transportError;
     TransportResponse resp = ctx.transport->Request(net, &transportError);
@@ -535,6 +535,8 @@ bool UploadImage(const RunContext& ctx, const MediaBlob& blob,
 bool RunGraph(const RunContext& ctx, const json& graph,
               const ComfyCancelledFn& isCancelled, const ComfyEmitFn& onEvent,
               std::vector<OutputRef>& outRefs, Error* outError) {
+    // The server works on this after the request that started it has ended.
+    const std::shared_ptr<void> use = OwnUse::Begin();
     if (ctx.useWebSocket) {
         return RunWithWebSocket(ctx, graph, isCancelled, onEvent, outRefs,
                                 outError);

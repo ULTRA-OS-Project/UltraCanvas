@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppProperties.cpp
 // An application's Properties window. See the header.
-// Version: 1.0.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppProperties.h"

@@ -1,23 +1,9 @@
 // core/UltraCanvasColorPicker.cpp
 // Implementation of the comprehensive colour picker widget.
-// Version: 1.11.0 - the design names, the Channels line and the tooltips in the person's language (Tr)
-// Version: 1.10.0 - SetSurfacePreview: a palette swatch hovered floods the surface
-// Version: 1.9.0 - SetShowBackgroundColor: a foreground-only picker
-// Version: 1.8.0 - the design selector offers the colour + brightness sliders too;
-//                  the HSV/HSL/RGB tabs collapse with the channel sliders;
-//                  SetAutoHeight: the widget's height follows its content;
-//                  onSlidersExpandedChanged reports the user opening or folding them
-// Version: 1.7.0 - ColorPickerStyle::Light()
-// Version: 1.6.1 - the HSV/HSL/RGB dropdown is a real UltraCanvasDropdown, not painted
-// Version: 1.6.0 - optional design selector: a dropdown in the top-right corner
-//                  (colour circle / colour slider + square / colour rectangle)
-// Version: 1.5.1 - the SV / hue x lightness marker is grabbed where it
-//                  overhangs the area; every drag captures the mouse
-// Version: 1.5.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorPicker.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
@@ -220,7 +206,7 @@ namespace UltraCanvas {
         ds.itemSelectedColor = style.accentColor.WithAlpha(110);
         ds.fontFamily = style.fontFamily;
         ds.fontSize = Scaled(style.fontSize);
-        ds.cornerRadius = Scaled(style.cornerRadius);
+        ds.cornerRadius = style.cornerRadius < 0.0f ? style.cornerRadius : CornerRadius();
         ds.paddingLeft = Scaled(8.0f);
         ds.paddingRight = Scaled(12.0f);
         ds.arrowSize = Scaled(7.0f);
@@ -694,10 +680,12 @@ namespace UltraCanvas {
 
         // Transparent tile in the free bottom-left corner (below the
         // foreground swatch, left of the background swatch), bottom-aligned
-        // with the background swatch.
+        // with the background swatch. Without the alpha channel the picker
+        // is of opaque colours and has no tile.
         const float transSize = swatch * 0.38f;
-        transparentRect = Rect2Df(x0, swatchTop + pairSpan - transSize,
-                                  transSize, transSize);
+        transparentRect = showAlpha ? Rect2Df(x0, swatchTop + pairSpan - transSize,
+                                              transSize, transSize)
+                                    : Rect2Df();
 
         // Eyedropper (screen colour picker) sits just right of the background
         // swatch, bottom-aligned with it, as tall as the text fields (the hex
@@ -1210,11 +1198,13 @@ namespace UltraCanvas {
         ctx->SetStrokeWidth(1.0);
 
         // Transparent tile: a plain checkerboard.
-        DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
-        ctx->SetStrokePaint(style.borderColor);
-        ctx->SetStrokeWidth(1.0);
-        ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
-                                   transparentRect.width, transparentRect.height));
+        if (showAlpha) {
+            DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
+            ctx->SetStrokePaint(style.borderColor);
+            ctx->SetStrokeWidth(1.0);
+            ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
+                                       transparentRect.width, transparentRect.height));
+        }
         if (!showBackground) return;
 
         // Swap symbol: bent double-headed arrow in the corner between the two
@@ -1240,10 +1230,10 @@ namespace UltraCanvas {
         Rect2Dd r(screenPickRect.x, screenPickRect.y,
                   screenPickRect.width, screenPickRect.height);
         ctx->SetFillPaint(screenPickActive ? style.panelColor : style.fieldColor);
-        ctx->FillRoundedRectangle(r, Scaled(style.cornerRadius));
+        ctx->FillRoundedRectangle(r, CornerRadius());
         ctx->SetStrokePaint(screenPickActive ? style.accentColor : style.fieldBorderColor);
         ctx->SetStrokeWidth(screenPickActive ? 1.5 : 1.0);
-        ctx->DrawRoundedRectangle(r, Scaled(style.cornerRadius));
+        ctx->DrawRoundedRectangle(r, CornerRadius());
 
         // Eyedropper glyph: a diagonal barrel with a squeeze-bulb at the top-right
         // and a pointed tip at the bottom-left.
@@ -1270,15 +1260,13 @@ namespace UltraCanvas {
                                            hexLabelRect.width, hexLabelRect.height));
 
         bool editing = (editField == EditField::Hex);
-        ctx->SetFillPaint(style.fieldColor);
-        ctx->FillRoundedRectangle(Rect2Dd(hexFieldRect.x, hexFieldRect.y,
-                                          hexFieldRect.width, hexFieldRect.height),
-                                  Scaled(style.cornerRadius));
-        ctx->SetStrokePaint(editing ? style.accentColor : style.fieldBorderColor);
-        ctx->SetStrokeWidth(editing ? 1.5 : 1.0);
-        ctx->DrawRoundedRectangle(Rect2Dd(hexFieldRect.x, hexFieldRect.y,
-                                          hexFieldRect.width, hexFieldRect.height),
-                                  Scaled(style.cornerRadius));
+        ControlFrame frame;
+        frame.face = style.fieldColor;
+        frame.border = style.fieldBorderColor;
+        frame.radius = CornerRadius();
+        frame.focused = editing;
+        frame.focusColor = style.accentColor;
+        DrawControlFrame(ctx, Rect2Dd(hexFieldRect.x, hexFieldRect.y, hexFieldRect.width, hexFieldRect.height), frame);
 
         if (editing) {
             RenderFieldEditor(ctx);
@@ -1286,7 +1274,7 @@ namespace UltraCanvas {
             SetFont(ctx);
             ctx->SetTextAlignment(TextAlignment::Left);
             ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-            ctx->DrawTextInRect(GetColor().ToHexStringWithAlpha(),
+            ctx->DrawTextInRect(HexText(),
                                 Rect2Dd(hexFieldRect.x + Scaled(8.0f), hexFieldRect.y,
                                         hexFieldRect.width - Scaled(12.0f), hexFieldRect.height));
         }
@@ -1296,14 +1284,14 @@ namespace UltraCanvas {
         const char* names[3] = {"HSV", "HSL", "RGB"};
         ctx->SetFillPaint(style.fieldColor);
         ctx->FillRoundedRectangle(Rect2Dd(tabRect.x, tabRect.y, tabRect.width, tabRect.height),
-                                  Scaled(style.cornerRadius));
+                                  CornerRadius());
         for (int i = 0; i < 3; ++i) {
             bool active = ((int)model == i);
             const Rect2Df& tb = tabRects[i];
             if (active) {
                 ctx->SetFillPaint(style.panelColor);
                 ctx->FillRoundedRectangle(Rect2Dd(tb.x + 1, tb.y + 1, tb.width - 2, tb.height - 2),
-                                          Scaled(style.cornerRadius));
+                                          CornerRadius());
             }
             SetFont(ctx, !active);
             ctx->SetTextAlignment(TextAlignment::Center);
@@ -1314,7 +1302,7 @@ namespace UltraCanvas {
         ctx->SetStrokePaint(style.fieldBorderColor);
         ctx->SetStrokeWidth(1.0);
         ctx->DrawRoundedRectangle(Rect2Dd(tabRect.x, tabRect.y, tabRect.width, tabRect.height),
-                                  Scaled(style.cornerRadius));
+                                  CornerRadius());
     }
 
     void UltraCanvasColorPicker::RenderSlidersHeader(IRenderContext* ctx) {
@@ -1335,7 +1323,7 @@ namespace UltraCanvas {
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         ctx->DrawTextInRect(slidersExpanded ? TrC("colour channels", "Channels")
-                                            : TrF("Channels  ({0})", GetColor().ToHexStringWithAlpha()),
+                                            : TrF("Channels  ({0})", HexText()),
                             Rect2Dd(hr.x + Scaled(18.0f), hr.y,
                                     hr.width - Scaled(20.0f), hr.height));
     }
@@ -1411,13 +1399,13 @@ namespace UltraCanvas {
     void UltraCanvasColorPicker::RenderValueBox(IRenderContext* ctx, int row,
                                                 bool editing, const std::string& text) {
         const Rect2Df& vb = rowValueRects[row];
-        ctx->SetFillPaint(style.fieldColor);
-        ctx->FillRoundedRectangle(Rect2Dd(vb.x, vb.y, vb.width, vb.height),
-                                  Scaled(style.cornerRadius));
-        ctx->SetStrokePaint(editing ? style.accentColor : style.fieldBorderColor);
-        ctx->SetStrokeWidth(editing ? 1.5 : 1.0);
-        ctx->DrawRoundedRectangle(Rect2Dd(vb.x, vb.y, vb.width, vb.height),
-                                  Scaled(style.cornerRadius));
+        ControlFrame frame;
+        frame.face = style.fieldColor;
+        frame.border = style.fieldBorderColor;
+        frame.radius = CornerRadius();
+        frame.focused = editing;
+        frame.focusColor = style.accentColor;
+        DrawControlFrame(ctx, Rect2Dd(vb.x, vb.y, vb.width, vb.height), frame);
 
         float aw = showValueSpinners ? Scaled(14.0f) : 0.0f;
         if (showValueSpinners) {
@@ -1662,7 +1650,7 @@ namespace UltraCanvas {
                 Changed(false);
                 return true;
             }
-            if (transparentRect.Contains(p)) {
+            if (showAlpha && transparentRect.Contains(p)) {
                 // Left/Select: foreground transparent; right/Adjust: background.
                 // The colour is kept, only its alpha goes to 0, so raising the
                 // alpha again brings the colour back.
@@ -1806,7 +1794,8 @@ namespace UltraCanvas {
         if (label == "G")   return Tr("Green (0–255)");
         if (label == "B")   return Tr("Blue (0–255)");
         if (label == "A")   return Tr("Alpha / Opacity (0–255)");
-        if (label == "Hex") return Tr("Hex colour code (#RRGGBB or #RRGGBBAA)");
+        if (label == "Hex") return showAlpha ? Tr("Hex colour code (#RRGGBB or #RRGGBBAA)")
+                                             : Tr("Hex colour code (#RRGGBB)");
         return "";
     }
 
@@ -1846,7 +1835,7 @@ namespace UltraCanvas {
         }
 
         // Transparent tile.
-        if (text.empty() && showColorWheel && over(transparentRect)) {
+        if (text.empty() && showColorWheel && showAlpha && over(transparentRect)) {
             text = showBackground
                    ? Tr("Transparent: click for the foreground, right-click for the background")
                    : Tr("Transparent");
@@ -2143,9 +2132,13 @@ namespace UltraCanvas {
     // ===================================================================
     // Inline editing
     // ===================================================================
+    std::string UltraCanvasColorPicker::HexText() const {
+        return showAlpha ? GetColor().ToHexStringWithAlpha() : GetColor().ToHexString();
+    }
+
     std::string UltraCanvasColorPicker::CurrentFieldText(EditField field) const {
         switch (field) {
-            case EditField::Hex:      return GetColor().ToHexStringWithAlpha();
+            case EditField::Hex:      return HexText();
             case EditField::Channel0: return FormatChannel(0);
             case EditField::Channel1: return FormatChannel(1);
             case EditField::Channel2: return FormatChannel(2);
@@ -2283,7 +2276,9 @@ namespace UltraCanvas {
                     unsigned long r = std::stoul(hex.substr(0, 2), nullptr, 16);
                     unsigned long g = std::stoul(hex.substr(2, 2), nullptr, 16);
                     unsigned long b = std::stoul(hex.substr(4, 2), nullptr, 16);
-                    unsigned long a = (hex.size() == 8)
+                    // Without the alpha channel an eight-digit code pasted in
+                    // gives its colour; its last two digits are not taken.
+                    unsigned long a = (hex.size() == 8 && showAlpha)
                                       ? std::stoul(hex.substr(6, 2), nullptr, 16) : alpha;
                     SetColor(Color((uint8_t)r, (uint8_t)g, (uint8_t)b, (uint8_t)a), true);
                 }

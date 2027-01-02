@@ -216,6 +216,7 @@ The shape of it (the names and numbers are made up):
 MyApp crashed: exception 0xC0000005 (ACCESS_VIOLATION) at
 0x00007FFB1212C86D (libUltraCanvas.dll+0x12C86D UltraCanvas::UltraCanvasExample::Update+0x3D)
 in C:\Apps\MyApp\libUltraCanvas.dll. Windows 11 (10.0 build 26200)
+Crashed on the interface's thread (4120).
 Call stack:
   #0 libUltraCanvas.dll+0x12C86D UltraCanvas::UltraCanvasExample::Update+0x3D
   #1 libUltraCanvas.dll+0x12F0A2 UltraCanvas::UltraCanvasExample::OnEvent+0x5B2
@@ -232,14 +233,104 @@ that call. The walk stops at a frame it cannot unwind, and is skipped for a
 stack overflow, whose filter runs on what is left of the exhausted stack;
 ARM64 builds name the faulting function without the call stack.
 
-**The crash dump.** The same filter writes a minidump before it shows the
-message box, and the box (and the log line after the crash line) names the
-file:
+The box shows the first ten callers and, below them, the first four that are
+the program's own code (the `.exe` or `libUltraCanvas.dll`): a crash in
+FreeType is sixteen callers of FreeType, cairo and Pango away from the function
+that drew the text. The `.txt` beside the dump and the log have up to 48.
+
+**Which thread, and what the others were doing.** Every report says whether the
+interface's thread crashed or another one, and where each of the others was. A
+crash in code that is right is often another thread's doing - it closed or
+freed what this one was reading - and the crashed thread alone then shows only
+the victim (the names and numbers are made up):
+
+```
+Crashed on a background thread (7304, "page worker").
+Call stack:
+  #0 libfreetype-6.dll+0x2C4C ft_hash_num_lookup+0x3C
+  ...
+  #19 libUltraCanvas.dll+0x3A1180 UltraCanvas::RenderContextCairo::DrawTextLayout+0x1C0
+The interface's thread (4120) meanwhile:
+  #0 libfreetype-6.dll+0x1B20 FT_Done_Face+0x40
+  ...
+  #17 libUltraCanvas.dll+0x39F0A0 UltraCanvas::UCTextLayout::GetLayoutExtents+0x50
+Other threads: 1 at work, 11 waiting.
+```
+
+- *waiting* is a thread that stands in a system call which does nothing but
+  wait: an idle worker, a lock, the message loop. Everything else is *at work*.
+- *crashed in the same moment* is a thread that crashed while this report was
+  being made. There is one report for all of them.
+- The name is the one the thread gave itself (`SetThreadDescription`, or
+  `pthread_setname_np`); most have none.
+- The box has room for the interface's thread and one more: one that crashed
+  too, else one at work. The `.txt` and the log list up to 64.
+
+The other threads are looked at first of all, before the dump is written, and
+still run on for the fraction of a millisecond that takes to begin: the
+function a busy thread is shown in may be a few after the one that did the
+harm. A thread of the reporter's own, which waits from the start of the
+program, stops them one at a time and lets each go on at once; after three
+seconds the report goes on with what it has, so a thread stopped while it held
+a lock cannot hold up the report.
+
+**A program that ended itself.** `abort()` is no fault, so there is no address
+to name; the report gives the reason instead, and the call stack the way there
+(the names and numbers are made up):
+
+```
+MyApp crashed: the program ended itself (abort). Windows 11 (10.0 build 26200)
+Reason: a C++ exception that nothing could catch: std::bad_alloc
+Crashed on a background thread (7304).
+Call stack:
+  #0 libUltraCanvas.dll+0x3A71C4 UltraCanvas::(anonymous namespace)::AbortReporter+0x34
+  #1 ucrtbase.dll+0x220BD raise+0xED
+  #2 ucrtbase.dll+0x25DCF abort+0x1F
+  ...
+  #9 libUltraCanvas.dll+0x12F0A2 UltraCanvas::UltraCanvasExample::Load+0x5B2
+Memory: 7912 MB in use by the program; 24102 of 24410 MB by all
+```
+
+Everything that ends in `abort()` arrives here:
+
+- a C++ exception that nothing catches - on a worker thread, or leaving a
+  destructor or a `noexcept` function. The reason is the exception's text.
+- a `std::thread` destroyed while it still runs, a failed `assert()`, a pure
+  virtual call.
+- a GLib fatal error. A block of memory GLib (and with it libvips and Pango)
+  cannot get is one.
+
+`HEAP_CORRUPTION` (0xC0000374) is the other end Windows makes without asking
+the filter: the program wrote outside a block of memory or freed one twice.
+The call stack names the code that noticed, which is rarely the code that did
+it.
+
+The *Memory* line is in every report: what the program had committed, and what
+all programs had of what the system can give. The second pair close together
+means the system had run out, which ends several programs in the same moment.
+
+Up to version 1.2.1 of the reporter these ends closed the window with no
+message, no log line and no dump. A stack overflow could do the same: its
+report runs on what is left of the exhausted stack, which Windows keeps to a
+few kilobytes unless asked for more. The interface's thread now asks for
+128 KB; any other thread has Windows' own reserve, so its stack overflow may
+go unreported.
+`CrashReporterTest` crashes a program in each of these ways on the Windows CI
+rows, with other threads at work, waiting and crashing beside it.
+
+**The crash dump.** The reporter writes a minidump before it shows the
+message box, and beside it the report as text, with every thread. The box
+names both files:
 
 ```
 Crash dump: C:\Users\me\AppData\Local\UltraCanvas\CrashDumps\UltraFiler-20261001-143052-4120.dmp
-Attach it to the bug report.
+This report with every thread: C:\Users\me\AppData\Local\UltraCanvas\CrashDumps\UltraFiler-20261001-143052-4120.txt
+Attach both to the bug report.
 ```
+
+The `.txt` is a few kilobytes and holds no memory of the program, only the
+names of functions, modules and files; it is written even when the dump
+failed.
 
 That is `%LOCALAPPDATA%\UltraCanvas\CrashDumps\<app>-<date>-<time>-<pid>.dmp`
 — paste `%LOCALAPPDATA%\UltraCanvas\CrashDumps` into Explorer's address bar
@@ -249,7 +340,20 @@ what a debugger needs to say *where* the crash was and *how it got there*,
 and it is written with `MiniDumpWriteDump` from the `dbghelp.dll` every
 Windows ships (resolved at startup, since a crash handler can load nothing).
 Expect a few to a few tens of megabytes; a full memory dump is deliberately
-not taken. To read one: open it in WinDbg (`File → Open Crash Dump`, then
+not taken.
+
+A second process writes it: the program starts itself once more with
+`--ultracanvas-write-crash-dump ...`, and that process writes the dump while
+it is still loading, before any code of the application runs, and ends. It
+opens no window and writes only dumps of its own program. When it meets the
+crashed program in the middle of loading a library it tries again, up to 20
+times; if that fails too, the report is written without a dump. Up to version
+1.3.0 of the reporter the crashed program wrote the dump itself, which stops
+its other threads; when one of them was just allocating memory or loading a
+library, the program hung with an empty dump instead of ending. It still
+writes it itself where no second process can be started.
+
+To read one: open it in WinDbg (`File → Open Crash Dump`, then
 `!analyze -v`; `.ecxr` and `k` for the faulting stack), or in Visual Studio
 (`File → Open`, *Debug with Native Only*). With the matching `.pdb` or the
 unstripped build beside it the stack has names; without them it still has
@@ -261,15 +365,15 @@ Two variables adjust it:
 | Variable | Effect |
 |---|---|
 | `ULTRACANVAS_CRASH_DUMP_DIR` | Another folder for the dumps (created if missing). |
-| `ULTRACANVAS_NO_CRASH_DUMP=1` | Write none - a test runner, a process that must not leave files behind. |
+| `ULTRACANVAS_NO_CRASH_DUMP=1` | Write no dump and no text - a test runner, a process that must not leave files behind. |
 
 Windows' own dumps are a separate mechanism and off by default for a desktop
 program: Windows Error Reporting only keeps a `Report.wer` (the exception code
 and the faulting module, no stack) under `%LOCALAPPDATA%\Microsoft\Windows\WER\ReportArchive`,
 and **Event Viewer → Windows Logs → Application** records the same two facts
 as an *Application Error* event. A second dump from Windows itself, for a
-crash the filter could not reach (one in the loader, or before
-`InstallWindowsCrashReporter` ran), needs the LocalDumps registry key:
+crash the reporter could not see (one in the loader, one before
+`InstallWindowsCrashReporter` ran, or a direct `__fastfail`), needs the LocalDumps registry key:
 
 ```
 reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\UltraFiler.exe" /v DumpFolder /t REG_EXPAND_SZ /d "%LOCALAPPDATA%\CrashDumps" /f
@@ -548,6 +652,19 @@ and draws a box for any character its font lacks. The debug log
 (`ULTRACANVAS_DEBUG_LOG`) names the map: "UltraCanvas: text font map
 PangoCairoFcFontMap ...".
 
+One thread at a time is in the text engine. A font map belongs to its thread,
+the font files under it do not: cairo keeps ten of them open for the whole
+process, and to open another it closes one without making sure that no other
+thread is about to read it. An application that drew text on two threads with
+more than ten font files between them - a file dialog's thumbnails next to its
+labels - could end in an access violation inside `libfreetype-6.dll`, below
+`FT_Load_Glyph` and `cairo_scaled_font_glyph_extents`, with a different
+function on top from one crash to the next. `TextEngineLock`
+(`libspecific/Cairo/TextEngineLock.h`) is held around every layout, drawing
+and release of text, and the UI thread goes before the others. Code that calls
+Pango, or draws text through cairo or librsvg, without going through
+`IRenderContext` and `ITextLayout` has to hold it too.
+
 An application that starts but takes ten seconds to show anything - its
 console window alone on screen, or nothing - spends that time in one of
 three places: the framework's own initialisation, the application's start-up
@@ -787,8 +904,8 @@ The **exit watchdog** ends that. When the main loop has ended,
 `UltraCanvasWindowsApplication` arms it (`ArmWindowsExitWatchdog()`); if the
 process is still there ten seconds later, it writes where the main thread
 stood and ends the process with exit code 124. The report goes to the
-`ULTRACANVAS_DEBUG_LOG` file when one is set, and always beside a minidump of
-every thread in the crash-dump folder:
+`ULTRACANVAS_DEBUG_LOG` file when one is set, and always to the crash-dump
+folder, beside a minidump of every thread:
 
 ```
 %LOCALAPPDATA%\UltraCanvas\CrashDumps\UltraFiler-exit-20261025-090836-264.txt
@@ -891,7 +1008,7 @@ bool        AttachParentConsole();
 bool        ReleaseOwnConsole();     // closes a console only this process is attached to, unless debugOutput is on
 std::string GetWindowsVersionString();
 void        LogWindowsStartupBanner(const std::string& appName);
-void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, the log line and the minidump
+void        InstallWindowsCrashReporter(const std::string& appName);   // the filter, abort(), a corrupted heap: the log line, the minidump, the box
 void        ReportWindowsStartupFailure(const std::string& stage, const std::string& detail);
 std::string DescribeWin32Error(unsigned long error);
 void        ArmWindowsExitWatchdog();      // RunAfterMainLoop(): end the process if it does not end

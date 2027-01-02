@@ -12,7 +12,9 @@
 
     <!-- The phone's photos and videos, to read (UltraCanvasPhotoLibrary).
          Asked for from the app's first page, not at start. No INTERNET:
-         nothing leaves the phone, and Android sees to it. -->
+         nothing leaves the phone, and Android sees to it; what the user
+         shares goes to the app they pick. Deleting and marking favourites
+         need no permission: Android asks each time. -->
     <!-- Android 13 and later. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
@@ -39,7 +41,7 @@
             android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
             android:label="UltraAlbum"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale"
             android:exported="true">
 
             <!-- libUltraAlbum.so, the UltraAlbum target on Android

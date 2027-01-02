@@ -4,25 +4,6 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
-# Version: 0.1.16 - ChatCubeForwardWindow.cpp (where forwarded messages go)
-# Version: 0.1.15 - ChatCubeLinks.cpp (the web addresses in a message's words)
-# Version: 0.1.14 - ChatCubeSheet.cpp (menus as sheets on a phone); iOS: iPhone and iPad (the iPad-only
-#                   UIDeviceFamily override is gone)
-# Version: 0.1.13 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
-# Version: 0.1.12 - ChatCubeAlerts.cpp: the chime and the desktop notification of a new message; UltraMessage
-#                   (the bus the notification goes on) where there is one
-# Version: 0.1.11 - rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
-# Version: 0.1.10 - ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
-# Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
-# Version: 0.1.8 - ChatCubeFeatures.cpp, ChatCubeEmoji.cpp, ChatCubeLocationWindow.cpp: the feature icons
-# Version: 0.1.7 - Android: libChatCube.so with the providers linked in (android/)
-# Version: 0.1.6 - ChatCubeGroupWindow.cpp (the group editor)
-# Version: 0.1.5 - the Mastodon module built with ChatCube
-# Version: 0.1.4 - ChatCubeControls.cpp, ChatCubeProfileWindow.cpp (Edit profile)
-# Version: 0.1.3 - ChatCubeSettings.cpp and ChatCubeSettingsWindow.cpp: the Settings window
-# Version: 0.1.2 - VideoFX, when it is built, for the preview pictures of videos sent
-# Version: 0.1.1 - ChatCubeTheme.cpp
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)
@@ -36,7 +17,9 @@ endif()
 
 set(CHATCUBE_SOURCES
     main.cpp
+    ui/ChatCubeAddMembersWindow.cpp
     ui/ChatCubeAlerts.cpp
+    ui/ChatCubeCloud.cpp
     ui/ChatCubeSettings.cpp
     ui/ChatCubeSettingsWindow.cpp
     ui/ChatCubeSheet.cpp
@@ -44,17 +27,33 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeEmoji.cpp
     ui/ChatCubeLocationWindow.cpp
     ui/ChatCubeLinks.cpp
+    ui/ChatCubeMarkdown.cpp
+    ui/ChatCubeMessageWindow.cpp
+    ui/ChatCubePeoplePicker.cpp
+    ui/ChatCubeScreenShare.cpp
     ui/ChatCubeLottie.cpp
     ui/ChatCubeKeptChats.cpp
     ui/ChatCubeControls.cpp
+    ui/ChatCubeCallDevices.cpp      # the microphone, speaker and camera chosen and tried
+    ui/ChatCubeSounds.cpp           # the ring, the calling tone and the other sounds
+    ui/ChatCubeSpelling.cpp         # the message field: marked, corrected, in the language it is written in
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
     ui/ChatCubeUserWindow.cpp
+    ui/ChatCubeRules.cpp            # the house rules, a report's reasons, the terms' texts
+    ui/ChatCubeTermsPage.cpp        # the terms accepted and the rules ticked, before an ID is made
+    ui/ChatCubeLegalWindow.cpp      # the terms and the privacy declaration, to read
+    ui/ChatCubeReportWindow.cpp     # somebody reported to the relay's operator
     ui/ChatCubeForwardWindow.cpp
     ui/ChatCubeTheme.cpp
+    ui/ChatCubeTranslation.cpp
     ui/ChatCubeViews.cpp
     ui/ChatCubeWindow.cpp
 )
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ChatCubeLegalTexts.cmake)
+chatcube_legal_texts(_cc_legal_texts)
+list(APPEND CHATCUBE_SOURCES ${_cc_legal_texts})
+unset(_cc_legal_texts)
 
 # Where no module can be loaded at run time - an APK has no folder to load
 # from, iOS loads no code at all - the providers are linked into the app and
@@ -133,13 +132,48 @@ target_include_directories(ChatCube PRIVATE
     ${ULTRACANVAS_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/ui)
+# Files larger than the relay takes go through the ULTRA OS Cloud
+# (ui/ChatCubeCloud.h), by UltraCloud's engine. On a phone the module is off
+# (the root CMakeLists.txt), and only its engine is built here, for fetching
+# such a file: that needs no account, and signing in to one is still to come.
+# Linked before the core library, whose UltraCanvasJSON it needs.
+if(NOT TARGET UltraCloud AND CHATCUBE_LINK_PROVIDERS AND TARGET UltraDatabase AND TARGET UltraVault)
+    add_subdirectory(${CMAKE_SOURCE_DIR}/UltraCloud ${CMAKE_BINARY_DIR}/UltraCloud EXCLUDE_FROM_ALL)
+endif()
+if(TARGET UltraCloud)
+    target_link_libraries(ChatCube PRIVATE UltraCloud)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAVE_ULTRACLOUD=1)
+    if(NOT ANDROID AND NOT IOS)
+        target_compile_definitions(ChatCube PRIVATE CHATCUBE_CLOUD_SIGN_IN=1)
+    endif()
+else()
+    message(STATUS "  ChatCube: UltraCloud not built (no files larger than 64 MB)")
+endif()
 target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC UltraNet)
+# The profile picture may be any drawing or 3D model a format plugin reads. A
+# phone, where the picture is a photo, is spared their size.
+if(TARGET UltraCanvasAllFormats AND NOT ANDROID AND NOT IOS)
+    target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 # A new message's notification on the desktop goes on the UltraMessage bus,
 # which hands it to the desktop's notification service (ChatCubeAlerts.h);
 # without it the chime and the taskbar still tell.
 if(TARGET UltraMessage)
     target_link_libraries(ChatCube PRIVATE UltraMessage)
     target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAVE_ULTRAMESSAGE=1)
+endif()
+# Translate in a message's menu: UltraAI's offline translator, that one
+# adapter alone - it needs the module's headers, neither its registry nor
+# another provider. It is in the build whether or not ULTRAAI_ADAPTER_MARIAN
+# offers it to the other applications; it brings no language along and
+# fetches none by itself. Without UltraAI there is no Translate.
+if(TARGET UltraAI AND NOT TARGET UltraAI_AdapterMarian)
+    add_subdirectory("${CMAKE_SOURCE_DIR}/UltraAI/adapters/marian"
+                     "${CMAKE_CURRENT_BINARY_DIR}/translator" EXCLUDE_FROM_ALL)
+endif()
+if(TARGET UltraAI_AdapterMarian)
+    target_link_libraries(ChatCube PRIVATE UltraAI_AdapterMarian)
+    target_compile_definitions(ChatCube PRIVATE CHATCUBE_HAS_TRANSLATION=1)
 endif()
 # The preview picture of a video sent comes from VideoFX; without it, videos
 # go without one.
@@ -156,7 +190,7 @@ endif()
 option(CHATCUBE_BUNDLED_RLOTTIE "Build the bundled rlottie when the system has none" ON)
 find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
-    pkg_check_modules(CHATCUBE_RLOTTIE QUIET IMPORTED_TARGET rlottie)
+    pkg_check_modules(CHATCUBE_RLOTTIE QUIET IMPORTED_TARGET GLOBAL rlottie)
 endif()
 find_package(ZLIB QUIET)
 set(_chatcube_rlottie_src ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/rlottie)
@@ -268,7 +302,7 @@ if(IOS)
             "ChatCube connects straight to the people you chat with when they are on the same network."
             "$<TARGET_BUNDLE_DIR:ChatCube>/Info.plist"
         VERBATIM)
-    foreach(_cc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+    foreach(_cc_dir IN ITEMS media/fonts media/icons media/appicon)
         if(EXISTS "${CMAKE_SOURCE_DIR}/${_cc_dir}")
             add_custom_command(TARGET ChatCube POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -278,6 +312,9 @@ if(IOS)
         endif()
     endforeach()
     unset(_cc_dir)
+    # Its own translations, not every application's (cmake/UltraCanvasLocale.cmake).
+    ultracanvas_bundle_locale(ChatCube
+        DESTINATION "$<TARGET_BUNDLE_DIR:ChatCube>/share/media/locale")
 endif()
 
 string(REPLACE ";" ", " _cc_linked_text "${_cc_linked_providers}")

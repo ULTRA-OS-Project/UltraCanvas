@@ -1,12 +1,5 @@
 // include/UltraCanvasEvent.h - Enhanced Version
 // Event system for UltraCanvas Framework with Linux optimizations
-// Version: 2.6.0 - UCEvent::heldButtons: the mouse buttons held during a MouseMove, where the
-//                  platform says (Windows, X11) - a press whose release went to another window
-// Version: 2.5.0 - UCEvent::wheelNotches: how far the wheel or the touchpad really moved, in notches
-//                  and fractions of one, where the platform measures it (Windows, macOS)
-// Version: 2.4.0 - UCEvent::fromTouch: a mouse event a touch backend made from a finger
-// Version: 2.3.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #ifndef ULTRA_CANVAS_EVENT_H
@@ -320,12 +313,29 @@ namespace UltraCanvas {
         // wheelDelta - 1.0 for one detent, a fraction for a touchpad's or a
         // free-spinning wheel's small step, which wheelDelta can only round
         // up to a whole one. Set where the platform measures it (Windows:
-        // WM_MOUSEWHEEL's delta over WHEEL_DELTA; macOS: a trackpad's points);
-        // 0 where it reports whole steps only (X11's wheel buttons) or counts
-        // them itself (Wayland, the web), and on an event made by hand: the
-        // handler goes by wheelDelta then. A handler that moves by an amount
-        // (a zoom) reads this; one that moves by steps keeps to wheelDelta.
+        // WM_MOUSEWHEEL's delta over WHEEL_DELTA; macOS: a trackpad's points;
+        // Wayland: the axis value; the web: the wheel event's delta); 0 where
+        // it reports whole steps only (X11's wheel buttons, Android, iOS) and
+        // on an event made by hand.
+        //
+        // The application sorts a measured event out before any element sees
+        // it (UltraCanvasApplicationBase::DispatchEvent): an element that
+        // takes travel gets it through OnWheelTravel, every other one gets a
+        // MouseWheel event with whole steps in wheelDelta - and wheelNotches
+        // 0 - each time the travel adds up to one. So OnEvent never sees a
+        // fraction: code that reads wheelDelta there is right as it stands.
         float wheelNotches = 0.0f;
+        // The travel came from fingers on a touch surface, where the platform
+        // says so (Wayland: the axis source finger or continuous). Its
+        // notches are the platform's own count, which scrolling keeps; a zoom
+        // takes a third of them (UltraCanvasWheelZoomStep), as a swipe covers
+        // many more of them than a hand turns a wheel.
+        bool wheelTouchpad = false;
+        // What a wheel handler moves by, in notches: the measured travel
+        // where there is one, the whole steps otherwise.
+        float WheelTravel() const {
+            return wheelNotches != 0.0f ? wheelNotches : static_cast<float>(wheelDelta);
+        }
         float pressure = 1.0f;               // Touch pressure (0.0-1.0)
         // MouseMove: the mouse buttons held down as it moved, UCMouseButton
         // values or'ed together (0 = none); -1 where the platform does not
@@ -368,6 +378,20 @@ namespace UltraCanvas {
 
         // Modifier keys
         bool ctrl = false, shift = false, alt = false, meta = false;
+
+        // Whether this key press may type its text. With Super (a Mac's
+        // Command) or Ctrl held it is a shortcut - Super+Space is the next
+        // keyboard layout, not a space - and so it is with Alt, but on a Mac:
+        // Option makes characters there (@, the Euro sign), in the browser
+        // too, which does not say what it runs on. AltGr is reported as no
+        // modifier at all.
+        bool MayTypeText() const {
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+            return !ctrl && !meta;
+#else
+            return !ctrl && !meta && !alt;
+#endif
+        }
 
         // Timing (useful for double-click detection, animations)
         std::chrono::steady_clock::time_point timestamp = std::chrono::steady_clock::now();

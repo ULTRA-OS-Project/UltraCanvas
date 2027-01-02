@@ -27,7 +27,11 @@
    - A product's gallery (data-gallery): a thumbnail shows its picture as
      the main one, which opens the detail view.
 
-   Version: 0.4.0 - the detail view of the pictures, the gallery */
+   - The account's doors: a form with data-shield (making an account, the
+     confirmation link again, a new password, signing in) asks, when it is sent, whether
+     this network has to solve a puzzle first (accounts/shield.py), solves it
+     (shield.js) and sends the form with the solution. Mostly there is none,
+     and the form goes as it would without the script. */
 (function () {
   "use strict";
 
@@ -311,7 +315,63 @@
     });
   }
 
-  // "Not this one again" on an advertisement: remembered in this browser
+  /* The account's doors. Asked when the form is sent, not when the page
+     opens: the puzzle is for the address typed. Anything that goes wrong
+     here sends the form as it is - the server says what it needs. */
+  function setUpShield() {
+    Array.prototype.forEach.call(document.querySelectorAll("form[data-shield]"), function (form) {
+      var busy = false;
+      form.addEventListener("submit", function (event) {
+        var email = form.querySelector("input[name=email], input[name=username]");
+        var token = form.querySelector("input[name=csrfmiddlewaretoken]");
+        if (busy || form.dataset.shieldSolved || !window.UltraShield || !window.fetch || !email || !email.value || !token) return;
+        event.preventDefault();
+        busy = true;
+        var button = form.querySelector("button[type=submit]");
+        function send() {
+          form.dataset.shieldSolved = "1";
+          if (button) button.disabled = false;
+          form.submit();
+        }
+        function field(name, value) {
+          var input = form.querySelector("input[name=" + name + "]");
+          if (!input) {
+            input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            form.appendChild(input);
+          }
+          input.value = value;
+        }
+        var body = new URLSearchParams();
+        body.set("door", form.dataset.shield);
+        body.set("email", email.value);
+        body.set("csrfmiddlewaretoken", token.value);
+        fetch(form.dataset.shieldUrl, { method: "POST", body: body, credentials: "same-origin" })
+          .then(function (answer) { return answer.ok ? answer.json() : { bits: 0 }; })
+          .then(function (puzzle) {
+            if (!puzzle.bits || !puzzle.challenge || puzzle.algorithm !== "sha256" || puzzle.bits > 32) return send();
+            // Said under the button, which waits: a status line, not a label.
+            if (button) {
+              button.disabled = true;
+              var status = document.createElement("div");
+              status.className = "form-text";
+              status.setAttribute("role", "status");
+              status.textContent = "One moment: your browser is doing a short calculation\u2026";
+              button.insertAdjacentElement("afterend", status);
+            }
+            window.UltraShield.solve(puzzle.challenge, puzzle.bits, function (nonce) {
+              field("shield_challenge", puzzle.challenge);
+              field("shield_nonce", nonce);
+              send();
+            });
+          })
+          .catch(send);
+      });
+    });
+  }
+
+  // "Hide this ad" on an advertisement: remembered in this browser
   // and nowhere else. The store is not told, so it cannot know who hid what;
   // it is this page that leaves the card out.
   function setUpAds() {
@@ -321,7 +381,7 @@
     function leaveOut(card) {
       var row = card.closest(".col") || card, section = row.closest(".ad-row");
       row.remove();
-      if (section && !section.querySelector("[data-ad]")) section.remove();   // a row of advertisements with none left
+      if (section && !section.querySelector("[data-ad], [data-ad-place]")) section.remove();   // a row of advertisements with none left
     }
     document.querySelectorAll("[data-ad]").forEach(function (card) {
       if (hidden.indexOf(card.getAttribute("data-ad")) !== -1) { leaveOut(card); return; }
@@ -456,8 +516,56 @@
     thumbs.forEach(function (other) { if (other === thumb) other.setAttribute("aria-current", "true"); else other.removeAttribute("aria-current"); });
   });
 
+  // ------------------------------------------------- the form of a direct ad
+  // Its card beside it, as it is typed: the words, the website's name, the
+  // picture that was chosen - read here, not sent - and how much room is left.
+  function setUpAdForm() {
+    var form = document.querySelector("[data-ad-form]");
+    var card = form && form.querySelector("[data-ad-preview]");
+    if (!card) return;
+    all(card, "[data-preview]").forEach(function (shown) {
+      var field = form.querySelector("[name=" + shown.getAttribute("data-preview") + "]");
+      if (!field) return;
+      var empty = { headline: "Your headline", text: "One line about it", link: "example.com" }[field.name] || "";
+      function write() {
+        var value = field.value.trim();
+        if (field.name === "link") {
+          var host = /^(?:https?:\/\/)?([^\/?#]+)/i.exec(value);
+          value = host ? host[1].toLowerCase().replace(/^www\./, "") : "";
+        }
+        shown.textContent = value || empty;
+      }
+      field.addEventListener("input", write);
+      write();
+    });
+    all(form, "[data-count]").forEach(function (field) {
+      var left = document.createElement("div");
+      left.className = "form-text";
+      field.insertAdjacentElement("afterend", left);
+      function count() { left.textContent = Math.max(0, field.maxLength - field.value.length) + " characters left"; }
+      field.addEventListener("input", count);
+      count();
+    });
+    var file = form.querySelector("input[type=file]");
+    var frame = card.querySelector(".direct-picture");
+    var address = "";
+    if (file && frame) file.addEventListener("change", function () {
+      var chosen = file.files && file.files[0];
+      if (!chosen) return;
+      if (address) URL.revokeObjectURL(address);
+      address = URL.createObjectURL(chosen);
+      var img = document.createElement("img");
+      img.alt = "";
+      img.src = address;
+      frame.textContent = "";
+      frame.appendChild(img);
+    });
+  }
+
   setUpFields(document);
+  setUpShield();
   setUpUploads();
+  setUpAdForm();
   setUpAds();
   setUpCopy();
 })();

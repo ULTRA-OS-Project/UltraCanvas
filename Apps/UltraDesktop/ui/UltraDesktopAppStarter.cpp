@@ -1,39 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
-// Version: 0.10.3 - Open(over): measured and centred on the desktop's monitor, not on whichever
-//                   the platform first put the new window on
-// Version: 0.10.2 - the boxed cards' sub-category names smaller (8.5 px, was
-//                   11) and centred over their boxes
-// Version: 0.10.1 - a drop of applications and other files at once says
-//                   both in the status: how many were added, which were not
-// Version: 0.10.0 - the display switch as icons (cards first, the default),
-//                   the group headings smaller (their size a choice, the
-//                   card's heading); the settings button at the head's right
-//                   end; the cards' "boxed" style - each sub-category in a
-//                   box of its own; applications dropped on the window are
-//                   added (AddFiles), Remove from Apps window (RemoveApp, the
-//                   Delete key), Properties (ShowProperties) and the start
-//                   options every start uses
-// Version: 0.9.1 - an application's name on its tile in the regular weight,
-//                  not bold: bold is the headings'
-// Version: 0.9.0 - every tile on one grid of columns: a sub-category takes
-//                  its tiles' columns, and the group boxes share the columns
-//                  across the window; the icon's plate is a choice, off to
-//                  begin with; the page's width counts the scrollbar's track,
-//                  and the cards and boxes reach to 6 px of it, not a second
-//                  track's width short (kScrollbarGap)
-// Version: 0.8.0 - the tree beside a list again, as a third display; a
-//                  magnifier in the filter box
-// Version: 0.7.0 - group boxes as a second display, the switch to it; the
-//                  Pinned and ULTRA OS app suite groups
-// Version: 0.6.0 - a card per category, the window fitted to them and centred;
-//                  no tree-and-list view
-// Version: 0.5.0 - the colours from the theme in force (headings, the status, the
-//                  drag label), again when it changes while the window is open
-// Version: 0.4.0 - drag an application onto another category; Move to; folder categories
-// Version: 0.3.0 - categories, Recent, tiles and tree-and-list, read after the window is open
-// Version: 0.2.0 - pin to the taskbar
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppStarter.h"
@@ -226,12 +192,6 @@ TileGrid BoxGrid(float pageWidth) {
     return grid;
 }
 
-std::string Lower(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
-
 std::string IconsDir() {
     return NormalizePath(GetResourcesDir() + "media/icons/appstarter/");
 }
@@ -380,7 +340,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
     // The magnifier before the text, in the placeholder's colour.
     filterBox_->SetLeadingIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/search.svg"), 14);
     filterBox_->onTextChanged = [this](const std::string& text) {
-        filter_ = Lower(text);
+        filter_ = text;
         Rebuild();
     };
     filterBox_->layoutItem.SetFlexGrow(1.0f);
@@ -390,7 +350,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
     status_->SetTextColor(Roles().inkMuted);
     status_->layoutItem.SetFlexShrink(0.0f);
     head->AddChild(status_);
-    // The launcher's settings (UOS-Settings > Launcher > Display), at the
+    // The launcher's settings (UOS-Settings > Apps > Apps window), at the
     // head's right end: a gear, drawn in the text colour.
     if (hooks_.openSettings) {
         settingsButton_ = std::make_shared<UltraCanvasButton>("appsSettings", 0, 0, 28, 28, "");
@@ -403,7 +363,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
         style.hoverColor = Roles().hover;
         style.pressedColor = Roles().pressed;
         style.borderWidth = 0;
-        style.cornerRadius = 6;
+        style.cornerRadius = ThemeRadius::Control;
         settingsButton_->SetStyle(style);
         settingsButton_->SetTooltip(Tr("Settings of the Apps window"));
         settingsButton_->layoutItem.SetFlexShrink(0.0f);
@@ -562,12 +522,18 @@ void UltraDesktopAppStarter::SetOptions(const std::string& display, size_t split
     Rebuild();
 }
 
-void UltraDesktopAppStarter::Raise() {
+void UltraDesktopAppStarter::Raise(UltraCanvasWindowBase* over) {
     if (!window_) return;
+    if (window_->IsMinimized()) window_->Restore();
+    window_->MoveToScreenOfWindow(over);
     // Minimised or under other windows, it comes back (RaiseAndFocus
     // restores a minimised window), with the filter box ready to type in.
     window_->RaiseAndFocus();
     if (filterBox_) filterBox_->SetFocus(true);
+}
+
+void UltraDesktopAppStarter::Close() {
+    if (window_) window_->Close();
 }
 
 void UltraDesktopAppStarter::ShowApps(AppList apps) {
@@ -702,7 +668,7 @@ float UltraDesktopAppStarter::PageWidthOf(int windowWidth) const {
     // track was not counted until the grid needed the width to the pixel: a
     // line was reckoned 16 px wider than it was, and a tile too many.)
     const float track = tilesScroll_
-            ? static_cast<float>(tilesScroll_->GetContainerStyle().scrollbarStyle.trackSize) : 0.0f;
+            ? static_cast<float>(tilesScroll_->GetContainerStyle().scrollbarStyle.Gutter()) : 0.0f;
     return static_cast<float>(windowWidth) - 2 * kPagePadding - track - kScrollbarGap;
 }
 
@@ -803,7 +769,7 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
     const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
     GroupBoxVisualStyle look = GroupBoxVisualStyle::FromTheme(theme);
     look.contentPadding = kBoxPadding;
-    look.cornerRadius = 4.0f;
+    look.cornerRadius = ThemeRadius::Control;
     look.titleFont.fontSize = 12.0f;
 
     // One grid of columns for every box: a box across the window holds
@@ -1480,7 +1446,7 @@ void UltraDesktopAppStarter::ComposeApps() {
     if (addedAny) {
         // Among the installed ones, by name, as they are read.
         std::stable_sort(list->begin(), list->end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
-            return Lower(a.name) < Lower(b.name);
+            return UltraLocalisation::CompareText(a.name, b.name) < 0;
         });
     }
     apps_ = list;

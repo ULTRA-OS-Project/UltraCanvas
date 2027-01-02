@@ -2,13 +2,6 @@
 // Core data types for the UltraMail engine: accounts, folders, message
 // envelopes, message flags, and the per-account status rollup that drives the
 // account bar (unread today · unread before · waiting for reply).
-// Version: 0.8.0 - WarningStripOptions: which warnings the reading pane's strip shows
-// Version: 0.7.0 - AccountSecurity: how an account's new messages start out signed and encrypted
-// Version: 0.6.1 - HasServers: a JMAP account needs no outgoing server
-// Version: 0.6.0 - the protocol of the incoming server (IMAP or JMAP)
-// Version: 0.5.0 - a signature per account (plain text or HTML)
-// Version: 0.4.0 - the authentication method per server
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -39,7 +32,8 @@ enum class FolderRole {
     Drafts,
     Junk,
     Trash,
-    Archive
+    Archive,
+    All        // every message of the account once more (Gmail's "All Mail")
 };
 
 std::string ToString(FolderRole role);
@@ -160,6 +154,17 @@ struct AccountSecurity {
     }
 };
 
+// Which folders of an account are downloaded without being opened. The inbox
+// always is; the others are when the person wants them.
+enum class FolderDownload {
+    InboxOnly = 0,   // a folder's messages come when it is opened
+    AllFolders,      // the other folders follow the inbox in the background
+    Ask              // the account was just added: ask once it is connected
+};
+
+std::string    ToString(FolderDownload choice);
+FolderDownload FolderDownloadFromString(const std::string& s);
+
 // A configured account as the local store knows it (no secrets here —
 // credentials live in the OS keychain via the credential vault).
 struct Account {
@@ -186,6 +191,9 @@ struct Account {
     // signature, UpsertAccount leaves it alone; LocalStore::SetAccountSecurity
     // saves it.
     AccountSecurity    security;
+
+    // Like the two above: LocalStore::SetAccountFolderDownload saves it.
+    FolderDownload     folderDownload = FolderDownload::InboxOnly;
 
     // Whether the account can sync and send: an incoming server, and an
     // outgoing one unless the incoming one is JMAP, which sends by itself

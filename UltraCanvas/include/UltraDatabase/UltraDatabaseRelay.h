@@ -52,9 +52,6 @@
 //   std::string answer = relay.Handle(session, "{\"id\":1,\"op\":\"hello\",\"token\":\"a long random token\"}");
 //   relay.CloseSession(session);
 //
-// Version: 0.3.0 - a document store (MongoDB) behind the relay: the document calls and cursors
-// Version: 0.2.0 - a statement time-out; a sign-in of the program's own (SetSignIn, UltraDb_RelaySignInOffer)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -98,7 +95,7 @@ void UltraDb_SetRelayConnector(UltraDbRelayConnector connector);
 // A connection a relay offers this user.
 struct UltraDbRelayConnection {
     std::string name;       // what the client's `database` names
-    std::string engine;     // "sqlite", "postgresql", "mysql", "mongodb"
+    std::string engine;     // "sqlite", "postgresql", "mysql", "duckdb", "mongodb"
     bool readOnly = false;  // this user may only read
 };
 

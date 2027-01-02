@@ -1,13 +1,9 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineScatterChart.cpp
 // Scatter and bubble charts on the chart engine.
-// Version: 1.3.0 - a joined group's line smoothed (a centripetal Catmull-Rom spline)
-// Version: 1.2.0 - joined groups: a line through a group's points in the order given
-// Version: 1.1.0 - RebuildHighlights() asks AddChartHighlights() first
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineScatterChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "Plugins/Charts/Engine/UltraCanvasChartAnalysis.h"
 #include <algorithm>
 #include <limits>
@@ -722,12 +718,9 @@ void UltraCanvasEngineScatterChart::CollectChartLabels(IRenderContext* ctx,
         const ChartLinearFit fit = FitLinearTrend(xs, ys);
         if (fit.valid) {
             std::ostringstream text;
-            text.setf(std::ios::fixed);
-            text.precision(2);
-            // locale-ok: a readout a person reads, not a file format
-            text << "y = " << fit.slope << "x " << (fit.intercept < 0 ? "- " : "+ ")
-                 << std::abs(fit.intercept) << "   r = " << fit.correlation
-                 << "   r\xC2\xB2 = " << fit.r2;
+            text << "y = " << ChartNumber(fit.slope, 2) << "x " << (fit.intercept < 0 ? "- " : "+ ")
+                 << ChartNumber(std::abs(fit.intercept), 2) << "   r = " << ChartNumber(fit.correlation, 2)
+                 << "   r\xC2\xB2 = " << ChartNumber(fit.r2, 2);
             ChartLabelRequest request;
             request.text = text.str();
             request.klass = ChartLabelClass::Annotation;

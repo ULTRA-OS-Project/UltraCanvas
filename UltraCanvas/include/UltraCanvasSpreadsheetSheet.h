@@ -1,23 +1,5 @@
 // include/UltraCanvasSpreadsheetSheet.h
 // Individual worksheet within a spreadsheet workbook
-// Version: 1.10.0 - CountFormulasReadingOtherRows; Sort moves a formula's references with its row
-// Version: 1.9.0 - SetCellValueFromString takes the decimal style of what is typed
-// Version: 1.8.0 - the sheet's pivot tables (GetPivotTables, UltraCanvasSpreadsheetPivot.h);
-//                  NotifyCellsChanged for cells written directly
-// Version: 1.7.0 - SetArrayFormula: a legacy (Ctrl+Shift+Enter) array formula over a range
-// Version: 1.6.0 - conditional formats drawn: GetConditionalFormatting (styles, colour scales, data
-//                  bars, formula rules), SetConditionalFormats; validation: Custom (formula) rules and
-//                  lists taken from cells (GetValidationListItems), GetValidations
-// Version: 1.5.0 - the sheet's charts (GetCharts / SetCharts, UltraCanvasSpreadsheetChart.h)
-// Version: 1.4.0 - GetColumnDefinitions / GetRowDefinitions: the sized and hidden columns and rows,
-//                  for the .xlsx / .ods writers
-// Version: 1.3.0 - PasteCells pastes formulas (PasteType All), their references moved from where they were copied
-// Version: 1.2.0 - inserting / deleting rows and columns moves the references in formulas
-//                  (MoveFormulaReferencesForRowsColumns)
-// Version: 1.1.0 - GetEffectiveValidation; SetCellValueFromString (a typed entry, notified)
-// Version: 1.0.1 - ValidateCell falls back to the cell's own rule
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -25,6 +7,7 @@
 #include "UltraCanvasSpreadsheetCell.h"
 #include "UltraCanvasSpreadsheetMetrics.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetPicture.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include <string>
 #include <optional>
@@ -233,6 +216,8 @@ private:
 
     // Charts standing on the sheet (UltraCanvasSpreadsheetChart.h).
     std::vector<SpreadsheetChart> charts_;
+    // Pictures standing on the sheet (UltraCanvasSpreadsheetPicture.h).
+    std::vector<SpreadsheetPicture> pictures_;
     // Pivot tables standing on the sheet (UltraCanvasSpreadsheetPivot.h).
     std::vector<SpreadsheetPivotTable> pivots_;
     // The conditional formats' figures over their ranges (lowest, highest,
@@ -662,6 +647,14 @@ public:
     std::vector<SpreadsheetChart>& GetCharts() { return charts_; }
     const std::vector<SpreadsheetChart>& GetCharts() const { return charts_; }
     void SetCharts(std::vector<SpreadsheetChart> charts) { charts_ = std::move(charts); }
+
+    // ===== PICTURES =====
+    // The pictures on the sheet, bottom first (all under the charts).
+    // Changed directly, they are not undo steps: the grid's InsertPicture /
+    // SetPicture / RemovePicture are.
+    std::vector<SpreadsheetPicture>& GetPictures() { return pictures_; }
+    const std::vector<SpreadsheetPicture>& GetPictures() const { return pictures_; }
+    void SetPictures(std::vector<SpreadsheetPicture> pictures) { pictures_ = std::move(pictures); }
 
     // ===== PIVOT TABLES =====
     // The pivots whose cells stand on the sheet (their sources may be on

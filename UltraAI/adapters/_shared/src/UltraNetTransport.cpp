@@ -1,17 +1,19 @@
 // UltraAI/adapters/_shared/src/UltraNetTransport.cpp
 // Implementation of UltraNetTransport. Compiled only when the module is
 // built with ULTRAAI_USE_ULTRANET=ON and the UltraNet target is visible.
-// Version: 0.3.0
-// Last Modified: 2026-09-24
 // Author: UltraAI Module
 
 #ifdef ULTRAAI_HAS_ULTRANET
 
 #include "UltraAIUltraNetTransport.h"
 #include "UltraAIHttpError.h"
+#include "UltraAIOwnUse.h"
 
 #include <UltraNet/UltraNetCore.h>
 #include <UltraNet/UltraNetHttp.h>
+#ifdef ULTRAAI_HAS_LOCALISATION
+#include <UltraNet/UltraNetResultText.h>
+#endif
 #include <UltraNet/UltraNetSse.h>
 #include <UltraNet/UltraNetWebSocket.h>
 
@@ -138,7 +140,12 @@ Error MapNetError(const UltraNetResult& result) {
         default:
             e.code = ErrorCode::ProviderError; break;
     }
+#ifdef ULTRAAI_HAS_LOCALISATION
+    // The dialogs show it as it is: in the person's language.
+    e.message = UltraNet_FailureText(result);
+#else
     e.message = result.message;
+#endif
     return e;
 }
 
@@ -407,8 +414,17 @@ std::string ToWebSocketUrl(const std::string& url) {
 
 } // namespace
 
+UltraNetTransport::UltraNetTransport(bool asksAI) : asksAI_(asksAI && !OwnUse::Lent()) {}
+
+std::shared_ptr<void> UltraNetTransport::Mark(const std::string& method) const {
+    if (!asksAI_) return nullptr;
+    const std::string upper = UpperCopy(method);
+    return upper == "GET" || upper == "HEAD" ? nullptr : OwnUse::Begin();
+}
+
 TransportResponse UltraNetTransport::Request(const TransportRequest& request,
                                              Error* outError) {
+    const std::shared_ptr<void> use = Mark(request.method);
     UltraNetHttpRequest net = BuildNetRequest(request);
 
 #ifdef ULTRAAI_DEBUG
@@ -446,6 +462,8 @@ CancelFn UltraNetTransport::SseStream(const TransportRequest& request,
                                       SseEventCallback onEvent,
                                       SseCompleteCallback onComplete) {
     UltraNetHttpRequest net = BuildNetRequest(request);
+    // Let go when the exchange is over, not when UltraNet drops the callback.
+    auto use = std::make_shared<std::shared_ptr<void>>(Mark(request.method));
 
     UltraNetHandle handle = UltraNet_SseStreamAsync(
         net,
@@ -458,7 +476,8 @@ CancelFn UltraNetTransport::SseStream(const TransportRequest& request,
             out.retryMs = ev.retry;
             onEvent(out);
         },
-        [onComplete](const UltraNetResult& final) {
+        [onComplete, use](const UltraNetResult& final) {
+            use->reset();
             if (!onComplete) return;
             if (final) {
                 onComplete(Error{}, final.httpStatus);
@@ -473,6 +492,7 @@ CancelFn UltraNetTransport::SseStream(const TransportRequest& request,
     if (handle == UltraNetInvalidHandle) {
         // Enqueue failed synchronously; surface it through onComplete so
         // the caller has exactly one completion path.
+        use->reset();
         if (onComplete) {
             Error e;
             e.code    = ErrorCode::NetworkError;
@@ -498,8 +518,10 @@ CancelFn UltraNetTransport::ByteStream(const TransportRequest& request,
     // its callback *and* an invalid handle; the flag keeps onComplete to
     // exactly one call.
     auto completed = std::make_shared<std::atomic<bool>>(false);
-    auto finish = [onComplete, completed](const Error& error, int status) {
+    auto use = std::make_shared<std::shared_ptr<void>>(Mark(request.method));
+    auto finish = [onComplete, completed, use](const Error& error, int status) {
         if (completed->exchange(true)) return;
+        use->reset();
         if (onComplete) onComplete(error, status);
     };
 
@@ -518,7 +540,11 @@ CancelFn UltraNetTransport::ByteStream(const TransportRequest& request,
             e.code    = resp.statusMessage == "Cancelled"
                             ? ErrorCode::Cancelled
                             : ErrorCode::NetworkError;
+#ifdef ULTRAAI_HAS_LOCALISATION
+            e.message = UltraNet_FailureText(resp);
+#else
             e.message = resp.statusMessage;
+#endif
             finish(e, 0);
         });
 
@@ -537,7 +563,11 @@ CancelFn UltraNetTransport::WebSocketStream(const TransportRequest& request,
                                             WsCompleteCallback onComplete) {
     auto sink        = std::make_shared<WsSink>();
     sink->onMessage  = std::move(onMessage);
-    sink->onComplete = std::move(onComplete);
+    auto use = std::make_shared<std::shared_ptr<void>>(Mark("WEBSOCKET"));
+    sink->onComplete = [onComplete = std::move(onComplete), use](const Error& error) {
+        use->reset();
+        if (onComplete) onComplete(error);
+    };
 
     WsDispatcher& dispatcher = WsDispatcher::Instance();
     dispatcher.EnsureInstalled();

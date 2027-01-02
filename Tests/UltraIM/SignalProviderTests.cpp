@@ -21,15 +21,10 @@
 // be started again (no Java any more): the state says why, once, while the
 // tries go on, and it is back once it can be started. Skips without python3,
 // unless ULTRAIM_TEST_SIGNAL_REQUIRED is set.
-// Version: 0.1.4 - reactions from the phones: one per person, a new one in place of the last, taken back
-// Version: 0.1.3 - a daemon that cannot be started again
-// Version: 0.1.2 - the proxy setting and the provider's own daemon
-// Version: 0.1.1 - a receipt quicker than the send's answer (/_test/send_delay) still gives the tick
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "SignalProvider.h"
+#include "FakeProvider.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
@@ -587,7 +582,8 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     // ---- a picture both ways, byte for byte -----------------------------------------
     const auto photo = WritePattern(base / "photo.png", 150000, 7);
     options.clientMessageId = "c-photo";
-    CHECK(alice->SendImage(aliceToBob, UltraCanvas::PathToUtf8(base / "photo.png"), "the view", options));
+    CHECK(ChangeOnTheWay("signal", aliceToBob, "c-photo", "the veiw", "the view"));
+    CHECK(alice->SendImage(aliceToBob, UltraCanvas::PathToUtf8(base / "photo.png"), "the veiw", options));
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& x) {
         return x.type == UltraIMEventType::TransferProgress && x.message.clientMessageId == "c-photo" && x.isUpload &&
                x.transferredBytes == x.totalBytes && x.totalBytes == 150000;
@@ -611,6 +607,25 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
         return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.attachment.isDownloaded;
     }, &e));
     CHECK(ReadBytes(e.message.attachment.localPath) == photo);
+    // The caption changed: an edit is the whole message anew, the picture with it.
+    CHECK(alice->EditMessage(aliceToBob, "c-photo", "the view from here"));
+    CHECK(aliceEvents.WaitFor([](const UltraIMEvent& x) {
+        return x.type == UltraIMEventType::MessageUpdate && x.message.clientMessageId == "c-photo" &&
+               x.message.isEdited && x.message.text == "the view from here" &&
+               x.message.type == UltraIMMessageType::Image && x.message.attachment.isDownloaded;
+    }));
+    CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+        return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.isEdited &&
+               x.message.text == "the view from here" && x.message.type == UltraIMMessageType::Image;
+    }));
+    {
+        const JSONValue seen = PostTest(url, "/_test/last_edit", Object({{"from", kAlice}}), &status);
+        CHECK(status == 200 && seen["attachments"].GetInteger(0) == 1);
+        // Its file gone from here: not changed, rather than the picture lost at the others'.
+        fs::rename(base / "photo.png", base / "photo-moved.png");
+        CHECK(alice->EditMessage(aliceToBob, "c-photo", "no picture").code == UltraIMResultCode::NotFound);
+        fs::rename(base / "photo-moved.png", base / "photo.png");
+    }
     const auto photoBack = WritePattern(base / "back.jpg", 64000, 99);
     CHECK(bob->SendImage(kAlice, UltraCanvas::PathToUtf8(base / "back.jpg"), std::string(), UltraIMSendOptions()));
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& x) {

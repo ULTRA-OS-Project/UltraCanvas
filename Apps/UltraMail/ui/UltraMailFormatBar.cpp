@@ -1,23 +1,10 @@
 // Apps/UltraMail/ui/UltraMailFormatBar.cpp
-// Version: 0.7.0 - the bar's face follows a change of the look
-// Version: 0.6.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.5.0 - the Font list shows each font in itself (DropdownItem::fontFamily)
-// Version: 0.4.0 - Options::singleRow (every tool in one row); Font and Size
-//                  show the font and size at the cursor (Sync); a Text |
-//                  Background switch in front of the swatches picks what a
-//                  swatch colours, each with its own palette
-// Version: 0.3.0 - icon-only flat tools (media/icons/ultramail/) in groups
-//                  with separators, on a tinted strip; the quote tools join the
-//                  paragraph row, the colour swatches get a text-colour mark
-// Version: 0.2.0 - Quote + / Quote − for the compose window, at the end of
-//                  the character row
-// Version: 0.1.0 - moved out of the signature editor, so the compose window has
-//                  the same tools
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailFormatBar.h"
 
 #include "UltraMailTheme.h"
 
+#include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasButton.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasColorSwatchBar.h"
@@ -33,6 +20,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -120,6 +108,36 @@ void OnEditor(const EditorLookup& editor, const std::function<void(UltraCanvasRi
     e->SetFocus(true);
 }
 
+// The picture file at the cursor, in a type every mail program shows: PNG,
+// JPEG and GIF go in as they are, any other - a camera's HEIC, a TIFF, a
+// drawing, a 3D model - as a PNG or JPEG made of it. Read on a worker thread:
+// a large model takes seconds. By then the window may be closed; the editor is
+// asked for again.
+void InsertPicture(const EditorLookup& editor, UltraCanvasWindowBase* parent, const std::string& path) {
+    std::thread([editor, parent, path]() {
+        FilePictureFormats mail;
+        mail.types = {"png", "jpg", "gif"};
+        mail.maxSide = 2048;
+        mail.drawnSide = 800;   // as wide as a message is read
+        FilePictureFile picture;
+        std::string reason;
+        const bool ok = UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, reason);
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([editor, parent, path, ok, picture = std::move(picture)]() {
+            UltraCanvasRichTextEdit* e = editor ? editor() : nullptr;
+            if (!e) return;
+            if (!ok) {
+                UltraCanvasDialogManager::ShowError(TrF("Could not read the picture {0}", path),
+                                                    Tr("Insert picture"), nullptr, parent);
+                return;
+            }
+            e->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+            e->SetFocus(true);
+        });
+    }).detach();
+}
+
 } // namespace
 
 FormatBar FormatBar::Build(const Options& options) {
@@ -170,13 +188,13 @@ FormatBar FormatBar::Build(const Options& options) {
 
     // ----- Characters -----
     auto charRow = MakeRow(id + "CharRow");
-    addTool(charRow, id + "Bold", "bold", "Bold (Ctrl+B)",
+    addTool(charRow, id + "Bold", "bold", Tr("Bold (Ctrl+B)"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleBold(); });
-    addTool(charRow, id + "Italic", "italic", "Italic (Ctrl+I)",
+    addTool(charRow, id + "Italic", "italic", Tr("Italic (Ctrl+I)"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleItalic(); });
-    addTool(charRow, id + "Underline", "underline", "Underline (Ctrl+U)",
+    addTool(charRow, id + "Underline", "underline", Tr("Underline (Ctrl+U)"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleUnderline(); });
-    addTool(charRow, id + "Strike", "strikethrough", "Strikethrough",
+    addTool(charRow, id + "Strike", "strikethrough", Tr("Strikethrough"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleStrikethrough(); });
     separator(charRow, "Sep1");
 
@@ -205,6 +223,7 @@ FormatBar FormatBar::Build(const Options& options) {
     size->AddItem(Tr("Default"), "");
     for (int pt : kSizes) size->AddItem(std::to_string(pt), std::to_string(pt));
     Theme::StyleDropdown(size);
+    size->SetFitWidthToItems(true);   // "Default" in the language shown
     size->SetSelectedIndex(0, /*runNotifications=*/false);
     size->SetTooltip(Tr("Size of the selected text, in points"));
     size->onSelectionChanged = [editor](int, const DropdownItem& item) {
@@ -239,8 +258,8 @@ FormatBar FormatBar::Build(const Options& options) {
     target->onSegmentSelected = [swatches](int segment) {
         swatches->SetColors(segment == kColourBackground ? BackgroundPalette() : TextPalette());
         swatches->SetTooltip(segment == kColourBackground
-                                 ? "Background colour of the selected text (white: none)"
-                                 : "Colour of the selected text");
+                                 ? Tr("Background colour of the selected text (white: none)")
+                                 : Tr("Colour of the selected text"));
     };
     target->layoutItem.SetFlexShrink(0);
     charRow->AddChild(target);
@@ -277,25 +296,25 @@ FormatBar FormatBar::Build(const Options& options) {
         bar.characterRow_ = charRow.get();
         paraRow = MakeRow(id + "ParaRow");
     }
-    addTool(paraRow, id + "Left", "align-left", "Align left",
+    addTool(paraRow, id + "Left", "align-left", Tr("Align left"),
             [](UltraCanvasRichTextEdit& e) { e.SetAlignment(RichTextAlign::Left); });
-    addTool(paraRow, id + "Center", "align-centre", "Centre",
+    addTool(paraRow, id + "Center", "align-centre", Tr("Centre"),
             [](UltraCanvasRichTextEdit& e) { e.SetAlignment(RichTextAlign::Center); });
-    addTool(paraRow, id + "Right", "align-right", "Align right",
+    addTool(paraRow, id + "Right", "align-right", Tr("Align right"),
             [](UltraCanvasRichTextEdit& e) { e.SetAlignment(RichTextAlign::Right); });
     separator(paraRow, "Sep3");
-    addTool(paraRow, id + "Bullets", "list-bullets", "Bulleted list",
+    addTool(paraRow, id + "Bullets", "list-bullets", Tr("Bulleted list"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleBulletList(); });
-    addTool(paraRow, id + "Numbers", "list-numbers", "Numbered list",
+    addTool(paraRow, id + "Numbers", "list-numbers", Tr("Numbered list"),
             [](UltraCanvasRichTextEdit& e) { e.ToggleNumberedList(); });
     if (options.quoteTools) {
         // Where an answer goes between quoted lines, or a quoted line comes
         // out of the quote: the paragraphs at the cursor (or every selected
         // one) one quote level in or out. Each click is one undo step.
-        addTool(paraRow, id + "QuoteIn", "quote-in", "Quote: the paragraph one quote level in",
+        addTool(paraRow, id + "QuoteIn", "quote-in", Tr("Quote: the paragraph one quote level in"),
                 [](UltraCanvasRichTextEdit& e) { e.IncreaseQuoteLevel(); });
         addTool(paraRow, id + "QuoteOut", "quote-out",
-                "Unquote: the paragraph one quote level out",
+                Tr("Unquote: the paragraph one quote level out"),
                 [](UltraCanvasRichTextEdit& e) { e.DecreaseQuoteLevel(); });
     }
     separator(paraRow, "Sep4");
@@ -306,7 +325,7 @@ FormatBar FormatBar::Build(const Options& options) {
     // at the cursor, when nothing is selected). The editor is looked up again
     // when the answer comes: the window may have closed meanwhile.
     auto link = Theme::MakeToolButton(id + "Link", "link",
-                                      "Link the selected text to a web page or an e-mail address",
+                                      Tr("Link the selected text to a web page or an e-mail address"),
                                       kToolButton);
     link->onClick = [editor, parent]() {
         UltraCanvasDialogManager::ShowInputDialog(
@@ -337,24 +356,16 @@ FormatBar FormatBar::Build(const Options& options) {
     // Picture: a logo or a photo, inside the line at the cursor. It is sent
     // as a part of the message (cid:), like the pictures of a reply.
     auto picture = Theme::MakeToolButton(id + "Picture", "picture",
-                                         "Put a picture (a logo, a photo) at the cursor",
+                                         Tr("Put a picture (a logo, a photo) at the cursor"),
                                          kToolButton);
     picture->onClick = [editor, parent]() {
         FileDialogOptions dialog;
         dialog.title = Tr("Insert picture");
         dialog.parentWindow = parent;
-        dialog.AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "gif"});
+        UltraCanvasFileLoader::AddPictureLoadTypes(dialog);
         UltraCanvasFileLoader::OpenFileDialog(
             dialog, [editor, parent](DialogResult result, const std::string& path) {
-                if (result != DialogResult::OK || path.empty()) return;
-                UltraCanvasRichTextEdit* e = editor ? editor() : nullptr;
-                if (!e) return;
-                if (!e->InsertInlineImageFromFile(path)) {
-                    UltraCanvasDialogManager::ShowError(TrF("Could not read the picture {0}", path),
-                                                        Tr("Insert picture"), nullptr, parent);
-                    return;
-                }
-                e->SetFocus(true);
+                if (result == DialogResult::OK && !path.empty()) InsertPicture(editor, parent, path);
             });
     };
     paraRow->AddChild(picture);

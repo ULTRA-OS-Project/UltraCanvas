@@ -31,9 +31,6 @@
 // The members scroll in a box of their own, as tall as the window leaves
 // room for, and the words typed over them leave those whose name has them.
 //
-// Version: 0.2.0 - the members scroll in their card and are found by name; the title keeps its height
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -62,15 +59,19 @@ public:
 
     // Opens the editor for `group` over `host` (another group's editor, open
     // already, shows this one instead). `me` is the local user's id on the
-    // group's network; `direct` says the group is ChatCube's own.
+    // group's network; `direct` says the group is ChatCube's own; `blocking`
+    // that its network keeps members out (ChatCube's blocks, Telegram's
+    // bans): the owner's Block and the list of those blocked.
     void Show(UltraCanvas::UltraCanvasWindowBase* host, const UltraIMConversation& group, const std::string& me,
-              bool direct);
+              bool direct, bool blocking);
     // The group changed (a ConversationUpdate): shown afresh when it is this one.
     void Update(const UltraIMConversation& group);
     // The group is gone from the list (left, taken out): the editor closes.
     void Removed(const std::string& conversationId);
     void Close();
     bool IsOpenFor(const std::string& conversationId) const;
+    // Its window while open (what Add members opens over), else null.
+    UltraCanvas::UltraCanvasWindow* Window() const { return closed_ ? nullptr : window_.get(); }
 
     std::function<void(const std::string& text)> onStatus;
     std::function<std::string(const UltraIMConversation& group, const std::string& memberId)> nameOf;
@@ -105,6 +106,7 @@ private:
     UltraIMConversation group_;
     std::string me_;
     bool direct_ = false;
+    bool blocking_ = false;
     bool closed_ = true;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow>    window_;

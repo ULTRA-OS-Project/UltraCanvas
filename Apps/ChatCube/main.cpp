@@ -27,25 +27,9 @@
 // has launched; the providers linked in, one copy kept by the system.
 // Packaging: Apps/ChatCube/ios/README.md.
 //
-// Version: 0.2.5 - --relay <url>: the relay to use, kept as the Settings window keeps it
-// Version: 0.2.4 - iOS / iPadOS: ultracanvas_app_main, the providers linked in, no single-instance lock
-// Version: 0.2.3 - Android: ultracanvas_app_main, the providers linked in, no single-instance lock
-// Version: 0.2.2 - provider modules on demand: ChatCube Direct and the networks in use at start
-// Version: 0.2.1 - the look decided again at every change (the desktop's, the Settings window's): the
-//                  provider asks ChatCube::DarkLook; the elements follow the theme by default
-// Version: 0.2.0 - the theme under the Own policy: ThemeFor over the settings' look (System follows the desktop) and --dark, the host's fonts
-// Version: 0.1.5 - the settings (ChatCubeSettings): the look from them unless --dark says, handed to the window
-// Version: 0.1.4 - --minimized (UltraDesktop's "start with the desktop")
-// Version: 0.1.4 - a video's preview picture from the video backend (UltraCanvasVideoThumbnail) when
-//                  VideoFX is not built in or cannot read the clip
-// Version: 0.1.3 - the preview pictures of files sent (UltraIM_SetPreviewMaker): pictures through the
-//                  image pipeline, videos through VideoFX when it is built in
-// Version: 0.1.2 - --dark
-// Version: 0.1.1 - --debug and --log
-// Version: 0.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 
+#include "ui/ChatCubeCloud.h"
 #include "ui/ChatCubeSettings.h"
 #include "ui/ChatCubeTheme.h"
 #include "ui/ChatCubeWindow.h"
@@ -111,13 +95,20 @@ bool HasModule(const fs::path& dir) {
     return false;
 }
 
-// Where the provider modules are: $CHATCUBE_PLUGIN_DIR, else Plugins/UltraIM
-// next to the program or up to two folders above it (the build tree keeps
-// executables and plug-ins side by side under build/).
+// Where the provider modules are: $CHATCUBE_PLUGIN_DIR, else - in a macOS
+// bundle - Contents/PlugIns/UltraIM, else Plugins/UltraIM next to the
+// program or up to two folders above it (the build tree keeps executables
+// and plug-ins side by side under build/).
 std::string ResolvePluginDirectory() {
     const std::string fromEnv = UltraCanvas::GetEnvUtf8("CHATCUBE_PLUGIN_DIR");
     if (!fromEnv.empty()) return fromEnv;
     fs::path base = UltraCanvas::PathFromUtf8(UltraCanvas::GetExecutableDir());
+#if defined(__APPLE__)
+    // Contents/MacOS/ChatCube: the bundle's plug-ins folder, spelt as macOS
+    // spells it - a case-sensitive volume has no Contents/Plugins.
+    const fs::path inBundle = base.parent_path() / "PlugIns" / "UltraIM";
+    if (HasModule(inBundle)) return UltraCanvas::PathToUtf8(inBundle);
+#endif
     for (int up = 0; up < 3; ++up) {
         const fs::path candidate = base / "Plugins" / "UltraIM";
         if (HasModule(candidate)) return UltraCanvas::PathToUtf8(candidate);
@@ -331,6 +322,7 @@ int main(int argc, char** argv) {
     app.SetThemeProvider([](const UltraCanvas::HostAppearance& host) {
         UltraCanvas::UltraCanvasTheme theme = ChatCube::ThemeFor(ChatCube::DarkLook(host.dark));
         theme.TakeHostFonts(host);
+        theme.TakeHostShape(host);
         return theme;
     });
 
@@ -351,6 +343,14 @@ int main(int argc, char** argv) {
     const fs::path data = UltraCanvas::UltraCanvasDataFolder("ChatCube");
     config.dataDirectory = UltraCanvas::PathToUtf8(data);
     config.cacheDirectory = UltraCanvas::PathToUtf8(data / "cache");
+    // Files larger than the relay takes go through the owner's ULTRA OS Cloud:
+    // there before the networks, so that what the last run did not finish
+    // goes on.
+    const auto cloud = std::make_shared<ChatCube::CloudStorage>(
+        UltraCanvas::PathToUtf8(data / "cloud"),
+        [&app](std::function<void()> task) { app.PostToUIThread(std::move(task)); });
+    cloud->SetChoices({settings.cloudFiles, settings.cloudDeleteAfterDays});
+    UltraIM_SetFileStore(cloud);
     UltraIM_Initialize(config);
 #if defined(CHATCUBE_LINKED_PROVIDERS)
     // The providers linked into the app, before anything asks for one:
@@ -369,7 +369,7 @@ int main(int argc, char** argv) {
 
     int exitCode = EXIT_SUCCESS;
     {
-        ChatCube::ChatCubeWindow window(CHATCUBE_VERSION, "direct", settings);
+        ChatCube::ChatCubeWindow window(CHATCUBE_VERSION, "direct", settings, cloud);
         if (!window.Create()) {
             std::fprintf(stderr, "%s\n", UltraCanvas::Tr("ChatCube: the window could not be created.").c_str());
             exitCode = EXIT_FAILURE;
@@ -392,6 +392,8 @@ int main(int argc, char** argv) {
         // Providers stop (and their callbacks with them) before the window goes.
         UltraIM_Shutdown();
     }
+    UltraIM_SetFileStore(nullptr);
+    cloud->Close();
     UltraRtc_Shutdown();
     UltraNet_Shutdown();
     return exitCode;

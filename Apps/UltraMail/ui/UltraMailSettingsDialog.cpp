@@ -31,48 +31,6 @@
 // at the foot of the page in its own tinted block - the notes that explain
 // the setting. A page's "Restore default ..." button sits at the left end of
 // the bottom bar, opposite Close. Changes apply live and are saved at once.
-// Version: 1.23.0 - Spam/scam warnings: "Re:" or "Fw:" from a sender never written to
-//                   (strangerReplies)
-// Version: 1.23.0 - Display > Theme: System, Light or Dark for UltraMail alone (MakeAppLookPage)
-// Version: 1.22.0 - Spam/scam warnings: fake designer goods (counterfeits), SEO offers
-//                   from strangers (seoOffers); that page's switches and every page's
-//                   "Restore default" button go through Tr
-// Version: 1.21.0 - the window's colours are the look's and follow a change of it (UltraMailTheme.h
-//                   Follow): a dark desktop gives a dark settings window, the light look
-//                   keeps its colours; the gear button too
-// Version: 1.20.0 - Display > Email warnings: which kinds of warning the strip above
-//                   a message shows (phishing, scam, love scam, loan, crypto, other)
-// Version: 1.19.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation)
-// Version: 1.18.0 - Mail > Proxy: the proxy the mail servers are reached through,
-//                  shared by every ULTRA OS application (MakeProxySettingsPage)
-// Version: 1.17.0 - Handling > Email send notification: a popup window or the
-//                   status bar
-// Version: 1.16.0 - Privacy > Primary Password: set, change and remove it
-// Version: 1.15.0 - Reading > Attachments: at the bottom or on the right side
-// Version: 1.14.0 - the sections in the tree carry icons (media/icons/ultramail/
-//                   section-*)
-// Version: 1.13.0 - Spam/scam warnings: a switch of its own for loan and credit offers
-// Version: 1.12.0 - Mail > Connection: how long alerts about failed mail checks
-//                   wait after the computer was switched on (a dropdown, off
-//                   to 10 minutes)
-// Version: 1.11.0 - Privacy > Sender icons: both downloads are off by default,
-//                   and "Restore default" turns them off
-// Version: 1.10.0 - Display > Treeview: the current account or all accounts
-// Version: 1.9.1 - the tree names the page "Trusted & blocked": the whole title
-//                  did not fit the tree; a page taller than the window scrolls
-// Version: 1.9.0 - Warnings > Trusted and blocked senders
-// Version: 1.8.0 - Warnings > Spam/scam warnings: one switch per kind of warning
-// Version: 1.7.0 - Display > Notifications: new mail on screen, or not
-// Version: 1.6.0 - Privacy > Sender icons: the website icons of other senders
-// Version: 1.5.0 - Mail > New mail: how often new mail is checked (a dropdown,
-//                  20 seconds to 10 minutes)
-// Version: 1.4.0 - Reading > Waiting for reply: which unanswered mail counts
-//                  (its age, only people written to)
-// Version: 1.3.0 - Display > Links: a link's address in the status bar or a tooltip
-// Version: 1.2.0 - Reading > Layout: the folder tree's width (fit to the names,
-//                  or fixed pixels)
-// Version: 1.1.0 - MakeGearButton: the one gear, for the toolbar and the start page
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailSettingsDialog.h"
@@ -181,15 +139,18 @@ namespace {
     constexpr const char* kPageStart       = "start";
 
     // The text sizes offered on Reading > Messages, in CSS px.
-    struct TextSizeChoice { int px; const char* label; };
-    constexpr TextSizeChoice kTextSizes[] = {
-        { 11, "Small" }, { 12, "Normal" }, { 14, "Large" }, { 16, "Extra large" } };
+    struct TextSizeChoice { int px; std::string label; };
+    std::vector<TextSizeChoice> TextSizes() {
+        return { { 11, TrC("text size", "Small ({0} px)") }, { 12, TrC("text size", "Normal ({0} px)") },
+                 { 14, TrC("text size", "Large ({0} px)") }, { 16, TrC("text size", "Extra large ({0} px)") } };
+    }
 
     // The ages offered on Reading > Waiting for reply, in days (0 = any age).
-    struct AgeChoice { int days; const char* label; };
-    constexpr AgeChoice kWaitingAges[] = {
-        { 7, "From the last 7 days" }, { 14, "From the last 14 days" },
-        { 30, "From the last 30 days" }, { 0, "Of any age" } };
+    struct AgeChoice { int days; std::string label; };
+    std::vector<AgeChoice> WaitingAges() {
+        return { { 7, Tr("From the last 7 days") }, { 14, Tr("From the last 14 days") },
+                 { 30, Tr("From the last 30 days") }, { 0, Tr("Of any age") } };
+    }
 
     struct PageReset {
         std::string           label;
@@ -410,7 +371,6 @@ namespace {
                                                   std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(kTextFontSize);
-        b->SetCornerRadius(4.0f);
         StyleQuietButton(b, /*withText=*/true);
         if (onClick) b->SetOnClick(std::move(onClick));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -553,7 +513,7 @@ namespace {
         auto dropdown = CreateDropdown("um-set-check-mail", 0, 0, 160, kControlHeight + 4);
         const auto& choices = Preferences::CheckMailChoices();
         for (int seconds : choices)
-            dropdown->AddItem("Every " + Preferences::CheckMailLabel(seconds),
+            dropdown->AddItem(Preferences::CheckMailEveryLabel(seconds),
                               std::to_string(seconds));
         {
             DropdownStyle style = dropdown->GetStyle();
@@ -607,7 +567,7 @@ namespace {
         auto dropdown = CreateDropdown("um-set-switch-on-quiet", 0, 0, 160, kControlHeight + 4);
         const auto& choices = Preferences::SwitchOnQuietChoices();
         for (int seconds : choices)
-            dropdown->AddItem(seconds <= 0 ? std::string("Not at all")
+            dropdown->AddItem(seconds <= 0 ? Tr("Not at all")
                                            : Preferences::SwitchOnQuietLabel(seconds),
                               std::to_string(seconds));
         {
@@ -674,7 +634,7 @@ namespace {
         parts.body->AddChild(d->paneInPlaceRadio);
 
         // ----- folder tree width: fitted, or [ 200 px ] -----
-        AddBodyCaption(parts, "um-set-tree-width-caption", "Width of the folder list:");
+        AddBodyCaption(parts, "um-set-tree-width-caption", Tr("Width of the folder list:"));
         const bool fit = d->prefs->folderTreeWidthMode == FolderTreeWidthMode::FitToText;
         d->treeFitRadio = MakeChoice("um-set-tree-fit",
                 Tr("Auto - 10 px wider than the longest folder or account name"), fit);
@@ -797,10 +757,10 @@ namespace {
         parts.body->AddChild(d->htmlRadio);
         parts.body->AddChild(d->plainRadio);
 
-        AddBodyCaption(parts, "um-set-size-caption", "Text size:");
-        for (const auto& choice : kTextSizes) {
+        AddBodyCaption(parts, "um-set-size-caption", Tr("Text size:"));
+        for (const auto& choice : TextSizes()) {
             auto radio = MakeChoice("um-set-size-" + std::to_string(choice.px),
-                    std::string(choice.label) + " (" + std::to_string(choice.px) + " px)",
+                    LocalisationDetail::Substitute(choice.label, { std::to_string(choice.px) }),
                     d->prefs->messageTextSize == choice.px);
             d->sizeRadios.emplace_back(choice.px, radio);
             d->sizeGroup.AddRadioButton(radio);
@@ -837,7 +797,7 @@ namespace {
         PageParts parts = MakePage("um-set-page-waiting", Tr("Waiting for reply"),
                 Tr("Which unanswered mail sent to you counts as waiting for your reply:"));
 
-        for (const auto& choice : kWaitingAges) {
+        for (const auto& choice : WaitingAges()) {
             auto radio = MakeChoice("um-set-age-" + std::to_string(choice.days), choice.label,
                                     d->prefs->needsAnswerMaxAgeDays == choice.days);
             d->ageRadios.emplace_back(choice.days, radio);
@@ -851,7 +811,7 @@ namespace {
             ApplyAndSave(d);
         };
 
-        AddBodyCaption(parts, "um-set-waiting-who-caption", "From whom:");
+        AddBodyCaption(parts, "um-set-waiting-who-caption", Tr("From whom:"));
         d->writtenToBox = MakeCheckbox("um-set-waiting-written-to",
                 Tr("Only from people I have written to"), d->prefs->needsAnswerOnlyWrittenTo,
                 [d](bool on) {
@@ -875,9 +835,9 @@ namespace {
                 "can wait for a reply. These choices narrow that down: the count "
                 "on the account and the \xE2\x86\xA9 in the list follow them."));
         AddNote(parts, "um-set-waiting-note2",
-                "\"People I have written to\" are the addresses in your Sent "
+                Tr("\"People I have written to\" are the addresses in your Sent "
                 "mail. Until the Sent folder has been fetched, this choice "
-                "leaves every sender in.");
+                "leaves every sender in."));
         AddNote(parts, "um-set-waiting-note3",
                 Tr("A message you mark \"Needs an answer\" yourself always counts, "
                 "whatever its age or sender."));
@@ -915,8 +875,8 @@ namespace {
 
         // ----- trusted websites -----
         AddBodyCaption(parts, "um-set-img-domains-caption",
-                "Trusted websites - type a domain and press Enter:");
-        d->domainsInput = MakeTagField("um-set-img-domains", "e.g. example.com");
+                Tr("Trusted websites - type a domain and press Enter:"));
+        d->domainsInput = MakeTagField("um-set-img-domains", TrF("e.g. {0}", "example.com"));
         d->domainsInput->SetTags(DomainTags(*d->prefs));
         d->domainsInput->onTagsChanged = [d](const std::vector<std::string>& tags) {
             if (d->syncing || !d->prefs) return;
@@ -939,8 +899,8 @@ namespace {
 
         // ----- trusted senders -----
         AddBodyCaption(parts, "um-set-img-senders-caption",
-                "Trusted senders - type an address and press Enter:");
-        d->sendersInput = MakeTagField("um-set-img-senders", "e.g. news@example.com");
+                Tr("Trusted senders - type an address and press Enter:"));
+        d->sendersInput = MakeTagField("um-set-img-senders", TrF("e.g. {0}", "news@example.com"));
         d->sendersInput->SetTags(SenderTags(*d->prefs));
         d->sendersInput->onTagsChanged = [d](const std::vector<std::string>& tags) {
             if (d->syncing || !d->prefs) return;
@@ -1041,9 +1001,9 @@ namespace {
         if (!d->primaryStateLabel) return;
         const bool available = static_cast<bool>(g_security.hasPrimaryPassword);
         const bool set = available && g_security.hasPrimaryPassword();
-        d->primaryStateLabel->SetText(!available ? "This build has no credential vault to protect."
-                                      : set     ? "A Primary Password is set: UltraMail asks for it at every start."
-                                                : "No Primary Password is set: UltraMail starts without asking.");
+        d->primaryStateLabel->SetText(!available ? Tr("This build has no credential vault to protect.")
+                                      : set     ? Tr("A Primary Password is set: UltraMail asks for it at every start.")
+                                                : Tr("No Primary Password is set: UltraMail starts without asking."));
         if (d->primarySetButton)    d->primarySetButton->SetVisible(available && !set);
         if (d->primaryChangeButton) d->primaryChangeButton->SetVisible(set);
         if (d->primaryRemoveButton) d->primaryRemoveButton->SetVisible(set);
@@ -1433,11 +1393,11 @@ namespace {
             return input;
         };
         d->trustedSendersInput = field("um-set-trusted-senders",
-                "Always trust - type an address and press Enter:",
-                "e.g. friend@example.com", false);
+                Tr("Always trust - type an address and press Enter:"),
+                TrF("e.g. {0}", "friend@example.com"), false);
         d->blockedSendersInput = field("um-set-blocked-senders",
-                "Blocked - an address, or a domain for everyone there:",
-                "e.g. offers@example.com or example.com", true);
+                Tr("Blocked - an address, or a domain for everyone there:"),
+                TrF("e.g. {0} or {1}", "offers@example.com", "example.com"), true);
 
         AddNote(parts, "um-set-senders-note1",
                 Tr("A trusted sender's mail gets no guessed warnings - no romance or "
@@ -1731,7 +1691,6 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent, Preferences* prefs,
 std::shared_ptr<UltraCanvasButton> SettingsDialog::MakeGearButton(
         const std::string& id, float height, std::function<void()> onClick) {
     auto gear = std::make_shared<UltraCanvasButton>(id, 0, 0, 30, height, "");
-    gear->SetCornerRadius(4.0f);
     StyleQuietButton(gear, /*withText=*/false);
     gear->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
     gear->SetIconSize(15, 15);

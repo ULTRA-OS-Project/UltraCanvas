@@ -1,13 +1,12 @@
 // core/UltraCanvasAudioPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasAudioPlayer, built from child widgets
 // (icon buttons, sliders, label) arranged by a flex row layout.
-// Version: 0.3.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioPlayerElement.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasApplication.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -94,6 +93,8 @@ void UltraCanvasAudioPlayerElement::BuildChildren() {
     seekSlider->SetRange(0.0f, 1.0f);
     seekSlider->SetStep(0.0f);            // continuous (default step 1.0 would snap to ends)
     seekSlider->SetValue(0.0f);
+    // Like the buttons: the viewer the player sits in keeps its keys.
+    seekSlider->SetFocusOnClick(false);
     seekSlider->SetTrackHeight(static_cast<float>(style.sliderHeight));
     seekSlider->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                           .SetFlexBasis(CSSLayout::Dimension::Px(0))
@@ -134,6 +135,7 @@ void UltraCanvasAudioPlayerElement::BuildChildren() {
     volumeSlider->SetSliderStyle(SliderStyle::Horizontal);
     volumeSlider->SetRange(0.0f, 1.0f);
     volumeSlider->SetStep(0.0f);
+    volumeSlider->SetFocusOnClick(false);
     volumeSlider->SetValue(player->GetVolume());
     volumeSlider->SetTrackHeight(static_cast<float>(style.sliderHeight));
     {
@@ -340,14 +342,14 @@ bool UltraCanvasAudioPlayerElement::LoadFromAudio(std::shared_ptr<UCAudio> audio
 
 void UltraCanvasAudioPlayerElement::ShowOpenDialog() {
     FileDialogOptions opts;
-    opts.SetTitle("Open Audio File")
-        .AddFilter("Audio files",
+    opts.SetTitle(Tr("Open Audio File"))
+        .AddFilter(Tr("Audio files"),
                    std::vector<std::string>{"wav", "mp3", "flac", "ogg", "oga"})
-        .AddFilter("Wave audio (*.wav)", "wav")
-        .AddFilter("MP3 audio (*.mp3)", "mp3")
-        .AddFilter("FLAC audio (*.flac)", "flac")
-        .AddFilter("Ogg Vorbis (*.ogg)", "ogg")
-        .AddFilter("All files (*.*)", "*")
+        .AddFilter(TrF("{0} Audio", "WAV"), "wav")
+        .AddFilter(TrF("{0} Audio", "MP3"), "mp3")
+        .AddFilter(TrF("{0} Audio", "FLAC"), "flac")
+        .AddFilter("Ogg Vorbis", "ogg")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;
@@ -406,7 +408,8 @@ void UltraCanvasAudioPlayerElement::Render(IRenderContext* ctx, const Rect2Df& d
     // Background panel (rounded, with border) drawn before the children.
     ctx->DrawFilledRectangle(Rect2Dd(b.x, b.y, b.width, b.height),
                              style.backgroundColor, 1.0f,
-                             style.borderColor, style.cornerRadius);
+                             style.borderColor,
+                             ThemeCorners(static_cast<float>(style.cornerRadius)));
 
     // Container renders the child widgets (with clipping + translation).
     UltraCanvasContainer::Render(ctx, dirtyRect);

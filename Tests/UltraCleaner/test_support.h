@@ -2,7 +2,6 @@
 // A scratch directory tree the filesystem tests build and tear down. Nothing
 // here touches a real cache or trash directory — every path the tests hand
 // the engine lives under one temporary root.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -10,8 +10,6 @@
 // engine element maps them through the axis and draws the band
 // (UltraCanvasChartEngineElement::AddAxisDistribution).
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 

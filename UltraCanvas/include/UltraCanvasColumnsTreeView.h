@@ -2,18 +2,11 @@
 // Tree view variant that renders IDE-style Name / Type / Value columns (plus
 // full-width section-header bars) on top of the generic UltraCanvasTreeView.
 // Extracted from the Modern display mode that used to live in the base tree.
-// Version: 1.3.0 - a cell's text and a column's title are plain text unless the tree's
-//                  SetTextIsMarkup(true) - they were always parsed as Pango markup, so a
-//                  value that happens to be markup ("&amp;", "<b>") was shown changed
-// Version: 1.2.0 - TreeViewColumn::textColor defaults to Transparent: a cell without a colour of its own
-//                  takes the tree's text colour (the theme's ink), not a fixed dark grey
-// Version: 1.1.0 - TreeColumnStyle::FromTheme, ApplyTheme: the view follows the theme; a SetColumnStyle by
-//                  hand stops the following; the constructors are its own
-// Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
-// Last Modified: 2026-12-05
 #pragma once
 
 #include "UltraCanvasTreeView.h"
+
+#include <functional>
 
 namespace UltraCanvas {
 
@@ -38,6 +31,8 @@ struct TreeViewColumn {
     int           width      = 0;            // > 0 => fixed px; <= 0 => flexible (shares remaining space)
     int           minWidth   = 0;            // floor for flexible columns / resize
     float         flexWeight = 1.0f;         // relative share among flexible columns
+    // The side of the column its title and its cells are on, whatever the
+    // direction of their text: an Arabic title is over the numbers under it.
     TextAlignment alignment  = TextAlignment::Left;
     // The cells' text colour; Transparent (the default) => the tree's own text
     // colour, which follows the theme - a fixed dark grey was unreadable on a
@@ -62,6 +57,9 @@ struct TreeColumnStyle {
     Color headerBackground      = Color(60, 60, 60);
     Color headerTextColor       = Color(220, 220, 220);
     Color headerBorderColor     = Color(90, 90, 90);
+    // Width (px) of the triangle beside the sorted column's title, in the
+    // title's colour (see SetSortIndicator); 0 draws none.
+    int   sortIndicatorSize     = 8;
 
     // The theme's roles over a base's own shape: hairline separators, the
     // panel for the header band with ink and a hairline; a section header
@@ -107,6 +105,23 @@ public:
     void SetColumnsResizable(bool on) { resizable_ = on; }
     bool GetColumnsResizable() const { return resizable_; }
 
+    // ===== SORTING BY A COLUMN =====
+    // A click (left press and release on the same column's title) on the
+    // header, when it is shown. Not a drag of a column's boundary. The view
+    // does not sort: the cells are texts, and what a "1.2 GB" is only its
+    // owner knows. The usual handler sorts its own records by `column` (an
+    // index into GetColumns()), the other way round when it is the sorted
+    // one already, calls SetSortIndicator and fills the tree again.
+    std::function<void(int column)> onHeaderClicked;
+
+    // The triangle beside the title of `column`: apex up for ascending, down
+    // for descending. -1 (the default) shows none. UltraCanvasTreeView's
+    // SetSortMode, which sorts by the rows' own text, does not touch it.
+    void SetSortIndicator(int column, bool ascending);
+    void ClearSortIndicator() { SetSortIndicator(-1, true); }
+    int  GetSortIndicatorColumn() const { return sortColumn_; }
+    bool GetSortIndicatorAscending() const { return sortColumnAscending_; }
+
     // Global (non-per-column) geometry/colours used by Columns mode.
     void SetColumnStyle(const TreeColumnStyle& style) { StyleSetByHand(); columnStyle = style; RequestRedraw(); }
     const TreeColumnStyle& GetColumnStyle() const { return columnStyle; }
@@ -115,7 +130,8 @@ public:
         SetColumnStyle(TreeColumnStyle::FromTheme(theme, columnStyle));
     }
 
-    // Intercept mouse events for column-boundary resizing; otherwise defers to base.
+    // Intercept mouse events for column-boundary resizing and the header's
+    // clicks; otherwise defers to base.
     bool OnEvent(const UCEvent& event) override;
 
 protected:
@@ -157,6 +173,9 @@ private:
     // Index of the resizable boundary near element-local x (right edge of a column),
     // or -1 if none. Fills outX with the boundary's x when found.
     int  BoundaryAtX(int x, int* outX) const;
+    // The column whose title an element-local point is on; -1 beside the
+    // columns, below the header, and without one.
+    int  HeaderColumnAt(const Point2Di& point) const;
 
     TreeDisplayMode displayMode = TreeDisplayMode::Columns;  // columns by default
     TreeColumnStyle columnStyle;
@@ -168,6 +187,10 @@ private:
     int dragCol_    = -1;
     int dragStartX_ = 0;
     int dragStartW_ = 0;
+
+    int  pressedHeaderColumn_ = -1;   // where a press on the header began; -1: none is live
+    int  sortColumn_ = -1;            // SetSortIndicator; -1: none
+    bool sortColumnAscending_ = true;
 };
 
 } // namespace UltraCanvas

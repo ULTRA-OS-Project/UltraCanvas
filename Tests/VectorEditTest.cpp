@@ -11,16 +11,6 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
-// Version: 1.5.1 - VectorHistory::LastEditJoined, for a coalesced edit and an edit in a group
-// Version: 1.5.0 - VectorHistory groups: many edits as one undo step, given up as one
-// Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
-// Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
-//                  position, by the thumb and by the wheel, off the tool's hands
-// Version: 1.3.1 - ConvertToPath keeps the effects
-// Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
-// Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
-// Version: 1.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"
@@ -591,7 +581,7 @@ int main() {
         auto hbar = canvas->GetHorizontalScrollbar();
         auto vbar = canvas->GetVerticalScrollbar();
         Check(hbar && vbar, "the canvas has a scrollbar for each axis");
-        const float track = static_cast<float>(hbar->GetStyle().trackSize);
+        const float track = static_cast<float>(hbar->GetStyle().Gutter());
 
         canvas->ZoomToPage();
         Check(!hbar->IsVisible() && !vbar->IsVisible(), "a page that fits shows no scrollbar");
@@ -668,15 +658,28 @@ int main() {
             canvas->OnEvent(pointerEvent(UCEventType::MouseDown, 840 - 4, 620 - 4));
             canvas->OnEvent(pointerEvent(UCEventType::MouseUp, 840 - 4, 620 - 4));
             Check(toolEvents == 0, "none of it reaches the tool");
-            // drawn: the track's colour along the bottom edge, not the pasteboard's
-            const Color trackColour = hbar->GetStyle().trackColor;
+            // drawn: the track's veil on the pasteboard along the bottom edge,
+            // the bare pasteboard in the corner between the two bars
+            const Color pasteboard(226, 228, 232);
+            canvas->SetPasteboardColor(pasteboard);
+            canvas->Render(ctx.get(), Rect2Df(0, 0, 840, 620));
+            const Color veil = hbar->GetStyle().trackColor;
+            const Color track = pasteboard.Blend(Color(veil.r, veil.g, veil.b), veil.a / 255.0f);
             UCPixmap shot;
             if (shot.Init(840, 620)) {
                 ctx->FlushToSurface(shot.GetSurface(), Point2Dd(0, 0));
                 shot.MarkDirty();
-                const uint32_t corner = shot.GetPixel(840 - 4, 620 - 4);
-                Check(static_cast<int>((corner >> 16) & 0xFF) == trackColour.r && static_cast<int>((corner >> 8) & 0xFF) == trackColour.g &&
-                      static_cast<int>(corner & 0xFF) == trackColour.b, "the bars are drawn, down to the corner between them");
+                auto shows = [&](int x, int y, const Color& c) {
+                    const uint32_t p = shot.GetPixel(x, y);
+                    return std::abs(static_cast<int>((p >> 16) & 0xFF) - c.r) <= 1 && std::abs(static_cast<int>((p >> 8) & 0xFF) - c.g) <= 1 &&
+                           std::abs(static_cast<int>(p & 0xFF) - c.b) <= 1;
+                };
+                const Rect2Di bar = hbar->GetTrackRect(), held = hbar->GetThumbRect();
+                const bool before = held.x > bar.width - held.x - held.width;   // the longer free end of the track
+                const int free = static_cast<int>(hbar->GetBounds().x) + (before ? held.x / 2 : (held.x + held.width + bar.x + bar.width) / 2);
+                const int middle = static_cast<int>(hbar->GetBounds().y + hbar->GetBounds().height / 2);
+                Check(shows(free, middle, track), "the bars are drawn");
+                Check(shows(840 - 4, 620 - 4, pasteboard), "the corner between them is the pasteboard's");
             }
             canvas->OnEvent(pointerEvent(UCEventType::MouseDown, 400, 300));
             canvas->OnEvent(pointerEvent(UCEventType::MouseUp, 400, 300));

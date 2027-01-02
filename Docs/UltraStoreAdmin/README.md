@@ -18,6 +18,8 @@ one.
 > sells and keeps its own sales, and a publisher works on its pages. What
 > stays here is a store of one's own: the catalog, the keys, the packages,
 > the publish and the upload, the partners' ledger kept by hand.
+> *2026-12-27:* one thing speaks to the portal again: the page *Waiting for
+> you* warns the operator of what waits there (*What waits at the portal*).
 
 This page is the design and the record of the decisions behind it. The
 store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
@@ -33,12 +35,16 @@ store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 | How do the files reach the server? | **`upload`, from the publish folder, over what UltraNet speaks**: SFTP (a password or a key file), FTPS, FTP, or HTTPS with one PUT per file (a WebDAV folder). What changed since the last upload to that server goes up - `upload-state.json` in the store folder keeps each file's SHA-256 per target - the packages and the media first, the signature, and `catalog.json` last, so a store fetching in between sees the old catalog whole or the new one whole. An upload that breaks off goes on from where it stopped. A file gone from the folder is named, not deleted on the server: a store half-way through a download needs it. The publish folder can still be the server's document root, or be copied by other means. |
 | Affiliates and codes | **Two tiers, no more.** A partner has codes (in the catalog, with what they take off) and a share of each sale made with them; a partner recruited by another names the recruiter, who earns a recruit share of the recruit's sales, once, one level up - the recruiter's recruiter nothing; a partner may use their own code. The shares, the contact and who recruited whom stay in `admin.sqlite`; the catalog carries only the codes. Sales are recorded by hand until the payment service reports them, and `affiliate report` says what each partner is owed. QR codes encode `<catalog base>/go/<CODE>` and `<catalog base>/join/<affiliate>`, both pages the publish folder carries (`go/<CODE>/index.html`, `join/<affiliate>/index.html`). The store's README, *Affiliates and codes*. |
 | Translations | **UltraAI**, the `ITranslator` of the module, with the provider the settings name (`ai.provider`: `qwen`, `llama-cpp`, a configured endpoint; empty follows the routing policy, local first). The creator writes at least one language; `translate` fills every language of `texts.languages` (the official languages, by default) the component lacks, from its `source_language`, and lists them under `machine_translated`. A text a person wrote is never overwritten; a machine one is redone on `--redo`. |
+| What waits for the operator? | **The program warns, the portal decides** (2026-12-27). An operator signs in with the account they have at the portal; every five minutes the program asks what waits - ads to confirm, releases of apps, new products, publishers and affiliates who applied, problems reported - and warns with a banner above every page, the number in the sidebar and a desktop notification. Each entry opens the portal's page in the browser: a release or a refusal needs what the portal shows about it, and stays in its audit log. |
 | Which languages? | The EU's 24 official languages, the EFTA countries' and the UK's, then the other markets the apps ship to (Ukrainian, Turkish, Serbian, Russian, Arabic, Hebrew, Hindi, Indonesian, Japanese, Korean, Thai, Vietnamese, Chinese simplified and traditional, Brazilian Portuguese): `Translation.cpp`, narrowed or widened by the setting. |
 
-> **Affiliates: where this stands (2026-11-26).** The partners, the two
+> **Affiliates: where this stands (2026-12-26).** The partners, the two
 > tiers and the ledger described here are what this tool does, and they are
-> the earlier scheme. The owner has decided **UltraAffiliates**
-> ([`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
+> the earlier scheme. **UltraAffiliates** has taken its place and is built
+> ([the portal's README, *Affiliates*](../../Server/UltraStorePortal/README.md#affiliates);
+> the application a person uses it with: [UltraAffiliates](../UltraAffiliates/README.md);
+> the design:
+> [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
 > for every shop: run by the operator in the store portal
 > (`Server/UltraStorePortal`, which replaces this tool), free for the
 > merchant, 5 % of every affiliate sale from the store's fee plus a boost
@@ -56,13 +62,17 @@ Apps/UltraStoreAdmin/
     KeyVault.h/.cpp              the seed sealed with the passphrase; a new pair
     PackageStore.h/.cpp          a build into the package store under its hash; the archive's listing; the entry; a picture with its web sizes
     CatalogPublisher.h/.cpp      the catalog from the database, laid out, signed, verified; the publish folder
+    PortalQueue.h/.cpp           what waits for the operator at the portal: the sign-in, the list, what is new in it, portal.json
     WebSite.h/.cpp               the web store's site in the publish folder: the HTML shadow pages, the module, the runtime under its hash
+    WebStoreHtml.h/.cpp          the web store as HTML + JavaScript, built with UltraSite
+    CatalogSite.h/.cpp           that store as a site of its own, from a catalog somebody published: fetched, verified, built when it changed
     Translation.h/.cpp           the official languages; TranslateComponent over an ITextTranslator; the UltraAI one
     Uploader.h/.cpp              the publish folder onto the host: what changed, catalog.json last; SFTP/FTPS/FTP and HTTPS PUT on UltraNet
     Affiliates.h/.cpp            the partners' credits (two tiers), the sales ledger and report, the links, QR codes as SVG, the go/ pages
   cli/Commands.h/.cpp            ultrastoreadmin <command>: Cli::Run(args)
   ui/AdminWindow.h/.cpp          the window's shell and its store pages (Overview, Publish, Keys, Settings); the jobs
   ui/AdminComponentPage.cpp      the form of one app or component: every setting, the texts, the pictures, the releases
+  ui/AdminWaitingPage.cpp        what waits at the portal: the banner, the page, the sign-in, the notification
   ui/AdminTheme.h                the store window's theme, with Field (a labelled control)
   ui/main.cpp                    the window, or the commands; one copy per user
 Tests/UltraStoreAdmin/           the core's tests (ctest: UltraStoreAdminCore)
@@ -115,12 +125,45 @@ on a worker thread and report through `PostToUIThread`; the window refuses
 to close while one runs. The status line at the bottom shows the outcome
 of the last action, red when it failed.
 
+### What waits at the portal
+
+*Waiting for you* in the sidebar, with the number beside it. Until somebody
+signs in, a quiet banner offers it (*Hide* puts it away). **Sign in** takes
+the operator's account at the UltraStore portal - the email, the password,
+the code where the account has a second factor - and the portal's address,
+`https://store.ultraos.eu` unless changed; an address without `https://` is
+refused, except on this machine.
+
+From then on the program asks `GET /v1/operators/waiting` when it starts and
+every five minutes:
+
+- **The banner** stands above every page while something waits that the
+  operator's role decides on: how many, of which kind, and how long the
+  oldest waits. With nothing waiting it warns when advertising is switched
+  on and no advertising policy is in force.
+- **The page** lists the entries by kind, the longest waiting first, those
+  of three days and more in the warning colour. **Open** shows the entry's
+  page at the portal in the browser, the one beside a kind all of it; only
+  the portal's own pages are opened. What another role decides is listed and
+  says so; it does not warn.
+- **A desktop notification** (UltraMessage) tells of what came since the
+  program started, each entry once; one that was changed and sent again is
+  told again. A click brings the page forward; on Windows it also starts the
+  program when it has been closed since.
+
+The portal's session lasts twelve hours. When it is over the banner says so
+and offers the sign-in, also after a restart: a program that has stopped
+hearing says that, rather than looking as if nothing waited. The same when
+the portal cannot be reached and nothing was heard yet; after that the last
+answer stays, with the time it was given. **Sign out** ends the session at
+the portal. The program has to run to warn: closed, it does not ask.
+
 ## On disk
 
 | What | Where |
 |---|---|
 | the admin store: `admin.sqlite`, `packages/`, `media/<id>/<file>` | `UltraCanvasDataFolderRoot() / "UltraStoreAdmin"` (`~/.local/share/UltraStoreAdmin`, `~/Library/Application Support/UltraStoreAdmin`, `%APPDATA%\UltraStoreAdmin`), or `--store <dir>` |
-| the publish folder | wherever `publish <outdir>` says: `catalog.json`, `catalog.json.sig`, `media/`, `packages/`, `restricted/`, `go/`, `join/`, and the web store in its output (`web.output`). As HTML + JavaScript: `index.html`, `categories/` (with `free/` and `paid/`), `category/<id>/`, `app/<id>/`, `<language>/...`, `search/`, `assets/`, `404.html`, `sitemap.xml`, `robots.txt`, `.htaccess`, `_headers`. As WebAssembly: the shadow pages and `ultrastore-web.wasm`, `ultracanvas-loader.js`, `runtime/<hash>/`, `ultrastore.png` |
+| the publish folder | wherever `publish <outdir>` says: `catalog.json`, `catalog.json.sig`, `media/`, `packages/`, `restricted/`, `go/`, `join/`, and the web store in its output (`web.output`). As HTML + JavaScript: `index.html`, `categories/` (with `free/` and `paid/`), `category/<id>/`, `publisher/<id>/`, `app/<id>/`, `<language>/...`, `search/`, `assets/`, `404.html`, `sitemap.xml`, `robots.txt`, `.htaccess`, `_headers`. As WebAssembly: the shadow pages and `ultrastore-web.wasm`, `ultracanvas-loader.js`, `runtime/<hash>/`, `ultrastore.png` |
 
 The media paths in the catalog (`media/<id>/<file>`) are relative to the
 catalog's URL, as the store expects, and to the admin store folder on this
@@ -158,7 +201,6 @@ The settings in `admin.sqlite`:
 |---|---|
 | `catalog.base_url` | where `catalog.json` will be served: `https://store.example/v1` |
 | `packages.base_url` | where `packages/` and `restricted/` are served; the catalog's URL when unset |
-| `account.url` | the account service the store signs in to (the earlier `Server/UltraStoreAccount`, removed from the repository 2026-12-02), written into the catalog as `account_url`; unset, the store has no *Sign in* |
 | `store.contact` | how a future partner reaches the store's team to sign up (an address, a page); printed on the partners' join pages and the web store's |
 | `web.output` | which web store `publish` lays beside the catalog. `html` is the store as HTML + JavaScript (`WebStoreHtml.h`). `wasm` is the WebAssembly store from `web.site_dir`. `off` writes none. Unset, a store with `web.site_dir` keeps the WebAssembly store and any other gets the HTML one |
 | `web.navigation` | `swap` gives the HTML web store the swap navigation: in browsers that do not prerender pages, a click swaps the new page in place instead of loading it (UltraSite's *The swap navigation*). Unset or `load`: every click is a page load |
@@ -195,6 +237,7 @@ package entries <file> [--os <os>]                       the listing and the sug
 translate [<id>] [--languages <l> ...] [--redo]
 build [-o <catalog.json>]                                the catalog, unsigned, for a look
 publish <outdir> --key <id> [--passphrase <p>] [--no-copy]
+web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>] [--navigation swap] [--key <hex> ...] [--index] [--always]
 upload <outdir> [--to <url>] [--user <name>] [--password <p>] [--key-file <pem>] [--all]
 affiliate add <id> <name> [--contact <c>] [--share <percent>] [--recruit-share <percent>] [--recruited-by <id>]
 affiliate list | show <id> | enable <id> | disable <id> | remove <id> | report | qr <id> <file.svg>
@@ -315,6 +358,12 @@ store's README, *Packaging an application for the store*).
     own translations (`media/locale/<language>/UltraStore.json` and
     `Standard.json`), and the pages are joined by `hreflang` and a
     language switcher.
+  - **Ratings.** An app the marketplace has reviews of carries their average
+    and count (`rating` in the catalog): stars on its card and its page, a
+    link to the reviews with `market.url` set, and `aggregateRating` in the
+    page's structured data. They come with the marketplace's app object
+    (`curl <market.url>/v1/apps/<id>`, then `app import`); there is no field
+    and no command to type one, and an app without reviews claims none.
   - **Addresses.** They carry the catalog base's path (`/v1/`).
   - **The rest of the folder** is left alone. A missing picture or a
     page over its budget is a warning in the report, never a failed
@@ -334,6 +383,87 @@ store's README, *Packaging an application for the store*).
   about; nothing is deleted on a later publish, as with the other pages.
 - The sequence is recorded only after the files are in place, so a failed
   publish leaves the next one at the same number.
+
+## A site of its own
+
+`publish` lays the HTML store beside the catalog it wrote. `web-site`
+builds the same store from a catalog somebody else published, as a site of
+its own. That is how the UltraStore portal gets a second store beside its
+Django pages, the same apps in the other technology, to compare the two:
+
+```
+ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --market reviews,ads,affiliates
+```
+
+It needs no admin database. The catalog is fetched and checked as the
+store does it: signed by a key this program was built with
+(`Apps/UltraStore/keys/`) or one given with `--key`, and never older than
+the one seen before.
+
+| | |
+|---|---|
+| the catalog | the address of the folder `catalog.json` and `catalog.json.sig` are in, or such a folder on this machine |
+| `<outdir>` | the site's own folder. A build deletes what an earlier one left there, so it takes a new folder, an empty one, or one it wrote before (`.ultrastore-site` says so), and refuses any other |
+| `--url` | where the site will be served; a path (`/ultrasite`) goes into every address |
+| `--download-url` | where a visitor gets the UltraStore app |
+| `--market` | what the marketplace has beside its shops, which the catalog does not say, comma-separated: `reviews` (it takes reviews: an app nobody rated invites to), `ads` (the invitations to advertise, the library of advertisements), `affiliates`. The pages link to what is named, so name nothing the server answers with *not found* |
+| `--dark` | the dark look too, and the switch to it. Without it the site is light, as the portal is |
+| `--index` | let search engines list it. Without it every page is `noindex`, because it stands beside the store they know already |
+| `--always` | build although the folder shows this catalog already |
+
+It looks as the portal does: the same widths, header, featured app, cards,
+lists and app page, taken from `static/portal/portal.css` and measured
+against the live pages at five widths. A change to the portal's stylesheet
+is a change to make here (`kStoreCss` in `core/WebStoreHtml.cpp`). What
+differs on purpose: under 992 px the menu is a panel over the page (the
+browser's own popover, no script), the shops in it are listed open, and an
+advertisement's place shows the invitation only - which advertisement is
+shown is decided per visit, on the portal's server.
+
+The pages are those the catalog can fill: the start page with a row per
+category, all apps, the categories, the publishers, the apps with their
+direct downloads, the search. What needs an account or a server leads to
+the catalog's `market_url`: *Sign in*, the reviews, *Report a problem*. A
+purchase and an installation are the UltraStore app's, as everywhere. The
+shops, the news, the advertisements and the basket are the portal's alone.
+
+**On the server** (`Server/UltraStorePortal/deploy/ultrasite-nginx.conf`)
+it is a folder nginx serves, with nothing running behind it. Once:
+
+```
+mkdir -p /var/lib/ultrasite/site && chown <the account that uploads> /var/lib/ultrasite/site
+cp deploy/ultrasite-nginx.conf /etc/nginx/snippets/
+# in the server block of store.ultraos.eu, above `location / {`:
+#   include /etc/nginx/snippets/ultrasite-nginx.conf;
+nginx -t && systemctl reload nginx
+```
+
+and whenever the catalog has changed, where UltraStoreAdmin is (`init`
+once before the first `upload`, which remembers what the server has):
+
+```
+ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --market reviews,ads,affiliates
+ultrastoreadmin upload ultrasite --to sftp://<user>@store.ultraos.eu/var/lib/ultrasite/site --key-file <the key>
+```
+
+Both do nothing when nothing is new, so a cron line or a scheduled task may
+run them as often as it likes. An app that was withdrawn is gone from the
+folder here, but `upload` never deletes on the server: it names what is
+left over there.
+
+**Comparing them.** `scripts/compare_web_stores.mjs` opens the same pages
+of both in Chromium, taking turns, on a phone with a slow connection and on
+a desktop, and prints what each sent and when its content was there, for a
+first and a second visit, then what each does without script, in a dark
+system and in its headers:
+
+```
+node scripts/compare_web_stores.mjs https://store.ultraos.eu https://store.ultraos.eu/ultrasite
+```
+
+It is a visitor's view, one page at a time. With `--map` and `--cert` it
+measures a copy of both on one machine before anything is on the server
+(the script's header).
 
 ## Milestones
 

@@ -1,3 +1,90 @@
+#### 2027-01-01 *0.49.0*
+- ***Corners* shapes every control.** *Appearance > Look > Corners* - *Square*,
+  *Soft* or *Round* - is for buttons, fields, dropdowns, lists, menus, dialogs
+  and checkboxes of every UltraCanvas application now, not only for the ends of
+  the scrollbars. The preview shows it at once.
+
+#### 2027-01-01 *0.48.0*
+- **Appearance > Wallpaper**: *Browse...* offered seven picture formats. It now offers everything the desktop can show - every bitmap format, layered images, drawings, PDFs and 3D models - and the preview shows a drawing or a 3D model as the desktop does.
+
+#### 2026-12-31 *0.47.0*
+- **Scrollbars, chosen once for every application.** *Appearance > Look* has
+  three new choices under *Shape*: how wide scrollbars are (*Slim*, *Normal*,
+  *Wide*), when they show (*Always*, *While pointing at the view*, *System*)
+  and how round corners are, which shapes the scrollbars' ends for now. The
+  preview has a small list that shows them.
+
+#### 2026-12-30 *0.46.0*
+- **Desktop > Keyboard shortcuts**, a new page: the key combinations with which
+  UltraDesktop opens Applications, switches between windows, shows the
+  clipboard history, snips an area and locks the screen. Click one and press
+  the new combination; Backspace takes it away, Escape keeps it, *Reset* goes
+  back to the desktop's own. The page says when a combination is used already
+  or belongs to another program.
+
+#### 2026-12-29 *0.45.0*
+- **The full ULTRA OS logo over the page tree**, the emblem with its lettering,
+  as on the desktop's taskbar. In a dark look it is the version drawn for a dark
+  ground, and it changes with the look while the window is open.
+- **No frame around the page tree.** The logo and the tree are one sidebar.
+
+#### 2026-12-28 *0.44.0*
+- **Desktop: the screen's name and size with a single screen, too.** A line at
+  the top of the page shows what it is - a laptop, a monitor on its stand -
+  and says *Built-in screen of XPS 13 9310, 13.4″, 1920 × 1200, 169 DPI*. So
+  far that was shown only with two screens or more.
+- **The pages are by subject, one subject to a page.** Eight sections, each
+  with its icon - *Appearance*, *Desktop*, *Apps*, *Files*, *Power*,
+  *Language*, *Notifications*, *Network* - take the place of ten. The long
+  *Desktop* page, which held 27 settings of seven subjects, is now *Screens
+  and layout*, *Taskbar*, *Toolbar* and *Sticker board*, with the wallpaper
+  under *Appearance*, the programs that start with the desktop under *Apps*,
+  the file manager under *Files* and the battery under *Power*.
+  - *Handling > Taskbar* is *Desktop > Taskbar*, *Desktop > Info bar* is
+    *Desktop > Toolbar*, *Launcher > Display* is *Apps > Apps window*,
+    *Devices > Trusted certificates* is under *Network*. The page ids for
+    `--page` have changed with them; the old ones still open the right page.
+  - *Desktop > Theme* is gone: it was a second way to *Appearance > Look*.
+  - A click on *Desktop* jumped to *Info bar*, and there was no way back to
+    the Desktop page. A section now opens its first page.
+- **What a choice looks like is shown, so it is chosen by its picture.** Where
+  the taskbar puts the application used last is drawn for a horizontal and a
+  vertical bar, in two groups side by side; so are the layout and each bar's
+  place, the look, the wallpaper and its size, the tool order, the battery's
+  icon, the Sticker board's cards and their preview, the Apps window's layout,
+  the emoji style and the file dialogs' folder. The pictures follow the look
+  and the accent colour. The accent is a row of round swatches.
+- **The wallpapers ULTRA OS brings are offered as pictures**, beside *Browse...*,
+  with a preview of the one in use.
+- A change writes its own setting only, so a setting the desktop changed while
+  the window was open is no longer put back.
+- "(not used yet)", "(name not known)" and the messages of *Forget* and of the
+  sign-in switch are translated.
+- **Desktop: the screens go by the monitors' names.** The picture of the
+  screens, its tooltips and the heading over the chosen screen's settings say
+  *DELL U2720Q* instead of *DISPLAY2*, and for a laptop's own panel the
+  laptop's model (*Built-in screen of XPS 13 9310*). Two monitors of the same
+  model also show their connection; a monitor that gives no name keeps showing
+  the connection alone.
+- **Desktop: the picture of the screens shows what each one is.** A monitor
+  stands on its foot, a laptop's own screen has its keyboard under it, a
+  tablet's is a tablet, so the laptop is told from the monitor beside it at a
+  glance. A smaller screen in the picture keeps its name, too.
+- **Desktop: how large each screen is.** The heading over the chosen screen's
+  settings and the tooltips in the picture of the screens name the size in
+  inches and the real pixels per inch: *DELL U2720Q, 27″, 3840 × 2160, 163
+  DPI*. A monitor that reports no size, as projectors and some televisions,
+  shows its resolution alone.
+
+#### 2026-12-25 *0.43.0*
+- **Desktop: how the wallpaper fits the screen.** *Wallpaper size* fills the
+  screen with the picture's edges cut off, as before, shows the whole picture or
+  stretches it to the screen.
+- **Desktop: the live Earth in the wallpaper's place.** *Live Earth* chooses one
+  of nine pictures of the Earth from space, *New picture* how often the desktop
+  looks for a newer one and *Picture quality* whether it is loaded in the
+  screen's own resolution.
+
 #### 2026-12-24 *0.42.0*
 - **Desktop: the screens.** With more than one monitor the page starts with a
   picture of them all, each with its bars; under it are the chosen screen's

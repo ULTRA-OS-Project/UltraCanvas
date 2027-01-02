@@ -1,7 +1,9 @@
 # UltraAI/adapters/local/CMakeLists.txt
-# The `local` provider: ITextLLM and IEmbeddings served by an engine the
-# local runtime downloads, starts and supervises. The wire protocol is the
-# OpenAI adapter's, so it needs that adapter and the runtime.
+# The `local` provider: ITextLLM, IEmbeddings, ISpeechToText and IImageGen
+# served by an engine the local runtime downloads, starts and supervises. The
+# wire protocol is the OpenAI adapter's, so it needs that adapter and the
+# runtime; pictures are the stable-diffusion.cpp adapter's, and are left out
+# (CreateLocalImageGen then says so) in a build without it.
 
 if(NOT TARGET UltraAI_Runtime)
     message(STATUS "UltraAI: local adapter skipped — the local runtime is not in the build.")
@@ -27,6 +29,10 @@ target_link_libraries(UltraAI_AdapterLocal PUBLIC
     UltraAI_AdapterOpenAI
     UltraAI_Runtime
 )
+if(TARGET UltraAI_AdapterStableDiffusionCpp)
+    target_link_libraries(UltraAI_AdapterLocal PUBLIC UltraAI_AdapterStableDiffusionCpp)
+    target_compile_definitions(UltraAI_AdapterLocal PRIVATE ULTRAAI_HAS_SDCPP_ADAPTER=1)
+endif()
 target_compile_features(UltraAI_AdapterLocal PUBLIC cxx_std_20)
 
 install(DIRECTORY include/ DESTINATION include FILES_MATCHING PATTERN "*.h")

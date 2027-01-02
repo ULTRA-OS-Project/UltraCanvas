@@ -1,7 +1,5 @@
 // Apps/FontFinder/ui/FontFinderWindow.cpp
 // See FontFinderWindow.h.
-// Version: 0.2.0 - Display > Theme under the filters: System, Light or Dark for FontFinder alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FontFinderWindow.h"
 
@@ -756,7 +754,7 @@ float FontFinderWindow::GridRoom() const {
     // A first guess, before the layout: a shown scrollbar takes its track
     // from the content on top of the padding (UltraCanvasContainer::Arrange).
     // CardGrid measures the real width afterwards.
-    if (grid_) room -= static_cast<float>(grid_->GetContainerStyle().scrollbarStyle.trackSize);
+    if (grid_) room -= static_cast<float>(grid_->GetContainerStyle().scrollbarStyle.Gutter());
     return room;
 }
 

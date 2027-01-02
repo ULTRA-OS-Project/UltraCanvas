@@ -4,64 +4,13 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
-// Version: 0.2.30 - a line about a group's members (UltraIMNotice) centred, in the reader's language
-// Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
-// Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
-// Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
-//                   accent; MessageAction::React; ColourEmoji
-// Version: 0.2.26 - a reply's quote: the picture of the message replied to as a small tile (QuotePictureRect),
-//                   the quote itself (QuoteRect); MessageListModel::QuotedMessage, RowOfId, Prepend,
-//                   KeepQuoted;
-//                   MessageListView::ShowRow, FlashMessage: a message gone to, centred and lit for a moment;
-//                   MessageGist, OneLine, MessagePicture
-// Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
-// Version: 0.2.24 - the class comment names the reactions under a message
-// Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
-//                   chosen to be forwarded; MessageAction::Forward
-// Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
-//                   the hover bar stands on the bubble's edge, off its words (kActionOverlap)
-// Version: 0.2.21 - MessageBubbleDelegate::CharIndexAt (the character a double-click's word is around),
-//                   LinkRect (where a row's first link was painted)
-// Version: 0.2.20 - MessageBubbleDelegate: a message's links drawn as links, part of its words selected
-//                   (TextIndexAt, LinkAt, SetTextSelection)
-// Version: 0.2.19 - ConversationListModel::onRowsChanged: the rows came, went or were filtered (the Chats
-//                   page's empty-state hint)
-// Version: 0.2.18 - SetNetworkMarks, MixesNetworks: a row's network at its avatar's lower left while the
-//                   list holds chats of more than one; SetDraft: a chat's unsent words in its row
-// Version: 0.2.17 - SetTextFilter: the rows whose name (or last message) has the words typed
-// Version: 0.2.16 - MessageListModel::senderPicture, ConversationListModel::PictureOfContact: a sender's
-//                   picture beside a group message is the one they have now, not the file the message
-//                   was kept with (gone once they changed it)
-// Version: 0.2.15 - muted conversations (SetMarks, IsMuted): a bell crossed out in the row, the count in grey
-// Version: 0.2.14 - the hover action bar: Download on a message that carries a file (actionShown)
-// Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
-// Version: 0.2.12 - a message's date tooltip under its bubble, never over the action bar (ShowDateTip)
-// Version: 0.2.11 - a Lottie sticker plays in its bubble: TakeAnimating, the list's repaint timer
-// Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
-//                   Edit, Copy, Delete, as UltraFiler's icon menu over a file); BubbleRect
-// Version: 0.2.9 - the conversation list shows the chats of some providers only (SetProviderFilter):
-//                  Conversations() are its rows, All() every conversation
-// Version: 0.2.8 - MessageListView: the messages' list view, which says when it was scrolled and
-//                  whether its last row's foot is in sight (onScrolled, IsAtEnd, ScrollToEnd)
-// Version: 0.2.7 - the conversation list says who is typing (SetTyping), in place of the last message
-// Version: 0.2.6 - a file on its way shows its progress (SetTransfer); a sound file is played as audio
-//                  (IsAudioMessage), with a note; the file name measured as drawn (bold)
-// Version: 0.2.5 - a reply's quote in its bubble (filled from the rows shown when the provider gave
-//                  none), "edited" beside the time, a voice message's play / pause mark (SetPlaying),
-//                  FindMessage
-// Version: 0.2.4 - MemberCount: a big group's whole number, not only the members listed
-// Version: 0.2.3 - conversations pinned to the top and marked unread (SetMarks), each shown in its row
-// Version: 0.2.2 - times and dates written as the Settings window says (SetDateTimeStyle)
-// Version: 0.2.1 - pictures: avatars from the person's photo, photos and video previews in the bubbles,
-//                  a sender's avatar beside their bubble in a group, files as their name and size
-// Version: 0.2.0 - avatars, a rounded selection, the theme's colours
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeLinks.h"
+#include "ChatCubeMarkdown.h"
 #include "ChatCubeSettings.h"
+#include "ChatCubeTranslation.h"
 
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasListModel.h"
@@ -122,6 +71,20 @@ const std::string& MessagePicture(const UltraIMMessage& message);
 std::string MessageGist(const UltraIMMessage& message);
 // A text on one line, at most `max` bytes (never cut inside a letter).
 std::string OneLine(std::string text, size_t max);
+// A message chosen to be copied: its words, when it was written and by whom.
+struct CopiedMessage {
+    int64_t     timestampMs = 0;
+    std::string sender;
+    std::string text;
+};
+// The words of the messages chosen as they go on the clipboard, in the order
+// given (the chat's: oldest first). One message: its words, as they are.
+// Several: a line each (or as many as its words have), begun with when it
+// was written and by whom - "[14:05] Anna: the words" - so that a copied
+// stretch of a chat still says who said what. The date stands before the
+// time ("[21.10.2026, 14:05]") when they are not all of one day. A message
+// without words is left out.
+std::string CopiedText(const std::vector<CopiedMessage>& messages);
 // An emoji written so that it is drawn in colour: a heart, a dove or a
 // writing hand sent without its variation selector (as Telegram names its
 // reactions) is a black sign otherwise. To show only: what is sent back is
@@ -166,8 +129,15 @@ public:
     int RowOfMessage(const std::string& clientId) const { return FindRow(clientId); }
     // A message shown, by its id or its client id; nullptr when it is not.
     const UltraIMMessage* FindMessage(const std::string& id) const;
+    // The newest message of our own that `takes` says yes to; nullptr: none shown.
+    const UltraIMMessage* LastOwnMessage(const std::function<bool(const UltraIMMessage&)>& takes) const;
+    // The ids of the newest `most` messages others wrote, oldest first.
+    std::vector<std::string> NewestOfOthers(size_t most) const;
     // The row of the message with that id (or client id); -1 when it is not shown.
     int RowOfId(const std::string& id) const;
+    // The date line a row stands under - the row itself when it is one; -1
+    // when there is none over it (a message without a time).
+    int DateRowOf(int row) const;
     // The message a reply answers: the one shown, else the one kept for its
     // quote (KeepQuoted); nullptr when it is neither (older than what is
     // loaded, or deleted), or `reply` is no reply.
@@ -183,6 +153,25 @@ public:
     // Older messages, oldest first, put before those shown; one shown
     // already is left out.
     void Prepend(const std::vector<UltraIMMessage>& older);
+    // The oldest message shown, by the id the page before it is asked with
+    // ("" when no message is shown).
+    std::string OldestMessageId() const;
+    // Of a page that was fetched before `before` - the oldest message shown
+    // when it was asked for - the messages older than those shown, in the
+    // page's order: what Prepend takes. False when the list has changed
+    // since (another message is the oldest now: the page is asked for again
+    // from there). True with none: there is nothing older in it - it is
+    // empty, or holds what is shown already, as a network answers that does
+    // not page.
+    bool OlderOf(const std::vector<UltraIMMessage>& page, const std::string& before,
+                 std::vector<UltraIMMessage>& older) const;
+    // What the chat's newest page, fetched again, is to the messages shown:
+    // what the list ends with already (Same: nothing to show anew - an
+    // empty page too), a page whose first message is shown (Meets: it takes
+    // the list's place from there on), or one whose first message is not
+    // (Apart: messages came in between, or the list holds less than a page).
+    enum class PageFit { Same, Meets, Apart };
+    PageFit FitOf(const std::vector<UltraIMMessage>& page) const;
 
     // A file on its way, out (ours) or in: how far, by the message's client
     // id. Its bubble shows a bar until ClearTransfer.
@@ -245,6 +234,12 @@ public:
     int GetRowHeight(const UltraCanvas::IListModel* model, int row) const override;
 
     void SetViewWidth(int width);
+    // The date line that floats at the top of the list now (its row; -1:
+    // none): not painted in its own place, but by PaintFloatingDate - in
+    // `rowRect`, the room its line has, over the bubbles.
+    void SetFloatingDate(int row) { floatingDate_ = row; }
+    void PaintFloatingDate(UltraCanvas::IRenderContext* ctx, const UltraCanvas::IListModel* model, int row,
+                           const UltraCanvas::Rect2Di& rowRect) const;
     // The voice message playing now (its client id; "" for none): its bubble
     // shows a pause mark instead of the play mark.
     void SetPlaying(const std::string& clientId) { playing_ = clientId; }
@@ -305,7 +300,7 @@ public:
     // range selects nothing. The list is not repainted by this.
     void SetTextSelection(const std::string& clientId, int begin, int end);
 
-    // Messages being chosen, to forward them: every message row has a box in
+    // Messages being chosen, to forward or to copy them: every message row has a box in
     // a gutter at its left (the bubbles laid out in the rest), ticked and the
     // row tinted for those in `chosen` (client ids). Off: no gutter. The
     // list is not repainted by this.
@@ -314,6 +309,22 @@ public:
         chosen_ = choosing ? std::move(chosen) : std::set<std::string>();
     }
     bool IsChoosing() const { return choosing_; }
+
+    // Words written in Markdown (LooksLikeMarkdown) shown formatted, without
+    // their marks: on unless turned off. The list is not repainted by this.
+    void SetMarkdown(bool on);
+    // A message whose formatted words are taller than the chat should give
+    // one (kWordsCap) is shown cut, ending in "...", with "Show the whole
+    // message" under it. WholeMessageAt: whether a point of the row (posInCell's
+    // space) is on that line; IsCut: whether the row's message was shown cut.
+    bool WholeMessageAt(const UltraCanvas::IListModel* model, int row, const UltraCanvas::Point2Di& posInCell) const;
+    bool IsCut(const UltraCanvas::IListModel* model, int row) const;
+
+    // A message's translation, shown under its words, a line between them;
+    // null for none (Translation::Of). One as tall as a message is cut the
+    // same way: IsTranslationCut says so of the row as last painted.
+    std::function<const MessageTranslation*(const UltraIMMessage& message)> translationOf;
+    bool IsTranslationCut(const std::string& clientId) const { return translationsCut_.count(clientId) > 0; }
 
 private:
     // A message's words as last painted (TextIndexAt, LinkAt).
@@ -325,6 +336,30 @@ private:
         unsigned long serial = 0;      // when it was painted last (the oldest are let go)
     };
     const PaintedText* PaintedTextOf(const UltraCanvas::IListModel* model, int row) const;
+    // A message's words read as Markdown, kept until they change; null for
+    // words that are not, or with SetMarkdown off. `size`: how big they are
+    // formatted, at `width` in `font` (measured when either changes).
+    struct Formatted {
+        std::string raw;
+        std::shared_ptr<const MarkdownText> md;
+        int width = -1;
+        std::string font;
+        UltraCanvas::Size2Di size;
+        unsigned long serial = 0;      // when it was painted last
+    };
+    std::shared_ptr<const MarkdownText> FormattedOf(const std::string& clientId, const std::string& raw);
+    // A layout of formatted words: `font`, wrapped at `width`, each style's
+    // font and colour (the bars and shades are drawn by PaintMarkdownBlocks).
+    std::shared_ptr<UltraCanvas::ITextLayout> FormattedLayout(UltraCanvas::IRenderContext* ctx, const MarkdownText& md,
+                                                              const UltraCanvas::FontStyle& font, int width,
+                                                              const UltraCanvas::Color& muted,
+                                                              const UltraCanvas::Color& shade) const;
+    // Under a formatted layout drawn at `origin`: a quote's bar, a code
+    // block's shade, as far down as `height`.
+    static void PaintMarkdownBlocks(UltraCanvas::IRenderContext* ctx, const MarkdownText& md,
+                                    const UltraCanvas::ITextLayout& layout, const UltraCanvas::Point2Dd& origin,
+                                    int width, int height, const UltraCanvas::Color& bar,
+                                    const UltraCanvas::Color& shade);
     // What `places` (media_, bubble_, quote_, ...) says of a message row.
     static bool PlaceOf(const std::map<std::string, UltraCanvas::Rect2Di>& places, const UltraCanvas::IListModel* model,
                         int row, UltraCanvas::Rect2Di& outRect);
@@ -332,6 +367,10 @@ private:
     // play mark on a video's), else a mark of what it is on a shade.
     static void PaintQuoteTile(UltraCanvas::IRenderContext* ctx, const UltraIMMessage& original,
                                const UltraCanvas::Rect2Dd& box, const UltraCanvas::Color& ink);
+    // A date's pill, centred in its line; `floating`: over the bubbles, so
+    // with an edge and a shadow of its own.
+    static void PaintDate(UltraCanvas::IRenderContext* ctx, const std::string& label, const UltraCanvas::Rect2Di& line,
+                          bool floating);
     int BubbleMaxWidth() const;
     int EstimateHeight(const MessageRow& row, bool showSender) const;
     // The height a row was painted with, for the list.
@@ -341,6 +380,7 @@ private:
     UltraCanvas::Size2Di PictureSize(const UltraIMMessage& message, bool showSender) const;
 
     int viewWidth_ = 600;
+    int floatingDate_ = -1;                             // SetFloatingDate
     std::string playing_;
     std::map<std::string, int> measured_;               // client id -> height at viewWidth_
     std::map<std::string, UltraCanvas::Rect2Di> media_; // client id -> what MediaRect answers
@@ -358,6 +398,10 @@ private:
     bool animating_ = false;
     bool choosing_ = false;                              // SetChoosing
     std::set<std::string> chosen_;
+    bool markdown_ = true;                               // SetMarkdown
+    std::map<std::string, Formatted> formatted_;         // client id -> its words read as Markdown
+    std::map<std::string, UltraCanvas::Rect2Di> whole_;  // client id -> its "Show the whole message" line
+    std::set<std::string> translationsCut_;              // client ids: IsTranslationCut
 };
 
 // What the hover action bar over a message offers.
@@ -403,6 +447,18 @@ public:
     // to - and lets it fade. FlashedMessage: whose is lit now ("" none).
     void FlashMessage(const std::string& clientId);
     const std::string& FlashedMessage() const { return litMessage_; }
+
+    // The date of the messages at the top of the view, while that day's own
+    // line is scrolled out above: it floats at the top, over the messages,
+    // until the next day's line comes up and pushes it out. row: the day's
+    // line (-1: none floats - its own is in sight at its place, or there is
+    // none); rect: where the line stands instead, element-local. Needs the
+    // bubbles' delegate, which paints it (SetBubbles).
+    struct FloatingDate {
+        int row = -1;
+        UltraCanvas::Rect2Di rect;
+    };
+    FloatingDate DateAtTop() const;
 
     // ---- the hover action bar --------------------------------------------
     // Over the top right corner of the bubble under the pointer, as a
@@ -553,11 +609,13 @@ public:
 
 private:
     void Sort();
+    bool Before(const UltraIMConversation& a, const UltraIMConversation& b) const;   // the list's order
+    bool Shows(const UltraIMConversation& c) const;                                  // the filters let it through
     void RowsChanged();                             // NotifyDataChanged, then onRowsChanged
     std::vector<UltraIMConversation> all_;          // every conversation, sorted
     std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
     std::set<std::string> filter_;                  // provider ids (empty: no filter)
-    std::string textFilter_;                        // lower case ("" no filter)
+    std::string textFilter_;                        // as typed ("" no filter)
     std::set<std::string> pinned_;
     std::set<std::string> markedUnread_;
     std::set<std::string> muted_;

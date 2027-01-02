@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWeatherPanel.cpp
 // The weather panel. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWeatherPanel.h"
@@ -43,13 +42,6 @@ std::shared_ptr<UltraCanvasLabel> Note(const std::string& id, const std::string&
     return label;
 }
 
-// The language the place names come back in: the desktop's, "en" for none.
-std::string SearchLanguage() {
-    std::string language = UltraLocalisation::CurrentLanguage();
-    const size_t cut = language.find_first_of("-_");
-    if (cut != std::string::npos) language.resize(cut);
-    return language.empty() ? "en" : language;
-}
 } // namespace
 
 UltraDesktopWeatherPanel::UltraDesktopWeatherPanel(const DesktopSettings& settings, UltraDesktopWidgetHub& hub,
@@ -200,7 +192,7 @@ void UltraDesktopWeatherPanel::StartSearch() {
     searchBusy_ = true;
     searchError_.clear();
     Fill();
-    const std::string language = SearchLanguage();
+    const std::string language = PlaceSearchLanguage();
     struct Found {
         std::vector<WeatherPlace> places;
         std::string error;

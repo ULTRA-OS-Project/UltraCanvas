@@ -10,8 +10,6 @@
 // before there were logs gets one from the first ChatCube that can write it;
 // until then every change the relay makes is said in the chat.
 //
-// Version: 0.1.0 (the code was DirectProvider.cpp's until its 0.2.0)
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -333,6 +331,22 @@ void DirectProvider::ReadLog(const std::string& conversationId, int64_t since,
     });
 }
 
+UltraIMResult DirectProvider::SignRosterEntry(const std::string& groupId, const RosterState& state,
+                                              const std::string& action, const std::string& subject,
+                                              const std::string& note, RosterEntry& out) {
+    const UltraIMResult unsigned_ = UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed");
+    // The main device holds the ID's key and signs with it, as ever.
+    if (!IsLinkedDevice())
+        return MakeRosterEntry(identity_, groupId, state, action, subject, note, NowMs(), out) ? UltraIMResult::Ok()
+                                                                                                : unsigned_;
+    // A linked device signs with its own, and shows that it is the ID's.
+    if (!relayTakesDeviceEntries_) return OlderRelayForGroups();
+    return MakeRosterEntry(identity_.userId, identity_.signPublic, device_, OwnCert(), groupId, state, action, subject,
+                           note, NowMs(), out)
+               ? UltraIMResult::Ok()
+               : unsigned_;
+}
+
 void DirectProvider::PostRosterEntry(const std::string& conversationId, const std::string& action,
                                      const std::string& subject, UltraIMConversationCallback onResult, int triesLeft) {
     std::shared_ptr<RelayClient> relay = Relay();
@@ -341,8 +355,8 @@ void DirectProvider::PostRosterEntry(const std::string& conversationId, const st
     StoredRoster roster;
     store_.GetRoster(conversationId, roster);
     RosterEntry entry;
-    if (!MakeRosterEntry(identity_, groupId, StateOf(roster), action, subject, std::string(), NowMs(), entry))
-        return onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed"), {});
+    const UltraIMResult signedEntry = SignRosterEntry(groupId, StateOf(roster), action, subject, std::string(), entry);
+    if (!signedEntry) return onResult(signedEntry, {});
     JSONValue body = JSONValue::MakeObject();
     body.Set("entry", entry.ToJson());
     relay->Request("POST", "/v1/groups/" + groupId + "/log", &body,
@@ -361,6 +375,9 @@ void DirectProvider::PostRosterEntry(const std::string& conversationId, const st
 void DirectProvider::AdoptGroup(const std::string& conversationId, const std::vector<std::string>& members,
                                 const std::string& owner, bool isPublic) {
     std::shared_ptr<RelayClient> relay = Relay();
+    // (A group from before the lists is written down by a main device: one
+    // of its members has one, and the lists are older than linked devices.)
+    if (IsLinkedDevice()) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!relay || !adopting_.insert(conversationId).second) return;
@@ -500,6 +517,13 @@ void DirectProvider::AddNotices(const std::string& conversationId, const std::ve
                     m.text = "The server's member list of this group is not the one its members signed. Your messages "
                              "go only to the members shown here.";
                     break;
+                case UltraIMNotice::DeviceLinked: m.text = first + " linked a new device"; break;
+                case UltraIMNotice::DeviceRemoved: m.text = first + " removed a device"; break;
+                case UltraIMNotice::MainDeviceChanged: m.text = first + "'s main device changed"; break;
+                case UltraIMNotice::DeviceListConflict:
+                    m.text = "The list of " + first + "'s devices was rewritten, which only somebody with their "
+                             "ChatCube ID's key can do. This ChatCube keeps to the list it knew.";
+                    break;
                 case UltraIMNotice::Other: break;
             }
             if (!store_.AddMessage(m)) continue;        // said before
@@ -523,6 +547,7 @@ void DirectProvider::AddNotices(const std::string& conversationId, const std::ve
 
 void DirectProvider::CreateGroup(const std::string& title, const std::vector<std::string>& memberIds,
                                  UltraIMConversationCallback onResult) {
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay = Relay();
     if (state_ != UltraIMConnectionState::Connected) {
         onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
@@ -548,9 +573,11 @@ void DirectProvider::CreateGroup(const std::string& title, const std::vector<std
         const std::string nonce = NewRosterNonce();
         const std::string groupId = SignedGroupId(identity_.userId, nonce);
         RosterEntry entry;
-        if (nonce.empty() || !MakeRosterEntry(identity_, groupId, RosterState(), "create", Joined(everyone), nonce,
-                                              NowMs(), entry)) {
-            onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The group could not be signed"), {});
+        const UltraIMResult signedEntry = nonce.empty()
+            ? UltraIMResult::Error(UltraIMResultCode::PluginError, "The group could not be signed")
+            : SignRosterEntry(groupId, RosterState(), "create", Joined(everyone), nonce, entry);
+        if (!signedEntry) {
+            onResult(signedEntry, {});
             return;
         }
         body.Set("group_id", JSONValue(groupId));
@@ -574,7 +601,8 @@ void DirectProvider::FillGroupDetails(UltraIMConversation& conversation) {
     for (const std::string& member : conversation.memberIds) {
         StoredContact contact;
         if (member == identity_.userId) {
-            if (!displayName_.empty()) conversation.memberNames[member] = displayName_;
+            const std::string name = displayName_;
+            if (!name.empty()) conversation.memberNames[member] = name;
         } else if (store_.GetContact(member, contact) && !contact.displayName.empty()) {
             conversation.memberNames[member] = contact.displayName;
         }
@@ -633,6 +661,7 @@ void DirectProvider::RenameGroup(const std::string& conversationId, const std::s
 
 void DirectProvider::AddGroupMembers(const std::string& conversationId, const std::vector<std::string>& memberIds,
                                      UltraIMConversationCallback onResult) {
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay;
     std::string groupId;
     const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
@@ -693,11 +722,15 @@ void DirectProvider::RemoveGroupMember(const std::string& conversationId, const 
 
 void DirectProvider::LeaveConversation(const std::string& conversationId, UltraIMResultCallback onResult) {
     if (!IsGroupId(conversationId)) {
-        // A 1:1 conversation is this device's alone: deleted here, the
-        // contact kept (a new message from them starts it again). A request
-        // is turned down with it: they may ask again.
+        // A 1:1 conversation is its owner's alone: deleted here and on
+        // their other devices, the contact kept (a new message from them
+        // starts it again). A request is turned down with it: they may ask
+        // again.
+        UltraIMConversation was;
+        store_.GetConversation(conversationId, was);
         if (!store_.RemoveConversation(conversationId))
             return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation"));
+        TellOwnDevicesGone(conversationId, was.lastMessageTimeMs);
         if (!IsAccepted(conversationId)) {
             store_.SetContactState(conversationId, ContactState::Known);
             if (std::shared_ptr<RelayClient> relay = Relay())
@@ -771,6 +804,7 @@ void DirectProvider::FetchPublicGroups(const std::string& query, UltraIMPublicGr
 }
 
 void DirectProvider::JoinGroup(const std::string& conversationId, UltraIMConversationCallback onResult) {
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay;
     std::string groupId;
     const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
@@ -847,8 +881,8 @@ void DirectProvider::BlockMemberNow(const std::string& conversationId, const std
     };
     if (isSigned && (in(conversation.memberIds) || in(roster.unconfirmed))) {
         RosterEntry entry;
-        if (!MakeRosterEntry(identity_, groupId, StateOf(roster), "remove", id, std::string(), NowMs(), entry))
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PluginError, "The change could not be signed"));
+        const UltraIMResult signedEntry = SignRosterEntry(groupId, StateOf(roster), "remove", id, std::string(), entry);
+        if (!signedEntry) return onResult(signedEntry);
         body.Set("entry", entry.ToJson());
     }
     relay->Request("PUT", "/v1/groups/" + groupId + "/blocked/" + id, isSigned ? &body : nullptr,

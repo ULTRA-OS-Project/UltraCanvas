@@ -14,14 +14,6 @@
 // the table are exactly the formatting Markdown cannot spell, and they are the
 // reason this element exists next to UltraCanvasTextArea.
 //
-// Version: 1.5.1 - the Known limits note follows the documentation (right-to-left indents are mirrored now)
-// Version: 1.5.0 - the Font list shows each font in itself (DropdownItem::fontFamily)
-// Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): both pages fill the
-//                  page area with the toolbars and the editor in one card, the
-//                  editor takes the height left, status and notes wrap
-// Version: 1.3.0 - Open, Save as and Insert image offer FileLoader's types; saves through SaveTextDocument
-// Version: 1.2.2
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

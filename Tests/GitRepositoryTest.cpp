@@ -6,16 +6,21 @@
 //
 // Runs against a real repository - this checkout by default, or a path given as
 // argv[1] - so packfiles, deltas and packed-refs are exercised for real rather
-// than against a synthetic fixture.
+// than against a synthetic fixture. Only the order of commits made within one
+// second has a small repository of its own, written here: whether this checkout
+// has such commits depends on who pushed that day.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGitRepository.h"
+#include "UltraCanvasPathUtf8.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -308,6 +313,77 @@ static void TestFailureModes() {
 
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+
+namespace fs = std::filesystem;
+
+// A loose object under a sha of the test's choosing (the reader does not hash
+// what it reads): zlib with the content stored, not compressed.
+static void WriteCommit(const fs::path& gitDirectory, const std::string& sha,
+                        const std::vector<std::string>& parents, long long date) {
+    std::string body = "tree " + std::string(40, '0') + "\n";
+    for (const std::string& parent : parents) body += "parent " + parent + "\n";
+    const std::string who = " Test <test@example.com> " + std::to_string(date) + " +0000\n";
+    body += "author" + who + "committer" + who + "\n" + sha.substr(0, 1) + "\n";
+    const std::string content = "commit " + std::to_string(body.size()) + '\0' + body;
+
+    uint32_t a = 1, b = 0;                                  // Adler-32
+    for (const char c : content) {
+        a = (a + static_cast<unsigned char>(c)) % 65521;
+        b = (b + a) % 65521;
+    }
+    const auto byte = [](uint32_t value) { return static_cast<char>(value & 0xFF); };
+    const uint32_t size = static_cast<uint32_t>(content.size());
+    std::string data = { byte(0x78), byte(0x01), byte(0x01), byte(size), byte(size >> 8), byte(~size), byte(~size >> 8) };
+    data += content;
+    data += { byte(b >> 8), byte(b), byte(a >> 8), byte(a) };
+
+    const fs::path folder = gitDirectory / "objects" / sha.substr(0, 2);
+    fs::create_directories(folder);
+    std::ofstream(folder / sha.substr(2), std::ios::binary) << data;
+}
+
+static void TestSameSecond() {
+    std::printf("Commits of the same second\n");
+    const fs::path root = fs::temp_directory_path() /
+        ("ultracanvas-git-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const fs::path git = root / ".git";
+    fs::create_directories(git / "refs" / "heads");
+
+    // 1 <- 2 <- 9 <- d, and 2 <- 5 <- d: a merge. All but the root in one
+    // second, and every one the tip of a branch, as after a script's commits.
+    const auto sha = [](char digit) { return std::string(40, digit); };
+    WriteCommit(git, sha('1'), {}, 1700000000);
+    WriteCommit(git, sha('2'), { sha('1') }, 1700000005);
+    WriteCommit(git, sha('5'), { sha('2') }, 1700000005);
+    WriteCommit(git, sha('9'), { sha('2') }, 1700000005);
+    WriteCommit(git, sha('d'), { sha('9'), sha('5') }, 1700000005);
+    for (const char digit : std::string("1259d"))
+        std::ofstream(git / "refs" / "heads" / PathFromUtf8(std::string(1, digit)), std::ios::binary) << sha(digit) << "\n";
+    std::ofstream(git / "HEAD", std::ios::binary) << "ref: refs/heads/d\n";
+
+    {
+        UltraCanvasGitRepository repository;
+        CHECK(repository.Open(PathToUtf8(root)), "the small repository opens");
+        const auto order = [](const std::vector<GitGraphCommit>& commits) {
+            std::string text;
+            for (const GitGraphCommit& commit : commits) text += commit.sha.substr(0, 1);
+            return text;
+        };
+        const std::string all = order(repository.ReadCommits());
+        std::printf("       (%s)\n", all.c_str());
+        CHECK(all == "d9521" || all == "d5921", "children come first, each commit once");
+
+        // One at a time: the walk stops in the middle of the second.
+        repository.RestartWalk();
+        std::string single;
+        while (!repository.IsWalkComplete() && single.size() < 10) single += order(repository.WalkMore(1));
+        CHECK(single == all, "and in the same order one at a time");
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 int main(int argc, char** argv) {
     std::printf("=== GitRepository tests ===\n\n");
 
@@ -318,12 +394,14 @@ int main(int argc, char** argv) {
         ".";
 #endif
 
+    TestSameSecond();
+
     auto repository = std::make_shared<UltraCanvasGitRepository>();
     if (!repository->Open(path)) {
         std::printf("  skip: no git repository at '%s' (%s)\n",
                     path.c_str(), repository->GetLastError().c_str());
-        std::printf("\nSKIPPED - nothing to read\n");
-        return 0;                       // Not a failure: a tarball export has no .git
+        std::printf("\nSKIPPED - nothing else to read\n");
+        return g_failures == 0 ? 0 : 1; // Not a failure: a tarball export has no .git
     }
     std::printf("  repository: %s\n\n", repository->GetGitDirectory().c_str());
 

@@ -30,7 +30,6 @@
 // caller's own header bytes, so tampering with the declared costs, the salt or
 // the nonce is detected rather than obeyed.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef UCDCRYPTOENVELOPE_H

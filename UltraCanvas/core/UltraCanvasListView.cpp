@@ -1,21 +1,5 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
-// Version: 1.12.1 - a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks
-//                   for no context menu, and its drag goes on being the owner's
-// Version: 1.12.0 - a press in a cell the owner keeps (onCellPressed): its moves and release are the
-//                   owner's (onCellDragged, onCellReleased); claimsTouchDragInCell keeps a finger's drag
-// Version: 1.11.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
-// Version: 1.10.0 - a finger's drag scrolls the rows, either way; one on a scrollbar is the bar's
-// Version: 1.9.0 - the focused row carries a dashed focus ring while the list holds the focus
-// Version: 1.8.0 - the theme reaches the delegate (IItemDelegate::ApplyTheme), also one set after construction
-// Version: 1.7.0 - SetSelectsOnContextMenu(false): a right press leaves the selection as it is
-// Version: 1.6.0 - SetColumnFitting
-// Version: 1.5.0 - a horizontal scrollbar when the columns are wider than the view
-// Version: 1.4.0 - onCellDoubleClicked, GetCellRect
-// Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
-// Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
-// Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-12-22
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -192,6 +176,13 @@ namespace UltraCanvas {
     }
 
     // ===== VIEW CONFIGURATION =====
+    void UltraCanvasListView::SetOpenedLook(float borderWidth, const Color& borderColor) {
+        SetBorders(borderWidth, borderColor, ThemeRadius::Surface);
+        SetPadding(kOpenedPadding);
+        viewStyle.rowCornerRadius = ThemeRadius::Mark;
+        RequestRedraw();
+    }
+
     void UltraCanvasListView::SetStyle(const ListViewStyle& style) {
         StyleSetByHand();
         viewStyle = style;
@@ -366,18 +357,20 @@ namespace UltraCanvas {
     void UltraCanvasListView::CreateScrollbar() {
         verticalScrollbar = std::make_shared<UltraCanvasScrollbar>(
             GetIdentifier() + "_vscroll", 0, 0,
-            viewStyle.scrollbarStyle.trackSize, 100,
+            viewStyle.scrollbarStyle.Gutter(), 100,
             ScrollbarOrientation::Vertical);
         verticalScrollbar->onScrollChange = [this](int pos) { HandleScrollbarMoved(scrollOffsetY, pos); };
         verticalScrollbar->SetStyle(viewStyle.scrollbarStyle);
+        verticalScrollbar->SetView(this);
         verticalScrollbar->SetVisible(false);
 
         horizontalScrollbar = std::make_shared<UltraCanvasScrollbar>(
             GetIdentifier() + "_hscroll", 0, 0,
-            100, viewStyle.scrollbarStyle.trackSize,
+            100, viewStyle.scrollbarStyle.Gutter(),
             ScrollbarOrientation::Horizontal);
         horizontalScrollbar->onScrollChange = [this](int pos) { HandleScrollbarMoved(scrollOffsetX, pos); };
         horizontalScrollbar->SetStyle(viewStyle.scrollbarStyle);
+        horizontalScrollbar->SetView(this);
         horizontalScrollbar->SetVisible(false);
     }
 
@@ -402,8 +395,8 @@ namespace UltraCanvas {
         const int crHeight = GetHeight() - GetTotalBorderVertical() - GetTotalPaddingVertical();
         const int rowsHeight = rows > 0 ? RowsContentHeight() : 0;
         const int columnsWidth = ColumnsContentWidth();
-        const int vTrack = verticalScrollbar->GetStyle().trackSize;
-        const int hTrack = horizontalScrollbar->GetStyle().trackSize;
+        const int vTrack = verticalScrollbar->GetStyle().Gutter();
+        const int hTrack = horizontalScrollbar->GetStyle().Gutter();
 
         // Each scrollbar takes a track off the other's viewport, so one
         // that is needed only because the other shows is decided second.
@@ -635,8 +628,8 @@ namespace UltraCanvas {
         int localContentY = GetBorderTopWidth() + GetPaddingTop();
         int crWidth = GetWidth() - GetTotalBorderHorizontal() - GetTotalPaddingHorizontal();
         int crHeight = GetHeight() - GetTotalBorderVertical() - GetTotalPaddingVertical();
-        int sbWidth = verticalScrollbar->IsVisible() ? verticalScrollbar->GetStyle().trackSize : 0;
-        int sbHeight = horizontalScrollbar->IsVisible() ? horizontalScrollbar->GetStyle().trackSize : 0;
+        int sbWidth = verticalScrollbar->IsVisible() ? verticalScrollbar->GetStyle().Gutter() : 0;
+        int sbHeight = horizontalScrollbar->IsVisible() ? horizontalScrollbar->GetStyle().Gutter() : 0;
         int headerOff = GetHeaderOffset();
         return Rect2Di(localContentX, localContentY + headerOff, crWidth - sbWidth, crHeight - headerOff - sbHeight);
     }
@@ -778,13 +771,6 @@ namespace UltraCanvas {
             ctx->Translate(Point2Di(sbB.x, sbB.y));
             scrollbar->Render(ctx, dirtyRect);
             ctx->PopState();
-        }
-        // The square where the two tracks would meet, in the track's colour.
-        if (verticalScrollbar->IsVisible() && horizontalScrollbar->IsVisible()) {
-            const Rect2Df v = verticalScrollbar->GetBounds();
-            const Rect2Df h = horizontalScrollbar->GetBounds();
-            ctx->SetFillPaint(viewStyle.scrollbarStyle.trackColor);
-            ctx->FillRectangle(Rect2Dd(v.x, h.y, v.width, h.height));
         }
     }
 
@@ -953,12 +939,11 @@ namespace UltraCanvas {
             bool isFocused = (row == focusedRow) && IsFocused();
 
             // Draw full-row selection/hover background (before any column clipping)
-            if (isSelected) {
-                ctx->SetFillPaint(viewStyle.selectionBackgroundColor);
-                ctx->FillRectangle(Rect2Dd(viewport.x, rowY, viewport.width, rowH));
-            } else if (isHovered) {
-                ctx->SetFillPaint(viewStyle.hoverBackgroundColor);
-                ctx->FillRectangle(Rect2Dd(viewport.x, rowY, viewport.width, rowH));
+            if (isSelected || isHovered) {
+                ctx->DrawFilledRectangle(Rect2Dd(viewport.x, rowY, viewport.width, rowH),
+                                         isSelected ? viewStyle.selectionBackgroundColor : viewStyle.hoverBackgroundColor,
+                                         0.0f, Colors::Transparent,
+                                         ThemeCorners(viewStyle.rowCornerRadius, viewport.width, rowH));
             }
 
             if (colCount <= 1) {
@@ -1030,7 +1015,8 @@ namespace UltraCanvas {
                 ctx->PushState();
                 ctx->SetLineDash(UCDashPattern({2.0, 2.0}));
                 ctx->DrawFilledRectangle(Rect2Di(viewport.x + 1, rowY + 1, viewport.width - 2, rowH - 2),
-                                         Colors::Transparent, 1.0f, ring);
+                                         Colors::Transparent, 1.0f, ring,
+                                         ThemeCorners(viewStyle.rowCornerRadius, viewport.width, rowH));
                 ctx->SetLineDash(UCDashPattern::EMPTY);
                 ctx->PopState();
             }
@@ -1078,9 +1064,12 @@ namespace UltraCanvas {
         // Interactive column resize (multi-column header). Handled before row
         // hit-testing so grabbing a border never selects a row. A drag keeps the
         // mouse captured, so moves/ups arrive even outside the element.
+        // The second of two quick presses arrives as a double-click; on the
+        // header each of them is a press of its own.
         if (columnsResizable) {
             switch (event.type) {
-                case UCEventType::MouseDown: {
+                case UCEventType::MouseDown:
+                case UCEventType::MouseDoubleClick: {
                     int col = Contains(event.pointer)
                                   ? ColumnBoundaryAt(event.pointer.x, event.pointer.y) : -1;
                     if (col >= 0) {
@@ -1123,6 +1112,7 @@ namespace UltraCanvas {
         if (viewStyle.showHeader) {
             switch (event.type) {
                 case UCEventType::MouseDown:
+                case UCEventType::MouseDoubleClick:
                     if (Contains(event.pointer)) {
                         int col = GetHeaderColumnAt(event.pointer.x, event.pointer.y);
                         if (col >= 0) {
@@ -1196,13 +1186,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasListView::DispatchToScrollbar(UltraCanvasScrollbar& scrollbar, const UCEvent& event) {
-        if (!scrollbar.IsVisible() || !event.IsMouseEvent()) return false;
-        const Rect2Df sbB = scrollbar.GetBounds();
-        if (!sbB.Contains(event.pointer) && !scrollbar.IsDragging()) return false;
-        // Translate the pointer from listview-local to scrollbar-local.
-        UCEvent localEvent = event;
-        localEvent.pointer = event.pointer - sbB.TopLeft();
-        if (!scrollbar.OnEvent(localEvent)) return false;
+        if (!scrollbar.TakeFromView(event)) return false;
         if (event.type == UCEventType::MouseMove) {
             // The pointer is on the scrollbar, not on a cell, and a drag
             // moves the rows (or the columns) under it.
@@ -1425,15 +1409,24 @@ namespace UltraCanvas {
             // Shift+wheel moves the columns, as it does in every desktop's
             // tables; one line step = kHorizontalStep px.
             horizontalScrollbar->GetStyleRef().scrollSpeed = kHorizontalStep;
-            return horizontalScrollbar->ScrollByWheel(event.wheelDelta);
+            return horizontalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         if (verticalScrollbar->IsVisible()) {
             // Route through the scrollbar so wheel scrolling is smoothly
             // animated; one line step = one row, wheelScrollLines rows/notch.
             verticalScrollbar->GetStyleRef().scrollSpeed = std::max(1, viewStyle.rowHeight);
-            return verticalScrollbar->ScrollByWheel(event.wheelDelta);
+            return verticalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         return false;
+    }
+
+    bool UltraCanvasListView::OnWheelTravel(const UCEvent& event) {
+        // The rows follow a touchpad's travel as it comes; a notch of a
+        // wheel is the same distance as ever (HandleMouseWheel).
+        if (IsDisabled() || !IsVisible()) return false;
+        if (!verticalScrollbar->IsVisible() && !(event.shift && horizontalScrollbar->IsVisible())) return false;
+        HandleMouseWheel(event);
+        return true;
     }
 
     bool UltraCanvasListView::HandleKeyDown(const UCEvent& event) {
@@ -1473,6 +1466,10 @@ namespace UltraCanvas {
             case UCKeys::Home:     NavigateHome(); return true;
             case UCKeys::End:      NavigateEnd(); return true;
             case UCKeys::Space:
+                // With a modifier it is somebody's shortcut: the keyboard
+                // layout's, most of all.
+                if (event.ctrl || event.alt || event.meta) return false;
+                [[fallthrough]];
             case UCKeys::Return:
                 if (focusedRow >= 0) {
                     if (selection) selection->Select(focusedRow);

@@ -1,16 +1,15 @@
 // Apps/ChatCube/ui/ChatCubeControls.cpp
 // The window's controls in ChatCube's look - see the header.
-// Version: 0.2.0 - the look follows a change while ChatCube runs (OnLook): the buttons and fields
-// Version: 0.1.0 - out of ChatCubeWindow.cpp, for the Edit profile window too
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeControls.h"
 
 #include "UltraCanvasButton.h"
+#include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasRadio.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasUtils.h"
 
@@ -129,6 +128,85 @@ std::shared_ptr<UltraCanvasTextInput> MakeInput(const std::string& id, const std
         field.SetStyle(st);
     });
     return t;
+}
+
+namespace {
+
+// A toggle as wide as asked, and as high as its words need.
+void FitToggle(UltraCanvasLabeledToggleBase& toggle, int width) {
+    toggle.SetLabelWrap(true);
+    toggle.size.width = CSSLayout::Dimension::Px(static_cast<float>(width));
+    toggle.size.height = CSSLayout::Dimension::Auto();
+    toggle.boxConstraints = CSSLayout::BoxConstraints{};
+    toggle.boxConstraints->minHeight = CSSLayout::Dimension::Px(24);
+    toggle.layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+}
+
+} // namespace
+
+std::shared_ptr<UltraCanvasCheckbox> MakeCheckbox(const std::string& id, const std::string& text, int width,
+                                                  bool checked) {
+    auto box = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, static_cast<float>(width), 24, text);
+    box->SetChecked(checked);
+    OnLook(box, [](UltraCanvasCheckbox& b) {
+        CheckboxVisualStyle style = CheckboxVisualStyle::FromTheme(UltraCanvasTheme::Current(), b.GetVisualStyle());
+        style.base.fontSize = kTextFont;                 // the size of the page's other text
+        style.base.textColor = L().ink;
+        style.base.textHoverColor = L().ink;
+        style.boxColor = L().panel;
+        style.boxBorderColor = L().lineStrong;
+        style.boxHoverColor = L().hover;
+        style.checkmarkColor = L().accent;
+        style.checkmarkHoverColor = L().accent;
+        b.SetVisualStyle(style);
+    });
+    FitToggle(*box, width);
+    return box;
+}
+
+std::shared_ptr<UltraCanvasRadio> MakeChoice(const std::string& id, const std::string& text, bool checked, int width,
+                                             float fontSize) {
+    auto radio = UltraCanvasRadio::Create(id, -1, -1, text, checked);
+    OnLook(radio, [fontSize](UltraCanvasRadio& r) {
+        RadioVisualStyle style = RadioVisualStyle::FromTheme(UltraCanvasTheme::Current(), r.GetVisualStyle());
+        style.base.fontSize = fontSize;
+        style.base.textColor = L().ink;
+        style.base.textHoverColor = L().ink;
+        style.base.textDisabledColor = L().inkFaint;
+        style.outerColor = L().panel;
+        style.outerBorderColor = L().lineStrong;
+        style.outerHoverColor = L().hover;
+        style.outerPressedColor = L().pressed;
+        style.innerDotColor = L().accent;
+        r.SetVisualStyle(style);
+    });
+    FitToggle(*radio, width);
+    return radio;
+}
+
+std::shared_ptr<UltraCanvasImageElement> MakeIcon(const std::string& id, const std::string& icon, int side,
+                                                  LookRole role) {
+    auto image = std::make_shared<UltraCanvasImageElement>(id, 0, 0, side, side);
+    image->LoadFromFile(IconPath(icon));
+    image->SetFitMode(ImageFitMode::Contain);
+    image->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    image->size.width = CSSLayout::Dimension::Px(static_cast<float>(side));
+    image->size.height = CSSLayout::Dimension::Px(static_cast<float>(side));
+    OnLook(image, [role](UltraCanvasImageElement& e) { e.SetMaskColor(L().*role); });
+    return image;
+}
+
+std::shared_ptr<UltraCanvasContainer> MakeScrollPage(const std::string& id, int gap) {
+    auto page = std::make_shared<UltraCanvasContainer>(id);
+    OnLook(page, [](UltraCanvasContainer& c) {
+        ContainerStyle st = ContainerStyle::FromTheme(UltraCanvasTheme::Current(), c.GetContainerStyle());
+        st.autoShowScrollbars = true;
+        st.autoShowHorizontalScrollbar = false;
+        c.SetContainerStyle(st);
+    });
+    page->layout.SetFlexColumn().SetFlexGap(gap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    return page;
 }
 
 // The ChatCube logo, `side` pixels square.

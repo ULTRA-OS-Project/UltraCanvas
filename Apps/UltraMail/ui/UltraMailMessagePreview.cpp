@@ -1,110 +1,15 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
-// Version: 0.30.0 - a draft kept on this computer (SetDraftStore) is shown from its database,
-//                   with Edit and Delete in place of Reply, Forward and More
-// Version: 0.29.1 - the tooltip of a code's own copy button goes through TrF (it was English only)
-// Version: 0.29.0 - a code's copy button says it has copied as UltraFiler's icon menu does: it
-//                   turns green with a white check mark (and "Copied") for a moment
-// Version: 0.28.1 - FormatShortDate in local time (it was UTC)
-// Version: 0.28.0 - the scan's reasons of a message that warns are written again in the
-//                   reader's language when it is shown (SecurityFor); a web link of a message the warning strip warns of asks before it
-//                   opens: "Do you really want to open the link?", why it is
-//                   suspicious (the strip's verdict, the link's own domain when it is
-//                   not the sender's, the strip's reasons); "Do not open" is the default
-// Version: 0.27.0 - the links of a plain-text mail look like links: in the accent colour,
-//                   underlined (they opened on a click, but read as plain text)
-// Version: 0.26.0 - a "Re:" / "Fw:" from a stranger (unsolicited-reply) is named in the
-//                   warning strip ("fraud"), with "Add to contacts" for a sender the
-//                   reader knows; SetContacts shows the message again when its sender
-//                   joined the address book
-// Version: 0.25.0 - fake designer goods (counterfeit-goods) and SEO offers from strangers
-//                   (seo-solicitation, called spam) are named in the warning strip, with
-//                   their own advice
-// Version: 0.24.0 - an HTML message sits on its own white page, framed and set in on a dark look; the header, the bars and the warning strip follow a change of the look
-// Version: 0.23.1 - the warning strip's advice, footnotes and crypto caution title go
-//                   through Tr (they were English only)
-// Version: 0.23.0 - the warning strip in markup: the domain mismatch and the scan's
-//                   reasons as a numbered list, the domains bold in the strip's colour;
-//                   each kind of strip can be hidden (Settings > Display > Email warnings)
-// Version: 0.22.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.21.1 - the body's file through CachedBodyPath (its own copy of the
-//                  folder-directory rule went stale)
-// Version: 0.21.0 - signed and encrypted mail: opened off the UI thread, its
-//                  signatures and encryption as pills that say what was found
-// Version: 0.20.4 - the body opened with the mailbox's body key (sealed at rest)
-// Version: 0.20.3 - the warning strip's footnote is marked "*" (it was a superscript 2)
-// Version: 0.20.2 - an attached web page (attachment-web-page / -active-page) is named
-//                   in the warning strip as phishing, with advice not to open it
-// Version: 0.20.1 - Copy link over a linked picture too (a newsletter's button)
-// Version: 0.20.0 - "Copy link" in the right-click menu over a link of the body
-//                  (HTML and plain text), above Copy and Select All
-// Version: 0.19.0 - the attachments in a column at the right of the body
-//                  (SetAttachmentsRight), or a row under it as before
-// Version: 0.18.3 - loan scams (loan-offer-fraud) are named in the warning strip
-// Version: 0.18.2 - the More menu is anchored to its button: above it when there is
-//                   no room below
-// Version: 0.18.1 - a blocked sender's mail: the strip says "You blocked this sender"
-//                   and how to undo it
-// Version: 0.18.0 - the sender's menu: a right-click on the sender's name or badge
-//                   offers copying the address, the sender's mail, the address
-//                   book and spam, above Copy and Select All (senderMenuItems)
-// Version: 0.17.1 - a look-alike sender domain or a letter in an agency's name is
-//                   told as phishing; the domain mismatch only while phishing
-//                   warnings are on (Settings > Spam/scam warnings)
-// Version: 0.17.0 - the warning strip names a romance scam and a cryptocurrency
-//                   scam, each with a footnote saying what it is; any mail about
-//                   crypto gets a caution strip, whoever sent it
-// Version: 0.16.1 - HTML mail as plain text (Settings > Reading) and the quote of
-//                   a formatted mail in a reply or forward come from the
-//                   HTMLReader module (HTML::ExtractPlainText, Lines layout):
-//                   paragraphs and line breaks kept, every entity decoded,
-//                   the hidden preheader left out
-// Version: 0.16.0 - the message's text can be selected and copied: a drag across
-//                   the HTML body (paragraph to paragraph), a double-click for
-//                   a word, Ctrl+C / Ctrl+A; the subject, sender, recipients
-//                   and date as well; a right-click offers Copy and Select All
-//                   over the HTML and the plain-text body alike. A one-time
-//                   code gets a copy button in its own box, or in the code bar
-// Version: 0.15.2 - the HTML body sits in a page box as wide as the visible pane,
-//                   so its percentage widths (Reddit's body { min-width: 100% })
-//                   no longer reach under the vertical scrollbar
-// Version: 0.15.1 - each step of showing a message in the timing trace
-//                  (UltraMailTrace.h)
-// Version: 0.15.0 - [DMARC] [DKIM] [SPF] in the header: the sender checks the
-//                   receiving server made, a bordered label each, details as
-//                   tooltips; a verified sender in the sender's tooltip
-// Version: 0.14.0 - the sender badge's icon is asked for, and shown when it
-//                   arrives (IconCached)
-// Version: 0.13.0 - the HTML body is laid out beside the vertical scrollbar (no
-//                 text under the bar, no stray horizontal bar); thin, round
-//                 scrollbars as in the message list
-// Version: 0.12.0 - mail addresses: a clicked mailto: (HTML) or address (plain text)
-//                 opens a new message to it in UltraMail
-// Version: 0.11.0 - a web address in plain-text mail opens when clicked
-// Version: 0.10.0 - the plain-text view reports the web address under the pointer
-//                 too (status line or tooltip, as Settings > Display > Links says)
-// Version: 0.9.0 - a link's address as a tooltip when Settings > Display > Links says so
-// Version: 0.8.0 - reports the body's links and the hovered link (status line);
-//                re-scans verdicts older than the current threat rules
-// Version: 0.7.0 - Settings: plain-text view, text size, trusted-website pictures
-// Version: 0.6.1 - the HTML body is built for the pane width (@media queries)
-// Version: 0.6.0 - Reply / Forward hand over the HTML body and its pictures
-// Version: 0.5.0 - sender badge instead of the initial avatar; the cached body
-//                  is scanned on first read and the verdict stored, with a
-//                  warning strip above suspicious and scam messages.
-// Version: 0.4.3 - From/To are auto-height labels (never cropped); the HTML body
-//                  fills the pane width (reflows) and gets a horizontal scrollbar
-//                  when content cannot reflow, instead of being clipped.
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMessagePreview.h"
 #include "UltraMailStorage.h"
+#include "UltraMailDateText.h"
 #include "UltraMailSyncEngine.h"   // CachedBodyPath
 #include "UltraMailHeaderText.h"
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
 #include "UltraCanvasConfig.h"
-#include "UltraCanvasFileLoader.h"
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasTextArea.h"
@@ -130,7 +35,6 @@
 #include <optional>
 #include <string>
 #include <algorithm>
-#include <thread>
 
 namespace fs = std::filesystem;
 using namespace UltraCanvas;
@@ -199,7 +103,7 @@ public:
         if (!page) return;
         // calc(100% - track) while the vertical bar is shown, 100% otherwise.
         const float gutter = verticalScrollbar->IsVisible()
-                                 ? static_cast<float>(style.scrollbarStyle.trackSize) : 0.0f;
+                                 ? static_cast<float>(style.scrollbarStyle.Gutter()) : 0.0f;
         const CSSLayout::Dimension& cur = page->size.width;
         if (cur.unit == CSSLayout::DimensionUnit::Percent && cur.value == 100.0f &&
             cur.offsetPx == -gutter)
@@ -354,22 +258,6 @@ std::string JoinAddresses(const std::vector<std::string>& v) {
 
 } // namespace
 
-std::string FormatShortDate(int64_t epoch) {
-    if (epoch <= 0) return "";
-    std::time_t t = static_cast<std::time_t>(epoch);
-    // In the reader's own time: a message sent at 23:30 yesterday evening
-    // was not sent "today" because it is already tomorrow in Greenwich.
-    std::tm tm{};
-#if defined(_WIN32)
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    char buf[32];
-    std::strftime(buf, sizeof buf, "%b %d, %Y %H:%M", &tm);
-    return buf;
-}
-
 std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     root_ = CreateContainer("messagePreview", 0, 0, 0, 0);
     root_->layout.SetFlexColumn()
@@ -380,6 +268,9 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     actions_ = CreateContainer("prevActions", 0, 0, 0, 0);
     actions_->layout.SetFlexRow()
                     .SetFlexGap(Theme::kInnerGap)
+                    // On a second line in a narrow pane, where the last of them
+                    // (More) was cut off in most languages.
+                    .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     if (auto s = actions_->GetContainerStyle(); true) {
         s.autoShowScrollbars = false;   // chrome row: never fabricate a scrollbar
@@ -438,28 +329,28 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     editBtn_->onClick = [this]() { if (onEditDraft && hasMessage_) onEditDraft(curEnv_); };
     editBtn_->SetVisible(false);
 
-    replyBtn_ = makeActionButton("prevReply", "Reply", "undo.svg");
+    replyBtn_ = makeActionButton("prevReply", Tr("Reply"), "undo.svg");
     replyBtn_->onClick = [this, selfIdentity, source]() {
         if (!onReply || !hasMessage_) return;
         std::string selfName, selfAddr; selfIdentity(selfName, selfAddr);
         onReply(source(), selfName, selfAddr);
     };
 
-    forwardBtn_ = makeActionButton("prevForward", "Forward", "redo.svg");
+    forwardBtn_ = makeActionButton("prevForward", TrC("mail", "Forward"), "redo.svg");
     forwardBtn_->onClick = [this, selfIdentity, source]() {
         if (!onForward || !hasMessage_) return;
         std::string selfName, selfAddr; selfIdentity(selfName, selfAddr);
         onForward(source(), selfName, selfAddr);
     };
 
-    junkBtn_ = makeActionButton("prevJunk", "Junk", "circle-stop.svg");
+    junkBtn_ = makeActionButton("prevJunk", TrC("mail", "Junk"), "circle-stop.svg");
     junkBtn_->onClick = [this]() { if (onJunk && hasMessage_) onJunk(curEnv_); };
 
-    auto deleteBtn = makeActionButton("prevDelete", "Delete", "delete.svg");
+    auto deleteBtn = makeActionButton("prevDelete", Tr("Delete"), "delete.svg");
     deleteBtn->onClick = [this]() { if (onDelete && hasMessage_) onDelete(curEnv_); };
 
     // "More" opens a popup menu with the less-frequent actions.
-    moreBtn_ = makeActionButton("prevMore", "More", "");
+    moreBtn_ = makeActionButton("prevMore", Tr("More"), "");
     moreMenu_ = std::make_shared<UltraCanvasMenu>("prevMoreMenu", 0, 0, 200, 0);
     moreMenu_->SetMenuType(MenuType::PopupMenu);
     moreMenu_->AddItem(MenuItemData::Action(Tr("Mark as Unread"), [this]() {
@@ -540,7 +431,7 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
 
     date_ = Theme::MakeLine("prevDate", "", kHeaderLine, Theme::SizeSecondary(),
                             Theme::TextSecondary);
-    date_->SetElementSize(Size2Df(kDateWidth, kHeaderLine));
+    Theme::FitToLabel(date_, kDateWidth);   // as wide as the language writes a date and time
     date_->SetAlignment(TextAlignment::Right);
     header->AddChild(date_);
     date_->layoutItem.SetFlexShrink(0);
@@ -686,7 +577,6 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     if (auto s = bodyHost_->GetContainerStyle(); true) {
         s.autoShowScrollbars = true;
         s.autoShowHorizontalScrollbar = false;
-        s.scrollbarStyle = ScrollbarStyle::Modern();   // thin and round, as the list's
         bodyHost_->SetContainerStyle(s);
     }
     // The body, and the attachments' column beside it when they are shown
@@ -710,7 +600,6 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     if (auto s = attachColumn_->GetContainerStyle(); true) {
         s.autoShowScrollbars = true;
         s.autoShowHorizontalScrollbar = false;
-        s.scrollbarStyle = ScrollbarStyle::Modern();
         attachColumn_->SetContainerStyle(s);
     }
     attachColumn_->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
@@ -834,7 +723,6 @@ void MessagePreview::RenderBody(const std::string& body, bool isHtml) {
             {
                 ContainerStyle scrollStyle = scroll->GetContainerStyle();
                 scrollStyle.autoShowScrollbars = true;
-                scrollStyle.scrollbarStyle = ScrollbarStyle::Modern();
                 scroll->SetContainerStyle(scrollStyle);
             }
             // Give the body a definite width so it reflows to the pane rather
@@ -914,18 +802,6 @@ void MessagePreview::RenderBody(const std::string& body, bool isHtml) {
     Theme::StyleTextArea(text, /*bordered=*/false);
     // The links in the new look's accent.
     Theme::Follow(text, "links", [](PlainBodyArea& a) { a.InvalidateLineSpans(); });
-    {
-        // The message list's scrollbar (ScrollbarStyle::Modern), not the text
-        // area's classic 15px square one.
-        const ScrollbarStyle modern = ScrollbarStyle::FromTheme(UltraCanvasTheme::Current(),
-                                                                ScrollbarStyle::Modern());
-        auto& ts = text->GetStyle();
-        ts.scrollbarWidth        = modern.trackSize;
-        ts.scrollbarCornerRadius = static_cast<float>(modern.thumbCornerRadius);
-        ts.scrollbarThumbInset   = 0;
-        ts.scrollbarTrackColor   = modern.trackColor;
-        ts.scrollbarColor        = modern.thumbColor;
-    }
     text->SetText(isHtml ? HTML::ExtractPlainText(body, HTML::PlainTextLayout::Lines) : body);
     bodyHost_->AddChild(text);
     text->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -954,10 +830,10 @@ void MessagePreview::ShowTextMenu(const UCEvent& event, bool canCopy,
         textMenu_->AddItem(MenuItemData::Action(Tr("Copy link"), [link]() { SetClipboardText(link); }));
         textMenu_->AddItem(MenuItemData::Separator());
     }
-    MenuItemData copyItem = MenuItemData::ActionWithShortcut("Copy", "Ctrl+C", std::move(copy));
+    MenuItemData copyItem = MenuItemData::ActionWithShortcut(Tr("Copy"), "Ctrl+C", std::move(copy));
     copyItem.enabled = canCopy;
     textMenu_->AddItem(copyItem);
-    textMenu_->AddItem(MenuItemData::ActionWithShortcut("Select All", "Ctrl+A", std::move(selectAll)));
+    textMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Select All"), "Ctrl+A", std::move(selectAll)));
     textMenu_->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
 }
 
@@ -986,10 +862,10 @@ void MessagePreview::ShowSenderMenu(const UCEvent& event, bool withText, bool ca
         for (auto& item : senderMenuItems(curEnv_)) textMenu_->AddItem(item);
     if (withText) {
         textMenu_->AddItem(MenuItemData::Separator());
-        MenuItemData copyItem = MenuItemData::ActionWithShortcut("Copy", "Ctrl+C", std::move(copy));
+        MenuItemData copyItem = MenuItemData::ActionWithShortcut(Tr("Copy"), "Ctrl+C", std::move(copy));
         copyItem.enabled = canCopy;
         textMenu_->AddItem(copyItem);
-        textMenu_->AddItem(MenuItemData::ActionWithShortcut("Select All", "Ctrl+A",
+        textMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Select All"), "Ctrl+A",
                                                             std::move(selectAll)));
     }
     textMenu_->OpenMenu(event.pointerWindow, *window, PopupElementSettings());
@@ -1156,17 +1032,17 @@ void MessagePreview::UpdateRemoteBar() {
         remoteAlways_->SetVisible(false);
         return;
     }
-    const std::size_t n = blockedRemote_.size();
-    std::string text = std::to_string(n) + (n == 1 ? " image is" : " images are") +
-                       " on the web and not loaded, so the sender cannot see that you "
-                       "opened this message.";
-    if (remoteDangerous_) text += " This message looks suspicious.";
+    std::string text = TrN("{n} image is on the web and not loaded, so the sender cannot see that you "
+                           "opened this message.",
+                           "{n} images are on the web and not loaded, so the sender cannot see that you "
+                           "opened this message.", static_cast<int64_t>(blockedRemote_.size()));
+    if (remoteDangerous_) text += " " + Tr("This message looks suspicious.");
     remoteText_->SetText(text);
     remoteShow_->SetVisible(true);
     // Never offer to trust a sender whose message looks like spam or a scam.
     remoteAlways_->SetVisible(!remoteDangerous_ && !curEnv_.fromAddr.empty());
     if (!remoteDangerous_ && !curEnv_.fromAddr.empty())
-        remoteAlways_->SetText("Always from " + SenderLists::Normalize(curEnv_.fromAddr));
+        remoteAlways_->SetText(TrF("Always from {0}", SenderLists::Normalize(curEnv_.fromAddr)));
 }
 
 void MessagePreview::FetchTrustedHostImages() {
@@ -1184,7 +1060,7 @@ void MessagePreview::FetchSomeRemoteImages(const std::vector<std::string>& urls)
     fetchingRemote_ = true;
     UpdateRemoteBar();
     const uint64_t token = showToken_;
-    std::thread([this, urls, token]() {
+    StartWorker([this, urls, token]() {
         auto results = std::make_shared<std::map<std::string, std::vector<uint8_t>>>();
         for (const auto& src : urls) {
             const std::string url = src.rfind("//", 0) == 0 ? "https:" + src : src;
@@ -1211,7 +1087,7 @@ void MessagePreview::FetchSomeRemoteImages(const std::vector<std::string>& urls)
             RenderBody(curHtml_, true);
             UpdateRemoteBar();
         });
-    }).detach();
+    });
 }
 
 void MessagePreview::FetchRemoteImages() {
@@ -1227,7 +1103,7 @@ void MessagePreview::FetchRemoteImages() {
     fetchingRemote_ = true;
     UpdateRemoteBar();
     const uint64_t token = showToken_;
-    std::thread([this, urls, token]() {
+    StartWorker([this, urls, token]() {
         auto results = std::make_shared<std::map<std::string, std::vector<uint8_t>>>();
         for (const auto& src : urls) {
             const std::string url = src.rfind("//", 0) == 0 ? "https:" + src : src;
@@ -1254,7 +1130,7 @@ void MessagePreview::FetchRemoteImages() {
             RenderBody(curHtml_, true);
             UpdateRemoteBar();
         });
-    }).detach();
+    });
 }
 
 MessageSecurity MessagePreview::SecurityFor(const MessageEnvelope& env,
@@ -1772,8 +1648,8 @@ std::vector<AuthCheck> SecureChecks(const std::string& received, const SecureMes
         const std::string by = SecureMethodName(secure->encryption);
         c.state = secure->decrypted ? AuthCheckState::Passed : AuthCheckState::Failed;
         c.tooltip = secure->decrypted
-            ? "Encrypted with " + by + ": it travelled and is stored as ciphertext that only "
-              "its recipients' keys open. Opened here with yours."
+            ? TrF("Encrypted with {0}: it travelled and is stored as ciphertext that only "
+                  "its recipients' keys open. Opened here with yours.", by)
             : secure->problem;
         out.push_back(c);
     }
@@ -1791,8 +1667,8 @@ std::vector<AuthCheck> SecureChecks(const std::string& received, const SecureMes
         c.tooltip = (who.empty() ? Tr("Signed") : TrF("Signed by {0}", who)) + "\n" + sig.detail;
         if (sig.verdict != SignatureVerdict::Invalid && !sig.matchesFrom && !sig.signerEmail.empty())
             c.tooltip += "\n" + TrF("Not the sender's address: the message says it is from {0}.", fromAddr);
-        if (!sig.issuer.empty()) c.tooltip += "\nCertificate issued by " + sig.issuer + ".";
-        if (!sig.fingerprint.empty()) c.tooltip += "\nFingerprint " + sig.fingerprint;
+        if (!sig.issuer.empty()) c.tooltip += "\n" + TrF("Certificate issued by {0}.", sig.issuer);
+        if (!sig.fingerprint.empty()) c.tooltip += "\n" + TrF("Fingerprint {0}", sig.fingerprint);
         out.push_back(c);
     }
     if (!secure->encrypted && secure->signatures.empty() && !secure->problem.empty()) {
@@ -1826,7 +1702,7 @@ void MessagePreview::SetSecureKeys(SecureKeys keys) {
 void MessagePreview::OpenSecure(const MessageEnvelope& env, const std::string& raw) {
     const std::string key = SecureCacheKey(env);
     if (!securePending_.insert(key).second) return;   // already being opened
-    std::thread([this, alive = alive_, key, raw, keys = secureKeys_, env]() {
+    StartWorker([this, alive = alive_, key, raw, keys = secureKeys_, env]() {
         Trace::Stage open("Open a signed or encrypted message", 0);
         auto opened = std::make_shared<const SecureMessage>(OpenSecureMessage(raw, keys));
         auto* app = UltraCanvasApplicationBase::GetCurrent();
@@ -1847,7 +1723,7 @@ void MessagePreview::OpenSecure(const MessageEnvelope& env, const std::string& r
                         onCertificateLearnt(sig.signerEmail, sig.certificatePem);
             if (Shows(env.accountId, env.folder, env.uid)) Show(curEnv_);
         });
-    }).detach();
+    });
 }
 
 void MessagePreview::IconCached(const std::string& key) {
@@ -1857,6 +1733,51 @@ void MessagePreview::IconCached(const std::string& key) {
     shownBadge_.iconKey.clear();
     avatarHost_->ClearChildren();
     avatarHost_->AddChild(MakeSenderBadgeElement("prevBadge", shownBadge_, kAvatarSide));
+}
+
+PreparedMessagePtr MessagePreview::PreparedBody(const MessageEnvelope& env, const std::string& path) {
+    BodyStamp stamp;
+    if (!StampOf(path, stamp)) return nullptr;
+    const std::string key = MessageKey(env);
+    if (PreparedMessagePtr ready = prepared_.Find(key, stamp)) return ready;
+    PreparedMessagePtr made = PrepareMessageFile(path);
+    prepared_.Keep(key, made);
+    return made;
+}
+
+PreparedMessagePtr MessagePreview::PrepareDraft(const MessageEnvelope& env) const {
+    // A kept draft has no message file: its text is made from the drafts
+    // database.
+    SavedDraft saved;
+    bool found = false;
+    if (drafts_ && drafts_->Load(LocalDraftId(env.uid), saved, found) && found)
+        return std::make_shared<const PreparedMessage>(PrepareText(DraftMessageText(saved)));
+    auto missing = std::make_shared<PreparedMessage>();
+    missing->problem = PreparedMessage::Problem::Unreadable;
+    return missing;
+}
+
+std::vector<MessageEnvelope> MessagePreview::Prefetch(const std::vector<MessageEnvelope>& messages) {
+    std::vector<MessageEnvelope>      missing;
+    std::vector<MessagePreparer::Job> jobs;
+    for (const MessageEnvelope& m : messages) {
+        if (IsLocalDraftUid(m.uid)) continue;   // made from the drafts database, not a file
+        const std::string path = CachedBodyPath(mailDir_, m.accountId, m.folder, m.uid);
+        BodyStamp stamp;
+        if (!StampOf(path, stamp))
+            missing.push_back(m);
+        else if (std::string key = MessageKey(m);
+                 stamp.size <= PreparedMessages::kMaxFileBytes && !prepared_.Find(key, stamp))
+            jobs.push_back({std::move(key), path});
+    }
+    preparer_.Want(std::move(jobs), [this, alive = alive_](const std::string& key, PreparedMessagePtr message) {
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, key, message]() {
+            if (alive->load()) prepared_.Keep(key, message);
+        });
+    });
+    return missing;
 }
 
 void MessagePreview::Show(const MessageEnvelope& env) {
@@ -1884,9 +1805,9 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     const std::string sender = fromName.empty()
         ? env.fromAddr : (fromName + " <" + env.fromAddr + ">");
     std::string meta = fromName.empty() ? "" : env.fromAddr;
-    if (!toList.empty()) meta += (meta.empty() ? "to " : "  ·  to ") + JoinAddresses(toList);
+    if (!toList.empty()) meta += (meta.empty() ? "" : "  ·  ") + TrF("to {0}", JoinAddresses(toList));
     if (subject_) {
-        subject_->SetText(subject.empty() ? "(no subject)" : subject);
+        subject_->SetText(subject.empty() ? Tr("(no subject)") : subject);
         subject_->SetFontSize(kSubjectFont);
         subject_->SetFontWeight(FontWeight::Bold);
         Theme::SetInk(subject_, Theme::TextPrimary);
@@ -1915,112 +1836,84 @@ void MessagePreview::Show(const MessageEnvelope& env) {
 
     // The badge (and the warning strip) need the scan verdict, which needs the
     // body — so both are filled in after it has been loaded, below.
-    std::string raw;
-    std::string pendingBody;
-    bool pendingHtml = false, havePending = false;
-    // Signed or encrypted: `received` is the message as it came, `raw` what
-    // it reads as once opened; `secure` what was found, null until then.
+    // Signed or encrypted: `received` is the message as it came, `content`
+    // what it reads as once opened; `secure` what was found, null until then.
+    PreparedMessagePtr content;
+    bool showContent = false;
     std::string received;
     std::shared_ptr<const SecureMessage> secure;
     bool securePending = false;
 
-    // Load the cached body (.eml) and decode it.
+    // Load the cached body (.eml) and decode it - done already for a message
+    // near the one read before (Prefetch).
     step.emplace("Load and decode the body (.eml)", 0);
     // The SyncEngine's own path: the folder's directory is not just its name.
-    fs::path path = PathFromUtf8(CachedBodyPath(mailDir_, env.accountId, env.folder, env.uid));
-    // Read through the framework's file loader: a cached body is never
-    // compressed, but unlike a bare ifstream it reports why a read failed, so an
-    // unreadable file says so instead of looking as if it were never downloaded.
-    // Then opened with the mailbox's body key: stored mail is sealed at rest.
-    // A kept draft has no such file: its text is made from the drafts database.
-    auto load = [&]() {
-        if (!draft) return UltraCanvas::UltraCanvasFileLoader::LoadFile(PathToUtf8(path));
-        UltraCanvas::FileBytesResult made;
-        SavedDraft saved;
-        bool found = false;
-        if (drafts_ && drafts_->Load(LocalDraftId(env.uid), saved, found) && found) {
-            const std::string text = DraftMessageText(saved);
-            made.bytes.assign(text.begin(), text.end());
-            made.success = true;
-        }
-        return made;
+    const std::string path = CachedBodyPath(mailDir_, env.accountId, env.folder, env.uid);
+    PreparedMessagePtr stored = draft ? PrepareDraft(env) : PreparedBody(env, path);
+    // Nothing of a message without a body to show: the note says why.
+    auto showNote = [this](const std::string& note) {
+        RenderBody(note, false);
+        attachmentStrip_.SetAttachments({});
+        SyncAttachmentColumn();
+        current_.body.clear();
+        current_.attachments.clear();
+        curRaw_.clear();
     };
-    std::error_code ec;
-    bodyMissing_ = !draft && !fs::exists(path, ec);
+    bodyMissing_ = !draft && !stored;
     if (bodyMissing_) {
-        RenderBody("(message body not downloaded yet)", false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
-        curRaw_.clear();
-    } else if (auto loaded = load(); !loaded.success) {
-        RenderBody("(this message's body could not be read)\n\n"
-                   + (!loaded.error.empty() ? loaded.error : draft ? std::string() : PathToUtf8(path)),
-                   false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
-        curRaw_.clear();
-    } else if (!OpenBody(GetBodyKey(), std::string(loaded.bytes.begin(), loaded.bytes.end()), raw)) {
+        showNote(Tr("(message body not downloaded yet)"));
+    } else if (stored->problem == PreparedMessage::Problem::Unreadable) {
+        showNote(Tr("(this message's body could not be read)") + "\n\n"
+                 + (!stored->error.empty() ? stored->error : draft ? std::string() : path));
+    } else if (stored->problem == PreparedMessage::Problem::Undecryptable) {
         // Sealed with a key this mailbox does not have (UltraMailStorage.h):
         // a file from another installation, or a damaged one.
-        RenderBody("(this message's body could not be decrypted)\n\n" + PathToUtf8(path), false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
-        curRaw_.clear();
-    } else if (bool encryptedForm = false; SecureFormOf(raw, &encryptedForm) != SecureMethod::Plain
-               && !(secure = CachedSecure(secureCache_, env)) && (OpenSecure(env, raw), securePending = true)
-               && encryptedForm) {
+        showNote(Tr("(this message's body could not be decrypted)") + "\n\n" + path);
+    } else if (bool encryptedForm = false; stored->secureForm
+               && SecureFormOf(stored->raw, &encryptedForm) != SecureMethod::Plain
+               && !(secure = CachedSecure(secureCache_, env))
+               && (OpenSecure(env, stored->raw), securePending = true) && encryptedForm) {
         // Encrypted and not opened yet: nothing to show until it is.
-        curRaw_ = raw;
-        received = raw;
-        RenderBody("Decrypting this message\xE2\x80\xA6", false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
+        content  = stored;
+        received = stored->raw;
+        showNote(Tr("Decrypting this message\xE2\x80\xA6"));
+        curRaw_ = stored->raw;
     } else if (secure && secure->encrypted && !secure->decrypted) {
         // Encrypted to a key that is not here: said instead of a blank body
         // and a .p7m or .asc attachment nobody can open.
-        curRaw_ = raw;
-        received = raw;
-        RenderBody(TrF("This message is encrypted ({0}), and it cannot be opened here.",
-                       std::string(SecureMethodName(secure->encryption))) + "\n\n" + secure->problem + "\n\n" +
-                   (secure->encryption == SecureMethod::Smime
-                        ? Tr("If it was sent to your certificate, import it in Account Settings (S/MIME).")
-                        : Tr("It needs the secret key it was encrypted to in your GnuPG keyring.")),
-                   false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
+        content  = stored;
+        received = stored->raw;
+        showNote(TrF("This message is encrypted ({0}), and it cannot be opened here.",
+                     std::string(SecureMethodName(secure->encryption))) + "\n\n" + secure->problem + "\n\n" +
+                 (secure->encryption == SecureMethod::Smime
+                      ? Tr("If it was sent to your certificate, import it in Account Settings (S/MIME).")
+                      : Tr("It needs the secret key it was encrypted to in your GnuPG keyring.")));
+        curRaw_ = stored->raw;
     } else {
-        curRaw_ = raw;   // kept for "View source"
+        curRaw_ = stored->raw;   // kept for "View source"
         if (secure) {
-            received = raw;
-            raw = secure->raw;
+            received = stored->raw;
+            content = std::make_shared<const PreparedMessage>(PrepareText(secure->raw));
         } else if (securePending) {
-            received = raw;   // signed: readable now, checked meanwhile
+            received = stored->raw;   // signed: readable now, checked meanwhile
+            content = std::make_shared<const PreparedMessage>(PrepareText(stored->raw));
+        } else {
+            content = stored;
         }
-        ParsedMessage pm = MimeCodec::Parse(raw);
         // Rendered below, once the verdict says whether remote images may load.
-        pendingBody = pm.body;
-        pendingHtml = pm.bodyIsHtml;
-        havePending = true;
-        attachmentStrip_.SetAttachments(pm.attachments);
+        showContent = true;
+        attachmentStrip_.SetAttachments(content->parsed.attachments);
         SyncAttachmentColumn();
         // The text for a plain reply, and the HTML a formatted one is built
         // from (UltraMailRichComposer).
-        current_.body = pm.bodyIsHtml ? HTML::ExtractPlainText(pm.body, HTML::PlainTextLayout::Lines)
-                                      : pm.body;
-        current_.bodyHtml = pm.bodyIsHtml ? pm.body : std::string();
-        current_.attachments = pm.attachments;
+        current_.body = content->plainText;
+        current_.bodyHtml = content->parsed.bodyIsHtml ? content->parsed.body : std::string();
+        current_.attachments = content->parsed.attachments;
         current_.encryptedWith = secure && secure->encrypted ? SecureMethodName(secure->encryption) : "";
     }
+    // The text everything below reads: empty while there is no body.
+    static const std::string kNoText;
+    const std::string& raw = content ? content->raw : kNoText;
 
     // Who the message is from, in the same badge the list row wears, and the
     // warning strip when the scan found something.
@@ -2076,15 +1969,15 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     // The body, with its images: the message's own always, remote ones when
     // the reader has allowed this sender - never for a suspicious message.
     step.emplace("Body", 0);
-    if (havePending) {
+    if (showContent) {
         remoteDangerous_ = status.Dangerous() || junkFolder_;
         remoteAllowed_ = !remoteDangerous_ && remoteImagesAllowed &&
                          !env.fromAddr.empty() && remoteImagesAllowed(env.fromAddr);
-        if (pendingHtml) {
-            curHtml_ = pendingBody;
-            inlineImages_ = CollectInlineImages(raw);
+        if (content->parsed.bodyIsHtml) {
+            curHtml_ = content->parsed.body;
+            inlineImages_ = content->images;
         }
-        RenderBody(pendingBody, pendingHtml);
+        RenderBody(content->parsed.body, content->parsed.bodyIsHtml);
         step.emplace("Start loading pictures from the web", 0);
         if (remoteAllowed_ && !blockedRemote_.empty()) {
             remoteAllowed_ = false;      // FetchRemoteImages sets it once loaded

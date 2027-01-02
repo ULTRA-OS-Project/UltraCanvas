@@ -1,7 +1,4 @@
 // Apps/UltraAuthenticator/RecoveryDialog.cpp
-// Version: 0.2.0 - the machine's UltraAccount session (the UltraAccount app
-//                  signs in, in the browser); no password is typed here
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "RecoveryDialog.h"
@@ -25,16 +22,6 @@ void Wipe(std::string& s) {
     s.clear();
 }
 
-std::shared_ptr<UltraCanvasLabel> Caption(UltraCanvasModalDialog& dialog, const std::string& id, long x, long y, long w,
-                                          long h, const std::string& text) {
-    auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, h, text);
-    label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
-    label->SetWrap(TextWrap::WrapWord);
-    dialog.AddChild(label);
-    return label;
-}
-
 } // namespace
 
 RecoveryDialog::~RecoveryDialog() {
@@ -42,89 +29,60 @@ RecoveryDialog::~RecoveryDialog() {
 }
 
 void RecoveryDialog::CreateRecoveryDialog() {
-    DialogConfig cfg;
-    cfg.title      = Tr("Recovery from a forgotten password");
-    cfg.width      = kDialogWidth;
-    cfg.height     = kDialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    CreateForm(Tr("Recovery from a forgotten password"), kDialogWidth);
 
-    const long margin = Theme::kMargin;
-    const long width  = kDialogWidth - 2 * margin;
-    long y = margin;
-
-    auto title = std::make_shared<UltraCanvasLabel>("rec-title", margin, y, width, 24, Tr("Recovery"));
-    title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
-    AddChild(title);
-    y += 30;
-
-    stateLabel_ = std::make_shared<UltraCanvasLabel>("rec-state", margin, y, width, 36, "");
-    stateLabel_->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    stateLabel_->SetWrap(TextWrap::WrapWord);
+    AddChild(Form::Title("rec-title", Tr("Recovery")));
+    stateLabel_ = Form::Heading("rec-state", "");
     AddChild(stateLabel_);
-    y += 40;
+    AddChild(Form::Caption("rec-intro",
+                           Tr("A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new "
+                              "password. Neither opens anything without this vault file.")));
 
-    Caption(*this, "rec-intro", margin, y, width, 80,
-            Tr("A code to your UltraAccount email, or the recovery code shown below, opens the vault once, to set a new "
-               "password. Neither opens anything without this vault file."));
-    y += 86;
-
-    useAccount_ = std::make_shared<UltraCanvasCheckbox>("rec-use-account", margin, y, width, 22,
+    auto account = Form::Column("rec-account-box", 6);
+    useAccount_ = std::make_shared<UltraCanvasCheckbox>("rec-use-account", 0, 0, 0, 0,
                                                         Tr("Keep the recovery key with my UltraAccount"));
-    AddChild(useAccount_);
-    y += 28;
-    accountLabel_ = Caption(*this, "rec-account", margin, y, width, 36, "");
-    y += 40;
+    useAccount_->SetLabelWrap(true);
+    useAccount_->layoutItem.SetFlexShrink(0);
+    account->AddChild(useAccount_);
+    accountLabel_ = Form::Caption("rec-account", "");
+    account->AddChild(accountLabel_);
+    AddChild(account);
 
-    Caption(*this, "rec-master-lbl", margin, y, width, 18, Tr("Master password of this vault"));
-    y += 20;
-    masterInput_ = CreatePasswordInput("rec-master", margin, y, width, 28);
-    Theme::StyleInput(masterInput_);
-    AddChild(masterInput_);
-    y += 40;
+    masterInput_ = Form::PasswordInput("rec-master");
+    AddChild(Form::Field("rec-master", Tr("Master password of this vault"), masterInput_));
 
-    codeCaption_ = Caption(*this, "rec-code-lbl", margin, y, width, 56, "");
-    y += 60;
-    codeLabel_ = std::make_shared<UltraCanvasLabel>("rec-code", margin, y, width, 44, "");
+    codeBox_ = Form::Column("rec-code-box", 6);
+    codeCaption_ = Form::Caption("rec-code-lbl", "");
+    codeBox_->AddChild(codeCaption_);
+    codeLabel_ = Form::Heading("rec-code", "");
     codeLabel_->SetFont(Theme::kCodeFont, Theme::kSizeBody, FontWeight::Bold);
-    codeLabel_->SetTextColor(Theme::kCodeText);
-    codeLabel_->SetWrap(TextWrap::WrapWord);
-    AddChild(codeLabel_);
-    y += 46;
+    Theme::SetInk(codeLabel_, Theme::CodeText);
+    codeBox_->AddChild(codeLabel_);
+    codeBox_->SetVisible(false);
+    AddChild(codeBox_);
 
-    errorLabel_ = std::make_shared<UltraCanvasLabel>("rec-error", margin, y, width, 34, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("rec-error");
     AddChild(errorLabel_);
 
-    const long buttonY = kDialogHeight - 54;
-    onButton_ = std::make_shared<UltraCanvasButton>("rec-on", margin, buttonY, 130, 32);
-    onButton_->SetText(Tr("Turn on"));
+    auto changes = Form::Row("rec-left", 12);
+    onButton_ = Form::Button("rec-on", Tr("Turn on"), 130);
     Theme::StylePrimary(onButton_);
     onButton_->onClick = [this]() { TurnOn(); };
-    AddChild(onButton_);
-
-    offButton_ = std::make_shared<UltraCanvasButton>("rec-off", margin + 142, buttonY, 130, 32);
-    offButton_->SetText(Tr("Turn off"));
+    changes->AddChild(onButton_);
+    offButton_ = Form::Button("rec-off", Tr("Turn off"), 130);
     Theme::StyleSecondary(offButton_);
     offButton_->onClick = [this]() { TurnOff(); };
-    AddChild(offButton_);
+    changes->AddChild(offButton_);
 
-    auto closeBtn = std::make_shared<UltraCanvasButton>("rec-close", kDialogWidth - margin - 100, buttonY, 100, 32);
-    closeBtn->SetText(Tr("Close"));
+    auto buttons = Form::Buttons("rec-right");
+    auto closeBtn = Form::Button("rec-close", Tr("Close"));
     Theme::StyleSecondary(closeBtn);
     closeBtn->onClick = [this]() {
         ClearCode();
         CloseDialog(DialogResult::OK);
     };
-    AddChild(closeBtn);
+    buttons->AddChild(closeBtn);
+    AddChild(Form::Ends("rec-buttons", changes, buttons));
 
     Refresh();
 }
@@ -133,13 +91,13 @@ void RecoveryDialog::Refresh() {
     const VaultRecoveryInfo info = store_.GetRecoveryInfo();
     if (!info.enabled) {
         stateLabel_->SetText(Tr("Recovery is off: without the master password, this vault cannot be opened."));
-        stateLabel_->SetTextColor(Theme::kDanger);
+        Theme::SetInk(stateLabel_, Theme::Danger);
     } else if (info.escrowId.empty()) {
         stateLabel_->SetText(Tr("Recovery is on, with the recovery code you wrote down."));
-        stateLabel_->SetTextColor(Theme::kCountdownCalm);
+        Theme::SetInk(stateLabel_, Theme::CountdownCalm);
     } else {
         stateLabel_->SetText(Tr("Recovery is on: a code to your UltraAccount, or the recovery code you wrote down."));
-        stateLabel_->SetTextColor(Theme::kCountdownCalm);
+        Theme::SetInk(stateLabel_, Theme::CountdownCalm);
     }
     onButton_->SetText(info.enabled ? Tr("Renew") : Tr("Turn on"));
     offButton_->SetDisabled(!info.enabled);
@@ -170,6 +128,7 @@ void RecoveryDialog::ClearCode() {
     Wipe(shown);
     codeLabel_->SetText("");
     if (codeCaption_) codeCaption_->SetText("");
+    if (codeBox_) codeBox_->SetVisible(false);
 }
 
 void RecoveryDialog::TurnOn() {
@@ -243,6 +202,7 @@ void RecoveryDialog::TurnOn() {
     codeCaption_->SetText(Tr("Your recovery code. Write it down and keep it away from this computer: it is shown only now, "
                              "and with this vault file it opens your second factors."));
     codeLabel_->SetText(FormatRecoveryCode(share));
+    codeBox_->SetVisible(true);
     Refresh();
     if (onChanged) onChanged(escrowId.empty() ? Tr("Recovery is on, with the recovery code.")
                                               : Tr("Recovery is on: the key is kept with your UltraAccount."));

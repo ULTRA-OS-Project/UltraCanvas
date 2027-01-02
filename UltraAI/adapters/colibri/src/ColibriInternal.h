@@ -2,10 +2,6 @@
 // Helpers shared by the colibri provider's sources: the setup and probe
 // (ColibriSetup.cpp), the chat (ColibriTextLLM.cpp) and the installer
 // (ColibriInstall.cpp).
-// Version: 0.2.0 - CleanTail, PythonCandidates and LauncherEnvironment, shared with
-//                  the installer
-// Version: 0.1.0
-// Last Modified: 2026-12-14
 // Author: UltraAI Module
 #pragma once
 

@@ -2,7 +2,6 @@
 // Demonstration of UltraCanvasCard: a header with title, subtitle and a
 // trailing badge, content, a row of real buttons; a clickable surface; the
 // highlighted and the selected state.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

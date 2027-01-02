@@ -40,9 +40,6 @@ The team (Authorization: Bearer <an operator's session from POST <root>/v1/opera
 
 Errors are {"error", "error_description"} with a 4xx status, as everywhere
 in the portal's JSON service.
-
-Version: 0.2.0 - the team signs in at the portal: an operator's session is the portal's own (accounts/operators.py)
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -90,6 +87,16 @@ def _json(request, data: Any, status: int = 200) -> JsonResponse:
     return response
 
 
+def refusal(request, status: int, code: str, description: str):
+    """A refusal as an answer. What `route` makes of a Refused - and what a
+    function returns itself when what it wrote on the way has to stay (a try
+    that is counted), which raising would take back."""
+    response = _json(request, {"error": code, "error_description": description}, status)
+    if status == 401:
+        response["WWW-Authenticate"] = f'Bearer error="{code}"'
+    return response
+
+
 def route(**handlers):
     """One address: the function for each method it answers. A function
     returns what the answer carries (or a response of its own) and raises
@@ -105,10 +112,7 @@ def route(**handlers):
             with transaction.atomic():
                 out = handler(request, **kwargs)
         except Refused as refused:
-            response = _json(request, {"error": refused.code, "error_description": refused.description}, refused.status)
-            if refused.status == 401:
-                response["WWW-Authenticate"] = f'Bearer error="{refused.code}"'
-            return response
+            return refusal(request, refused.status, refused.code, refused.description)
         return out if isinstance(out, HttpResponseBase) else _json(request, out)
     return view
 

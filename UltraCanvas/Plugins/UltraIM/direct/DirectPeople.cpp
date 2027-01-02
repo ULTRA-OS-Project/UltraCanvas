@@ -9,8 +9,6 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -120,27 +118,95 @@ bool DirectProvider::EnsureContactRow(const std::string& userId) {
 
 void DirectProvider::AcceptLocally(const std::string& userId) {
     if (!EnsureContactRow(userId)) return;
-    store_.SetContactState(userId, ContactState::Accepted);
+    store_.LetIn(userId);
     ForgetNames();
-    UltraIMConversation conversation;
-    if (store_.GetConversation(userId, conversation) && conversation.isRequest) store_.SetRequest(userId, false);
+}
+
+// Whom the owner lets in, they let in on all their devices - and each takes
+// that from the device it was said on, sealed, not from the relay: a relay's
+// word alone lets nobody in (RefreshContactList).
+void DirectProvider::TellOwnDevicesAccepted(const std::string& userId) {
+    QueueOwnCopies(kDirectConversation, userId, "a-" + UltraIM_NewClientMessageId(), "{\"type\":\"accept\"}",
+                   NowMs());
 }
 
 UltraIMConversation DirectProvider::MakeRequest(const std::string& userId) {
     UltraIMConversation conversation;
     if (store_.GetConversation(userId, conversation)) return conversation;
     if (!EnsureContactRow(userId) || store_.CountRequests() >= kMaxRequests) return {};
-    store_.SetContactState(userId, ContactState::Request);
-    return EnsureDirectConversation(userId, true);
+    // The owner may be letting them in at this very moment, on another
+    // thread: then it is a contact's chat, not a request.
+    bool added = false;
+    if (!store_.AddRequest(NewDirectConversation(userId), added)) return {};
+    if (added) return TellOfNewConversation(userId);
+    store_.GetConversation(userId, conversation);
+    return conversation;
+}
+
+// ---- whether they let the owner in -------------------------------------------
+//
+// The relay's answer to a question about somebody can be older than its news
+// that they let the owner in (contact.accepted, contact.added): the news comes
+// by the socket, on a thread of its own, and may be dealt with first. A "no"
+// from before the news does not undo it.
+
+void DirectProvider::NoteLetIn(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(letInMutex_);
+    letIn_[userId] = ++letInNews_;
+    store_.SetTheyAccepted(userId, true);
+}
+
+uint64_t DirectProvider::LetInNews() {
+    std::lock_guard<std::mutex> lock(letInMutex_);
+    return letInNews_;
+}
+
+bool DirectProvider::LetInSince(const std::string& userId, uint64_t asked) {
+    std::lock_guard<std::mutex> lock(letInMutex_);
+    const auto news = letIn_.find(userId);
+    return news != letIn_.end() && news->second > asked;
+}
+
+void DirectProvider::TakeLetIn(const std::string& userId, bool theyDid, uint64_t asked) {
+    std::lock_guard<std::mutex> lock(letInMutex_);
+    const auto news = letIn_.find(userId);
+    store_.SetTheyAccepted(userId, theyDid || (news != letIn_.end() && news->second > asked));
 }
 
 void DirectProvider::NoteRelay(const JSONValue& login, const std::string& url) {
     const bool knows = login["requests"].GetBoolean(false);
     relayKnowsRequests_ = knows;
+    relayKnowsDevices_ = login["devices"].GetBoolean(false);
+    relayTakesDeviceEntries_ = login["device_entries"].GetBoolean(false);
+    relayPassesOwnSignals_ = login["own_signals"].GetBoolean(false);
+    relayKeepsMs_ = std::max<int64_t>(0, login["keeps_seconds"].GetInteger(0)) * 1000;
+    NoteWaitsForEmail(login["waits_for_email"].GetBoolean(false));      // a relay before 1.20 does not say: no
+    NoteOnline(NowMs(), true);
     // Groups were signed with this relay once: it does not lose that, and one
     // that says so would put people into new groups on its own again.
     if (knows) store_.SetSetting("relay_signs", url);
     relaySignsGroups_ = knows || store_.GetSetting("relay_signs") == url;
+}
+
+void DirectProvider::NoteWaitsForEmail(bool waits) {
+    if (waitsForEmail_.exchange(waits) == waits) return;
+    store_.SetSetting("waits_for_email", waits ? "1" : "");
+    UltraIMEvent event;
+    event.type = UltraIMEventType::ProfileChange;
+    event.providerId = providerId_;
+    Emit(event);
+    if (waits) return;
+    // Confirmed: whom the owner let in is told to the relay, which did not
+    // take it before, and what waited in the outbox goes.
+    if (HasRelaySession()) RefreshContacts();
+    Wake();
+}
+
+UltraIMResult DirectProvider::MayChat() const {
+    if (!waitsForEmail_) return UltraIMResult::Ok();
+    return UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                "Confirm your e-mail address first: open the link e-mailed to it. Until then you "
+                                "cannot chat - Edit profile sends a new link");
 }
 
 // A contact's record from the relay: the key must be the id's.
@@ -192,7 +258,8 @@ void DirectProvider::RefreshContacts() {
 void DirectProvider::RefreshContactList() {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return;
-    relay->Request("GET", "/v1/contacts", nullptr, [this](const RelayResponse& r) {
+    const uint64_t asked = LetInNews(), presenceAsked = PresenceNews();
+    relay->Request("GET", "/v1/contacts", nullptr, [this, asked, presenceAsked](const RelayResponse& r) {
         if (!r.Ok()) return;
         // The first time on this device - a new ID, a recovered one, a
         // ChatCube from before there were requests - the relay's list is the
@@ -206,7 +273,7 @@ void DirectProvider::RefreshContactList() {
             ContactState state = store_.GetContactState(contact.userId);
             if (state == ContactState::Blocked) continue;
             store_.UpsertContact(contact);
-            store_.SetTheyAccepted(contact.userId, c["accepted_you"].GetBoolean(true));
+            TakeLetIn(contact.userId, c["accepted_you"].GetBoolean(true), asked);
             ForgetNames();
             if (state != ContactState::Accepted && first && there) {
                 AcceptLocally(contact.userId);
@@ -214,10 +281,10 @@ void DirectProvider::RefreshContactList() {
             }
             if (state != ContactState::Accepted) {
                 MakeRequest(contact.userId);
-                continue;
+                if (!IsAccepted(contact.userId)) continue;      // (let in meanwhile: a contact like the others)
             }
             if (there) accepted.insert(contact.userId);
-            const bool changed = NotePresence(contact.userId, c["presence"].GetString(), c);
+            const bool changed = TakePresence(contact.userId, c["presence"].GetString(), c, presenceAsked);
             EnsureDirectConversation(contact.userId);
             // Who came or went while the socket was closed: no frame said so.
             if (changed) EmitPresence(contact.userId);
@@ -240,10 +307,11 @@ void DirectProvider::RefreshContactList() {
 void DirectProvider::TellRelayAccepted(const std::string& userId) {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return;
-    relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId](const RelayResponse& r) {
+    const uint64_t asked = LetInNews(), presenceAsked = PresenceNews();
+    relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId, asked, presenceAsked](const RelayResponse& r) {
         if (!r.Ok()) return;                // told at the next sign-in (RefreshContactList)
-        store_.SetTheyAccepted(userId, r.body["accepted_you"].GetBoolean(true));
-        NotePresence(userId, r.body["presence"].GetString(), r.body);
+        TakeLetIn(userId, r.body["accepted_you"].GetBoolean(true), asked);
+        TakePresence(userId, r.body["presence"].GetString(), r.body, presenceAsked);
         EmitPresence(userId);
         SharePictureWith(userId);
     });
@@ -257,11 +325,11 @@ void DirectProvider::OnContactAdded(const JSONValue& json) {
     const ContactState state = store_.GetContactState(contact.userId);
     if (state == ContactState::Blocked) return;
     store_.UpsertContact(contact);
-    store_.SetTheyAccepted(contact.userId, true);
+    NoteLetIn(contact.userId);
     ForgetNames();
     if (state != ContactState::Accepted) {
         MakeRequest(contact.userId);
-        return;
+        if (!IsAccepted(contact.userId)) return;                // (let in meanwhile: the answer to ours)
     }
     NotePresence(contact.userId, json["presence"].GetString(), json);
     if (lanOn_) lan_.AddWanted(contact.userId);
@@ -271,8 +339,16 @@ void DirectProvider::OnContactAdded(const JSONValue& json) {
 
 // Someone we added has let us in.
 void DirectProvider::OnContactAccepted(const JSONValue& json) {
-    if (!IsAccepted(json["user_id"].GetString())) return;
+    if (!IsAccepted(json["user_id"].GetString())) {
+        // The owner is just adding them, and the relay's answer to that is
+        // not dealt with yet: it asks for this (AddContact).
+        NoteLetIn(json["user_id"].GetString());
+        return;
+    }
     OnContactAdded(json);
+    // Let in: their list of devices can be read whole now, where it was the
+    // main device alone before - from here on, a copy for each.
+    RefreshDevices(json["user_id"].GetString(), nullptr, true);
 }
 
 // ============================================================================
@@ -299,7 +375,11 @@ void DirectProvider::HandleRequestBody(const Envelope& envelope, const JSONValue
         return;
     }
     if ((type != "text" && type != "file") || IsDeletedBeforeArrival(envelope)) return;
-    if (!group && MakeRequest(envelope.from).conversationId.empty()) return;
+    if (!group) {
+        if (MakeRequest(envelope.from).conversationId.empty()) return;
+        // Let in since this was found to be a stranger's: a contact's message, whole.
+        if (IsAccepted(envelope.from)) return HandleBody(envelope, body);
+    }
     if (store_.CountIncoming(conversationId) >= kMaxRequestMessages) return;
 
     UltraIMMessage message;
@@ -320,6 +400,18 @@ void DirectProvider::HandleRequestBody(const Envelope& envelope, const JSONValue
     CutText(message.text, kMaxRequestText);
     message.deliveryStatus = UltraIMDeliveryStatus::Delivered;
     if (!store_.AddMessage(message)) return;
+    // Somebody who is not let in is shown the main device alone, so their
+    // few words reach only this one: passed on to the owner's other devices,
+    // where the request is to be seen - and answered - as well.
+    if (!group && type == "text" && GetOwnDevices().mainDevice == GetDeviceId()) {
+        JSONValue passed = JSONValue::MakeObject();
+        passed.Set("type", JSONValue("own"));
+        passed.Set("peer", JSONValue(envelope.from));
+        passed.Set("via", JSONValue("main"));
+        passed.Set("body", body);
+        QueueForOwnDevices(kDirectConversation, envelope.id, UltraCanvas::JSON::Serialize(passed),
+                           envelope.timestampMs);
+    }
 
     UltraIMEvent received;
     received.type = UltraIMEventType::MessageReceive;
@@ -332,6 +424,7 @@ void DirectProvider::HandleRequestBody(const Envelope& envelope, const JSONValue
 }
 
 UltraIMResult DirectProvider::MayWrite(const UltraIMConversation& conversation, bool file) {
+    if (const UltraIMResult chats = MayChat(); !chats) return chats;
     if (conversation.isRequest)
         return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Accept the request before you write");
     if (conversation.isGroup || !file) return UltraIMResult::Ok();
@@ -350,7 +443,10 @@ void DirectProvider::EmitConversation(const std::string& conversationId) {
     event.conversationId = conversationId;
     if (!store_.GetConversation(conversationId, event.conversation)) return;
     if (event.conversation.isGroup) FillGroupDetails(event.conversation);
-    else if (!event.conversation.isRequest) event.conversation.presence = EffectivePresence(conversationId);
+    else if (!event.conversation.isRequest) {
+        event.conversation.presence = EffectivePresence(conversationId);
+        event.conversation.lastSeenMs = EffectiveLastSeen(conversationId);
+    }
     Emit(event);
 }
 
@@ -363,12 +459,14 @@ void DirectProvider::AcceptRequest(const std::string& conversationId, UltraIMRes
     if (!store_.GetConversation(conversationId, conversation))
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation"));
     if (!conversation.isRequest) return onResult(UltraIMResult::Ok());
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats);
     if (conversation.isGroup) {
         store_.SetRequest(conversationId, false);
         EmitConversation(conversationId);
         return onResult(UltraIMResult::Ok());
     }
     AcceptLocally(conversationId);
+    TellOwnDevicesAccepted(conversationId);
     bool nearby = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -383,36 +481,42 @@ void DirectProvider::AcceptRequest(const std::string& conversationId, UltraIMRes
 }
 
 void DirectProvider::BlockContact(const std::string& contactId, UltraIMResultCallback onResult) {
-    if (!identity_.IsValid())
+    if (!identity_.IsKnown())
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
     if (contactId == identity_.userId)
         return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "You cannot block yourself"));
     FetchUser(contactId, [this, contactId, onResult](bool known) {
         if (!known || !EnsureContactRow(contactId))
             return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "Nobody has this ChatCube ID"));
-        store_.SetContactState(contactId, ContactState::Blocked);
-        ForgetNames();
-        links_.Close(contactId);
-        std::set<std::string> wanted;
-        for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
-        lan_.SetWanted(wanted);
-        // What still waits to go to them alone is not sent any more.
-        for (const OutboxEntry& entry : store_.Outbox(contactId)) {
-            if (!IsGroupId(entry.conversation)) store_.RemoveOutbox(entry.clientId, contactId);
-        }
-        if (store_.RemoveConversation(contactId)) EmitRemoved(contactId);
-        // Told to the relay now, or at the next sign-in (RefreshContacts).
+        BlockLocally(contactId);
+        // Told to the relay now, or at the next sign-in (RefreshContacts) -
+        // and to the owner's other devices, sealed.
         std::shared_ptr<RelayClient> relay = Relay();
         if (relay && relayKnowsRequests_)
             relay->Request("PUT", "/v1/blocks/" + contactId, nullptr, [](const RelayResponse&) {});
+        TellOwnDevicesBlocked(contactId, true);
         onResult(UltraIMResult::Ok());
     });
+}
+
+void DirectProvider::BlockLocally(const std::string& contactId) {
+    if (!EnsureContactRow(contactId)) return;
+    store_.SetContactState(contactId, ContactState::Blocked);
+    ForgetNames();
+    CloseLinksOf(contactId);
+    std::set<std::string> wanted;
+    for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
+    lan_.SetWanted(wanted);
+    // What still waits to go to them alone is not sent any more.
+    store_.DropDirectOutbox(contactId);
+    if (store_.RemoveConversation(contactId)) EmitRemoved(contactId);
 }
 
 void DirectProvider::UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) {
     if (store_.GetContactState(contactId) != ContactState::Blocked) return onResult(UltraIMResult::Ok());
     const auto unblock = [this, contactId, onResult]() {
         store_.SetContactState(contactId, ContactState::Known);
+        TellOwnDevicesBlocked(contactId, false);
         onResult(UltraIMResult::Ok());
     };
     std::shared_ptr<RelayClient> relay = Relay();
@@ -435,6 +539,31 @@ void DirectProvider::FetchBlockedContacts(UltraIMContactsCallback onResult) {
         list.push_back(contact);
     }
     onResult(UltraIMResult::Ok(), list);
+}
+
+void DirectProvider::FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
+    if (!identity_.IsKnown())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"), {});
+    UltraIMSecurityCode code;
+    if (contactId != identity_.userId) code.groups = SecurityCode(identity_.signPublic, KeyOf(contactId));
+    if (code.groups.empty())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The key of this person is not known yet"), {});
+    code.verifiedMs = store_.VerifiedMs(contactId);
+    code.isVerified = code.verifiedMs > 0;
+    // Every message is sealed in a session between two devices: once any
+    // device of theirs is known, there is no other way to write to them.
+    code.hasForwardSecrecy = !AddressesOf(contactId).empty();
+    onResult(UltraIMResult::Ok(), code);
+}
+
+void DirectProvider::SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
+    if (!identity_.IsKnown())
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
+    if (contactId == identity_.userId || KeyOf(contactId).empty() || !EnsureContactRow(contactId))
+        return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The key of this person is not known yet"));
+    store_.SetVerified(contactId, verified ? NowMs() : 0);
+    EmitConversation(contactId);
+    onResult(UltraIMResult::Ok());
 }
 
 } // namespace UltraIMDirect

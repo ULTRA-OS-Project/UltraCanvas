@@ -10,7 +10,6 @@
 // the shared channel. A resolve is therefore never called directly here:
 // it runs on a thread of its own under a watchdog, so a regression fails the
 // suite instead of hanging it.
-// Version: 0.2.0 - the deadline test asks a black-hole server, per call
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -1,8 +1,5 @@
 // include/Plugins/Charts/UltraCanvasFunnelChart.h
 // Funnel chart: a staged process whose value shrinks from one step to the next
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -9,29 +9,6 @@
 // user-editable state (line width, shape sides, text font, ...) that
 // survives tool switches, and ArtToolContext is what the window lets a
 // tool reach.
-// Version: 1.12.0 - the line width field has a list of widths and applies what is typed as it is typed;
-//                  LineWidths; ArtToolContext::setLineWidth
-// Version: 1.11.1 - the line gallery's logic is ArtCreatorLineGallery.h; ArtLineGallery::StyleOf
-// Version: 1.11.0 - options shown as what they do: ArtOptionPreviews (a line with its arrowhead, profile,
-//                  brush or dashes, a bevel, a colour run - rendered, not named), AddPictureDropdown,
-//                  AddIconSwitch and AddIconToggles; ArtToolOptions::lineDash and the line gallery's
-//                  dash patterns
-// Version: 1.10.0 - ArtOptionBar and ArtOptionStrip: a tool's options as cells of the option bar, two
-//                  rows of them; the ArtOptionWidgets helpers make a card's row or a bar's cell
-// Version: 1.9.0 - ArtOptionWidgets::AddLineWidthRow / RefreshLineWidthRows (a 0.25 pt field and a
-//                  preview at the zoom); ArtToolId::Spiral, Wave, Bubble and Crop, their options; AddLengthRow
-// Version: 1.8.0 - rounded corners: ArtToolOptions::roundCorners and cornerRadius for rectangles,
-//                  polygons and stars; ArtToolContext::lengthUnit
-// Version: 1.7.0 - text is typed on the page: ArtToolContext::requestText starts typing at a
-//                  point or in a text; ArtToolOptions' text attributes are the window's text
-//                  bar's (italic, underline, strikethrough, alignment, line and letter spacing)
-// Version: 1.6.0 - ArtToolContext::setRotationHandleStyle
-// Version: 1.5.0 - ArtOptionWidgets::AddSection; AddSwitch takes icons
-// Version: 1.4.0 - ArtToolContext::iconPath; ArtOptionWidgets::AddIconBar and AddSwitch
-// Version: 1.3.0 - ArtToolContext::lockAspectRatio
-// Version: 1.2.0 - ArtToolContext::iconPixel
-// Version: 1.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -203,6 +180,8 @@ struct ArtToolContext {
     // A tool wants another tool (the selector hands a double-clicked path
     // to the shape editor).
     std::function<void(ArtToolId)> selectTool;
+    // A command of the menus by its id, as if picked there.
+    std::function<void(const std::string&)> runCommand;
     std::function<void()> refreshOptions;
     // Asks for a picture file and hands the picture back (not called when
     // the dialog is cancelled or the file is no picture).
@@ -277,6 +256,13 @@ namespace ArtToolHelpers {
     void WrapInContainer(const std::shared_ptr<VectorStorage::VectorGroup>& container,
                          const std::shared_ptr<VectorStorage::VectorGroup>& parent, int index,
                          const std::vector<std::shared_ptr<VectorStorage::VectorElement>>& members);
+    // A gradient's start and end in document space (linear: start / end;
+    // radial: centre / a point on the radius); false for any other fill, and
+    // for a gradient measured in the shape's box.
+    bool GradientEnds(const VectorStorage::VectorElement& e, Point2Dd& a, Point2Dd& b);
+    // Fills a shape with a gradient between two document points.
+    void SetGradient(VectorStorage::VectorElement& e, bool radial, const Point2Dd& from, const Point2Dd& to,
+                     const std::vector<GradientStop>& stops);
     // Names for the option dropdowns.
     const std::vector<std::string>& ColourBlendNames();
     const std::vector<std::string>& BevelKindNames();

@@ -1,30 +1,10 @@
 // Apps/UltraStore/ui/StoreWindow.cpp
 // The shell, the pages and the app page after the shop design; the jobs are
 // in StoreJobs.cpp, the settings page in StoreSettingsPage.cpp.
-// Version: 0.9.1 - the featured app's description in the middle of the hero, About this app and Read more, under
-//                  the text and the screenshot when the window has no room for three columns
-// Version: 0.9.0 - the way back: the header's arrow, Alt+Left and the mouse's back button through the history of
-//                  the pages shown; a screenshot at full size (zoom, pan, the previous and the next); the cards
-//                  and the rows of "New and updated" grow to a most and wrap into more columns in a wider window
-// Version: 0.8.0 - the design's unit (StoreTheme.h 0.5.0): every length through Theme::Px or a helper that takes the
-//                  design's pixels, so the window keeps the design's proportions at any font size or text scale;
-//                  RebuildShell builds it again when the unit changes while it is open
-// Version: 0.7.1 - the theme's type: the sizes of the cards, the wordmark and the search pill through Theme::Pt, the
-//                  checkboxes and the report's text area at the theme's body size (StoreTheme.h 0.4.0)
-// Version: 0.7.0 - a dark look: the shell, the cards, the hero, the pills and the status line take the look in force and follow a change
-// Version: 0.6.2 - Open starts the app on its runtime layer (PlanLaunch)
-// Version: 0.6.1 - Report a problem on the app page, the outcome of a report
-// Version: 0.6.0 - the categories by their names in the person's language, from the catalog's fixed list
-// Version: 0.5.2 - the header in less room: Refresh, the wordmark and Settings as their icons, as far as it needs
-// Version: 0.5.1 - every text through Tr: the header, the filters, the buttons, the facts; dates in the language's order
-// Version: 0.5.0 - the shop design: the header, the Discover sections, the Categories filters, the app page
-// Version: 0.4.0 - the open order resumed, the update terms
-// Version: 0.3.0 - Buy through the payment service; the licences
-// Version: 0.2.0 - codes and ultrastore:// links
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 
+#include "StoreCards.h"
 #include "StoreTheme.h"
 
 #include "CatalogClient.h"
@@ -198,53 +178,14 @@ std::shared_ptr<UltraCanvasContainer> MakeScrollColumn(const std::string& id) {
     return list;
 }
 
-// A tile of a wrapping grid: from `least` (the design's pixels) it grows
-// with the room to `most`, so a wider window takes more columns, not wider
-// tiles.
-void GridTile(const std::shared_ptr<UltraCanvasUIElement>& tile, float least, float most) {
-    tile->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(least)), CSSLayout::Dimension::Auto());
-    tile->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    tile->boxConstraints = CSSLayout::BoxConstraints{};
-    tile->boxConstraints->maxWidth = CSSLayout::Dimension::Px(Theme::Px(most));
-}
-
-// A wrapping grid of cards.
-std::shared_ptr<UltraCanvasContainer> MakeGrid(const std::string& id) {
-    auto grid = Theme::Row(id, 18.0f, true);
-    grid->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    return grid;
-}
-
-// The design's card: 20 px corners, a 60 px icon, Manrope for the title -
-// in the design's pixels, as every size handed to it is.
-// In the look in force: read when a card is styled, and again on a change.
-CardStyle CardStyleFor(float radius = Theme::kCardRadius, float padding = Theme::kCardPadding, float iconSize = 60.0f) {
-    CardStyle style = CardStyle::Default();
-    style.backgroundColor = Theme::Panel();
-    style.hoverBackgroundColor = Theme::PanelSoft();
-    style.selectedBackgroundColor = Theme::AccentFaint();
-    style.borderColor = Theme::Border();
-    style.highlightBorderColor = Theme::Accent();
-    style.cornerRadius = Theme::Px(radius);
-    style.padding = Theme::Px(padding);
-    style.gap = Theme::Px(12.0f);
-    style.iconSize = Theme::Px(iconSize);
-    style.iconGap = Theme::Px(14.0f);
-    style.titleFont.fontFamily = Theme::kDisplayFont;
-    style.titleFont.fontSize = Theme::Pt(17.0f);
-    style.titleFont.fontWeight = FontWeight::Bold;
-    style.subtitleFont.fontFamily = Theme::Family(Theme::Face::Body);
-    style.subtitleFont.fontSize = Theme::Pt(13.0f);
-    style.titleColor = Theme::TextPrimary();
-    style.subtitleColor = Theme::TextSecondary();
-    return style;
-}
-
-// A card's style from a function of the look, set now and again when the
-// look changes: `make()` returns the style for the theme in force.
-template <class Make>
-void CardLook(const std::shared_ptr<UltraCanvasCard>& card, Make make) {
-    UltraCanvasThemeFollow::Style(card, "style", [make](UltraCanvasCard& c, const UltraCanvasTheme&) { c.SetStyle(make()); });
+// The apps of a list short enough to be seen at a glance: an advertisement
+// for one of them, above it, would tell nobody anything (the portal's pages
+// do the same). A longer list names none.
+std::set<std::string> ShortList(const std::vector<AppListing>& apps) {
+    constexpr size_t kShort = 5;
+    std::set<std::string> ids;
+    if (apps.size() < kShort) for (const AppListing& l : apps) ids.insert(l.app->id);
+    return ids;
 }
 
 std::string OsLabel(OS os) {
@@ -282,7 +223,9 @@ StoreWindow::StoreWindow(UltraCanvasApplication& app, WindowOptions options)
 StoreWindow::~StoreWindow() {
     alive_.reset();          // a task posted from a thread finds nobody home and returns
     cancelRunning_ = true;
+    if (parcelTimer_ != InvalidTimerId) app_.StopTimer(parcelTimer_);
     if (engine_) engine_->Downloads().Cancel();
+    StopAds();
     StopUltraSignIn();
     StopJobThread();
     StopPictureThread();
@@ -529,8 +472,8 @@ void StoreWindow::ApplyHeaderLevel(int level) {
         logoButton_->SetText(iconOnly ? std::string() : std::string("UltraStore"));
         logoButton_->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(iconOnly ? 48.0f : 164.0f)), CSSLayout::Dimension::Px(Theme::Px(48.0f)));
     }
-    if (AccountProfile p; accountButton_ && PillProfile(p)) {
-        accountButton_->SetText(headerLevel_ >= 3 ? p.Initials() : p.Initials() + "  " + p.Name());
+    if (AccountPerson p; accountButton_ && PillPerson(p)) {
+        accountButton_->SetText(PillText(p));
         accountButton_->SetElementSize(CSSLayout::Dimension::Px(headerLevel_ >= 3 ? height + Theme::Px(8.0f) : Theme::Px(104.0f)), CSSLayout::Dimension::Px(height));
     }
     if (settingsButton_) {
@@ -772,6 +715,7 @@ void StoreWindow::ShowPage(const std::string& id) {
         Theme::Style(button, key == lit ? Theme::ButtonKind::Soft : Theme::ButtonKind::Ghost);
     }
     if (id == kSettings) RefreshSettingsInfo();
+    ServeAds();
     pageHost_->InvalidateLayout();
     pageHost_->RequestRedraw();
 }
@@ -868,7 +812,6 @@ void StoreWindow::RebuildShell() {
     navButtons_.clear();
     navWidths_.clear();
     priceButtons_.clear();
-    railButtons_.clear();
     pages_.clear();
     headerLevel_ = 0;
     std::fill(std::begin(headerNeed_), std::end(headerNeed_), 0.0f);
@@ -945,7 +888,10 @@ void StoreWindow::OpenStore() {
         if (const auto bought = engine_->Registry().Licences()) licences_ = bought.Value();
     }
     assets_ = std::make_unique<AssetCache>(PathToUtf8(PathFromUtf8(engine_->CacheDir()) / "assets"));
-    account_ = AccountSession::Load(engine_->Root());
+    {   // The session of the earlier account service, removed 2026-12-02: a token nothing takes any more.
+        std::error_code ec;
+        std::filesystem::remove(PathFromUtf8(engine_->Root()) / "account.json", ec);
+    }
     ApplySettings();
 
     if (!options_.catalogFile.empty()) {
@@ -1188,6 +1134,7 @@ void StoreWindow::SetCatalog(std::shared_ptr<const Catalog> catalog, const std::
     catalog_ = std::move(catalog);
     catalogNote_ = note;
     UpdateAccountPill();
+    StartParcels();
     // A paid app's package is fetched through the URL the payment service
     // signs for the buyer: the signer runs on the job thread with the
     // registry's licence of the app.
@@ -1420,6 +1367,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::MakeCodeRow() {
 
 void StoreWindow::RebuildDiscover() {
     if (!discoverBody_) return;
+    ClearAdSlots(kDiscover);
     discoverBody_->ClearChildren();
     std::string note = storeError_.empty() ? std::string() : TrF("The store folder could not be opened: {0}", storeError_);
     if (note.empty() && !catalog_) note = catalogNote_;
@@ -1437,6 +1385,13 @@ void StoreWindow::RebuildDiscover() {
         auto section = Theme::Section("usD.results", TrF("Results for \"{0}\"", search_), TrN("{n} app", "{n} apps", static_cast<long long>(apps.size())));
         auto grid = MakeGrid("usD.results.grid");
         FillGrid(grid, apps, "usDR", TrF("No app matches \"{0}\".", search_));
+        if (!apps.empty()) {
+            AdQuestion question;
+            question.place = kAdsSearch;
+            question.search = search_;
+            question.results = static_cast<int>(apps.size());
+            OfferAdSlot(kDiscover, std::move(question), grid, nullptr, ShortList(apps));
+        }
         section->AddChild(grid);
         discoverBody_->AddChild(section);
         discoverBody_->ScrollToVertical(0);
@@ -1450,6 +1405,17 @@ void StoreWindow::RebuildDiscover() {
             auto section = Theme::Column("usD.cats", Theme::kInnerGap);
             section->AddChild(Theme::Eyebrow("usD.cats.title", Tr("Browse by category")));
             section->AddChild(MakeCategoryPills());
+            discoverBody_->AddChild(section);
+        }
+        // Sponsored: a row of its own, there while there is an advertisement.
+        {
+            auto section = Theme::Column("usD.ads", Theme::kInnerGap);
+            auto grid = MakeGrid("usD.ads.grid");
+            section->AddChild(grid);
+            section->SetVisible(false);
+            AdQuestion question;
+            question.place = kAdsHome;
+            OfferAdSlot(kDiscover, std::move(question), grid, section);
             discoverBody_->AddChild(section);
         }
         // Editor's picks: the admin's featured apps, the hero's among them.
@@ -1506,6 +1472,7 @@ void StoreWindow::RebuildDiscover() {
 
 void StoreWindow::RebuildCategories() {
     if (!categoryGrid_) return;
+    ClearAdSlots(kCategories);
     // The chips: "All apps" first, then the catalog's categories, each with
     // its count under the price filter; rebuilt only when the categories
     // changed, so a click does not rebuild the row under the pointer.
@@ -1544,6 +1511,13 @@ void StoreWindow::RebuildCategories() {
     else if (category_.empty() && priceFilter_ == "all") empty = Tr("The catalog lists no app.");
     else empty = Tr("No apps match these filters yet.");
     FillGrid(categoryGrid_, apps, "usC", empty);
+    if (!category_.empty() && !apps.empty()) {
+        AdQuestion question;
+        question.place = kAdsCategory;
+        question.category = category_;
+        question.results = static_cast<int>(apps.size());
+        OfferAdSlot(kCategories, std::move(question), categoryGrid_, nullptr, ShortList(apps));
+    }
 }
 
 void StoreWindow::RebuildInstalled() {
@@ -1796,10 +1770,11 @@ std::vector<std::shared_ptr<UltraCanvasButton>> StoreWindow::PrimaryActions(cons
     return out;
 }
 
-std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, const std::string& id) {
+std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, const std::string& id, const std::function<bool()>& touched) {
     const Component& app = *l.app;
     std::string meta = PublisherName(app);
     if (const std::string category = CategoryOf(app); !category.empty()) meta += (meta.empty() ? "" : " · ") + CategoryName(category);
+    if (!app.rating.Empty()) meta += (meta.empty() ? "★ " : " · ★ ") + app.rating.average;
     auto card = Theme::Pin(CreateCard(id, app.name, meta));
     CardLook(card, []() { return CardStyleFor(); });
     GridTile(card, Theme::kCardWidth, Theme::kCardWidth * 1.4f);
@@ -1836,17 +1811,22 @@ std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, c
     price->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     card->AddAction(price);
     const auto actions = PrimaryActions(l, id);
-    if (!actions.empty()) card->AddAction(actions.front());
-    else {
+    if (!actions.empty()) {
+        if (touched && actions.front()->onClick) {
+            const auto act = actions.front()->onClick;
+            actions.front()->onClick = [touched, act]() { if (touched()) act(); };
+        }
+        card->AddAction(actions.front());
+    } else {
         auto details = Theme::Button(id + ".details", Tr("Details"), 88, Theme::ButtonKind::Secondary);
         const std::string appId = app.id;
-        details->onClick = [this, appId]() { ShowDetails(appId); };
+        details->onClick = [this, appId, touched]() { if (!touched || touched()) ShowDetails(appId); };
         card->AddAction(details);
     }
 
     card->SetClickable(true);
     const std::string appId = app.id;
-    card->onClick = [this, appId]() { ShowDetails(appId); };
+    card->onClick = [this, appId, touched]() { if (!touched || touched()) ShowDetails(appId); };
     return card;
 }
 
@@ -1929,6 +1909,7 @@ void StoreWindow::HideDetails() {
 
 void StoreWindow::RebuildDetails() {
     if (!detailsBody_) return;
+    ClearAdSlots(kDetails);
     detailsBody_->ClearChildren();
     const Component* app = catalog_ ? catalog_->FindApp(detailsAppId_) : nullptr;
     if (!app) {
@@ -1990,6 +1971,32 @@ void StoreWindow::RebuildDetails() {
             }
         }
         middle->AddChild(names);
+
+        // The stars, and the marketplace's page of what people wrote, where
+        // a review is written as well: it asks for the account there.
+        if (const bool market = catalog_ && !catalog_->marketUrl.empty(); market || !app->rating.Empty()) {
+            auto rated = Theme::Row("usX.rated", Theme::kInnerGap, true);
+            if (!app->rating.Empty()) {
+                auto stars = Theme::Pin(CreateHalfRating("usX.stars", 0, 0, Theme::Px(112), Theme::Px(24), 5, static_cast<float>(app->rating.Value())));
+                RatingStyle look = stars->GetStyle();
+                look.symbolSize = Theme::Px(18);
+                look.spacing = Theme::Px(4);
+                look.onColor = Color(245, 158, 11);          // the design's star, and an empty one that
+                look.offColor = Color(148, 163, 184, 110);   // shows on the light and on the dark ground
+                stars->SetStyle(look);
+                stars->SetReadOnly(true);
+                rated->AddChild(stars);
+                rated->AddChild(Theme::Text("usX.stars.average", app->rating.average + " (" + std::to_string(app->rating.count) + ")", 14.0f, FontWeight::Bold, Theme::TextPrimary));
+            }
+            if (market) {
+                auto reviews = Theme::Button("usX.reviews", Tr("Reviews"), 96, Theme::ButtonKind::Ghost, 32);
+                const std::string url = catalog_->marketUrl + "/apps/" + app->id + "/reviews/";
+                reviews->SetTooltip(url);
+                reviews->onClick = [url]() { OpenURL(url); };
+                rated->AddChild(reviews);
+            }
+            middle->AddChild(rated);
+        }
 
         auto facts = Theme::Row("usX.facts", Theme::kInnerGap, true);
         int n = 0;
@@ -2287,6 +2294,18 @@ void StoreWindow::RebuildDetails() {
         }
         split->AddChild(aside);
         detailsBody_->AddChild(split);
+        // Sponsored: apps of the same category, at the foot of the page.
+        {
+            auto section = Theme::Column("usX.ads", Theme::kInnerGap);
+            auto grid = MakeGrid("usX.ads.grid");
+            section->AddChild(grid);
+            section->SetVisible(false);
+            AdQuestion question;
+            question.place = kAdsDetail;
+            question.listing = app->id;
+            OfferAdSlot(kDetails, std::move(question), grid, section);
+            detailsBody_->AddChild(section);
+        }
     }
     detailsBody_->ScrollToVertical(0);
     detailsBody_->InvalidateLayout();

@@ -1,7 +1,5 @@
 // Apps/ArtCreator/ArtCreatorIcon.cpp
 // Icon mode's raster check and its preview: see ArtCreatorIcon.h.
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorIcon.h"

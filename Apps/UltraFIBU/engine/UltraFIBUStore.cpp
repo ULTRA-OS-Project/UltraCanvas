@@ -2,7 +2,6 @@
 // Schema, migrations and queries. See the header for the four rules that keep
 // this file portable between SQLite and PostgreSQL; they are why there is a
 // `sequenz` table instead of AUTOINCREMENT and ISO text instead of a date type.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUStore.h"
 

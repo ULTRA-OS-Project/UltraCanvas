@@ -21,10 +21,14 @@
 //                commits around every ALTER, so the steps run one by one,
 //                outside a transaction, and the preview says a failure
 //                leaves the steps before it done.
+//   DuckDB     - ALTER TABLE for everything, as PostgreSQL, but only while no
+//                index is on the table: its indexes are dropped before the
+//                transaction and made again at its end, or - should it fail -
+//                put back as they were (DbAdminDuckdb.h).
 // The statements run in a fixed order, so no step sees a name another has
 // not made yet: drop indexes; rebuild or alter definitions under the old
 // names; rename columns; drop columns; add columns; create indexes; rename
-// the table.
+// the table (DuckDB: the rename before the new columns and the indexes).
 //
 // Every name goes through UltraDb_QuoteIdentifier. A type and a default are
 // SQL the user writes - a name cannot be bound, nor can a type - and each is
@@ -32,9 +36,6 @@
 //
 // A plain value class, like EditBuffer: the window keeps one for the table
 // Structure shows and hands a copy to the worker.
-// Version: 0.3.0 - the texts in the person's language (Tr / TrF / TrN); a check's step names its table
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -68,7 +69,9 @@ struct IndexDraft {
 
 // One statement of the plan.
 struct DdlStep {
-    enum class Phase { Before, Inside, After };   // around the transaction, or in it
+    // Around the transaction, or in it; Undo runs only when something failed,
+    // to put back what a Before step took away.
+    enum class Phase { Before, Inside, After, Undo };
     Phase phase = Phase::Inside;
     std::string sql;
     UltraDbParams params;
@@ -76,6 +79,7 @@ struct DdlStep {
     std::string note;              // shown above it in the preview: why it is there
     bool check = false;            // a query that must return no rows
     std::string checkTable;        // the table whose rows a check finds, for the error
+    std::string undoes;            // Phase::Undo: the index it makes again, for the error
 };
 
 class StructureEdit {
@@ -83,7 +87,9 @@ public:
     enum class ColumnState { Unchanged, Changed, New, Dropped };
 
     StructureEdit() = default;
-    StructureEdit(UltraDbTableSchema table, SqlEngine engine);
+    // `source` as ReadTableSource gives it: DuckDB's refusals - a key's
+    // column, a table others refer to - are said as the change is made.
+    StructureEdit(UltraDbTableSchema table, SqlEngine engine, SqliteTableSource source = SqliteTableSource());
 
     const UltraDbTableSchema& Table() const { return table_; }
     SqlEngine Engine() const { return engine_; }
@@ -119,12 +125,14 @@ public:
     size_t Count(ColumnState state) const;
     // SQLite has to rebuild the table: a column's type, NOT NULL or default changes.
     bool NeedsRebuild() const;
+    // DuckDB drops the table's indexes for the change and makes them again.
+    bool RemakesIndexes() const;
     // Drops a column or an index: said out loud before Apply.
     bool Destructive() const;
 
     // The statements, in the order they run. `source` is the table's own
-    // definition, which a SQLite rebuild works from (ReadSqliteTableSource);
-    // PostgreSQL ignores it. Quoting asks the connection: call it on a worker.
+    // definition, which a SQLite rebuild and DuckDB's changes work from
+    // (ReadTableSource); the servers ignore it. Quoting asks the connection: call it on a worker.
     UltraDbResult Plan(const std::string& connection, const SqliteTableSource& source,
                        std::vector<DdlStep>& out) const;
 
@@ -132,7 +140,8 @@ public:
     static std::string PlanText(const std::vector<DdlStep>& steps);
 
     // Run a plan: its Before steps, the transaction, its After steps (which
-    // run whatever happened, so foreign keys are switched back on). On
+    // run whatever happened, so foreign keys are switched back on), and its
+    // Undo steps after a failure. On
     // failure nothing has changed in the database; `failed` is the index of
     // the step that failed.
     static UltraDbResult Apply(const std::string& connection, const std::vector<DdlStep>& steps, size_t& failed);
@@ -142,9 +151,16 @@ private:
     bool CheckColumn(const ColumnDraft& draft, const ColumnDraft* replacing, std::string& error) const;
     bool DefinitionChanged(size_t at) const;
     std::string ColumnDefinition(const ColumnDraft& draft, const std::string& quotedName) const;
+    // DuckDB alters the table itself, not only adds a nullable column to it.
+    bool AltersDuckdb() const;
+    // Why DuckDB does not change `draft`'s column as asked, or "".
+    std::string DuckdbRefusal(const ColumnDraft& draft) const;
+    std::string DuckdbReferredTo() const;       // why nothing but a new column goes, or ""
+    bool KeyIndex(const std::string& name) const;   // DuckDB: it belongs to a UNIQUE constraint
 
     UltraDbTableSchema table_;
     SqlEngine engine_ = SqlEngine::Sqlite;
+    SqliteTableSource source_;
     std::vector<ColumnDraft> columns_;
     std::vector<IndexDraft> newIndexes_;
     std::vector<std::string> droppedIndexes_;

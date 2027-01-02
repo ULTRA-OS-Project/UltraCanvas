@@ -31,8 +31,6 @@
 # State is kept under .git/ (never in the tree: it would show as uncommitted
 # work and count towards the closing line).
 #
-# Version: 1.0.0
-# Last Modified: 2026-12-05
 # Author: UltraCanvas Framework
 set -u
 

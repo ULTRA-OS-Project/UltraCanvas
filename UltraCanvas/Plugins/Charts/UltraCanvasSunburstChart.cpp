@@ -1,9 +1,8 @@
 // Plugins/Charts/UltraCanvasSunburstChart.cpp
 // Hierarchical sunburst / radial partition chart element for UltraCanvas
-// Version: 1.0.0
-// Last Modified: 2026-07-28
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasSunburstChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 #include <algorithm>
 #include <cmath>
@@ -423,20 +422,13 @@ namespace UltraCanvas {
 
     std::string UltraCanvasSunburstChart::FormatValue(double v) const {
         if (valueFormatter) return valueFormatter(v);
-        char buf[32];
-        if (std::floor(v) == v && std::fabs(v) < 1e12) {
-            std::snprintf(buf, sizeof(buf), "%.0f", v);
-        } else {
-            std::snprintf(buf, sizeof(buf), "%g", v);
-        }
-        return std::string(buf);
+        if (std::floor(v) == v && std::fabs(v) < 1e12) return ChartNumber(v, 0);
+        return ChartNumberShort(v);
     }
 
     std::string UltraCanvasSunburstChart::FormatPercent(double pct) const {
         if (percentFormatter) return percentFormatter(pct);
-        char buf[32];
-        std::snprintf(buf, sizeof(buf), "%.1f%%", pct * 100.0);
-        return std::string(buf);
+        return ChartNumber(pct * 100.0, 1) + "%";
     }
 
     std::string UltraCanvasSunburstChart::BuildLabelText(const Segment& seg) const {

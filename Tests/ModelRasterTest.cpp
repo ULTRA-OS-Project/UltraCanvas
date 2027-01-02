@@ -20,8 +20,6 @@
 // instead of allocated. The model is a binary STL the test writes itself, so
 // it asserts against geometry it knows.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelRaster.h"

@@ -1,9 +1,8 @@
 // Plugins/Charts/UltraCanvasCircularInfoGraphic.cpp
 // Multi-ring circular infographic element.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasCircularInfoGraphic.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 #include <algorithm>
 #include <cmath>
@@ -702,13 +701,8 @@ namespace {
             text = rings[ringIndex].label + "\n" + text;
         }
         if (cell.value != 0.0) {
-            char buf[48];
-            if (std::floor(cell.value) == cell.value && std::fabs(cell.value) < 1e12) {
-                std::snprintf(buf, sizeof(buf), "%.0f", cell.value);
-            } else {
-                std::snprintf(buf, sizeof(buf), "%g", cell.value);
-            }
-            text += "\nValue: " + std::string(buf);
+            const bool whole = std::floor(cell.value) == cell.value && std::fabs(cell.value) < 1e12;
+            text += "\nValue: " + (whole ? ChartNumber(cell.value, 0) : ChartNumberShort(cell.value));
         }
         if (!cell.groupName.empty()) {
             text += "\nGroup: " + cell.groupName;

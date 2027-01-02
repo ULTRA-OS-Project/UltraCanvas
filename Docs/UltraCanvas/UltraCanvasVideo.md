@@ -96,6 +96,13 @@ Frame access: `GetCurrentFrame()` (thread-safe).
 Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `onPositionChanged`, `onEnded`, `onError`.
 
+`Unload()`, loading another source and destroying the player wait for a frame
+callback that is running, and none comes after them. So a callback must not
+wait for the thread that closes the player, and must not close it itself.
+The same holds for `onEnded`: it comes on whichever thread the decoder reports
+on, and loading the next clip in it is closing the player. The UI element's
+`onEnded` is the one to do that in.
+
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
 `ReadVideoFileInfo(path, info)` reads a clip's technical facts from its
@@ -255,11 +262,40 @@ r->Start();   // begins muxing to outputPath
 r->Stop();    // finalizes the file
 ```
 
+`Close()` and destroying the recorder wait for a callback that is running, and
+none comes after them. So a callback must not wait for the thread that closes
+the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
+`onSaved` says when: closed before that, the recorder does not say it any more.
+
 `Open` starts a preview-only pipeline; `Start/Pause/Resume/Stop` gate a valved
 record branch so the file contains only footage between `Start()` and `Stop()`.
 Preview frames: `GetPreviewFrame()`.
 Callbacks: `onRecordingStateChanged`, `onPreviewFrame`, `onSaved`,
-`onMaxDurationReached`, `onError`, `onPermissionChanged`.
+`onMaxDurationReached`, `onError`, `onPermissionChanged`. A camera that fails
+while `Open` runs is reported once, by `Open` on its caller's thread.
+
+**Light and zoom.** A phone's camera has a light beside it and can zoom; the
+open camera says what it has, and both are in the preview and in a recording:
+
+| Call | |
+|---|---|
+| `HasTorch()` | whether there is a light; false while no camera is open |
+| `SetTorch(on)`, `IsTorchOn()` | on or off |
+| `GetMaxZoom()` | how far it zooms; 1.0: not at all |
+| `SetZoom(factor)`, `GetZoom()` | 1.0 is all the lens sees; a factor is brought into 1.0 .. `GetMaxZoom()` |
+
+They are Android's and iOS's (the light also a Mac's, where its camera has
+one); on Windows and Linux a camera has neither light nor zoom here. Each
+`Open` starts with the light off and at 1.0, and `Close` puts the light out.
+Call them on the UI thread.
+
+```cpp
+auto camera = std::make_shared<UltraCanvasVideoRecorder>();
+if (camera->Open()) {
+    if (camera->HasTorch()) camera->SetTorch(true);
+    if (camera->GetMaxZoom() >= 2.0) camera->SetZoom(2.0);
+}
+```
 
 ### UI elements
 
@@ -275,6 +311,22 @@ shows the player in place of a frame surface of its own gives it the same
 inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
+
+**The clip's end.** The element's `onEnded` comes on the UI thread, from the
+event loop, so it may load the next clip, change a label or destroy the
+player. It is about the clip that is loaded: when another one was loaded, the
+clip was closed or it was played again before the event loop came to it, it
+does not come.
+
+<!-- doc-check: std::vector<std::string> clips; size_t at = 0; -->
+```cpp
+auto screen = CreateVideoPlayer("screen", 10, 10, 640, 400);
+screen->onEnded = [&, player = screen.get()]() {
+    at = (at + 1) % clips.size();
+    player->LoadFromFile(clips[at]);
+    player->Play();
+};
+```
 
 **Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
 in a full-screen button, and a double click on the picture does the same.
@@ -304,6 +356,12 @@ video->onFullScreenRequested = [video](bool on) {
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.
+Its callbacks (`onRecordStarted`, `onRecordStopped`, `onSaved`,
+`onPermissionChanged`, `onError`, `onZoomChanged`) come on the UI thread, so
+they may change a label or close a dialog; what the camera reports on a thread
+of its own comes with the event loop's next turn, and an error of a camera
+closed since does not come at all. The recorder's own callbacks, on
+`UltraCanvasVideoRecorder`, come on whichever thread the camera reports on.
 
 ```cpp
 auto player = CreateVideoPlayer("player", 10, 10, 640, 400);
@@ -313,6 +371,36 @@ player->Play();
 auto rec = CreateVideoRecorder("rec", 10, 10, 640, 420);
 rec->OpenCamera();
 rec->ShowSaveDialog();   // pick a path, then records to it
+```
+
+As a viewfinder - a camera to look through, with nothing to record - the
+recorder element fills its place and shows no bar: `previewFit` says how the
+camera's picture sits in it (`ImageFitMode::Contain`, all of it, or `Cover`,
+cut off at the sides), `cornerRadius` rounds it, and with the record button,
+the elapsed time and the camera list off there is no control bar
+(`HasControlBar()`). `GetRecorder()->GetPreviewFrame` still gives whole
+frames. QRreader's camera page is this (`Apps/QRreader`).
+
+```cpp
+auto finder = CreateVideoRecorder("finder", 0, 0, 360, 480);
+VideoRecorderStyle look = finder->GetStyle();
+look.previewFit = ImageFitMode::Cover;
+look.cornerRadius = 12.0f;
+look.showRecordButton = look.showElapsedTime = look.showCameraSelect = false;
+finder->SetStyle(look);
+```
+
+Two fingers moved apart on the preview zoom a camera that can, up to
+`VideoRecorderStyle::pinchZoomLimit` (10.0; at 1.0 they do nothing), and
+`onZoomChanged` says how far, for a control that shows the factor. Buttons for
+the light and the zoom are the application's, on `GetRecorder()`:
+
+```cpp
+auto finder = CreateVideoRecorder("finder", 0, 0, 360, 480);
+auto factor = CreateLabel("factor", 0, 490, 100, 24, "1.0");
+finder->onZoomChanged = [label = factor.get()](double zoom) {
+    label->SetText(UltraLocalisation::FormatNumber(zoom, 1));
+};
 ```
 
 `UltraCanvasVideoTile` (`UltraCanvasVideoTile.h`) — a picture fed frame by
@@ -343,6 +431,19 @@ tile->PushFrame(rgba.data(), 640, 360, 640 * 4, VideoTilePixelFormat::BGRA32);
 
 `ListCameras()`, `GetDefaultCamera()`, `GetCameraPermission()`,
 `RequestCameraPermission()`, `GetBackendName()`, `IsAvailable()`.
+
+`RequestCameraPermission` asks the person where the system does (Android, iOS,
+macOS). Its answer comes on the UI thread and never before the call returns.
+Once it was refused the system does not ask again: offer `OpenAppSettings()`
+(`UltraCanvasUtils.h`), which opens the app's page in a phone's settings and
+does nothing on a desktop.
+
+```cpp
+UltraCanvasVideoDevices::RequestCameraPermission([finder](bool granted) {
+    if (granted) finder->OpenCamera();
+    else OpenAppSettings();
+});
+```
 
 ## Following the theme
 
@@ -411,6 +512,10 @@ sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
 ```
 
 (`-plugins-bad`/`-libav` provide H.264/H.265 encode + MP4 mux for recording.)
+
+The UltraCanvas package for Linux brings the plugins that play video, because the
+installed ones fit only the GStreamer version they were built for: see
+[GStreamer in the Linux packages](UltraCanvasAudio.md#gstreamer-in-the-linux-packages).
 
 ## Notes / follow-ups
 

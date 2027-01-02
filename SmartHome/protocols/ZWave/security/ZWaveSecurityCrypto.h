@@ -2,8 +2,6 @@
 // The cryptography of Z-Wave's two security layers, in-tree: S0 (AES-OFB
 // with a CBC-MAC) and S2 (AES-CMAC key derivation, X25519, CTR_DRBG nonces,
 // AES-CCM with an 8-byte tag).
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
 // AES-128, AES-CCM and the operating system's random numbers come from the

@@ -71,7 +71,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFilterText` | `void SetFilterText(const std::string& text)` | Show only the rows whose text contains `text` - in any case and any script - with the rows above them, expanded so every match is on screen, and the rows below a match (a heading that matches keeps its entries; expand it to see them). The other rows are hidden, not removed, and the tree scrolls to the top. An empty … |
 | `ClearFilter` | `void ClearFilter()` |  |
 | `SetRowHeight` | `void SetRowHeight(int height)` |  |
-| `SetVerticalScrollbarStyle` | `void SetVerticalScrollbarStyle(const ScrollbarStyle& style)` | Restyle the vertical scrollbar after construction. The style was previously only consumed once, inside CreateScrollbar(), so callers had no way to change the track size / colours later. Re-applies to the live scrollbar and re-measures so a new trackSize takes effect immediately. |
+| `SetVerticalScrollbarStyle` | `void SetVerticalScrollbarStyle(const ScrollbarStyle& style)` | Restyle the vertical scrollbar after construction. The style was previously only consumed once, inside CreateScrollbar(), so callers had no way to change the track size / colours later. Re-applies to the live scrollbar and re-measures so a new width takes effect immediately. |
 | `SetIndentSize` | `void SetIndentSize(int size)` |  |
 | `SetFontSize` | `void SetFontSize(float size)` | A size set here is the tree's own: ApplyTheme keeps it while the colours follow the theme. |
 | `SetSelectionMode` | `void SetSelectionMode(TreeSelectionMode mode)` |  |
@@ -196,6 +196,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | TreeView is externally sized (explicit size or parent stretch); it has no intrinsic size, so the base block measure is sufficient. We only hook Arrange to recompute scrollbar geometry against the resolved finalBounds. |
 | `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the rows (UltraCanvasUIElement) |
 
 ## Overridable (protected)
 
@@ -272,7 +273,7 @@ Look and thresholds of the floating buttons the tree draws over the bottom-right
 | `size` | `int size = 24` | button width/height in px |
 | `margin` | `int margin = 8` | gap between a button and the content edges / the other button |
 | `minHiddenRows` | `int minHiddenRows = 3` | top button: show only when MORE than this many rows are out of view |
-| `cornerRadius` | `float cornerRadius = 12.0f` | 0 =&gt; square; &gt;= size/2 =&gt; fully rounded |
+| `cornerRadius` | `float cornerRadius = 12.0f` | own corners: 0 =&gt; square; &gt;= size/2 =&gt; fully rounded |
 | `background` | `Color background = Color(0x3C, 0x3C, 0x3C, 0xC0)` | translucent so rows stay readable |
 | `hoverBackground` | `Color hoverBackground = Color(0x1E, 0x1E, 0x1E, 0xF0)` |  |
 | `borderColor` | `Color borderColor = Color(0xFF, 0xFF, 0xFF, 0x60)` |  |

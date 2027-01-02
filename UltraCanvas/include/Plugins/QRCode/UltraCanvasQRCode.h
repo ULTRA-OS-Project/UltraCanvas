@@ -1,7 +1,5 @@
 // include/Plugins/QRCode/UltraCanvasQRCode.h
 // A QR code drawn from its content, and read back from a picture or a camera frame
-// Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
-// Last Modified: 2026-10-29
 #pragma once
 
 #include "UltraCanvasUIElement.h"
@@ -191,6 +189,23 @@ namespace UltraCanvas {
         // stride, which is exactly what the preview callback delivers.
         std::vector<QRScanResult> ScanQRCodeImage(const UCVideoFrame& frame,
                                                   std::string* errorMessage = nullptr);
+
+        // Decodes the QR codes of a still picture - one a person opened,
+        // dropped or pasted - trying harder than the scans above, which are
+        // made for a camera that hands over the next frame a moment later.
+        // A small picture is enlarged and a large photo brought down (and
+        // read again larger when that finds nothing); each size is read
+        // against its local brightness, so uneven light and a grey print do
+        // not matter, then as light on dark, then in the other ways that
+        // cost more than they find. What is transparent is read as paper.
+        //
+        // QR codes only: `type` is always "QR-Code". The polygons are in the
+        // picture's own pixels. A picture of 12 megapixels with no code in
+        // it takes up to a second, so call this off the UI thread; it draws
+        // the picture itself, which must not be loading or changing
+        // meanwhile. Empty result and `errorMessage` as ScanQRCodeFile.
+        std::vector<QRScanResult> ScanQRCodePicture(UCImage& picture,
+                                                    std::string* errorMessage = nullptr);
 
         bool IsDecoderAvailable();
 

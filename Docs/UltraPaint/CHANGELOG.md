@@ -1,3 +1,82 @@
+#### 2027-01-01 *0.2.61*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2026-12-30 *0.2.60*
+- **Another edition of UltraPaint can add to its menus.** `UltraPaintExtension.h`:
+  a feature in a source file of its own is shown each window once it is built.
+  UltraPaint itself has none and is unchanged.
+
+#### 2026-12-30 *0.2.59*
+- **An image can be tinted with a colour.** The *Adjust* panel has a *Tint*
+  section: a strength and a colour picker, shown on the image while they move.
+  Every pixel takes the hue of the colour and keeps its own lightness, so black
+  and white stay as they are; 100 % leaves shades of the one colour, less a cast
+  over the image's own colours. Transparency and the selection are respected, and
+  *Apply* is one undo step.
+  - The colour starts as the foreground colour - or a warm orange where that is
+    black, white or a grey, which have no hue to tint with.
+  - Together with *Grey*, *Sepia* or *Invert* the tint comes after them, so the
+    colour picked is the colour the image gets.
+
+#### 2026-12-28 *0.2.58*
+- **The magnification glass enlarges five times by default,** two more than
+  before. Settings that still hold the old default of three move to five; any
+  other factor stays as it was chosen (*Edit > Settings > Display > Mouse pointer
+  magnification glass*).
+- **Its diagonals run up to the pixel under the pointer.** They stopped a fixed
+  distance from the centre, several pixels short of it. Now that whole pixel is at
+  the centre of the glass, the four lines end at its corners at every zoom, and
+  none of them covers it.
+- **The + beside the tabs shows the start page.** It asked for the size of a new
+  image at once. It now opens a *New Image* tab with the start page's buttons -
+  *Create new bitmap*, *Paste image*, *Clipboard history* - and the image made,
+  pasted or opened there takes that tab. Clicking another tab, or the tab's X,
+  leaves it with nothing made.
+- **Adjustments not applied yet stay out of an image whose tab is left.** Going
+  to another tab with the *Adjust* panel's preview on the picture kept the
+  previewed colours in it, with no undo. The image now gets its own colours
+  back, and the preview goes on with the image shown next.
+- **You can see which image is open.** The tabs were all drawn on the same white,
+  the open one black where the others were grey. The open image's tab is now a
+  filled capsule in the accent colour.
+- **Settings > Display > Tab style:** six looks for the image tabs, each shown
+  by an example - filled capsule, outlined capsule, boxes, a line below or above
+  the open tab, rounded tabs. A pick shows at once in every UltraPaint window
+  and is kept. The settings window is a little taller, so that all six are in
+  view.
+- **The dot for unsaved changes is brighter in a dark look.**
+- **The toolbar shows the commands that go with the tool in use.** With a
+  selection tool: *Crop to Selection*, mirror horizontally and vertically, cut,
+  copy, delete, fill, select all / none / inverse, feather, grow and shrink. The
+  Crop tool brings mirror, rotate, *Scale Image* and *Canvas Size*, Move the
+  layer commands, and the painting, fill, retouching, shading and text tools
+  theirs. What has nothing to work on is greyed, and in a narrow window the last
+  ones move into the menu of an arrow.
+- **The zoom buttons moved from the toolbar to the right end of the status bar,**
+  with the zoom in percent between them. A click there leaves the keys with the
+  canvas, so Space+drag pans at once instead of pressing the button again.
+- **A selection can be mirrored in place.** The toolbar's mirror buttons turn
+  the selected pixels, and the selection with them, when something is selected,
+  and the whole image otherwise. One undo step takes it back.
+- **Enter and Escape answer UltraPaint's windows.** *New Image*, *Scale Image*,
+  *Canvas Size*, *Layer Properties*, *Password Protection*, the window for a
+  dropped image and every filter's settings ignored both keys, or all but one of
+  their fields did. Enter now accepts, with the number still being typed, and
+  Escape cancels.
+- **The Adjust panel scrolls to the section asked for.** `Ctrl+M` unfolded
+  *Curves* below the visible part of the panel, which looked as if nothing had
+  happened.
+
+#### 2026-12-26 *0.2.57*
+- ***Export with Options* writes a copy.** The exported file became the open
+  image's own: the next *Save* wrote over the export instead of the original,
+  and unsaved changes no longer counted as unsaved, so closing the image did
+  not ask. The image now keeps its file, its layers and its unsaved changes.
+  - A layered image's export is proposed as `work.png`, not as `work.ucd.png`.
+
 #### 2026-12-24 *0.2.56*
 - **Export and Save as show the settings and a preview after the system's save
   window.** *Export with Options* had an export window of its own, without a

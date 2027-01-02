@@ -3,16 +3,6 @@
 // election, one reader thread per endpoint, delivery through the UI
 // dispatcher or the pending queue, subscriptions, the Wimp send set, and the
 // journal calls forwarded to the broker as control RPCs.
-// Version: 0.2.1 - why a connect failed, as a person is shown it, goes through Tr
-// Version: 0.2.0 - an endpoint whose connection drops (the process hosting the
-//   broker ended) reconnects on its own, hosting the next broker when it may,
-//   and registers its subscriptions again (autoReconnect); UltraMsg_IsConnected
-//   says false meanwhile
-// Version: 0.1.1 - a delivery queued for the UI thread is dropped once its
-//   subscription ends (UltraMsg_Unsubscribe / UltraMsg_Disconnect)
-// Version: 0.1.1 - the at-exit shutdown does nothing while Windows ends the process
-//                  (a DLL's handler then runs with every other thread killed)
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageBroker.h"
@@ -1206,6 +1196,63 @@ UltraMsgResult UltraMsg_GetAdapterState(UltraMsgHandle handle, const std::string
     if (!result) return result;
     AdapterStateFromJson(Obj(reply, "state"), out);
     return UltraMsgResult::Ok();
+}
+
+// ===========================================================================
+// Permissions
+// ===========================================================================
+
+namespace {
+
+UltraMsgResult AskPermission(UltraMsgHandle handle, const char* op, const std::string& callerInstance,
+                             bool& allowed, UltraMsgPermission& out) {
+    allowed = false;
+    EndpointPtr endpoint = FindEndpoint(handle);
+    if (!endpoint) return NotConnected();
+    JSONValue args = JSONValue::MakeObject();
+    args.Set("instance", callerInstance);
+    UltraMsgResult result;
+    const JSONValue reply = Control(endpoint, op, std::move(args), result);
+    if (!result) return result;
+    out = PermissionFromJson(Obj(reply, "permission"));
+    allowed = JsonBool(reply, "allowed");
+    return result;
+}
+
+} // namespace
+
+UltraMsgResult UltraMsg_CheckPermission(UltraMsgHandle endpoint, const std::string& callerInstance,
+                                        bool& allowed, UltraMsgPermission& out) {
+    return AskPermission(endpoint, Op::PermissionsCheck, callerInstance, allowed, out);
+}
+
+UltraMsgResult UltraMsg_GrantPermission(UltraMsgHandle endpoint, const std::string& callerInstance) {
+    bool allowed = false;
+    UltraMsgPermission granted;
+    return AskPermission(endpoint, Op::PermissionsGrant, callerInstance, allowed, granted);
+}
+
+UltraMsgResult UltraMsg_ListPermissions(UltraMsgHandle handle, std::vector<UltraMsgPermission>& out) {
+    out.clear();
+    EndpointPtr endpoint = FindEndpoint(handle);
+    if (!endpoint) return NotConnected();
+    UltraMsgResult result;
+    const JSONValue reply = Control(endpoint, Op::PermissionsList, JSONValue::MakeObject(), result);
+    if (!result) return result;
+    for (const JSONValue& item : Obj(reply, "permissions").GetElements()) out.push_back(PermissionFromJson(item));
+    return UltraMsgResult::Ok();
+}
+
+UltraMsgResult UltraMsg_RevokePermission(UltraMsgHandle handle, const std::string& caller,
+                                         const std::string& target) {
+    EndpointPtr endpoint = FindEndpoint(handle);
+    if (!endpoint) return NotConnected();
+    JSONValue args = JSONValue::MakeObject();
+    args.Set("caller", caller);
+    args.Set("target", target);
+    UltraMsgResult result;
+    Control(endpoint, Op::PermissionsRevoke, std::move(args), result);
+    return result;
 }
 
 // ===========================================================================

@@ -5,20 +5,10 @@
 // as SQL), the Search tab and the SQL log under the tabs, and the console's
 // saved snippets; DbAdminWindowSchema.cpp has Relations, Routines and Server. DbAdminWindow.cpp has the rest; DbAdminWindow.h says what
 // the window is.
-// Version: 0.5.1 - the integrity check's dialog title is its own text ("maintenance title|{0} of {1}"), not the
-//                  document count's "{0} of {1}", which wants another word order in some languages
-// Version: 0.5.0 - the dark look (MessageInk, MakeCard) and the texts in the person's language (Tr / TrF / TrN);
-//                  closing a tab with one staged change says it has not been written (it said "has been")
-// Version: 0.4.1 - Search's MongoDB check reads the tree's selection alone (SelectedConnection)
-// Version: 0.4.0 - Search says MongoDB has no tables to search (NoSqlReason) instead of finding nothing
-// Version: 0.3.0 - Search a table at a time on UltraDatabase's workers, on a session of its own;
-//                  Stop cancels the table being searched; the SQL log marks it (Search)
-// Version: 0.2.1 - the SQL log marks Browse's own session (Browse)
-// Version: 0.2.0 - the tree menu leads to Relations, Routines and Server
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminWindow.h"
 
+#include "DbAdminDuckdb.h"
 #include "DbAdminOperationDialogs.h"
 #include "DbAdminSqlScript.h"
 #include "DbAdminWindowParts.h"
@@ -68,6 +58,7 @@ std::string MaintenanceOf(Maintenance task, const std::string& where) {
         case Maintenance::IntegrityCheck: return TrF("Check integrity {0}", where);
         case Maintenance::QuickCheck:     return TrF("Quick check {0}", where);
         case Maintenance::Optimize:       return TrF("Optimize {0}", where);
+        case Maintenance::Checkpoint:     return "CHECKPOINT " + where;
     }
     return where;
 }
@@ -361,7 +352,8 @@ void DbAdminWindow::ShowTreeMenu(TreeNode* node, const UCEvent& event) {
     }
 
     if (ref.kind == NodeRef::Kind::Connection || ref.kind == NodeRef::Kind::Schema) {
-        // SQLite's schema is its file's "main": the connection's actions are its.
+        // SQLite's schema is its file's "main": the connection's actions are
+        // its. A DuckDB file has schemas, as a server has.
         const bool schemaLevel = ref.kind == NodeRef::Kind::Schema || sqlite;
         NodeRef target = ref;
         if (ref.kind == NodeRef::Kind::Connection) target.schema = "main";
@@ -393,12 +385,12 @@ void DbAdminWindow::ShowTreeMenu(TreeNode* node, const UCEvent& event) {
             const std::vector<MenuItemData> maintenance = MaintenanceItems(target, target.schema, "");
             if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Maintenance"), IconPath("maintenance"), maintenance));
         } else {
-            // PostgreSQL's maintenance runs on the database, from the connection.
+            // PostgreSQL's and DuckDB's runs on the database, from the connection.
             const std::vector<MenuItemData> maintenance = MaintenanceItems(ref, "", "");
             if (!maintenance.empty()) menu_->AddItem(MenuItemData::Submenu(Tr("Maintenance"), IconPath("maintenance"), maintenance));
         }
         if (ref.kind == NodeRef::Kind::Connection)
-            menu_->AddItem(MenuItemData::Action(sqlite ? Tr("The file") : Tr("Server"), IconPath("tab-server"), [this, select]() {
+            menu_->AddItem(MenuItemData::Action(spec->IsFileEngine() ? Tr("The file") : Tr("Server"), IconPath("tab-server"), [this, select]() {
                 select();
                 tabs_->SetActiveTab(kServerTab);
                 OnPageShown(kServerTab);
@@ -428,7 +420,8 @@ void DbAdminWindow::ShowTreeMenu(TreeNode* node, const UCEvent& event) {
         if (table) menu_->AddItem(writing(MenuItemData::Action(Tr("Copy table"), IconPath("copy"), [this, ref]() { CopyTable(ref); })));
         if (table)
             menu_->AddItem(MenuItemData::Action(Tr("Compare data…"), IconPath("compare"), [this, ref]() { CompareData(ref); }));
-        if (table || !sqlite)
+        // SQLite renames no view, DuckDB no sequence.
+        if (table || !(sqlite || (spec->IsDuckdb() && ref.objectKind == UltraDbObjectKind::Sequence)))
             menu_->AddItem(writing(MenuItemData::Action(Tr("Rename"), IconPath("rename"), [this, ref]() { RenameObject(ref); })));
         if (table) {
             const std::vector<MenuItemData> maintenance = MaintenanceItems(ref, ref.schema, ref.name);
@@ -482,14 +475,15 @@ void DbAdminWindow::ReadTableThen(const NodeRef& ref,
     const ConnectionSpec* spec = store_.Find(ref.connectionId);
     if (!spec) return;
     const std::string connection = RegisteredName(*spec);
-    const bool sqliteTable = spec->IsSqlite() && ref.objectKind == UltraDbObjectKind::Table;
+    const SqlEngine engine = EngineOf(*spec);
+    const bool sourced = ref.objectKind == UltraDbObjectKind::Table;
     const std::string schema = ref.schema, name = ref.name;
     SetStatus(TrF("Reading {0}…", schema + "." + name));
-    Background([this, connection, schema, name, sqliteTable, then = std::move(then)]() -> std::function<void()> {
+    Background([this, connection, schema, name, engine, sourced, then = std::move(then)]() -> std::function<void()> {
         UltraDbTableSchema table;
         UltraDbResult result = UltraDb_DescribeTable(connection, schema, name, table);
         SqliteTableSource source;
-        if (result && sqliteTable) result = ReadSqliteTableSource(connection, schema, name, source);
+        if (result && sourced) result = ReadTableSource(connection, engine, schema, name, source);
         return [this, result, table, source, then]() {
             if (!result) { SetStatus(result.message, true); return; }
             SetStatus(std::string());
@@ -638,7 +632,7 @@ void DbAdminWindow::CopyTable(const NodeRef& ref) {
         OperationDialogSpec dialog;
         dialog.title = TrF("Copy {0}", ref.schema + "." + ref.name);
         dialog.intro = ProductionNote(*spec) +
-                       (engine == SqlEngine::Sqlite
+                       (NeedsTableSource(engine)
                             ? Tr("A new table of the same definition in the same schema - its CREATE TABLE as written, "
                                  "and its indexes.")
                             : Tr("A new table of the same definition in the same schema - LIKE ... INCLUDING ALL: "
@@ -685,6 +679,18 @@ void DbAdminWindow::RenameObject(const NodeRef& ref) {
         SetStatus(TrF("Commit or revert the changes staged to {0} first.", ref.schema + "." + ref.name));
         return;
     }
+    // DuckDB's table has indexes to put aside meanwhile, and may have keys that
+    // keep it from being renamed at all.
+    if (spec->IsDuckdb() && ref.objectKind == UltraDbObjectKind::Table) {
+        ReadTableThen(ref, [this, ref](const UltraDbTableSchema&, const SqliteTableSource& source) { ShowRename(ref, source); });
+        return;
+    }
+    ShowRename(ref, SqliteTableSource());
+}
+
+void DbAdminWindow::ShowRename(const NodeRef& ref, const SqliteTableSource& source) {
+    const ConnectionSpec* spec = store_.Find(ref.connectionId);
+    if (!spec) return;
     const SqlEngine engine = EngineOf(*spec);
     OperationDialogSpec dialog;
     dialog.title = TrF("Rename {0}", ref.schema + "." + ref.name);
@@ -695,16 +701,18 @@ void DbAdminWindow::RenameObject(const NodeRef& ref) {
     dialog.action = Tr("Rename");
     ShowOperationDialog(
         window_.get(), dialog,
-        [engine, ref](const OperationChoice& choice, std::string& text) {
+        [engine, ref, source](const OperationChoice& choice, std::string& text) {
             OperationPlan plan;
-            if (!RenameObjectPlan(engine, ref.schema, ref.name, ref.objectKind, choice.name, plan, text)) return false;
+            if (!RenameObjectPlan(engine, ref.schema, ref.name, ref.objectKind, choice.name, plan, text, source))
+                return false;
             text = PlanText(plan);
             return true;
         },
-        [this, engine, ref](const OperationChoice& choice) -> std::string {
+        [this, engine, ref, source](const OperationChoice& choice) -> std::string {
             OperationPlan plan;
             std::string error;
-            if (!RenameObjectPlan(engine, ref.schema, ref.name, ref.objectKind, choice.name, plan, error)) return error;
+            if (!RenameObjectPlan(engine, ref.schema, ref.name, ref.objectKind, choice.name, plan, error, source))
+                return error;
             const std::string name = choice.name;
             RunOperation(ref.connectionId, TrF("Renaming {0}", ref.name), plan,
                          [this, ref, name](const UltraDbResult& result, const UltraDbResultSet&) {
@@ -867,6 +875,10 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
     dialog.intro = engine == SqlEngine::Sqlite
                        ? Tr("Every table with its rows, indexes, triggers and views, as sqlite3's .dump writes them: the "
                             "file rebuilds the database - in Import SQL, or sqlite3.")
+                   : engine == SqlEngine::DuckDb
+                       ? TrF("Every table of {0} with its rows, keys, constraints, indexes and comments, and its "
+                             "views, macros, sequences and enum types.",
+                             schema)
                        : TrF("Every table of {0} with its rows, keys, constraints, indexes and comments, and its "
                              "views. Functions, triggers and types are pg_dump's to write.",
                              schema);
@@ -882,7 +894,7 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
         return out;
     };
     const std::string id = spec->id;
-    const std::string base = engine == SqlEngine::Sqlite
+    const std::string base = engine == SqlEngine::Sqlite || (engine == SqlEngine::DuckDb && schema == "main")
                                  ? PathToUtf8(PathFromUtf8(spec->database).stem())
                                  : schema;
     ShowOperationDialog(
@@ -895,10 +907,14 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
                    (engine == SqlEngine::Sqlite ? "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n" : "BEGIN;\n") +
                    (chosen.dropFirst ? "DROP ... IF EXISTS ...;   -- " + Tr("every view and table first") + "\n"
                                      : std::string()) +
+                   (chosen.structure && engine == SqlEngine::DuckDb ? "CREATE TYPE / SEQUENCE ...;\n" : "") +
                    (chosen.structure ? "CREATE TABLE ...;          -- " + Tr("each table, then its rows") + "\n"
                                      : std::string()) +
                    (chosen.data ? "INSERT INTO ... VALUES (...);\n" : "") +
-                   (chosen.structure ? "CREATE INDEX / TRIGGER / VIEW ...;\n" : "") + "COMMIT;\n";
+                   (!chosen.structure                ? ""
+                    : engine == SqlEngine::DuckDb ? "CREATE INDEX / MACRO / VIEW / TRIGGER ...;\n"
+                                                  : "CREATE INDEX / TRIGGER / VIEW ...;\n") +
+                   "COMMIT;\n";
             return true;
         },
         [this, options, id, schema, base, engine](const OperationChoice& choice) -> std::string {
@@ -1038,7 +1054,7 @@ bool DbAdminWindow::SchemaScope(std::string& connectionId, std::string& schema) 
     if (!spec) return false;
     connectionId = spec->id;
     if (ref->kind == NodeRef::Kind::Connection) {
-        if (!spec->IsSqlite()) return false;          // a server has schemas: one must be picked
+        if (!spec->IsFileEngine()) return false;      // a server has schemas: one must be picked
         schema = "main";
         return true;
     }

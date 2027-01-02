@@ -8,9 +8,6 @@
 // shell (UltraCanvasWindowsDesktopShell.cpp, which does the same for the
 // running programs and the Start menu). Not a public header — application
 // code uses UltraCanvasNativeFileIcons.h.
-// Version: 1.2.0 - PixmapFromBitmap
-// Version: 1.1.0 - WriteSurfacePng
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 #pragma once
 

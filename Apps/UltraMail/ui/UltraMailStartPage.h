@@ -5,8 +5,6 @@
 // sits later, the Settings gear, so privacy can be set before the first
 // account is added. Once an account exists
 // the app hides it and shows the account view (info-tile bar + Toolbox) instead.
-// Version: 0.3.0 - the Settings gear in the top-right corner
-// Last Modified: 2026-09-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

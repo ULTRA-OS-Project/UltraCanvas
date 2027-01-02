@@ -1,7 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeForwardWindow.cpp
 // Where forwarded messages go - see the header.
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeForwardWindow.h"
@@ -233,10 +231,10 @@ void ChatCubeForwardWindow::FillChats() {
     if (!window_ || provider_.empty()) return;
     chatList_->ClearChildren();
     boxes_.clear();
-    const std::string words = ToLowerCase(Trim(search_->GetText()));
+    const std::string words = Trim(search_->GetText());
     for (const Chat& chat : chats_) {
         const std::string title = chat.title.empty() ? chat.conversationId : chat.title;
-        if (!words.empty() && ToLowerCase(title).find(words) == std::string::npos) continue;
+        if (!UltraLocalisation::ContainsText(title, words)) continue;
         const std::string label = chat.isGroup ? TrF("{0} (group)", title) : title;
         auto box = std::make_shared<UltraCanvasCheckbox>("cc-forward-chat", 0, 0,
                                                          static_cast<float>(kContentWidth - 30), kChatRow, label);

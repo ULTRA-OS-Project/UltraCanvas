@@ -1,7 +1,7 @@
 // Apps/UltraMail/engine/UltraMailSignature.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSignature.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "HTMLReader/HTMLRichDocumentImporter.h"
 #include "UltraCanvasRichDocument.h"
@@ -263,11 +263,11 @@ bool ApplySignature(Draft& draft, const Signature& signature, DraftPurpose purpo
 }
 
 std::string DescribeSignature(const Signature& signature) {
-    if (!signature.IsActive()) return "None";
+    if (!signature.IsActive()) return TrC("signature", "None");
     constexpr size_t kMaxChars = 40;
     if (signature.kind == SignatureKind::Text) {
         const std::string first = FirstLine(signature.text, kMaxChars);
-        return first.empty() ? std::string("Plain text") : "Plain text \xC2\xB7 " + first;
+        return first.empty() ? Tr("Plain text") : Tr("Plain text") + " \xC2\xB7 " + first;
     }
     const std::string first = FirstLine(SignatureDocument(signature.html)->ToPlainText(), kMaxChars);
     return first.empty() ? std::string("HTML") : "HTML \xC2\xB7 " + first;

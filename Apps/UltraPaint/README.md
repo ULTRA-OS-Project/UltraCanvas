@@ -14,7 +14,7 @@ editor is [`Docs/UltraPaint/FeatureGapAnalysis.md`](../../Docs/UltraPaint/Featur
 
 ```
  menu bar:  File  Edit  Image  Layer  Select  Adjust  Filter  View  Help
- toolbar:   new open save | undo redo | zoom- zoom+ fit 100% | new layer export
+ toolbar:   new open save | undo redo | new layer export | the active tool's commands
  ┌────┬──────────────────────────────────────┬──────────────────┐
  │    │ [photo.jpg ×] [Untitled 2 •×] [+]    │ Colour           │
  │tool│                                      │                  │
@@ -22,7 +22,7 @@ editor is [`Docs/UltraPaint/FeatureGapAnalysis.md`](../../Docs/UltraPaint/Featur
  │ette│   (zoom, pan, grid, marching ants)   │ Tool Options     │
  │    │                                      │ Layers           │
  └────┴──────────────────────────────────────┴──────────────────┘
- status: pointer x,y | zoom | size, layers | hint
+ status: pointer x,y | size, layers | hint                 zoom- 100 % zoom+ | fit 1:1
 ```
 
 ### Images in tabs
@@ -31,9 +31,9 @@ A window holds several images, one tab each, in the strip over the canvas
 (`UltraCanvasTabbedContainer` with its pages in the canvas area). Each tab
 has its own paint surface, so it keeps its zoom and scroll; the panels, the
 title and the tools follow the tab on show. *File ▸ New*, *Open*, *Paste as
-New Image*, the **+** at the end of the strip and *Open in new tab* on a
-dropped image each add a tab - nothing open is replaced, so none of them asks
-to discard changes.
+New Image* and *Open in new tab* on a dropped image each add a tab - nothing
+open is replaced, so none of them asks to discard changes. The **+** at the
+end of the strip shows the start page in a tab of its own.
 
 ### The start page
 
@@ -55,6 +55,17 @@ its own.
 The first image made, pasted or opened takes the start page's place; the
 commands that work on an image do nothing until then. Files dropped anywhere
 on the window while the start page shows open as a drop on the canvas does.
+
+With images open, the **+** at the end of the tab strip shows the same page in
+a tab named *New Image*. The image made, pasted or opened there takes that
+tab; another tab, or its **×**, leaves it with nothing made. There is one such
+tab at most - **+** goes back to it - and it goes with the last image.
+
+The tab of the image on show is a filled capsule in the accent colour. Five
+other looks are in *Edit > Settings > Display > Tab style*, each shown by an
+example: outlined capsule, boxes, a line below or above the open tab, rounded
+tabs. A pick shows at once in every UltraPaint window (`display.tabs.design`
+in the settings file; the framework's `UltraCanvasTabDesign`).
 
 A dot on a tab marks unsaved changes. Its **×**, or *File ▸ Close Tab*
 (`Ctrl+W`), closes it. With unsaved changes it asks **Save**, **Don't save**
@@ -138,12 +149,46 @@ in `UltraPaintWindow.cpp`; the fold-out is the framework's
 | Zoom | Z | Click in, Alt/right-click out |
 | Pan | H | Space+drag works with every tool |
 
+### The toolbar follows the tool
+
+After *Export* the toolbar shows the commands that go with the tool in use, so
+they are one click away instead of in a menu:
+
+| Tool | Its commands on the toolbar |
+|---|---|
+| Rectangle / Ellipse Select, Lasso, Magic Wand | Crop to Selection, Flip Horizontal, Flip Vertical; Cut, Copy, Delete, Fill with Foreground; Select All, Deselect, Invert; Feather, Grow, Shrink |
+| Move | Flip Horizontal, Flip Vertical; Duplicate Layer, Move Up, Move Down, Merge Down |
+| Crop | Crop to Selection (applies the rectangle being dragged); Flip, Rotate 90° left / right, Rotate 180°; Scale Image, Canvas Size |
+| Pencil, Paintbrush, Airbrush, Eyedropper, lines and shapes | Swap colours, Default colours |
+| Fill, Gradient | Fill with Foreground, Fill with Background; Swap colours, Default colours |
+| Eraser | Delete, Colour to Alpha |
+| Clone Stamp, Smudge | Gaussian Blur, Sharpen, Despeckle |
+| Dodge, Burn | Brightness / Contrast, Levels, Curves (the [Adjust panel](#the-adjust-panel), at that section) |
+| Text | Edit Text, Rasterize Layer |
+| Zoom, Pan | none of their own: the [zoom buttons](#zoom) are always in the status bar |
+
+A command that has nothing to work on is greyed: Crop, Deselect, Feather, Grow
+and Shrink without a selection, the text ones without a text layer, all of them
+on the start page. The **mirror buttons** mirror the selected pixels in place
+when something is selected (*Flip Selection Horizontally / Vertically*, one undo
+step), and the whole image otherwise; *Image > Flip* always turns the whole
+image. In a window too narrow for them all, the last ones go into the menu of
+the arrow at its end. The lists are `ToolActionIds()` in `UltraPaintWindow.cpp`.
+
+### Zoom
+
+The zoom sits at the right end of the status bar: zoom out, the zoom in
+percent, zoom in; then the whole image in the window (`Ctrl+0`) and 1:1, one
+image pixel per screen pixel (`Ctrl+1`). A click there leaves the keys with the
+canvas, so Space+drag pans at once. The buttons are greyed on the start page.
+
 `[` and `]` change the brush size; `X` swaps the colours, `Shift+D` resets
 them; the wheel zooms about the pointer, `Ctrl+0` fits, `Ctrl+1` is 100 %.
 
 The icons are line drawings in sets, each sharp at the size it is drawn
 for: `media/icons/ultrapaint/28/` on a 28-unit grid for the palette's flat
-36 px buttons, `media/icons/ultrapaint/` on a 24-unit grid for 24 px, and
+36 px buttons, `media/icons/ultrapaint/` on a 24-unit grid for the toolbar's
+24 px, and
 `media/icons/ultrapaint/16/` on a 16-unit grid with 1 px lines for the menus,
 where every entry has one (an adjustment's or a filter's is named by its
 id: `16/gaussian-blur.svg`). Straight edges sit on whole pixels, and a
@@ -207,9 +252,10 @@ JPEG, ...) holds the text as the pixels it shows.
   clipboard - text was copied after it - it offers the newest image of the
   clipboard history UltraDesktop keeps, saying when it was copied; Paste
   Last Copied Image takes it without asking. Settings opens the settings
-  window: *Display > Mouse pointer magnification glass* - on or off, 2x /
-  3x / 4x, and the size of the glass (100-400 px) - and *Display > Tool
-  palette* - an adaptive toolbar (a group's button shows the tool last
+  window: *Display > Mouse pointer magnification glass* - on or off, 2x
+  to 6x (5x by default), and the size of the glass (100-400 px) -, *Display >
+  Tab style* - how the tabs of the open images look (see *Images in tabs*) -
+  and *Display > Tool palette* - an adaptive toolbar (a group's button shows the tool last
   picked) or a static one (always the group's main tool). A change applies
   at once and is saved to `~/.config/UltraCanvas/UltraPaint/config.ini` (the
   platform's settings folder elsewhere); *Restore defaults* restores the
@@ -233,11 +279,20 @@ JPEG, ...) holds the text as the pixels it shows.
   Pixelate, Oil Paint; Erode, Dilate.
 - **View:** zoom commands, pixel grid, selection outline.
 
+**Enter and Escape in the windows.** In every window that asks for values - New
+Image, Scale Image, Canvas Size, Layer Properties, Password Protection, a
+dropped image's Open window, a filter's settings - Enter is the button in the
+accent colour and Escape is *Cancel*. A number being typed counts: Enter takes
+it. With an open list the keys belong to the list, and with *Cancel* focused
+Enter is Cancel.
+
 **The mouse pointer magnification glass.** While the Rectangle Select tool
 is active, a small square view sits in a corner of the canvas and shows the
-pixels around the pointer at two, three or four times the view's own zoom,
-with a translucent diagonal crosshair whose centre - the pixel under the
-pointer - is left clear, so a selection starts and ends on the exact pixel.
+pixels around the pointer at two to six times the view's own zoom, five
+unless changed in the settings. The pixel under the pointer is the one at its
+centre: a translucent diagonal crosshair runs up to that pixel's corners and
+leaves the pixel itself clear, so a selection starts and ends on the exact
+pixel.
 The rubber band, the selection outline and the pixel grid show in it too.
 It keeps out of the way: when the pointer comes within 48 px of it, it moves
 to the corner farthest from the pointer, and it takes no clicks, so a drag
@@ -263,6 +318,7 @@ found in a menu and opened in a window of its own:
  [ Auto ] [ Equalize ]  [ Grey ] [ Sepia ]  [ Invert ]
  v Light      Brightness, Contrast, Gamma
  v Colour     Hue, Saturation, Lightness
+ > Tint       Strength, and the colour in a colour picker
  > Levels     input black / white, gamma, output black / white
  > Curves     the curve editor, RGB or one channel
  > Effects    Posterize, Threshold, Solarize - each with its switch
@@ -291,7 +347,9 @@ found in a menu and opened in a window of its own:
 - The adjustments are applied in one fixed order, whatever order they were
   set in: Auto Contrast and Equalize first, then Levels, Brightness /
   Contrast, Gamma, Curves, Hue / Saturation, the effects, Desaturate, Sepia,
-  Invert, and Colour to Alpha last.
+  Invert, Tint, and Colour to Alpha last.
+- Another tab chosen with adjustments not applied: the image left gets its own
+  colours back, and the adjustments show on the image that comes instead.
 - Leaving the panel with adjustments not applied asks: apply them, drop
   them, or stay. Saving applies them first - the file holds what is shown.
 - The image can still be painted on while the panel is open; the preview
@@ -305,6 +363,28 @@ appears under *More* (or among the one-click buttons, when it has no
 parameters) without a line in the panel. The stack - order, what counts as
 a change, the one composed operation - is `UltraPaintAdjustments.{h,cpp}`,
 tested without a window by `Tests/UltraPaintAdjustStackTest.cpp`.
+
+### Tint
+
+The Adjust panel's *Tint* section gives the image the hue of one colour:
+shades of that colour alone at 100 %, a cast over the image's own colours
+below it. Every pixel keeps its lightness, so black stays black, white stays
+white and the panel's lightness histogram does not move; transparency is kept
+too.
+
+| Control | What it does |
+|---|---|
+| Strength % | How much of the tint is mixed in: 0 none, 100 the one colour in all its shades |
+| the colour picker | The colour: the wheel, the *Hex* field, the numbers under *Channels*, or the eyedropper. Only its hue and its colourfulness count, not how light it is |
+
+- The colour starts as the foreground colour. Black, white and greys have no
+  hue to tint with, so a warm orange stands in for them.
+- Picking a colour while the strength is 0 raises it to 50 %.
+- *Reset* and *Apply* keep the colour picked, for the next image. It gives way
+  to the foreground colour when that has changed since the panel was last
+  opened.
+- *Grey*, *Sepia* and *Invert* come before the tint, so a greyed or inverted
+  image still takes the colour that was picked.
 
 ### Colour to Alpha
 
@@ -340,6 +420,9 @@ settings of a picture type - its quality, compression, transparency, the size
 to write it at - with a preview of the file, in the framework's own window:
 after the system's save window, which has no such settings. Cancel there
 writes nothing. The settings are kept per format, and *Save* uses them.
+*Export* writes a copy: the image stays with the file it has, its layers and
+its unsaved changes included, and the next *Save* goes there. *Save As* goes
+on with the new file.
 Layered work is kept in one of the two **layered images** FileLoader lists:
 
 - **`.ucd`, an UltraCanvas layered image** - the UCD 2.2 container

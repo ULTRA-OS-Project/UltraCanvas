@@ -19,12 +19,14 @@
 //   - Which displays: the active ones. Of displays that mirror one another
 //     macOS lists one; a display that is asleep or closed is left out.
 //   - `number` stays 0: macOS numbers no display for the person.
+//   - What a display is called is AppKit's to say (NSScreen, in
+//     OS/MacOS/UltraCanvasMacOSScreenNames.mm); whether it is the Mac's own
+//     panel, Quartz' (CGDisplayIsBuiltin), and so is its size
+//     (CGDisplayScreenSize), which Quartz makes up from 72 points an inch
+//     where the display gives none - such a size is left out.
 //
 // An embedded host (a window manager inside the program) answers before
 // macOS does, as in the fallback backend this replaces.
-// Version: 1.1.0 - DesktopScreenInfo::scale: the display's backing scale
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -36,10 +38,14 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace UltraCanvas {
 namespace DesktopShellBackend {
+
+// OS/MacOS/UltraCanvasMacOSScreenNames.mm
+std::string MacDisplayName(uint32_t display);
 
 namespace {
 
@@ -88,6 +94,11 @@ std::vector<DesktopScreenInfo> ListScreens() {
         screen.height = Whole(bounds.size.height);
         screen.primary = displays[i] == mainDisplay;
         screen.scale = BackingScale(displays[i]);
+        screen.model = MacDisplayName(displays[i]);
+        screen.builtIn = CGDisplayIsBuiltin(displays[i]) != 0;
+        const CGSize millimetres = CGDisplayScreenSize(displays[i]);
+        constexpr double kInventedDpi = 72.0;
+        SetMonitorSize(screen, Whole(millimetres.width), Whole(millimetres.height), kInventedDpi);
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }
     return screens;

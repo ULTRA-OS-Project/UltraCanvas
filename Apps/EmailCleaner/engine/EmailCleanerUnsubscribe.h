@@ -15,7 +15,6 @@
 //
 // Pure: no network, no database, no UI. Sending the request is the executor's
 // job (EmailCleanerActions); deciding whether to is this module's.
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

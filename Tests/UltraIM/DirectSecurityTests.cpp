@@ -5,14 +5,15 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include "DirectPuzzle.h"
 
+#include "DirectDevices.h"
 #include "DirectLinks.h"
 #include "DirectRoster.h"
+#include "DirectSessions.h"
 #include "UltraDatabase/UltraDatabaseEncryption.h"
 
 namespace {
@@ -36,37 +37,6 @@ bool FolderHolds(const fs::path& dir, const std::string& what) {
         }
     }
     return false;
-}
-
-// Statements on a database file, one connection for all of them.
-bool Sql(const fs::path& database, const std::vector<std::string>& statements) {
-    UltraDbConnectionConfig config;
-    config.name = "security-raw";
-    config.driver = "sqlite";
-    config.database = UltraCanvas::PathToUtf8(database);
-    bool ok = static_cast<bool>(UltraDb_RegisterConnection(config));
-    for (const std::string& statement : statements) {
-        const UltraDbResult r = UltraDb_Exec("security-raw", statement);
-        if (!r) std::fprintf(stderr, "  sql: %s\n    %s\n", r.message.c_str(), statement.substr(0, 200).c_str());
-        ok = ok && r;
-    }
-    UltraDb_CloseConnection("security-raw");
-    return ok;
-}
-
-std::string SqlText(const fs::path& database, const std::string& query) {
-    UltraDbConnectionConfig config;
-    config.name = "security-raw";
-    config.driver = "sqlite";
-    config.database = UltraCanvas::PathToUtf8(database);
-    UltraDb_RegisterConnection(config);
-    UltraDbResultSet rows;
-    std::string out;
-    if (UltraDb_Query("security-raw", query, rows)) {
-        for (const auto& r : rows) out = r["x"].AsString();
-    }
-    UltraDb_CloseConnection("security-raw");
-    return out;
 }
 
 // ============================================================================
@@ -97,7 +67,7 @@ void TestStoreRules() {
         chat.conversationId = chat.directContactId = chat.title = id;
         store.UpsertConversation(chat);
     }
-    // Only SetContactState changes how far someone is let in.
+    // Only SetContactState, LetIn and AddRequest change how far someone is let in.
     CHECK(store.GetContactState("bob") == ContactState::Known && store.GetContactState("nobody") == ContactState::Known);
     store.SetContactState("bob", ContactState::Accepted);
     StoredContact again;
@@ -171,8 +141,127 @@ void TestStoreRules() {
     CHECK(!store.IsOpen() && store.GetContactState("bob") == ContactState::Known);
 }
 
+// Somebody asks to be let in, and the owner lets them in: in either order, and
+// in the same moment, they are in, and their chat is no request.
+void TestAskingAndLettingIn() {
+    Store store;
+    std::string error;
+    CHECK(store.Open(":memory:", "direct", error));
+    const auto chatWith = [&](const std::string& id) {
+        StoredContact c;
+        c.userId = id;
+        store.UpsertContact(c);
+        UltraIMConversation chat;
+        chat.conversationId = chat.directContactId = chat.title = id;
+        return chat;
+    };
+    const auto isRequest = [&](const std::string& id) {
+        UltraIMConversation chat;
+        CHECK(store.GetConversation(id, chat));
+        return chat.isRequest;
+    };
+    bool added = false;
+    CHECK(store.AddRequest(chatWith("asks"), added) && added);
+    CHECK(store.GetContactState("asks") == ContactState::Request && isRequest("asks") && store.CountRequests() == 1);
+    CHECK(store.AddRequest(chatWith("asks"), added) && !added);
+    store.LetIn("asks");
+    CHECK(store.GetContactState("asks") == ContactState::Accepted && !isRequest("asks"));
+
+    const UltraIMConversation first = chatWith("in first");
+    store.LetIn("in first");
+    CHECK(store.AddRequest(first, added) && added);
+    CHECK(store.GetContactState("in first") == ContactState::Accepted && !isRequest("in first"));
+
+    const UltraIMConversation mal = chatWith("mal");
+    store.SetContactState("mal", ContactState::Blocked);
+    CHECK(!store.AddRequest(mal, added) && !added);
+    UltraIMConversation none;
+    CHECK(store.GetContactState("mal") == ContactState::Blocked && !store.GetConversation("mal", none));
+
+    std::vector<UltraIMConversation> chats;
+    for (int i = 0; i < 400; ++i) chats.push_back(chatWith("both " + std::to_string(i)));
+    std::atomic<size_t> asking{0}, letting{0};
+    // (Each waits for the other before every one of them, so that the two are in it together.)
+    std::thread asks([&]() {
+        for (size_t i = 0; i < chats.size(); ++i) {
+            asking = i + 1;
+            while (letting < i + 1) std::this_thread::yield();
+            bool isNew = false;
+            store.AddRequest(chats[i], isNew);
+        }
+    });
+    for (size_t i = 0; i < chats.size(); ++i) {
+        letting = i + 1;
+        while (asking < i + 1) std::this_thread::yield();
+        store.LetIn(chats[i].conversationId);
+    }
+    asks.join();
+    int kept = 0;
+    for (const UltraIMConversation& chat : chats)
+        kept += store.GetContactState(chat.conversationId) == ContactState::Accepted && !isRequest(chat.conversationId);
+    CHECK(kept == static_cast<int>(chats.size()) && store.CountRequests() == 0);
+    store.Close();
+}
+
 // The database file: encrypted; one from before made so, with everything in
 // it; unreadable with another key, and not lost for that.
+// The digits two people compare: the same for both, others with anybody in between.
+void TestSecurityCode() {
+    Identity alice, bob, mal;
+    std::string error;
+    CHECK(CreateIdentity(alice, error) && CreateIdentity(bob, error) && CreateIdentity(mal, error));
+    const std::vector<std::string> code = SecurityCode(alice.signPublic, bob.signPublic);
+    CHECK(code.size() == 12 && code == SecurityCode(bob.signPublic, alice.signPublic));
+    for (const std::string& group : code) {
+        CHECK(group.size() == 5 && group.find_first_not_of("0123456789") == std::string::npos);
+    }
+    // Mal in between: Alice's screen and Bob's each show Mal's half, and never the same number.
+    const std::vector<std::string> atAlice = SecurityCode(alice.signPublic, mal.signPublic);
+    const std::vector<std::string> atBob = SecurityCode(mal.signPublic, bob.signPublic);
+    CHECK(atAlice != code && atBob != code && atAlice != atBob);
+    // One bit of a key changes its half, all of it.
+    std::vector<uint8_t> other = bob.signPublic;
+    other[31] ^= 1;
+    CHECK(SecurityCode(alice.signPublic, other) != code);
+    CHECK(SecurityCode(alice.signPublic, {}).empty() && SecurityCode({1, 2, 3}, bob.signPublic).empty());
+    // Fixed keys, a fixed code (worked out by a program of its own): every version of ChatCube shows this one.
+    std::vector<uint8_t> one(32), two(32);
+    for (size_t i = 0; i < 32; ++i) {
+        one[i] = static_cast<uint8_t>(i);
+        two[i] = static_cast<uint8_t>(255 - i);
+    }
+    CHECK(SecurityCode(one, two) == std::vector<std::string>({"48780", "28718", "26287", "62850", "90405", "28920", "76155", "84607", "64064", "44323", "46582", "25571"}));
+
+    // Kept with the key it was compared for, and shown on the conversation.
+    Store store;
+    CHECK(store.Open(":memory:", "direct", error));
+    StoredContact c;
+    c.userId = bob.userId;
+    c.displayName = "Bob";
+    c.publicKey = "key-1";
+    store.UpsertContact(c);
+    UltraIMConversation chat;
+    chat.conversationId = chat.directContactId = bob.userId;
+    chat.title = "Bob";
+    store.UpsertConversation(chat);
+    CHECK(store.VerifiedMs(bob.userId) == 0 && store.GetConversation(bob.userId, chat) && !chat.isVerified);
+    store.SetVerified(bob.userId, 1234);
+    CHECK(store.VerifiedMs(bob.userId) == 1234 && store.GetConversation(bob.userId, chat) && chat.isVerified);
+    c.displayName = "Robert";
+    store.UpsertContact(c);
+    CHECK(store.VerifiedMs(bob.userId) == 1234 && store.ListConversations().front().isVerified);
+    // A group is nobody's: its id beside a verified person's makes it no verified one.
+    UltraIMConversation group;
+    group.conversationId = "group:g";
+    group.directContactId = bob.userId;
+    group.isGroup = true;
+    store.UpsertConversation(group);
+    CHECK(store.GetConversation("group:g", group) && !group.isVerified);
+    c.publicKey = "key-2";
+    store.UpsertContact(c);
+    CHECK(store.VerifiedMs(bob.userId) == 0 && store.GetConversation(bob.userId, chat) && !chat.isVerified);
+}
+
 void TestStoreAtRest() {
     const fs::path dir = TempDir("rest");
     const fs::path file = dir / "direct.sqlite3";
@@ -199,13 +288,19 @@ void TestStoreAtRest() {
         plain.Close();
     }
     // As ChatCube 0.1 left it: its columns, and a file half arrived.
-    CHECK(Sql(file, {"DROP TABLE rosters", "DROP TABLE parts",
+    CHECK(Sql(file, {"DROP TABLE rosters", "DROP TABLE parts", "DROP TABLE prekeys", "DROP TABLE peers",
+                     "DROP TABLE sessions", "DROP TABLE message_keys", "DROP TABLE cloud_files",
+                     "ALTER TABLE outbox DROP COLUMN sent_ms",
+                     "ALTER TABLE outbox DROP COLUMN list_seq", "ALTER TABLE outbox DROP COLUMN list_upto",
                      "CREATE TABLE parts(file_id TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL, "
                      "PRIMARY KEY(file_id, seq))",
                      "INSERT INTO parts VALUES('file-1', 0, 'AQID')", "INSERT INTO parts VALUES('nobodys', 0, 'AQID')",
                      "ALTER TABLE contacts DROP COLUMN state", "ALTER TABLE contacts DROP COLUMN they_accepted",
+                     "ALTER TABLE contacts DROP COLUMN verified_ms",
                      "ALTER TABLE conversations DROP COLUMN request", "ALTER TABLE messages DROP COLUMN edited_ms",
                      "ALTER TABLE messages DROP COLUMN file_hash",
+                     "DROP INDEX messages_by_place", "DROP INDEX messages_by_place_all",
+                     "ALTER TABLE messages DROP COLUMN ord",
                      "DELETE FROM ultradb_schema_version WHERE version >= 6"}));
     CHECK(FolderHolds(dir, "MEET-ME-AT-NOON"));
     CHECK(Store::SettingsOfPlainFile(path)["relay_url"] == "https://relay.example.org");
@@ -340,14 +435,18 @@ RelayResponse Call(RelayClient& client, const char* method, const std::string& p
     return wait->out;
 }
 
-// Someone at the relay with a client of their own.
+// Someone at the relay with a client of their own: an ID, one device of it
+// with its own key, and the sessions that device has.
 struct Stranger {
     Identity me;
+    Identity device;
+    Store store;
+    Sessions sessions{store};
     RelayClient relay;
-    KeyRing ring;
     LinkManager links;
     std::mutex mutex;
     std::map<std::string, std::vector<uint8_t>> keys;
+    std::map<std::string, std::string> read;    // message id -> what it said
     int signalsBack = 0;
     std::atomic<bool> linksAnswered{true};      // off: everything comes to him through the relay
     int number = 0;
@@ -358,25 +457,55 @@ struct Stranger {
     }
     bool Join(const std::string& url, const std::string& name) {
         std::string error;
-        if (!CreateIdentity(me, error)) return false;
+        if (!CreateIdentity(me, error) || !CreateIdentity(device, error) || !store.Open(":memory:", "direct", error))
+            return false;
         relay.SetBaseUrl(url);
         const std::string key = Base64(me.signPublic);
         JSONValue reg = JSONValue::MakeObject();
         reg.Set("public_key", JSONValue(key));
         reg.Set("display_name", JSONValue(name));
         reg.Set("signature", JSONValue(Sign(me, RegisterMessage(key, name))));
-        if (!Call(relay, "POST", "/v1/register", &reg).Ok()) return false;
+        RelayResponse made = Call(relay, "POST", "/v1/register", &reg);
+        if (made.status == 428) {
+            // The relay's puzzle before a new ID (UltraShield): solved, as
+            // anybody's computer can - it is a price, not a lock.
+            std::string nonce;
+            const std::string challenge = made.body["puzzle"]["challenge"].GetString();
+            if (!SolvePuzzle(challenge, static_cast<int>(made.body["puzzle"]["bits"].GetInteger(-1)), nullptr, nonce))
+                return false;
+            JSONValue answer = JSONValue::MakeObject();
+            answer.Set("challenge", JSONValue(challenge));
+            answer.Set("nonce", JSONValue(nonce));
+            reg.Set("puzzle", answer);
+            made = Call(relay, "POST", "/v1/register", &reg);
+        }
+        if (!made.Ok()) return false;
+        // The ID's list of devices begins with this one; then the device signs in.
+        DeviceEntry first;
+        JSONValue begin = JSONValue::MakeObject();
+        begin.Set("user_id", JSONValue(me.userId));
+        if (!MakeDeviceEntry(me, DeviceListState(), "main", device.signPublic, 1, first)) return false;
+        begin.Set("entry", first.ToJson());
+        if (!Call(relay, "POST", "/v1/devices", &begin).Ok()) return false;
         JSONValue who = JSONValue::MakeObject();
         who.Set("user_id", JSONValue(me.userId));
         const std::string nonce = Call(relay, "POST", "/v1/login/challenge", &who).body["nonce"].GetString();
         JSONValue login = who;
+        login.Set("device", JSONValue(DeviceIdFor(device.signPublic)));
         login.Set("nonce", JSONValue(nonce));
-        login.Set("signature", JSONValue(Sign(me, LoginMessage(nonce))));
+        login.Set("signature", JSONValue(Sign(device, LoginMessage(nonce, DeviceIdFor(device.signPublic)))));
         login.Set("requests", JSONValue(true));
         const RelayResponse in = Call(relay, "POST", "/v1/login", &login);
         if (!in.Ok()) return false;
         relay.SetToken(in.body["token"].GetString());
-        links.SetLocalUserId(me.userId);
+        // The keys others begin a session with this device with.
+        PrekeyBundle own;
+        JSONValue publish = JSONValue::MakeObject();
+        if (!sessions.OwnPrekeys(device, Now(), own, error)) return false;
+        publish.Set("prekeys", own.ToJson());
+        if (!Call(relay, "PUT", "/v1/prekeys", &publish).Ok()) return false;
+        // A link is between two devices: his, and the one he names.
+        links.SetLocalUserId(DeviceAddress(me.userId, DeviceIdFor(device.signPublic)));
         links.sendSignal = [this](const std::string& to, const std::string& kind, const std::string& session,
                                   const std::string& data) { Signal(to, kind, session, data); };
         relay.onFrame = [this](const JSONValue& frame) {
@@ -386,19 +515,28 @@ struct Stranger {
                 ++signalsBack;
             }
             if (!linksAnswered) return;
-            links.HandleSignal(frame["from"].GetString(), frame["kind"].GetString(), frame["session"].GetString(),
+            links.HandleSignal(DeviceAddress(frame["from"].GetString(), frame["payload"]["fd"].GetString()),
+                               frame["kind"].GetString(), frame["session"].GetString(),
                                frame["payload"]["d"].GetString());
         };
         relay.StartSocket();
         return WaitUntil([this]() { return relay.IsSocketOpen(); });
     }
+    // Somebody's main device, as an address a link is made to.
+    std::string MainOf(const std::string& id) { return DeviceAddress(id, DevicesOf(id).mainDevice); }
+    // `to`: a device's address, or a person - then their main device. Signed
+    // by this device, as signalling is.
     void Signal(const std::string& to, const std::string& kind, const std::string& session, const std::string& data) {
+        const std::string user = UserOfAddress(to), mine = DeviceIdFor(device.signPublic);
+        const std::string theirs = DeviceOfAddress(to).empty() ? DevicesOf(user).mainDevice : DeviceOfAddress(to);
         JSONValue payload = JSONValue::MakeObject();
         payload.Set("d", JSONValue(data));
-        payload.Set("s", JSONValue(Sign(me, SignalMessage(me.userId, to, session, kind, data))));
+        payload.Set("s", JSONValue(Sign(device, SignalMessage(me.userId, mine, user, theirs, session, kind, data))));
+        payload.Set("fd", JSONValue(mine));
+        payload.Set("td", JSONValue(theirs));
         JSONValue frame = JSONValue::MakeObject();
         frame.Set("type", JSONValue("signal"));
-        frame.Set("to", JSONValue(to));
+        frame.Set("to", JSONValue(user));
         frame.Set("kind", JSONValue(kind));
         frame.Set("session", JSONValue(session));
         frame.Set("payload", payload);
@@ -408,6 +546,10 @@ struct Stranger {
         std::lock_guard<std::mutex> lock(mutex);
         return signalsBack;
     }
+    static int64_t Now() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::system_clock::now().time_since_epoch()).count();
+    }
     std::vector<uint8_t> KeyOf(const std::string& id) {
         auto it = keys.find(id);
         if (it == keys.end())
@@ -415,16 +557,52 @@ struct Stranger {
                                                  .body["public_key"].GetString())).first;
         return it->second;
     }
+    // Somebody's devices as the relay shows them to us: the whole list, or -
+    // to someone they have not let in - the main device by its certificate.
+    // Either way only what their ID's key signed.
+    DeviceListState DevicesOf(const std::string& id) {
+        const RelayResponse r = Call(relay, "GET", "/v1/users/" + id + "/devices", nullptr);
+        DeviceListState list;
+        std::string error;
+        if (r.body["entries"].IsArray()) {
+            std::vector<DeviceEntry> entries;
+            for (const auto& entry : r.body["entries"].GetElements()) entries.push_back(DeviceEntry::FromJson(entry));
+            FollowDeviceList(id, KeyOf(id), entries, list, error);
+        } else {
+            const std::vector<uint8_t> key = FromBase64(r.body["main"]["key"].GetString());
+            if (VerifyDeviceCert(KeyOf(id), id, key, r.body["main"]["cert"].GetString())) {
+                list.devices = {{DeviceIdFor(key), Base64(key)}};
+                list.mainDevice = DeviceIdFor(key);
+            }
+        }
+        return list;
+    }
     // The relay's answer (its HTTP status).
     int Send(const std::string& to, const std::string& conversation, const JSONValue& body, std::string id = "") {
         if (id.empty()) id = "x-" + std::to_string(++number);
+        // For their main device, in a session with it - begun with the keys
+        // it left at the relay.
+        const DeviceListState theirs = DevicesOf(to);
+        const std::string address = DeviceAddress(to, theirs.mainDevice);
+        const std::vector<uint8_t> key = theirs.KeyOf(theirs.mainDevice);
+        if (key.empty()) return -1;
+        if (!sessions.HasSession(address)) {
+            JSONValue ask = JSONValue::MakeObject();
+            JSONValue ids = JSONValue::MakeArray();
+            ids.Append(JSONValue(to));
+            ask.Set("ids", ids);
+            const RelayResponse keys = Call(relay, "POST", "/v1/prekeys/query", &ask);
+            if (!sessions.TakePrekeys(address, key, keys.body["prekeys"][to][theirs.mainDevice])) return -1;
+        }
         Envelope e;
         std::string error;
-        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                std::chrono::system_clock::now().time_since_epoch()).count();
-        if (!ring.Seal(me, KeyOf(to), to, conversation, id, now, UltraCanvas::JSON::Serialize(body), e, error)) return -1;
+        const int64_t now = Now();
+        if (!sessions.Seal(device, me.userId, key, address, conversation, id, now, now,
+                           UltraCanvas::JSON::Serialize(body), e, error))
+            return -1;
         JSONValue m = JSONValue::MakeObject();
         m.Set("to", JSONValue(to));
+        m.Set("device", JSONValue(theirs.mainDevice));
         m.Set("message_id", JSONValue(id));
         m.Set("conversation", JSONValue(conversation));
         m.Set("envelope", JSONValue(e.ToJson()));
@@ -458,10 +636,18 @@ struct Stranger {
         const RelayResponse r = Call(relay, "GET", "/v1/messages?since=0", nullptr);
         for (const auto& m : r.body["messages"].GetElements()) {
             Envelope e;
-            std::string body, error;
-            if (Envelope::FromJson(m["envelope"].GetString(), e) && ring.Open(me, KeyOf(e.from), e, body, error))
-                out.push_back(UltraCanvas::JSON::Parse(body));
+            std::string body;
+            if (!Envelope::FromJson(m["envelope"].GetString(), e)) continue;
+            const std::vector<uint8_t> key = DevicesOf(e.from).KeyOf(e.fromDevice);
+            if (key.empty() || sessions.Open(device, me.userId, key, e, Now(), body) == Sessions::Opened::No) continue;
+            // A key opens once: what a copy said is kept here, for it stays
+            // at the relay and is looked at again.
+            if (!body.empty()) {
+                read[e.id] = body;
+                sessions.Done(e);
+            }
         }
+        for (const auto& entry : read) out.push_back(UltraCanvas::JSON::Parse(entry.second));
         return out;
     }
     bool Holds(const std::string& type, const std::string& text = "") {
@@ -471,36 +657,6 @@ struct Stranger {
         return false;
     }
 };
-
-UltraIMResult Say(Person& from, const std::string& conversation, const std::string& text) {
-    UltraIMSendOptions o;
-    o.clientMessageId = UltraIM_NewClientMessageId();
-    return from.provider->SendText(conversation, text, o);
-}
-
-void Nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
-
-bool Befriend(Person& a, Person& b) {
-    UltraIMConversation chat;
-    return WaitConversation([&](UltraIMConversationCallback cb) { a.provider->AddContact(b.id, cb); }, chat) &&
-           WaitConversation([&](UltraIMConversationCallback cb) { b.provider->AddContact(a.id, cb); }, chat);
-}
-
-UltraIMConversation ChatOf(Person& p, const std::string& id) {
-    UltraIMConversation out;
-    p.provider->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& list) {
-        for (const auto& c : list) {
-            if (c.conversationId == id) out = c;
-        }
-    });
-    return out;
-}
-
-std::vector<UltraIMMessage> History(Person& p, const std::string& id) {
-    std::vector<UltraIMMessage> out;
-    p.provider->FetchMessages(id, "", 100, [&](const UltraIMResult&, const std::vector<UltraIMMessage>& m) { out = m; });
-    return out;
-}
 
 bool HasNotice(Person& p, const std::string& id, UltraIMNotice what) {
     for (const UltraIMMessage& m : History(p, id)) {
@@ -515,13 +671,194 @@ std::vector<UltraIMContact> BlockedOf(Person& p) {
     return out;
 }
 
-ProviderTimings Quick() {
-    ProviderTimings t;
-    t.relayFallbackMs = 1000;
-    t.linkTimeoutMs = 4000;
-    t.lanDiscoveryMs = 0;
-    return t;
+UltraIMResult CodeWith(Person& p, const std::string& id, UltraIMSecurityCode& code) {
+    UltraIMResult result;
+    p.provider->FetchSecurityCode(id, [&](const UltraIMResult& r, const UltraIMSecurityCode& c) {
+        result = r;
+        code = c;
+    });
+    return result;
 }
+
+// Two contacts compare their codes: the same on both, each keeps for itself that it was.
+void TestCompared(Person& alice, Person& bob) {
+    UltraIMSecurityCode atAlice, atBob;
+    CHECK(CodeWith(alice, bob.id, atAlice) && CodeWith(bob, alice.id, atBob));
+    CHECK(atAlice.groups.size() == 12 && atAlice.groups == atBob.groups);
+    CHECK(!atAlice.isVerified && atAlice.verifiedMs == 0 && !ChatOf(alice, bob.id).isVerified);
+    UltraIMSecurityCode none;
+    CHECK(CodeWith(alice, std::string(32, '0'), none).code == UltraIMResultCode::NotFound && none.groups.empty());
+    CHECK(CodeWith(alice, alice.id, none).code == UltraIMResultCode::NotFound);
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) {
+        alice.provider->SetContactVerified(std::string(32, '0'), true, cb);
+    }, r) && r.code == UltraIMResultCode::NotFound);
+
+    alice.events.Clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SetContactVerified(bob.id, true, cb); }, r) && r);
+    CHECK(alice.events.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == bob.id && e.conversation.isVerified;
+    }));
+    CHECK(CodeWith(alice, bob.id, atAlice) && atAlice.isVerified && atAlice.verifiedMs > 0);
+    CHECK(ChatOf(alice, bob.id).isVerified);
+    CHECK(CodeWith(bob, alice.id, atBob) && !atBob.isVerified && !ChatOf(bob, alice.id).isVerified);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SetContactVerified(bob.id, false, cb); }, r) && r);
+    CHECK(CodeWith(alice, bob.id, atAlice) && !atAlice.isVerified && !ChatOf(alice, bob.id).isVerified);
+    // Once they wrote to each other, their messages have keys of their own.
+    CHECK(Say(alice, bob.id, "seen it?") && bob.events.WaitFor([](const UltraIMEvent& e) {
+        return IsReceived(e, "seen it?");
+    }, nullptr, 30));
+    CHECK(CodeWith(bob, alice.id, atBob) && atBob.hasForwardSecrecy);
+}
+
+// Two people add each other in the same moment. What tells each of them of the
+// other - the relay's answer, and its news - comes on two threads, in either
+// order: both are contacts of each other all the same, write, and send files,
+// which only goes to somebody who has let one in.
+void TestAddingEachOther(const std::string& url, const fs::path& base) {
+    const std::vector<uint8_t> bytes = WritePattern(base / "note.bin", 900, 5);
+    const auto sendsFile = [&](Person& from, const std::string& to) {
+        UltraIMSendOptions options;
+        options.clientMessageId = "file from " + from.id;
+        return static_cast<bool>(from.provider->SendFile(to, UltraCanvas::PathToUtf8(base / "note.bin"), options));
+    };
+    const auto hasAll = [](Person& who, const std::string& from) {
+        bool text = false, file = false;
+        for (const UltraIMMessage& m : History(who, from)) {
+            if (m.text == "written at once") text = true;
+            if (m.clientMessageId == "file from " + from) file = m.attachment.isDownloaded;
+        }
+        return text && file;
+    };
+    for (int pair = 0; pair < 6; ++pair) {
+        const std::string n = std::to_string(pair);
+        Person ann, ben;
+        CHECK(ann.Join("AnnMeets" + n, url, base, Quick()) && ben.Join("BenMeets" + n, url, base, Quick()));
+        const auto adds = [](Person& who, const std::string& whom) {
+            UltraIMConversation chat;
+            return WaitConversation([&](UltraIMConversationCallback cb) { who.provider->AddContact(whom, cb); }, chat) &&
+                   !chat.isRequest;
+        };
+        bool annDid = false;
+        std::thread other([&]() { annDid = adds(ann, ben.id); });
+        const bool benDid = adds(ben, ann.id);
+        other.join();
+        CHECK(annDid && benDid);
+        CHECK(Say(ann, ben.id, "written at once") && Say(ben, ann.id, "written at once"));
+        CHECK(WaitUntil([&]() { return sendsFile(ann, ben.id); }) && WaitUntil([&]() { return sendsFile(ben, ann.id); }));
+        CHECK(WaitUntil([&]() { return hasAll(ann, ben.id) && hasAll(ben, ann.id); }));
+        CHECK(!ChatOf(ann, ben.id).isRequest && !ChatOf(ben, ann.id).isRequest);
+    }
+    std::printf("  two people who add each other in the same moment are both let in\n");
+}
+
+#if !defined(_WIN32)
+// Between a person and the relay: passes on what either says, and keeps the
+// relay's answer to "who are my contacts" back while the file "hold" is
+// there. "held" says that it has one, "released" that it let one go.
+struct HoldingProxy {
+    pid_t pid = -1;
+    int heldPort = -1;
+    std::string url;
+    fs::path hold, held, released;
+
+    bool Start(const std::string& relayUrl, const fs::path& base) {
+        hold = base / "hold";
+        held = base / "held";
+        released = base / "released";
+        const int port = FreePort(40000 + static_cast<int>(::getpid() % 20000), &heldPort);
+        url = "http://127.0.0.1:" + std::to_string(port);
+        const std::string relayPort = relayUrl.substr(relayUrl.rfind(':') + 1);
+        const std::string script =
+            "import asyncio, os, sys\n"
+            "hold, held, released = sys.argv[3:6]\n"
+            "async def carry(r, w, asked, up):\n"
+            "    try:\n"
+            "        while data := await r.read(65536):\n"
+            "            if up:\n"
+            "                asked[0] = data.startswith(b'GET /v1/contacts ')\n"
+            "            elif asked[0] and os.path.exists(hold):\n"
+            "                open(held, 'w').close()\n"
+            "                while os.path.exists(hold): await asyncio.sleep(0.02)\n"
+            "                w.write(data); await w.drain()\n"
+            "                open(released, 'w').close()\n"
+            "                continue\n"
+            "            w.write(data); await w.drain()\n"
+            "    except OSError: pass\n"
+            "    w.close()\n"
+            "async def one(r, w):\n"
+            "    rr, rw = await asyncio.open_connection('127.0.0.1', int(sys.argv[2]))\n"
+            "    asked = [False]\n"
+            "    await asyncio.gather(carry(r, rw, asked, True), carry(rr, w, asked, False))\n"
+            "async def main():\n"
+            "    async with await asyncio.start_server(one, '127.0.0.1', int(sys.argv[1])) as s: await s.serve_forever()\n"
+            "asyncio.run(main())\n";
+        pid = fork();
+        if (pid == 0) {
+            execlp("python3", "python3", "-c", script.c_str(), std::to_string(port).c_str(), relayPort.c_str(),
+                   UltraCanvas::PathToUtf8(hold).c_str(), UltraCanvas::PathToUtf8(held).c_str(),
+                   UltraCanvas::PathToUtf8(released).c_str(), static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        return WaitUntil([&]() {
+            UltraNetResponse response;
+            UltraNetHttpOptions options;
+            options.timeoutMs = 1000;
+            return UltraNet_HttpGet(url + "/healthz", response, options) && response.statusCode == 200;
+        });
+    }
+    void Stop() {
+        if (pid > 0) {
+            kill(pid, SIGTERM);
+            waitpid(pid, nullptr, 0);
+        }
+        pid = -1;
+        if (heldPort >= 0) ::close(heldPort);
+        heldPort = -1;
+    }
+};
+
+// Eva has added Fay, and comes back. While her ChatCube reads her contacts -
+// asked before Fay let her in: whether Fay is online is not said - Fay lets
+// her in, and that is there first, by the socket. The list undoes none of it:
+// Fay is online, and Eva's messages can go to her over a direct link.
+void TestNewsIsNotUndoneByAnOlderList(const std::string& url, const fs::path& base) {
+    HoldingProxy proxy;
+    CHECK(proxy.Start(url, base));
+    Person eva, fay;
+    CHECK(eva.Join("EvaReads", proxy.url, base, Quick()) && fay.Join("FayLetsIn", url, base, Quick()));
+    const auto adds = [](Person& who, const std::string& whom) {
+        UltraIMConversation chat;
+        return WaitConversation([&](UltraIMConversationCallback cb) { who.provider->AddContact(whom, cb); }, chat);
+    };
+    const auto online = [&]() {
+        bool is = false;
+        eva.provider->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+            for (const UltraIMContact& c : list) is = is || (c.contactId == fay.id && c.presence == UltraIMPresence::Online);
+        });
+        return is;
+    };
+    CHECK(adds(eva, fay.id) && !online());
+    eva.provider->SignOut();
+    std::ofstream(proxy.hold).put('\n');
+    CHECK(eva.Back());
+    CHECK(WaitUntil([&]() { return fs::exists(proxy.held); }));       // the list is on its way: asked before Fay's answer
+    CHECK(!online());
+    CHECK(adds(fay, eva.id));
+    CHECK(WaitUntil(online));
+    CHECK(!fs::exists(proxy.released));
+    fs::remove(proxy.hold);
+    CHECK(WaitUntil([&]() { return fs::exists(proxy.released); }));
+    Nap(700);
+    CHECK(online());
+    // Gone, and that is news too.
+    fay.provider->Shutdown();
+    CHECK(WaitUntil([&]() { return !online(); }));
+    eva.provider->Shutdown();
+    proxy.Stop();
+    std::printf("  who let the owner in while the contacts were being read stays online\n");
+}
+#endif
 
 // Mal knows Bob's ID, and calls himself Alice, as Bob's contact is called.
 // The relay lets him through: its own list says Bob accepted him, which Bob
@@ -532,6 +869,7 @@ void TestStrangers(const std::string& url, const fs::path& base) {
     CHECK(alice.Join("Alice", url, base, Quick()) && bob.Join("Bob", url, base, Quick()));
     CHECK(Befriend(alice, bob));
     CHECK(!ChatOf(bob, alice.id).isRequest && !ChatOf(alice, bob.id).isRequest);
+    TestCompared(alice, bob);
     WriteJpeg(base / "bob.jpg", 4000, 1);
     CHECK(SetPicture(*bob.provider, base / "bob.jpg"));
     Stranger mal;
@@ -556,7 +894,7 @@ void TestStrangers(const std::string& url, const fs::path& base) {
                        "','" + bob.id + "',1,1)"}));
     // No direct link (it tells the address), no call, no "is typing".
     bob.events.Clear();
-    mal.links.Ensure(bob.id);
+    mal.links.Ensure(mal.MainOf(bob.id));
     JSONValue invite = JSONValue::MakeObject();
     invite.Set("video", JSONValue(false));
     mal.Signal(bob.id, "call-invite", "call-1", UltraCanvas::JSON::Serialize(invite));
@@ -579,7 +917,7 @@ void TestStrangers(const std::string& url, const fs::path& base) {
     for (int i = 0; i < 12; ++i) CHECK(mal.Text(bob.id, "dm", "again " + std::to_string(i)) == 200);
     CHECK(bob.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "again 7"); }));
     Nap(3000);
-    CHECK(!mal.links.IsOpen(bob.id) && mal.SignalsBack() == 0);
+    CHECK(!mal.links.IsOpen(mal.MainOf(bob.id)) && mal.SignalsBack() == 0);
     CHECK(!bob.events.Any([](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::CallReceive || e.type == UltraIMEventType::TypingChange;
     }));
@@ -849,7 +1187,7 @@ void TestReplayedAndForged(const std::string& url, const fs::path& base) {
 
 } // namespace
 
-// With names, only those parts run ("strangers", "members", "replays"): each
+// With names, only those parts run ("adding", "strangers", "members", "replays"): each
 // has a relay of its own, so they can run side by side.
 int main(int argc, char** argv) {
     const auto wanted = [&](const std::string& part) {
@@ -860,6 +1198,8 @@ int main(int argc, char** argv) {
     };
     if (wanted("units")) {
         TestStoreRules();
+        TestAskingAndLettingIn();
+        TestSecurityCode();
         TestStoreAtRest();
         TestRoster();
     }
@@ -871,6 +1211,10 @@ int main(int argc, char** argv) {
     Relay relay;
     if (relay.Start(base)) {
         CHECK(UltraRtc_Initialize());
+        if (wanted("adding")) {
+            TestAddingEachOther(relay.url, base);
+            TestNewsIsNotUndoneByAnOlderList(relay.url, base);
+        }
         if (wanted("strangers")) TestStrangers(relay.url, base);
         if (wanted("members")) TestHiddenMember(relay.url, base);
         if (wanted("replays")) TestReplayedAndForged(relay.url, base);

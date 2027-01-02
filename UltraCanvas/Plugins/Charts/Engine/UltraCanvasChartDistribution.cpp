@@ -1,8 +1,6 @@
 // Plugins/Charts/Engine/UltraCanvasChartDistribution.cpp
 // The distribution layer's statistics: histogram binning, kernel density and
 // the box summary an axis distribution draws.
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartDistribution.h"

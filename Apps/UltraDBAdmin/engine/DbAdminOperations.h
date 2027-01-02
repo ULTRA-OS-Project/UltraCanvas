@@ -24,11 +24,8 @@
 // INCLUDING ALL) - defaults, constraints, indexes, identity, generated
 // columns, comments - and an identity column's counter moved past the rows
 // copied. Triggers are not copied on either: a trigger names its table in
-// its body, and a copy firing the original's triggers is a surprise.
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - SQL Server: sp_rename, SELECT ... INTO, IDENTITY, DBCC and statistics
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
+// its body, and a copy firing the original's triggers is a surprise. On DuckDB
+// it is the CREATE TABLE and the indexes DuckDB reports (DbAdminDuckdb.h).
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -47,6 +44,9 @@ struct OperationPlan {
     bool transaction = true;       // all of them or none; VACUUM cannot run inside one
     std::string beginText = "BEGIN";   // how the preview starts the transaction (SQL Server: BEGIN TRANSACTION)
     std::vector<std::string> notes;   // said above the SQL in the preview
+    // DuckDB: statements each committed before the transaction, and what puts
+    // back what they took away should the plan fail.
+    std::vector<std::string> before, undo;
 };
 
 // The plan as SQL to read: its notes as comments, BEGIN / COMMIT around it
@@ -68,7 +68,8 @@ std::string QualifiedName(SqlEngine engine, const std::string& schema, const std
 
 // Every row of the table goes. SQLite: DELETE FROM (and, with
 // `restartNumbering`, the AUTOINCREMENT counter in sqlite_sequence);
-// PostgreSQL: TRUNCATE TABLE (RESTART IDENTITY). A PostgreSQL table other
+// PostgreSQL and DuckDB: TRUNCATE TABLE (RESTART IDENTITY - DuckDB's sequences
+// cannot). A PostgreSQL table other
 // tables refer to is refused by the server; CASCADE is never written.
 OperationPlan EmptyTablePlan(SqlEngine engine, const std::string& schema, const std::string& table,
                              bool restartNumbering);
@@ -79,16 +80,18 @@ OperationPlan DropObjectPlan(SqlEngine engine, const std::string& schema, const 
                              UltraDbObjectKind kind);
 
 // ALTER ... RENAME TO: a table on SQLite (which renames nothing else), any
-// object on PostgreSQL. False, with `error`, for an empty or unchanged name
-// or a SQLite view.
+// object on PostgreSQL. False, with `error`, for an empty or unchanged name,
+// a SQLite view, or a DuckDB table with a foreign key to or from it. A DuckDB
+// table needs its `source` (ReadTableSource): its indexes stand in the way.
 bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::string& name, UltraDbObjectKind kind,
-                      const std::string& newName, OperationPlan& out, std::string& error);
+                      const std::string& newName, OperationPlan& out, std::string& error,
+                      const SqliteTableSource& source = SqliteTableSource());
 
 // ===== Copy =====
 
 // A copy of `table` as `newName` in the same schema, with its rows when
-// `withData`. `source` is the SQLite table's own definition
-// (ReadSqliteTableSource); the server engines ignore it. MySQL copies with
+// `withData`. `source` is the SQLite or DuckDB table's own definition
+// (ReadTableSource); the server engines ignore it. MySQL copies with
 // CREATE TABLE ... LIKE, which carries the indexes and AUTO_INCREMENT but no
 // foreign key. False, with `error`, for a
 // name that is empty or the table's own, or a definition the SQLite parser
@@ -109,7 +112,8 @@ struct NewColumn {
     std::string type;              // "" (SQLite only): no type
     bool notNull = false;
     bool primaryKey = false;       // part of the primary key
-    bool autoIncrement = false;    // SQLite: INTEGER PRIMARY KEY AUTOINCREMENT; PostgreSQL: an identity column
+    bool autoIncrement = false;    // SQLite: INTEGER PRIMARY KEY AUTOINCREMENT; PostgreSQL: an identity column;
+                                   // DuckDB: a sequence of its own as the default
     bool hasDefault = false;
     std::string defaultExpression;
 };
@@ -129,7 +133,8 @@ enum class Maintenance {
     Analyze,          // MySQL: ANALYZE TABLE
     IntegrityCheck,   // SQLite: PRAGMA integrity_check; MySQL: CHECK TABLE
     QuickCheck,       // SQLite: PRAGMA quick_check; MySQL: CHECK TABLE ... QUICK
-    Optimize          // SQLite: PRAGMA optimize; MySQL: OPTIMIZE TABLE
+    Optimize,         // SQLite: PRAGMA optimize; MySQL: OPTIMIZE TABLE
+    Checkpoint        // DuckDB: the write-ahead log into the file
 };
 
 // What `engine` offers, in menu order, on a table (`table`) or on a whole

@@ -1,10 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminOperationDialogs.cpp
-// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.5.0 - SQL Server types in the new table
-// Version: 0.4.0 - the relay dialog: Sign in, titled "Connect to a DB relay"; the new table's and the compare's notes under their buttons (Note)
-// Version: 0.3.0 - the data compare dialog
-// Version: 0.2.0 - MySQL / MariaDB types
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminOperationDialogs.h"
 
@@ -49,8 +43,9 @@ std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int
 }
 
 std::shared_ptr<UltraCanvasLabel> Intro(const std::string& id, const std::string& text, float height = 40) {
-    auto label = CreateLabel(id, 0, 0, 0, height, text);
+    auto label = CreateLabel(id, 0, 0, 0, 0, text);
     label->SetWrap(TextWrap::WrapWord);
+    GrowWithText(label, height);
     label->layoutItem.SetFlexShrink(0);
     return label;
 }
@@ -161,9 +156,9 @@ struct NewTableForm {
 
 constexpr float kLineHeight = 28.0f;
 
-std::shared_ptr<UltraCanvasCheckbox> LineBox(const std::string& id, const std::string& label, float width,
+std::shared_ptr<UltraCanvasCheckbox> LineBox(const std::string& id, const std::string& label,
                                              const std::string& tip, bool checked) {
-    auto box = UltraCanvasCheckbox::CreateCheckbox(id, 0, 0, width, 24, label, checked);
+    auto box = UltraCanvasCheckbox::CreateCheckbox(id, 0, 0, 0, 24, label, checked);   // as wide as its label
     box->layoutItem.SetFlexShrink(0);
     box->SetTooltip(tip);
     return box;
@@ -172,7 +167,7 @@ std::shared_ptr<UltraCanvasCheckbox> LineBox(const std::string& id, const std::s
 void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& column) {
     const std::string id = "dbnLine" + std::to_string(form->next++);
     ColumnLine line;
-    line.row = CreateContainer(id, 0, 0, 0, kLineHeight);
+    line.row = CreateContainer(id, 0, 0, 0, kButtonHeight);
     line.row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     line.row->layoutItem.SetFlexShrink(0);
     const bool sqlite = form->engine == SqlEngine::Sqlite;
@@ -180,35 +175,39 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     auto name = CreateTextInput(id + "-name", 0, 0, 140, kLineHeight);
     name->SetPlaceholder(Tr("name"));
     name->SetText(column.name);
-    name->layoutItem.SetFlexShrink(0);
+    name->layoutItem.SetFlexShrink(1);      // the boxes' labels are longer in another language
     line.name = name.get();
     line.row->AddChild(name);
 
     auto type = CreateTextInput(id + "-type", 0, 0, 130, kLineHeight);
     const bool mysql = form->engine == SqlEngine::MySql;
     const bool mssql = form->engine == SqlEngine::SqlServer;
-    type->SetPlaceholder(sqlite ? "TEXT" : mysql ? "varchar(80)" : mssql ? "nvarchar(80)" : "text");
+    const bool duckdb = form->engine == SqlEngine::DuckDb;
+    type->SetPlaceholder(sqlite ? "TEXT" : duckdb ? "VARCHAR" : mysql ? "varchar(80)" : mssql ? "nvarchar(80)" : "text");
     type->SetText(column.type);
     type->SetTooltip(sqlite  ? Tr("INTEGER, TEXT, REAL, BLOB, NUMERIC - or none at all")
                      : mysql ? "int, bigint, varchar(80), text, decimal(10,2), tinyint(1), date, datetime, "
                                "timestamp, json, blob ..."
                      : mssql ? "int, bigint, nvarchar(80), nvarchar(max), decimal(10,2), bit, date, datetime2, "
                                "uniqueidentifier, varbinary(max) ..."
+                     : duckdb ? "INTEGER, BIGINT, DOUBLE, DECIMAL(10,2), VARCHAR, BOOLEAN, DATE, TIMESTAMP, "
+                                "TIMESTAMPTZ, UUID, JSON, BLOB, INTEGER[] ..."
                              : "integer, bigint, text, varchar(80), numeric(10,2), boolean, date, timestamptz, "
                                "uuid, jsonb, bytea ...");
-    type->layoutItem.SetFlexShrink(0);
+    type->layoutItem.SetFlexShrink(1);
     line.type = type.get();
     line.row->AddChild(type);
 
-    auto notNull = LineBox(id + "-notnull", "NOT NULL", 106, Tr("The column must hold a value"), column.notNull);
+    auto notNull = LineBox(id + "-notnull", "NOT NULL", Tr("The column must hold a value"), column.notNull);
     line.notNull = notNull.get();
     line.row->AddChild(notNull);
-    auto key = LineBox(id + "-key", Tr("Key"), 56, Tr("Part of the primary key: Browse edits rows by it"),
+    auto key = LineBox(id + "-key", Tr("Key"), Tr("Part of the primary key: Browse edits rows by it"),
                        column.primaryKey);
     line.key = key.get();
     line.row->AddChild(key);
-    auto counted = LineBox(id + "-counted", Tr("Numbered"), 100,
+    auto counted = LineBox(id + "-counted", Tr("Numbered"),
                            sqlite ? Tr("INTEGER PRIMARY KEY AUTOINCREMENT: the database numbers new rows")
+                           : duckdb ? Tr("A sequence of its own: the database numbers new rows")
                                   : Tr("An identity column: the database numbers new rows"),
                            column.autoIncrement);
     line.counted = counted.get();
@@ -218,7 +217,7 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     defaultValue->SetPlaceholder(Tr("default (SQL)"));
     defaultValue->SetTooltip(Tr("Written after DEFAULT, as SQL: 0, 'none', CURRENT_TIMESTAMP"));
     defaultValue->SetText(column.defaultExpression);
-    defaultValue->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(0)).SetFlexGrow(1).SetFlexShrink(1);
+    defaultValue->layoutItem.SetFlexBasis(CSSLayout::Dimension::Px(120)).SetFlexGrow(1).SetFlexShrink(1);
     line.defaultValue = defaultValue.get();
     line.row->AddChild(defaultValue);
 
@@ -357,12 +356,13 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     id.name = "id";
     const bool mysql = engine == SqlEngine::MySql;
     const bool mssql = engine == SqlEngine::SqlServer;
-    id.type = sqlite ? "INTEGER" : mysql || mssql ? "int" : "integer";
+    const bool duckdb = engine == SqlEngine::DuckDb;
+    id.type = sqlite || duckdb ? "INTEGER" : mysql || mssql ? "int" : "integer";
     id.primaryKey = id.autoIncrement = true;
     AddColumnLine(form, id);
     NewColumn text;
     text.name = "name";
-    text.type = sqlite ? "TEXT" : mysql ? "varchar(255)" : mssql ? "nvarchar(255)" : "text";
+    text.type = sqlite ? "TEXT" : duckdb ? "VARCHAR" : mysql ? "varchar(255)" : mssql ? "nvarchar(255)" : "text";
     AddColumnLine(form, text);
     AddColumnLine(form, NewColumn());
 

@@ -17,8 +17,6 @@ signed up at one address domain in a day, several sales to the same payer -
 with the finding behind each, written to the profile for the operator's
 eye. Three points mark the affiliate on the operator's list. Nothing is
 blocked by a score: the operator looks, and decides on the record.
-
-Version: 0.13.0
 """
 
 from __future__ import annotations

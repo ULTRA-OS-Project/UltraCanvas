@@ -9,26 +9,6 @@
 // per-account worker and marshals results to the UI. Because it depends only on
 // the IMailboxProtocolPlugin interface, it is fully testable with a fake
 // mailbox — no live server required.
-// Version: 0.8.0 - CacheDirectoryOf: a trailing '.' or space, a Windows device
-//                  name and the characters that make two spellings of a name
-//                  for macOS are escapes too (~t ~n ~z ~x, the last from the
-//                  UCD's NFC quick check); .layout-4
-// Version: 0.7.0 - CacheDirectoryOf escapes '_', '\', ':' and the characters
-//                  Windows refuses, so "a/b" and "a_b" no longer share a
-//                  directory; MigrateBodyCache moves both earlier layouts
-// Version: 0.6.0 - CacheDirectoryOf / FolderOfCacheDirectory / MigrateBodyCache:
-//                  folders whose names differ only in case no longer share a
-//                  body directory on Windows and macOS
-// Version: 0.5.0 - CreateFolder / DeleteFolder
-// Version: 0.4.0 - RescanStaleVerdicts (verdicts of older rules scanned again)
-// Version: 0.3.0 - SyncFolders: the server's separator kept, folders it no
-//                  longer lists dropped
-// Version: 0.2.0 - RefreshFolder: new mail, the reconcile with the server's
-//                  list, and the mail an incremental fetch can no longer reach
-//                  (skipped by an interrupted sync, stored blank, or below a
-//                  stale highest UID); a cache whose UIDs the mailbox has not
-//                  handed out yet (UIDNEXT) is dropped like a UIDVALIDITY change
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -47,12 +27,14 @@ namespace UltraMail {
 
 struct SyncStats {
     int folders  = 0;   // folders upserted
+    int foldersAdded = 0;     // of them, those the store did not know before
     int foldersRemoved = 0;   // folders the server no longer lists, dropped with their mail
     // The folder asked for could not be opened because the server no longer
     // has it (deleted or renamed there); it was dropped. Not a failure.
     bool folderGone = false;
     int messages = 0;   // envelopes upserted
     int bodies   = 0;   // full bodies fetched + cached
+    int bodiesLeft = 0; // bodies of new messages a refresh left to DownloadHistory
     int reconciled = 0; // existing messages whose flags were corrected from server
     int expunged   = 0; // local messages dropped because the server no longer has them
     int bodiesRemoved = 0; // cached .eml files deleted with them, or left over from before
@@ -132,22 +114,36 @@ public:
     // `onMessageStored`, when set, is invoked (on the caller's thread) with each
     // decoded envelope right after it is upserted, so a caller can stream new
     // messages into the UI as their headers arrive instead of waiting for the
-    // whole mailbox. Bodies are still fetched in one batch afterwards.
+    // whole mailbox. Bodies are still fetched in one batch afterwards, newest
+    // first; with `maxBodies` only that many, the others counted in
+    // SyncStats::bodiesLeft.
     SyncOutcome SyncMessages(const std::string& accountId,
                              const std::string& folder,
                              const std::string& serverUrl,
                              const UltraNetMailOptions& options,
                              bool fetchBodies = false,
-                             const std::function<void(const MessageEnvelope&)>& onMessageStored = {});
+                             const std::function<void(const MessageEnvelope&)>& onMessageStored = {},
+                             int maxBodies = 0);
+
+    // How many bodies a refresh of a folder downloads itself. A first sync of
+    // a large mailbox took them all, minutes or hours of them, and for that
+    // long the account counted as "being checked": no new mail was looked
+    // for, and its counts stayed those of the start.
+    static constexpr int kBodiesWithCheck = 100;
+    // How many DownloadHistory asks the server for at a time - each request
+    // costs a few round trips - and after how many it says so.
+    static constexpr int kBodiesPerRequest = 300;
+    static constexpr int kBodiesPerPortion = 50;
 
     // The whole refresh of one folder, what a sync runs for it: new mail
     // (SyncMessages), then the reconcile with the server's full list
     // (ReconcileFlags: read state, mail gone from the server), then the
     // envelopes (and, with fetchBodies, bodies) of every message the server
     // lists that the store does not hold or holds blank (FetchMissing) - mail
-    // an incremental fetch by the highest UID can never reach again. Fails
-    // only when the new-mail step fails; the reconcile and the repair are
-    // best-effort.
+    // an incremental fetch by the highest UID can never reach again. Of the
+    // bodies it takes the newest kBodiesWithCheck; when more are missing
+    // (SyncStats::bodiesLeft), DownloadHistory brings them. Fails only when
+    // the new-mail step fails; the reconcile and the repair are best-effort.
     SyncOutcome RefreshFolder(const std::string& accountId,
                               const std::string& folder,
                               const std::string& serverUrl,
@@ -164,7 +160,26 @@ public:
                              const std::string& serverUrl,
                              const UltraNetMailOptions& options,
                              bool fetchBodies = false,
-                             const std::function<void(const MessageEnvelope&)>& onMessageStored = {});
+                             const std::function<void(const MessageEnvelope&)>& onMessageStored = {},
+                             int maxBodies = 0);
+
+    // Download the bodies the cache lacks of all the folder's messages, newest
+    // first, a portion at a time - the history of an account just added, or
+    // what an earlier run was cut off from. It holds up nothing: a check for
+    // new mail, a message being opened run beside it, and what they bring is
+    // not fetched again. After each portion `onPortion` gets the messages
+    // whose bodies are there now and how many are still to come; `stop` is
+    // asked before each message is stored and ends the download (the account
+    // was removed). Fails when the server does; what is missing then is found
+    // again by the next call.
+    SyncOutcome DownloadHistory(const std::string& accountId, const std::string& folder,
+                                const std::string& serverUrl, const UltraNetMailOptions& options,
+                                const std::function<void(const std::vector<int64_t>& uids, int left)>& onPortion = {},
+                                const std::function<bool()>& stop = {});
+
+    // The folder's messages whose bodies are not in the cache, newest first.
+    std::vector<int64_t> UidsWithoutBody(const std::string& accountId,
+                                         const std::string& folder) const;
 
     // Download the bodies the cache lacks for the folder's newest `limit`
     // messages: a body whose download failed (FetchMessageBodies is best-
@@ -254,6 +269,13 @@ public:
                              const std::string& serverUrl, const UltraNetMailOptions& options);
 
 private:
+    // Downloads the bodies of `uids`, newest first and all in one batch over
+    // one connection; with `maxBodies` only that many, the others counted in
+    // stats.bodiesLeft.
+    void FetchBodies(const std::string& accountId, const std::string& folder,
+                     std::vector<uint32_t> uids, const std::string& serverUrl,
+                     const UltraNetMailOptions& options, int maxBodies, SyncStats& stats);
+
     // Deletes the cached bodies of `folder`: its whole directory.
     void RemoveFolderBodies(const std::string& accountId, const std::string& folder);
 

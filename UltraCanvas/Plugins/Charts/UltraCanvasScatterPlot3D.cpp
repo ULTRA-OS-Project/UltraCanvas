@@ -1,9 +1,8 @@
 // Plugins/Charts/UltraCanvasScatterPlot3D.cpp
 // Software-rendered 3D scatter plot with correlation line.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasScatterPlot3D.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,13 +19,7 @@ namespace UltraCanvas {
 
         std::string FormatFixedScatter3D(double v, int decimals) {
             if (std::isnan(v)) return "NaN";
-            char buf[64];
-            std::snprintf(buf, sizeof(buf), "%.*f", std::clamp(decimals, 0, 12), v);
-            std::string s(buf);
-            if (s.find_first_not_of("-0.") == std::string::npos && !s.empty() && s[0] == '-') {
-                s.erase(s.begin());
-            }
-            return s;
+            return ChartNumber(v, std::clamp(decimals, 0, 12));
         }
 
         // Keep text from rendering upside-down when an axis points leftwards.

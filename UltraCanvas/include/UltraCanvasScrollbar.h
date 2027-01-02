@@ -1,13 +1,5 @@
 // include/UltraCanvasScrollbar.h
 // Standalone scrollbar UI control with full interaction support
-// Version: 2.5.0 - a finger's drag on a scrollbar is the bar's, never a scroll of the view around it;
-//                  CanFollowFinger / FollowFinger for the views that scroll by a finger
-// Version: 2.4.0 - FromTheme under a dark theme: a thumb mixed from the track toward the ink (visible, not
-//                  the bright control-border grey it was)
-// Version: 2.3.0 - ScrollbarStyle::FromTheme, ApplyTheme: a standalone bar follows the theme (an owner's
-//                  bar takes the owner's FromTheme); a SetStyle by hand stops the following
-// Version: 2.2.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -16,6 +8,7 @@
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTimer.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSmoothScroll.h"
 #include <functional>
 #include <algorithm>
@@ -30,152 +23,9 @@ namespace UltraCanvas {
         Horizontal
     };
 
-// ===== SCROLLBAR STYLE CONFIGURATION =====
-    struct ScrollbarStyle {
-        // Dimensions
-        int trackSize = 16;
-        int thumbMinSize = 20;
-        int arrowButtonSize = 0;  // 0 = no arrow buttons
-
-        // Track colors
-        Color trackColor = Color(240, 240, 240, 255);
-        Color trackHoverColor = Color(235, 235, 235, 255);
-        Color trackBorderColor = Color(220, 220, 220, 255);
-
-        // Thumb colors
-        Color thumbColor = Color(192, 192, 192, 255);
-        Color thumbHoverColor = Color(160, 160, 160, 255);
-        Color thumbPressedColor = Color(128, 128, 128, 255);
-        Color thumbBorderColor = Color(170, 170, 170, 255);
-
-        // Arrow button colors (if enabled)
-        Color arrowColor = Color(96, 96, 96, 255);
-        Color arrowHoverColor = Color(64, 64, 64, 255);
-        Color arrowPressedColor = Color(32, 32, 32, 255);
-        Color arrowBackgroundColor = Color(240, 240, 240, 255);
-        Color arrowBackgroundHoverColor = Color(220, 220, 220, 255);
-
-        // Appearance options
-        int thumbCornerRadius = 0;
-        int trackCornerRadius = 0;
-        bool showTrackBorder = false;
-        bool showThumbBorder = false;
-
-        // Custom handle (thumb) image. When thumbImagePath is non-empty the thumb is
-        // drawn from this image (PNG or SVG) instead of the solid rounded rectangle.
-        // The image is never stretched: it is scaled preserving its aspect ratio to
-        // fit the thumb rect and centered within it, so the grip keeps its shape on
-        // bars of any width and thumbs of any length. Leave empty for the default
-        // solid thumb. SVG handles scale crisply.
-        std::string thumbImagePath;
-        // Optional orientation-specific handle image used for horizontal scrollbars.
-        // When set it overrides thumbImagePath for horizontal bars, so a single style
-        // can carry a vertical grip (thumbImagePath) and a matching horizontal grip
-        // here. If left empty, horizontal bars fall back to thumbImagePath.
-        std::string thumbImagePathHorizontal;
-
-        // Behavior
-        bool autoHide = false;
-        int scrollSpeed = 20;       // Pixels per scroll step (one "line")
-        int wheelScrollLines = 3;   // Line steps per wheel notch (Windows-like default)
-        int pageScrollRatio = 90;   // Percentage of viewport for page scroll
-        // Smooth scrolling: wheel, arrow-button and track-page scrolls animate
-        // towards their target instead of jumping. Thumb dragging and
-        // programmatic SetScrollPosition() stay immediate. Both follow the
-        // app-wide defaults (UltraCanvasSmoothScroll.h) so one switch governs
-        // the scrollbar-backed elements and the self-rendered views alike; a
-        // style can still override either for a single bar.
-        bool smoothScrolling = IsSmoothScrollingEnabled();
-        int smoothScrollDuration = GetSmoothScrollDuration();  // milliseconds
-
-        // The theme's roles over a base's own shape (sizes, radii, images,
-        // behaviour) and the base's alpha on the track and the thumb: the
-        // panel for the track with the hover fill and a hairline, the control
-        // border for the thumb, faint and muted ink as it is hovered and
-        // pressed, muted ink for the arrows on the panel; "scrollbar.track"
-        // and "scrollbar.thumb" where a theme names them. Under a dark theme
-        // the thumb is the track mixed a quarter of the way toward the ink
-        // (a third, then nearly half, hovered and pressed), its border the
-        // thumb itself: it shows without glaring
-        static ScrollbarStyle FromTheme(const UltraCanvasTheme& theme, const ScrollbarStyle& base);
-        static ScrollbarStyle FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, ScrollbarStyle()); }
-        static ScrollbarStyle FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
-
-        // ===== PRESET STYLES =====
-        static ScrollbarStyle Default() {
-            return ScrollbarStyle();
-        }
-
-        static ScrollbarStyle Modern() {
-            ScrollbarStyle style;
-            style.trackSize = 12;
-            style.thumbMinSize = 30;
-            style.arrowButtonSize = 0;
-            style.trackColor = Color(245, 245, 245, 255);
-            style.thumbColor = Color(180, 180, 180, 255);
-            style.thumbHoverColor = Color(150, 150, 150, 255);
-            style.thumbPressedColor = Color(120, 120, 120, 255);
-            style.thumbCornerRadius = 6;
-            style.trackCornerRadius = 6;
-            style.autoHide = true;
-            return style;
-        }
-
-        static ScrollbarStyle Minimal() {
-            ScrollbarStyle style;
-            style.trackSize = 8;
-            style.thumbMinSize = 20;
-            style.arrowButtonSize = 0;
-            style.trackColor = Color(250, 250, 250, 200);
-            style.thumbColor = Color(160, 160, 160, 200);
-            style.thumbHoverColor = Color(130, 130, 130, 220);
-            style.thumbPressedColor = Color(100, 100, 100, 255);
-            style.thumbCornerRadius = 4;
-            style.trackCornerRadius = 4;
-            style.autoHide = true;
-            return style;
-        }
-
-        static ScrollbarStyle Classic() {
-            ScrollbarStyle style;
-            style.trackSize = 16;
-            style.thumbMinSize = 20;
-            style.arrowButtonSize = 17;
-            style.showTrackBorder = true;
-            style.showThumbBorder = true;
-            return style;
-        }
-
-        static ScrollbarStyle DropDown() {
-            ScrollbarStyle style;
-            style.trackSize = 10;
-            style.thumbMinSize = 20;
-            style.arrowButtonSize = 0;
-            style.trackColor = Color(250, 250, 250, 200);
-            style.thumbColor = Color(160, 160, 160, 200);
-            style.thumbHoverColor = Color(130, 130, 130, 220);
-            style.thumbPressedColor = Color(100, 100, 100, 255);
-            style.thumbCornerRadius = 5;
-            style.trackCornerRadius = 4;
-            style.autoHide = false;
-            return style;
-        }
-    };
-
-// ===== APPLICATION-WIDE DEFAULT SCROLLBAR STYLE =====
-// An application may set a single default scrollbar style that every element
-// owning a scrollbar (containers, tree/list views, menus, dropdowns, ...) adopts
-// for a consistent app-wide look. Element style structs initialise their
-// scrollbarStyle from GetDefaultScrollbarStyleOr(<their own default>), so the
-// default is only applied to elements and never to standalone UltraCanvasScrollbar
-// instances created with an explicit style (e.g. the scrollbar showcase page).
-// No default is set until an app calls SetDefaultScrollbarStyle, so framework
-// behaviour is unchanged for callers that never opt in.
-    void SetDefaultScrollbarStyle(const ScrollbarStyle& style);
-    void ClearDefaultScrollbarStyle();
-    bool HasDefaultScrollbarStyle();
-    // Returns the app-wide default style if one has been set, otherwise fallback.
-    ScrollbarStyle GetDefaultScrollbarStyleOr(const ScrollbarStyle& fallback);
+// The style (ScrollbarStyle), the application-wide default and the drawing
+// are in UltraCanvasScrollbarPainter.h: the elements that paint a bar
+// themselves share them with this one.
 
 // ===== SCROLLBAR INTERACTION STATE =====
     struct ScrollbarInteractionState {
@@ -194,7 +44,7 @@ namespace UltraCanvas {
         // Drag tracking
         bool isDragging = false;
         int dragStartMousePos = 0;
-        int dragStartScrollPos = 0;
+        double dragStartThumb = 0.0;    // where the thumb began
 
         // Animation state (for smooth scrolling)
         bool isAnimating = false;
@@ -248,20 +98,24 @@ namespace UltraCanvas {
         ScrollbarScrollState scrollState;
         ScrollbarInteractionState interactionState;
 
-        // Cached rectangles
-        Rect2Di trackRect;
-        Rect2Di thumbRect;
+        // Where the bar lies, laid out each time it is drawn or pressed
+        // (the theme's shape can change under a bar that exists already)
+        ScrollbarGeometry bar;
+        ScrollbarPresence presence;
         Rect2Di upArrowRect;
         Rect2Di downArrowRect;
-        bool layoutDirty = true;
 
         // Smooth-scroll animation (driven by an application timer)
         TimerId animationTimerId = InvalidTimerId;
+        // The part of a pixel ScrollByTravel has not moved yet
+        float travelResidual = 0.0f;
         std::chrono::steady_clock::time_point animationStartTime;
 
         // Set by the owning container: placed as fixed chrome in the parent's
         // content box (see SetFixedInParentContentBox / GetPositionInWindow).
         bool fixedInParentContentBox = false;
+        // See SetView
+        UltraCanvasUIElement* view = nullptr;
 
     public:
         // ===== CONSTRUCTORS =====
@@ -369,6 +223,16 @@ namespace UltraCanvas {
         // notch count, positive = towards start), animated when smoothScrolling
         // is enabled.
         bool ScrollByWheel(int delta);
+        // ... and by a wheel event's measured travel (event.WheelTravel()):
+        // the same distance for a notch, the same share of it for a
+        // fraction. A whole notch or more glides as ScrollByWheel does; a
+        // touchpad's fraction is smooth as it comes and lands at once, unless
+        // a glide is in flight, which it extends. Parts of a pixel are kept
+        // for the next call.
+        bool ScrollByTravel(float notches);
+        // The scrollbar takes travel for the view it belongs to: the owner's
+        // OnWheelTravel hands the event on, as its OnEvent hands on the wheel.
+        bool OnWheelTravel(const UCEvent& event) override;
 
         // Animated scrolling. Successive calls accumulate: the delta is applied
         // to the pending animation target, so fast wheel notches add up instead
@@ -394,10 +258,18 @@ namespace UltraCanvas {
         const ScrollbarScrollState& GetScrollState() const { return scrollState; }
         const ScrollbarInteractionState& GetInteractionState() const { return interactionState; }
         bool IsDragging() const { return interactionState.isDragging; }
+        // The pointer is on it: its owner passes on the move that leaves it.
+        bool IsPointedAt() const {
+            return interactionState.trackHovered || interactionState.thumbHovered
+                || interactionState.upArrowHovered || interactionState.downArrowHovered;
+        }
 
         // ===== RECT ACCESS (for external positioning) =====
-        Rect2Di GetTrackRect() const { return trackRect; }
-        Rect2Di GetThumbRect() const { return thumbRect; }
+        // As last drawn, or as laid out by LayoutBar since.
+        Rect2Di GetTrackRect() const { return bar.track; }
+        Rect2Di GetThumbRect() const { return bar.thumb; }
+        const ScrollbarGeometry& GetGeometry() const { return bar; }
+        const ScrollbarGeometry& LayoutBar();
 
         void SetBounds(const Rect2Df& b) override;
 
@@ -410,6 +282,20 @@ namespace UltraCanvas {
         void SetFixedInParentContentBox(bool v) { fixedInParentContentBox = v; }
         bool IsFixedInParentContentBox() const { return fixedInParentContentBox; }
         Point2Df GetPositionInWindow() const override;
+
+        // The element that keeps this bar as part of itself and draws it at
+        // the bar's bounds, without being its parent (a list, a tree, a menu):
+        // what the pointer has to be over for a bar that shows only while
+        // pointed at, and where the bar is in the window. The owner passes
+        // itself and outlives the bar's place in a window. A bar in a
+        // container needs none: its parent is the view.
+        void SetView(UltraCanvasUIElement* owner) { view = owner; }
+
+        // An event of that element, its pointer in the element's coordinates.
+        // On the bar, or while its thumb is held, the bar answers it and the
+        // result is OnEvent's; a pointer that has moved off a bar it was on
+        // (or left the view) only ends the bar's stronger look.
+        bool TakeFromView(const UCEvent& event);
 
         // ===== RENDERING =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
@@ -424,14 +310,7 @@ namespace UltraCanvas {
         bool HandleMouseWheel(const UCEvent& event);
 
     private:
-        // ===== LAYOUT =====
-        void UpdateVerticalLayout(const Rect2Di& bounds);
-        void UpdateHorizontalLayout(const Rect2Di& bounds);
-        void UpdateThumbRect();
-
         // ===== RENDERING HELPERS =====
-        void RenderTrack(IRenderContext* ctx);
-        void RenderThumb(IRenderContext* ctx);
         void RenderArrowButton(IRenderContext* ctx, bool isUpOrLeft);
 
         // ===== EVENT HANDLERS =====

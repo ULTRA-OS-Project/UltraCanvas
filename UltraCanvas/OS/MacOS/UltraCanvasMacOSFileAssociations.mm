@@ -28,8 +28,6 @@
 // Filer menu falls back to its manual entries plus the picker.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
-// Version: 1.3.0
-// Last Modified: 2026-09-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileAssociationsBackend.h"
@@ -307,6 +305,18 @@ namespace {
     }
 
 } // namespace
+
+bool ShowInFolder(const std::string& path, std::string& outError) {
+    @autoreleasepool {
+        NSURL* url = FileURL(path);
+        if (!url) {
+            outError = "Could not open \"" + PathToUtf8(PathFromUtf8(path).filename()) + "\".";
+            return false;
+        }
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ url ]];
+        return true;
+    }
+}
 
 bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError) {
     if (paths.empty()) return false;

@@ -4,54 +4,6 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
-// Version: 0.24.1 - the search belongs to its account, as the filter does: it no longer
-//                  narrows the next account's list
-// Version: 0.24.0 - the drafts kept on this computer (SetDraftStore) stand in the account's
-//                  Drafts folder, which is made up where the server has none; a double
-//                  click or Edit opens one (onEditDraft); an Add folder button under the
-//                  folder tree
-// Version: 0.23.0 - messages being deleted show it: MarkDeleting paints their rows red at
-//                  once and the title says "deleting {n}…"; MessageDeleted takes each row
-//                  out as the server confirms it
-// Version: 0.22.0 - a filter belongs to its account: leaving a filtered account parks its
-//                  filter (the "Show emails" kind and the panel's conditions), the next
-//                  account's list starts unfiltered, and coming back puts it on again and
-//                  asks "Keep filter" / "Reset filter" (ParkFilter, UnparkFilter, AskKeepFilter);
-//                  OpenMessage takes off a filter or a search that hides its message
-// Version: 0.21.0 - the search field also looks in the text of the downloaded messages
-// Version: 0.20.0 - several messages selected at once (Ctrl / Shift with a click or the
-//                  arrow keys, Ctrl+A): SelectedMessages, DeleteSelected (the Delete
-//                  key, "Delete" in the row menu) and the ...Many callbacks; the
-//                  filter panel beside the search field (SetCriteria); a refresh
-//                  of the list leaves it scrolled where the reader put it
-// Version: 0.19.0 - ShowInbox (an account's inbox under a filter: the account bar's
-//                  counters) and onFilterChanged
-// Version: 0.18.0 - SetAttachmentsRight (Settings > Reading > Attachments)
-// Version: 0.17.1 - CellTooltip: a list cell's tooltip only when it cut its text off
-// Version: 0.17.0 - the folder tree's right-click menu (onAddFolder,
-//                  onDeleteFolder) and SetTreeCurrentAccountOnly
-// Version: 0.16.0 - trusted and blocked senders in both menus (SenderListItems,
-//                  senderLists, onSenderListChange), RescanSender
-// Version: 0.15.0 - the reading pane's sender menu (SenderMenuItems), sharing the
-//                  address-book items with the list's menu (AddressBookItems)
-// Version: 0.14.0 - OpenMessage: one message on screen (a click on the new-mail notification)
-// Version: 0.13.0 - sender icons on demand: SetIconRequester (a painted row
-//                   whose badge has no icon asks for it), IconCached,
-//                   RefreshBadges
-// Version: 0.12.0 - folder names by the server's separator (UltraMailFolderNames)
-// Version: 0.11.0 - the list sorts by the column header clicked (SetSort,
-//                   onSortChanged); a list fills in one go and paints before
-//                   the reading pane renders; onBodyMissing / BodyArrived
-// Version: 0.10.0 - onComposeTo from the reading pane (a clicked mail address)
-// Version: 0.9.0 - SetLinkTooltips (Settings > Display > Links)
-// Version: 0.8.0 - onLinksShown / onLinkHovered from the reading pane
-// Version: 0.7.0 - folder tree width: fitted to its names (+10 px) or fixed.
-// Version: 0.6.0 - reading options (HTML / plain text, text size) and trusted
-//                  picture hosts forwarded to the preview.
-// Version: 0.5.0 - sender-badge column between From and Subject (address book,
-//                  known-sender registry and the stored content-scan verdict).
-// Version: 0.4.0 - folder sidebar, UltraCanvasListView message list, reading-
-//                  pane toggle, per-folder view with lazy sync hook.
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -170,6 +122,15 @@ public:
     // at start, so the window appears with it rather than an empty pane.
     void ShowPendingPreviewNow();
 
+    // The folders of an account changed in the store (the first folder list of
+    // an account just added): the tree shows them. The list stays as it is.
+    void FoldersChanged() { RebuildFolderTree(); }
+    // The bodies of these messages were downloaded in the background: their
+    // rows get the badge and the paperclip the body decides, and the reading
+    // pane the message when it is the one waited for.
+    void BodiesArrived(const std::string& accountId, const std::string& folder,
+                       const std::vector<int64_t>& uids);
+
     // Append freshly-synced messages to the list as their headers arrive, so a
     // large mailbox fills in instead of looking hung. No-op unless the batch is
     // for the account and folder currently shown (each envelope carries its
@@ -228,7 +189,15 @@ public:
     // The reading pane's message had no downloaded body; the app fetches it
     // (MessagePreview::onBodyMissing) and reports back here.
     std::function<void(const MessageEnvelope&)> onBodyMissing;
-    void BodyArrived(const MessageEnvelope& env) { preview_.BodyArrived(env); }
+    void BodyArrived(const MessageEnvelope& env);
+    // A moment after a message was selected: of the five below it in the list
+    // and the two above, the ones that are not downloaded, the likeliest to
+    // be opened next first - to be downloaded quietly, in place of the ones
+    // asked for before (so it is raised with none, too). Each is reported by
+    // BodyArrived. The downloaded ones the reading pane prepares itself.
+    std::function<void(std::vector<MessageEnvelope>)> onPrefetchBodies;
+    // What is ready to be shown, for a test.
+    const PreparedMessages& Prepared() const { return preview_.Prepared(); }
     void ShowBodyNote(const MessageEnvelope& env, const std::string& note) {
         if (preview_.Shows(env.accountId, env.folder, env.uid)) preview_.ShowBodyNote(note);
     }
@@ -432,6 +401,14 @@ private:
     void PreviewAfterPaint(int row, bool markRead);
     uint64_t previewToken_ = 0;   // the latest PreviewAfterPaint wins
     std::function<void()> pendingPreview_;   // the one it posted (ShowPendingPreviewNow)
+    // Make the messages around the selected one ready to be opened, once the
+    // selection has rested on it for a moment: an arrow key held down passes
+    // rows nobody reads.
+    void PrefetchSoon();
+    void PrefetchAround();
+    // PrefetchRows around the selected message, as messages.
+    std::vector<MessageEnvelope> MessagesAround() const;
+    uint64_t prefetchToken_ = 0;   // the latest PrefetchSoon wins
     // The next message shown follows an account switch: the timing trace
     // reports it with its steps however fast it was (a click on a message
     // only when it was slow).
@@ -449,6 +426,8 @@ private:
     // Re-draw one row's badge after the reading pane scanned that message's
     // body for the first time.
     void RefreshRowBadge(const MessageEnvelope& message, const MessageSecurity& security);
+    // The same for a known row; false when there is no such row.
+    bool ApplyRowSecurity(std::size_t row, const MessageSecurity& security);
     void UpdateListTitle();
     // Show the message at `row` in the preview. The public entry marks it read
     // unless a programmatic (background) selection is in progress; SelectRowImpl

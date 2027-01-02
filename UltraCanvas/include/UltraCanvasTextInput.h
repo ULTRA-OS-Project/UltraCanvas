@@ -1,55 +1,5 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
-// Version: 1.19.0 - GetTextPositionBounds
-// Version: 1.18.0 - SetCompletionHint: text the field proposes after the user's own, in the
-//                  placeholder colour (a formula's missing arguments); SetTextMarks: wavy marks
-//                  under parts of the text (misspelled words); GetTextPositionAt, onRightClick
-// Version: 1.17.0 - an edit menu (Cut, Copy, Paste, Select All) at a right-click or where a finger
-//                  rests (SetEditContextMenu); a finger on the selection keeps it until it lifts
-// Version: 1.16.0 - SetLeadingIcon: an icon inside the field before the text (a search
-//                  field's magnifier), in the placeholder colour
-// Version: 1.15.0 - IAccessibleText: a screen reader gets the text, caret, selection and
-//                  character boxes (never in password mode), and hears the text, caret
-//                  and selection change
-// Version: 1.14.0 - FromTheme sets the body font; the SetStyle rule and the constructor tail
-// Version: 1.13.0 - the text and the placeholder are shaped once and kept (UltraCanvasTextLayoutCache)
-// Version: 1.12.0 - SetClearButtonText: the clear button can carry a word
-//                  ("Reset") instead of the cross; TextInputType::Search shows
-//                  the clear button, as its description always said
-// Version: 1.11.0 - TextInputStyle::FromTheme, ApplyTheme
-// Version: 1.10.0
-// Last Modified: 2026-12-23
-// V1.10.0: An input method's composition (pre-edit text) is drawn in the field,
-//   underlined at the caret, instead of in the input method's own window
-//   (DrawsTextComposition, GetCompositionText). It is never part of the text.
-// V1.8.0: SetFormatter fills the placeholder only when the field has none
-//   (it used to overwrite the caller's and leave an empty one empty); the rules
-//   SetInputType adds are replaced when the type changes instead of stacking,
-//   while rules added with AddValidationRule stay; the Currency formatter's
-//   unformat no longer reads front() of an empty string; the builder keeps
-//   float geometry (it stored long) and CreateTextInput, CreatePasswordInput
-//   and CreateRevealablePasswordInput take float x/y/w/h like the others.
-//   A new input type also replaces the formatter (and its placeholder) the
-//   previous type chose - Phone -> Text no longer stays phone-formatted - and
-//   the builder applies a placeholder or formatter only when it was given one,
-//   so a built Phone, Currency or Date field keeps its type's formatting. The
-//   format rules (Email, Phone, Numeric, Range, Pattern) accept an empty field:
-//   only Required says a field must be filled, as in HTML forms.
-// V1.7.1: SetFontSize and SetStyle show the new font: they re-clamp the
-//   horizontal scroll (every character, and the caret, moves with the font),
-//   invalidate the layout and redraw. Before, the field went on drawing the
-//   old size until something else made it repaint.
-// V1.7.0: Describes itself to screen readers as a text field, and in password
-//   mode as a password field (IsAccessiblePassword), so assistive technology
-//   treats the content as private instead of as an unnamed, unknown element.
-// V1.6.0: The password eye button is on by default. A masked field with no way
-//   to read it back made every typo a blind retry; SetShowPasswordToggle(false)
-//   still turns it off for a field that must never show its text.
-// V1.5.0: Caret movement, Backspace/Delete, hit testing, masking and the length
-//   limit all count characters instead of bytes, so a name like "Fröhling"
-//   edits normally instead of being split into invalid UTF-8.
-// V1.4.0: Password fields can show an in-field reveal ("eye") button and/or be
-//   toggled programmatically between masked and plain text.
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -73,6 +23,9 @@
 namespace UltraCanvas {
 
 class UltraCanvasMenu;
+struct SpellError;           // UltraCanvasSpellChecker.h
+struct SpellCheckOptions;
+struct SpellAutoCorrection;
 
 // ===== TEXT INPUT TYPE DEFINITIONS =====
 enum class TextInputType {
@@ -293,7 +246,7 @@ struct TextInputStyle {
     
     // Dimensions
     int borderWidth = 1;
-    int borderRadius = 4;
+    int borderRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int paddingLeft = 8;
     int paddingRight = 8;
     int paddingTop = 2;
@@ -339,6 +292,9 @@ struct TextInputState {
     size_t selectionStart;
     size_t selectionEnd;
     std::chrono::steady_clock::time_point timestamp;
+    // The edit that followed this state was the spell checker's: the word it
+    // replaced, for undoing it to say that the word was meant. Else empty.
+    std::string autoCorrected;
     
     TextInputState(const std::string& inputText, size_t caret, size_t selStart, size_t selEnd)
         : text(inputText), caretPosition(caret), selectionStart(selStart), selectionEnd(selEnd), timestamp(std::chrono::steady_clock::now()) {}
@@ -432,6 +388,12 @@ private:
     // ===== EDIT MENU =====
     bool editContextMenu = true;
     std::shared_ptr<UltraCanvasMenu> editMenu;   // outlives the press that opened it
+
+    // ===== SPELL CHECK =====
+    bool spellCheckEnabled = false;
+    bool autoCorrectEnabled = true;
+    struct Spelling;                             // what is known about the text; none while it is not checked
+    std::shared_ptr<Spelling> spelling;
     
     // ===== PLACEHOLDER =====
     bool showPlaceholderAlways = false;  // Show placeholder even when focused (if text is empty)
@@ -597,6 +559,37 @@ public:
     void SetTextMarks(std::vector<TextInputMark> marks);
     const std::vector<TextInputMark>& GetTextMarks() const { return textMarks; }
 
+    // ===== SPELL CHECK =====
+    // Off by default. On, misspelled words are marked as the user types, a
+    // right-click on one offers what was meant above Cut, Copy and Paste, and
+    // so does F7 (UltraCanvasSpellChecker::SetSuggestionShortcut) without the
+    // mouse. It starts the checker when no one has yet; the dictionary and the
+    // user's words are the program's, as for every other text element.
+    //
+    // Only a field of words is checked: Text, Search and Custom, not Password,
+    // Email, URL, numbers and dates, nor one whose formatter writes the text
+    // differently, nor one the user cannot change.
+    void SetSpellCheckEnabled(bool enabled);
+    bool IsSpellCheckEnabled() const { return spellCheckEnabled; }
+    // Whether a misspelled word is corrected here once it has been typed. On by
+    // default, and in force while the field is spell checked and the user has
+    // correcting switched on: UltraCanvasSpellChecker::SetAutoCorrectEnabled,
+    // one switch for the program. Undo takes a correction back.
+    void SetAutoCorrectEnabled(bool enabled) { autoCorrectEnabled = enabled; }
+    bool IsAutoCorrectEnabled() const { return autoCorrectEnabled; }
+    // Checks the text again, for when onPrepareSpellCheck would answer differently.
+    void RunSpellCheck();
+    // The misspelled words, in text order; the offsets are into GetText().
+    const std::vector<SpellError>& GetSpellErrors() const;
+    // The one at a point of the field, or nullptr.
+    const SpellError* GetSpellErrorAtPosition(int x, int y);
+    // Replaces the error's text, as one undo step. False when it is no longer
+    // there, or the replacement would be longer than the field allows.
+    bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement);
+    // Opens the menu at the misspelled word nearest to the caret with its first
+    // entry highlighted; called again, at the one before. False without one.
+    bool OpenSpellSuggestions();
+
     // The byte offset in GetText() nearest to a point of the field (element-
     // local coordinates), as a click there would place the caret.
     size_t GetTextPositionAt(const Point2Di& point) { return GetTextPositionFromPoint(point); }
@@ -721,6 +714,9 @@ public:
     // caller took it (opened a menu at event.pointerWindow), and then neither
     // the caret nor the selection moves. Unset, it is a press like any other.
     std::function<bool(const UCEvent&)> onRightClick;
+    // Before each spell check, with a copy of the default options and the text:
+    // what to leave out of it (SpellCheckOptions::shouldSkipRange).
+    std::function<void(SpellCheckOptions&, const std::string&)> onPrepareSpellCheck;
     // Fired whenever the password mask is toggled (by the eye button or code).
     std::function<void(bool)> onPasswordVisibilityChanged;
 
@@ -856,6 +852,20 @@ private:
     void UpdateDisplayText();
     void CharacterErased();   // after Backspace/Delete took one character
     
+    // ----- Spell check (UltraCanvasTextInput_SpellCheck.cpp) -----
+    bool HoldsWords() const;
+    bool IsSpellChecked() const { return spellCheckEnabled && !readOnly && !IsDisabled() && HoldsWords(); }
+    // Before each paint: has the text checked when it is another than last
+    // time, and takes over what the checker found.
+    void RefreshSpelling();
+    void DropSpelling();
+    void MoveSpellErrors();     // onto the text as it is now
+    void CorrectCompletedWord();   // after a character was typed
+    void ApplyAutoCorrection(const SpellAutoCorrection& correction);
+    bool ReplaceSpelledText(size_t startByte, size_t byteLength, const std::string& replacement,
+                            const std::string& autoCorrected);
+    bool ShowSpellingMenu(const SpellError& error, const UCEvent& event);
+
     // Placeholder clipboard functions - would need platform-specific implementation
     void CopyToClipboard(const std::string& text);
     
@@ -870,7 +880,6 @@ inline TextInputStyle TextInputStyle::Default() {
 inline TextInputStyle TextInputStyle::Material() {
     TextInputStyle style;
     style.focusBorderColor = Color(25, 118, 210);
-    style.borderRadius = 4;
     style.paddingLeft = 12;
     style.paddingRight = 12;
     style.enableFocusAnimation = true;
@@ -890,7 +899,6 @@ inline TextInputStyle TextInputStyle::Outlined() {
     style.backgroundColor = Colors::Transparent;
     style.disabledBackgroundColor = Colors::Transparent;   // no face to grey
     style.borderWidth = 2;
-    style.borderRadius = 4;
     return style;
 }
 
@@ -963,6 +971,8 @@ private:
     bool readOnly = false;
     int maxLength = -1;
     bool showPasswordToggle = true;
+    bool spellCheck = false;
+    bool autoCorrect = true;
     
 public:
     TextInputBuilder& SetIdentifier(const std::string& inputId) { identifier = inputId; return *this; }
@@ -976,6 +986,9 @@ public:
     TextInputBuilder& SetReadOnly(bool readonly) { readOnly = readonly; return *this; }
     TextInputBuilder& SetMaxLength(int length) { maxLength = length; return *this; }
     TextInputBuilder& ShowPasswordToggle(bool show = true) { showPasswordToggle = show; return *this; }
+    // SetSpellCheckEnabled and SetAutoCorrectEnabled of the field.
+    TextInputBuilder& SpellCheck(bool enabled = true) { spellCheck = enabled; return *this; }
+    TextInputBuilder& AutoCorrect(bool enabled = true) { autoCorrect = enabled; return *this; }
     TextInputBuilder& AddValidationRule(const ValidationRule& rule) { rules.push_back(rule); return *this; }
     TextInputBuilder& Required(const std::string& message = "") { 
         rules.push_back(ValidationRule::Required(message)); return *this; 
@@ -1009,6 +1022,8 @@ public:
         input->SetReadOnly(readOnly);
         input->SetMaxLength(maxLength);
         input->SetShowPasswordToggle(showPasswordToggle);
+        input->SetAutoCorrectEnabled(autoCorrect);
+        input->SetSpellCheckEnabled(spellCheck);
         
         for (const auto& rule : rules) {
             input->AddValidationRule(rule);

@@ -11,12 +11,13 @@
 //                 Settings shows, 0xAABBGGRR), else DwmGetColorizationColor
 //   fonts         the message font and Consolas (UltraCanvasWindowsSystemFont.cpp)
 //   text scale    HKCU\Software\Microsoft\Accessibility TextScaleFactor (100-225)
+//   scrollbars    HKCU\Control Panel\Accessibility DynamicScrollbars (Settings'
+//                 "Always show scrollbars": 0 always, 1 hidden until used;
+//                 missing is a Windows that does not hide them)
 // The change event is the window's: WM_SETTINGCHANGE, WM_THEMECHANGED and
 // WM_DWMCOLORIZATIONCOLORCHANGED in UltraCanvasWindowsWindow's WndProc call
 // ScheduleHostAppearanceRefresh, which reads all of this again once per
 // burst and tells the handlers when something differs.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindowsApplication.h"
@@ -102,6 +103,9 @@ HostAppearance UltraCanvasWindowsApplication::DetectHostAppearanceNative() {
 
     if (ReadUserDword(L"Software\\Microsoft\\Accessibility", L"TextScaleFactor", value)) {
         host.textScale = HostAppearanceWindows::TextScaleFromPercent(value);
+    }
+    if (ReadUserDword(L"Control Panel\\Accessibility", L"DynamicScrollbars", value)) {
+        host.overlayScrollbars = HostAppearanceWindows::OverlayFromDynamicScrollbars(value);
     }
     return host;
 }

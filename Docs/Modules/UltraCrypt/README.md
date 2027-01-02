@@ -4,7 +4,7 @@
 progress (§8).
 **Version:** 0.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-11-19
+**Last Modified:** 2026-12-31
 
 UltraCrypt is the cryptographic module of the ULTRA OS / UltraCanvas
 framework: the single place where hashing, message authentication,
@@ -31,7 +31,8 @@ Argon2id key derivation (one lane through libsodium; more - what files
 written elsewhere record, LibreOffice's ODF 1.4 encryption 4 - through the
 module's own RFC 9106 implementation on libsodium's BLAKE2b,
 `UltraCryptArgon2.cpp`, checked against libargon2), HKDF-SHA-256/512, Ed25519 signatures (§5.8),
-X25519 key agreement (§5.8.1),
+X25519 key agreement (§5.8.1), ML-KEM-768 key encapsulation (§5.8.2, on the
+vendored mlkem-native),
 AES-128/192/256-CBC and -CTR, AES-GCM decryption on the same portable AES
 (`UltraCrypt_AesGcmDecrypt`, every CPU, the GCM specification's vectors) and
 PBKDF2-HMAC-SHA-256/512 (and -SHA-1, legacy-gated) for foreign
@@ -484,7 +485,7 @@ sibling module of the same generation:
 | Sources | `UltraCanvas/{include,core}/UltraCrypt/` |
 | Public header | `UltraCrypt/UltraCryptCore.h` |
 | Documentation | `Docs/Modules/UltraCrypt/README.md` (this file) |
-| Registry entry | `Masterfile_modules.md` §8 |
+| Registry entry | `Masterfile_modules.md` §7 |
 | Namespace | **None** — matching UltraNet and UltraDatabase, which place their surface in the global namespace behind a module prefix |
 | Functions | `UltraCrypt_<Verb><Noun>` free functions |
 | Types | `UltraCrypt`-prefixed (`UltraCryptResult`, `UltraCryptSecureBuffer`, …) |
@@ -960,6 +961,53 @@ refusal, and converted Ed25519 identities and an ephemeral pair agreeing.
 *Serves:* ChatCube Direct's end-to-end message encryption
 (`Docs/Research/ChatCubeDirectPlan.md` §4).
 
+#### 5.8.2 Key encapsulation (ML-KEM-768)
+
+What X25519 rests on, a large quantum computer would undo - and a message
+recorded today could be opened then. ML-KEM (FIPS 203, the standardised
+Kyber) does not rest on it. One side makes a secret for the other's public
+key and sends the ciphertext that carries it:
+
+```cpp
+enum class UltraCryptKemAlgorithm : uint8_t { MLKEM768 };
+size_t UltraCrypt_GetKemPublicKeySize(UltraCryptKemAlgorithm);      // 1184
+size_t UltraCrypt_GetKemSecretKeySize(UltraCryptKemAlgorithm);      // 2400
+size_t UltraCrypt_GetKemCiphertextSize(UltraCryptKemAlgorithm);     // 1088
+size_t UltraCrypt_GetKemSharedSecretSize(UltraCryptKemAlgorithm);   // 32
+size_t UltraCrypt_GetKemSeedSize(UltraCryptKemAlgorithm);           // 64
+UltraCryptResult UltraCrypt_GenerateKemKeyPair(UltraCryptKemAlgorithm,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+UltraCryptResult UltraCrypt_KemKeyPairFromSeed(UltraCryptKemAlgorithm,
+                                               const UltraCryptSecureBuffer& seed,
+                                               std::vector<uint8_t>& outPublicKey,
+                                               UltraCryptSecureBuffer& outSecretKey);
+UltraCryptResult UltraCrypt_KemEncapsulate(UltraCryptKemAlgorithm,
+                                           const std::vector<uint8_t>& theirPublicKey,
+                                           std::vector<uint8_t>& outCiphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+UltraCryptResult UltraCrypt_KemDecapsulate(UltraCryptKemAlgorithm,
+                                           const UltraCryptSecureBuffer& mySecretKey,
+                                           const std::vector<uint8_t>& ciphertext,
+                                           UltraCryptSecureBuffer& outSharedSecret);
+```
+
+Rules: use it **with** X25519, never instead of it - both secrets, one after
+the other, into `UltraCrypt_DeriveKeyHkdf` - so what comes out holds as long
+as one of the two does. It authenticates nobody. A ciphertext that was altered
+or is for another key is no error; it gives a secret nobody else has, and the
+message sealed with the right one does not open.
+
+libsodium had no ML-KEM for long, and the supported systems ship such older
+releases, so the algorithm comes from the vendored
+`UltraCanvas/third_party/mlkem-native` (its portable C, in every build); the
+random numbers are the backend's. Covered by vectors of a second, independent
+implementation (key pair, decapsulation, implicit rejection), both ways round,
+and refusals of bytes that are no key.
+
+*Serves:* ChatCube Direct's forward secrecy
+(`Docs/Research/ChatCubeDirectPlan.md` §4).
+
 ---
 
 ### 5.9 AES-CBC — interop only
@@ -1286,6 +1334,12 @@ matched; spaces in the typed code are ignored, anything else but its digits
 fails, and the message never says which part was wrong. Rate limiting is the
 caller's: ChatCube Direct pauses after five wrong codes.
 
+A failed `Otp::Result` carries an English message for a log and, where a person
+has to do something about it, `problem`: `NotOtpAuth`, `MigrationUri` (another
+app's export of several accounts), `SecretNotBase32` or `SecretTooShort`,
+`Other` for the rest. UltraCrypt does not translate; the application says the
+problem in the person's language, as UltraAuthenticator's `AccountStore` does.
+
 *Serves:* UltraAuthenticator (generation, the URI parser it scans with),
 ChatCube Direct's sign-in (`NewTotpSecret`, `BuildOtpAuthUri`, `VerifyTotp`).
 Tested by `Tests/UltraOtpTests.cpp`: the RFC vectors, the window, single
@@ -1442,7 +1496,7 @@ storage layer and the UCD v2 format.
 
 ## See also
 
-- [Masterfile_modules.md](../../../Masterfile_modules.md) §8 — registry entry
+- [Masterfile_modules.md](../../../Masterfile_modules.md) §7 — registry entry
 - [UltraCanvasJSON](../../UltraCanvas/UltraCanvasJSON.md) — the wrapped-engine precedent
 - [UCD File Format v2](../../UltraCanvas/UCD-FileFormat-v2.md) — the largest consumer
 - [UltraAuthenticator investigation](../../UltraAuthenticator/UltraAuthenticator-Investigation.md)

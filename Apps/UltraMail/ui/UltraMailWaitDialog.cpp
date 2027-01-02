@@ -1,9 +1,4 @@
 // Apps/UltraMail/ui/UltraMailWaitDialog.cpp
-// Version: 0.5.0 - the colours and the progress bar follow a change of the look
-// Version: 0.4.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.3.0 - the title in a header with an icon tile, a busy bar under
-//                  the text
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailWaitDialog.h"
 
@@ -41,7 +36,10 @@ std::shared_ptr<UltraCanvasModalDialog> WaitDialog::Show(
     dialog->SetPadding(20);
     Theme::SetFill(dialog, Theme::CardBackground);
 
-    dialog->AddChild(Theme::MakeDialogHeader("waitHeader", icon, title, text, 64.0f));
+    auto header = Theme::MakeDialogHeader("waitHeader", icon, title, text, 64.0f);
+    dialog->AddChild(header);
+    const float more = Theme::FitDialogHeader(header, config.width - 40.0f);
+    dialog->SetWindowSize(config.width, config.height + static_cast<int>(std::ceil(more)));
 
     // Something is happening, even while nothing changes on screen. It turns
     // until the dialog closes, and goes with it.
@@ -91,10 +89,10 @@ void WaitDialog::Close(const std::weak_ptr<UltraCanvasModalDialog>& dialog) {
 std::shared_ptr<UltraCanvasModalDialog> OAuthWaitDialog::Show(
         UltraCanvasWindowBase* parent, const std::string& providerName,
         const std::string& email, std::function<void()> onCancel) {
-    return WaitDialog::Show(parent, "Sign in with " + providerName,
-        "Your browser has opened " + providerName + "'s sign-in page. Sign in as "
-        + email + " and allow UltraMail to read and send your mail, then come back "
-        "here — this window closes by itself once the sign-in is done.",
+    return WaitDialog::Show(parent, TrF("Sign in with {0}", providerName),
+        TrF("Your browser has opened {0}'s sign-in page. Sign in as {1} "
+            "and allow UltraMail to read and send your mail, then come back "
+            "here — this window closes by itself once the sign-in is done.", providerName, email),
         std::move(onCancel), "globe");
 }
 

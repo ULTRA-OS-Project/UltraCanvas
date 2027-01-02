@@ -1,10 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminConnectionDialog.cpp
-// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.5.0 - Microsoft SQL Server and MongoDB servers, each with its default port
-// Version: 0.4.0 - SSH tunnels: the bastion, signing in there, the host key trusted
-// Version: 0.3.0 - MySQL / MariaDB servers, each with its default port
-// Version: 0.2.0 - auto-commit
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnectionDialog.h"
 
@@ -97,8 +91,11 @@ struct Form {
     UltraCanvasTextInput* sshPassphrase = nullptr;
     UltraCanvasCheckbox* forgetHostKey = nullptr;
     UltraCanvasLabel* error = nullptr;
-    // The rows only one type has: caption and control, hidden together.
-    std::vector<UltraCanvasUIElement*> sqliteRows;
+    UltraCanvasTextInput* library = nullptr;
+    UltraCanvasCheckbox* otherFiles = nullptr;
+    // The rows only some types have: caption and control, hidden together.
+    std::vector<UltraCanvasUIElement*> fileRows;      // SQLite and DuckDB
+    std::vector<UltraCanvasUIElement*> duckdbRows;
     std::vector<UltraCanvasUIElement*> serverRows;
     // Shown with a server and the tunnel ticked; and of those, what one way
     // of signing in at the bastion has.
@@ -110,7 +107,7 @@ struct Form {
 };
 
 // The Type dropdown's items, in order.
-const char* const kDrivers[] = {"sqlite", "postgresql", "mysql", "sqlserver", "mongodb"};
+const char* const kDrivers[] = {"sqlite", "duckdb", "postgresql", "mysql", "sqlserver", "mongodb"};
 constexpr int kDriverCount = static_cast<int>(sizeof(kDrivers) / sizeof(kDrivers[0]));
 
 std::string DriverChoice(const Form& form) {
@@ -120,10 +117,11 @@ std::string DriverChoice(const Form& form) {
 
 // The Type dropdown's row for `spec`.
 int DriverIndex(const ConnectionSpec& spec) {
-    return spec.IsSqlite() ? 0 : spec.IsMysql() ? 2 : spec.IsSqlServer() ? 3 : spec.IsMongo() ? 4 : 1;
+    return spec.IsSqlite() ? 0 : spec.IsDuckdb() ? 1 : spec.IsMysql() ? 3 : spec.IsSqlServer() ? 4 : spec.IsMongo() ? 5 : 2;
 }
 
-bool IsSqliteChoice(const Form& form) { return DriverChoice(form) == "sqlite"; }
+bool IsDuckdbChoice(const Form& form) { return DriverChoice(form) == "duckdb"; }
+bool IsFileChoice(const Form& form) { return DriverChoice(form) == "sqlite" || IsDuckdbChoice(form); }
 
 int DefaultPort(const Form& form) {
     const std::string driver = DriverChoice(form);
@@ -139,10 +137,12 @@ std::string SshAuthChoice(const Form& form) {
 }
 
 void ShowRowsFor(Form& form) {
-    const bool sqlite = IsSqliteChoice(form);
-    for (auto* element : form.sqliteRows) element->SetVisible(sqlite);
-    for (auto* element : form.serverRows) element->SetVisible(!sqlite);
-    const bool tunnel = !sqlite && form.tunnel->IsChecked();
+    const bool file = IsFileChoice(form), duckdb = IsDuckdbChoice(form);
+    for (auto* element : form.fileRows) element->SetVisible(file);
+    for (auto* element : form.duckdbRows) element->SetVisible(duckdb);
+    form.file->SetPlaceholder(duckdb ? "/path/to/database.duckdb" : Tr("/path/to/database.db"));
+    for (auto* element : form.serverRows) element->SetVisible(!file);
+    const bool tunnel = !file && form.tunnel->IsChecked();
     for (auto* element : form.tunnelRows) element->SetVisible(tunnel);
     const std::string auth = SshAuthChoice(form);
     for (auto* element : form.sshPasswordRows) element->SetVisible(tunnel && auth == "password");
@@ -249,12 +249,14 @@ void Save(Form& form) {
     ConnectionStore::SecretChanges secrets;
     std::string& password = secrets.password;
     bool& clearPassword = secrets.clearPassword;
-    if (spec.IsSqlite()) {
+    spec.duckdbLibrary = spec.IsDuckdb() ? Trim(form.library->GetText()) : std::string();
+    spec.duckdbFiles = spec.IsDuckdb() && form.otherFiles->IsChecked();
+    if (spec.IsFileEngine()) {
         spec.database = Trim(form.file->GetText());
         spec.host.clear();
         spec.port = 0;
         spec.user.clear();
-        // A SQLite file has no password; one stored while this was a server
+        // A file has no password here; one stored while this was a server
         // connection goes.
         clearPassword = spec.hasPassword;
         if (spec.database.empty()) {
@@ -283,7 +285,7 @@ void Save(Form& form) {
         password = form.password->GetText();
         clearPassword = password.empty() && form.forget && form.forget->IsChecked();
     }
-    if (spec.IsSqlite() || !form.tunnel->IsChecked()) {
+    if (spec.IsFileEngine() || !form.tunnel->IsChecked()) {
         spec.sshHost.clear();   // the store drops its SSH secrets with it
     } else if (!SaveTunnel(form, spec, secrets)) {
         return;
@@ -299,14 +301,29 @@ void Save(Form& form) {
 
 void ChooseFile(Form& form) {
     FileDialogOptions options;
-    options.SetTitle(Tr("SQLite database"))
-           .AddFilter(Tr("SQLite databases"), std::vector<std::string>{ "db", "sqlite", "sqlite3", "db3" })
-           .AddFilter(Tr("All files"), "*");
+    if (IsDuckdbChoice(form))
+        options.SetTitle(Tr("DuckDB database"))
+               .AddFilter(Tr("DuckDB databases"), std::vector<std::string>{ "duckdb", "ddb", "db" });
+    else
+        options.SetTitle(Tr("SQLite database"))
+               .AddFilter(Tr("SQLite databases"), std::vector<std::string>{ "db", "sqlite", "sqlite3", "db3" });
+    options.AddFilter(Tr("All files"), "*");
     UltraCanvasTextInput* file = form.file;
     // The dialog outlives the file chooser it opened: the chooser is modal
     // over it, so `file` is still there when the answer comes.
     UltraCanvasFileLoader::OpenFileDialog(options, [file](DialogResult result, const std::string& path) {
         if (result == DialogResult::OK && !path.empty()) file->SetText(path);
+    });
+}
+
+void ChooseLibrary(Form& form) {
+    FileDialogOptions options;
+    options.SetTitle(Tr("DuckDB library"))
+           .AddFilter(Tr("Libraries"), std::vector<std::string>{ "so", "dylib", "dll" })
+           .AddFilter(Tr("All files"), "*");
+    UltraCanvasTextInput* library = form.library;
+    UltraCanvasFileLoader::OpenFileDialog(options, [library](DialogResult result, const std::string& path) {
+        if (result == DialogResult::OK && !path.empty()) library->SetText(path);
     });
 }
 
@@ -353,6 +370,7 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
 
     auto driver = CreateDropdown("dbcDriver", 0, 0, 0, kRowHeight);
     driver->AddItem(Tr("SQLite file"), "sqlite");
+    driver->AddItem(Tr("DuckDB file"), "duckdb");
     driver->AddItem(Tr("PostgreSQL server"), "postgresql");
     driver->AddItem(Tr("MySQL / MariaDB server"), "mysql");
     driver->AddItem("Microsoft SQL Server", "sqlserver");
@@ -361,11 +379,10 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     AddFormRow(grid, "dbcDriver", Tr("Type:"), driver);
     form->driver = driver.get();
 
-    // SQLite: the file, typed or chosen.
+    // SQLite and DuckDB: the file, typed or chosen.
     auto fileRow = CreateFormCellRow("dbcFileRow", 8.0f, static_cast<int>(kRowHeight));
     auto file = CreateTextInput("dbcFile", 0, 0, 0, kRowHeight);
-    file->SetText(spec.IsSqlite() ? spec.database : std::string());
-    file->SetPlaceholder(Tr("/path/to/database.db"));
+    file->SetText(spec.IsFileEngine() ? spec.database : std::string());
     file->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     fileRow->AddChild(file);
     auto browse = CreateButton("dbcBrowse", 0, 0, 0, kRowHeight, Tr("Choose"));
@@ -373,12 +390,39 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
     browse->SetPadding(4.0f, 11.0f);
     browse->layoutItem.SetFlexShrink(0);
     fileRow->AddChild(browse);
-    AddTypedRow(grid, "dbcFile", Tr("File:"), fileRow, form->sqliteRows);
+    AddTypedRow(grid, "dbcFile", Tr("File:"), fileRow, form->fileRows);
     form->file = file.get();
     browse->SetOnClick([form]() { ChooseFile(*form); });
 
+    // DuckDB: its library, which the app does not bring, and what its SQL may
+    // reach beside the database.
+    auto libraryRow = CreateFormCellRow("dbcLibraryRow", 8.0f, static_cast<int>(kRowHeight));
+    auto library = CreateTextInput("dbcLibrary", 0, 0, 0, kRowHeight);
+    library->SetText(spec.duckdbLibrary);
+    library->SetPlaceholder(Tr("empty: the one installed, or beside the app"));
+    library->SetTooltip(Tr("DuckDB's own library (libduckdb.so, libduckdb.dylib, duckdb.dll), from duckdb.org or a "
+                           "package manager. One serves every connection until the app is closed."));
+    library->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    libraryRow->AddChild(library);
+    auto chooseLibrary = CreateButton("dbcLibraryChoose", 0, 0, 0, kRowHeight, Tr("Choose"));
+    StyleButton(chooseLibrary, ButtonRole::Standard);
+    chooseLibrary->SetPadding(4.0f, 11.0f);
+    chooseLibrary->layoutItem.SetFlexShrink(0);
+    libraryRow->AddChild(chooseLibrary);
+    AddTypedRow(grid, "dbcLibrary", Tr("Library:"), libraryRow, form->duckdbRows);
+    form->library = library.get();
+    chooseLibrary->SetOnClick([form]() { ChooseLibrary(*form); });
+
+    auto otherFiles = UltraCanvasCheckbox::CreateCheckbox(
+        "dbcOtherFiles", 0, 0, 0, 24, Tr("SQL may read and write other files (CSV, Parquet)"), spec.duckdbFiles);
+    otherFiles->SetTooltip(Tr("read_csv, read_parquet, COPY, ATTACH and extensions. Off, a script reaches nothing but "
+                              "this database."));
+    AddFormWideRow(grid, otherFiles);
+    form->duckdbRows.push_back(otherFiles.get());
+    form->otherFiles = otherFiles.get();
+
     // A server: where, who, how.
-    const bool server = !spec.IsSqlite();
+    const bool server = !spec.IsFileEngine();
     // Host and port on one line, as the SSH server's below.
     auto hostRow = CreateFormCellRow("dbcHostRow", 8.0f, static_cast<int>(kRowHeight));
     auto host = CreateTextInput("dbcHost", 0, 0, 0, kRowHeight);
@@ -536,6 +580,10 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
         Tr("As phpMyAdmin does. A deletion, and any change on a production connection, still asks first."));
     AddFormWideRow(grid, autoCommit);
     form->autoCommit = autoCommit.get();
+    for (const auto& box : {readOnly, production, autoCommit}) {
+        box->SetLabelWrap(true);
+        GrowWithText(box, 24);
+    }
 
     dialog->AddChild(grid);
 

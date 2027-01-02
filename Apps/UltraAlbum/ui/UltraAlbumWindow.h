@@ -5,8 +5,6 @@
 //
 // The look is the design's "photo first": a plain ground, one blue accent,
 // the pictures edge to edge.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -73,6 +71,7 @@ private:
     void BuildHeader();
     void BuildAlbum();
     void BuildMessage();
+    void BuildActions();
 
     // What access allows now, and the page or the photos that go with it.
     void Refresh();
@@ -84,6 +83,10 @@ private:
     void AskForAccess();
     void PressMessageButton();
 
+    // The bar under the grid while photos are selected.
+    void UpdateActions();
+    void PerformOnSelected(UltraCanvas::PhotoLibraryAction action);
+
     void SetGrouping(Grouping grouping);
     // The header over the photo; asked in the album's order, so that the
     // text is made once for each group.
@@ -93,6 +96,7 @@ private:
     void LayoutColumns(int width);
     void UpdateHeader();
     void OpenPhoto(size_t index);
+    void WantThumbnail(size_t index, int side);
     void AskForThumbnails();
     void ApplyLook();
     void SaveSettings();
@@ -111,9 +115,10 @@ private:
     std::string thumbnailFolder_;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> header_, titleRow_, notice_, message_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> header_, titleRow_, notice_, message_, actions_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> title_, count_, noticeText_, messageTitle_, messageText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> select_, noticeButton_, messageButton_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> share_, favourite_, delete_;
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> groupingSwitch_;
     std::shared_ptr<UltraCanvas::UltraCanvasAlbum> album_;
     UltraCanvas::UltraCanvasMediaViewerWindow viewer_;
@@ -122,13 +127,15 @@ private:
     std::unordered_map<std::string, size_t> indexOf_;          // by the item's id
     UltraCanvas::PhotoLibraryAccess access_ = UltraCanvas::PhotoLibraryAccess::Unavailable;
     Page page_ = Page::Loading;
+    bool canSelect_ = false;            // the library can do something with what is selected
+    bool unfavourite_ = false;          // all that is selected are favourites: the button takes the mark away
     int64_t now_ = 0;                   // the moment "Today" is read against
     int64_t groupQuarter_ = -1;         // SectionOf's last answer, and the quarter of an hour it was for
     std::string groupTitle_;
     int listing_ = 0;                   // the listing asked for last; an earlier one's answer is dropped
     bool listed_ = false;               // one has come
     bool reloadWhenDone_ = false;       // the gallery changed while photos were being selected
-    std::vector<size_t> wanted_;        // thumbnails this paint asked for
+    std::vector<std::pair<size_t, int>> wanted_;   // thumbnails this paint asked for: the photo and the size
     bool wantedPosted_ = false;
     int themeHandler_ = 0;
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

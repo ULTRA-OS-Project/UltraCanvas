@@ -11,6 +11,7 @@
 //   one click   [Auto] [Equalize] [Grey] [Sepia] [Invert]   toggle buttons, wrapping
 //   > Light     Brightness, Contrast, Gamma
 //   > Colour    Hue, Saturation, Lightness
+//   > Tint      Strength, and the colour in a colour picker
 //   > Levels    ...                                     the sections scroll
 //   > Curves    the curve editor
 //   > Effects   Posterize, Threshold, Solarize
@@ -25,8 +26,6 @@
 // adjustment added there appears here (under More) without a line in this
 // file. Every control is a framework element: sliders, switches, the curve
 // editor, the histogram chart, collapsible panels.
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -35,6 +34,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasCollapsiblePanel.h"
+#include "UltraCanvasColorPicker.h"
 #include "UltraCanvasCurveEditor.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasHistogramModel.h"
@@ -44,6 +44,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -56,8 +57,10 @@ public:
     // What the panel asks of the window it is in.
     struct Host {
         std::function<std::string(const std::string& file)> menuIconPath;   // "sepia.svg" -> the 16 px icon's path
-        std::function<Color()> foreground;                                  // the colours Colour to Alpha offers
-        std::function<Color()> background;
+        std::function<Color()> foreground;                                  // the colours Colour to Alpha offers;
+        std::function<Color()> background;                                  // Tint starts with the foreground
+        std::function<ColorPickerStyle()> pickerLook;                       // Tint's picker looks as the window's own does
+        std::function<ColorPickerWheelStyle()> pickerDesign;                // and has the design chosen there
     };
 
     UltraPaintAdjustPanel(const std::string& id, float width, Host host);
@@ -75,11 +78,17 @@ public:
     void SetHistogram(const ImageHistogram& shown);
     // The picture before the adjustments: the backdrop of the curve editor.
     void SetSourceHistogram(const ImageHistogram& source);
+    // The panel is about to show: Tint's colour is the foreground colour, when
+    // that changed since it was last asked for. A colour picked in the panel
+    // stays until then, for the next picture, and one on the picture now is
+    // left alone.
+    void OfferForeground();
     // Every control back to neutral, without calling onChanged or onReset:
     // after Apply, where the stack starts again on the changed picture.
     void ResetControls();
     // Unfolds a section ("light", "colour", "levels", "curves", "effects",
-    // "alpha", "more") and folds nothing else.
+    // "alpha", "more"), folds nothing else, and scrolls the column to it when
+    // it is not wholly in view.
     void ExpandSection(const std::string& sectionId);
     // The unfolded sections' names, in the panel's order.
     std::vector<std::string> OpenSections() const;
@@ -91,6 +100,8 @@ public:
     void ApplyLook();
     // The footer and the sections' "changed" marks, from the stack.
     void RefreshState();
+
+    void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
 
 private:
     struct SliderBinding {
@@ -117,7 +128,14 @@ private:
     void AddFilterRows(Section& section, const PaintFilter& filter);
     void AddSliderRow(UltraCanvasContainer& body, const std::string& rowId, const std::string& caption,
                       const std::string& step, size_t param, const PaintFilterParam& p);
+    // A row of its own in `body`: the caption with the value beside it, the
+    // slider under them, standing at the parameter's value. Its callbacks and
+    // its step are the caller's to set.
+    SliderBinding MakeSliderRow(UltraCanvasContainer& body, const std::string& rowId, const std::string& caption,
+                                const PaintFilterParam& p);
     void BuildCurves(Section& section);
+    void BuildTint(Section& section);
+    void ShowTintTrack();                        // the strength slider's track, up to the tint's colour
     void BuildColourToAlpha(Section& section);
     void Changed();                              // RefreshState, then onChanged
     void SyncControls();                         // every control from the stack
@@ -129,6 +147,7 @@ private:
     float width = 300.0f;
     PaintAdjustStack stack;
     bool syncing = false;                        // SyncControls is setting controls: their callbacks stand down
+    std::string revealSection;                   // the section to scroll to after the next layout; empty: none
     bool restoringSections = false;              // SetOpenSections is folding: onSectionsChanged stands down
 
     std::shared_ptr<UltraCanvasHistogramChart> histogram;
@@ -142,6 +161,9 @@ private:
     std::vector<Section> sectionList;
     std::shared_ptr<UltraCanvasCurveEditor> curveEditor;
     std::shared_ptr<UltraCanvasSegmentedControl> curveChannels;
+    std::shared_ptr<UltraCanvasColorPicker> tintPicker;
+    SliderBinding tintStrength;                          // step unused
+    std::optional<Color> offeredForeground;              // the foreground colour OfferForeground last took
     std::shared_ptr<UltraCanvasCheckbox> alphaSwitch, alphaDespill;
     std::shared_ptr<UltraCanvasDropdown> alphaColour;
     std::vector<SliderBinding> alphaSliders;             // tolerance, softness, transparency (step unused)

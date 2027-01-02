@@ -1,6 +1,5 @@
 // core/IODeviceManager/UltraCanvasIODeviceCameraTypes.cpp
 // Camera vocabulary: format properties, frame sizing and capability queries.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODeviceCameraTypes.h"

@@ -6,8 +6,6 @@
 // that was built wider than a threshold and makes it narrower by what the
 // window lacks - or, a part of a row, narrower by its share of that - and
 // gives it its width back when the window is wide enough again.
-// Version: 0.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

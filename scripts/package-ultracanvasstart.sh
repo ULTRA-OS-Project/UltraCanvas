@@ -21,6 +21,9 @@
 #   macOS    package-macos.sh --start-app does the same from the signed suite,
 #            because signing and notarization live there.
 #
+# THIRD_PARTY_LICENSES.md, the notices of the libraries and fonts carried, is
+# at the top of every archive (in the bundle's Resources/ on macOS).
+#
 # <v> is the framework version (line 1 of Docs/UltraCanvas/CHANGELOG.md), the
 # same as the SDK archives' and the release tag's: the setup application and
 # the SDK it fetches belong to the same release.
@@ -35,12 +38,6 @@
 #   ARCH=<label>   the architecture label in the name (default as the suite
 #                  packagers derive it: x86_64 or arm64)
 #
-# Version: 1.3.0 - the Windows DLL closure is read by scripts/pe_imports.py in
-#                  one process, not by a loop of objdump per DLL, and a
-#                  closure of zero DLLs is an error
-# Version: 1.2.0 - the Windows package takes the console companion
-#                  (UltraCanvasStart.com) along
-# Version: 1.1.0 - the Linux archive is xz
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 
@@ -54,7 +51,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --source) SOURCE="$2"; shift 2 ;;
         --output) OUTPUT="$2"; shift 2 ;;
-        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,39p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -102,9 +99,12 @@ rm -rf "$PKG"
 
 echo "=== $APP on its own ($OS $ARCH, UltraCanvas $VERSION) ==="
 
-# The read-me at the top of the archive: what this is and how to start it.
+# The top of the archive: the third-party notices, and the read-me with what
+# this is and how to start it.
 write_readme() {
-    local start="$1"
+    local start="$1" processor="an Intel or AMD processor (64-bit)"
+    [ "$ARCH" = "arm64" ] && processor="an ARM processor (64-bit)"
+    cp "$PROJECT_DIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
     cat > "$PKG/README.txt" <<EOF
 UltraCanvasStart - the setup application of UltraCanvas $VERSION ($OS, $ARCH)
 
@@ -112,6 +112,9 @@ UltraCanvasStart sets this computer up for writing UltraCanvas applications:
 it finds out what is installed, installs the development packages that are
 missing, downloads the matching UltraCanvas SDK, writes a project skeleton
 and explains how to work on it with an AI assistant.
+
+This one is for a computer with $processor. On another
+one it does not start (Windows: "This app can't run on your PC").
 
 Start it:  $start
 Headless:  $start --check      what is installed and what is missing
@@ -122,6 +125,8 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/tag/v$VERSION
 
 Documentation: Docs/GettingStarted.md and Apps/UltraCanvasStart/README.md in
 https://github.com/ULTRA-OS-Project/UltraCanvas
+
+The third-party code and fonts in this package: THIRD_PARTY_LICENSES.md
 EOF
 }
 

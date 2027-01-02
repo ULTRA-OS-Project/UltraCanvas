@@ -1,7 +1,5 @@
 // UltraAI/adapters/mock/src/MockTextLLM.cpp
 // Mock ITextLLM implementation — see UltraAIMockTextLLM.h.
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 
 #include "UltraAIMockTextLLM.h"

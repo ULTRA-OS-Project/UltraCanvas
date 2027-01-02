@@ -9,8 +9,8 @@ scaling, tooltips. The Filer's compress dialog shipped exactly that and the
 name field could not be edited in the middle and went deaf whenever another
 element took the focus.
 
-Two shapes are reported, both chosen because they are cheap to spot and hard
-to produce by accident:
+The shapes reported are chosen because they are cheap to spot and hard to
+produce by accident:
 
   hand-rolled-text-field
       A type keeps its own edit buffer *and* its own caret/focus flag, and
@@ -21,11 +21,40 @@ to produce by accident:
       A painter of the shape Draw<Something>Button(IRenderContext*, ...)
       taking a hovered/pressed flag — a button drawn instead of instantiated.
 
-Both are heuristics. A file that is legitimately an exception (the element
+  hand-rolled-scrollbar
+      A function that fills a scrollbar's thumb itself. An element that paints
+      its own view draws its bars with ScrollbarPainter / PaintedScrollbar
+      (UltraCanvasScrollbarPainter.h), everything else has an
+      UltraCanvasScrollbar: then every bar has the theme's shape and the width
+      the person chose.
+
+  scrollbar-room
+      A layout that reads ScrollbarStyle::trackSize for the room beside the
+      content. It is 0 while the theme decides; Gutter() is the room.
+
+  own-theme-without-shape
+      An application with a theme of its own takes the host's fonts
+      (TakeHostFonts) and not the person's scrollbars (TakeHostShape).
+
+  own-corners
+      A framework style whose corner radius starts at a number. It is
+      ThemeRadius::Control, Surface or Mark (UltraCanvasTheme.h): then the
+      corners are those of the controls beside it, and the person's choice.
+      What is round by nature (a pill, a picture's frame) says so on the line:
+      "own corners: <why>".
+
+  own-focus-line
+      The line round what has the keyboard, stroked by hand. DrawControlFrame
+      and DrawFocusLine (UltraCanvasControlFrame.h) draw the one there is.
+
+They are heuristics. A file that is legitimately an exception (the element
 itself, or a self-rendered view whose *content* is drawn directly) opts out
 with a marker comment naming the reason:
 
     // ui-reuse-exempt: UltraCanvasTextInput is the text input.
+
+A scrollbar is no part of a view's content: the marker lets one through only
+when its reason names the scrollbar.
 
 Usage:
     python3 scripts/check_ui_reuse.py [--strict] [paths...]
@@ -48,6 +77,7 @@ SEARCH_ROOTS = [
     "UltraCanvas/core",
     "UltraCanvas/include",
     "UltraCanvas/dialogs",
+    "UltraCanvas/Plugins",
     "Apps",
     "SmartHome/ui",
 ]
@@ -88,6 +118,54 @@ BUTTON_PAINTER_RE = re.compile(
     r"\b(?:hover|hovered|isHovered|pressed|isPressed)\b",
     re.DOTALL,
 )
+
+# --- hand-rolled-scrollbar --------------------------------------------------
+# The body of a function whose name or first lines say scrollbar ...
+FUNCTION_RE = re.compile(
+    r"^[ \t]*(?:static\s+|inline\s+|virtual\s+)*(?:void|bool|int|float)\s+"
+    r"(?:\w+::)*(?P<name>\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?\{",
+    re.MULTILINE,
+)
+SCROLL_WORD_RE = re.compile(r"scroll\s?bar|scroll\s?(?:thumb|track|handle)", re.IGNORECASE)
+# ... that fills something called a thumb ...
+THUMB_FILL_RE = re.compile(
+    r"\b(?:Fill|Draw)\w*(?:Rect|Rectangle|RectangleGradient)\w*\s*\([^;]*[tT]humb"
+    r"|\b(?:RoundedRect|SetFillPaint)\s*\([^;]*[tT]humb",
+)
+# ... and leaves the drawing to neither of the two that know how.
+SCROLLBAR_FILES = {"UltraCanvasScrollbarPainter.cpp", "UltraCanvasScrollbarPainter.h"}
+
+# --- scrollbar-room ---------------------------------------------------------
+TRACK_SIZE_READ_RE = re.compile(r"[\w)\]]\s*(?:\.|->)\s*trackSize\b(?!\s*=[^=])")
+
+# --- own-theme-without-shape ------------------------------------------------
+HOST_FONTS_RE = re.compile(r"\.TakeHostFonts\s*\(")
+HOST_SHAPE_RE = re.compile(r"\.TakeHostShape\s*\(")
+
+
+# --- own-corners ------------------------------------------------------------
+CORNER_DEFAULT_RE = re.compile(
+    r"^[ \t]*(?:float|int|double)\s+(?P<name>\w*(?:[cC]orner|[bB]order)Radius)\s*=\s*[1-9][^\n]*$",
+    re.MULTILINE,
+)
+OWN_CORNERS_RE = re.compile(r"//.*\bown corners\b", re.IGNORECASE)
+
+# --- own-focus-line ---------------------------------------------------------
+FOCUS_IF_RE = re.compile(
+    r"\bif\s*\((?:[^(){};]|\([^(){};]*\))*\bIsFocused\(\)(?:[^(){};]|\([^(){};]*\))*\)\s*\{"
+)
+STROKE_WIDTH_RE = re.compile(r"\bSetStrokeWidth\s*\(")
+STROKED_BOX_RE = re.compile(r"\bDraw(?:Rounded)?Rectangle\s*\(|\bRoundedRect\s*\(")
+
+
+def body_from(text: str, brace: int) -> str:
+    """The text between the brace at `brace` and the one that closes it."""
+    depth = 0
+    for match in re.compile(r"[{}]").finditer(text, brace):
+        depth += 1 if match.group() == "{" else -1
+        if depth == 0:
+            return text[brace : match.end()]
+    return text[brace:]
 
 
 class Finding:
@@ -162,10 +240,28 @@ def check_file(path: Path) -> list[Finding]:
     except OSError:
         return []
 
-    if EXEMPT_RE.search(text):
-        return []
-
     findings: list[Finding] = []
+
+    # A view that draws its own content is still not free to draw a scrollbar
+    # of its own: only a marker that names the scrollbar lets one through.
+    reasons = [m.group("reason") for m in EXEMPT_RE.finditer(text)]
+    if path.name not in SCROLLBAR_FILES and not any(SCROLL_WORD_RE.search(r) for r in reasons):
+        findings.extend(check_scrollbars(path, text))
+    fonts = HOST_FONTS_RE.search(text)
+    if fonts and "Apps" in path.parts and not HOST_SHAPE_RE.search(text):
+        findings.append(
+            Finding(
+                path,
+                line_of(text, fonts.start()),
+                "own-theme-without-shape",
+                "this theme takes the host's fonts and not the person's "
+                "scrollbars — call TakeHostShape(host) beside TakeHostFonts",
+            )
+        )
+    if not {"Apps", "SmartHome", "Plugins"} & set(path.parts):
+        findings.extend(check_shape(path, text))
+    if reasons:
+        return findings
 
     buffer_hit = BUFFER_RE.search(text)
     if (
@@ -203,6 +299,71 @@ def check_file(path: Path) -> list[Finding]:
             )
         )
 
+    return findings
+
+
+def check_scrollbars(path: Path, text: str) -> list[Finding]:
+    findings: list[Finding] = []
+    if "humb" in text and SCROLL_WORD_RE.search(text):
+        for match in FUNCTION_RE.finditer(text):
+            body = body_from(text, match.end() - 1)
+            fill = THUMB_FILL_RE.search(body)
+            if not fill or not SCROLL_WORD_RE.search(match.group("name") + body):
+                continue
+            findings.append(
+                Finding(
+                    path,
+                    line_of(text, match.end() - 1 + fill.start()),
+                    "hand-rolled-scrollbar",
+                    f"{match.group('name')}() fills a scrollbar's thumb itself — "
+                    "use PaintedScrollbar / ScrollbarPainter "
+                    "(UltraCanvasScrollbarPainter.h), or an UltraCanvasScrollbar",
+                    symbol=match.group("name"),
+                )
+            )
+    for match in TRACK_SIZE_READ_RE.finditer(text):
+        findings.append(
+            Finding(
+                path,
+                line_of(text, match.start()),
+                "scrollbar-room",
+                "trackSize is 0 while the theme decides a bar's width — the room "
+                "beside the content is ScrollbarStyle::Gutter()",
+                symbol="trackSize",
+            )
+        )
+    return findings
+
+
+def check_shape(path: Path, text: str) -> list[Finding]:
+    findings: list[Finding] = []
+    for match in CORNER_DEFAULT_RE.finditer(text):
+        if OWN_CORNERS_RE.search(match.group()):
+            continue
+        findings.append(
+            Finding(
+                path,
+                line_of(text, match.start("name")),
+                "own-corners",
+                f"{match.group('name')} starts at a number — ThemeRadius::Control, "
+                "Surface or Mark is the theme's (\"own corners: <why>\" on the "
+                "line for what is round by nature)",
+                symbol=match.group("name"),
+            )
+        )
+    for match in FOCUS_IF_RE.finditer(text):
+        body = body_from(text, match.end() - 1)
+        if STROKE_WIDTH_RE.search(body) and STROKED_BOX_RE.search(body):
+            findings.append(
+                Finding(
+                    path,
+                    line_of(text, match.start()),
+                    "own-focus-line",
+                    "a line round what has the keyboard, stroked by hand — "
+                    "DrawControlFrame / DrawFocusLine (UltraCanvasControlFrame.h)",
+                    symbol="IsFocused",
+                )
+            )
     return findings
 
 

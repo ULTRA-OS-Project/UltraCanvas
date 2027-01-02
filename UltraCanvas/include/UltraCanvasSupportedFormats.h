@@ -6,9 +6,6 @@
 // runtime probes (libvips saver/loader lookup, the graphics plugin registry,
 // the eBook engine registry), so the answer always reflects what THIS build
 // on THIS system can actually do — not what the framework aspires to support.
-// Version: 1.1.0 - LayeredImage: images that keep their layers and text (ucd, ucraster)
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -50,7 +47,12 @@ namespace UltraCanvas {
     // are never stale. Cache the vector yourself if you query in a tight loop.
     class UltraCanvasSupportedFormats {
     public:
+        // Every format. Which audio formats can be read is asked of the
+        // system, and on Linux that starts GStreamer: seconds, the first time
+        // on a computer. Where the audio formats do not matter, or their names
+        // are enough (GetKnownMediaCodecs), ask for the others alone.
         static std::vector<MediaFormatInfo> GetAll();
+        static std::vector<MediaFormatInfo> GetAllButAudio();
         static std::vector<MediaFormatInfo> GetByCategory(MediaFormatCategory category);
 
         // Flat extension lists (canonical + aliases) of the formats that can

@@ -7,9 +7,6 @@
 // recently-used.xbel under $XDG_DATA_HOME - with GLib's GBookmarkFile, the
 // parser GtkRecentManager itself sits on: it needs no display and no GTK
 // initialisation, so it answers on a worker thread and in a headless test.
-// Version: 1.1.0 - ListSystemRecentFiles: the freedesktop recent-files list read back
-// Version: 1.0.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

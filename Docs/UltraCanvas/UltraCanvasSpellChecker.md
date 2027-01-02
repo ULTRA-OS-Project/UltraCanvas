@@ -2,6 +2,46 @@
 
 <!-- doc-check: void ShowWordCount(); void OnDictionaryPicked(const std::string& code); std::string GetConfigDir(); struct TextByteSpan { size_t startByte = 0; size_t byteLength = 0; }; std::vector<TextByteSpan> ScanMarkdownNoSpellRanges(const std::string& text); bool SpanCoversRange(const std::vector<TextByteSpan>& spans, size_t startByte, size_t byteLength); std::shared_ptr<UltraCanvasMenu> menuBar; bool darkMode; -->
 
+## Contents
+
+- [Overview](#overview)
+- [Backends](#backends)
+  - [Dictionary discovery (Hunspell backend)](#dictionary-discovery-hunspell-backend)
+- [Quick start](#quick-start)
+  - [Host application menu](#host-application-menu)
+  - [Spelling menu of one element](#spelling-menu-of-one-element)
+  - [Settings and style](#settings-and-style)
+  - [Callbacks](#callbacks)
+- [The order of the suggestions](#the-order-of-the-suggestions)
+- [Correcting words as they are typed](#correcting-words-as-they-are-typed)
+  - [A space in the wrong place](#a-space-in-the-wrong-place)
+  - [The replacement list](#the-replacement-list)
+  - [In an element of your own](#in-an-element-of-your-own)
+- [Choosing a correction by keyboard](#choosing-a-correction-by-keyboard)
+- [Threading model](#threading-model)
+  - [What a backend must survive](#what-a-backend-must-survive)
+  - [Diagnosing "nothing is marked"](#diagnosing-nothing-is-marked)
+- [Types](#types)
+  - [Skip rules](#skip-rules)
+- [API summary](#api-summary)
+  - [Lifecycle](#lifecycle)
+  - [Language](#language)
+  - [Automatic language detection](#automatic-language-detection)
+  - [Mode and style](#mode-and-style)
+  - [Checking](#checking)
+  - [Correcting and the suggestion key](#correcting-and-the-suggestion-key)
+  - [Replacement list](#replacement-list)
+  - [Dictionary](#dictionary)
+  - [Menus](#menus)
+  - [Text utilities — `namespace SpellCheckText`](#text-utilities--namespace-spellchecktext)
+  - [Rendering — `namespace SpellCheckRendering`](#rendering--namespace-spellcheckrendering)
+- [Using it in a text element](#using-it-in-a-text-element)
+  - [Taking over the right-click menu](#taking-over-the-right-click-menu)
+  - [Skipping regions the check should not see](#skipping-regions-the-check-should-not-see)
+- [Following the theme](#following-the-theme)
+- [Testing](#testing)
+- [See also](#see-also)
+
 ## Overview
 **UltraCanvasSpellChecker** is the framework's cross-platform spell checking
 service. It owns a backend, a user dictionary, a session ignore list and one
@@ -14,8 +54,8 @@ and the element drains the finished result while it draws.
 **Implementation:** `UltraCanvasSpellChecker.cpp`
 **Its windows:** `UltraCanvasSpellCheckDialogs.h` (the replacement list; "no dictionary")
 **Backend interface:** `ISpellCheckBackend.h`
-**Version:** 1.6.0 - suggestions closest first; the user's own replacement list; a Spelling menu for an element
-**Last Modified:** 2026-12-23
+**Version:** 1.7.0 - a space in the wrong place is put right
+**Last Modified:** 2026-12-26
 **Author:** UltraCanvas Framework
 
 ## Backends
@@ -58,6 +98,10 @@ other encoding is reported `isAvailable = false` rather than loaded and left to
 flag every accented word.
 
 ## Quick start
+
+To see it at work, open *Tools > Spell checker and auto-correction* in the demo
+app (`Apps/DemoApp/UltraCanvasSpellCheckerExamples.cpp`): it types example
+mistakes by itself, in the language of the dictionary you pick.
 
 ```cpp
 #include "UltraCanvasSpellChecker.h"
@@ -193,14 +237,22 @@ corrected half back where it stood, corrects several (`corss-platfrom`), and
 leaves one that resembles nothing in the dictionary as typed (`UltraCanvas-baesd`:
 *UltraCanvas-based*).
 
-`SpellCheckText::SortByCloseness(typed, suggestions)` does the sorting, for a
-list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
+`SpellCheckText::SortByCloseness(typed, suggestions, language)` does the sorting,
+for a list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
 [the numbers](#correcting-words-as-they-are-typed) - and where that is the same
 for several puts the likelier one first: a letter left out, above all a silent
-*h*, then one vowel typed for another. Two words for one come behind the rest,
-and what is still equal keeps the dictionary's order. On 10 400 known English
-misspellings the word meant is the first one for 95 of 100 (90 in the
-dictionary's order), and for 93 of 100 short, common ones (76).
+*h*, then one vowel typed for another. Two words for one come behind the rest.
+With a language, a common word comes before a rare one about as close (27
+languages have a list of them: `SpellCheckCommonWords.cpp`). What is still equal
+keeps the dictionary's order.
+
+The very letters that were typed, in another order, are one slip, also when they
+are mixed up over up to four places: `fitler` offers *filter* before *fitter*,
+`dymanic` *dynamic*. As *many* letters as were typed is no reason by itself: the
+most frequent slips are a letter left out and one typed twice. On 3754
+misspellings that people had corrected in their own texts (GitHub Typo Corpus,
+English) the word meant is the first one for 71 of 100, and would be for 47 if
+the words of the same length came first.
 
 ## Correcting words as they are typed
 
@@ -213,9 +265,9 @@ spell.onSpellAutoCorrectChange = [](bool on) { /* keep it in the settings */ };
 
 `BuildSpellCheckMenu()` has the same switch as *Correct Spelling as You Type*
 (`SpellMenuOptions::showAutoCorrectToggle`, `autoCorrectLabel`). That is all an
-application has to do: `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
-`UltraCanvasSpreadsheet` correct while their own spell check is on. One of them
-is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
+application has to do: `UltraCanvasTextArea`, `UltraCanvasTextInput`,
+`UltraCanvasRichTextEdit` and `UltraCanvasSpreadsheet` correct while their own
+spell check is on. One of them is left out with `SetAutoCorrectEnabled(false)` on the element - UltraTexter
 does so for source code.
 
 **When.** At the character that ends the word: a space, a line break, or
@@ -230,25 +282,43 @@ stays marked, for the user to choose. The correction must be
 - closer to what was typed than any other suggestion, by the way typing goes
   wrong: a missing apostrophe or accent (0.25), two neighbouring letters
   swapped or a doubled letter typed once (0.5), another letter wrong, missing
-  or extra (1; 1.5 for the first one);
+  or extra (1; 1.5 for the first one). Of several as close the one that is far
+  more common is taken - five times as far up the list of common words, or the
+  only one in it - and where none is in it, from five letters on, the only one
+  with the letters that were typed;
+- not a word where a far more common one is nearly as close: `fiter` may be
+  *fitter* or *filter*. The typed letters in another order weigh more than that
+  if they make a common word (`thye`: *they*, not *the*) or the other word has a
+  wrong letter (German `Schritf`: *Schrift*, not *Schritt*);
 - the first suggestion of the dictionary, or closer by far than that one;
-- no further away than `maximumDistance`, and at most 0.5 for a word of up to
+- no further away than `maximumDistance` - unless it has the typed letters in
+  another order over up to four places, in a word of six letters or more, and
+  nothing else is close - and at most 0.5 for a word of up to
   four letters, a capitalised word - a name, more often than not - and one that
-  may be two words run together.
+  may be two words run together - `itcomes` is not made into *incomes*;
+- or the words that a misplaced space would have made of it:
+  [see below](#a-space-in-the-wrong-place).
 
 | Typed | Becomes | |
 |---|---|---|
-| `teh`, `recieve` | `the`, `receive` | letters swapped |
+| `teh`, `recieve`, `fitler`, `fliter` | `the`, `receive`, `filter` | letters swapped |
+| `dymanic`, `envorinment` | `dynamic`, `environment` | the same letters, mixed up |
+| `glas`, `wierd` | `glass`, `weird` | the far more common word, not *gals* or *wired* |
 | `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
 | `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
-| `wich` | stays, marked | *which*, *witch*, *wick*, … |
+| `mor eintelligent`, `t he`, `ofthe` | `more intelligent`, `the`, `of the` | the space in the wrong place |
+| `wich`, `fiter` | stays, marked | *which*, *wish*, *with*, …; *fitter*, *filter* |
 | `Lenz`, `frontend` | stays, marked | a name; two words |
 | `HTTP`, `camelCase`, `abc123` | stays | skipped by the check as well |
 
 The capitals of the word are kept: `Teh` becomes `The`. Words the options skip
 (`shouldSkipRange` included), added or ignored words are never corrected, nor is
 any while most of the text is flagged: it is in another language than the
-dictionary. `GetAutoCorrection(word)` tells what a word would become.
+dictionary. With automatic language detection on, a word that another installed
+dictionary knows is not corrected either while the text has no more than
+`minimumWords` words: *danke* is not made *dance* at the start of a German text
+that is still checked against English. `GetAutoCorrection(word)` tells what a
+word would become.
 
 ```cpp
 SpellAutoCorrectOptions correcting = spell.GetAutoCorrectOptions();
@@ -262,6 +332,60 @@ spell.SetAutoCorrectOptions(correcting);
 after it brings back the word as typed, and that word is not corrected again
 until the program ends (`RejectAutoCorrection`, `ClearRejectedAutoCorrections`).
 It stays marked until it is ignored or added to the dictionary.
+
+### A space in the wrong place
+
+The thumb is a letter too early or too late, comes down inside a word, or
+misses. Once the second word is ended the two are corrected together:
+
+| Typed | Becomes | |
+|---|---|---|
+| `mor eintelligent`, `morei ntelligent` | `more intelligent` | the space a letter too early, too late |
+| `int he`, `lessp owerful` | `in the`, `less powerful` | also when one half, or both, happen to be words |
+| `t he`, `recei ve` | `the`, `receive` | a space inside a word |
+| `ofthe`, `alot` | `of the`, `a lot` | no space |
+| `Walloons and`, `base don` | stays | right as it stands, or may be |
+| `forhead` | stays, marked | *forehead* is as close as *for head* |
+
+A dictionary alone cannot tell: *sand* is a word, and so is almost anything two
+letters long. What was typed and what would stand there are weighed by how
+common the words are, and replaced only when the repair is a thousand times
+likelier, and clearly likelier than any other. Two words must become of one that
+is no word itself, both of them common ones.
+
+That takes a list of the most common words of the language, which 27
+languages have: Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, English,
+Estonian, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian,
+Norwegian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish,
+Swedish, Turkish, Ukrainian and Vietnamese. In any other language only the
+clearest case is put right: two halves that both are no words, and become words.
+
+How well it does, on web text the lists were not made from: 80 to 90 % of the
+moved spaces are put right (Danish and Hungarian over 70 %, Estonian 50 %), 60
+to 90 % of the words with a space inside, and up to 25 % of the missing spaces -
+most pairs are too rare to be sure, and those stay marked. Of 100 000 words, two to
+twenty places are changed, most of them slips the author left.
+
+- The first half has often been corrected by itself by the time the second is
+  there: `importantn` is `important` when `ews` follows. It is remembered as it
+  was typed, so both become `important news`.
+- Half a word may also look like the end of the one before it: `for th` becomes
+  `forth`, and with the `e` that follows `for the`. `error` then covers what
+  stands there, `forth e`.
+- One undo step takes both words back, and neither is touched again.
+- The words of the user - added, ignored, in the replacement list - stay as they
+  are. So do two English words in a text of another language ("such as").
+- Digits, hyphens, a comma or a line break between the two: nothing is done.
+- `correctSpaces = false` in `SpellAutoCorrectOptions` switches all of it off.
+
+The menu of a misspelled word offers these as well, whether or not correcting is
+on: *more intelligent* is the first entry at `mor` and at `eintelligent`, and
+replaces both.
+
+The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (1.2 MB), written by
+`scripts/generate_common_words.py` from any large text of the language. They have
+5000 words each; a misplaced space is weighed by the first 3000, by the rules in
+`UltraCanvas/core/SpellCheckSpacing.cpp`.
 
 ### The replacement list
 
@@ -337,7 +461,8 @@ void NoteField::AfterTyping(size_t caretByte) {
 ```
 
 Replace the word as an undo step of its own that leaves the caret where it is,
-and call `RejectAutoCorrection(word)` when that step is undone.
+and call `RejectAutoCorrection(found.error.word)` when that step is undone. The
+"word" may be two with a space between them.
 
 ## Choosing a correction by keyboard
 
@@ -354,7 +479,8 @@ misspelled word.
 
 Both work in `UltraCanvasTextArea`, `UltraCanvasRichTextEdit` and
 `UltraCanvasSpreadsheet` while their spell check is on, also with the
-application's own menu (`onContextMenu`). The key is one setting for all:
+application's own menu (`onContextMenu`); F7 also in a one-line
+`UltraCanvasTextInput`. The key is one setting for all:
 
 ```cpp
 SpellSuggestionShortcut shortcut;          // F7
@@ -450,14 +576,14 @@ options.shouldSkipRange = [snapshot](size_t startByte, size_t byteLength) -> boo
 | `SpellCheckMode` | `Disabled`, `AsYouType`, `OnDemand`. No `None` — X11 defines it as a macro |
 | `SpellErrorKind` | `Misspelled`, `RepeatedWord`, `Capitalization` |
 | `SpellErrorMarkStyle` | `WavyUnderline`, `DottedUnderline`, `SolidUnderline`, `Highlight` |
-| `SpellError` | One flagged word: byte, codepoint **and** line/column offsets, plus `word`, `kind`, `suggestions` |
+| `SpellError` | One flagged word: byte, codepoint **and** line/column offsets, plus `word`, `kind`, `suggestions`, and the words that stand a single space before and behind it: `wordBefore`, `wordAfter` |
 | `SpellCheckOptions` | Skip rules, suggestion policy, and the `shouldSkipRange` veto hook |
 | `SpellCheckResult` | Async result: `contextId`, `jobId`, `languageCode`, `errors`, `checkedWordCount`, `misspelledCount`, and `suggestedLanguage` when automatic detection found a better dictionary |
 | `SpellLanguageDetectionOptions` | Automatic language detection: `enabled` (off by default), `triggerErrorRate` (0.70), `acceptErrorRate` (0.15), `minimumWords`, `maximumSampleWords` |
 | `SpellLanguageGuess` | What `DetectLanguage()` found: `languageCode`, `errorRate`, `sampledWords` |
 | `SpellCheckStyle` | Mark style, colours, wave geometry, stroke width |
-| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0) |
-| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed), `correction` |
+| `SpellAutoCorrectOptions` | Correcting as you type: `enabled` (off by default), `minimumWordLength` (3), `maximumDistance` (1.0), `correctSpaces` (on) |
+| `SpellAutoCorrection` | What `QueueAutoCorrection()` hands back: `contextId`, `text`, `error` (the word as typed; two with the space between them when that was in the wrong place), `correction` |
 | `SpellSuggestionShortcut` | The key that opens the suggestions: `key` (F7), `ctrl`, `shift`, `alt`, `meta`; `Matches(event)`, `ToText()` |
 | `SpellReplacement` | A pair of the replacement list: `typed`, `replacement` |
 | `SpellMenuOptions` | Labels and section toggles for `BuildSpellCheckMenu()` |
@@ -560,7 +686,9 @@ textArea->onSpellLanguageSuggested = [](const std::string& languageCode) {
 ```
 
 A detection is not repeated at every keystroke: per element, its finding is
-remembered until the text has grown by half or the language changes. Switch
+remembered until the text has grown by half or the language changes. One that
+found no language while the last word was still being typed is repeated as soon
+as that word is whole, because half a word is in no dictionary. Switch
 only for the element the user is working in - two open documents in two
 languages would otherwise take turns switching the shared dictionary back and
 forth. UltraTexter acts only on the active tab.
@@ -654,7 +782,16 @@ static std::vector<MenuItemData> BuildSuggestionMenuItems(
     const SpellError& error,
     std::function<void(const std::string&)> onApply,
     std::function<void()> onRecheck = nullptr);
+static std::vector<MenuItemData> BuildCorrectionMenuItems(
+    const SpellError& error,
+    std::function<void(const SpellError& replaced, const std::string& replacement)> onApply,
+    std::function<void()> onRecheck = nullptr);
 ```
+
+`BuildCorrectionMenuItems` is the one to use: it also offers what the word was
+meant to be [together with its neighbour](#a-space-in-the-wrong-place), and so
+tells `onApply` what to replace - `error`, or one that covers both words. The
+elements build their menus with it. `BuildSuggestionMenuItems` keeps to the word.
 
 ### Text utilities — `namespace SpellCheckText`
 ```cpp
@@ -675,7 +812,8 @@ const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors, size
 const SpellError* FindPreviousError(const std::vector<SpellError>& errors, size_t startByte);
 bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord);
 double CorrectionDistance(const std::string& typed, const std::string& correction);
-void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions);
+void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions,
+                     const std::string& languageCode = std::string());
 }
 ```
 
@@ -716,7 +854,10 @@ That is the whole integration: the element queues on every edit, drains and
 draws while rendering, and offers suggestions on right-click. Between an edit
 and the result for it, the marks it already has are carried across the edit
 with `SpellCheckText::RebaseErrors()`; a result for an older job than the last
-one queued is ignored. `UltraCanvasRichTextEdit` does the same.
+one queued is ignored. `UltraCanvasRichTextEdit` does the same, and so does the
+one-line `UltraCanvasTextInput`, whose right-click menu has Cut, Copy and Paste
+below the suggestions; see
+[UltraCanvasTextInputExamples.md](UltraCanvasTextInputExamples.md#spell-checking).
 
 ### Taking over the right-click menu
 
@@ -732,10 +873,10 @@ textArea->onContextMenu = [this](const UCEvent& event) -> bool {
                                                                   event.pointer.y)) {
         // Copy it: applying a suggestion rebuilds the list `hit` points into.
         const SpellError error = *hit;
-        for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+        for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(
                  error,
-                 [this, error](const std::string& word) {
-                     textArea->ApplySpellSuggestion(error, word);
+                 [this](const SpellError& replaced, const std::string& replacement) {
+                     textArea->ApplySpellSuggestion(replaced, replacement);
                  })) {
             items.push_back(std::move(item));
         }
@@ -797,8 +938,9 @@ UltraCanvasSpellChecker::Instance().SetStyle(SpellCheckStyle::FromTheme(UltraCan
 
 | Test | What it covers |
 |---|---|
-| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
+| `Tests/SpellCheckerTest.cpp` | Tokenizer, skip rules, the order of the suggestions, which words are corrected and which are not, a space in the wrong place, the replacement list and its file, the suggestion key, language names, dictionary, async queue, rebasing errors across an edit, language detection (against a word-list backend, so no dictionary is needed), shutdown. Framework-independent |
 | `Tests/TextAreaSpellCheckTest.cpp` | The element: results reaching it, byte-offset → screen-rectangle mapping, applying a suggestion, words corrected while typing and taken back, the suggestions by keyboard. Needs a display; runs under Xvfb. `RichTextEditElementTest` (with the replacement list's window) and `SpreadsheetEntryWindowTest` do the same for those elements |
+| `Tests/TextInputSpellCheckTest.cpp` | The one-line field: marks, the menu by mouse and by F7, words corrected while typing and taken back, and what is never checked - a password above all. Has a dictionary of its own; needs a display |
 | `Tests/TexterMarkdownSpellRangesTest.cpp` | UltraTexter's markdown skip scanner: what counts as code, a link target, math or front matter. No dictionary or display needed |
 
 Both skip rather than fail when no dictionary (or no display) is present.
@@ -812,5 +954,6 @@ xvfb-run -a ./build/bin/TextAreaSpellCheckTest
 ## See also
 
 - [UltraCanvasTextAreaExamples.md](UltraCanvasTextAreaExamples.md) — the element integration
+- [UltraCanvasTextInputExamples.md](UltraCanvasTextInputExamples.md#spell-checking) — in a one-line field
 - [UltraCanvasMenu.md](UltraCanvasMenuExamples.md) — `MenuItemData`, radio groups, lambda-provided submenus
 - [../Dependencies.md](../Dependencies.md) — installing hunspell / enchant and dictionaries

@@ -7,10 +7,6 @@
 // comes back as a PluginError result that names the call and the reason.
 // Header-only, so every plug-in DSO carries its own copy (the plug-in import
 // check stays clean).
-// Version: 0.2.0 - GuardedHandle, for the connect / open entry points of the
-//                  messaging, streaming and remote-shell plug-ins
-// Version: 0.1.0 - moved here from the JMAP plug-in's JmapCore.h, for the
-//                  IMAP, SMTP and POP3 plug-ins too
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

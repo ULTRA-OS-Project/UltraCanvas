@@ -1,10 +1,9 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineHeatmapChart.cpp
 // Heatmap / matrix chart on the chart engine.
-// Version: 1.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineHeatmapChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "Plugins/Charts/UltraCanvasHexLayout.h"
 #include <algorithm>
 #include <cmath>
@@ -332,22 +331,15 @@ bool UltraCanvasEngineHeatmapChart::IsCellVisible(int col, int row) const {
 std::string UltraCanvasEngineHeatmapChart::FormatCell(double v) const {
     if (std::isnan(v)) return "NaN";
     if (valueFormatter) return valueFormatter(v);
-    std::ostringstream out;
     if (std::abs(v) < 1e-12) v = 0.0;        // no "-0.000" from a round trip
     if (v != 0.0 && std::abs(v) < 0.01) {
         // A log key reaches far below what fixed decimals can show: three
         // significant digits (2.59e-06), as the legacy colour bar printed.
-        out << std::setprecision(3) << v;
-        return out.str();
+        return ChartNumberShort(v, 3);
     }
-    if (std::abs(v - std::round(v)) < 1e-9 && std::abs(v) < 1e7) {
-        out << std::fixed << std::setprecision(0) << v;
-    } else {
-        const double magnitude = std::abs(v);
-        out << std::fixed << std::setprecision(magnitude >= 100.0 ? 1 : (magnitude >= 1.0 ? 2 : 3))
-            << v;
-    }
-    return out.str();
+    if (std::abs(v - std::round(v)) < 1e-9 && std::abs(v) < 1e7) return ChartNumber(v, 0);
+    const double magnitude = std::abs(v);
+    return ChartNumber(v, magnitude >= 100.0 ? 1 : (magnitude >= 1.0 ? 2 : 3));
 }
 
 std::string UltraCanvasEngineHeatmapChart::ColumnLabel(int col) const {

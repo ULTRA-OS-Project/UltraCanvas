@@ -12,14 +12,13 @@
 // Videos) carry icons of their own without anything being stored here — those
 // live in `media/icons` and are resolved by UltraFilerWindow. This class only
 // holds what the user set, which is also why it wins over them.
-// Version: 1.0.0
-// Last Modified: 2026-09-04
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraFilerSettings.h"
 
 #include "UltraCanvasImage.h"   // SaveImageFileAsQoi
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -62,13 +61,13 @@ public:
     bool SetFromImage(const std::string& folderPath, const std::string& imagePath,
                       std::string& error) {
         if (folderPath.empty() || imagePath.empty()) {
-            error = "No folder or image given.";
+            error = Tr("No folder or image given.");
             return false;
         }
         std::error_code ec;
         std::filesystem::create_directories(UltraCanvas::PathFromUtf8(GetIconsDirectory()), ec);
         if (ec) {
-            error = "Cannot create " + GetIconsDirectory() + ": " + ec.message();
+            error = TrF("Cannot create {0}: {1}", GetIconsDirectory(), ec.message());
             return false;
         }
 

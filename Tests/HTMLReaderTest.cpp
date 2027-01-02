@@ -1,39 +1,7 @@
 // Tests/HTMLReaderTest.cpp
 // Unit tests for the HTMLReader module (parser, CSS subset, style resolver).
 // Framework-independent: builds against the HTMLReader sources only.
-// Version: 1.23.0 - where a node was read (sourceStart / sourceEnd); SourceText: a line's text mapped back
-//                  onto the source, and the fewest bytes rewritten for an edit
-// Version: 1.22.0 - several threads parse inline <svg> / <math> at once (UltraFiler's
-//                  thumbnail workers crashed in the foreign-name tables)
-// Version: 1.21.0 - nesting depth capped (kMaxTreeDepth); flex and grid properties: display, the flex shorthand, alignment,
-//                  gaps, grid templates (repeat, minmax, auto-fill, areas), grid lines
-// Version: 1.20.0 - the newline right after <pre> / <listing> / <textarea>
-// Version: 1.19.0 - foreign content: inline <svg> / <math> keep their vocabulary's case
-// Version: 1.18.0 - the selector matcher on a tree that is not the DOM (an SVG-shaped one)
-// Version: 1.17.0 - the !important cascade: inline !important beats a style
-//                  sheet's !important (a newsletter's white button text)
-// Version: 1.16.0 - merged with main's 1.4.0-1.7.0
-// Version: 1.15.0 - letter-spacing
-// Version: 1.14.0 - doctype / quirks mode; line-height kept; overflow
-// Version: 1.13.0 - height in percent
-// Version: 1.12.0 - min / max width and height in percent
-// Version: 1.11.0 - max-width in percent
-// Version: 1.10.0 - min-width, min-height, max-height
-// Version: 1.9.0 - box-sizing
-// Version: 1.8.0 - borders per side
-// Version: 1.7.0 - border-radius %, <img border>, border currentColor
-// Version: 1.6.0 - object-fit, object-position
-// Version: 1.5.0 - background-repeat
-// Version: 1.4.0 - background-position
 // From main:
-// Version: 1.7.0 - structural pseudo-classes
-// Version: 1.6.0 - attribute selectors
-// Version: 1.5.0 - a later width declaration replaces an earlier one
-// Version: 1.4.0 - width/height="auto" on <img> is no size
-// Version: 1.3.0 - @media, <style media>, background layers, margin: auto
-// Version: 1.2.0 - every HTML 4 entity; mail table attributes; a:link
-// Version: 1.1.0 - CSS number shapes (exponents, leading dot, sign)
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLParser.h"

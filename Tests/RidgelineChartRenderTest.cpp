@@ -7,14 +7,12 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, the cases are also written there as
 // PNGs for a person to look at.
 //
-// Version: 1.1.0 - Phase 2: series, legend, marks, bands, highlight, click
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -369,6 +367,8 @@ void TestHistogramAndClock() {
 } // namespace
 
 int main() {
+    // English numbers, whatever machine the test runs on.
+    UltraCanvas::UltraLocalisation::OverrideSystemFormats(UltraCanvas::UltraLocalisation::LanguageFormats("en"));
     std::cout << "UltraCanvas ridgeline chart\n";
     TestRows();
     TestOverlap();

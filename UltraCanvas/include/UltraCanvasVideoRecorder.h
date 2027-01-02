@@ -1,7 +1,5 @@
 // include/UltraCanvasVideoRecorder.h
 // Non-visual cross-platform video capture (camera recording) engine
-// Version: 0.1.0
-// Last Modified: 2026-06-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEORECORDER_H
@@ -66,10 +64,22 @@ public:
     // ===== PREVIEW (UI thread) =====
     UCVideoFramePtr GetPreviewFrame() const;  // most recent live camera frame
 
+    // ===== LIGHT AND ZOOM (UI thread) =====
+    // What the open camera has, for the preview and the recording alike: a
+    // phone's camera has a light beside it and can zoom; a computer's has
+    // neither here, and says so - ask before offering them. An Open() starts
+    // with the light off and at 1.0.
+    bool HasTorch() const;                    // false while no camera is open
+    bool SetTorch(bool on);                   // false when it has no light
+    bool IsTorchOn() const;
+    double GetMaxZoom() const;                // 1.0: this camera cannot zoom
+    bool SetZoom(double factor);              // brought into 1.0 .. GetMaxZoom()
+    double GetZoom() const;
+
     // ===== STATE =====
     VideoRecordingState GetState() const;
     double GetElapsed() const;                // seconds since Start()
-    const std::string& GetLastError() const;
+    std::string GetLastError() const;
     const VideoCaptureConfig& GetConfig() const;
 
     // ===== CONFIG =====

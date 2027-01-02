@@ -1,35 +1,6 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
-// Version: 3.13.0 - the file dialog hands the picture's pixels (FileDialogConfig::picturePixels) to the
-//                  save settings it opens, for their preview
-// Version: 3.12.1 - ShowModal finds the window it opens over with FindActiveWindow (the same
-//                   lookup)
-// Version: 3.12.0 - the file dialog's tree opens with UltraFiler's pinned folders (its tree's
-//                  "Pinned" section, UltraCanvasFilerPins.h) above the places and drives
-// Version: 3.11.4 - the file dialog in the dark look: Home, Computer, Up, Settings and the view
-//                  glyphs drawn in the text colour (they were black on the dark panel), the path
-//                  breadcrumb in the theme's colours, the view tooltip through Tr
-// Version: 3.11.3 - the width the footer row needs sticks: laid out at it, kept by the height step
-// Version: 3.11.2 - the file dialog's captions, its Home folder, messages and tooltips go through Tr
-// Version: 3.11.1 - the Save dialog's "Drag to Folder" caption wraps onto two lines instead of being cut
-// Version: 3.11.0 - an input dialog's iconAboveInput: a picture centred above its field, in the
-//                  message colour (the Unlock dialog's lock)
-// Version: 3.10.0 - a SetStyle that changes only the type sizes keeps the dialog following the theme
-//                  (the Filer's and the Save settings' dialogs stopped following when they set
-//                  their fonts), and a theme change keeps the sizes set: the message and details
-//                  sizes by hand, the buttons' buttonFontSize over ButtonStyle::FromTheme's; the
-//                  message stays on the dialog's panel through a theme change (it took the
-//                  theme's well, a box behind the text)
-// Version: 3.9.4 - a destructive answer beside the default one (Delete permanently) is the theme's
-//                  button outlined in the theme's danger colour: it was a fixed light pink fill
-//                  with dark red text in a dark dialog too
-// Version: 3.9.3 - the Save dialog opens a type's Settings at its own type size
-// Version: 3.9.2 - nor by a popup's own window
-// Version: 3.9.1 - a dialog without a parent is not placed by the tooltip's window
-// Version: 3.9.0 - ModalDialogStyle::FromTheme, ApplyTheme
-// Version: 3.8.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModalDialog.h"
@@ -1715,14 +1686,6 @@ namespace UltraCanvas {
             return !name.empty() && name[0] == '.';
         }
 
-        bool LessIgnoringCase(const std::string& a, const std::string& b) {
-            return std::lexicographical_compare(
-                    a.begin(), a.end(), b.begin(), b.end(),
-                    [](unsigned char x, unsigned char y) {
-                        return std::tolower(x) < std::tolower(y);
-                    });
-        }
-
         // The sub-folders of `folder`, sorted as the user reads them.
         std::vector<std::string> SubFolderNames(const std::string& folder, bool showHidden) {
             std::vector<std::string> names;
@@ -1735,7 +1698,9 @@ namespace UltraCanvas {
                 if (!showHidden && IsHiddenName(name)) continue;
                 names.push_back(std::move(name));
             }
-            std::sort(names.begin(), names.end(), LessIgnoringCase);
+            std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+                return UltraLocalisation::CompareText(a, b) < 0;
+            });
             return names;
         }
 
@@ -1783,8 +1748,8 @@ namespace UltraCanvas {
         constexpr int kFileDialogLabelHeight = 18;
         constexpr int kFileDialogLabelGap = 4;
         constexpr int kFileDialogPadding = 20;
-        constexpr float kFileDialogCornerRadius = 4.0f;
-        constexpr float kFileDialogFrameRadius = 8.0f;
+        constexpr float kFileDialogCornerRadius = ThemeRadius::Control;
+        constexpr float kFileDialogFrameRadius = ThemeRadius::Surface;
         constexpr int kFileDialogMaxColumn = 2000;
 
         // The name the running application registered with
@@ -3255,8 +3220,12 @@ namespace UltraCanvas {
         // The whole path on hover, which a collapsed strip does not show.
         pathBreadcrumb->SetTooltip(currentDirectory);
         if (currentDirectory.empty()) return;
+        FolderBreadcrumbOptions options;
+        options.folderMenu = [strip = pathBreadcrumb.get()](const std::string& folder) {
+            return FolderPathMenu(folder, strip);
+        };
         BuildFolderBreadcrumb(pathBreadcrumb.get(), currentDirectory,
-                              [this](const std::string& folder) { GoToDirectory(folder, true); });
+                              [this](const std::string& folder) { GoToDirectory(folder, true); }, options);
     }
 
     void UltraCanvasFileDialog::ShowDrivesMenu() {

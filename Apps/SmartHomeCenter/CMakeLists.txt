@@ -11,7 +11,6 @@
 # the device icons and the network map, so a device looks the same here as
 # in them.
 #
-# Version: 0.2.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

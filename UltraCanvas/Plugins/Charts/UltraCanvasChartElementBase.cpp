@@ -1,25 +1,9 @@
 // Plugins/Charts/UltraCanvasChartElementBase.cpp
 // Base class for all chart elements with common functionality
-// Version: 1.3.3 - the empty state's detail wraps onto up to three lines instead of being cut off
-// Version: 1.3.2 - the title, the axis labels and the value labels at the theme's text size (ThemeTextScale):
-//                  they were a fixed 16 pt and 10 pt whatever the desktop's font size or text scale; the
-//                  title centred by its measured width (it was placed by its length in characters)
-// Version: 1.3.1 - the empty-state message in the theme's interface font at its Body size, the detail at its
-//                  Caption size, each on a line of that text's height: they were a fixed 14 pt and 12 pt in
-//                  whatever font the context had, larger than every text around a chart under a 9 pt desktop
-//                  font and blind to the text scale
-// Version: 1.3.0 - the axes, their labels, the title and the plot's outline in axisColor / plotBorderColor
-// Version: 1.2.2 - a left press or release is taken only when it starts or ends a
-//                  pan; any other goes on to the parent
-// Version: 1.2.1 - the hover ring sits on the point in DataLabel mode
-// Version: 1.2.0 - x-axis zoom and pan that work (charts opt in); the wheel and
-//                  drags are left to the parent when nothing zooms; plot area
-//                  recomputed on every resize
-// Version: 1.1.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasChartElementBase.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTheme.h"
 #include <algorithm>
@@ -498,15 +482,11 @@ namespace UltraCanvas {
     namespace {
         // `value` with at most `maxDecimals` decimals, trailing zeros dropped.
         std::string TrimmedNumber(double value, int maxDecimals) {
-            char text[64];
-            std::snprintf(text, sizeof text, "%.*f", maxDecimals, value);   // locale-ok: a label the person reads
-            std::string s = text;
-            const size_t mark = s.find_first_of(".,");
-            if (mark != std::string::npos) {
-                while (!s.empty() && s.back() == '0') s.pop_back();
-                if (!s.empty() && (s.back() == '.' || s.back() == ',')) s.pop_back();
-            }
-            if (s == "-0") s = "0";
+            std::string s = ChartNumber(value, maxDecimals);
+            const std::string mark = UltraLocalisation::DecimalSeparator();
+            if (maxDecimals <= 0 || s.find(mark) == std::string::npos) return s;
+            while (s.back() == '0') s.pop_back();
+            if (s.ends_with(mark)) s.resize(s.size() - mark.size());
             return s;
         }
     }
@@ -572,12 +552,7 @@ namespace UltraCanvas {
     }
 
     std::string ChartAxisTicks::Format(double value) const {
-        char text[64];
-        std::snprintf(text, sizeof text, "%.*f", decimals, value / unitDivisor);   // locale-ok: a label the person reads
-        std::string s = text;
-        // A value that rounds to zero is zero, not "-0".
-        if (!s.empty() && s[0] == '-' && s.find_first_not_of("-0.,") == std::string::npos) s.erase(0, 1);
-        return s + unitSuffix;
+        return ChartNumber(value / unitDivisor, decimals) + unitSuffix;
     }
 
     void UltraCanvasChartElementBase::DrawSelectionIndicators(IRenderContext* ctx) {

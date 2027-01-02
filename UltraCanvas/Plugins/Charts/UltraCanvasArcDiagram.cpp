@@ -1,10 +1,5 @@
 // UltraCanvasArcDiagram.cpp
 // Arc diagram — nodes on a baseline, edges as cubic Bezier arcs above/below
-// Version: 1.1.1 - hover and clicks hit-test in local space (they were offset
-//                  by the diagram's position in its parent); presses and
-//                  clicks on the empty area are the diagram's
-// Version: 1.1.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 // Changes: P1 degree sizing, P2 vertical labels, P3 opacity weight, P4 semicircle mode,
 //          P5 axis arrow, P6 mid-arc arrowhead, P7 self-loops, P8 parallel bundles,
@@ -12,9 +7,9 @@
 //          P11 connected-edge highlight on node hover/select,
 //          P12 auto value/percentage label at arc apex (zenit),
 //          P13 focus mode — dim non-involved nodes/arcs/labels to a user-defined gray
-// V1.1.0: legend: migrated to the shared ChartLegend component
 
 #include "Plugins/Diagrams/UltraCanvasArcDiagram.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -232,15 +227,14 @@ namespace UltraCanvas {
     std::string UltraCanvasArcDiagram::FormatArcValueLabel(float weight) const {
         std::ostringstream ss;
         int decimals = std::max(0, style.arcValueDecimals);
-        ss << std::fixed << std::setprecision(decimals);
         switch (style.arcValueDisplay) {
             case ArcValueDisplay::Value:
-                ss << weight;
+                ss << ChartNumber(weight, decimals);
                 break;
             case ArcValueDisplay::Percentage: {
                 float pct = (totalEdgeWeight > 0.0f)
                             ? (weight / totalEdgeWeight) * 100.0f : 0.0f;
-                ss << pct << "%";
+                ss << ChartNumber(pct, decimals) << "%";
                 break;
             }
             default:
@@ -993,7 +987,7 @@ namespace UltraCanvas {
                         std::ostringstream ss;
                         ss << n.label;
                         if (n.value != 1.0f)
-                            ss << " (" << std::fixed << std::setprecision(1) << n.value << ")";
+                            ss << " (" << ChartNumber(n.value, 1) << ")";
                         tooltipText    = ss.str();
                         tooltipX       = localX;
                         tooltipY       = localY;
@@ -1011,7 +1005,7 @@ namespace UltraCanvas {
                            << (e.directed ? " \u2192 " : " \u2014 ")
                            << (ti >= 0 ? nodes[ti].label : e.targetId);
                         if (e.weight != 1.0f)
-                            ss << " : " << std::fixed << std::setprecision(2) << e.weight;
+                            ss << " : " << ChartNumber(e.weight, 2);
                         tooltipText    = ss.str();
                         tooltipX       = localX;
                         tooltipY       = localY;

@@ -72,44 +72,11 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
-// Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
-//                  other programs' counts (DesktopNoticeKind), and it comes back as published
-// Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
-//                  ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and
-//                  an account that already runs instead still goes beside and back
-// Version: 1.14.2 - Windows: the kind of a package's application by its manifest (Settings is
-//                  drawn by the shell's host, a packaged desktop program by itself), and no
-//                  Settings started where nobody would draw it
-// Version: 1.14.1 - Windows: the display settings are offered exactly while someone holds the
-//                  shell window (Settings is a Store application)
-// Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
-//                  goes back to 0 with a key press
-// Version: 1.13.2 - every screen of ListScreens has a scale
-// Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
-//                  exit code, so a slow runner and a child that died read apart
-// Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
-//                  a minimized window off the screen
-// Version: 1.12.0 - ShowWindowThumbnail: a minimized window's live thumbnail (Windows), none elsewhere
-// Version: 1.11.1 - Windows: SetVirtualDesktopCount adds desktops now (Win+Ctrl+D); the test checks the
-//                  current count is accepted and a smaller one refused, and adds none
-// Version: 1.11.0 - the session lock, a popup and a panel placed by their parent,
-//                   a file drag and a GL surface on Wayland
-// Version: 1.10.0 - the portals (--portals, a fake portal of this test's own), the
-//                   virtual desktops and RaiseAndFocus on Wayland
-// Version: 1.9.0 - the Wayland backend under a compositor: the window list, the
-//                  monitor, activation and closing, the layer shell's reserved edges
-// Version: 1.8.1 - the X11 checks are left out of a Wayland build of the framework
-// Version: 1.8.0 - two RandR monitors under Xvfb: ListScreens and the per-monitor struts;
-//                  the lock, session and loudspeaker calls
-// Version: 1.7.0 - the Linux notification area (--tray)
-// Version: 1.6.0 - the X11 backend on a real display; Stop() within seconds
-// Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
-// Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
-// Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasDesktopShellBackend.h"   // MonitorModelFromEdid
+#include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasSystemPower.h"
 
 #include <algorithm>
@@ -135,6 +102,9 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"   // GetExecutableDir
 #include "DisplayRequired.h"
+#if defined(__linux__) && !defined(__ANDROID__)
+#include "UltraCanvasLinuxDeviceProbes.h"   // the cameras' switch (OS/Linux, internal)
+#endif
 
 #if defined(_WIN32)
 // Shell_NotifyIconGetRect and NOTIFYICONDATAW's newest fields are declared
@@ -161,7 +131,11 @@
 #  define DESKTOPSHELLTEST_X11 1
 #  include <X11/Xlib.h>
 #  include <X11/Xatom.h>
+#  include <X11/extensions/XInput2.h>
 #  include <X11/extensions/Xrandr.h>
+#  include <X11/keysym.h>
+#  include <dlfcn.h>
+#  include <poll.h>
 #  include <unistd.h>
 #  if defined(DESKTOPSHELLTEST_HAVE_GIO)
 #    include <gio/gio.h>
@@ -200,6 +174,67 @@ void Check(bool condition, const std::string& what) {
     ++g_checks;
     std::printf("  %s  %s\n", condition ? "PASS" : "FAIL", what.c_str());
     if (!condition) ++g_failures;
+}
+
+// The EDID a monitor of that name sends: the base block's header, and among
+// its descriptors the name's behind one that holds other text. "" leaves the
+// name's out.
+std::vector<unsigned char> EdidNamed(const std::string& name) {
+    std::vector<unsigned char> edid(128, 0);
+    for (int i = 1; i <= 6; ++i) edid[static_cast<size_t>(i)] = 0xFF;
+    const auto describe = [&edid](size_t at, unsigned char kind, const std::string& text) {
+        edid[at + 3] = kind;
+        for (size_t i = 0; i < 13; ++i) {
+            edid[at + 5 + i] = i < text.size() ? static_cast<unsigned char>(text[i]) : i == text.size() ? '\n' : ' ';
+        }
+    };
+    edid[54] = 0x02;                    // the first is a video mode, whose
+    edid[57] = 0xFC;                    // bytes may look like a name's kind
+    describe(72, 0xFF, "SERIAL-0815");
+    if (!name.empty()) describe(90, 0xFC, name);
+    return edid;
+}
+
+// The same with a size: whole centimetres in the block's head, millimetres in
+// its first video mode.
+std::vector<unsigned char> EdidSized(int centimetresAcross, int centimetresDown, int millimetresAcross,
+                                     int millimetresDown) {
+    std::vector<unsigned char> edid = EdidNamed("DELL U2720Q");
+    edid[21] = static_cast<unsigned char>(centimetresAcross);
+    edid[22] = static_cast<unsigned char>(centimetresDown);
+    edid[54 + 12] = static_cast<unsigned char>(millimetresAcross & 0xFF);
+    edid[54 + 13] = static_cast<unsigned char>(millimetresDown & 0xFF);
+    edid[54 + 14] = static_cast<unsigned char>((millimetresAcross >> 8) << 4 | millimetresDown >> 8);
+    return edid;
+}
+
+// What MonitorSizeFromEdid reads there: "597x336", "none".
+std::string EdidSize(const std::vector<unsigned char>& edid) {
+    int width = -1, height = -1;
+    const bool found = DesktopShellBackend::MonitorSizeFromEdid(edid.data(), edid.size(), width, height);
+    if (!found) return width == 0 && height == 0 ? "none" : "none, but " + std::to_string(width);
+    return std::to_string(width) + "x" + std::to_string(height);
+}
+
+// A screen of that resolution, for a size.
+DesktopScreenInfo ScreenOf(int width, int height, float scale = 1.0f) {
+    DesktopScreenInfo screen;
+    screen.width = width;
+    screen.height = height;
+    screen.scale = scale;
+    screen.pixelWidth = static_cast<int>(static_cast<float>(width) * scale);
+    screen.pixelHeight = static_cast<int>(static_cast<float>(height) * scale);
+    return screen;
+}
+
+std::string SizeOf(const DesktopScreenInfo& screen) {
+    return std::to_string(screen.widthMillimetres) + "x" + std::to_string(screen.heightMillimetres);
+}
+
+void PrintMeasures(const DesktopScreenInfo& screen) {
+    std::printf("  (screen \"%s\" \"%s\": %d x %d, %d x %d pixels, %d x %d mm, %.1f inches, %.0f DPI)\n", screen.name.c_str(),
+                screen.model.c_str(), screen.width, screen.height, screen.pixelWidth, screen.pixelHeight,
+                screen.widthMillimetres, screen.heightMillimetres, screen.DiagonalInches(), screen.Dpi());
 }
 
 void SetEnv(const char* name, const std::string& value) {
@@ -702,6 +737,26 @@ int WaylandTwoWindowsChild(const std::string& title) {
     a->Show();
     b->Show();
     app.StartTimer(1500, false, [a](TimerId) { a->RaiseAndFocus(); });
+    SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
+    app.Run();
+    return 0;
+}
+
+// --wayland-again <title>: a window that hides itself after a second and a
+// half and shows itself again a second and a half later. Open until it is
+// closed or a minute passes.
+int WaylandAgainChild(const std::string& title) {
+    UltraCanvasApplication app;
+    if (!app.Initialize("DesktopShellTest")) return 2;
+    WindowConfig config;
+    config.width = 320;
+    config.height = 200;
+    config.title = title;
+    auto window = CreateWindow(config);
+    if (!window) return 3;
+    window->Show();
+    app.StartTimer(1500, false, [window](TimerId) { window->Hide(); });
+    app.StartTimer(3000, false, [window](TimerId) { window->Show(); });
     SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
     app.Run();
     return 0;
@@ -1248,6 +1303,131 @@ void DeleteRootProperty(Display* display, const char* name) {
     XDeleteProperty(display, DefaultRootWindow(display), XInternAtom(display, name, False));
     XFlush(display);
 }
+
+// The Super key as a window manager with an overview of its own holds it
+// (Mutter, Muffin, Xfce's): a synchronous passive grab, given up with the
+// event let through as soon as another key comes.
+class SuperKeyHolder {
+    static constexpr int kCoreKeyboard = 3;   // the server's, on every X server
+
+public:
+    SuperKeyHolder() : display_(XOpenDisplay(nullptr)) {
+        int major = 2, minor = 2, firstEvent = 0, firstError = 0;
+        XQueryExtension(display_, "XInputExtension", &opcode_, &firstEvent, &firstError);
+        XIQueryVersion(display_, &major, &minor);
+        super_ = XKeysymToKeycode(display_, XK_Super_L);
+        unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+        XIEventMask mask{kCoreKeyboard, sizeof bits, bits};
+        XISetMask(bits, XI_KeyPress);
+        XISetMask(bits, XI_KeyRelease);
+        XIGrabModifiers none[1] = {{0, 0}};
+        held_ = XIGrabKeycode(display_, kCoreKeyboard, super_, DefaultRootWindow(display_), XIGrabModeSync,
+                              XIGrabModeAsync, False, &mask, 1, none) == 0;
+        XSync(display_, False);
+        thread_ = std::thread([this]() { Run(); });
+    }
+    ~SuperKeyHolder() {
+        stop_.store(true);
+        thread_.join();
+        XCloseDisplay(display_);
+    }
+    bool Held() const { return held_; }
+
+private:
+    void Run() {
+        while (!stop_.load()) {
+            pollfd wait{ConnectionNumber(display_), POLLIN, 0};
+            if (XPending(display_) == 0) ::poll(&wait, 1, 20);
+            while (XPending(display_) > 0) {
+                XEvent event;
+                XNextEvent(display_, &event);
+                if (event.xcookie.extension != opcode_ || !XGetEventData(display_, &event.xcookie)) continue;
+                const auto* key = static_cast<const XIDeviceEvent*>(event.xcookie.data);
+                const int allow = key->detail != super_              ? XIReplayDevice
+                                  : event.xcookie.evtype == XI_KeyPress ? XISyncDevice
+                                                                        : XIAsyncDevice;
+                XIAllowEvents(display_, key->deviceid, allow, key->time);
+                XFlush(display_);
+                XFreeEventData(display_, &event.xcookie);
+            }
+        }
+    }
+
+    Display* display_ = nullptr;
+    int opcode_ = 0;
+    int super_ = 0;
+    bool held_ = false;
+    std::atomic<bool> stop_{false};
+    std::thread thread_;
+};
+
+// A tap of the Super key is that key alone. Super+Space - the switching of
+// the keyboard layout, on many desktops - counted as one where the window
+// manager holds the Super key, and there the tap itself did not count.
+// The keys are pressed through XTEST, on a display without a window manager
+// only: on someone's desktop they would do what they do there.
+void TestSuperTap(bool superHeld) {
+    const std::string where = superHeld ? " (a window manager holds the Super key)" : "";
+    Display* display = XOpenDisplay(nullptr);
+    if (!display) return;
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0, after = 0;
+    unsigned char* data = nullptr;
+    XGetWindowProperty(display, DefaultRootWindow(display), XInternAtom(display, "_NET_SUPPORTING_WM_CHECK", False),
+                       0, 1, False, AnyPropertyType, &type, &format, &items, &after, &data);
+    if (data) XFree(data);
+    void* library = dlopen("libXtst.so.6", RTLD_NOW);
+    using FakeKey = int (*)(Display*, unsigned int, Bool, unsigned long);
+    const auto fakeKey = library ? reinterpret_cast<FakeKey>(dlsym(library, "XTestFakeKeyEvent")) : nullptr;
+    const auto fakeButton = library ? reinterpret_cast<FakeKey>(dlsym(library, "XTestFakeButtonEvent")) : nullptr;
+    if (type != None || !fakeKey || !fakeButton) {
+        std::printf("  (%s: the Super key's tap is not tried%s)\n",
+                    type != None ? "a window manager runs" : "no libXtst", where.c_str());
+        XCloseDisplay(display);
+        return;
+    }
+    {
+        std::unique_ptr<SuperKeyHolder> holder;
+        if (superHeld) {
+            holder = std::make_unique<SuperKeyHolder>();
+            Check(holder->Held(), "the Super key is held as a window manager does");
+        }
+        std::atomic<int> taps{0};
+        UltraCanvasGlobalShortcut tap;
+        Check(tap.Start("Super", [&taps]() { ++taps; }), "the Super key is watched" + where);
+        const auto key = [&](KeySym symbol, bool down) {
+            fakeKey(display, XKeysymToKeycode(display, symbol), down ? True : False, 0);
+            XSync(display, False);
+            // As fast as fingers are: the holder has to answer in between.
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        };
+        const auto alone = [&]() {
+            key(XK_Super_L, true);
+            key(XK_Super_L, false);
+        };
+        alone();
+        Check(WaitUntil([&taps]() { return taps.load() == 1; }, 5000), "the Super key alone is a tap" + where);
+        // Each followed by a tap, whose count says that nothing else came.
+        key(XK_Super_L, true);
+        key(XK_space, true);
+        key(XK_space, false);
+        key(XK_Super_L, false);
+        alone();
+        WaitUntil([&taps]() { return taps.load() >= 2; }, 5000);
+        Check(taps.load() == 2, "Super+Space is none" + where);
+        key(XK_Super_L, true);
+        fakeButton(display, 1, True, 0);
+        fakeButton(display, 1, False, 0);
+        XSync(display, False);
+        key(XK_Super_L, false);
+        alone();
+        WaitUntil([&taps]() { return taps.load() >= 3; }, 5000);
+        Check(taps.load() == 3, "nor is a click with the Super key held" + where);
+        FinishesWithin([&tap]() { tap.Stop(); }, 5000, "the watch stops" + where);
+    }
+    XCloseDisplay(display);
+}
 #endif
 
 #if defined(DESKTOPSHELLTEST_X11) && defined(DESKTOPSHELLTEST_HAVE_GIO)
@@ -1624,6 +1804,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "--wayland-window") == 0) return WaylandWindowChild(argv[2], false);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-desktop") == 0) return WaylandWindowChild(argv[2], true);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-two-windows") == 0) return WaylandTwoWindowsChild(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "--wayland-again") == 0) return WaylandAgainChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-lock") == 0) return WaylandLockChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-popup") == 0) return WaylandPopupChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-panel") == 0) return WaylandPanelChild(argv[2]);
@@ -1732,6 +1913,50 @@ int main(int argc, char** argv) {
             why.clear();
             Check(!UltraCanvasDesktopShell::SetAudioOutputMuted(false, &why) && !why.empty(),
                   "and so does muting: " + why);
+        }
+    }
+
+    // ===== A HEADSET OR A LOUDSPEAKER, BY BLUETOOTH OR NOT =====
+    {
+        struct Output {
+            const char* device;
+            DesktopShellBackend::AudioOutputHints hints;   // form factor, port, bus, api, id
+            bool headphones;
+            bool bluetooth;
+        };
+        const Output outputs[] = {
+            // A laptop: the jack is another port of the same sound card.
+            {"Built-in Audio Analog Stereo", {"internal", "analog-output-speaker", "pci", "alsa", "alsa_output.pci"}, false, false},
+            {"Built-in Audio Analog Stereo", {"internal", "analog-output-headphones", "pci", "alsa", "alsa_output.pci"}, true, false},
+            {"Meteor Lake-P Speaker", {"", "[Out] Speaker", "pci", "alsa", "alsa_output.pci"}, false, false},
+            {"Meteor Lake-P Headphones Stereo", {"", "[Out] Headphones", "pci", "alsa", "alsa_output.pci"}, true, false},
+            {"HDA NVidia", {"internal", "hdmi-output-0", "pci", "alsa", "alsa_output.hdmi"}, false, false},
+            // USB: the form factor, or the name where it is not given.
+            {"Jabra EVOLVE 20 MS", {"headset", "analog-output", "usb", "alsa", "alsa_output.usb"}, true, false},
+            {"Corsair VOID Wireless Gaming Headset", {"", "analog-output", "usb", "alsa", "alsa_output.usb"}, true, false},
+            {"USB Audio Device", {"", "analog-output", "usb", "alsa", "alsa_output.usb"}, false, false},
+            // Bluetooth, as PulseAudio and as PipeWire say it.
+            {"WH-1000XM4", {"headphone", "headphone-output", "bluetooth", "bluez", "bluez_sink.AA_BB.a2dp_sink"}, true, true},
+            {"WF-1000XM4", {"headset", "headset-output", "bluetooth", "bluez5", "bluez_output.AA_BB.1"}, true, true},
+            {"JBL Flip 6", {"speaker", "speaker-output", "bluetooth", "bluez5", "bluez_output.AA_BB.1"}, false, true},
+            {"Galaxy Buds2 Pro", {"", "unknown-output", "", "", "bluez_output.AA_BB.1"}, true, true},
+            // Windows: the form factor, the name in the system's language.
+            {"Kopfh\xC3\xB6rer (Realtek(R) Audio)", {"headphone", "", "", "", ""}, true, false},
+            {"Speakers (G733 Gaming Headset)", {"speaker", "", "", "", ""}, true, false},
+            {"Headphones (AirPods Pro)", {"headphone", "", "bluetooth", "", ""}, true, true},
+            {"Lautsprecher (JBL Flip 6)", {"speaker", "", "bluetooth", "", ""}, false, true},
+            {"Speakers / Headphones (Realtek Audio)", {"speaker", "", "", "", ""}, false, false},
+            // A name alone.
+            {"Budster 200", {}, false, false},
+            {"", {}, false, false},
+        };
+        for (const Output& output : outputs) {
+            DesktopAudioOutput read;
+            read.device = output.device;
+            DesktopShellBackend::DescribeAudioOutput(read, output.hints);
+            Check(read.headphones == output.headphones && read.bluetooth == output.bluetooth,
+                  std::string("\"") + output.device + "\" on \"" + output.hints.port + "\" is " +
+                      (output.headphones ? "headphones" : "a loudspeaker") + (output.bluetooth ? " by Bluetooth" : ""));
         }
     }
 
@@ -2016,6 +2241,89 @@ int main(int argc, char** argv) {
         Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
+    // ===== THE MOUSE POINTER OVER A CAPTURE =====
+    {
+        DesktopScreenImage shot;            // 4 x 3, mid-grey, its corner at (10, 20) on the screen
+        shot.x = 10;
+        shot.y = 20;
+        shot.width = 4;
+        shot.height = 3;
+        shot.stride = 4 * 4 + 8;            // padded rows
+        shot.pixels.assign(static_cast<size_t>(shot.stride) * 3, 0x80);
+        auto at = [&shot](int x, int y) { return shot.pixels[static_cast<size_t>(y) * shot.stride + x * 4]; };
+        // 2 x 2: opaque white, nothing, half black (premultiplied), opaque blue
+        const uint32_t pointer[] = {0xFFFFFFFFu, 0x00000000u, 0x12345678u, 0x80000000u, 0xFF0000FFu, 0x12345678u};
+        DesktopShellBackend::DrawPointerImage(shot, 11, 21, 2, 2, pointer, 3);
+        Check(at(1, 1) == 0xFF && at(2, 1) == 0x80, "the pointer: an opaque pixel covers, a transparent one does not");
+        Check(at(1, 2) >= 0x3E && at(1, 2) <= 0x41, "a half transparent one is blended");
+        Check(at(2, 2) == 0xFF && shot.pixels[2 * shot.stride + 2 * 4 + 1] == 0x00, "blue is blue");
+        bool untouched = at(0, 0) == 0x80 && at(3, 2) == 0x80 && at(0, 1) == 0x80 && at(3, 1) == 0x80;
+        for (int y = 0; y < 3; ++y)
+            for (int b = 16; b < shot.stride; ++b)
+                untouched = untouched && shot.pixels[static_cast<size_t>(y) * shot.stride + b] == 0x80;
+        Check(untouched, "and nothing else is touched, a row's padding neither");
+        const std::vector<uint8_t> before = shot.pixels;
+        DesktopShellBackend::DrawPointerImage(shot, 14, 21, 2, 2, pointer, 3);
+        DesktopShellBackend::DrawPointerImage(shot, -500, 21, 2, 2, pointer, 3);
+        DesktopShellBackend::DrawPointerImage(shot, 11, 23, 2, 2, pointer, 3);
+        Check(shot.pixels == before, "a pointer outside the capture draws nothing");
+        DesktopShellBackend::DrawPointerImage(shot, 9, 19, 2, 2, pointer, 3);
+        Check(shot.pixels[0] == 0xFF && shot.pixels[1] == 0x00 && at(1, 0) == 0x80, "one over the corner is cut there");
+    }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+    // ===== THE CAMERAS' SWITCH =====
+    // sysfs as the kernel shows two USB cameras and a mouse, in a folder of
+    // this test's own.
+    {
+        namespace Probes = DesktopShellBackend::LinuxProbes;
+        Probes::CameraPaths paths;
+        const fs::path usb = scratch / "usb";
+        paths.usbDevices = PathToUtf8(usb);
+        paths.videoDevices = PathToUtf8(scratch / "video4linux");
+        paths.nodes = PathToUtf8(scratch / "nodes");
+        const DesktopCameras none = Probes::ReadCameras(paths);
+        std::string why;
+        Check(none.count == 0 && !none.off && !none.switchable && !none.error.empty(), "no camera: " + none.error);
+        Check(!Probes::SwitchCameras(true, why, paths) && !why.empty(), "and none to switch");
+
+        const std::string device = {18, 1, 0, 2, '\xEF', 2, 1, 64, 0x6D, 4, 0x25, 8, 0, 1, 1, 2, 3, 1};
+        const std::string configuration = {9, 2, 40, 0, 2, 1, 0, '\x80', '\xFA'};
+        const std::string video = {9, 4, 0, 0, 1, 14, 1, 0, 0};         // video control
+        const std::string keys = {9, 4, 0, 0, 1, 3, 1, 1, 0};           // a keyboard's
+        auto plug = [&usb](const char* port, const std::string& descriptors, const char* name) {
+            fs::create_directories(usb / port);
+            WriteFile(usb / port / "descriptors", descriptors);
+            WriteFile(usb / port / "authorized", "1\n");
+            WriteFile(usb / port / "product", std::string(name) + "\n");
+        };
+        auto authorized = [&usb](const char* port) {
+            std::ifstream in(usb / port / "authorized");
+            return in.get();
+        };
+        plug("1-2", device + configuration + video, "HD Webcam");
+        plug("1-4.1", device + configuration + keys + video, "Another Webcam");
+        plug("1-3", device + configuration + keys, "A Keyboard");
+        plug("1-2:1.0", device + configuration + video, "an interface, not a device");
+        DesktopCameras cameras = Probes::ReadCameras(paths);
+        Check(cameras.count == 2 && !cameras.off && cameras.switchable && !cameras.asksForPassword &&
+                  cameras.device == "HD Webcam",
+              "two cameras among four entries, switched on, no password where the file may be written");
+        Check(Probes::SwitchCameras(true, why, paths), "the cameras are switched off");
+        cameras = Probes::ReadCameras(paths);
+        Check(cameras.off && cameras.count == 2 && authorized("1-2") == '0' && authorized("1-4.1") == '0',
+              "and read back as off, still counted");
+        Check(authorized("1-3") == '1' && authorized("1-2:1.0") == '1', "the keyboard is not touched");
+        WriteFile(usb / "1-2" / "authorized", "1\n");
+        Check(!Probes::ReadCameras(paths).off, "one of them on again: they are not off");
+        Check(Probes::SwitchCameras(false, why, paths) && authorized("1-2") == '1' && authorized("1-4.1") == '1',
+              "and both are switched on again");
+        Check(!Probes::DescriptorsAreCamera("") && !Probes::DescriptorsAreCamera(std::string("\x00\x04", 2)) &&
+                  !Probes::DescriptorsAreCamera(video.substr(0, 6)),
+              "descriptors that are empty, broken or cut short are no camera");
+    }
+#endif
+
     // ===== THE SCREENSHOT NAME =====
     {
         const std::string path = UltraCanvasDesktopShell::DefaultScreenshotPath();
@@ -2040,6 +2348,80 @@ int main(int argc, char** argv) {
         std::printf("  (native monitor: %s)\n", monitor.IsNative() ? "yes" : "no");
     }
 
+    // ===== WHAT A MONITOR IS CALLED =====
+    {
+        using namespace DesktopShellBackend;
+        const std::vector<unsigned char> dell = EdidNamed("DELL U2720Q");
+        Check(MonitorModelFromEdid(dell.data(), dell.size()) == "DELL U2720Q", "a monitor's name is read from its EDID");
+        const std::vector<unsigned char> full = EdidNamed("ABCDEFGHIJKLM");
+        Check(MonitorModelFromEdid(full.data(), full.size()) == "ABCDEFGHIJKLM",
+              "one that fills all 13 characters, which no line feed ends, too");
+        const std::vector<unsigned char> unnamed = EdidNamed("");
+        Check(MonitorModelFromEdid(unnamed.data(), unnamed.size()).empty(), "an EDID without a name has none");
+        Check(MonitorModelFromEdid(dell.data(), 100).empty() && MonitorModelFromEdid(nullptr, 0).empty(),
+              "nor has one cut short, or none");
+        std::vector<unsigned char> noHeader = dell;
+        noHeader[0] = 0x55;
+        Check(MonitorModelFromEdid(noHeader.data(), noHeader.size()).empty(), "nor bytes that are no EDID");
+
+        Check(MonitorModelFromMakeAndModel("Dell Inc.", "DELL U2720Q") == "DELL U2720Q", "a compositor's model is the name");
+        Check(MonitorModelFromMakeAndModel("Samsung", "0x40F5") == "Samsung", "the make where the model is a number");
+        Check(MonitorModelFromMakeAndModel("Unknown", "Unknown").empty() && MonitorModelFromMakeAndModel("", "").empty(),
+              "and nothing where the compositor knows nothing");
+
+        Check(IsBuiltInConnection("eDP-1") && IsBuiltInConnection("eDP1") && IsBuiltInConnection("LVDS-1") &&
+                  IsBuiltInConnection("DSI-1"),
+              "a laptop's own panel is known by its connection");
+        Check(!IsBuiltInConnection("DP-1") && !IsBuiltInConnection("HDMI-1") && !IsBuiltInConnection("DISPLAY1") &&
+                  !IsBuiltInConnection(""),
+              "a monitor on a cable is not one");
+    }
+
+    // ===== HOW LARGE A MONITOR IS =====
+    {
+        using namespace DesktopShellBackend;
+        Check(EdidSize(EdidSized(60, 34, 597, 336)) == "597x336", "a monitor's size is read from its EDID to the millimetre");
+        Check(EdidSize(EdidSized(121, 68, 1210, 680)) == "1210x680", "a large one's too, in more than one byte");
+        Check(EdidSize(EdidSized(60, 34, 60, 34)) == "600x340", "the centimetres where the video mode repeats them");
+        Check(EdidSize(EdidSized(60, 34, 0, 0)) == "600x340", "or says nothing");
+        Check(EdidSize(EdidSized(0, 0, 344, 194)) == "344x194", "the millimetres where there are no centimetres");
+        Check(EdidSize(EdidSized(79, 0, 0, 0)) == "none", "an aspect ratio in the centimetres' place is no size");
+        Check(EdidSize(EdidSized(0, 0, 0, 0)) == "none", "a projector has none");
+        Check(EdidSize({}) == "none" && EdidSize(std::vector<unsigned char>(128, 7)) == "none", "nor have bytes that are no EDID");
+
+        DesktopScreenInfo screen = ScreenOf(3840, 2160);
+        Check(screen.DiagonalInches() == 0 && screen.Dpi() == 0, "without a size a screen has no inches and no DPI");
+        SetMonitorSize(screen, 597, 336);
+        Check(SizeOf(screen) == "597x336" && std::lround(screen.DiagonalInches() * 10) == 270 &&
+                  std::lround(screen.Dpi()) == 163,
+              "597 x 336 mm with 3840 x 2160 pixels are 27.0 inches and 163 DPI");
+        DesktopScreenInfo enlarged = ScreenOf(1920, 1080, 2.0f);
+        SetMonitorSize(enlarged, 597, 336);
+        Check(std::lround(enlarged.Dpi()) == 163, "also where the system enlarges everything to twice the size");
+        DesktopScreenInfo upright = ScreenOf(1080, 1920);
+        SetMonitorSize(upright, 527, 296);
+        Check(SizeOf(upright) == "296x527", "a monitor turned upright has its size turned");
+
+        bool ratiosRefused = true;
+        for (const int unit : {1, 10, 100}) {
+            for (const int down : {9, 10}) {
+                SetMonitorSize(screen, 16 * unit, down * unit);
+                ratiosRefused = ratiosRefused && SizeOf(screen) == "0x0";
+            }
+        }
+        Check(ratiosRefused, "16:9 and 16:10 written as a size are none, and a size known before is gone");
+        SetMonitorSize(screen, 0, 336);
+        Check(SizeOf(screen) == "0x0", "nor is a size without a width");
+
+        DesktopScreenInfo invented = ScreenOf(1440, 900, 2.0f);
+        SetMonitorSize(invented, 508, 318, 72);
+        const std::string byUnits = SizeOf(invented);
+        SetMonitorSize(invented, 1016, 635, 72);
+        Check(byUnits == "0x0" && SizeOf(invented) == "0x0", "a size the platform made up from 72 DPI is left out");
+        SetMonitorSize(invented, 286, 179, 72);
+        Check(SizeOf(invented) == "286x179", "a real one on the same display is taken");
+    }
+
     // ===== NO DISPLAY: EVERY QUERY ANSWERS, NONE CRASHES =====
     {
         const auto windows = UltraCanvasDesktopShell::ListWindows();
@@ -2055,7 +2437,9 @@ int main(int argc, char** argv) {
         const auto screens = UltraCanvasDesktopShell::ListScreens();
         bool sized = true;
         for (const DesktopScreenInfo& screen : screens) {
-            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f;
+            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f && screen.pixelWidth > 0 &&
+                    screen.pixelHeight > 0 && (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            PrintMeasures(screen);
         }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
@@ -2174,6 +2558,15 @@ int main(int argc, char** argv) {
                 FinishesWithin([&superTap]() { superTap.Stop(); }, 5000, "the watch stops within seconds");
                 Check(!superTap.IsRunning(), "and is stopped");
             }
+            TestSuperTap(false);
+            TestSuperTap(true);
+            // The keys' names as a settings file has them, whatever X calls them.
+            for (const char* keys : {"Super+Space", "Ctrl+Alt+Return", "Super+PageUp", "Super+Backspace",
+                                     "Ctrl+Shift+;", "Super+Ctrl++", "Print", "Super+Left"}) {
+                std::string reason;
+                Check(shortcut.Start(keys, []() {}, &reason), std::string(keys) + " is grabbed " + reason);
+                shortcut.Stop();
+            }
             std::string altAlone;
             Check(!shortcut.Start("Alt", []() {}, &altAlone) && !altAlone.empty(),
                   "another modifier alone is no shortcut: " + altAlone);
@@ -2194,6 +2587,32 @@ int main(int argc, char** argv) {
             Check(UltraCanvasDesktopShell::CaptureScreenImage(shot, &captureError) && shot.width == rootWidth &&
                       shot.height == rootHeight,
                   "the screen is captured at the root window's size " + captureError);
+
+            // ===== THE MOUSE POINTER IN AN AREA =====
+            if (UltraCanvasDesktopShell::CanCapturePointer()) {
+                XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0, 200, 150);
+                XSync(display, False);
+                DesktopScreenImage without, with, elsewhere, elsewhereWithout;
+                const bool taken =
+                    UltraCanvasDesktopShell::CaptureScreenArea(150, 100, 100, 100, without, &captureError) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(150, 100, 100, 100, with, &captureError, true) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhere, &captureError, true) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhereWithout, &captureError);
+                // Where the two differ, in the area's own pixels
+                int changed = 0;
+                bool closeToIt = true;
+                for (int y = 0; taken && y < 100; ++y) {
+                    for (int x = 0; x < 100; ++x) {
+                        const size_t p = static_cast<size_t>(y) * with.stride + x * 4;
+                        if (std::equal(with.pixels.begin() + p, with.pixels.begin() + p + 3, without.pixels.begin() + p)) continue;
+                        ++changed;
+                        closeToIt = closeToIt && std::abs(x - 50) <= 40 && std::abs(y - 50) <= 40;
+                    }
+                }
+                Check(taken && changed > 4 && closeToIt, "the mouse pointer is in an area captured with it, where it stands (" +
+                                                        std::to_string(changed) + " pixels) " + captureError);
+                Check(taken && elsewhere.pixels == elsewhereWithout.pixels, "and not in one it is not over");
+            }
 
             // ===== TWO MONITORS (RandR 1.5 virtual monitors) =====
             // A left one and a right, primary, one that takes the screen's
@@ -2232,6 +2651,16 @@ int main(int argc, char** argv) {
                 right.outputs = output ? &output : nullptr;
                 XRRSetMonitor(display, root, &left);
                 XRRSetMonitor(display, root, &right);
+                // The monitor on the output says what it is, as a driver
+                // hands its EDID on.
+                std::vector<unsigned char> edid = EdidSized(60, 34, 597, 336);
+                const std::vector<unsigned char> named = EdidNamed("UC TEST 27");
+                std::copy(named.begin() + 72, named.end(), edid.begin() + 72);
+                const Atom edidName = XInternAtom(display, RR_PROPERTY_RANDR_EDID, False);
+                if (output) {
+                    XRRChangeOutputProperty(display, output, edidName, XA_INTEGER, 8, PropModeReplace, edid.data(),
+                                            static_cast<int>(edid.size()));
+                }
                 XSync(display, False);
 
                 const auto two = UltraCanvasDesktopShell::ListScreens();
@@ -2239,6 +2668,15 @@ int main(int argc, char** argv) {
                           two[0].height == rightHeight && !two[1].primary && two[1].x == 0 && two[1].width == leftWidth,
                       "two monitors are listed, the primary (right) first, the whole-screen one left out: " +
                           std::to_string(two.size()) + " screens");
+                Check(!output || (two.size() == 2 && two[0].model == "UC TEST 27" && two[0].name == "UltraCanvasTestRight" &&
+                                  two[1].model.empty()),
+                      "the right one by its own name, the left one, which says nothing, without");
+                Check(!output || (two.size() == 2 && two[0].DiagonalInches() > 26.9 && two[0].DiagonalInches() < 27.1),
+                      "the right one is as large as its EDID says, not as the server does");
+                Check(two.size() == 2 && two[1].widthMillimetres == leftWidth / 4 &&
+                          two[1].heightMillimetres == rootHeight / 4,
+                      "the left one, without an EDID, as large as the server says");
+                if (output) XRRDeleteOutputProperty(display, output, edidName);
 
                 const Window onRight = XCreateSimpleWindow(display, root, leftWidth, 0,
                                                            static_cast<unsigned>(rightWidth),
@@ -2659,6 +3097,19 @@ int main(int argc, char** argv) {
         std::printf("  (devices: microphone %s, speaker %s, webcam %s, keyboard \"%s\")\n",
                     devices.microphoneInUse ? "in use" : "idle", devices.speakerPlaying ? "playing" : "idle",
                     devices.webcamInUse ? "in use" : "idle", devices.keyboardLayout.c_str());
+        if (devices.internetInterfaceUp) {
+            Check(devices.bytesReceived > 0 && devices.bytesSent > 0,
+                  "the network's totals are read (" + std::to_string(devices.bytesReceived) + " bytes received, " +
+                      std::to_string(devices.bytesSent) + " sent)");
+        } else {
+            std::printf("  (no network here: its totals are not checked)\n");
+        }
+        for (const NetworkAdapterTraffic& adapter : UltraCanvasHardwareInfo::ListNetworkTraffic()) {
+            if (!adapter.hardware && adapter.bytesReceived == 0 && adapter.bytesSent == 0) continue;
+            std::printf("  (network adapter \"%s\": %s, %llu bytes received, %llu sent)\n", adapter.name.c_str(),
+                        adapter.hardware ? "hardware" : "over another", static_cast<unsigned long long>(adapter.bytesReceived),
+                        static_cast<unsigned long long>(adapter.bytesSent));
+        }
     }
 #endif
 
@@ -2800,6 +3251,30 @@ int main(int argc, char** argv) {
                 UltraCanvasDesktopShell::CloseWindow(idB);
                 Check(WaitChild(two, 5000) == 0, "and the program ends when both are closed");
                 EndChild(two);
+
+                // ----- a window hidden and shown again -----
+                // The compositor forgets a window's title and application id
+                // when it is hidden; the window says them again.
+                const std::string againTitle = "DesktopShellTest Again " + std::to_string(std::rand());
+                const pid_t again = SpawnSelf({"--wayland-again", againTitle}, scratch / "again.out");
+                DesktopWindowInfo shownAgain;
+                auto findAgain = [&]() {
+                    for (const DesktopWindowInfo& w : UltraCanvasDesktopShell::ListWindows()) {
+                        if (w.title != againTitle) continue;
+                        shownAgain = w;
+                        return true;
+                    }
+                    return false;
+                };
+                Check(again > 0 && WaitUntil(findAgain, 10000), "a window that will hide itself is listed");
+                const std::string firstClass = shownAgain.appClass;
+                Check(WaitUntil([&]() { return !findAgain(); }, 5000), "hidden, it is not");
+                Check(WaitUntil(findAgain, 5000), "shown again, it is, under its title");
+                Check(!firstClass.empty() && WaitUntil([&]() { return findAgain() && shownAgain.appClass == firstClass; }, 2000),
+                      "and under its application: \"" + firstClass + "\", then \"" + shownAgain.appClass + "\"");
+                UltraCanvasDesktopShell::CloseWindow(shownAgain.id);
+                WaitChild(again, 5000);
+                EndChild(again);
             }
 
             // ----- the virtual desktops -----
@@ -2905,6 +3380,16 @@ int main(int argc, char** argv) {
             const auto screens = UltraCanvasDesktopShell::ListScreens();
             Check(!screens.empty() && screens[0].primary, "the outputs are the screens, the first the primary: " +
                                                               std::to_string(screens.size()));
+            // The rectangle is in units of the output's scale, the resolution
+            // is the output's own.
+            bool inPixels = true;
+            for (const DesktopScreenInfo& screen : screens) {
+                PrintMeasures(screen);
+                const int scale = screen.width > 0 ? screen.pixelWidth / screen.width : 0;
+                inPixels = inPixels && scale >= 1 && screen.pixelHeight / scale == screen.height &&
+                           (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            }
+            Check(inPixels, "each with its own resolution, whatever its scale");
             // The portals need a session bus with xdg-desktop-portal on it
             // (DesktopShellPortalTest drives them against a fake one); here
             // either a screenshot arrives or the reason does.

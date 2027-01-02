@@ -1,8 +1,4 @@
 // Apps/UltraStore/core/StoreSettings.cpp
-// Version: 0.3.0 - the open order
-// Version: 0.6.0 - the affiliate links followed
-// Version: 0.2.0 - the code in force
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreSettings.h"
 
@@ -82,7 +78,6 @@ StoreSettings StoreSettings::From(const UltraCanvas::UltraCanvasAppSettings& fil
     s.country = file.GetString("purchase.country", s.country);
     s.servers = file.GetList("catalog.servers");
     s.extraKeys = file.GetList("catalog.trustedKeys");
-    s.accountUrl = file.GetString("account.url", s.accountUrl);
     s.refreshOnStart = file.GetBool("catalog.refreshOnStart", s.refreshOnStart);
     s.windowWidth = file.GetInt("window.width", s.windowWidth);
     s.windowHeight = file.GetInt("window.height", s.windowHeight);
@@ -108,6 +103,16 @@ StoreSettings StoreSettings::From(const UltraCanvas::UltraCanvasAppSettings& fil
         if (!r.token.empty()) s.referrals.push_back(std::move(r));
     }
     s.lastReferral = file.GetString("referrals.last", "");
+    for (const std::string& id : file.GetList("ads.hidden")) {
+        // Digits alone: the file is anybody's to edit.
+        if (!id.empty() && id.size() < 16 && id.find_first_not_of("0123456789") == std::string::npos) s.HideAd(std::stoll(id));
+    }
+    const int clicks = file.GetInt("ads.clicks.count", 0);
+    for (int i = 0; i < clicks && i < 200; ++i) {
+        const std::string key = "ads.clicks." + std::to_string(i) + ".";
+        AdClick c{file.GetString(key + "token", ""), file.GetString(key + "app", ""), file.GetString(key + "at", "")};
+        if (!c.token.empty()) s.adClicks.push_back(std::move(c));
+    }
     const int reports = file.GetInt("reports.count", 0);
     for (int i = 0; i < reports && i < static_cast<int>(kMaxReports); ++i) {
         const std::string key = "reports." + std::to_string(i) + ".";
@@ -135,7 +140,6 @@ void StoreSettings::WriteTo(UltraCanvas::UltraCanvasAppSettings& file) const {
     file.Set("purchase.country", country);
     file.Set("catalog.servers", servers);
     file.Set("catalog.trustedKeys", extraKeys);
-    file.Set("account.url", accountUrl);
     file.Set("catalog.refreshOnStart", refreshOnStart);
     file.Set("window.width", windowWidth);
     file.Set("window.height", windowHeight);
@@ -159,6 +163,16 @@ void StoreSettings::WriteTo(UltraCanvas::UltraCanvasAppSettings& file) const {
         file.Set(key + "at", referrals[i].at);
     }
     file.Set("referrals.last", lastReferral);
+    std::vector<std::string> hidden;
+    for (int64_t campaign : hiddenAds) hidden.push_back(std::to_string(campaign));
+    file.Set("ads.hidden", hidden);
+    file.Set("ads.clicks.count", static_cast<int>(adClicks.size()));
+    for (size_t i = 0; i < adClicks.size(); ++i) {
+        const std::string key = "ads.clicks." + std::to_string(i) + ".";
+        file.Set(key + "token", adClicks[i].token);
+        file.Set(key + "app", adClicks[i].app);
+        file.Set(key + "at", adClicks[i].at);
+    }
     file.Set("reports.count", static_cast<int>(reports.size()));
     for (size_t i = 0; i < reports.size(); ++i) {
         const std::string key = "reports." + std::to_string(i) + ".";
@@ -196,10 +210,10 @@ std::string StoreSettings::CodeInForce(const std::string& today) const {
 
 namespace {
 
-bool InForce(const std::string& at, const std::string& today) {
+bool InForce(const std::string& at, const std::string& today, int days = StoreSettings::kCodeDays) {
     if (at.size() != 10 || today.size() != 10) return false;
     const int elapsed = DaysOf(today) - DaysOf(at);
-    return elapsed >= 0 && elapsed <= StoreSettings::kCodeDays;
+    return elapsed >= 0 && elapsed <= days;
 }
 
 } // namespace
@@ -220,6 +234,28 @@ std::string StoreSettings::ReferralFor(const std::string& app, const std::string
 
 std::string StoreSettings::LastReferral(const std::string& today) const {
     for (const Referral& r : referrals) if (r.token == lastReferral && InForce(r.at, today)) return r.token;
+    return {};
+}
+
+void StoreSettings::HideAd(int64_t campaign) {
+    if (campaign <= 0) return;
+    hiddenAds.erase(std::remove(hiddenAds.begin(), hiddenAds.end(), campaign), hiddenAds.end());
+    hiddenAds.push_back(campaign);
+    if (hiddenAds.size() > kMaxHiddenAds) hiddenAds.erase(hiddenAds.begin());
+}
+
+bool StoreSettings::IsHiddenAd(int64_t campaign) const {
+    return std::find(hiddenAds.begin(), hiddenAds.end(), campaign) != hiddenAds.end();
+}
+
+void StoreSettings::RememberAdClick(const AdClick& click, const std::string& today) {
+    adClicks.erase(std::remove_if(adClicks.begin(), adClicks.end(),
+                                  [&](const AdClick& c) { return c.app == click.app || !InForce(c.at, today, kAdDays); }), adClicks.end());
+    if (!click.token.empty() && !click.app.empty()) adClicks.push_back(click);
+}
+
+std::string StoreSettings::AdClickFor(const std::string& app, const std::string& today) const {
+    for (const AdClick& c : adClicks) if (c.app == app && InForce(c.at, today, kAdDays)) return c.token;
     return {};
 }
 

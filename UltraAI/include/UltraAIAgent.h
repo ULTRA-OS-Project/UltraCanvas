@@ -33,8 +33,6 @@
 //   - cancellation from any thread; RunAsync for a run off the UI thread;
 //   - subagents: MakeSubagentTool turns one agent into a tool of another.
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 

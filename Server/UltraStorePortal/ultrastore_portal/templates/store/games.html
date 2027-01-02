@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% load portal_pictures %}
+{% load portal_pictures portal_take_part %}
 {% block title %}{% if genre_name %}{{ genre_name }} games{% else %}Games{% endif %} - UltraStore{% endblock %}
+{% block description %}{% if genre_name %}{{ genre_name }} games{% else %}Games{% endif %} for Linux, Windows and macOS in UltraStore: new releases, editor's picks, demos and free games.{% endblock %}
 {% block content %}
+<h1 class="visually-hidden">{% if genre_name %}{{ genre_name }} games{% else %}Games{% endif %} for Linux, Windows and macOS</h1>
 {% if hero %}
 <section class="hero">
   <div class="row align-items-center g-4">
     <div class="col-lg">
       <span class="badge bg-primary-subtle text-primary-emphasis">{% if hero.featured %}Game of the week{% else %}New in the store{% endif %}</span>
-      <h1>{{ hero.name }}</h1>
+      <h2 class="h1">{{ hero.name }}</h2>
       <p>{{ hero.summary }}</p>
       <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         {% if hero.genre_name %}<span class="badge">{{ hero.genre_name }}</span>{% endif %}
@@ -47,16 +49,11 @@
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in featured %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
 </section>
 {% endif %}
-{% if ads %}
-<section class="ad-row">
-  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Sponsored</h2></div>
-  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}</div>
-</section>
-{% endif %}
+{% if genre %}{% include "_ad_row.html" with row_shop="games" row_page="category" %}{% else %}{% include "_ad_row.html" with row_shop="games" row_page="home" %}{% endif %}
 {% if latest %}
 <section>
   <div class="d-flex align-items-baseline gap-3 mb-3"><h2>New releases</h2><a class="ms-auto fw-semibold" href="{% url 'store:category' 'games' %}?sort=updated{% if genre %}&amp;genre={{ genre }}{% endif %}">See all</a></div>
-  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in latest %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in latest|slice:":7" %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}{% publish_card "games" %}</div>
 </section>
 {% endif %}
 {% if demos %}
@@ -83,4 +80,6 @@
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in free %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
 </section>
 {% endif %}
+{% if genre %}{% advertise_strip "games" genre %}{% endif %}
+{% take_part "games" %}
 {% endblock %}

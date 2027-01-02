@@ -1,11 +1,5 @@
 // Apps/DemoApp/UltraCanvasDemoExamples.cpp
 // Implementation of all component example creators
-// Version: 1.3.0 - the shared page look (UltraCanvasDemoPageKit): each demo tree
-//                  in a card instead of a fixed-size group box, the cards wrap,
-//                  options as wide as their text
-// Version: 1.2.0 - the multi-selection tree shows the arrow expanders (TreeExpanderStyle::Chevron)
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

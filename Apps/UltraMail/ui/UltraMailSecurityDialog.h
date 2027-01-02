@@ -9,13 +9,13 @@
 // Opened from Account Settings (the Security row) and at the end of adding an
 // account. The certificate is imported and removed at once, as in the vault;
 // the rest is saved on Save.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraMailTypes.h"   // AccountSecurity
 
 #include "UltraCanvasWindow.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <functional>
 #include <string>
@@ -23,6 +23,8 @@
 #include <vector>
 
 namespace UltraMail {
+
+using UltraCanvas::Tr;   // by its bare name, which scripts/extract_ui_strings.py collects
 
 class SecurityDialog {
 public:
@@ -49,7 +51,7 @@ public:
         // Save: the new defaults. Cancel (or `cancelLabel`, "Skip" at the end
         // of adding an account) or the window closed: nothing, then onClosed.
         std::function<void(const AccountSecurity&)> onSave;
-        std::string cancelLabel = "Cancel";
+        std::string cancelLabel = Tr("Cancel");
         // After the dialog is gone, whichever way it closed.
         std::function<void()> onClosed;
     };

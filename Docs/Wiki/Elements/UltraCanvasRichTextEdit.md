@@ -52,6 +52,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onSelectionChanged` | `std::function<void()> onSelectionChanged` | _Selection changed_ |
 | `onLinkClicked` | `std::function<bool(const std::string& target)> onLinkClicked` | Return true to consume a link click (otherwise it is ignored; the element never launches a browser on its own). |
 | `onCommentActivated` | `std::function<void(int commentIndex)> onCommentActivated` | A comment's box was double-clicked: a host opens its editor (SetCommentText). Its text is selected already. |
+| `onChartActivated` | `std::function<void(int frameIndex)> onChartActivated` | A chart was double-clicked: a host opens its data (SetSelectedChart). The chart is selected already. Without it a double-click only selects. |
 | `onFontLinkClicked` | `std::function<bool(const std::string& url)> onFontLinkClicked` | A link in the notice was clicked. Return true to consume it; otherwise the page is opened in the browser. (Unlike onLinkClicked these are the element's own links, never the document's.) |
 | `onFontReportChanged` | `std::function<void(const FontReport& report)> onFontReportChanged` | The report changed (also when it became empty). |
 | `onFilesDropped` | `std::function<bool(const std::vector<std::string>& paths, const RichDocPosition& at)> onFilesDropped` | Files dropped from another application, with the document position under the drop. Return true to consume them; otherwise the picture files among them (IsOfficePictureFile) are inserted there as pictures in the line. A drop that holds no picture is not handled, so it reaches the element's parents and the window - a … |
@@ -382,7 +383,7 @@ Fields set directly (often the element's style or state struct).
 | `defaultTabStop` | `float defaultTabStop = 36.0f` | tab interval when the document states none |
 | `paragraphLeading` | `float paragraphLeading = 0.0f` | extra leading inside a paragraph |
 | `letterSpacing` | `float letterSpacing = 0.0f` | Extra room between every two letters, in pixels at 100% (CSS letter-spacing, a drawing's tracking): the whole text, under what its runs set (a run with a letterSpacingPt of its own keeps that). 0, the default, is the font's own spacing. |
-| `scrollbarWidth` | `float scrollbarWidth = 15.0f` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
 | `pageGap` | `float pageGap = 16.0f` | page view: desk between and around pages |
 | `drawBorder` | `bool drawBorder = true` |  |
 | `adaptDocumentColors` | `bool adaptDocumentColors = true` | A document states its colours for white paper. On a dark page (a dark theme) they are fitted to it: lightness turned over, hue kept - black text reads in the view's ink, a pale cell fill becomes a dark one. false = always the document's own colours. Pictures are never changed, and print and PDF export are on white … |

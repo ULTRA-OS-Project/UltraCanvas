@@ -1,6 +1,5 @@
 // Tests/UltraCloud/test_accounts.cpp
 // AccountStore: ids, upsert/list/get, the default account, removal.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

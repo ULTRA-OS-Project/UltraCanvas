@@ -361,7 +361,7 @@ A page:
 ```json
 {
   "slug": "the-plan", "title": "The development plan", "kind": "page",
-  "status": "published", "date": "2026-10-13", "pinned": false,
+  "status": "published", "date": "2026-10-13", "modified": "2026-11-02", "pinned": false,
   "seo": {"description": "…", "image": "media/plan.png", "noindex": false},
   "blocks": [
     {"type": "hero", "props": {"kicker": "…", "title": "…", "text": "…",
@@ -424,7 +424,10 @@ against it.
   `PublishOptions::output`), `PublishDocsFolder` (`UltraPress docs`),
   `ThemeTokens`, `BlockStylesheet`, `HasHtmlOutput`. `HtmlEmitter::Parts`
   gives it each page's body, title, description, social picture and
-  structured data.
+  structured data: a post's `Article` names its title, picture (the social
+  card's, else the first in its body), `date` and `modified`, its author (the
+  post's `author` as a person, else the site's owner as an organisation), the
+  publisher and the language.
 - `UltraPressPublish.h` - `PublishStatic`, the WebAssembly output (the output mirrors the site:
   what an earlier publish wrote and this one does not is removed, the
   deploy manifest excepted; `removeStale` turns it off) and
@@ -432,7 +435,8 @@ against it.
 - `UltraPressMedia.h` - the media library: `ListMedia` (kind, size,
   pixels, uses), `MediaReferences`, `ValidateMedia`, `ImportMedia` (a
   clean, unique name under `media/`: `CleanMediaName`, the importer's rule
-  too), `RemoveMedia` (never a used file), `PruneMedia`, `ImageDimensions`
+  too), `ImportPicture` (for a page: a type browsers do not show becomes a
+  PNG or JPEG), `ShownByBrowsers`, `RemoveMedia` (never a used file), `PruneMedia`, `ImageDimensions`
   (from the header, no decoding), `MediaKind`, `HumanSize`.
 - `UltraPressDeploy.h` - `DeployFolder`: the published folder onto a host
   through an `Uploader` (two functions: make a folder, put a file), the
@@ -503,7 +507,10 @@ the properties pane.
 picture block's `src`) has **Pick…** beside its path. It opens the media
 library: every file under `media/` with a thumbnail, its kind, pixels,
 size and how many places use it; **Add file…** opens the file dialog and
-copies the chosen file into `media/` under a clean name; **Remove** deletes
+copies the chosen file into `media/` under a clean name - any picture, drawing
+or 3D model: a type browsers do not show in a page (a TIFF, a camera's HEIC, a
+DXF, an STL) comes in as a PNG or JPEG made of it, and outside **Pick…**, where
+the file may be meant for the downloads, UltraPress asks first; **Remove** deletes
 a file nothing uses, **Remove unused** every such file; **Choose** puts the
 path into the property and the preview shows the picture in its own shape. **Media library…** in the side column opens the same
 dialog to browse.

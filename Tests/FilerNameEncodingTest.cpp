@@ -23,11 +23,6 @@
 //     end, exactly one native separator there (Windows doubled it), and a
 //     path that does not exist back whole (Linux cut it short); a name
 //     ending in '\' outside Windows is a file's, with no '/' put after it.
-// Version: 1.3.0 - the names listed one by one (ShowFileList) carry their dates, types and
-//                  write-protection: on Windows the read was a narrow ::stat
-// Version: 1.2.0 - a file name ending in '\' (Linux, macOS) keeps it last
-// Version: 1.1.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

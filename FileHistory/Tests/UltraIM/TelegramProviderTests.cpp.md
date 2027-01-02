@@ -1,0 +1,23 @@
+# Tests/UltraIM/TelegramProviderTests.cpp
+
+- **0.1.20** (2026-12-28) a caption changed and taken away; an edit Telegram refuses is told
+- **0.1.19** blocking people: on the list by name, the last first; unblocked, off it
+- **0.1.18** reporting in Telegram's steps (a reason, the messages, words); the report as made
+- **0.1.17** bans: Carol may not ban; Alice bans a member of the supergroup (out of it, on the list of the banned), unbans them (off it); a basic group lists none
+- **0.1.16** when Bob was last online, on the presence, the chat and the contact
+- **0.1.15** the library ULTRAIM_TDJSON_PATH names wins over the bundled one, and is not replaced by it
+- **0.1.14** reacting: an emoji given, seen by both and marked as one's own, another in its place, taken back; the choices; the paid star and one that is not offered refused; on a message further back than those kept
+- **0.1.13** reactions: each emoji and its count, the paid star first, a custom emoji left out, and taken back again
+- **0.1.12** UltraIMSendOptions::picture: the original goes as a file, a prepared picture as it is
+- **0.1.11** pictures as Telegram takes them: the JPEG the application makes of a camera's picture with its size, a small PNG as it is, a strip and an animation as files, and a photo Telegram refuses (at once, or after the message was made) sent as a file instead
+- **0.1.10** a profile picture whose first download fails is fetched all the same
+- **0.1.9** the proxy setting
+- **0.1.8** a supergroup: its members (a page of 200 out of more) and creator, and the count after one leaves
+- **0.1.7** a group after it is made: its members and creator, renamed, a member taken out (by its creator alone) and added back, left; a private chat deleted on one side
+- **0.1.6** what can be deleted (for oneself, one's own for everyone)
+- **0.1.5** searching a chat: words, kinds, pages
+- **0.1.4** avatars, photos, videos and files
+- **0.1.3** sign-in by a QR code
+- **0.1.2** the code asked for another way
+- **0.1.1** the step timeout
+- **0.1.0**

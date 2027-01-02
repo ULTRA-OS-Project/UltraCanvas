@@ -7,12 +7,6 @@
 // The Server tab's monitor reads the status every kMonitorIntervalMs while
 // it is shown (DbAdminMonitor) and draws a line chart per measure.
 // DbAdminWindow.h says what the window is.
-// Version: 0.5.0 - the dark look (the diagram's and the charts' own themes follow it) and the texts in the
-//                  person's language (Tr / TrF / TrN); relationsFailed_, routinesFailed_, serverFailed_
-// Version: 0.4.0 - Relations and Routines say MongoDB has nothing for them (NoSqlReason) and read nothing
-// Version: 0.3.0 - the Server tab's monitor charts
-// Version: 0.2.0 - a session stopped through UltraDb_StopSession; a layer wraps only well past the view
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminWindow.h"
 
@@ -509,7 +503,8 @@ void DbAdminWindow::ShowNewRoutineMenu() {
     menu_->AddItem(MenuItemData::Action(Tr("Trigger"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Trigger); }));
     if (!spec->IsSqlite()) {
         menu_->AddItem(MenuItemData::Action(Tr("Function"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Function); }));
-        menu_->AddItem(MenuItemData::Action(Tr("Procedure"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Procedure); }));
+        if (!spec->IsDuckdb())
+            menu_->AddItem(MenuItemData::Action(Tr("Procedure"), IconPath("add"), [this]() { NewRoutine(RoutineInfo::Kind::Procedure); }));
     }
     const Rect2Df bounds = routineNewButton_->GetBoundsInWindow();
     PopupElementSettings settings;

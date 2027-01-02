@@ -4,7 +4,6 @@
 // syncs, a cache reset), its wording, and - on Linux, on a private bus with
 // no D-Bus session, so nothing reaches a real screen - the notification
 // FeedPublisher::Notify posts and the click that comes back.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 
@@ -122,6 +121,10 @@ TEST(newmail_text_for_one_message) {
     REQUIRE_EQ(text.body, std::string("(no subject)"));
     s.latest = {Mail(1, "Ada", "Line one\r\nline two")};
     REQUIRE_EQ(FormatNewMail(s).body, std::string("Line one  line two"));
+    // Neither name nor address: said in a sentence of its own.
+    s.latest.front().fromName.clear();
+    s.latest.front().fromAddr.clear();
+    REQUIRE_EQ(FormatNewMail(s).summary, std::string("New mail from an unknown sender"));
 }
 
 // The notification carries where a click leads (its launch string), so a
@@ -156,6 +159,9 @@ TEST(newmail_text_for_several_messages) {
     NewMailText text = FormatNewMail(s);
     REQUIRE_EQ(text.summary, std::string("2 new messages"));
     REQUIRE_EQ(text.body, std::string("Grace: Moth\nAda: Notes"));
+    s.latest.back().fromName.clear();
+    s.latest.back().fromAddr.clear();
+    REQUIRE_EQ(FormatNewMail(s).body, std::string("Grace: Moth\nUnknown sender: Notes"));
 
     s.count = 7;
     s.latest = {Mail(7, "G", "c"), Mail(6, "K", "b"), Mail(5, "A", "a")};

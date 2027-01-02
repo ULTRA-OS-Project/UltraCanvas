@@ -1,5 +1,4 @@
 // Apps/UltraMail/engine/UltraMailDraftStore.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailDraftStore.h"
 #include "UltraMailOutbox.h"   // BuildMessageCopy
@@ -234,6 +233,13 @@ UltraDbResult DraftStore::RemoveAccount(const std::string& accountId) {
                              "DELETE FROM drafts WHERE account_id=?" })
         if (UltraDbResult r = UltraDb_ExecInTx(tx, sql, { accountId }); !r) { UltraDb_Rollback(tx); return r; }
     return UltraDb_Commit(tx);
+}
+
+UltraDbResult DraftStore::AddOwners(std::set<std::string>& accountIds) const {
+    UltraDbResultSet rs;
+    if (UltraDbResult q = UltraDb_Query(connection_, "SELECT DISTINCT account_id FROM drafts", {}, rs); !q) return q;
+    for (const auto& row : rs) accountIds.insert(row["account_id"].AsString());
+    return UltraDbResult::Ok();
 }
 
 MessageEnvelope DraftEnvelope(const SavedDraft& saved, const std::string& folder) {

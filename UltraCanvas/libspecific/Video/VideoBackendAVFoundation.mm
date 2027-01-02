@@ -16,23 +16,10 @@
 //   Capture  : AVCaptureSession with an AVCaptureVideoDataOutput (live preview)
 //              and an AVCaptureMovieFileOutput (records video + audio to file).
 //
-// Version: 0.2.0
-// Last Modified: 2026-12-01
-// V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
-//   from its first Play() until its teardown.
-// V0.1.3: Native fast poster-frame grab. AVFBackend now implements GrabThumbnail
-//   via AVAssetImageGenerator (synchronous, no playback / audio device), so video
-//   thumbnails no longer fall back to the generic decode-session path that spins
-//   up an AVPlayer and can wait up to 8s per clip. Turns each grab into ~50-200ms
-//   (e.g. the Album demo's video posters), returning null on failure so the
-//   generic fallback still applies.
-// V0.1.2: Camera capture adapts to any camera mode. The session preset is chosen from
-//   a graceful fallback chain (a tier near the requested height, else High/Medium/Low)
-//   instead of hard-pinning 1280x720, and frame conversion defensively refuses any
-//   non-BGRA pixel buffer. Resolution/stride are already read from the pixel buffer.
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
+#include "VideoCallbackGate.h"
 #if defined(ULTRACANVAS_IOS)
 #include "../../OS/iOS/UltraCanvasiOSAudioSession.h"
 #endif
@@ -41,10 +28,14 @@
 #import <CoreVideo/CoreVideo.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreGraphics/CoreGraphics.h>
+#if defined(ULTRACANVAS_IOS)
+#import <UIKit/UIKit.h>   // the interface's orientation
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <mutex>
 
 namespace UltraCanvas {
@@ -195,12 +186,16 @@ public:
         player.volume = 1.0f;
 
         // End-of-stream notification (block-based; token removed on teardown).
-        __block AVFDecodeSession* self_ = this;
+        // Removing the token does not take back a block already waiting on the
+        // main queue, so the block asks whether there is still a session.
+        AVFDecodeSession* self_ = this;
+        const std::shared_ptr<std::atomic<bool>> stillAlive = alive;
         endObserver = [[NSNotificationCenter defaultCenter]
             addObserverForName:AVPlayerItemDidPlayToEndTimeNotification
                         object:item
                          queue:[NSOperationQueue mainQueue]
                     usingBlock:^(NSNotification* note) {
+            if (!*stillAlive) return;
             if (self_->looping) {
                 [self_->player seekToTime:kCMTimeZero];
                 [self_->player play];
@@ -259,16 +254,22 @@ public:
 private:
     void StartFrameTimer() {
         timerQueue = dispatch_queue_create("ultracanvas.avf.decode", DISPATCH_QUEUE_SERIAL);
+        dispatch_queue_set_specific(timerQueue, this, this, nullptr);   // OnTimerQueue
         frameTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, timerQueue);
         uint64_t intervalNs = (uint64_t)(NSEC_PER_SEC / 60);  // poll at 60 Hz
         dispatch_source_set_timer(frameTimer, DISPATCH_TIME_NOW, intervalNs, intervalNs / 10);
-        __block AVFDecodeSession* self_ = this;
+        AVFDecodeSession* self_ = this;
         dispatch_source_set_event_handler(frameTimer, ^{ self_->PullFrame(); });
         dispatch_resume(frameTimer);
     }
 
+    bool OnTimerQueue() const { return dispatch_get_specific(this) == this; }
+
     void PullFrame() {
         if (!videoOutput || !item) return;
+        // False after a callback below that closed this very session: nothing
+        // of it may be touched then.
+        const std::shared_ptr<std::atomic<bool>> stillAlive = alive;
         if (!infoReady && item.status == AVPlayerItemStatusReadyToPlay) {
             CGSize sz = item.presentationSize;
             streamInfo.width = (int)sz.width;
@@ -276,6 +277,7 @@ private:
             streamInfo.duration = GetDuration();
             infoReady = true;
             if (onLoaded) onLoaded();
+            if (!*stillAlive) return;
         }
         CMTime now = [item currentTime];
         if (![videoOutput hasNewPixelBufferForItemTime:now]) return;
@@ -291,7 +293,17 @@ private:
     }
 
     void Teardown() {
-        if (frameTimer) { dispatch_source_cancel(frameTimer); frameTimer = nullptr; }
+        *alive = false;
+        if (frameTimer) {
+            // Cancelling only keeps the timer from firing again. A PullFrame()
+            // already running goes on, on its own thread, with the player, the
+            // item and the callbacks that go next - so it is waited for, as the
+            // other backends join their threads. Not from inside one of its own
+            // callbacks: that would wait for itself.
+            dispatch_source_cancel(frameTimer);
+            if (!OnTimerQueue()) dispatch_sync(timerQueue, ^{});
+            frameTimer = nullptr;
+        }
         if (endObserver) {
             [[NSNotificationCenter defaultCenter] removeObserver:endObserver];
             endObserver = nil;
@@ -311,6 +323,9 @@ private:
     id endObserver = nil;
     dispatch_queue_t timerQueue = nullptr;
     dispatch_source_t frameTimer = nullptr;
+    // False once the session is being torn down; outlives it, for the blocks
+    // that may still come.
+    const std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     VideoStreamInfo streamInfo;
     std::atomic<bool> infoReady{false};
     bool looping = false;
@@ -363,6 +378,7 @@ public:
         AVCaptureDeviceInput* camIn = [AVCaptureDeviceInput deviceInputWithDevice:cam error:&err];
         if (!camIn || ![session canAddInput:camIn]) { Fail("Cannot add camera input"); return false; }
         [session addInput:camIn];
+        camera = cam;
 
         // ----- Mic input (optional) -----
         if (params.captureAudio) {
@@ -375,11 +391,16 @@ public:
 
         // ----- Preview output -----
         frameDelegate = [[UCAVFrameDelegate alloc] init];
-        __block AVFCaptureSession* self_ = this;
+        // The blocks run on AVFoundation's threads and may still come after
+        // Close(), so they hold the gate and not this session.
+        const std::shared_ptr<VideoCallbackGate<AVFCaptureSession>> way =
+            std::make_shared<VideoCallbackGate<AVFCaptureSession>>(this);
+        gate = way;
         frameDelegate.onFrame = ^(CVPixelBufferRef pb, double pts) {
-            if (auto f = FrameFromPixelBuffer(pb, pts)) {
-                if (self_->onPreviewFrame) self_->onPreviewFrame(std::move(f));
-            }
+            way->Enter([&](AVFCaptureSession& self) {
+                if (!self.onPreviewFrame) return;
+                if (auto f = FrameFromPixelBuffer(pb, pts)) self.onPreviewFrame(std::move(f));
+            });
         };
         dataOutput = [[AVCaptureVideoDataOutput alloc] init];
         dataOutput.videoSettings = @{
@@ -395,21 +416,33 @@ public:
         if ([session canAddOutput:movieOutput]) [session addOutput:movieOutput];
 
         recordDelegate = [[UCAVRecordDelegate alloc] init];
-        recordDelegate.onStart = ^{ if (self_->onStarted) self_->onStarted(); };
+        recordDelegate.onStart = ^{
+            way->Enter([](AVFCaptureSession& self) { if (self.onStarted) self.onStarted(); });
+        };
         recordDelegate.onFinish = ^(NSError* e) {
-            if (e && self_->onError) self_->onError(e.localizedDescription.UTF8String);
-            if (self_->onStopped) self_->onStopped();
+            way->Enter([&](AVFCaptureSession& self) {
+                if (e && self.onError) self.onError(e.localizedDescription.UTF8String);
+                if (self.onStopped) self.onStopped();
+            });
         };
 
         [session commitConfiguration];
+        FollowInterfaceOrientation();
         [session startRunning];
         opened = true;
+        SetZoom(1.0);   // the device may still have the last session's
         return true;
     }
 
     void Close() override {
         recording = false;
+        if (torchOn) SetTorch(false);
+        camera = nil;
+        if (orientationTimer) { dispatch_source_cancel(orientationTimer); orientationTimer = nil; }
         if (session) { [session stopRunning]; }
+        // stopRunning ends the camera, not a frame that is being delivered, nor
+        // the notice that a recording is finished, which comes later.
+        if (gate) { gate->Close(); gate.reset(); }
         session = nil; dataOutput = nil; movieOutput = nil;
         frameDelegate = nil; recordDelegate = nil;
         opened = false;
@@ -440,16 +473,89 @@ public:
     }
     const VideoCaptureParams& GetParams() const override { return params; }
 
+    bool HasTorch() const override {
+        return camera.hasTorch && [camera isTorchModeSupported:AVCaptureTorchModeOn];
+    }
+    bool SetTorch(bool on) override {
+        if (!HasTorch()) return !on;
+        if (![camera lockForConfiguration:nil]) return false;
+        camera.torchMode = on ? AVCaptureTorchModeOn : AVCaptureTorchModeOff;
+        [camera unlockForConfiguration];
+        torchOn = on;
+        return true;
+    }
+#if defined(ULTRACANVAS_IOS)
+    // A Mac's camera has no zoom of its own to set
+    double GetMaxZoom() const override { return camera ? std::max(1.0, (double)camera.maxAvailableVideoZoomFactor) : 1.0; }
+    bool SetZoom(double factor) override {
+        if (![camera lockForConfiguration:nil]) return false;
+        camera.videoZoomFactor = std::clamp(factor, 1.0, GetMaxZoom());
+        [camera unlockForConfiguration];
+        return true;
+    }
+#endif
+
 private:
     void Fail(const std::string& msg) { if (onError) onError(msg); }
 
+    // A phone's camera gives its frames as the sensor lies in it: upright
+    // with the home indicator on the right, and on their side when the phone
+    // is held as phones are. The connections turn them to the way the
+    // interface is shown, looked at twice a second while the camera is open -
+    // iOS has no one event for every turn (from landscape to the other
+    // landscape no size changes). Nothing to do on a Mac.
+    void FollowInterfaceOrientation() {
+#if defined(ULTRACANVAS_IOS)
+        TurnUpright();
+        orientationTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(orientationTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2),
+                                  NSEC_PER_SEC / 2, NSEC_PER_SEC / 20);
+        // Cancelled in Close, on this same thread: never called after it
+        dispatch_source_set_event_handler(orientationTimer, ^{ TurnUpright(); });
+        dispatch_resume(orientationTimer);
+#endif
+    }
+
+#if defined(ULTRACANVAS_IOS)
+    // Main thread, as UIKit asks for.
+    void TurnUpright() {
+        UIInterfaceOrientation shownAs = UIInterfaceOrientationUnknown;
+        for (UIScene* scene in [UIApplication sharedApplication].connectedScenes) {
+            if ([scene isKindOfClass:[UIWindowScene class]]) {
+                shownAs = ((UIWindowScene*)scene).interfaceOrientation;
+                break;   // the application has one (Info.plist.in)
+            }
+        }
+        AVCaptureVideoOrientation orientation = AVCaptureVideoOrientationPortrait;
+        switch (shownAs) {
+            case UIInterfaceOrientationPortraitUpsideDown: orientation = AVCaptureVideoOrientationPortraitUpsideDown; break;
+            case UIInterfaceOrientationLandscapeLeft:      orientation = AVCaptureVideoOrientationLandscapeLeft; break;
+            case UIInterfaceOrientationLandscapeRight:     orientation = AVCaptureVideoOrientationLandscapeRight; break;
+            default:                                       break;
+        }
+        Turn([dataOutput connectionWithMediaType:AVMediaTypeVideo], orientation);
+        // A file keeps the way up it was begun with
+        if (!recording) Turn([movieOutput connectionWithMediaType:AVMediaTypeVideo], orientation);
+    }
+
+    static void Turn(AVCaptureConnection* connection, AVCaptureVideoOrientation orientation) {
+        if (connection.isVideoOrientationSupported && connection.videoOrientation != orientation) {
+            connection.videoOrientation = orientation;
+        }
+    }
+#endif
+
     VideoCaptureParams params;
+    dispatch_source_t orientationTimer = nil;
     AVCaptureSession* session = nil;
+    AVCaptureDevice* camera = nil;
+    bool torchOn = false;
     AVCaptureVideoDataOutput* dataOutput = nil;
     AVCaptureMovieFileOutput* movieOutput = nil;
     UCAVFrameDelegate* frameDelegate = nil;
     UCAVRecordDelegate* recordDelegate = nil;
     dispatch_queue_t previewQueue = nullptr;
+    std::shared_ptr<VideoCallbackGate<AVFCaptureSession>> gate;   // of the open camera
     bool opened = false;
     std::atomic<bool> recording{false};
     double startTime = 0.0;

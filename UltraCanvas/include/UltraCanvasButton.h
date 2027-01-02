@@ -1,28 +1,5 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
-// Version: 2.17.0 - SetToggleOnRelease: a toggle that changes when the press ends over it, not
-//                  when it begins (a taskbar button, which a drag must not switch)
-// Version: 2.16.0 - PrimaryStyle / SecondaryStyle: the theme's accent, not the fixed blue
-// Version: 2.15.0 - a one-character label ("+", a check mark) is centred on its ink (DrawTextCentredOnInk)
-// Version: 2.14.0 - the two- and one-colour SetColors / SetTextColors derive the other states for the look
-//                  (a dark theme's disabled button sinks toward the ground, not to light grey); a font
-//                  size or family set by hand (SetFontSize, SetFont) survives a theme change
-// Version: 2.13.1 - a width grown while a layout pass measured the button asks for one more pass,
-//                  so a row sized to its content takes the grown width too
-// Version: 2.13.0 - FromTheme sets the interface font at the body size; a SetStyle by hand stops the following;
-//                  a new button that follows by default takes the theme in its constructor
-// Version: 2.12.0 - ButtonStyle::wrap / SetWrap: the text on several lines (a tile's name under its icon)
-// Version: 2.11.0 - GetIconImage: the icon the button shows, for a menu entry standing in for it
-// Version: 2.10.2 - that layout is an UltraCanvasTextLayoutCache, the label's pattern too
-// Version: 2.10.1 - the shortened text's layout is kept from draw to draw and rebuilt when its inputs change
-// Version: 2.10.0 - ButtonStyle::ellipsize / SetEllipsize: a text that does not fit shortened in the middle or at the start
-// Version: 2.9.0 - ButtonVariant (Standard, Ghost, Primary, Selected): FromTheme maps the
-//                 theme onto a button's part; SetThemeVariant on the element
-// Version: 2.8.0 - ButtonStyle::FromTheme, ApplyTheme
-// Version: 2.7.1 - GetIconWidth / GetIconHeight
-// Version: 2.7.0 - onDoubleClick
-// Version: 2.6.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -138,7 +115,7 @@ namespace UltraCanvas {
         TextWrap wrap = TextWrap::WrapNone;
 
         int iconSpacing = 4;  // Space between icon and text
-        float cornerRadius = 3.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         bool useIconAsMask = false;
         // Explicit tint applied when the icon is drawn as a mask. Transparent
@@ -196,7 +173,9 @@ namespace UltraCanvas {
         bool canToggled = false;
         bool toggleOnRelease = false;
         bool toggleArmed = false;   // pressed, toggling when the release comes over it
+        bool pressedByKey = false;  // Space or Return went down on it: its release clicks
         bool canAcceptFocus = true;
+        bool focusOnClick = true;   // a press takes the keyboard (SetFocusOnClick)
         // Grow-to-fit: the width the caller gave the button, and the width
         // it was grown to (or -1 when it is at its given width).
         bool growToFitText = true;
@@ -417,6 +396,13 @@ namespace UltraCanvas {
         ButtonVariant GetThemeVariant() const { return themeVariant; }
         bool AcceptsFocus() const override { return canAcceptFocus; }
         void SetAcceptsFocus(bool accept) { canAcceptFocus = accept; }
+        // Whether a press with the mouse gives the button the keyboard (on by
+        // default). Off, the button still takes it from Tab, and Space / Enter
+        // still click it then, but a click leaves the focus where it was - a
+        // toolbar beside a list, whose shortcuts (Ctrl+V) have to keep
+        // reaching the list after the toolbar's Copy or Back was clicked.
+        void SetFocusOnClick(bool on) { focusOnClick = on; }
+        bool GetFocusOnClick() const { return focusOnClick; }
 
     protected:
         // ===== LAYOUT HELPERS =====
@@ -594,6 +580,18 @@ namespace UltraCanvas {
             return ButtonStyle();
         }
 
+        // The stock colours a preset with a coloured face keeps are a light
+        // window's: its disabled face, a light grey, is the loudest thing on a
+        // dark one. There the disabled state and the frame are the theme's, as
+        // FromTheme has them.
+        inline void FitDarkTheme(ButtonStyle& style) {
+            const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+            if (!theme.dark) return;
+            style.disabledColor = theme.roles.panel;
+            style.disabledTextColor = theme.roles.inkFaint;
+            style.borderColor = theme.roles.lineStrong;
+        }
+
         inline ButtonStyle PrimaryStyle() {
             // the accent of the theme in force, the text that reads on it
             const ThemeRoles& r = UltraCanvasTheme::Current().roles;
@@ -606,6 +604,7 @@ namespace UltraCanvas {
             style.hoverTextColor = r.onAccent;
             style.pressedTextColor = r.onAccent;
             style.fontWeight = FontWeight::Normal;
+            FitDarkTheme(style);
             return style;
         }
 
@@ -626,6 +625,7 @@ namespace UltraCanvas {
             style.normalTextColor = Colors::White;
             style.hoverTextColor = Colors::White;
             style.pressedTextColor = Colors::White;
+            FitDarkTheme(style);
             return style;
         }
 
@@ -637,6 +637,7 @@ namespace UltraCanvas {
             style.normalTextColor = Colors::White;
             style.hoverTextColor = Colors::White;
             style.pressedTextColor = Colors::White;
+            FitDarkTheme(style);
             return style;
         }
 
@@ -667,7 +668,6 @@ namespace UltraCanvas {
             style.splitStyle.secondaryTextColor = Colors::White;
             style.splitStyle.secondaryHoverColor = Colors::LightGray;
             style.splitStyle.secondaryPressedColor = Colors::Gray;
-            style.cornerRadius = 5.0f;
             return style;
         }
 

@@ -1,7 +1,5 @@
 // Apps/UltraMail/ui/UltraMailHeaderText.h
 // A header value (subject, sender name, recipient) as the UI shows it.
-// Version: 0.1.0
-// Last Modified: 2026-10-02
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

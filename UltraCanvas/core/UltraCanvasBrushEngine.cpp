@@ -3,11 +3,6 @@
 // separation, erase / clone / smudge / dodge / burn) and the one-shot
 // raster operations (anti-aliased shapes, flood fill, magic wand, gradients,
 // mask stamping, eyedropper).
-// Version: 1.1.0 - DrawCurve / FlattenCubicBezier, DrawArrow / ArrowShape; StrokePath:
-//                  a path's stroke as one coverage map, each segment visiting
-//                  only the pixels near it
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBrushEngine.h"

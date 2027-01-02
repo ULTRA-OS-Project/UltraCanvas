@@ -13,20 +13,11 @@
 // python3), unless ULTRAIM_TEST_MATRIX_REQUIRED is set (CI); the nio part
 // skips without matrix-nio[e2e] in that python, unless
 // ULTRAIM_TEST_MATRIX_NIO_REQUIRED is set.
-// Version: 0.2.8 - when Bob was last online, once the server says he is not (half a minute after his last sync)
-// Version: 0.2.7 - reactions: m.reaction counted on the message per key, and taken away by a redaction
-// Version: 0.2.6 - Bob's profile picture (avatar_url) as a thumbnail on the chat, the contacts, his messages
-// Version: 0.2.5 - the group renamed, Bob kicked, invited back, and leaving it
-// Version: 0.2.4 - what can be deleted (one's own, for everyone only)
-// Version: 0.2.3 - searching a room (an encrypted one): words and kinds
-// Version: 0.2.2 - the same in a room created unencrypted, so both paths run in one build
-// Version: 0.2.1 - a picture, a video and a file each way
-// Version: 0.2.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "MatrixHttp.h"
 #include "MatrixProvider.h"
+#include "FakeProvider.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
@@ -717,7 +708,9 @@ void TestEndToEnd() {
     oPic.clientMessageId = "alice-pic";
     CHECK(alice->SendImage(dm.conversationId, UltraCanvas::PathToUtf8(base / "missing.png"), "", oPic).code ==
           UltraIMResultCode::InvalidArgument);
-    CHECK(alice->SendImage(dm.conversationId, picture, "look", oPic));
+    // (Its caption was corrected while it went up: Bob only ever sees the new one.)
+    CHECK(ChangeOnTheWay("matrix", dm.conversationId, "alice-pic", "lokk", "look"));
+    CHECK(alice->SendImage(dm.conversationId, picture, "lokk", oPic));
     UltraIMEvent picSent, picEcho, picGot, picHere;
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::MessageDelivered && e.message.clientMessageId == "alice-pic" &&
@@ -741,6 +734,19 @@ void TestEndToEnd() {
     }, &picHere));
     CHECK(!picHere.message.attachment.localPath.empty() && ReadBytes(picHere.message.attachment.localPath) == pictureBytes);
     CHECK(picHere.message.attachment.localPath != picture);     // Bob's copy, in his cache
+    // The caption changed once it is there, taken away and put back: the picture stays.
+    for (const std::string caption : {"look here", "", "look"}) {
+        CHECK(alice->EditMessage(dm.conversationId, picSent.message.messageId, caption));
+        for (Events* log : {&aliceEvents, &bobEvents}) {
+            UltraIMEvent changed;
+            CHECK(log->WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == picGot.message.messageId &&
+                       e.message.isEdited && e.message.text == caption;
+            }, &changed));
+            CHECK(changed.message.type == UltraIMMessageType::Image && changed.message.attachment.isDownloaded &&
+                  changed.message.attachment.fileName == "pic.png");
+        }
+    }
 
     CHECK(alice->SendVideo(dm.conversationId, clip, "", UltraIMSendOptions()));
     UltraIMEvent clipGot;

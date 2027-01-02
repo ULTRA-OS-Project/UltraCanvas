@@ -1,12 +1,9 @@
 // Plugins/Charts/UltraCanvasPolarChart.cpp
 // Comprehensive polar chart element: scatter, line, spline, area and column
 // series plotted on a configurable angle/radius coordinate system
-// Version: 1.1.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.1.0
-// Last Modified: 2026-10-08
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasPolarChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 #include <algorithm>
 #include <cmath>
@@ -682,31 +679,25 @@ namespace UltraCanvas {
     std::string UltraCanvasPolarChart::FormatRadialLabel(double value) const {
         if (radialLabelFormatter) return radialLabelFormatter(value);
 
-        char buf[48];
+        std::string text;
         double magnitude = std::fabs(value);
         if (magnitude >= 1e6) {
-            std::snprintf(buf, sizeof(buf), "%.1fM", value / 1e6);
+            text = ChartNumber(value / 1e6, 1) + "M";
         } else if (magnitude >= 1e4) {
-            std::snprintf(buf, sizeof(buf), "%.0fk", value / 1e3);
+            text = ChartNumber(value / 1e3, 0) + "k";
         } else if (std::floor(value) == value) {
-            std::snprintf(buf, sizeof(buf), "%.0f", value);
+            text = ChartNumber(value, 0);
         } else if (magnitude >= 1.0) {
-            std::snprintf(buf, sizeof(buf), "%.1f", value);
+            text = ChartNumber(value, 1);
         } else {
-            std::snprintf(buf, sizeof(buf), "%.2f", value);
+            text = ChartNumber(value, 2);
         }
-        return std::string(buf) + radialLabelUnit;
+        return text + radialLabelUnit;
     }
 
     std::string UltraCanvasPolarChart::FormatAngleLabel(double value) const {
         if (angleLabelFormatter) return angleLabelFormatter(value);
-        char buf[32];
-        if (std::floor(value) == value) {
-            std::snprintf(buf, sizeof(buf), "%.0f\xC2\xB0", value);   // UTF-8 degree sign
-        } else {
-            std::snprintf(buf, sizeof(buf), "%.1f\xC2\xB0", value);
-        }
-        return std::string(buf);
+        return ChartNumber(value, std::floor(value) == value ? 0 : 1) + "\xC2\xB0";   // UTF-8 degree sign
     }
 
     std::string UltraCanvasPolarChart::BuildTooltipText(size_t seriesIndex,

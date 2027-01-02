@@ -16,9 +16,6 @@
 //
 // Usage: VectorBitmapFillTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - fills drawn once (NoExtend, a padded diamond), drawn and through SVG
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFormatsPlugin.h"

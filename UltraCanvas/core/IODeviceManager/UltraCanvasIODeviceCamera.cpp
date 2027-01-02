@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODeviceCamera.cpp
 // CameraDevice: configuration validation, the streaming state machine and
 // control clamping, all platform-neutral.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODeviceCamera.h"

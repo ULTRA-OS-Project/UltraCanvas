@@ -1,12 +1,4 @@
 // UltraCloud/providers/UltraCloudWebDav.cpp
-// Version: 0.7.0 - GetUsage (ParseQuota)
-// Version: 0.6.0 - a transfer keeps the file's dates: X-OC-Mtime / X-OC-CTime on
-//                  an upload (Nextcloud, ownCloud), Last-Modified on a download
-// Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
-//                  an upload sent from the file as it goes (bodyFilePath)
-// Version: 0.4.0 - Delete and Rename, so a WebDAV server is a drive and a publish target that can prune
-// Version: 0.3.0 - WebDavErrorMessage: the <s:message> of an error body
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudWebDav.h>
 
@@ -232,7 +224,8 @@ std::string WebDavProvider::DavUrl(const Account& account, const std::string& pa
 
 Result WebDavProvider::Verify(const Account& account, const Credentials& credentials) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "the account needs a server URL");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("the account needs a server URL", Tr("no server URL configured")));
     std::vector<Entry> ignored;
     return List(account, credentials, "/", ignored);
 }
@@ -256,7 +249,7 @@ Result WebDavProvider::List(const Account& account, const Credentials& credentia
 
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "list " + path);
+    Result r = FromHttp(net, resp, TrBoth("list {0}", path));
     if (!r) return r;
     out = ParseMultistatus(std::string(resp.body.begin(), resp.body.end()), path);
     return Result::Ok();
@@ -281,10 +274,11 @@ Result WebDavProvider::GetUsage(const Account& account, const Credentials& crede
 
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "read the storage used");
+    Result r = FromHttp(net, resp, TrBoth("read the storage used"));
     if (!r) return r;
     if (!ParseQuota(BodyText(resp), out))
-        return Result::Error(ResultCode::Unsupported, "the server does not say how much is used");
+        return Result::Error(ResultCode::Unsupported,
+                             TrBoth("the server does not say how much is used"));
     return Result::Ok();
 }
 
@@ -296,14 +290,14 @@ Result WebDavProvider::MakeDirectory(const Account& account, const Credentials& 
     req.customMethod = "MKCOL";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    return FromHttp(net, resp, "create folder " + path);
+    return FromHttp(net, resp, TrBoth("create folder {0}", path));
 }
 
 Result WebDavProvider::Upload(const Account& account, const Credentials& credentials,
                               const std::string& localPath, const std::string& remotePath) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(localPath), ec))
-        return Result::Error(ResultCode::IoError, "cannot read " + localPath);
+        return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
     UltraNetHttpRequest req;
     req.url = DavUrl(account, remotePath);
     req.method = UltraNetHttpMethod::Put;
@@ -324,14 +318,15 @@ Result WebDavProvider::Upload(const Account& account, const Credentials& credent
     if (created > 0) req.headers.Set("X-OC-CTime", std::to_string(created));
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    return FromHttp(net, resp, "upload " + remotePath);
+    return FromHttp(net, resp, TrBoth("upload {0}", remotePath));
 }
 
 Result WebDavProvider::Delete(const Account& account, const Credentials& credentials,
                               const std::string& path, bool isDirectory) {
     const std::string normalized = NormalizePath(path);
     if (normalized == "/")
-        return Result::Error(ResultCode::InvalidArgument, "refusing to delete the root");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("refusing to delete the root", Tr("the top folder cannot be deleted")));
     UltraNetHttpRequest req;
     req.url = DavUrl(account, normalized);
     if (isDirectory) req.url.push_back('/');
@@ -339,16 +334,18 @@ Result WebDavProvider::Delete(const Account& account, const Credentials& credent
     req.customMethod = "DELETE";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    return FromHttp(net, resp, "delete " + normalized);
+    return FromHttp(net, resp, TrBoth("delete {0}", normalized));
 }
 
 Result WebDavProvider::Rename(const Account& account, const Credentials& credentials,
                               const std::string& path, const std::string& newName) {
     const std::string normalized = NormalizePath(path);
     if (normalized == "/")
-        return Result::Error(ResultCode::InvalidArgument, "refusing to rename the root");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("refusing to rename the root", Tr("the top folder cannot be renamed")));
     if (newName.empty() || newName.find('/') != std::string::npos)
-        return Result::Error(ResultCode::InvalidArgument, "a new name, not a path");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("a new name, not a path", Tr("a new name cannot contain '/'")));
     const std::string folder = normalized.substr(0, normalized.rfind('/'));
     UltraNetHttpRequest req;
     req.url = DavUrl(account, normalized);
@@ -358,7 +355,7 @@ Result WebDavProvider::Rename(const Account& account, const Credentials& credent
     req.headers.Set("Overwrite", "F");
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    return FromHttp(net, resp, "rename " + normalized);
+    return FromHttp(net, resp, TrBoth("rename {0}", normalized));
 }
 
 Result WebDavProvider::Download(const Account& account, const Credentials& credentials,
@@ -368,7 +365,7 @@ Result WebDavProvider::Download(const Account& account, const Credentials& crede
     req.method = UltraNetHttpMethod::Get;
     // Written to disk as it arrives, not held in memory first.
     UltraNetResponse answer;
-    Result r = DownloadToFile(credentials, std::move(req), localPath, "download " + remotePath,
+    Result r = DownloadToFile(credentials, std::move(req), localPath, TrBoth("download {0}", remotePath),
                               &answer);
     // The copy keeps the file's date on the server (Last-Modified is the
     // file's modification date on a WebDAV GET).
@@ -381,7 +378,7 @@ Result WebDavProvider::CreateShareLink(const Account& account, const Credentials
                                        const ShareLinkOptions&, ShareLink& out) {
     if (account.publicBaseUrl.empty())
         return Result::Error(ResultCode::Unsupported,
-                             "this WebDAV account has no public URL, so it cannot make links");
+                             TrBoth("this WebDAV account has no public URL, so it cannot make links"));
     out = ShareLink{};
     out.url = PublicFolderLink(account.publicBaseUrl, remotePath);
     return Result::Ok();

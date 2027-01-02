@@ -155,7 +155,7 @@ the isolation headers, and the size of what a visitor downloads.
 | Element plugins loaded on demand, with descriptors and named properties | `UltraCanvasElementRegistry`, `UCElementDescriptor`, the DSO loader | `Docs/UltraCanvas/UltraCanvasElementPlugins.md` |
 | The website-builder assistant | UltraAI `ITextLLM` with structured output and tool calls, cloud or local, and a mock adapter for tests | `UltraAI/README.md` |
 | Invoices, VAT, bookkeeping for the shop | UltraFIBU: XRechnung, SKR03, GoBD journal | `Docs/Research/UltraFIBUDesignProposal.md` |
-| A sandbox for third-party WebAssembly on the desktop and in UltraWeb | WasmHost (wasmtime, memory cap, call time limit), the element ABI | `Masterfile_modules.md` §17, `Docs/UltraWeb/UltraWeb.md` |
+| A sandbox for third-party WebAssembly on the desktop and in UltraWeb | WasmHost (wasmtime, memory cap, call time limit), the element ABI | `Masterfile_modules.md` §15, `Docs/UltraWeb/UltraWeb.md` |
 | An XML parser for WordPress exports | TinyXML2, vendored | `Docs/Dependencies.md` |
 
 ### 3.3 Not there, and needed

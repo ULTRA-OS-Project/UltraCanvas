@@ -1,0 +1,32 @@
+{% autoescape off %}{% if what == "shipped" %}Your parcel is on its way.
+
+{{ seller.name }} sent {{ order.quantity }} x {{ order.app_name }} on {{ delivery.shipped_at|date:"j F Y" }}{% if delivery.carrier %} with {{ delivery.carrier }}{% endif %}{% if delivery.address %}
+to {{ delivery.address }}{% endif %}.
+{% elif what == "tracking" %}There is news on how to follow your parcel.
+
+{{ seller.name }} sent {{ order.quantity }} x {{ order.app_name }} on {{ delivery.shipped_at|date:"j F Y" }}{% if delivery.carrier %} with {{ delivery.carrier }}{% endif %}.
+{% elif what == "delivered" %}Your parcel was delivered.
+
+{{ seller.name }} marked {{ order.quantity }} x {{ order.app_name }} as delivered on {{ delivery.delivered_at|date:"j F Y" }}.
+{% else %}Your parcel is back, and your money too.
+
+{{ seller.name }} has {{ order.quantity }} x {{ order.app_name }} back. {{ refunded }} {{ order.currency }} were refunded the way you paid.
+{% endif %}{% if what == "shipped" or what == "tracking" %}{% if delivery.tracking %}
+Tracking number: {{ delivery.tracking }}{% endif %}{% if delivery.tracking_url %}
+Follow it at {{ delivery.tracking_host }}:
+{{ delivery.tracking_url }}
+{% elif not delivery.tracking %}
+The seller gave no tracking link. If one comes, you get another mail.
+{% endif %}{% endif %}{% if what == "delivered" %}
+It did not arrive, or something is wrong with it? Write to {{ seller.name }}{% if seller.support_email %}:
+{{ seller.support_email }}{% endif %}
+{% if returns_days %}You can ask for a return within {{ returns_days }} days, on the page of your purchase.
+{% endif %}{% endif %}
+Your purchase, with its receipt and its delivery. Keep this link to yourself:
+it is the key to the purchase.
+
+{{ link }}
+{% if in_app %}
+The UltraStore app shows the same under your account.
+{% endif %}
+UltraStore{% endautoescape %}

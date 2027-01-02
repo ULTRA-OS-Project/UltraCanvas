@@ -4,8 +4,6 @@
 // configured in Settings > Extras > Open prompt; when that setting is empty
 // the platform default is detected at run time (cmd.exe on Windows,
 // Terminal.app on macOS, the first installed terminal emulator on Linux).
-// Version: 1.0.0
-// Last Modified: 2026-08-08
 // Author: UltraCanvas Framework
 #pragma once
 

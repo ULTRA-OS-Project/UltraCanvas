@@ -5,8 +5,6 @@
 // The Java side does the work on threads of its own, so nothing here attaches
 // a thread to the Java machine: the answers arrive on Java's threads with an
 // environment of theirs, are read there, and are posted.
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 // The public headers first, as in UltraCanvasAndroidPermissions.cpp.
@@ -115,9 +113,9 @@ namespace AndroidPhotos {
             const jint value = env_->CallIntMethod(object_, method_);
             return AndroidJni::ClearException(env_, name_) ? 0 : static_cast<int>(value);
         }
-        bool CallBool() {
+        template <class... Args> bool CallBool(Args... args) {
             if (!Ready()) return false;
-            const jboolean value = env_->CallBooleanMethod(object_, method_);
+            const jboolean value = env_->CallBooleanMethod(object_, method_, args...);
             return !AndroidJni::ClearException(env_, name_) && value == JNI_TRUE;
         }
 
@@ -184,6 +182,32 @@ namespace AndroidPhotos {
                 Answer(id, {});
         }
 
+        bool CanPerform(PhotoLibraryAction action) const override {
+            return Call("canPerform", "(I)Z").CallBool(static_cast<jint>(action));
+        }
+
+        void Perform(PhotoLibraryAction action, const std::vector<PhotoLibraryItem>& items,
+                     std::function<void(PhotoLibraryResult)> onDone) override {
+            const int id = Expect([onDone = std::move(onDone)](Reply reply) {
+                if (onDone) onDone(static_cast<PhotoLibraryResult>(reply.number));
+            });
+            Reply none;   // Failed
+            if (items.size() > MostPhotoLibraryItems(action)) {
+                none.number = static_cast<int>(PhotoLibraryResult::TooMany);
+                Answer(id, std::move(none));
+                return;
+            }
+            // One string, as the listing comes in one: "i12,v7" for the
+            // image 12 and the video 7.
+            std::string list;
+            for (const PhotoLibraryItem& item : items)
+                list += (list.empty() ? "" : ",") + std::string(item.isVideo ? "v" : "i") + std::to_string(IdOf(item));
+            Call call("perform", "(IILjava/lang/String;)V");
+            if (list.empty() || !call.Ready() ||
+                !call.CallVoid(static_cast<jint>(id), static_cast<jint>(action), call.Text(list)))
+                Answer(id, std::move(none));
+        }
+
     private:
         static jlong IdOf(const PhotoLibraryItem& item) {
             return static_cast<jlong>(std::strtoll(item.id.c_str(), nullptr, 10));
@@ -228,6 +252,13 @@ extern "C" JNIEXPORT void JNICALL
 Java_org_ultraos_ultracanvas_PhotoLibrary_nativeOnThumbnail(JNIEnv*, jclass, jint requestId, jboolean ok) {
     UltraCanvas::AndroidPhotos::Reply reply;
     reply.number = ok == JNI_TRUE ? 1 : 0;
+    UltraCanvas::AndroidPhotos::Answer(static_cast<int>(requestId), std::move(reply));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_ultraos_ultracanvas_PhotoLibrary_nativeOnPerformed(JNIEnv*, jclass, jint requestId, jint result) {
+    UltraCanvas::AndroidPhotos::Reply reply;
+    reply.number = static_cast<int>(result);
     UltraCanvas::AndroidPhotos::Answer(static_cast<int>(requestId), std::move(reply));
 }
 

@@ -18,18 +18,20 @@
 // file before its accessor runs, on a queue of its own, and gives up after
 // five minutes. An iCloud file is asked for first as well
 // (startDownloadingUbiquitousItemAtURL), which starts the transfer at once.
-// Version: 1.1.0 - NeedsDownload and Download: a coordinated read fetches a file not on the device
-// Version: 1.0.0
-// Last Modified: 2026-12-10
+// DownloadNow waits for that read on the calling (worker) thread, asking the
+// operation's Cancel a few times a second; Download runs DownloadNow on a
+// queue of its own and answers on the main queue.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"
 #include "UltraCanvasWindow.h"      // before the iOS window header, which builds on it
 #include "UltraCanvasiOSWindow.h"   // NoteiOSPickedFolder
 #include "UltraCanvasDebug.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #import <Foundation/Foundation.h>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -201,12 +203,10 @@ namespace FolderAccess {
         @autoreleasepool {
             NSString* nsPath = ToNS(path);
             if (nsPath.length == 0) return false;
-            // iCloud's stand-in beside it: ".<name>.icloud".
-            NSString* placeholder = [[nsPath stringByDeletingLastPathComponent]
-                    stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.icloud",
-                                                    nsPath.lastPathComponent]];
             NSFileManager* files = [NSFileManager defaultManager];
-            if (![files fileExistsAtPath:nsPath] && [files fileExistsAtPath:placeholder])
+            // iCloud's stand-in beside it: ".<name>.icloud".
+            if (![files fileExistsAtPath:nsPath] &&
+                [files fileExistsAtPath:ToNS(CloudPlaceholderPath(path))])
                 return true;
             // A provider that lists the file under its own name but has not
             // fetched it: the ubiquitous-item status says so.
@@ -219,41 +219,72 @@ namespace FolderAccess {
         }
     }
 
-    void Download(const std::string& path,
-                  std::function<void(bool ok, const std::string& error)> done) {
-        auto callback = std::make_shared<std::function<void(bool, const std::string&)>>(
-                std::move(done));
+    bool DownloadNow(const std::string& path, std::string& error,
+                     const std::function<bool()>& cancelled) {
+        error.clear();
+        // A provider that never answers (offline, a server away) must not
+        // hold a copy, or an open, for ever.
+        constexpr auto kGiveUpAfter = std::chrono::minutes(5);
         @autoreleasepool {
             NSURL* url = [NSURL fileURLWithPath:ToNS(path)];
             // Started at once for an iCloud file; an error only means it is
             // not one, and the coordinated read below still fetches it.
             [[NSFileManager defaultManager] startDownloadingUbiquitousItemAtURL:url error:nil];
             NSFileCoordinator* coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
-            // A provider that never answers (offline, a server away) must not
-            // hold the open for ever.
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)300 * NSEC_PER_SEC),
-                           dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-                [coordinator cancel];
-            });
+            __block bool ok = false;
+            __block NSString* reason = nil;
+            dispatch_semaphore_t finished = dispatch_semaphore_create(0);
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                __block bool ok = false;
-                NSError* error = nil;
+                NSError* failure = nil;
                 [coordinator coordinateReadingItemAtURL:url
                                                 options:0
-                                                  error:&error
+                                                  error:&failure
                                              byAccessor:^(NSURL* readable) {
                     ok = [[NSFileManager defaultManager] isReadableFileAtPath:readable.path];
                 }];
-                std::string why;
-                if (!ok) {
-                    why = error ? std::string(error.localizedDescription.UTF8String)
-                                : std::string("The file could not be downloaded.");
-                }
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (*callback) (*callback)(ok, why);
-                });
+                if (!ok && failure) reason = [failure.localizedDescription copy];
+                dispatch_semaphore_signal(finished);
             });
+            // Waits in short steps, so Cancel and the time limit are heard;
+            // after a cancel it still waits for the read to end, which the
+            // cancel makes it do at once.
+            const auto giveUp = std::chrono::steady_clock::now() + kGiveUpAfter;
+            bool stopped = false, timedOut = false;
+            while (dispatch_semaphore_wait(finished,
+                                           dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC)) != 0) {
+                if (stopped) continue;
+                if (cancelled && cancelled()) {
+                    stopped = true;
+                } else if (std::chrono::steady_clock::now() > giveUp) {
+                    stopped = timedOut = true;
+                }
+                if (stopped) [coordinator cancel];
+            }
+            if (ok) return true;
+            if (timedOut)
+                error = Tr("No answer from the file's provider in five minutes.");
+            else if (stopped)
+                error = Tr("cancelled");
+            else if (reason)
+                error = reason.UTF8String;
+            else
+                error = Tr("The file could not be downloaded.");
+            return false;
         }
+    }
+
+    void Download(const std::string& path,
+                  std::function<void(bool ok, const std::string& error)> done) {
+        auto callback = std::make_shared<std::function<void(bool, const std::string&)>>(
+                std::move(done));
+        const std::string file = path;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            std::string why;
+            const bool ok = DownloadNow(file, why);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (*callback) (*callback)(ok, why);
+            });
+        });
     }
 
 } // namespace FolderAccess

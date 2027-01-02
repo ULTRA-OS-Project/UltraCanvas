@@ -6,8 +6,9 @@ every platform:
 
 - the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
   whose drop-down lists the drives, then one segment per folder: a click
-  opens it, its drop-down lists the folders inside; the whole path on
-  hover), after a **Home** button (the user's home folder), a **Computer**
+  opens it, its drop-down lists the folders inside, a right-click offers
+  *Open folder* - in the system's file manager - and *Copy path*; the whole
+  path on hover), after a **Home** button (the user's home folder), a **Computer**
   button (a drop-down of every drive and mounted volume) and an **Up**
   button, and with six view buttons (Details, List and four icon sizes);
 - a folder tree (the folders pinned in UltraFiler's tree - see
@@ -106,7 +107,7 @@ A config starts without filters: the dialog then lists every file under an
 | `initialDirectory` | Where it opens. Empty means the last used folder (below), else the user's home folder. A relative folder, or one that is gone, is read against the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32) |
 | `defaultFileName` | Put into the name field (Save) |
 | `defaultExtension` | Save: added to a name that still has no extension after the chosen type's - under All files, or with no filters (undotted, e.g. `"png"`) |
-| `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice |
+| `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice. The dialog writes the patterns behind the description ("Text files (*.txt, *.log)"), so leave them out of it; a description that names its own ("All files (*.*)") is shown as it is |
 | `allowMultipleSelection` | Set by `OpenMultiple`: the listing takes a multi-selection |
 | `showHiddenFiles` | List dot-files / hidden files |
 | `filterToggles` | Toggle buttons instead of the dropdown |
@@ -628,9 +629,10 @@ place: a click opens it, it expands to the folders inside, and a file or the
 Save dialog's icon can be dropped on it. The dialog only reads the pins
 (`ReadFilerTreePins`, `UltraCanvasFilerPins.h`, from `favorites.txt` in
 UltraFiler's folder of the UltraCanvas settings folder); pinning and unpinning
-are UltraFiler's. A pin whose folder is gone is left out, the folders pinned
-to UltraFiler's Favorites view are not shown, and with nothing pinned the
-section is not there.
+are UltraFiler's. A pin whose folder is not there is left out - one on a drive
+that does not answer within 0.7 seconds too, so a network drive that is
+switched off does not hold the dialog up - the folders pinned to UltraFiler's
+Favorites view are not shown, and with nothing pinned the section is not there.
 
 ## What it remembers
 
@@ -669,6 +671,11 @@ its `-dark` sibling, or the built-in Adwaita) and its dark half asked for; on
 Windows the process sets its preferred app mode (Windows 10 1903 and later);
 on macOS each panel is given the appearance. It is done before every dialog,
 so a look changed while the program runs is followed.
+
+On iOS the platform's Open dialog asks first where a picture is, when the
+filters name JPEG: *Photo library* or *Files*. A phone's photos are in the
+first, and its picker needs no permission; the application gets copies of the
+chosen ones, HEIC photos as JPEG.
 
 In a browser (an Emscripten build) the loader's Open and Save are the
 browser's whichever is chosen, since neither dialog can reach the visitor's

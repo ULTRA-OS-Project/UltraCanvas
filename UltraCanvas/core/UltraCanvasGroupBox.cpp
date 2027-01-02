@@ -5,19 +5,11 @@
 // border line, padding and caption strip are kept in sync through
 // RecalculatePadding() so the inherited container lays the children out
 // inside the visible frame, below the caption.
-// Version: 1.5.0 - the tool panel's header: the "…" button, the chip, the header as a focus stop
-//                 (Enter / Space, Shift+F10 / Menu, the focus ring), dragging by the header, a
-//                 right-click on it; the Header strip clipped to the rounded frame
-// Version: 1.3.0 - the close button (SetCloseButton / onCloseClicked)
-// Version: 1.4.0 - SectionCard(theme) / SectionPageColor(theme): dark under a dark theme
-// Version: 1.2.0 - the SectionCard preset (Colors::SectionCard*)
-// Version: 1.1.1 - the help tooltip is anchored at the info icon's top edge (tooltips
-//                 now sit above the spot passed)
-// Version: 1.1.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasGroupBox.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasTextWrapping.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
@@ -45,7 +37,7 @@ namespace UltraCanvas {
         s.backgroundColor = Color(245, 245, 247, 255);
         s.borderColor     = Color(210, 210, 214, 255);
         s.borderWidth     = 1.0f;
-        s.cornerRadius    = 10.0f;
+        s.cornerRadius    = ThemeRadius::Surface;
         s.titleFont.fontSize = 13.0f;
         s.titleFont.fontWeight = FontWeight::Bold;
         s.titleColor      = Color(90, 90, 95, 255);
@@ -75,7 +67,7 @@ namespace UltraCanvas {
         s.backgroundColor       = theme.dark ? r.panel : Colors::SectionCardBackground;
         s.borderColor           = theme.dark ? r.line : Colors::SectionCardBorder;
         s.borderWidth           = 1.0f;
-        s.cornerRadius          = 8.0f;
+        s.cornerRadius          = ThemeRadius::Surface;
         s.titleFont.fontSize    = 11.0f;
         s.titleFont.fontWeight  = FontWeight::Bold;
         s.titleColor            = theme.dark ? r.inkMuted : Colors::SectionCardCaption;
@@ -111,6 +103,7 @@ namespace UltraCanvas {
     void UltraCanvasGroupBox::SetTitle(const std::string& newTitle) {
         if (title == newTitle) return;
         title = newTitle;
+        ForgetTitleTooltip();   // it shows the one before
         RecalculatePadding();
         RequestRedraw();
     }
@@ -160,7 +153,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasGroupBox::SetCornerRadius(float radius) {
-        visualStyle.cornerRadius = std::max(0.0f, radius);
+        visualStyle.cornerRadius = radius;
         RequestRedraw();
     }
 
@@ -515,6 +508,26 @@ namespace UltraCanvas {
         textX = std::max(textX, regionStart);
         tl.textPos = Point2Df(textX, centerY - textSize.height * 0.5f);
 
+        // A title may reach the frame, or the first indicator at its right.
+        // One that would pass that ends in "…" instead, at the indent.
+        tl.text = title;
+        tl.textLimit = w - bw - 2.0f;
+        if (tl.hasChip) tl.textLimit = std::min(tl.textLimit, tl.chipRect.x - 2.0f);
+        if (tl.hasMore) tl.textLimit = std::min(tl.textLimit, tl.moreRect.x - 2.0f);
+        if (tl.hasClose) tl.textLimit = std::min(tl.textLimit, tl.closeRect.x - 2.0f);
+        if (tl.hasInfo && infoIconSide == GroupBoxIndicatorSide::Right)
+            tl.textLimit = std::min(tl.textLimit, tl.infoRect.x - 2.0f);
+        if (tl.hasActivator && activatorSide == GroupBoxIndicatorSide::Right)
+            tl.textLimit = std::min(tl.textLimit, tl.activatorRect.x - 2.0f);
+        if (textX + static_cast<float>(textSize.width) > tl.textLimit) {
+            ctx->SetFontStyle(visualStyle.titleFont);
+            tl.textCut = true;
+            tl.text = TextWrapping::Ellipsize([ctx](const std::string& s) { return ctx->GetTextLineWidth(s); },
+                                              title, static_cast<int>(regionEnd - textX));
+            tl.textSize.width = ctx->GetTextLineWidth(tl.text);
+            textW = static_cast<float>(tl.textSize.width);
+        }
+
         // ----- Border gaps (Framed): one per on-border item, then merged -----
         if (frameStyle == GroupBoxFrameStyle::Framed) {
             auto addGap = [&](float x0, float x1) {
@@ -565,8 +578,7 @@ namespace UltraCanvas {
         float frameBottom = h - half;
         float frameW = std::max(0.0f, frameRight - frameLeft);
         float frameH = std::max(0.0f, frameBottom - frameTop);
-        float r = std::max(0.0f, std::min(visualStyle.cornerRadius,
-                                          std::min(frameW, frameH) * 0.5f));
+        float r = ThemeCorners(visualStyle.cornerRadius, frameW, frameH);
 
         // ----- Background fill -----
         if (visualStyle.backgroundColor.a > 0 && frameW > 0 && frameH > 0) {
@@ -665,6 +677,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasGroupBox::DrawTitle(IRenderContext* ctx, const TitleLayout& tl) {
+        shownTitle = tl.text;
         if (!tl.hasContent) return;
 
         const Color titleColor = (checkable && !checked)
@@ -696,19 +709,14 @@ namespace UltraCanvas {
         if (!title.empty()) {
             ctx->SetFontStyle(visualStyle.titleFont);
             ctx->SetTextPaint(titleColor);
-            // Kept clear of the right cluster: a long title stops before it.
-            float textRight = GetWidth() - EffectiveBorderWidth();
-            if (tl.hasChip) textRight = std::min(textRight, tl.chipRect.x - 2.0f);
-            if (tl.hasInfo && infoIconSide == GroupBoxIndicatorSide::Right) textRight = std::min(textRight, tl.infoRect.x - 2.0f);
-            if (tl.hasMore) textRight = std::min(textRight, tl.moreRect.x - 2.0f);
-            if (tl.hasClose) textRight = std::min(textRight, tl.closeRect.x - 2.0f);
-            if (tl.hasChip || tl.hasMore) {
+            if (tl.textCut) {
+                // Clipped as well: a box with no room even for the "…".
                 ctx->PushState();
-                ctx->ClipRect(Rect2Dd(0, 0, std::max(0.0f, textRight), TitleAreaHeight()));
-                ctx->DrawText(title, Point2Dd(tl.textPos.x, tl.textPos.y));
+                ctx->ClipRect(Rect2Dd(0, 0, std::max(0.0f, tl.textLimit), TitleAreaHeight()));
+                ctx->DrawText(tl.text, Point2Dd(tl.textPos.x, tl.textPos.y));
                 ctx->PopState();
             } else {
-                ctx->DrawText(title, Point2Dd(tl.textPos.x, tl.textPos.y));
+                ctx->DrawText(tl.text, Point2Dd(tl.textPos.x, tl.textPos.y));
             }
         }
         if (headerFocusable && IsFocused()) {
@@ -720,7 +728,7 @@ namespace UltraCanvas {
         if (moreHovered) {
             ctx->SetFillPaint(visualStyle.closeHoverBackgroundColor);
             ctx->FillRoundedRectangle(Rect2Dd(rect.x, rect.y, rect.width, rect.height),
-                                      std::min(4.0f, rect.width * 0.25f));
+                                      ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
         }
         const Color color = moreHovered ? visualStyle.closeIconHoverColor
                                         : visualStyle.closeIconColor;
@@ -752,14 +760,9 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasGroupBox::DrawFocusRing(IRenderContext* ctx) {
-        const float inset = 1.5f;
         const Rect2Df bar = TitleBarRect();
-        ctx->SetStrokePaint(visualStyle.focusRingColor);
-        ctx->SetStrokeWidth(2.0f);
-        ctx->DrawRoundedRectangle(Rect2Dd(bar.x + inset, bar.y + inset,
-                                          std::max(0.0f, bar.width - 2 * inset),
-                                          std::max(0.0f, bar.height - 2 * inset)),
-                                  std::max(0.0f, visualStyle.cornerRadius - inset));
+        DrawFocusLine(ctx, Rect2Dd(bar.x, bar.y, bar.width, bar.height), visualStyle.focusRingColor,
+                      visualStyle.cornerRadius);
     }
 
     void UltraCanvasGroupBox::DrawCheckIndicator(IRenderContext* ctx, const Rect2Df& rect) {
@@ -768,7 +771,8 @@ namespace UltraCanvas {
                                           : Color(150, 150, 150, 255);
 
         ctx->DrawFilledRectangle(Rect2Dd(rect.x, rect.y, rect.width, rect.height),
-                                 boxColor, 1.0f, borderColor, 2.0f);
+                                 boxColor, 1.0f, borderColor,
+                                 ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
 
         if (checked) {
             // Classic two-stroke checkmark inside the box.
@@ -883,6 +887,12 @@ namespace UltraCanvas {
         UltraCanvasTooltipManager::HideTooltip();
     }
 
+    void UltraCanvasGroupBox::ForgetTitleTooltip() {
+        if (!cutTitleHovered) return;
+        cutTitleHovered = false;
+        UltraCanvasTooltipManager::HideTooltip();
+    }
+
 // ===== EVENT HANDLING =====
     bool UltraCanvasGroupBox::OnEvent(const UCEvent& event) {
         // A press on the title bar that may become a drag (SetHeaderDraggable):
@@ -932,6 +942,7 @@ namespace UltraCanvas {
         }
 
         if (event.type == UCEventType::MouseLeave) {
+            ForgetTitleTooltip();
             if (moreHovered) {
                 moreHovered = false;
                 UltraCanvasTooltipManager::HideTooltip();
@@ -957,6 +968,18 @@ namespace UltraCanvas {
                 titleHovered = nowHovered;
                 if (collapsible || checkable) RequestRedraw();
             }
+
+            // On a title that ends in "…"? Left before the buttons below show
+            // a tooltip of theirs, and taken up after them. A finger has no
+            // tooltips, and the box's own (SetTooltip) stays.
+            bool overCutTitle = false;
+            if (nowHovered && !event.fromTouch && !title.empty() && !HasTooltip()) {
+                if (IRenderContext* ctx = GetRenderContext()) {
+                    const TitleLayout tl = ComputeTitleLayout(ctx);
+                    overCutTitle = tl.textCut && p.x >= tl.textPos.x && p.x < tl.textLimit;
+                }
+            }
+            if (!overCutTitle) ForgetTitleTooltip();
 
             if (showCloseButton) {
                 IRenderContext* ctx = GetRenderContext();
@@ -1016,6 +1039,14 @@ namespace UltraCanvas {
                     else          HideHelpTooltip();
                     RequestRedraw();
                 }
+            }
+
+            if (overCutTitle && !cutTitleHovered && GetWindow()) {
+                cutTitleHovered = true;
+                const Point2Df winPos = GetPositionInWindow();
+                UltraCanvasTooltipManager::UpdateAndShowTooltip(
+                        GetWindow(), title,
+                        Point2Di(static_cast<int>(winPos.x + p.x), static_cast<int>(winPos.y + p.y)));
             }
         }
 

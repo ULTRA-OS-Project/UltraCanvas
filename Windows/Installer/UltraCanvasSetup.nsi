@@ -10,9 +10,18 @@
 ;
 ;   - For this account only: %LOCALAPPDATA%\Programs\UltraCanvas, no
 ;     administrator rights, no UAC prompt.
+;   - A computer whose processor cannot run the programs - the arm64 setup on
+;     an Intel or AMD one - is refused before anything is installed, with the
+;     download it needs named (UltraCanvasCheckMachine.nsh).
 ;   - Start menu: a folder "UltraCanvas" with one entry per application.
 ;   - Apps & features: an entry with the version, the size and the
 ;     uninstaller.
+;   - Desktop layout page: which of its three layouts UltraDesktop starts
+;     with, each with the picture UOS-Settings shows for it. UltraDesktop
+;     keeps the choice itself (--set-layout), so setup never writes the
+;     settings file. An account that has one already is offered "Keep the
+;     layout I have", chosen unless changed; a silent run takes
+;     /LAYOUT=bars, dock or panel, and leaves the layout alone without it.
 ;   - Finish page: "Use UltraDesktop as my Windows desktop" (off unless
 ;     ticked) runs UltraDesktop --use-as-desktop - the switch UOS-Settings
 ;     and the desktop's own menu turn off again.
@@ -54,30 +63,9 @@
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
-; Version: 0.6.0 - every program running from the folder is closed before the
-;                  files are copied or removed, not only UltraDesktop: a
-;                  second install no longer stops at "Error opening file for
-;                  writing" on UltraClipboard.exe (started in the background
-;                  by the desktop) or on any other open program
-;                  (UltraCanvasClosePrograms.nsh, shared with the
-;                  single-application installer)
-; Version: 0.5.3 - the uninstaller removes the activator classes in the
-;                  64-bit registry view, where the programs wrote them
-; Version: 0.5.2 - the uninstaller also closes a desktop still running (one
-;                  started by hand) before removing the files
-; Version: 0.5.1 - the uninstaller ends a shell guard that has not finished
-;                  within five seconds (Explorer started if none runs)
-;                  instead of waiting twenty seconds for it
-; Version: 0.5.0 - a running desktop is closed before the files are copied
-;                  and started again after; the finish-page checkbox label
-;                  fits on its one line
-; Version: 0.4.0 - the directory page warns about a folder holding another package's DLLs
-; Version: 0.3.0 - the uninstaller removes the notification identities (the
-;                  AppUserModelId and activator CLSID keys the list names)
-; Version: 0.2.0 - instead of Explorer: the shell setting cleared on uninstall,
-;                  the guard waited for; App Paths for UltraDesktop
-; Version: 0.1.0
-; Last Modified: 2026-12-19
+;   UC_LAYOUTS    optional: the folder with the layout page's pictures,
+;                 <layout>-<width>.bmp for the widths 135, 203 and 270;
+;                 without it the page has the names alone
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true
@@ -90,6 +78,8 @@ ManifestDPIAware true
 
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
+!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
 !include "StrFunc.nsh"
 ${StrStr}
 ${UnStrStr}
@@ -107,6 +97,14 @@ ${UnStrStr}
 
 Name "${PRODUCT}"
 Var DesktopWasRunning
+Var DesktopLayout        ; bars, dock or panel; "" leaves the layout as it is
+Var LayoutBars           ; the layout page's four choices
+Var LayoutDock
+Var LayoutPanel
+Var LayoutKeep           ; "" where there is no layout to keep
+Var LayoutBarsPicture
+Var LayoutDockPicture
+Var LayoutPanelPicture
 OutFile "${UC_OUTFILE}"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\UltraCanvas"
@@ -134,6 +132,7 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 ; Before anything is copied: a folder that holds another package's DLLs.
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckInstallFolder
 !insertmacro MUI_PAGE_DIRECTORY
+Page custom LayoutPageShow LayoutPageLeave
 !insertmacro MUI_PAGE_INSTFILES
 ; The one choice that changes more than a folder, so it is asked last, off
 ; unless ticked, and says how to undo it. The checkbox is one line high (MUI2
@@ -152,6 +151,168 @@ VIAddVersionKey "LegalCopyright" "${PUBLISHER}"
 
 !insertmacro MUI_LANGUAGE "English"
 
+; ===== START =====
+!define UC_SETUP_NAME "${PRODUCT}"
+!include "${__FILEDIR__}\UltraCanvasCheckMachine.nsh"
+
+Function .onInit
+  Call CheckMachine
+  ; /LAYOUT=<name>: the layout page's choice for a silent run, and what the
+  ; page starts with otherwise. A name UltraDesktop does not know stops setup
+  ; (87, ERROR_INVALID_PARAMETER) instead of being dropped unseen.
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/LAYOUT=" $DesktopLayout
+  ${If} ${Errors}
+    StrCpy $DesktopLayout ""
+    ClearErrors
+  ${ElseIf} $DesktopLayout != "bars"
+  ${AndIf} $DesktopLayout != "dock"
+  ${AndIf} $DesktopLayout != "panel"
+    MessageBox MB_OK|MB_ICONSTOP "/LAYOUT=$DesktopLayout is not a desktop layout. The layouts are bars, dock and panel." /SD IDOK
+    SetErrorLevel 87
+    Quit
+  ${EndIf}
+FunctionEnd
+
+; ===== THE DESKTOP LAYOUT =====
+; The layouts are those of the Layouts table in
+; Apps/UltraDesktop/ui/UltraDesktopSettings.cpp, under the same names.
+; UltraDesktop keeps its settings where it has always kept them
+; (UltraCanvasDesktopSettingsFolder); setup only looks whether they are there.
+!define DESKTOP_SETTINGS "$APPDATA\ultraos\desktop.json"
+; One picture's place, in dialog units: 90 x 52 is the drawings' 160 : 100.
+!define PICTURE_TOP 24u
+!define PICTURE_WIDTH 90u
+!define PICTURE_HEIGHT 52u
+
+; One layout: its picture, where the build had one, over its choice.
+!macro LAYOUT_CHOICE NAME LEFT LABEL CHOICE PICTURE
+  !ifdef UC_LAYOUTS
+    ${NSD_CreateBitmap} ${LEFT} ${PICTURE_TOP} ${PICTURE_WIDTH} ${PICTURE_HEIGHT} ""
+    Pop $0
+    ; The drawing made for this size: shrinking a larger one, as Windows does
+    ; it, loses its thin lines. The widths are the control's at 100, 150 and
+    ; 200 % - anything else takes the next larger one.
+    System::Call '*(i, i, i, i)p.R1'
+    System::Call 'user32::GetClientRect(p r0, p R1)'
+    System::Call '*$R1(i, i, i.R2, i)'
+    System::Free $R1
+    InitPluginsDir
+    ${If} $R2 <= 135
+      File "/oname=$PLUGINSDIR\layout-${NAME}.bmp" "${UC_LAYOUTS}\${NAME}-135.bmp"
+    ${ElseIf} $R2 <= 203
+      File "/oname=$PLUGINSDIR\layout-${NAME}.bmp" "${UC_LAYOUTS}\${NAME}-203.bmp"
+    ${Else}
+      File "/oname=$PLUGINSDIR\layout-${NAME}.bmp" "${UC_LAYOUTS}\${NAME}-270.bmp"
+    ${EndIf}
+    ${NSD_SetStretchedBitmap} $0 "$PLUGINSDIR\layout-${NAME}.bmp" ${PICTURE}
+    ${NSD_OnClick} $0 LayoutPicture_${NAME}
+    ${NSD_CreateRadioButton} ${LEFT} 80u ${PICTURE_WIDTH} 10u "${LABEL}"
+  !else
+    ${NSD_CreateRadioButton} ${LEFT} 40u ${PICTURE_WIDTH} 10u "${LABEL}"
+  !endif
+  Pop ${CHOICE}
+!macroend
+
+Function LayoutPageShow
+  !insertmacro MUI_HEADER_TEXT "Desktop Layout" "Choose how UltraDesktop is arranged."
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 0 100% 20u "UltraDesktop is the ULTRA OS desktop, with the running programs, the clock, notes and widgets. It comes in three layouts:"
+  Pop $0
+  !insertmacro LAYOUT_CHOICE bars 0u "Taskbar and toolbar" $LayoutBars $LayoutBarsPicture
+  !insertmacro LAYOUT_CHOICE dock 105u "Top strip and dock" $LayoutDock $LayoutDockPicture
+  !insertmacro LAYOUT_CHOICE panel 210u "One panel with labels" $LayoutPanel $LayoutPanelPicture
+  StrCpy $LayoutKeep ""
+  ${If} ${FileExists} "${DESKTOP_SETTINGS}"
+    ${NSD_CreateRadioButton} 0 98u 100% 10u "Keep the layout I have"
+    Pop $LayoutKeep
+  ${EndIf}
+  ${NSD_CreateLabel} 0 118u 100% 20u "You can change it at any time in UOS-Settings, under Desktop > Screens and layout, or by right-clicking the desktop."
+  Pop $0
+
+  ; What was chosen before - on this page, going back and forth, or with
+  ; /LAYOUT= - else the layout there is, else the one UltraDesktop comes with.
+  ${If} $DesktopLayout == "dock"
+    ${NSD_Check} $LayoutDock
+  ${ElseIf} $DesktopLayout == "panel"
+    ${NSD_Check} $LayoutPanel
+  ${ElseIf} $DesktopLayout == "bars"
+  ${OrIf} $LayoutKeep == ""
+    ${NSD_Check} $LayoutBars
+  ${Else}
+    ${NSD_Check} $LayoutKeep
+  ${EndIf}
+  nsDialogs::Show
+  !ifdef UC_LAYOUTS
+    ${NSD_FreeBitmap} $LayoutBarsPicture
+    ${NSD_FreeBitmap} $LayoutDockPicture
+    ${NSD_FreeBitmap} $LayoutPanelPicture
+  !endif
+FunctionEnd
+
+Function LayoutPageLeave
+  ${NSD_GetState} $LayoutBars $0
+  ${NSD_GetState} $LayoutDock $1
+  ${NSD_GetState} $LayoutPanel $2
+  StrCpy $DesktopLayout ""
+  ${If} $1 == ${BST_CHECKED}
+    StrCpy $DesktopLayout "dock"
+  ${ElseIf} $2 == ${BST_CHECKED}
+    StrCpy $DesktopLayout "panel"
+  ${ElseIf} $0 == ${BST_CHECKED}
+    StrCpy $DesktopLayout "bars"
+  ${EndIf}
+FunctionEnd
+
+; A click on a picture chooses its layout. The three are one group with
+; "Keep the layout I have": the others are unticked by hand, as a message to
+; one button does not untick them.
+!ifdef UC_LAYOUTS
+!macro LAYOUT_PICTURE NAME CHOICE
+Function LayoutPicture_${NAME}
+  Pop $0   ; the picture
+  ${NSD_Uncheck} $LayoutBars
+  ${NSD_Uncheck} $LayoutDock
+  ${NSD_Uncheck} $LayoutPanel
+  ${If} $LayoutKeep != ""
+    ${NSD_Uncheck} $LayoutKeep
+  ${EndIf}
+  ${NSD_Check} ${CHOICE}
+  ${NSD_SetFocus} ${CHOICE}
+FunctionEnd
+!macroend
+!insertmacro LAYOUT_PICTURE bars $LayoutBars
+!insertmacro LAYOUT_PICTURE dock $LayoutDock
+!insertmacro LAYOUT_PICTURE panel $LayoutPanel
+!endif
+
+; The layout chosen, kept by UltraDesktop itself: it knows its settings file,
+; and the other choices in it stay. The layout it comes with needs no file
+; where there is none.
+Function KeepDesktopLayout
+  ${If} $DesktopLayout == ""
+    Return
+  ${EndIf}
+  ${If} $DesktopLayout == "bars"
+  ${AndIfNot} ${FileExists} "${DESKTOP_SETTINGS}"
+    Return
+  ${EndIf}
+  ${IfNot} ${FileExists} "$INSTDIR\UltraDesktop.exe"
+    Return
+  ${EndIf}
+  DetailPrint "Desktop layout: $DesktopLayout"
+  nsExec::ExecToLog /TIMEOUT=30000 '"$INSTDIR\UltraDesktop.exe" --set-layout $DesktopLayout'
+  Pop $0
+  ${If} $0 != "0"
+    DetailPrint "UltraDesktop did not take the layout ($0). Choose it in UOS-Settings, under Desktop."
+  ${EndIf}
+FunctionEnd
+
 ; ===== INSTALL =====
 Section "${PRODUCT}"
   ; Asked before anything is closed, so Cancel leaves everything running.
@@ -164,7 +325,10 @@ Section "${PRODUCT}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   ; The Start menu: the folder, one entry per application.
+  ; Texter was listed under its program's name before its desktop entry named
+  ; it UltraTexter: an update takes the old one away.
   CreateDirectory "$SMPROGRAMS\${PRODUCT}"
+  Delete "$SMPROGRAMS\${PRODUCT}\Texter.lnk"
   !include "${UC_SHORTCUTS}"
 
   ; Apps & features.
@@ -187,6 +351,7 @@ Section "${PRODUCT}"
   IfFileExists "$INSTDIR\UltraDesktop.exe" 0 +3
     WriteRegStr HKCU "${APP_PATHS_KEY}" "" "$INSTDIR\UltraDesktop.exe"
     WriteRegStr HKCU "${APP_PATHS_KEY}" "Path" "$INSTDIR"
+  Call KeepDesktopLayout
   ; The desktop closed above, back the way it ran.
   Call StartDesktopAgain
 SectionEnd

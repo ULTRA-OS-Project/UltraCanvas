@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load portal_pictures %}
 {% block title %}{{ post.title }} - ULTRA OS News{% endblock %}
+{% block description %}{{ post.summary|default:post.title }}{% endblock %}
 {% block meta %}{% if post.cover %}<meta property="og:image" content="{{ cover_url }}">{% endif %}{% endblock %}
 {% block content %}
 <article class="prose mx-auto">

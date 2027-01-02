@@ -28,7 +28,7 @@ six phases, is
 
 | Part | What it does |
 |---|---|
-| The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it) |
+| The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it). *Settings > Tab style* has six looks for them |
 | The Start tab | On a wide window the UltraOffice logo, the title and its overview at the left; the six files opened last as pictures with their names (whole, at any length, in the theme's font), **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the logo and the title above |
 | The toolbar | One row at the top: **File** (the menu below), **Undo**, **Redo**, **Save**, and last, at its right end, the kind's **view group** (below), which is never a panel |
 | The tool panels | At the left of the document, sheet or slides: the kind's tools in a column of panels (*The tool panels*, below), a splitter between them and the document; the navigator stays at the document's right |
@@ -109,7 +109,11 @@ selected (a click on it, as on a picture): its *Chart type* - the kinds a
 sheet's *Insert chart* offers, by the same names (Columns, Columns stacked,
 Bars, Line, Area, Pie, Doughnut, Scatter, Radar ...) -, *Chart title* (asked
 for in a dialog; empty takes it away), *Legend* on or off and *Delete chart*
-(or Delete); each change is one undo step and the chart is drawn anew. The
+(or Delete); each change is one undo step and the chart is drawn anew. Its
+*Chart data* - also a double-click on the chart, or its right-click menu -
+shows the chart's categories and series in a small spreadsheet, the dialog a
+slide's chart has: OK gives the chart the figures typed, one undo step, its
+type, title and legend kept. The
 Insert panel's (and the Insert tab's) **Chart** puts a column chart of three
 categories of sample data at the caret, selected, for the Chart panel to
 make it the chart wanted; the Layout tab holds the Chart panel's tools in
@@ -399,15 +403,21 @@ a *Settings...* button with a gear.
 | A picture on the clipboard (a screenshot, *Copy image* in a browser, a selection in a drawing program), then Ctrl+V | a document, a slide | the picture |
 | Text with a picture of it beside it (a spreadsheet's cells, a browser's selection) | a document, a slide | the text |
 
-Pictures of every type this build reads are taken, by *Insert > Picture*
-too: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they are (WebP
-too in a document), anything else - HEIC, AVIF, TGA, a camera's raw file, and
-WebP on a slide - as PNG, no larger than 4096 pixels on its longer side, so
-that Word, PowerPoint and LibreOffice show the saved file's pictures. A file
-whose name ends like a picture's and is none adds nothing.
+Pictures of every type this build reads are taken, and so are drawings (DXF,
+CorelDRAW, Xara, Illustrator, OpenDocument ...), layered images and 3D models
+(STL, OBJ, STEP ...) - by *Insert > Picture* of a document, a spreadsheet and a
+presentation too. PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they
+are (WebP too in a document), anything else is converted, so that Word,
+PowerPoint and LibreOffice show the saved file's pictures: a HEIC, an AVIF, a
+camera's raw file (and WebP on a slide) as PNG, or as JPEG where the PNG would be
+large, no larger than 4096 pixels on its longer side; a drawing or a 3D model
+drawn 2048 pixels wide or high, with nothing painted behind it. A PDF chosen
+with *Insert > Picture* is a picture of its first page; one dropped on the
+window is a document to open. A file whose name ends like a picture's and is
+none adds nothing.
 
 Not yet: a drop that mixes documents and pictures opens the documents and
-leaves the pictures; a spreadsheet takes no pictures (its model has none).
+leaves the pictures; a spreadsheet takes no dropped or pasted pictures.
 On macOS files dragged from the Finder are taken as on Linux and Windows,
 and so is a picture dragged out of a program that only promises a file (a
 web page's picture in Safari, a photo in Photos, an attachment in Mail): it
@@ -539,6 +549,7 @@ and each page says when it applies.
 | | Reopen the files open at the last close | off by default; a start with files of its own opens those | the next start |
 | | Tools | *Panels at the left* (the default) or *Toolbar at the top*, the command tabs | at once, every tab |
 | | Icon rail | the panels as a strip of icons at any width (they are one anyway below 1100 px) | at once, every tab |
+| Tab style | The tabs' look | a line below the open tab (the default), a line above it, a filled or an outlined capsule, boxes or rounded tabs, each shown by an example ([`UltraCanvasTabDesign`](../UltraCanvas/UltraCanvasTabDesign.md)) | at once |
 | Saving | New files are saved as | Office Open XML or OpenDocument (as the File menu's choice, also *Save as template*'s type) | at once |
 | | Autosave documents into their own files | each document with a file it can write saved into it | at once |
 | | Keep recovery copies of unsaved changes | the copies of *Autosave and recovery* (on by default) | at once |
@@ -576,6 +587,7 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `sheetGridlines` | shown or not |
 | `sheetSpellCheck`, `documentSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the documents' (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools and the *Spelling* menu, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
+| `tabDesign` | `line-below` (the default), `line-above`, `filled-capsule`, `outlined-capsule`, `boxes` or `rounded` |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |
 | `documentPanelWidth`, `spreadsheetPanelWidth`, `presentationPanelWidth` | the column's width in pixels, 160 to 400 (286) |

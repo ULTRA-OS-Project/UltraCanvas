@@ -2,8 +2,6 @@
 // Ready-made "System information" view: the UltraCanvasHardwareInfo report
 // rendered as a Name/Value tree. Nothing is painted here - the panel is an
 // UltraCanvasColumnsTreeView that fills itself from a snapshot.
-// Version: 0.1.0
-// Last Modified: 2026-08-29
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFOPANEL_H
@@ -34,6 +32,7 @@ public:
                                  float x, float y, float width, float height);
     UltraCanvasHardwareInfoPanel(const std::string& identifier, float width, float height);
     explicit UltraCanvasHardwareInfoPanel(const std::string& identifier = "HardwareInfoPanel");
+    ~UltraCanvasHardwareInfoPanel() override;
 
     // ----- Content -----
     // Which categories to capture. Changing it re-probes immediately.
@@ -67,17 +66,19 @@ public:
 
 private:
     void InstallColumns();
+    void FollowLanguage();
     void Rebuild();
     void AddGroupNodes(const HardwarePropertyGroup& group, const std::string& parentNodeId,
                        int depth);
     // Writes the current report's values into existing rows. Returns false when
     // the report's shape changed and a full rebuild is needed.
     bool UpdateValuesInPlace();
-    static std::string PropertyNodeId(const std::string& groupId, const std::string& propertyName);
+    static std::string PropertyNodeId(const std::string& groupId, const std::string& propertyId);
 
     HardwareSnapshot snapshot;
     HardwareQuery query = HardwareQuery::All;
     bool sectionsExpanded = true;
+    int languageHandler = 0;         // UltraLocalisation change handler, removed in the destructor
 };
 
 // Factory helper, matching the CreateXxx convention used across the framework.

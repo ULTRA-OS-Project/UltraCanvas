@@ -1,8 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartRunner.cpp
-// Version: 0.1.2 - the output line by line as it comes (RunProcessCaptured's onOutput)
-// Version: 0.1.1 - on Windows the MSYS2 bin directories on the child's PATH and
-//                  MSYSTEM set, found again when MSYS2 was installed meanwhile
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartRunner.h"
 

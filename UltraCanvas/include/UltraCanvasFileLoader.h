@@ -5,59 +5,6 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
-// Version: 1.29.0 - SaveFileDialog asks for a picture's save settings after a dialog that has no
-//                  Settings button (the platform's, the browser's); AskSaveSettings, that step alone
-// Version: 1.28.0 - FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself,
-//                  so the save settings show what the file will look like; GetImageExportOptions from
-//                  settings that are not stored
-// Version: 1.27.0 - ListSystemRecentFiles: the files the platform itself lists as used lately,
-//                  in whatever program (Windows' Recent folder, the freedesktop recent-files
-//                  list, macOS' Spotlight "last used") - NotifyRecentFile's other direction
-// Version: 1.26.0 - a drawing with pages: LoadVectorPages / SaveVectorPages (XAR spreads, PDF
-//                  pages, a word-processing document laid out as it prints),
-//                  GetVectorPagesLoadExtensions, CanLoadVectorPages, GetVectorPagesSaveExtensions,
-//                  CanSaveVectorPages
-// Version: 1.25.0 - pictures read upright: SetReadImagesUpright / GetReadImagesUpright (on by
-//                  default), OrientDecodedImage - what every reader of a picture file applies
-// Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
-//                  what LoadFile decompresses (and every in-memory decoder that asks), 2 GiB
-//                  unless set; a file over it fails to load instead of arriving compressed
-// Version: 1.23.0 - RepairVideoFile, CanRepairVideoFile: a damaged MP4 / MOV written again so it plays
-// Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
-// Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
-//                  .odp and kin, and PowerPoint 97-2003 .ppt / .pps / .pot (UltraCanvasPresentationPpt.h);
-//                  LoadTextDocument and DetectOfficeDocumentKind take a .ppt; IsOfficeTemplate a .pot
-// Version: 1.20.0 - office templates: IsOfficeTemplate, IsOfficeTemplateExtension, AddOfficeTemplateSaveTypes
-//                  ("Save as template"), AddSpreadsheetSaveTypes; a template's kind is detected; the
-//                  Save types of documents and decks no longer list the templates
-// Version: 1.19.0 - DetectOfficeDocumentKind, AddOfficeDocumentLoadTypes, AddPresentationSaveTypes
-// Version: 1.18.0 - SaveTextDocument and SavePresentation write .odp / .otp / .fodp too
-// Version: 1.17.0 - SaveTextDocument writes a .pptx (the document laid out as a deck); SavePresentation
-// Version: 1.16.0 - LoadTextDocument / OpenTextDocument read an OpenDocument presentation
-//                  (.odp, .otp, .fodp) as an outline
-// Version: 1.15.0 - ConvertVideoFile, CanConvertVideoTo, GetVideoSaveExtensions,
-//                  AddVideoSaveTypes (a video saved in
-//                  another type, by the converter a module registers - VideoFX's)
-// Version: 1.14.0 - SaveAudio, ConvertAudioFile (a recording saved in any audio type this
-//                  build encodes)
-// Version: 1.13.0 - GetSpeechTranscriber
-// Version: 1.12.0 - GetImageTextRecognizer (a recognizer that wraps the one before it)
-// Version: 1.11.0 - ExtractText: the words in a document, PDF, spreadsheet, picture (text
-//                   recognition) or recording (speech to text); the two recognition hooks
-// Version: 1.10.0 - ShowSaveSettingsDialog takes the type size of the window it is opened from
-// Version: 1.9.0 - SaveFile: bytes to a local file, LoadFile's counterpart
-// Version: 1.8.0 - LoadTextDocument / OpenTextDocument read a .pptx as an outline
-// Version: 1.7.0 - RequestNewDocumentPassword; SaveTextDocument saves a
-//                  password-protected .docx
-// Version: 1.6.0 - RequestDocumentPassword; OpenTextDocument and LoadTextDocument open
-//                  password-protected .docx files
-// Version: 1.5.0 - AddLoadTypes / AddSaveTypes (the inventory as a dialog's file types),
-//                  AddTextDocumentLoadTypes, SaveTextDocument, AddTextDocumentSaveTypes
-// Version: 1.4.0 - SaveVectorDocument writes bitmap types (the page drawn at a size),
-//                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
-//                  AddImageSaveTypes
-// Version: 1.3.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -71,6 +18,7 @@
 #include <memory>
 #include <functional>
 #include <initializer_list>
+#include <optional>
 #ifdef HAS_LIBVIPS
 // OrientDecodedImage takes and gives libvips' image. Declared, not included:
 // a file that calls it has libvips already, and the others stay without it.
@@ -81,8 +29,11 @@ namespace UltraCanvas {
 
     class UCImageRaster;
     using UCImage = UCImageRaster;
+    class UCPixmapCairo;
+    using UCPixmap = UCPixmapCairo;
     class UCAudio;
     class UCRichDocument;
+    class UltraCanvasSpreadsheet;
     struct PptxPresentation;
     namespace VectorStorage { class VectorDocument; }
     namespace UCImageSave { struct ImageExportOptions; }
@@ -204,6 +155,54 @@ namespace UltraCanvas {
         std::string path;            // absolute, UTF-8, in the platform's own form
         std::time_t lastUsed = 0;    // seconds since the epoch
         bool        isDirectory = false;   // a folder (Windows lists those opened in Explorer)
+    };
+
+    // The place a picture is for (UltraCanvasFileLoader::LoadPicture).
+    struct FilePictureRequest {
+        // Its size in logical pixels, `scale` device pixels to each (a
+        // window's GetDeviceScale). A side left 0 follows the picture's shape;
+        // both 0 give the picture's own size.
+        int width = 0;
+        int height = 0;
+        float scale = 1.0f;
+        // Cover and Fill: exactly that size, the picture cropped evenly or
+        // stretched to it. Contain: the whole picture, as large as fits, so
+        // smaller than the place on one side. A 3D model has no shape of its
+        // own: it is seen whole in a picture of the place's size.
+        ImageFitMode fit = ImageFitMode::Cover;
+        // Painted under what the file leaves open: white paper under a
+        // drawing, a backdrop behind a 3D model. Transparent: left open.
+        Color background = Color(0, 0, 0, 0);
+    };
+
+    // What the receiver of a picture file takes (UltraCanvasFileLoader::
+    // LoadPictureAs): a mail program, a browser, a social network, a model.
+    struct FilePictureFormats {
+        // The types it shows, undotted: {"png", "jpg", "gif"}. A file that is
+        // one of them goes through as it is; any other becomes the best of
+        // PNG, JPEG and WebP among them.
+        std::vector<std::string> types;
+        // A converted picture is no larger: a bitmap's longer side in pixels,
+        // and the longer side a drawing or a 3D model, which has no pixels of
+        // its own, is drawn at.
+        int maxSide = 4096;
+        int drawnSide = 1600;
+        // The most bytes a converted picture may have (0: any number). It is
+        // made smaller until it fits.
+        size_t maxBytes = 0;
+        // Under a drawing or a 3D model: a receiver with a dark window, or
+        // one that drops the transparency, would show black lines on black.
+        // Color(0, 0, 0, 0) leaves it open. A bitmap keeps its transparency.
+        Color paper = Color(255, 255, 255, 255);
+    };
+
+    // The picture file LoadPictureAs made.
+    struct FilePictureFile {
+        std::vector<uint8_t> bytes;
+        std::string type;        // "png", "jpg", "gif" ...
+        std::string mimeType;    // "image/png" ...
+        std::string name;        // the file's name with the type's extension: "plan.dxf" is "plan.png"
+        bool converted = false;  // false: the bytes are the file's own
     };
 
     class UltraCanvasFileLoader {
@@ -662,6 +661,151 @@ namespace UltraCanvas {
         static void AddVectorDocumentSaveTypes(FileDialogOptions& opts,
                                                const VectorStorage::VectorDocument& document,
                                                bool withBitmaps = true);
+
+        // ===== A FILE SAVED AS A SIMILAR TYPE =====
+        // Save as for a file of any kind, without the program knowing what
+        // kind it is: the types it can be saved as are asked for by its path
+        // and one call writes the one chosen. A viewer's Save as is these
+        // two calls and SaveFileDialog:
+        //     AddConversionSaveTypes(opts, source);
+        //     SaveFileDialog(opts, [source](DialogResult r, const std::string& target) {
+        //         std::string error;
+        //         if (r == DialogResult::OK) ConvertFile(source, target, error);
+        //     });
+        //
+        // What each kind becomes, besides its own type (the file copied as
+        // it is - always offered, also where nothing else can be written):
+        //   word-processing document   .odt, .docx, .pdf, .html, .md, .txt
+        //     (.odt .docx .doc .tex ...)
+        //   web page, text or source   the same (source code, a log, JSON as
+        //     file                     a listing: their lines are kept)
+        //   e-book                     the same, every chapter on a new page
+        //   presentation               .pptx, .odp, .pdf, and its outline as
+        //                              .html, .md, .txt
+        //   PDF                        .txt - the words in it (ExtractText)
+        //   spreadsheet                .ods, .xlsx, .csv, .tsv, .pdf (the last
+        //                              three hold one sheet: the active one)
+        //   3D model                   every model type this build writes:
+        //                              .stl, and with the Models plugin .obj,
+        //                              .ply, .3ds, .step, .dae, .x3d ...
+        //   picture                    every bitmap type (CanSaveImage)
+        //   layered image (.ucd ...)   the layered types, and every bitmap
+        //                              type, flattened
+        //   drawing                    every vector and every bitmap type
+        //   sound / video              every type ConvertAudioFile /
+        //                              ConvertVideoFile writes
+        //   anything else (a font, an  its own type only
+        //     e-mail message ...)
+        // A Markdown or plain text file holds no pictures, so a document's
+        // are left out there, and what a type cannot hold is dropped.
+        //
+        // Lowercase, undotted, the file's own type first. Goes by the name;
+        // only a .ucd (whose header says what it holds) and a file of a type
+        // this build does not know (is it text?) are looked into.
+        static std::vector<std::string> GetConversionExtensions(const std::string& sourcePath);
+        // Whether ConvertFile writes `targetExtensionOrPath` from this file.
+        static bool CanConvertFile(const std::string& sourcePath, const std::string& targetExtensionOrPath);
+        // GetConversionExtensions as a Save dialog's file types, each under
+        // its name, the file's own type first.
+        static void AddConversionSaveTypes(FileDialogOptions& opts, const std::string& sourcePath);
+        // `sourcePath` read and written to `targetPath` as the type its name
+        // ends in. The same type is the file copied byte for byte. Written
+        // beside the target and moved there when complete, except where a
+        // format's own writer writes the file itself. False, with `outError`,
+        // when the type is not one of GetConversionExtensions, the source
+        // cannot be read or the target cannot be written.
+        //
+        // `password` opens a protected source (a .docx, .odt, .pptx, .odp,
+        // .xlsx, .ods, .pdf or .ucd). A target that can carry a password
+        // (CanSaveWithPassword) is written with the same one; any other is
+        // written WITHOUT protection, so a program asks before it does that.
+        //
+        // On the UI thread, but for a sound or a video, which may also be
+        // converted on a thread of its own (a long film takes minutes: use
+        // ConvertVideoFile, which reports its progress).
+        static bool ConvertFile(const std::string& sourcePath, const std::string& targetPath,
+                                std::string& outError, const std::string& password = std::string());
+        // Whether a file of this type can be saved with a password by the
+        // calls here: .docx, .xlsx, .pptx and their kin, and .ucd.
+        static bool CanSaveWithPassword(const std::string& extensionOrPath);
+        // A workbook as it is in `workbook` - its unsaved edits included -
+        // written as any type AddConversionSaveTypes offers a spreadsheet:
+        // what SaveToFile writes, and .pdf (the active sheet, cut into pages
+        // by its print settings). `password` protects an .xlsx or .xltx; any
+        // other type with one is refused.
+        static bool SaveSpreadsheet(UltraCanvasSpreadsheet& workbook, const std::string& filePath,
+                                    std::string& outError, const std::string& password = std::string());
+
+        // ===== ANY FILE AS A PICTURE =====
+        // For a place that shows one picture - a desktop's background, a
+        // slide's backdrop, a card, a cover: whatever file the person picks
+        // that can be looked at, made into pixels of exactly the size the
+        // place needs. A photo is scaled as it is decoded, a drawing drawn
+        // and a 3D model rendered at that size, so all are as sharp as the
+        // screen; a layered image is flattened. An application offers
+        // AddPictureLoadTypes in its Open dialog and shows what LoadPicture
+        // gives - never a list of types of its own, and not
+        // {MediaFormatCategory::Bitmap} alone, which leaves the drawings and
+        // the models out.
+        //
+        //     FileDialogOptions open;
+        //     UltraCanvasFileLoader::AddPictureLoadTypes(open);
+        //     ...
+        //     FilePictureRequest place;
+        //     place.width = 1920; place.height = 1080; place.scale = window->GetDeviceScale();
+        //     place.background = Colors::White;
+        //     auto picture = UltraCanvasFileLoader::LoadPicture(path, place, error);
+        //     if (picture) imageElement->LoadFromPixmap(picture);
+        //
+        // Drawings and 3D models come from the format plugins, as they do for
+        // the rest of FileLoader: an application that links none reads only
+        // SVG, STL and what libvips draws (UltraCanvasAllFormats links all).
+
+        // What `extensionOrPath` is as a picture: Bitmap, LayeredImage,
+        // Vector (a drawing; a PDF, by its first page) or Model3D. nullopt:
+        // nothing this build shows as one. Decided by the type; a path that
+        // exists is looked into where the type leaves it open (a .ucd).
+        static std::optional<MediaFormatCategory> GetPictureCategory(const std::string& extensionOrPath);
+        static bool CanLoadPicture(const std::string& extensionOrPath);
+        // Every extension LoadPicture reads in this build, undotted.
+        static std::vector<std::string> GetPictureLoadExtensions();
+        // The Open dialog's types for it: all of them in one filter, then the
+        // pictures, the drawings and the 3D models by themselves.
+        static void AddPictureLoadTypes(FileDialogOptions& opts);
+        // The file as pixels for `request`; null with `outError` when it
+        // cannot be read. Thread-safe: call it on a worker thread, since a
+        // large model or a drawing of many thousand paths takes seconds. What
+        // took a drawing or a rendering is kept in the thumbnail cache on
+        // disk, so the same file is there at once the next time, until it
+        // changes. An animation is its first frame here; to play it, load the
+        // file into an UltraCanvasImageElement.
+        static std::shared_ptr<UCPixmap> LoadPicture(const std::string& path, const FilePictureRequest& request,
+                                                     std::string& outError);
+        // The same for a picture that leaves the program as a file - put in a
+        // mail, on a website, in a post, sent to a model - whose receiver
+        // shows a few types only. The dialog still offers every type
+        // (AddPictureLoadTypes); a file of a type the receiver takes goes
+        // through byte for byte (an animated GIF stays one), and any other is
+        // converted: PNG where that is small or something is transparent,
+        // else JPEG.
+        //
+        //     FilePictureFormats mail;
+        //     mail.types = {"png", "jpg", "gif"};
+        //     FilePictureFile picture;
+        //     if (UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, error))
+        //         edit->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+        //
+        // What a file is, its bytes say, not its name: a HEIC called
+        // photo.jpg is converted. False with `outError` when the file cannot
+        // be read as a picture. Thread-safe, and as slow as LoadPicture.
+        static bool LoadPictureAs(const std::string& path, const FilePictureFormats& formats,
+                                  FilePictureFile& outPicture, std::string& outError);
+        // Runs `load` - a LoadPicture, a LoadPictureAs - on a worker thread,
+        // then `loaded` on the UI thread, so that the window goes on working
+        // meanwhile. The caller may be gone by then: capture a weak_ptr and
+        // look at it first. Without threads (a single-threaded web page) or
+        // without a running application both run here and now.
+        static void LoadInBackground(std::function<void()> load, std::function<void()> loaded);
 
         // ===== TEXT FROM A FILE =====
         // The words in a file, as plain text a person can paste: a word

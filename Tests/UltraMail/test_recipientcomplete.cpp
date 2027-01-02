@@ -1,8 +1,5 @@
 // Tests/UltraMail/test_recipientcomplete.cpp
 // Address completion for the compose window's To / Cc / Bcc fields.
-// Version: 0.3.0 - no-reply addresses are left out; RecipientAddress
-// Version: 0.2.0 - ranked by how often - and how lately - each address is written to
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"
@@ -78,6 +75,24 @@ TEST(suggest_recipients_matches_names_and_addresses) {
 
     REQUIRE(SuggestRecipients(contacts, "", "").empty());
     REQUIRE(SuggestRecipients(contacts, "ann", "", 2).size() == 2);
+}
+
+TEST(suggest_recipients_ignores_capitals_and_missing_accents) {
+    const std::vector<Contact> contacts = {
+        MakeContact("Rüdiger Uber", {"first@example.com"}),
+        MakeContact("Jörg Übermann", {"second@example.com"}),
+        MakeContact("Анна", {"third@example.com"}, "Почта"),
+    };
+    for (const char* typed : {"überm", "ÜBERM", "uberm"}) {
+        const auto s = SuggestRecipients(contacts, typed, "");
+        REQUIRE(s.size() == 1);
+        REQUIRE_EQ(s[0].recipient, std::string("Jörg Übermann <second@example.com>"));
+    }
+    REQUIRE(SuggestRecipients(contacts, "АННА", "").size() == 1);
+    REQUIRE(SuggestRecipients(contacts, "почта", "").size() == 1);
+    REQUIRE(SuggestRecipients(contacts, "uber", "").size() == 2);
+    // An accent that is typed has to be there.
+    REQUIRE(SuggestRecipients(contacts, "über", "").size() == 1);
 }
 
 TEST(suggest_recipients_puts_the_most_written_to_first) {

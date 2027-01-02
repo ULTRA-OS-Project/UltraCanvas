@@ -22,10 +22,6 @@
 // rasterized. Anything that changes the pixels another way takes the text
 // off: the geometry here that resamples or mirrors them, and the document's
 // pixel edits (UltraCanvasRasterDocument.h), whose undo puts it back.
-// Version: 1.3.0 - ResampleNearest: each new pixel copies the nearest old one
-// Version: 1.2.0 - RasterTextContent::letterSpacingPx
-// Version: 1.1.0 - text layers (RasterTextContent, UCRasterLayer::text)
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

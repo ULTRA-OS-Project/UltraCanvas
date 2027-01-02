@@ -2,17 +2,12 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
-// Version: 0.3.0 - MemoryInfo::usage: what the memory is used for (applications, the system, the
-//                  file cache, nothing), read again by RefreshSensors; DivideMemory
-// Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
-//                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H
 #define ULTRACANVASHARDWAREINFO_H
 
+#include <compare>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -125,8 +120,9 @@ struct CPUInfo {
     // drags them in.
     int x86MicroarchitectureLevel = 0;
 
-    // Set when this process is not running natively on the CPU above - "x64
-    // image on an ARM64 machine", "x86_64 image translated by Rosetta". Empty
+    // Set when this process is not running natively on the CPU above, as what it
+    // was built for and what it runs on - "x64 → ARM64", "x86_64 → ARM64
+    // (Rosetta)". Empty
     // when native. It matters here because the two halves of this struct then
     // describe different things: `model` and the core counts come from the
     // silicon, while `instructionSets` is what the emulator permits (Windows on
@@ -213,7 +209,7 @@ struct MemoryModuleInfo {
     double   voltageVolts  = 0.0;
 };
 
-// What the installed memory is used for right now. The four parts add up to
+// What the memory is used for right now. The four parts add up to
 // MemoryInfo::totalBytes. Each platform counts in its own way; what they share:
 struct MemoryUsage {
     uint64_t applicationBytes = 0;  // held by processes: their own data, shared and compressed memory
@@ -223,6 +219,13 @@ struct MemoryUsage {
 };
 
 struct MemoryInfo {
+    // The memory in the machine: what its modules add up to. 0 where the
+    // firmware's tables cannot be read (Linux shows them to root only).
+    uint64_t installedBytes = 0;
+    // The part of it the system can use, and what every figure below is
+    // counted against. A processor's built-in graphics and the firmware keep
+    // the rest for themselves before the system starts - gigabytes of it on
+    // some laptops.
     uint64_t totalBytes     = 0;
     uint64_t availableBytes = 0;
     uint64_t usedBytes      = 0;
@@ -241,6 +244,28 @@ struct MemoryInfo {
     std::vector<MemoryModuleInfo> modules;
     int slotsTotal = 0;
     int slotsUsed  = 0;
+};
+
+// ===== MEMORY BY PROGRAM =====
+// One process and the memory only it holds: its own data in RAM, without the
+// program code and files it shares with others, which would be counted once per
+// process. It is the figure each system's own task manager shows: the private
+// working set on Windows, the footprint on macOS, the anonymous memory on Linux.
+struct ProcessMemory {
+    int         processId = 0;
+    std::string name;            // the program's file name: "chrome", "WINWORD" (no ".exe")
+    std::string program;         // its path in UTF-8, "" where the system does not tell
+    std::string description;     // what the program calls itself ("Microsoft Word"), "" when it does not say
+    // Nothing where the system does not tell: another user's process on macOS.
+    std::optional<uint64_t> memoryBytes;
+};
+
+// The processes of one application together: a browser runs one per page.
+struct ApplicationMemory {
+    std::string name;            // its description, else the program's file name
+    std::string program;         // the program, or on macOS the bundle ("/Applications/Safari.app")
+    std::vector<int> processIds;
+    uint64_t memoryBytes = 0;
 };
 
 // ===== STORAGE =====
@@ -322,6 +347,22 @@ struct NetworkInterfaceInfo {
     uint64_t bytesSent     = 0;
 };
 
+// The running totals of one adapter, as ListNetworkTraffic reads them.
+struct NetworkAdapterTraffic {
+    std::string name;
+    // A network card, a USB stick, a virtual machine's card: what the bytes
+    // really leave through. Not what the system lays over another adapter -
+    // a VPN, a bridge, a VLAN, a virtual switch, a container's network.
+    bool     hardware      = false;
+    uint64_t bytesReceived = 0;
+    uint64_t bytesSent     = 0;
+};
+
+struct NetworkTraffic {
+    uint64_t bytesReceived = 0;
+    uint64_t bytesSent     = 0;
+};
+
 // ===== USB =====
 struct USBControllerInfo {
     std::string name;              // "xHCI Host Controller"
@@ -379,6 +420,7 @@ struct SystemInfo {
     std::string architecture;
     std::string manufacturer;      // system vendor from the firmware tables
     std::string productName;
+    std::string productFamily;     // the line it belongs to, "" where the firmware names none
     std::string boardVendor;
     std::string boardName;
     std::string biosVendor;
@@ -386,6 +428,52 @@ struct SystemInfo {
     std::string biosDate;
     std::string chassisType;       // "Notebook", "Desktop", "Virtual Machine"
     uint64_t    uptimeSeconds = 0;
+};
+
+// ===== WHAT IS MISSING =====
+// The value, or the part of the machine, a capture could not read. The report
+// says it in the interface's language.
+enum class HardwareNote {
+    NoProbe,                // no native backend on this platform
+    ComputerIdentity,       // manufacturer and model
+    TranslatedProgram,      // the process runs under an emulator (CPUInfo::emulation)
+    ProcessorTemperature,
+    ProcessorCaches,
+    InstalledMemory,        // it and the modules need an administrator
+    MemoryModules,
+    NoGraphicsAdapter,
+    GraphicsSensors,        // temperature and utilisation
+    DriveTemperatures,
+    DriveHealth,            // and the power-on hours
+    DriveCaches,
+    NetworkAdapters,
+    NoNetworkAdapter,
+    NoWiFiAdapter,
+    WiFiDetails,
+    USBDevices,
+    USBSpeeds,              // and their power
+    NoBluetoothAdapter,
+    BluetoothState,
+    BluetoothDevices        // the paired ones, their names and batteries
+};
+
+struct HardwareWarning {
+    HardwareNote note = HardwareNote::NoProbe;
+    // Why, for a log or a support bundle: the interface that would be needed
+    // or the file that cannot be read. Always English; not in the report.
+    std::string  detail;
+
+    auto operator<=>(const HardwareWarning&) const = default;
+};
+
+// What a person would call the computer's build. A laptop is anything with a
+// keyboard of its own, one whose screen folds over or comes off among them.
+enum class ComputerForm {
+    Unknown,     // a virtual machine, a server, a firmware that does not say
+    Desktop,
+    AllInOne,    // a desktop computer in the case of its monitor
+    Laptop,
+    Tablet
 };
 
 // ===== SNAPSHOT =====
@@ -405,10 +493,9 @@ struct HardwareSnapshot {
     std::vector<BluetoothAdapterInfo> bluetoothAdapters;
 
     HardwareQuery captured = HardwareQuery::Nothing;
-    // Why a value is missing, in the words a user can act on ("drive temperature
-    // needs read access to /dev/sda"). Never an error channel: a capture that
+    // Which values are missing, and why. Never an error channel: a capture that
     // reaches nothing still returns a snapshot.
-    std::vector<std::string> warnings;
+    std::vector<HardwareWarning> warnings;
     int64_t capturedAtUnixSeconds = 0;
 
     bool Has(HardwareQuery category) const { return HasQuery(captured, category); }
@@ -434,7 +521,10 @@ struct HardwareInfoOptions {
 // The display-ready shape of a snapshot: nested groups of name/value rows, which
 // is what a properties panel, a text dump and a JSON export all need. Building
 // it once here keeps the three renderings from drifting apart.
+// Titles, names and words among the values are in the interface's language, and
+// numbers as it writes them; the ids are the same in every language.
 struct HardwareProperty {
+    std::string id;                // unique in its group, stable across refreshes ("installed")
     std::string name;
     std::string value;
     std::string tooltip;           // optional longer form / raw value
@@ -468,6 +558,18 @@ public:
     static std::optional<double> CPUUtilization(uint64_t previousBusy, uint64_t previousTotal,
                                                 uint64_t busy, uint64_t total);
 
+    // Every adapter's running totals, without the loopback. Also adapters
+    // ListNetworkInterfaces leaves out because they have no address of their
+    // own: on Windows a card a virtual switch or a team has taken over.
+    static std::vector<NetworkAdapterTraffic> ListNetworkTraffic();
+
+    // What went over the network as a whole, each byte once: the sum over the
+    // hardware adapters. What went through a VPN went through one of them
+    // too. Where none of them carried anything (a container has none, a
+    // modem's dial-up connection is none) it is the busiest of the others -
+    // not their sum, since one may lie over another there as well.
+    static NetworkTraffic TotalNetworkTraffic(const std::vector<NetworkAdapterTraffic>& adapters);
+
     // Divides `totalBytes` into the four parts of a MemoryUsage from the three
     // a platform counts: the system has whatever they leave. Counters read a
     // moment apart can add up to more than there is, so what is free is kept
@@ -475,10 +577,30 @@ public:
     static MemoryUsage DivideMemory(uint64_t totalBytes, uint64_t applicationBytes,
                                     uint64_t cacheBytes, uint64_t freeBytes);
 
+    // The memory each running process holds, the kernel's own threads left
+    // out. Empty where there is no native backend. It opens every process
+    // once: tens of milliseconds on a busy machine, so read it off the UI thread.
+    static std::vector<ProcessMemory> ListProcessMemory();
+
+    // The same by application, the largest first. Processes belong together
+    // that run the same program - on macOS, a program of the same outermost
+    // bundle; one whose program the system does not tell goes with the only
+    // program of its name. Processes with no memoryBytes are left out.
+    static std::vector<ApplicationMemory> GroupProcessMemory(const std::vector<ProcessMemory>& processes);
+
     // ----- Single-category convenience -----
     static CPUInfo                           GetCPU();
     static MemoryInfo                        GetMemory();
     static SystemInfo                        GetSystem();
+    // The computer's model as its owner knows it - "XPS 13 9310", "ThinkPad
+    // X1 Carbon Gen 9": the product's name, the family's where a maker keeps
+    // a type number in the first (Lenovo). Empty when the firmware says
+    // nothing a person would recognise: a board's placeholder ("To Be Filled
+    // By O.E.M."), Apple's identifiers ("Mac14,2").
+    static std::string                       GetComputerModelName(const SystemInfo& system);
+    // `chassisType` as one of a few kinds: every platform has its own words
+    // and its own spelling of the firmware's three dozen.
+    static ComputerForm                      GetComputerForm(const SystemInfo& system);
     static std::vector<GPUInfo>              ListGPUs();
     static std::vector<NPUInfo>              ListNPUs();
     static std::vector<StorageDeviceInfo>    ListStorageDevices();
@@ -500,18 +622,20 @@ public:
     static bool        IsAvailable();
 
     // ----- Presentation -----
-    // Flatten a snapshot into display groups (also what the panel element and the
-    // exporters below consume).
+    // Flatten a snapshot into display groups (also what the panel element and
+    // ToText consume), in the interface's language. ToJSON is for programs and
+    // support: its keys and words are English whatever the language.
     static std::vector<HardwarePropertyGroup> BuildReport(const HardwareSnapshot& snapshot);
     static std::string ToText(const HardwareSnapshot& snapshot);
     static std::string ToJSON(const HardwareSnapshot& snapshot);
 
     // ----- Formatting helpers (shared with the panel) -----
+    // In the interface's language: "16,0 GB" in German, "16,0 Go" in French.
     static std::string FormatBytes(uint64_t bytes);            // "16.0 GB", "512 KB"
     static std::string FormatFrequencyMHz(double megahertz);   // "3.60 GHz"
     static std::string FormatTemperature(double celsius);      // "48.5 °C"
     static std::string FormatBitrateMbps(double megabitsPerSecond); // "2.5 Gb/s"
-    static std::string FormatDuration(uint64_t seconds);       // "3 d 04:15"
+    static std::string FormatDuration(uint64_t seconds);       // "3 days, 04:15"
 
     // ----- Enum names -----
     static std::string ToString(HardwareCategory category);

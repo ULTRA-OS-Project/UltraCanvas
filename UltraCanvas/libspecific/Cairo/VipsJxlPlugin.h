@@ -17,8 +17,6 @@
 // at a higher priority, so the plug-in can be exercised on a machine whose
 // libvips reads JPEG XL already (ImageJxlTest and ImageFormatsTest then
 // run through it).
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_VIPS_JXL_PLUGIN_H

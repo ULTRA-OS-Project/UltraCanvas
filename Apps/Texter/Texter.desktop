@@ -1,0 +1,17 @@
+# The program is Texter (cmake: add_executable(Texter)); its windows carry the
+# application's own name, UltraTexter, as their class.
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=UltraTexter
+GenericName=Text Editor
+Comment=Write and edit text, source code and Markdown
+Exec=Texter %F
+TryExec=Texter
+Icon=Texter
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraTexter
+Categories=Utility;TextEditor;
+Keywords=text;editor;notepad;code;markdown;write;
+MimeType=text/plain;text/markdown;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-python;text/css;text/csv;application/json;application/xml;application/x-shellscript;application/x-yaml;

@@ -1,31 +1,15 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
-// Version: 0.9.1 - the strip of open objects stays one line; the button bars wrap (MakeToolbar)
-// Version: 0.9.0 - the dark look: the window's colours follow it (UltraCanvasThemeFollow), the tree's
-//                  red rows too; "No schemas" and "Empty" dimmed rows; the texts in the person's language;
-//                  closing with one staged change says it has not been written (it said "has been")
-// Version: 0.8.0 - a read held off by the window's write asked again in its session's line once the job
-//                  queue has run that write (AskAgain): cancellable, and not asked once no longer wanted
-// Version: 0.7.0 - the tree's reads and a table's description on Browse's session (RunOnSession),
-//                  asked again on the job queue when the window's own write holds the file; the
-//                  SQL tab says MongoDB runs no SQL before anything is run
-// Version: 0.6.0 - PostIfAlive; Search's and the Documents tab's queries stopped with the window;
-//                  Prev / Next while a page is read
-// Version: 0.5.0 - Browse's pages and count on UltraDatabase's workers (RunOnSession), on its own session
-// Version: 0.4.1 - the empty window and a new connection name SQL Server and MongoDB
-// Version: 0.4.0 - the relay: its sign-in, a ticket brought back to the page
-// Version: 0.3.0 - tabs of open objects, the tree's operations, Search, the SQL log, Run statement,
-//                 Explain, snippets, auto-commit, the typed row form; the cell editor follows the grid
-// Version: 0.2.0 - filters, editing in the cell, blobs, rows copied as text
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminWindow.h"
 
 #include "DbAdminBlob.h"
 #include "DbAdminBlobDialog.h"
 #include "DbAdminConnectionDialog.h"
+#include "DbAdminDuckdb.h"
 #include "DbAdminFormat.h"
 #include "DbAdminImportDialog.h"
 #include "DbAdminOperationDialogs.h"
+#include "DbAdminSequence.h"
 #include "DbAdminSqlScript.h"
 #include "DbAdminRowDialog.h"
 #include "DbAdminStructureDialog.h"
@@ -38,6 +22,7 @@
 #include <UltraNet/UltraNetOAuth2.h>
 #include <UltraNet/UltraNetSocket.h>
 #include <UltraNet/UltraNetUrl.h>
+#include <UltraNet/UltraNetResultText.h>
 #include <thread>
 #endif
 
@@ -260,7 +245,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
         });
     }
     if (!storeNote_.empty()) SetStatus(storeNote_, true);
-    else if (store_.All().empty()) SetStatus(Tr("No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server."));
+    else if (store_.All().empty()) SetStatus(Tr("No connections yet - Add connection names a SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server."));
     else SetStatus(TrN("{n} connection. Expand it to see its tables.", "{n} connections. Expand one to see its tables.",
                        static_cast<long long>(store_.All().size())));
     return true;
@@ -318,7 +303,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildToolbar() {
     bar->AddChild(MakeBarDivider("dbaTitleDivider"));
 
     auto add = MakeActionButton("dbaAdd", Tr("Add connection"), "add",
-                                Tr("A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server"),
+                                Tr("A SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server"),
                                 ButtonRole::Primary);
     add->SetOnClick([this]() { AddConnection(); });
     bar->AddChild(add);
@@ -459,7 +444,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
         TextInputStyle editorStyle = TextInputStyle::FromTheme(theme, editor.GetStyle());
         editorStyle.borderColor = editorStyle.focusBorderColor = theme.roles.accent;
         editorStyle.borderWidth = 2;
-        editorStyle.borderRadius = 2;
+        editorStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
         editorStyle.paddingLeft = editorStyle.paddingRight = 4;
         editorStyle.paddingTop = editorStyle.paddingBottom = 1;
         editor.SetStyle(editorStyle);
@@ -930,6 +915,7 @@ void DbAdminWindow::AddConnectionNode(const ConnectionSpec& spec) {
 void DbAdminWindow::ResetNode(const std::string& nodeId) {
     TreeNode* node = tree_->FindNode(nodeId);
     if (!node) return;
+    const bool selectionGoes = selectedNode_.rfind(nodeId + "/", 0) == 0;
     std::vector<std::string> children;
     for (const auto& child : node->children) children.push_back(child->data.nodeId);
     for (const auto& child : children) {
@@ -952,6 +938,12 @@ void DbAdminWindow::ResetNode(const std::string& nodeId) {
     NodeRef ref = nodes_[nodeId];
     ref.kind = NodeRef::Kind::Placeholder;
     nodes_[placeholder] = ref;
+    // The selected row went with the rest: this one stands for it, so the SQL
+    // tab and the pages keep the connection they say they are on.
+    if (selectionGoes) {
+        selectedNode_ = nodeId;
+        tree_->SelectNode(node);
+    }
 }
 
 void DbAdminWindow::LoadChildren(const std::string& nodeId) {
@@ -1239,7 +1231,7 @@ void DbAdminWindow::SignInToRelay(const std::string& url, std::function<void(con
                         "<h1>" + Tr("Signed in") + "</h1><p>" + Tr("UltraDBAdmin has your sign-in. You can close this tab.") +
                         "</p></body>",
                         [alive]() { return alive.expired(); });
-                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(waited.message));
+                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(UltraNet_SignInText(waited)));
                     else if (!result.error.empty()) failed = TrF("Not signed in: {0}", result.error);
                     else if (result.state != state || result.code.empty()) failed = Tr("The sign-in came back for someone else.");
                     else ticket = result.code;
@@ -1449,29 +1441,26 @@ void DbAdminWindow::OpenObject(const NodeRef& ref) {
         auto rows = std::make_shared<UltraDbResultSet>();
         RunOnSession(
             connection,
-            [connection, schema, name, rows]() {
-                rows->Clear();
-                std::string target;
-                UltraDbResult result = UltraDb_QuoteQualifiedName(connection, schema, name, target);
-                if (result) result = UltraDb_Query(connection, "SELECT * FROM " + target, {}, *rows);
-                return result;
+            [connection, schema, name, rows, engine = EngineOf(*spec)]() {
+                return ReadSequence(connection, engine, schema, name, *rows);
             },
             [this, generation, rows](const UltraDbResult& result) { ApplySequence(generation, result, *rows); },
             StillOpen(generation));
         return;
     }
-    // A SQLite table's own definition comes with it: a rebuild works from it,
-    // and Apply checks it has not changed since.
-    const bool sqliteTable = spec->IsSqlite() && ref.objectKind == UltraDbObjectKind::Table;
+    // A SQLite or DuckDB table's own definition comes with it: its changes
+    // work from it, and Apply checks it has not changed since.
+    const SqlEngine engine = EngineOf(*spec);
+    const bool sourced = NeedsTableSource(engine) && ref.objectKind == UltraDbObjectKind::Table;
     auto table = std::make_shared<UltraDbTableSchema>();
     auto source = std::make_shared<SqliteTableSource>();
     RunOnSession(
         connection,
-        [connection, schema, name, sqliteTable, table, source]() {
+        [connection, schema, name, engine, sourced, table, source]() {
             *table = UltraDbTableSchema();
             *source = SqliteTableSource();
             const UltraDbResult result = UltraDb_DescribeTable(connection, schema, name, *table);
-            if (result && sqliteTable) ReadSqliteTableSource(connection, schema, name, *source);
+            if (result && sourced) ReadTableSource(connection, engine, schema, name, *source);
             return result;
         },
         [this, generation, table, source](const UltraDbResult& result) { ApplyTable(generation, result, *table, *source); },
@@ -1489,7 +1478,7 @@ void DbAdminWindow::ApplyTable(uint64_t generation, const UltraDbResult& result,
         return;
     }
     const ConnectionSpec* spec = store_.Find(objectConnectionId_);
-    structure_ = StructureEdit(table, spec ? EngineOf(*spec) : SqlEngine::Sqlite);
+    structure_ = StructureEdit(table, spec ? EngineOf(*spec) : SqlEngine::Sqlite, source);
     source_ = source;
     columnModel_->Replace(table);
     constraintModel_->Replace(table);
@@ -2585,9 +2574,8 @@ void DbAdminWindow::PreviewStructure() {
     const std::string label = objectLabel_;
     Background([this, snapshot, connection, label]() -> std::function<void()> {
         SqliteTableSource source;
-        UltraDbResult result = UltraDbResult::Ok();
-        if (snapshot.Engine() == SqlEngine::Sqlite)
-            result = ReadSqliteTableSource(connection, snapshot.Table().schema, snapshot.Table().name, source);
+        UltraDbResult result = ReadTableSource(connection, snapshot.Engine(), snapshot.Table().schema,
+                                               snapshot.Table().name, source);
         std::vector<DdlStep> steps;
         if (result) result = snapshot.Plan(connection, source, steps);
         const std::string sql = StructureEdit::PlanText(steps);
@@ -2622,7 +2610,8 @@ void DbAdminWindow::ApplyStructure() {
     const bool production = spec && spec->production;
     const bool destructive = structure_.Destructive();
     const bool rebuild = structure_.NeedsRebuild();
-    if (!production && !destructive && !rebuild) { RunApplyStructure(); return; }
+    const bool remakes = structure_.RemakesIndexes();
+    if (!production && !destructive && !rebuild && !remakes) { RunApplyStructure(); return; }
     std::string message;
     if (production) message += "**" + TrF("{0} is a production connection.", spec->name) + "**\n\n";
     message += TrF(TrN("Apply {n} structure change to {0}?", "Apply {n} structure changes to {0}?",
@@ -2633,6 +2622,7 @@ void DbAdminWindow::ApplyStructure() {
         message += " " + Tr("SQLite rebuilds the table: every row is copied into a new one, which takes a while on a "
                             "large table and holds the database meanwhile.");
     }
+    if (remakes) message += " " + RemadeIndexesText();
     UltraCanvasDialogManager::ShowConfirmation(message, Tr("Apply structure changes"),
                                                [this](bool confirmed) { if (confirmed) RunApplyStructure(); },
                                                window_.get());
@@ -2655,8 +2645,8 @@ void DbAdminWindow::RunApplyStructure() {
     Background([this, snapshot, loaded, connection, generation, finalName, count]() -> std::function<void()> {
         SqliteTableSource source;
         UltraDbResult result = UltraDbResult::Ok();
-        if (snapshot.Engine() == SqlEngine::Sqlite) {
-            result = ReadSqliteTableSource(connection, snapshot.Table().schema, snapshot.Table().name, source);
+        if (NeedsTableSource(snapshot.Engine())) {
+            result = ReadTableSource(connection, snapshot.Engine(), snapshot.Table().schema, snapshot.Table().name, source);
             if (result && !loaded.createSql.empty() && !source.SameDefinition(loaded)) {
                 result = UltraDbResult::Error(UltraDbResultCode::Misuse,
                                               Tr("the table was changed since it was read (by another program, or in "
@@ -2696,21 +2686,9 @@ void DbAdminWindow::FinishApplyStructure(uint64_t generation, const UltraDbResul
     if (generation != objectGen_) { SetStatus(message); UpdateStructureBar(); UpdateEditBar(); return; }
     NodeRef ref = objectRef_;
     if (finalName != ref.name) {
-        // The tree lists the old name: read the schema's objects again.
-        std::string schemaNode;
-        for (const auto& [id, node] : nodes_) {
-            if (node.kind == NodeRef::Kind::Schema && node.connectionId == ref.connectionId && node.schema == ref.schema)
-                schemaNode = id;
-        }
-        if (!schemaNode.empty()) {
-            ResetNode(schemaNode);
-            if (TreeNode* tree = tree_->FindNode(schemaNode)) {
-                tree_->ExpandNode(tree);
-                tree_->SelectNode(tree);
-                selectedNode_ = schemaNode;
-            }
-            LoadChildren(schemaNode);
-        }
+        // The tree lists the old name. A row picked elsewhere since stays
+        // picked: the SQL tab runs on its connection.
+        ReloadSchemaNode(ref.connectionId, ref.schema);
         ref.name = finalName;
         if (activeTab_ >= 0) {
             openTabs_[static_cast<size_t>(activeTab_)].ref = ref;
@@ -3140,6 +3118,7 @@ void DbAdminWindow::RunExport(ExportSource source, const std::string& path, Expo
             result = UltraDb_QuoteQualifiedName(connection, table.schema, table.name, options.table);
             if (result && engine == SqlEngine::Sqlite) result = SqlitePreamble(connection, table, options.preamble);
             else if (result && engine == SqlEngine::MySql) result = MysqlPreamble(connection, table, options.preamble);
+            else if (result && engine == SqlEngine::DuckDb) result = DuckdbPreamble(connection, table, options.preamble);
             else if (result && table.kind == UltraDbObjectKind::Table) {
                 // The table's own definition first, read from the catalog, and
                 // its counters moved past the rows after them - unless a
@@ -3282,7 +3261,7 @@ const CompletionCatalog* DbAdminWindow::CompletionCatalogFor(const ConnectionSpe
     // engine's default one.
     std::string connectionId, schema;
     if (!SchemaScope(connectionId, schema) || connectionId != spec.id || schema.empty())
-        schema = spec.IsSqlite()                              ? "main"
+        schema = spec.IsFileEngine()                          ? "main"
                  : EngineOf(spec) == SqlEngine::MySql     ? spec.database
                  : EngineOf(spec) == SqlEngine::SqlServer ? "dbo"
                                                           : "public";
@@ -3393,6 +3372,8 @@ void DbAdminWindow::ApplyOutcome(const std::string& connectionId, const RunOutco
     sqlInfo_->SetText(info);
     sqlInfo_->SetTooltip(outcome.result.message);
     MessageInk(sqlInfo_, bad);
+    if (bad && spec && spec->IsDuckdb() && !spec->duckdbFiles && RefusedOtherFiles(outcome.result.message))
+        SetStatus(OtherFilesHint(), true);
 }
 
 void DbAdminWindow::ShowStatementRows(int row) {

@@ -45,62 +45,6 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
-// Version: 1.26.0 - DesktopScreenInfo::name: the monitor's name where the system gives one, for what
-//                  is kept per monitor
-// Version: 1.25.0 - DesktopNoticeKind: a notice says whether its count is the publisher's own or a
-//                  total of other programs' (UltraNotifications'), which no taskbar button shows
-// Version: 1.24.0 - UltraCanvasLauncherCounts: the numbers other programs put on their icons
-//                  (com.canonical.Unity.LauncherEntry on Linux), for a taskbar to show
-// Version: 1.23.0 - CanReplaceSystemDesktop(Instead) is false on a Windows without a host for
-//                  its Store applications (Windows 10), and
-//                  GetSystemDesktopSwitchUnavailableReason(how) says so
-// Version: 1.22.1 - CanOpenDisplaySettings is false on Windows while no Microsoft Store
-//                  application can show its window (a desktop instead of Explorer on Windows 10)
-// Version: 1.22.0 - DesktopLaunchOptions: LaunchApplication as administrator and, on Windows,
-//                  in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes);
-//                  ApplicationEntryFromFile - a program, shortcut or desktop entry a person
-//                  dropped on a launcher
-// Version: 1.21.0 - DesktopDeviceActivity::batterySecondsToEmpty and batterySecondsToFull: the
-//                  time the battery lasts or takes to fill, where the system says (-1 else)
-// Version: 1.20.0 - DesktopScreenInfo::scale and DesktopScreenImage::scale: capture pixels per
-//                  unit of ListScreens (1 except on macOS, a display's backing scale there);
-//                  macOS captures the display the mouse pointer is on, not always the main one
-// Version: 1.19.0 - macOS answers GetScreenSize, ListScreens and GetPointerPosition: its
-//                  displays and the pointer in points, the units its windows are placed in
-// Version: 1.18.0 - KillProcess: end a program by its process id (a newer copy of an
-//                  application ending an older one, UltraCanvasSingleInstance);
-//                  FindApplicationIcon: an application's icon from its id
-// Version: 1.17.0 - GetPointerPosition: where the mouse pointer is on the screen
-// Version: 1.16.0 - CanCaptureScreen; macOS captures the screen (ScreenCaptureKit, the main
-//                   display, in its pixels with 0,0 at its top-left corner)
-// Version: 1.15.0 - UltraCanvasGlobalShortcut::StartExclusive: the key reaches nothing else
-//                  (Windows: a low-level hook that swallows it - Print Screen past the Snipping Tool)
-// Version: 1.14.0 - CaptureWindowImage (a taskbar's window previews);
-//                   DesktopWindowInfo::appUserModelId (Windows' application
-//                   identity: Store applications' icons and names, grouping)
-// Version: 1.13.0 - CaptureScreenArea (one rectangle of the screen, for a
-//                   screenshot tool and a screen recorder), DesktopScreenImage::x / y,
-//                   DefaultRecordingPath
-// Version: 1.12.0 - DesktopScreenInfo::number (Windows' own display numbers)
-// Version: 1.11.0 - DesktopWindowInfo::maximized
-// Version: 1.10.0 - GetWindowBounds, MoveWindow, BringWindowOnScreen,
-//                   KillWindowProcess; CloseWindow brings the window to the front
-// Version: 1.9.0 - CloseWindow shows a minimized window before asking it to close
-// Version: 1.8.0 - FindProgram / LaunchProgram find a sibling application's
-//                  bundle on macOS
-// Version: 1.8.0 - OpenDisplaySettings, CanOpenDisplaySettings
-// Version: 1.7.0 - LockSession; the loudspeaker's volume (ReadAudioOutput,
-//                  SetAudioOutputVolume, SetAudioOutputMuted); a tray icon's
-//                  menu as data (DesktopTrayMenuItem, ActivateMenuItem);
-//                  EndSession and the tray on Linux too
-// Version: 1.6.0 - GetSystemDesktopSwitchUnavailableReason (no switch from an
-//                  MSIX package)
-// Version: 1.5.0 - ListScreens; Microsoft Store applications on Windows;
-//                  "Super" alone, a tap of the Win key
-// Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
-//                  the notification area (UltraCanvasTrayHost), EndSession
-// Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -170,12 +114,47 @@ namespace UltraCanvas {
         // Windows; empty where the platform names none. Not compared by ==,
         // which asks whether two entries are the same place on the screen.
         std::string name;
+        // What the monitor calls itself ("DELL U2720Q", "LG HDR 4K") - the
+        // name on its case and in its own menu, for a person who has to tell
+        // two apart; `name` is the socket it hangs on. From its EDID on X11
+        // and Windows, the compositor's word on Wayland, the display's name
+        // in System Settings on macOS. Empty where the monitor does not say:
+        // a laptop's panel seldom does (`builtIn`, and
+        // UltraCanvasHardwareInfo::GetComputerModelName, name that one), nor
+        // does a virtual machine's or a remote session's screen. Two of the
+        // same model carry the same one. Not compared by ==.
+        std::string model;
+        // The computer's own panel - a laptop's, a tablet's, an all-in-one's -
+        // where the platform tells; false for a monitor on a cable. Not
+        // compared by ==.
+        bool builtIn = false;
         // Capture pixels per unit of this rectangle: 1 where it is in
         // pixels already (X11, Wayland, Windows), the display's backing
         // scale on macOS - 2 on a Retina display. x * scale, y * scale,
         // width * scale and height * scale are the monitor in the pixels
         // CaptureScreenImage and CaptureScreenArea count.
         float scale = 1.0f;
+        // The resolution the monitor shows, in its own pixels: 3840 x 2160
+        // also where the rectangle above is smaller because the system
+        // enlarges everything (macOS' points, a Wayland output with a
+        // scale). Not compared by ==.
+        int pixelWidth = 0;
+        int pixelHeight = 0;
+        // How large the picture is on the desk, as the monitor reports it in
+        // its EDID, turned with the picture where the monitor stands
+        // upright. 0 where the size is not known: a projector has none, a
+        // remote session's or a virtual machine's screen seldom one, and a
+        // television that sends its aspect ratio in place of a size (160 x
+        // 90) is not believed. Not compared by ==.
+        int widthMillimetres = 0;
+        int heightMillimetres = 0;
+        // The size monitors are sold by - 27.0 for 597 x 336 mm - and the
+        // real pixels per inch: 163 for 3840 x 2160 on it. 0 where the size
+        // is not known. Not the DPI the system scales its windows by (96,
+        // 120, 144 on Windows), which is a person's choice and says nothing
+        // about the monitor.
+        double DiagonalInches() const;
+        double Dpi() const;
         bool operator==(const DesktopScreenInfo& other) const {
             return x == other.x && y == other.y && width == other.width && height == other.height &&
                    primary == other.primary && scale == other.scale;
@@ -225,7 +204,7 @@ namespace UltraCanvas {
         bool vpnConnected = false;      // a tunnel interface that is up
         bool internetInterfaceUp = false;  // any non-loopback interface with carrier
 
-        uint64_t bytesReceived = 0;     // over every non-loopback interface
+        uint64_t bytesReceived = 0;     // over the network, each byte once (TotalNetworkTraffic)
         uint64_t bytesSent = 0;
 
         int usbDeviceCount = 0;         // attached devices, hubs not counted
@@ -306,7 +285,39 @@ namespace UltraCanvas {
         int  volumePercent = 0;         // 0..100 (PulseAudio allows more; shown as it is)
         bool muted = false;
         std::string device;             // the output's name, as the sound server gives it
+        // Worn on the head or in the ears - headphones, a headset, earphones -
+        // rather than a loudspeaker in the room; and connected by Bluetooth.
+        // Both false where the system does not say and the name does not
+        // give it away.
+        bool headphones = false;
+        bool bluetooth = false;
         std::string error;
+    };
+
+    // ===== THE MICROPHONES =====
+    // Every microphone of the computer together, as a desktop's microphone
+    // switch means it: switched off, no program hears anything, whichever
+    // microphone it listens to. What a loudspeaker plays (a monitor source)
+    // is not a microphone and is not counted. `available` is false with
+    // `error` saying why when there is no microphone or no sound server.
+    struct DesktopAudioInput {
+        bool available = false;
+        bool muted = false;             // every one of them is switched off
+        int  count = -1;                // how many there are; -1 where nothing could say
+        std::string device;             // the default one's name, as the sound server gives it
+        std::string error;
+    };
+
+    // ===== THE CAMERAS =====
+    // Every camera of the computer together. `count` is how many there are,
+    // the switched-off ones included.
+    struct DesktopCameras {
+        int  count = 0;
+        bool off = false;               // every one of them is switched off
+        bool switchable = false;        // SetCamerasOff can switch them
+        bool asksForPassword = false;   // ... after the system has asked for an administrator's password
+        std::string device;             // the first one's name
+        std::string error;              // why they cannot be switched, or that there is none
     };
 
     // ===== A COUNT AN APPLICATION PUBLISHES FOR THE DESKTOP =====
@@ -491,8 +502,16 @@ namespace UltraCanvas {
         // screen and a crop, which is what a screen recorder taking twenty
         // frames a second of one window needs. False with the reason (a
         // rectangle wholly off the screen among them); `out` is then empty.
+        // `withPointer`: with the mouse pointer drawn where it is, in the
+        // shape it has, as a recording shows it; where CanCapturePointer()
+        // is false the picture comes without it.
         static bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out,
-                                      std::string* error = nullptr);
+                                      std::string* error = nullptr, bool withPointer = false);
+        // Whether CaptureScreenArea can draw the mouse pointer: Windows,
+        // macOS, X11 with the XFixes extension, and a Wayland compositor
+        // with wlr-screencopy (labwc, Sway, Hyprland, ...) whose monitors it
+        // can copy. Asks the window system, so not for every frame.
+        static bool CanCapturePointer();
         // A small picture of one window of ListWindows, for a taskbar's
         // preview: no larger than `maxWidth` x `maxHeight` (the window's own
         // proportions kept; never enlarged), the same pixel layout as
@@ -690,6 +709,29 @@ namespace UltraCanvas {
         static bool SetAudioOutputVolume(int percent, std::string* error = nullptr);
         static bool SetAudioOutputMuted(bool muted, std::string* error = nullptr);
 
+        // ===== THE MICROPHONES =====
+        // Switch every microphone off or on again, in the sound server
+        // (PulseAudio or PipeWire's PulseAudio service on Linux, every
+        // active capture endpoint on Windows): a program that is listening
+        // goes on, and hears silence. False with the reason in `error`.
+        static DesktopAudioInput ReadAudioInput();
+        static bool SetAudioInputsMuted(bool muted, std::string* error = nullptr);
+
+        // ===== THE CAMERAS =====
+        // Switch every camera off or on again. On Linux a USB camera is
+        // taken from the system (the device's `authorized` switch): it is
+        // gone for every program, one that is using it included, until it
+        // is switched on, plugged in again or the computer restarts; that
+        // switch is the administrator's, so the system may ask for a
+        // password (`asksForPassword`), and a camera's built-in microphone
+        // goes with it. On Windows the person's own privacy setting for
+        // cameras is switched (Settings > Privacy & security > Camera),
+        // which a program already filming may outlast. False with the
+        // reason in `error`; may take as long as a person needs for the
+        // password, so not on the UI thread.
+        static DesktopCameras ReadCameras();
+        static bool SetCamerasOff(bool off, std::string* error = nullptr);
+
         // ===== NOTICES =====
         // Publish `count` (and an optional line of text) under `application`.
         // Zero keeps the notice with a zero count, so a desktop can tell "no
@@ -761,7 +803,9 @@ namespace UltraCanvas {
         UltraCanvasGlobalShortcut(const UltraCanvasGlobalShortcut&) = delete;
         UltraCanvasGlobalShortcut& operator=(const UltraCanvasGlobalShortcut&) = delete;
 
-        // "Super+V", "Ctrl+Alt+H": Super, Ctrl, Alt and Shift, then one key.
+        // "Super+V", "Ctrl+Alt+H": Super, Ctrl, Alt and Shift, then one key,
+        // spelled as KeyShortcut::ToString does; "Super" alone is a tap of
+        // the Super key with no other key or button between.
         // False when the combination cannot be read, the platform has no
         // global shortcuts, or another program holds it; `error` says which.
         bool Start(const std::string& accelerator, PressedCallback onPressed, std::string* error = nullptr);
@@ -777,6 +821,12 @@ namespace UltraCanvas {
         // Joins the thread, so no callback runs after this returns. Safe twice.
         void Stop();
         bool IsRunning() const { return running.load(); }
+
+        // Whether the session decides about shortcuts, not this program: on
+        // Wayland a Start is a request to the compositor's portal, which may
+        // ask the person, and may give the action another combination than
+        // the one asked for. Do not start and stop one lightly there.
+        static bool IsSessionManaged();
 
     private:
         bool StartWith(const std::string& accelerator, PressedCallback onPressed, std::string* error,

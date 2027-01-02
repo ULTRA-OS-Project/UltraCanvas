@@ -10,38 +10,6 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
-// Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatch / hex
-//                  block under the circle rises into the circle's free bottom
-//                  corners, a margin clear of the ring; the hex field takes the
-//                  block's bottom line (the HSV/HSL/RGB dropdown above it)
-// Version: 1.13.0 - a transparent tile in the free bottom-left corner of the swatch
-//                  pair: left/Select click makes the foreground transparent,
-//                  right/Adjust click the background (alpha 0, colour kept);
-//                  the swatch pair with its two corners forms a square; the
-//                  eyedropper button is as tall as the text fields
-// Version: 1.12.0 - HueLightnessSliders: a third, transparency bar under the colour and
-//                  intensity bars while the alpha channel is shown (SetShowAlpha)
-// Version: 1.11.0 - ColorPickerStyle::FromTheme, ApplyTheme: the picker follows the theme; a SetStyle by hand
-//                   stops the following
-// Version: 1.10.0 - SetSurfacePreview / ClearSurfacePreview: a colour hovered
-//                  elsewhere (a palette swatch) floods the surface, as hovering
-//                  the picker's own swatches does
-// Version: 1.9.0 - SetShowBackgroundColor(false): a foreground-only picker - one
-//                  swatch, no swap arrow, the right button edits the same colour
-// Version: 1.8.1 - ColorPickerWheelStyleName / ColorPickerWheelStyleFromName: the designs
-//                  by the names a settings file keeps them under
-// Version: 1.8.0 - the design selector offers the colour + brightness sliders too;
-//                  the HSV/HSL/RGB tabs collapse with the channel sliders;
-//                  SetAutoHeight: the widget's height follows its content;
-//                  onSlidersExpandedChanged reports the user opening or folding them
-// Version: 1.7.0 - ColorPickerStyle::Light() for a light window, Dark() for the default
-// Version: 1.6.1 - the HSV/HSL/RGB dropdown is a real UltraCanvasDropdown, not painted
-// Version: 1.6.0 - optional design selector: a dropdown in the top-right corner
-//                  (colour circle / colour slider + square / colour rectangle)
-// Version: 1.5.1 - the SV / hue x lightness marker is grabbed where it
-//                  overhangs the area; every drag captures the mouse
-// Version: 1.5.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -156,7 +124,7 @@ namespace UltraCanvas {
         float padding = 10.0f;
         float ringThickness = 26.0f;     // hue ring thickness (Ring style)
         float hueBarHeight = 18.0f;      // hue bar height (Bar style)
-        float cornerRadius = 4.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels, scaled with uiScale
         float rowHeight = 22.0f;
         float rowGap = 6.0f;
         float tabHeight = 24.0f;
@@ -389,6 +357,9 @@ namespace UltraCanvas {
         void SetShowColorWheel(bool show);
         bool GetShowColorWheel() const { return showColorWheel; }
 
+        // The alpha channel: its slider row, the slider design's transparency
+        // bar, the transparent tile and the last two digits of the hex code.
+        // Off for a picker of opaque colours.
         void SetShowAlpha(bool show);
         bool GetShowAlpha() const { return showAlpha; }
 
@@ -616,7 +587,8 @@ namespace UltraCanvas {
         Rect2Df previousSwatchRect;
         Rect2Df swapArrowRect;
         // Transparent tile, bottom-left between the foreground and background
-        // swatches: a click sets that swatch's alpha to 0.
+        // swatches: a click sets that swatch's alpha to 0. Empty while the
+        // alpha channel is hidden.
         Rect2Df transparentRect;
         Rect2Df screenPickRect;     // eyedropper (screen colour picker) button
         Rect2Df modeButtonRect;     // dropdown selector (Dropdown mode only)
@@ -633,6 +605,7 @@ namespace UltraCanvas {
 
         // ----- Layout -----
         void RecalculateLayout();
+        float CornerRadius() const { return Scaled(ThemeCorners(style.cornerRadius)); }
         float Scaled(float v) const { return v * std::max(0.1f, style.uiScale); }
         bool SlidersVisible() const { return !slidersCollapsible || slidersExpanded; }
         // The HSV/HSL/RGB tab bar belongs to the channel section: shown in
@@ -769,6 +742,9 @@ namespace UltraCanvas {
         void BeginEdit(EditField field, const Point2Df* clickAt = nullptr);
         void CommitEdit();
         void CancelEdit();
+        // The colour's code as the hex field shows it: #RRGGBBAA, #RRGGBB
+        // while the alpha channel is hidden.
+        std::string HexText() const;
         std::string CurrentFieldText(EditField field) const;
 
         // ----- Inline text editor -----

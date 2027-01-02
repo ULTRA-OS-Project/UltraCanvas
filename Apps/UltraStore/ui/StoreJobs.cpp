@@ -3,17 +3,6 @@
 // and posts progress and the outcome to the UI thread; the Downloads panel
 // shows the queue. The engine and the client are touched by the worker only
 // while a job runs and by the UI thread only while none does.
-// Version: 0.5.4 - the cancelled purchase names no payment service: the portal chooses it
-// Version: 0.5.3 - a checkout carries the account's access token when the store is signed in and the payment
-//                  service is the account's own (CheckoutToken): the order is then the account's
-// Version: 0.5.2 - a queued job's card and bar in the design's unit (StoreTheme.h 0.5.0, Px)
-// Version: 0.5.1 - a dark look: a queued job's card and its bar take the look in force and follow a change
-// Version: 0.5.0 - the refresh fetches the outcome of the reports sent
-// Version: 0.4.0 - the refresh syncs the licences (renewals, licences taken back)
-// Version: 0.3.1 - every text through Tr; an update to buy is told by the licence, not the message
-// Version: 0.3.0 - the open order kept and resumed, the licence file
-// Version: 0.2.0 - the Buy job
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 
@@ -55,7 +44,7 @@ std::string StoreWindow::BuyerCountryNow(const std::string& setting) const {
     // Windows and macOS), then the environment's locale.
     std::string system = CountryOfLanguageTags(UltraCanvas::SystemLanguageTags());
     if (system.empty()) system = SystemCountry();
-    return BuyerCountry(setting, me_ ? me_->profile.country : std::string(), system);
+    return BuyerCountry(setting, system);
 }
 
 void StoreWindow::Enqueue(Job job) {
@@ -66,6 +55,7 @@ void StoreWindow::Enqueue(Job job) {
         job.country = BuyerCountryNow(settings_.country);
         job.ref = settings_.ReferralFor(job.appId, Today());
         job.via = settings_.LastReferral(Today());
+        job.promote = settings_.AdClickFor(job.appId, Today());
     }
     if (job.showInQueue) {
         QueueEntry entry;
@@ -159,6 +149,11 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
         return !cancelRunning_;
     };
 
+    // An app the application menu did not get is installed all the same.
+    auto menuNote = [](const InstallOutcome& o) {
+        return o.menuError.empty() ? std::string() : ". " + TrF("It could not be added to the application menu: {0}", o.menuError);
+    };
+
     switch (job.kind) {
         case JobKind::Refresh: {
             if (!client_) return fail(Error{ErrorCode::Internal, Tr("No catalog client")});
@@ -168,6 +163,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             result.catalog = std::make_shared<const Catalog>(fetched.Value());
             result.state = client_->State();
             result.message = TrF("Catalog updated: {0}, sequence {1}, from {2}", TrN("{n} app", "{n} apps", static_cast<long long>(fetched.Value().apps.size())), fetched.Value().sequence, result.state.fetchedFrom);
+            engine_->AddMissingMenuEntries(fetched.Value());
             // The licences follow: a subscription renewed gets its new token,
             // a licence refunded or charged back goes.
             if (const auto bought = engine_->Registry().Licences(); bought && !bought.Value().empty() && !fetched.Value().paymentUrl.empty()) {
@@ -205,6 +201,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             const InstallOutcome& o = outcome.Value();
             if (o.installed.empty()) result.message = TrF("{0} was already installed", nameOf(job.appId));
             else result.message = TrF("Installed {0} ({1} downloaded)", nameOf(job.appId) + (o.plan.steps.empty() ? "" : " " + o.plan.steps.back().release->version), FormatBytes(o.bytesDownloaded));
+            result.message += menuNote(o);
             return result;
         }
         case JobKind::Update: {
@@ -216,6 +213,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             if (o.installed.empty()) result.message = TrF("{0} is up to date", nameOf(job.appId));
             else if (o.plan.steps.empty()) result.message = TrF("Updated {0}", nameOf(job.appId));
             else result.message = TrF("Updated {0} to {1}", nameOf(job.appId), o.plan.steps.back().release->version);
+            result.message += menuNote(o);
             return result;
         }
         case JobKind::UpdateAll: {
@@ -285,7 +283,7 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
                 // then the account's. The token goes with the checkout alone.
                 const std::string buyer = CheckoutToken(catalog->paymentUrl);
                 const auto started = StartCheckout(catalog->paymentUrl, job.appId, settings_.CodeInForce(Today()),
-                                                   buyer.empty() ? http : UltraNetHttpCall(buyer), job.country, job.ref, job.via);
+                                                   buyer.empty() ? http : UltraNetHttpCall(buyer), job.country, job.ref, job.via, job.promote);
                 if (!started) return fail(started.error);
                 order = started.Value();
                 remember({order.orderId, order.secret, job.appId, order.amount, order.currency, order.checkoutUrl, Today()});
@@ -340,22 +338,37 @@ StoreWindow::JobResult StoreWindow::RunJob(const Job& job, const std::shared_ptr
             return result;
         }
         case JobKind::AccountSync: {
-            if (!account_.SignedIn()) return fail(Error{ErrorCode::NotAvailable, Tr("Not signed in")});
-            progress(Tr("Licences in step with the account"), -1.0);
-            const AccountClient client(account_.url);
-            const auto sync = SyncLicencesWithAccount(engine_->Registry(), client, account_.token, catalog ? catalog->licenceKey : std::string());
-            if (!sync) return fail(sync.error);
-            // A licence fetched gets its file beside the app's versions, as a purchase here would.
-            for (const std::string& app : sync.Value().fetched) {
-                if (const auto record = engine_->Registry().GetLicence(app)) WriteLicenceFile(LicenceFilePath(engine_->Root(), app), record.Value().token);
+            const std::string today = Today();
+            const auto here = engine_->Registry().Licences();
+            if (!here) return fail(here.error);
+            std::string message, refused;
+            if (job.claim) {
+                if (!catalog || catalog->paymentUrl.empty()) return fail(Error{ErrorCode::NotAvailable, Tr("The catalog names no payment service")});
+                progress(Tr("Adding your purchases to the account"), -1.0);
+                const std::string token = CheckoutToken(catalog->paymentUrl);
+                if (token.empty()) return fail(Error{ErrorCode::NotAvailable, Tr("Not signed in.")});
+                size_t added = 0;
+                for (const LicenceRecord& record : LicencesNotOnAccount(here.Value(), job.purchases)) {
+                    const auto claimed = ClaimPurchase(catalog->paymentUrl, token, record.orderId, record.orderSecret, UltraNetAccountCall());
+                    if (claimed) ++added;
+                    else refused = TrF("{0}: {1}", nameOf(record.app), claimed.error.message);
+                }
+                result.askPurchases = added > 0;
+                if (added) message = TrN("{n} purchase added to the account.", "{n} purchases added to the account.", static_cast<long long>(added));
             }
-            if (const auto all = engine_->Registry().Licences()) { result.licences = all.Value(); result.haveLicences = true; }
-            std::string message;
-            if (!sync.Value().attached.empty()) message += TrN("{n} licence attached to the account.", "{n} licences attached to the account.", static_cast<long long>(sync.Value().attached.size()));
-            if (!sync.Value().fetched.empty()) message += (message.empty() ? "" : " ") + TrN("{n} licence fetched from the account.", "{n} licences fetched from the account.", static_cast<long long>(sync.Value().fetched.size()));
-            if (!sync.Value().noSeat.empty()) message += (message.empty() ? "" : " ") + TrN("{n} licence has no seat left for this machine.", "{n} licences have no seat left for this machine.", static_cast<long long>(sync.Value().noSeat.size()));
-            if (!sync.Value().failed.empty()) message += (message.empty() ? "" : " ") + TrF("{0}: {1}", sync.Value().failed.front().first, sync.Value().failed.front().second.message);
-            result.message = message.empty() ? Tr("The licences are in step with the account") : message;
+            // Asked of the registry again: a purchase may have come in while this job waited.
+            size_t brought = 0;
+            for (const LicenceRecord& record : LicencesToBring(here.Value(), job.purchases, catalog ? catalog->licenceKey : std::string(), today)) {
+                if (const auto put = engine_->Registry().PutLicence(record); !put) { refused = TrF("{0}: {1}", nameOf(record.app), put.error.message); continue; }
+                if (engine_->Registry().Current(record.app)) engine_->WriteLicenceFile(record.app);   // an install writes it itself
+                ++brought;
+            }
+            if (brought) {
+                if (const auto all = engine_->Registry().Licences()) { result.licences = all.Value(); result.haveLicences = true; }
+                message += (message.empty() ? "" : " ") + TrN("{n} licence fetched from the account.", "{n} licences fetched from the account.", static_cast<long long>(brought));
+            }
+            result.ok = refused.empty();
+            result.message = message + (message.empty() || refused.empty() ? "" : " ") + refused;
             return result;
         }
         case JobKind::Collect: {
@@ -403,7 +416,9 @@ void StoreWindow::JobFinished(uint64_t jobId, JobResult result) {
     if (result.haveInstalled) SetInstalled(std::move(result.installed));
     if (result.haveLicences) licences_ = std::move(result.licences);
     SetStatus(result.message, !result.ok);
-    if (!result.ok && job && job->kind != JobKind::Reload && !cancelRunning_) Alert(job->title + ": " + result.message);
+    if (result.ok && job && job->kind == JobKind::Install) AdInstalled(job->appId);
+    if (result.askPurchases || (result.ok && job && job->kind == JobKind::Buy)) RefreshParcels(false);   // the account has more than it had
+    if (!result.ok && job && job->kind != JobKind::Reload && !(job->kind == JobKind::AccountSync && !job->claim) && !cancelRunning_) Alert(job->title + ": " + result.message);
     cancelRunning_ = false;
     RebuildQueuePanel();
     RebuildAllPages();

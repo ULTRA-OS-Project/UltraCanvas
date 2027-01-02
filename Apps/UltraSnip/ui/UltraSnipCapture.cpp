@@ -1,12 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipCapture.cpp
 // See the header.
-// Version: 0.4.0 - ScreensInShot, ShrinkToFit
-// Version: 0.3.1 - ToWindowUnits
-// Version: 0.3.0 - RectBetween, ClipRect, CropToRgba and TopmostWindowAt moved to the framework
-//                  (core/UltraCanvasScreenAreaPicker.cpp)
-// Version: 0.2.0 - the error texts go through Tr (UltraLocalisation)
-// Version: 0.1.1 - SnipFilePath
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipCapture.h"
@@ -48,6 +41,7 @@ std::vector<SnipScreen> ScreensInShot(const std::vector<DesktopScreenInfo>& scre
         SnipScreen screen;
         screen.number = s.number;
         screen.pixels = pixels;
+        screen.monitor = s;
         found.push_back(screen);
     }
     std::stable_sort(found.begin(), found.end(), [](const SnipScreen& a, const SnipScreen& b) {

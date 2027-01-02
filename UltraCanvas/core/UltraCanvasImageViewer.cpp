@@ -1,15 +1,6 @@
 // core/UltraCanvasImageViewer.cpp
 // Implementation of the reusable lightbox image viewer (zoom / pan image +
 // info panel in its own window). Shared by the markdown renderer and Album.
-// Version: 1.3.0 - ZoomPanImage: sharp pixels from SetSharpPixelsFrom on - the natural-size
-//   pixmap drawn with smoothing off, rather than one rasterised at the display size
-// Version: 1.2.0 - ZoomPanImage: SetFitEnlarges, SetPanKeptInView (the pan
-//   clamped to the image's edges, applied after every drag, zoom and resize)
-// Version: 1.1.0
-// Last Modified: 2026-11-18
-// V1.1.0: Animated images (GIF / animated WebP) now play in the lightbox — the
-//   zoom / pan surface steps them with a UCImageAnimationController and draws
-//   the controller's current frame, so zoom / pan apply to the live animation.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImageViewer.h"
@@ -190,6 +181,19 @@ namespace UltraCanvas {
         panX = (cursor.x - b.width  * 0.5) - (imgX * sNew - iw * sNew * 0.5);
         panY = (cursor.y - b.height * 0.5) - (imgY * sNew - ih * sNew * 0.5);
         KeepPanInView(b, iw * sNew, ih * sNew);
+    }
+
+    Rect2Dd UltraCanvasZoomPanImage::GetShownImageRect() const {
+        const Rect2Df b = GetLocalBounds();
+        if (!image || !image->IsValid() || b.width <= 0 || b.height <= 0) return Rect2Dd(0, 0, 0, 0);
+        const double iw = std::max(1, image->GetWidth());
+        const double ih = std::max(1, image->GetHeight());
+        // A view about to be fitted (a new picture, a double-click) is
+        // answered as it will be drawn
+        const double s = StartScale(b, iw, ih) * (needsFit ? 1.0 : zoom);
+        const double left = b.width  * 0.5 + (needsFit ? 0.0 : panX) - iw * s * 0.5;
+        const double top  = b.height * 0.5 + (needsFit ? 0.0 : panY) - ih * s * 0.5;
+        return Rect2Dd(left, top, iw * s, ih * s);
     }
 
     double UltraCanvasZoomPanImage::StartScale(const Rect2Df& b, double iw, double ih) const {

@@ -12,7 +12,6 @@
 // rules and re-classifies the corpus — the same path the "Re-analyse" button
 // already takes, so a rule change is visible immediately rather than at the
 // next scan.
-// Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

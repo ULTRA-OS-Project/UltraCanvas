@@ -1,6 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipScreenChooser.cpp
 // See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipScreenChooser.h"
@@ -11,6 +10,7 @@
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasScreenPicture.h"
 #include "UltraCanvasSettingsPageKit.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -22,20 +22,63 @@ using namespace UltraCanvas;
 namespace UltraSnip {
 
 namespace {
-constexpr int kThumbWidth = 200;     // a monitor's picture on its panel, at most
-constexpr int kThumbHeight = 125;
+constexpr int kThumbWidth = 200;     // a screen's picture on its panel, at most
+constexpr int kThumbHeight = 125;    // without the stand or the keyboard under it
+constexpr int kPictureHeight = kThumbHeight + ScreenPicture::kTallestStand;
 constexpr int kPanelWidth = kThumbWidth + 16;
-constexpr int kPanelHeight = kThumbHeight + 52;   // the picture, its number under it
+constexpr int kPanelHeight = kPictureHeight + 46;   // the picture, its number and name under it
 constexpr int kGap = 12;
 constexpr int kPadding = 16;
 constexpr int kHeadingHeight = 28;
-constexpr float kNumberFontSize = 18.0f;
+constexpr float kCaptionFontSize = 14.0f;
 
-std::shared_ptr<UCImage> Thumbnail(const DesktopScreenImage& shot, const Rect2Di& area) {
-    ClipboardDib::RgbaImage image;
-    if (!CropToRgba(shot, area, image)) return nullptr;
-    const ClipboardDib::RgbaImage shrunk = ShrinkToFit(image, kThumbWidth, kThumbHeight);
-    return UCImage::FromRgba(shrunk.pixels.data(), shrunk.width, shrunk.height);
+// `area` fitted into the thumbnail's box
+Size2Di Fitted(const Rect2Di& area) {
+    const double scale = std::min(static_cast<double>(kThumbWidth) / std::max(1, area.width),
+                                  static_cast<double>(kThumbHeight) / std::max(1, area.height));
+    return Size2Di(std::max(1, static_cast<int>(area.width * scale)), std::max(1, static_cast<int>(area.height * scale)));
+}
+
+// One screen `size` large, showing its part of the capture
+std::string ScreenSvg(const DesktopScreenImage& shot, const SnipScreen& screen, const Size2Di& size) {
+    return ScreenPicture::Svg(ScreenPicture::ShapeOf(screen.monitor), size.width, size.height,
+                              [&](const Size2Di& glass) {
+        ClipboardDib::RgbaImage image;
+        if (!CropToRgba(shot, screen.pixels, image)) return ScreenPicture::Wallpaper(glass);
+        // Twice as fine as it is drawn: sharp on a display with a scale too
+        return ScreenPicture::Capture(glass, ShrinkToFit(image, 2 * glass.width, 2 * glass.height));
+    });
+}
+
+std::shared_ptr<UCImage> FromSvg(const std::string& svg) {
+    return UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size());
+}
+
+// All of them where they stand beside each other
+std::string AllSvg(const DesktopScreenImage& shot, const std::vector<SnipScreen>& screens, const Rect2Di& all) {
+    const Size2Di whole = Fitted(all);
+    const double scale = static_cast<double>(whole.width) / std::max(1, all.width);
+    // The upper ones first: the stand of one is behind the screen under it
+    std::vector<const SnipScreen*> order;
+    for (const SnipScreen& screen : screens) order.push_back(&screen);
+    std::stable_sort(order.begin(), order.end(),
+                     [](const SnipScreen* a, const SnipScreen* b) { return a->pixels.y < b->pixels.y; });
+    std::string pictures;
+    int bottom = 0;
+    for (const SnipScreen* screen : order) {
+        const Rect2Di& at = screen->pixels;
+        const Size2Di size(std::max(16, static_cast<int>(at.width * scale) - 2),
+                           std::max(12, static_cast<int>(at.height * scale) - 2));
+        const int x = static_cast<int>((at.x - all.x) * scale) + 1;
+        const int y = static_cast<int>((at.y - all.y) * scale) + 1;
+        pictures += "<g transform=\"translate(" + std::to_string(x) + " " + std::to_string(y) + ")\">" +
+                    ScreenSvg(shot, *screen, size) + "</g>";
+        bottom = std::max(bottom, y + size.height +
+                                  ScreenPicture::StandHeight(ScreenPicture::ShapeOf(screen->monitor), size.height));
+    }
+    const std::string box = std::to_string(whole.width) + "\" height=\"" + std::to_string(bottom);
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"" + box +
+           "\">" + pictures + "</svg>";
 }
 } // namespace
 
@@ -83,16 +126,16 @@ bool UltraSnipScreenChooser::Open(const DesktopScreenImage& shot, const std::vec
     window->AddChild(row);
 
     // One panel a monitor, its own part of the frozen screen on it, then All
-    auto addPanel = [this, &row, &shot](int index, const Rect2Di& area, const std::string& caption,
-                                        const std::string& tooltip) {
+    auto addPanel = [this, &row](int index, const std::shared_ptr<UCImage>& picture, const std::string& caption,
+                                 const std::string& tooltip) {
         auto panel = std::make_shared<UltraCanvasButton>("snip.screens.panel" + std::to_string(index + 1),
                                                          kPanelWidth, kPanelHeight, caption);
-        if (std::shared_ptr<UCImage> picture = Thumbnail(shot, area)) {
+        if (picture) {
             panel->SetIcon(picture);
-            panel->SetIconSize(kThumbWidth, kThumbHeight);
+            panel->SetIconSize(kThumbWidth, kPictureHeight);
             panel->SetIconPosition(ButtonIconPosition::Top);
         }
-        panel->SetFontSize(kNumberFontSize);
+        panel->SetFontSize(kCaptionFontSize);
         panel->SetGrowToFitText(false);
         panel->SetTooltip(tooltip);
         panel->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -100,12 +143,17 @@ bool UltraSnipScreenChooser::Open(const DesktopScreenImage& shot, const std::vec
         row->AddChild(panel);
         panels_.push_back(panel);
     };
+    std::vector<DesktopScreenInfo> monitors;
+    for (const SnipScreen& s : screens_) monitors.push_back(s.monitor);
     for (int i = 0; i < static_cast<int>(screens_.size()); ++i) {
         const SnipScreen& s = screens_[i];
-        addPanel(i, s.pixels, std::to_string(s.number),
-                 TrF("Screen {0}: {1} \xC3\x97 {2} px (key {0})", s.number, s.pixels.width, s.pixels.height));
+        // "2 - DELL U2720Q"
+        const std::string name = ScreenPicture::TitleOf(monitors, i).shown;
+        addPanel(i, FromSvg(ScreenSvg(shot, s, Fitted(s.pixels))),
+                 std::to_string(s.number) + (name.empty() ? "" : " - " + name),
+                 TrF("{0} (key {1})", ScreenPicture::LineOf(monitors, i, s.number), s.number));
     }
-    addPanel(-1, all_, Tr("All"),
+    addPanel(-1, FromSvg(AllSvg(shot, screens_, all_)), Tr("All"),
              TrF("All screens together: {0} \xC3\x97 {1} px (key A or Enter)", all_.width, all_.height));
 
     window->InstallEventFilter("ultrasnip-screens-keys", [this](const UCEvent& event) { return OnKey(event); },

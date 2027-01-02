@@ -1,10 +1,5 @@
 // Apps/UltraStore/core/Purchase.cpp
 // Buying through the payment service (Purchase.h).
-// Version: 0.4.0 - the affiliate links: ParseAffiliateLink, RecordAffiliateLink, ref and via on the checkout
-// Version: 0.3.0 - subscriptions, revoked licences, SyncLicences
-// Version: 0.2.1 - the messages and the update terms through Tr
-// Version: 0.2.0 - what the purchase includes, the licence file
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Purchase.h"
 
@@ -16,6 +11,7 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <filesystem>
 #include <fstream>
@@ -129,8 +125,8 @@ HttpCall UltraNetHttpCall(const std::string& bearerToken) {
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
         out.status = response.statusCode;
         out.body = response.GetBodyAsString();
-        if (!r && r.code != UltraNetResultCode::HttpError) out.error = r.message.empty() ? "no answer" : r.message;
-        if (!response.IsComplete()) out.error = response.transferError;
+        if (!r && r.code != UltraNetResultCode::HttpError) out.error = UltraNet_FailureText(r);
+        if (!response.IsComplete()) out.error = UltraNet_FailureText(response);
         return out;
     };
 }
@@ -170,8 +166,8 @@ bool PaymentServiceIsTheAccounts(const std::string& paymentUrl, const std::strin
     return domain == payHost.substr(storePrefix.size()) && domain.find('.') != std::string::npos && domain.find(':') == std::string::npos;
 }
 
-std::string BuyerCountry(const std::string& setting, const std::string& accountCountry, const std::string& systemCountry) {
-    for (const std::string* candidate : {&setting, &accountCountry, &systemCountry}) {
+std::string BuyerCountry(const std::string& setting, const std::string& systemCountry) {
+    for (const std::string* candidate : {&setting, &systemCountry}) {
         std::string country;
         for (char c : *candidate) {
             if (std::isspace(static_cast<unsigned char>(c))) continue;
@@ -185,7 +181,7 @@ std::string BuyerCountry(const std::string& setting, const std::string& accountC
 }
 
 Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& appId, const std::string& code, const HttpCall& http,
-                            const std::string& country, const std::string& ref, const std::string& via) {
+                            const std::string& country, const std::string& ref, const std::string& via, const std::string& promote) {
     using R = Result<Order>;
     if (paymentUrl.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("The catalog names no payment service"));
     UltraCanvas::JSONValue body = UltraCanvas::JSONValue::MakeObject();
@@ -194,6 +190,7 @@ Result<Order> StartCheckout(const std::string& paymentUrl, const std::string& ap
     if (!country.empty()) body.Set("country", country);
     if (!ref.empty()) body.Set("ref", ref);
     if (!via.empty()) body.Set("via", via);
+    if (!promote.empty()) body.Set("promote", promote);
     const auto answer = Answer(http("POST", TrimSlash(paymentUrl) + "/v1/checkout", UltraCanvas::JSON::Serialize(body)), TrC("payment step", "checkout"));
     if (!answer) return R::Failure(answer.error.code, answer.error.message, answer.error.detail);
     Order order = OrderOf(answer.Value());

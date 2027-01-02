@@ -1,78 +1,8 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
-// Version: 0.28.1 - the search field is emptied on a switch to another account, and filled
-//                   again on the way back (it narrowed the next account's list)
-// Version: 0.28.0 - the drafts kept on this computer in the account's Drafts folder: their
-//                   rows name the recipients, a double click opens them for writing, and
-//                   Edit and Delete are what their menu offers; Add folder under the tree
-// Version: 0.27.0 - messages being deleted show it at once: their rows red, "deleting {n}…"
-//                   in the title, each row gone as the server confirms it (MarkDeleting,
-//                   MessageDeleted); a second Delete leaves them alone
-// Version: 0.26.0 - a filter belongs to its account: leaving a filtered account parks it,
-//                   the next account's list starts unfiltered, and coming back puts it on
-//                   again and asks: "The account ... has the filter activated "...".",
-//                   Keep filter / Reset filter (a moment after the switch); a message
-//                   OpenMessage cannot show for a filter or the search takes them off
-// Version: 0.25.1 - the title's "{n} messages" and "{n} unread" are mail's own texts (TrNC "mail"),
-//                   not the ones shared with chat-style applications
-// Version: 0.25.0 - the search field also finds a word in the text of the downloaded
-//                   messages (IndexBodyText, read off the UI thread); the Date column in
-//                   local time (it was UTC); the texts that bypassed Tr go through it
-// Version: 0.24.0 - several messages selected at once and acted on together (the row
-//                   menu, the Delete key); "Delete" in the row menu; the filter panel
-//                   beside the search field (an address, the subject, a span of days);
-//                   a refresh of the list keeps it scrolled where it was instead of
-//                   bringing the selected message back into view; a message deleted
-//                   or moved from here hands the pane to the next one
-// Version: 0.23.0 - the reading pane's "Add to contacts" (a "Re:" from a stranger) goes
-//                   to onAddContact
-// Version: 0.22.0 - the panes, the folder tree and the message list follow a change of the look (Theme::Follow); the cards are the look's
-// Version: 0.21.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.20.0 - SetSecureKeys / onCertificateLearnt for signed and encrypted mail
-// Version: 0.19.1 - RescanSender reads the message files through UltraMailStorage
-// Version: 0.19.0 - ShowInbox: an account's inbox under a filter (the account bar's
-//                  counters); onFilterChanged; the "today" fact for New today
-// Version: 0.18.1 - a row's tooltip only where its cell cut the text off: the
-//                   sender's name and address, the whole subject or the date,
-//                   on one line (it was "sender <address> - unread" and the
-//                   date on a second line, over every cell)
-// Version: 0.18.0 - the Date column is as wide as its widest date plus 6 px, and
-//                   never narrower than its header's caption and sort triangle;
-//                   re-measured from UltraCanvasListView::OnModelChanged
-// Version: 0.17.0 - Always trust / Block this sender / Block everything from the
-//                   domain in both menus; RescanSender (off the UI thread)
-// Version: 0.16.0 - the reading pane's sender menu: copy the address, the
-//                   sender's mail, the address book, spam (SenderMenuItems)
-// Version: 0.15.0 - RecheckShownMessage: the message on screen scanned again when
-//                   the scam warnings change
-// Version: 0.14.2 - ShowPendingPreviewNow: the selected message in the window's
-//                  first frame at start
-// Version: 0.14.1 - the folder tree, the list's rebuild and the reading pane in
-//                  the timing trace, step by step (UltraMailTrace.h)
-// Version: 0.14.0 - OpenMessage
-// Version: 0.13.0 - a row whose badge has no icon asks for it when painted
-//                   (lazy sender icons); IconCached shows it when it arrives
-// Version: 0.12.0 - folders by the server's own separator ("INBOX.Drafts" is
-//                   Drafts under Inbox); a folder gone from the server falls
-//                   back to the inbox
-// Version: 0.11.0 - a click on a column header sorts the list by it (again: the
-//                   other way round); rows go into the model in one go; the
-//                   reading pane renders once per selection, after the list is
-//                   painted, and not again when a sync adds mail above it
-// Version: 0.10.0 - forwards onComposeTo
-// Version: 0.9.0 - SetLinkTooltips
-// Version: 0.8.0 - forwards the reading pane's links and hovered link
-// Version: 0.7.0 - SetFolderTreeWidth: the folder tree fitted to its rows
-//                  (+10 px) or a fixed width
-// Version: 0.6.0 - SetBodyOptions; trusted picture hosts reach the preview
-// Version: 0.5.0 - a sender-badge column left of Subject, painted by the list
-//                  delegate; the folder's stored scan verdicts are read once
-//                  per list, and a row re-badges when the pane scans its body.
-// Version: 0.4.0 - folder sidebar (per-account roots), UltraCanvasListView
-//                  message list with a read/unread colour delegate, and a
-//                  reading-pane toggle (side-by-side, or Gmail open-in-place).
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMailView.h"
 #include "UltraMailStorage.h"
+#include "UltraMailDateText.h"
 #include "UltraMailHeaderText.h"
 #include "UltraMailBodyText.h"
 
@@ -81,6 +11,7 @@
 #include "UltraMailFolderNames.h"
 #include "UltraMailSyncEngine.h"   // CachedBodyPath
 #include "UltraMailTrace.h"
+#include "UltraMailWorkers.h"
 #include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasClipboard.h"     // SetClipboardText
 #include "UltraCanvasModalDialog.h"   // AskKeepFilter
@@ -102,7 +33,6 @@
 #include <optional>
 #include <set>
 #include <iterator>
-#include <thread>
 #include <fstream>
 #include <string>
 #include <unordered_map>
@@ -128,39 +58,17 @@ constexpr int kFolderMinWidth  = 100;
 constexpr int kFolderMaxWidth  = 600;
 constexpr int kFolderFitSlack  = 10;   // fitted: this much room after the longest row
 constexpr int kListMinWidth    = 300;
+// A date field of the filter panel: a whole date (or the hint), its margin and
+// its calendar button. Two of them fit beside each other in the narrowest list.
+constexpr float kDateFieldWidth = 130.0f;
 constexpr int kPreviewMinWidth = 466;
+// How long a message stays selected before the ones around it are made ready
+// (PrefetchSoon).
+constexpr unsigned int kPrefetchDelayMs = 120;
 
 const char* kFolderNodePrefix  = "f::";
 const char* kAccountNodePrefix  = "acct::";
 const char* kTreeRootId         = "mailboxesRoot";
-
-// The list's date column, the way mail clients shorten it: the time for
-// today, "Sep 09" for this year, "Jan 14, 2025" for anything older. In local
-// time, as "today" is everywhere else (LocalStore::StartOfToday, the account
-// bar's New today): in UTC a message from late last evening showed a time of
-// day as if it were today's, east of Greenwich, and today's early mail a
-// date, west of it.
-std::string FormatListDate(int64_t epoch) {
-    if (epoch <= 0) return "";
-    std::time_t t = static_cast<std::time_t>(epoch);
-    std::time_t now = std::time(nullptr);
-    std::tm tm{}, tmNow{};
-#if defined(_WIN32)
-    localtime_s(&tm, &t);
-    localtime_s(&tmNow, &now);
-#else
-    localtime_r(&t, &tm);
-    localtime_r(&now, &tmNow);
-#endif
-    char buf[32];
-    if (tm.tm_year == tmNow.tm_year && tm.tm_yday == tmNow.tm_yday)
-        std::strftime(buf, sizeof buf, "%H:%M", &tm);
-    else if (tm.tm_year == tmNow.tm_year)
-        std::strftime(buf, sizeof buf, "%b %d", &tm);
-    else
-        std::strftime(buf, sizeof buf, "%b %d, %Y", &tm);
-    return buf;
-}
 
 // A stable ordering for a folder list: the inbox first, then the special-use
 // roles in a familiar order, then everything else by name.
@@ -172,6 +80,7 @@ int RoleRank(FolderRole role) {
         case FolderRole::Archive: return 3;
         case FolderRole::Junk:    return 4;
         case FolderRole::Trash:   return 5;
+        case FolderRole::All:
         case FolderRole::Normal:  return 6;
     }
     return 6;
@@ -259,7 +168,7 @@ private:
     // unread mail shows it, so marking a message read or unread never moves
     // the column - and at least what its header needs for the caption and the
     // sort triangle, measured as the caption reads in any language. The
-    // month names come from strftime, so they are measured too, not assumed.
+    // month names and the order are the region's, so they are measured too, not assumed.
     void FitDateColumn(IRenderContext* ctx) {
         dateWidthStale = false;
         if (!model || model->GetColumnCount() <= kDateColumn) return;
@@ -729,13 +638,17 @@ std::shared_ptr<UltraCanvasContainer> MailView::BuildFilterPanel() {
                            criteria_.address);
     filterSubject_ = field("messageFilterSubject", Tr("Subject contains"), criteria_.subject);
 
-    // The span of days, and the button that takes every condition off.
-    auto dates = CreateContainer("messageFilterDates", 0, 0, 0, rowHeight);
+    // The span of days, and the button that takes every condition off - under
+    // the dates, at the right, where the list is too narrow for one row.
+    auto dates = CreateContainer("messageFilterDates", 0, 0, 0, 0);
+    dates->size.height = CSSLayout::Dimension::Auto();
     dates->layout.SetFlexRow()
+                 .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
                  .SetFlexGap(Theme::kInnerGap)
+                 .SetFlexJustifyContent(CSSLayout::JustifyContent::FlexEnd)
                  .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     auto day = [&](const std::string& id, const std::string& placeholder, const UCDate& date) {
-        auto picker = CreateDatePicker(id, 0, 0, 110, rowHeight);
+        auto picker = CreateDatePicker(id, 0, 0, kDateFieldWidth, rowHeight);
         picker->SetPlaceholder(placeholder);
         if (!date.IsEmpty()) picker->SetSelectedDate(date);
         picker->onDateChanged = [this](const UCDate&) { CriteriaFromPanel(); };
@@ -1456,7 +1369,7 @@ void MailView::RescanSender(const std::string& entry) {
     if (mail.empty()) return;
     const uint64_t token = ++rescanToken_;
     // Read and scan off the UI thread; the verdicts are stored and shown on it.
-    std::thread([this, mail, token, dir = mailDir_]() {
+    StartWorker([this, mail, token, dir = mailDir_]() {
         auto reports = std::make_shared<std::vector<std::pair<MessageEnvelope, ThreatReport>>>();
         for (const auto& m : mail) {
             std::string raw;
@@ -1483,7 +1396,7 @@ void MailView::RescanSender(const std::string& entry) {
             }
             RecheckShownMessage();
         });
-    }).detach();
+    });
 }
 
 std::vector<MenuItemData> MailView::SenderMenuItems(const MessageEnvelope& m) {
@@ -1562,15 +1475,41 @@ void MailView::RefreshRowBadge(const MessageEnvelope& message,
     security_[message.uid] = security;
     for (std::size_t row = 0; row < messages_.size(); ++row) {
         if (messages_[row].uid != message.uid) continue;
-        if (row >= rowBadges_.size()) break;
-        rowBadges_[row] = BadgeFor(messages_[row]);
-        if (row < rowStates_.size())
-            rowStates_[row].attachments = security.attachments > 0 ? security.attachments : 0;
-        // Writing the cell tooltip also notifies the view, which redraws the row.
-        model_->SetData(ListIndex{static_cast<int>(row), 1}, ListDataRole::ToolTipRole,
-                        rowBadges_[row].tooltip);
+        ApplyRowSecurity(row, security);
         break;
     }
+}
+
+bool MailView::ApplyRowSecurity(std::size_t row, const MessageSecurity& security) {
+    if (row >= messages_.size() || row >= rowBadges_.size()) return false;
+    security_[messages_[row].uid] = security;
+    rowBadges_[row] = BadgeFor(messages_[row]);
+    if (row < rowStates_.size())
+        rowStates_[row].attachments = security.attachments > 0 ? security.attachments : 0;
+    // Writing the cell tooltip also notifies the view, which redraws the row.
+    model_->SetData(ListIndex{static_cast<int>(row), 1}, ListDataRole::ToolTipRole,
+                    rowBadges_[row].tooltip);
+    return true;
+}
+
+void MailView::BodiesArrived(const std::string& accountId, const std::string& folder,
+                             const std::vector<int64_t>& uids) {
+    if (!store_ || !model_ || accountId != curAccount_ || folder != curFolder_) return;
+    Trace::Stage trace("Verdicts of " + std::to_string(uids.size()) + " downloaded message(s) into the list", 50);
+    const std::unordered_set<int64_t> arrived(uids.begin(), uids.end());
+    bool shown = false;
+    for (std::size_t row = 0; row < messages_.size(); ++row) {
+        if (!arrived.count(messages_[row].uid)) continue;
+        MessageSecurity security;
+        if (store_->GetSecurity(accountId, folder, messages_[row].uid, security))
+            ApplyRowSecurity(row, security);
+        if (messages_[row].uid == selectedUid_ && selectedFolder_ == folder) {
+            preview_.BodyArrived(messages_[row]);
+            shown = true;
+        }
+    }
+    // Its neighbours usually came with it.
+    if (shown) preview_.Prefetch(MessagesAround());
 }
 
 SenderBadge MailView::BadgeFor(const MessageEnvelope& m) const {
@@ -2360,17 +2299,13 @@ void MailView::ApplyFilter(std::vector<MessageEnvelope>& messages,
     std::vector<MessageEnvelope> kept;
     kept.reserve(messages.size());
     const int64_t todayStart = LocalStore::StartOfToday();
-    // Unicode-aware, case-insensitive, like the search field.
-    const TextContains contains = [](const std::string& text, const std::string& word) {
-        return utf8_find(text, word, 0, false) >= 0;
-    };
     for (auto& m : messages) {
         if (filter_.Active() &&
             !FilterMatches(filter_, m, FactsFor(m, waitingUids, todayStart))) continue;
         if (searching && !SearchMatches(m)) continue;
         // The panel's conditions, against the sender and subject as shown.
         if (narrowed && !CriteriaMatch(criteria_, m, DisplayHeader(m.fromName),
-                                       DisplayHeader(m.subject), contains)) continue;
+                                       DisplayHeader(m.subject))) continue;
         kept.push_back(std::move(m));
     }
     messages = std::move(kept);
@@ -2410,7 +2345,7 @@ void MailView::IndexBodyText(const std::vector<MessageEnvelope>& folderMail) {
     // Read, decoded and lower-cased off the UI thread - a large folder is
     // thousands of files - and handed over in batches, so the first matches
     // show while the rest is still being read.
-    std::thread([this, app, todo = std::move(todo), token, dir = mailDir_]() {
+    StartWorker([this, app, todo = std::move(todo), token, dir = mailDir_]() {
         using Batch = std::vector<std::pair<int64_t, std::string>>;
         auto batch   = std::make_shared<Batch>();
         auto missing = std::make_shared<std::vector<int64_t>>();
@@ -2445,7 +2380,7 @@ void MailView::IndexBodyText(const std::vector<MessageEnvelope>& folderMail) {
             }
         }
         deliver(batch, missing, /*last=*/true);
-    }).detach();
+    });
 }
 
 bool MailView::SearchMatches(const MessageEnvelope& m) const {
@@ -2636,7 +2571,9 @@ void MailView::DiffListFromStore(bool /*markTopRead*/) {
     const ListViewState view = CaptureListView();
 
     // Refresh the badge inputs (scan verdicts + the needs-answer ↩ set) as the
-    // full rebuild does; existing rows' badges do not change during a sync.
+    // full rebuild does. A row listed when only its header had come was given
+    // its badge without a verdict: the verdicts before tell which changed.
+    const std::map<int64_t, MessageSecurity> before = std::move(security_);
     curFolderIsJunk_ = CurrentFolderIsJunk();
     preview_.SetJunkFolder(curFolderIsJunk_);
     security_.clear();
@@ -2704,6 +2641,12 @@ void MailView::DiffListFromStore(bool /*markTopRead*/) {
                 rowStates_[pos].waiting = waiting;
                 RefreshRowText(static_cast<int>(pos));
             }
+            // The badge, once the sync has scanned a body already listed.
+            const auto was = before.find(f.uid);
+            const auto is  = security_.find(f.uid);
+            const MessageSecurity none;
+            const MessageSecurity& now = is == security_.end() ? none : is->second;
+            if (!now.SameVerdict(was == before.end() ? none : was->second)) ApplyRowSecurity(pos, now);
             // The paperclip, once the sync has counted a body already listed.
             int attachments = 0;
             if (auto it = security_.find(f.uid); it != security_.end() && it->second.attachments > 0)
@@ -2771,6 +2714,39 @@ void MailView::AppendMessages(const std::string& accountId,
     RestoreListScroll(view);
 }
 
+void MailView::PrefetchSoon() {
+    const uint64_t token = ++prefetchToken_;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) return;
+    app->StartTimer(kPrefetchDelayMs, /*periodic=*/false, [this, token](TimerId) {
+        if (token == prefetchToken_) PrefetchAround();
+    });
+}
+
+std::vector<MessageEnvelope> MailView::MessagesAround() const {
+    std::vector<MessageEnvelope> around;
+    const int count = static_cast<int>(messages_.size());
+    for (int row = 0; row < count; ++row) {
+        const MessageEnvelope& m = messages_[static_cast<std::size_t>(row)];
+        if (m.uid != selectedUid_ || m.folder != selectedFolder_) continue;
+        for (int neighbour : PrefetchRows(row, count))
+            around.push_back(messages_[static_cast<std::size_t>(neighbour)]);
+        break;
+    }
+    return around;
+}
+
+void MailView::PrefetchAround() {
+    std::vector<MessageEnvelope> missing = preview_.Prefetch(MessagesAround());
+    if (onPrefetchBodies) onPrefetchBodies(std::move(missing));
+}
+
+void MailView::BodyArrived(const MessageEnvelope& env) {
+    preview_.BodyArrived(env);
+    // One of those asked for by PrefetchAround: ready to be shown, too.
+    preview_.Prefetch(MessagesAround());
+}
+
 void MailView::SelectRow(int row) {
     // A genuine click / arrow-key selection marks the message read; a
     // programmatic selection during RebuildList sets suppressAutoRead_ so only
@@ -2807,6 +2783,7 @@ void MailView::SelectRowImpl(int row, bool markRead) {
     if (!preview_.Shows(m.accountId, m.folder, m.uid) || preview_.BodyMissing())
         preview_.Show(m);
     if (!readingPane_) OpenMessageInPlace();
+    PrefetchSoon();
     // Opening an unread message reads it: hand the app the envelope so it can
     // set \Seen locally and on the server. MarkRowRead (driven back through
     // MarkRead) then updates this very row, so re-selecting it won't re-fire.

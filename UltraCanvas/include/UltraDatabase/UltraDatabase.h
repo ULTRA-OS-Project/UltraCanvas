@@ -4,7 +4,8 @@
 // named connections, parameterized queries, prepared statements,
 // transactions, versioned migrations, schema introspection and server
 // administration, backed by the bundled SQLite driver, with PostgreSQL and
-// MySQL / MariaDB drivers where the build found their client libraries.
+// MySQL / MariaDB drivers where the build found their client libraries, and
+// DuckDB where the machine it runs on has it.
 //
 // doc-check: example
 //   #include <UltraDatabase/UltraDatabase.h>
@@ -18,11 +19,6 @@
 //   UltraDb_Query("app", "SELECT name FROM t WHERE id = ?", { 1 }, rs);
 //
 // See Docs/Modules/UltraDatabase/README.md for the full concept.
-// Version: 0.6.0 - UltraDatabaseDocument.h (MongoDB); the SQL Server driver
-// Version: 0.5.0 - UltraDatabaseEncryption.h
-// Version: 0.4.0 - UltraDatabaseTunnel.h; UltraDatabaseRelay.h
-// Version: 0.3.0 - UltraDatabaseServer.h
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -38,4 +34,5 @@
 #include "UltraDatabaseTunnel.h"
 #include "UltraDatabaseRelay.h"
 #include "UltraDatabaseEncryption.h"
+#include "UltraDatabaseDuckdb.h"
 #include "UltraDatabasePlugins.h"

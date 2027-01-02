@@ -1,12 +1,5 @@
 // OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp
 // The Wayland windowing backend's application. See the header.
-// Version: 0.5.0 - the session lock (ext-session-lock-v1); xdg_wm_base at
-//                  version 3 for popups that move
-// Version: 0.4.0 - DetectHostAppearanceNative (LinuxHostAppearance) and the config folders' watch
-// Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
-// Version: 0.2.0 - the layer shell global; FindOutputAt
-// Version: 0.1.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"
@@ -42,9 +35,8 @@ namespace UltraCanvas {
     UltraCanvasWaylandApplication* UltraCanvasWaylandApplication::instance = nullptr;
 
     namespace {
-        // One touchpad "notch": the logical pixels of smooth scrolling that
-        // stand for one click of a wheel, where the compositor sends no
-        // discrete steps.
+        // One "notch" of smooth scrolling: the axis value that stands for one
+        // click of a wheel, where the compositor sends no discrete steps.
         constexpr double kSmoothScrollStep = 10.0;
 
         UltraCanvasWaylandWindow* WindowOfSurface(UltraCanvasWaylandApplication* app, wl_surface* surface) {
@@ -77,11 +69,15 @@ namespace UltraCanvas {
             }
             return nullptr;
         }
-        static void OutputGeometry(void* data, wl_output* output, int32_t x, int32_t y, int32_t, int32_t,
-                                   int32_t, const char* make, const char* model, int32_t) {
+        static void OutputGeometry(void* data, wl_output* output, int32_t x, int32_t y, int32_t widthMillimetres,
+                                   int32_t heightMillimetres, int32_t, const char* make, const char* model, int32_t) {
             if (auto* o = Output(data, output)) {
                 o->x = x;
                 o->y = y;
+                o->widthMillimetres = widthMillimetres;
+                o->heightMillimetres = heightMillimetres;
+                o->make = make ? make : "";
+                o->model = model ? model : "";
                 if (o->description.empty()) {
                     o->description = std::string(make ? make : "") + " " + (model ? model : "");
                 }
@@ -313,7 +309,12 @@ namespace UltraCanvas {
         static void PointerFrame(void* data, wl_pointer*) {
             App(data)->FlushPointerFrame();
         }
-        static void PointerAxisSource(void*, wl_pointer*, uint32_t) {}
+        static void PointerAxisSource(void* data, wl_pointer*, uint32_t source) {
+            // Fingers on a touch surface, as far as the compositor tells:
+            // their travel is marked (UCEvent::wheelTouchpad).
+            App(data)->pendingAxisTouch = source == WL_POINTER_AXIS_SOURCE_FINGER ||
+                                          source == WL_POINTER_AXIS_SOURCE_CONTINUOUS;
+        }
         static void PointerAxisStop(void*, wl_pointer*, uint32_t, uint32_t) {}
         static void PointerAxisDiscrete(void* data, wl_pointer*, uint32_t axis, int32_t discrete) {
             auto* app = App(data);
@@ -380,6 +381,8 @@ namespace UltraCanvas {
     }
 
     UltraCanvasWaylandApplication::~UltraCanvasWaylandApplication() {
+        // Reports on a thread of its own, and wakes this event loop
+        StopSettingsWatcher();
         if (display) ShutdownNative();
         if (instance == this) instance = nullptr;
     }
@@ -708,6 +711,14 @@ namespace UltraCanvas {
             sym = xkb_state_key_get_one_sym(xkbState, code);
         }
         event.virtualKey = UCKeyFromKeysym(static_cast<unsigned long>(sym));
+        // Under a layout without Latin letters a letter key is the one another
+        // of the layouts has there, or no shortcut would be a shortcut.
+        const xkb_layout_index_t layouts = xkb_keymap_num_layouts_for_key(xkbKeymap, code);
+        for (xkb_layout_index_t other = 0; other < layouts && event.virtualKey == UCKeys::Unknown; ++other) {
+            if (xkb_keymap_key_get_syms_by_level(xkbKeymap, code, other, 0, &syms) <= 0 || !syms) continue;
+            const UCKeys key = UCKeyFromKeysym(static_cast<unsigned long>(syms[0]));
+            if (IsLatinLetter(key)) event.virtualKey = key;
+        }
         if (pressed) {
             char buffer[64];
             const int length = xkb_state_key_get_utf8(xkbState, code, buffer, sizeof(buffer));
@@ -747,42 +758,52 @@ namespace UltraCanvas {
         if (!pendingAxis) return;
         pendingAxis = false;
         auto* window = pointerWindow;
-        // Leftover smooth scrolling carries into the next frame, so a slow
-        // touchpad scroll still arrives, a notch at a time.
-        double& residualVertical = residualAxisVertical;
-        double& residualHorizontal = residualAxisHorizontal;
-        int vertical = pendingDiscreteVertical;
-        int horizontal = pendingDiscreteHorizontal;
-        if (vertical == 0 && pendingAxisVertical != 0) {
-            residualVertical += pendingAxisVertical;
-            vertical = static_cast<int>(residualVertical / kSmoothScrollStep);
-            residualVertical -= vertical * kSmoothScrollStep;
-        }
-        if (horizontal == 0 && pendingAxisHorizontal != 0) {
-            residualHorizontal += pendingAxisHorizontal;
-            horizontal = static_cast<int>(residualHorizontal / kSmoothScrollStep);
-            residualHorizontal -= horizontal * kSmoothScrollStep;
-        }
+        // A wheel that clicks sends discrete steps: each is a notch. Smooth
+        // scrolling - a touchpad, a wheel without clicks - goes on as it was
+        // measured, a fraction of a notch in wheelNotches; the application
+        // adds the fractions up into whole steps for the elements that count
+        // steps and hands the travel to those that take it
+        // (UltraCanvasApplicationBase::DispatchMeasuredWheel). Until 0.6.0
+        // the adding up was done here, and every element got whole notches.
+        const int discreteVertical = pendingDiscreteVertical;
+        const int discreteHorizontal = pendingDiscreteHorizontal;
+        const double smoothVertical = pendingAxisVertical;
+        const double smoothHorizontal = pendingAxisHorizontal;
+        const bool touch = pendingAxisTouch;
         pendingAxisVertical = pendingAxisHorizontal = 0;
         pendingDiscreteVertical = pendingDiscreteHorizontal = 0;
+        pendingAxisTouch = false;
         if (!window) return;
-        auto push = [&](UCEventType type, int steps) {
+        auto push = [&](UCEventType type, int delta, float notches, bool touchSurface) {
+            UCEvent event = MakeEvent(window, type);
+            event.wheelDelta = delta;
+            event.wheelNotches = notches;
+            event.wheelTouchpad = touchSurface;
+            event.pointerWindow = { static_cast<int>(pointerX), static_cast<int>(pointerY) };
+            event.pointer = event.pointerWindow;
+            event.pointerGlobal = event.pointerWindow;
+            FillModifiers(event);
+            PushEvent(event);
+        };
+        auto pushSteps = [&](UCEventType type, int steps) {
             // One notch at a time, as X11's button presses arrive
             const int sign = steps > 0 ? 1 : -1;
-            for (int i = 0; i < std::abs(steps); ++i) {
-                UCEvent event = MakeEvent(window, type);
-                event.wheelDelta = sign;
-                event.pointerWindow = { static_cast<int>(pointerX), static_cast<int>(pointerY) };
-                event.pointer = event.pointerWindow;
-                event.pointerGlobal = event.pointerWindow;
-                FillModifiers(event);
-                PushEvent(event);
-            }
+            for (int i = 0; i < std::abs(steps); ++i) push(type, sign, static_cast<float>(sign), false);
+        };
+        auto pushTravel = [&](UCEventType type, double notches) {
+            const float travel = static_cast<float>(notches);
+            if (travel == 0.0f) return;
+            // wheelDelta is never 0 on a wheel event: the travel's whole
+            // notches, one at the least
+            const int whole = static_cast<int>(notches);
+            push(type, whole != 0 ? whole : (notches > 0 ? 1 : -1), travel, touch);
         };
         // Wayland counts downwards and rightwards as positive; the framework
         // counts a wheel notch away from the user (up) as +1, right as +1.
-        if (vertical != 0) push(UCEventType::MouseWheel, -vertical);
-        if (horizontal != 0) push(UCEventType::MouseWheelHorizontal, horizontal);
+        if (discreteVertical != 0) pushSteps(UCEventType::MouseWheel, -discreteVertical);
+        else if (smoothVertical != 0) pushTravel(UCEventType::MouseWheel, -smoothVertical / kSmoothScrollStep);
+        if (discreteHorizontal != 0) pushSteps(UCEventType::MouseWheelHorizontal, discreteHorizontal);
+        else if (smoothHorizontal != 0) pushTravel(UCEventType::MouseWheelHorizontal, smoothHorizontal / kSmoothScrollStep);
     }
 
     void UltraCanvasWaylandApplication::ForgetWindow(UltraCanvasWaylandWindow* window) {

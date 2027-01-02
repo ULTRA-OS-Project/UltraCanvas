@@ -1,8 +1,6 @@
 // core/UltraCanvasAudioRecorder.cpp
 // Skeleton implementation. Backend wiring (input stream + data callback) is a
 // TODO; this file holds the public-API contract and state machine.
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioRecorder.h"
@@ -64,6 +62,11 @@ struct UltraCanvasAudioRecorder::Impl {
         sc.channels = config.channels;
         sc.sampleType = config.sampleType;
         sc.deviceId = config.deviceId;
+        sc.systemOutput = config.source == AudioCaptureSource::SystemOutput;
+        if (sc.systemOutput && !backend->CanCaptureSystemOutput()) {
+            EmitError("the computer's own sound cannot be captured here");
+            return false;
+        }
         stream = backend->OpenInputStream(sc);
         if (!stream) { EmitError("failed to open input stream"); return false; }
 
@@ -213,7 +216,10 @@ UltraCanvasAudioRecorder::~UltraCanvasAudioRecorder() {
 bool UltraCanvasAudioRecorder::Open() {
     impl->SetState(AudioRecordingState::Preparing);
 
-    auto perm = UltraCanvasAudioDevices::GetMicrophonePermission();
+    // The microphone's permission is not asked for what the computer plays
+    const auto perm = impl->config.source == AudioCaptureSource::SystemOutput
+                          ? MicrophonePermission::Granted
+                          : UltraCanvasAudioDevices::GetMicrophonePermission();
     if (perm == MicrophonePermission::Denied || perm == MicrophonePermission::Restricted) {
         impl->EmitError("microphone permission denied");
         if (onPermissionChanged) onPermissionChanged(perm);
@@ -243,11 +249,14 @@ bool UltraCanvasAudioRecorder::IsOpen() const {
 // ===== TRANSPORT =====
 bool UltraCanvasAudioRecorder::Start() {
     if (!IsOpen() && !Open()) return false;
-    if (!impl->stream->Start()) { impl->EmitError("stream start failed"); return false; }
-    impl->startedAt = std::chrono::steady_clock::now();
-    impl->accumulatedSeconds = 0.0;
-    impl->frameCount = 0;
+    // A device delivers from its own thread, and may before its Start has
+    // returned: everything that thread writes is set up first, with the
+    // device stopped (Start while recording begins again).
+    if (impl->stream->IsRunning()) impl->stream->Stop();
+    std::vector<uint8_t> before = std::move(impl->buffer);
+    const size_t framesBefore = impl->frameCount;
     impl->buffer.clear();
+    impl->frameCount = 0;
     impl->livePacketizer.Reset(
         AudioFramesForMilliseconds(impl->config.liveFrameMs, impl->config.sampleRate),
         impl->config.channels, impl->config.sampleRate);
@@ -255,6 +264,15 @@ bool UltraCanvasAudioRecorder::Start() {
     // allocate once running; 100 ms covers every backend default.
     impl->liveChunk.reserve(
         AudioFramesForMilliseconds(100, impl->config.sampleRate) * impl->config.channels);
+    if (!impl->stream->Start()) {
+        // Nothing new was recorded: what was there stays.
+        impl->buffer = std::move(before);
+        impl->frameCount = framesBefore;
+        impl->EmitError("stream start failed");
+        return false;
+    }
+    impl->startedAt = std::chrono::steady_clock::now();
+    impl->accumulatedSeconds = 0.0;
     impl->SetState(AudioRecordingState::Recording);
     return true;
 }

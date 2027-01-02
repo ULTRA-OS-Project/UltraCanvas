@@ -154,7 +154,9 @@ holding two kinds of icon, each under a key:
   of the registrable domain it writes from (`https://example.com/`, then
   `https://www.example.com/`) is read for its `<link rel="icon">` — a size a
   badge can use first, then the home-screen icon, an icon of no stated size,
-  SVG, tiny ones — and `/favicon.ico` is the fallback (`FindSiteIconUrls`).
+  SVG, tiny ones — and `/favicon.ico` is the fallback
+  (`UltraNet_FetchSiteIcon`, `UltraNet/UltraNetSiteIcon.h`, shared with
+  UltraDesktop's news cards).
   Filed under `sites/example.com.png`. Key: `site:example.com` (`SiteIconKey`).
 
 How it is filled:
@@ -618,6 +620,7 @@ folder.
 |---|---|
 | Brand registry, domain helpers | `Apps/UltraMail/engine/UltraMailSenderBrands.{h,cpp}`; the table in `UltraMailSenderBrandTable.{h,cpp}` |
 | Icon cache | `Apps/UltraMail/engine/UltraMailSenderIconCache.{h,cpp}` |
+| Finding a website's icon | `UltraNet/UltraNetSiteIcon.h` |
 | Content scan | `Apps/UltraMail/engine/UltraMailThreatScan.{h,cpp}` |
 | Classification (address book + brand + verdict) | `Apps/UltraMail/engine/UltraMailSenderTrust.{h,cpp}` |
 | Collecting a sender into the address book | `Apps/UltraMail/engine/UltraMailContactCollector.{h,cpp}` |

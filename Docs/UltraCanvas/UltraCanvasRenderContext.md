@@ -228,7 +228,11 @@ puts them, to a fraction of a pixel. An ordinary layout sets them on whole
 pixels, which suits an interface but makes a word a per cent or two narrower
 than the font says - enough for a paragraph to break its lines elsewhere than
 in the program that wrote the document. `UltraCanvasRichTextEdit` lays its
-text out this way. `TextAttributeFactory::CreateFontFeatures` sets OpenType
+text out this way, and so does a vector drawing, whose unit may be a metre:
+on whole units the letters of a word would all lie on one spot.
+`GetOrCreateDocumentTextLayout(text)` gives the same layout in the current
+font out of the context's cache, for text drawn again and again.
+`TextAttributeFactory::CreateFontFeatures` sets OpenType
 features over a range, spelled as CSS `font-feature-settings` does
 (`"kern=0"`, `"liga=0"`).
 
@@ -433,6 +437,14 @@ The label, the button, the text input, the dropdown and the menu keep
 theirs this way. `TextLayoutsCreated()` counts the layouts
 `CreateTextLayout` made on a context, which is how a test tells "ten draws,
 one layout" from "a layout per draw".
+
+**On several threads**, each thread draws into a context of its own, and text
+is laid out, drawn and freed by one thread at a time: cairo's fonts are shared
+by the whole process and are not safe otherwise. The context and the layout
+take that lock themselves (`TextEngineLock`), for one measuring or drawing at a
+time, so nothing has to be done for it. The UI thread is the next to get it
+whenever it waits; workers that draw much text share what is left and do not
+get faster by being more.
 
 ## Tests
 

@@ -6,26 +6,13 @@
 // with Save(). No window or display is needed, so the model is tested on its
 // own (Tests/UltraOfficeSettingsTest.cpp).
 //
-// Version: 0.8.0 - spelling in a document: on or off, apart from the spreadsheets'
-// Version: 0.7.0 - misspelled words corrected as they are entered
-// Version: 0.6.0 - spelling in a spreadsheet: on or off, the dictionary, automatic detection
-// Version: 0.5.0 - up to 50 recent files kept, 50 by default; kRecentInMenu: File > Open recent lists 12
-// Version: 0.4.0 - the Start tab's note on where the tools went, once dismissed ("toolPanelsNoteDismissed")
-// Version: 0.3.0 - the tools: panels at the left (the default) or the toolbar at the top, the icon rail;
-//                  each kind's panels (their order, which are open) and the column's width
-// Version: 0.2.0 - the font lists: every installed font (FontChoices gone), the recent fonts kept
-//                  (GetRecentFonts / RememberRecentFonts)
-// Version: 0.1.0 - the Settings window's model: General (name, language, theme, recent files, reopening),
-//                  Saving (format, autosave, recovery copies, interval), Documents (font, size, page,
-//                  navigator, fit and width share), Spreadsheets (gridlines), Presentations (slide size,
-//                  which monitor the show goes to, presenter view)
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraOfficeHost.h"   // SaveFormat
 
 #include "UltraCanvasAppSettings.h"
+#include "UltraCanvasTabDesign.h"
 
 #include <string>
 #include <vector>
@@ -109,6 +96,13 @@ public:
     void SetPanelState(OfficeKind kind, const std::string& state);
     int GetPanelWidth(OfficeKind kind) const;
     void SetPanelWidth(OfficeKind kind, int width);
+
+    // ===== TAB STYLE =====
+    // How the tabs of the open files look; the window's strip follows a
+    // change at once.
+    static constexpr UltraCanvas::TabDesign kDefaultTabDesign = UltraCanvas::TabDesign::LineBelow;
+    UltraCanvas::TabDesign GetTabDesign() const;
+    void SetTabDesign(UltraCanvas::TabDesign design);
 
     // ===== SAVING =====
     SaveFormat GetSaveFormat() const;

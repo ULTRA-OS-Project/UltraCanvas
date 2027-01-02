@@ -1,20 +1,5 @@
 // Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp
 // Spell checking and the editor context menu for UltraTexter
-// Version: 1.8.0 - Replacement List... in the Spelling menu
-// Version: 1.7.0 - Correct Spelling as You Type and Spelling Suggestions (F7) in the Spelling menu
-// Version: 1.6.0 - comments, a picture's alt text, captions, paragraphs, styles and a table's
-//                  properties in the framework's document dialogs (UltraCanvasRichTextEditDialogs.h),
-//                  the ones UltraOffice has; Previous Change
-// Version: 1.5.1 - the "dictionary could not be loaded" message goes through TrF
-// Version: 1.5.0 - the status bar shows the spell check language of the active
-//                  document; a click on it opens the Spelling menu
-// Version: 1.4.0 - "Picture Original Size" only for a picture, not a selected text frame or drawing
-// Version: 1.3.0 - the spelling, review, section and table menus go through Tr / TrF
-// Version: 1.2.0 - automatic language detection (Spelling > Detect Language
-//                  Automatically): a document mostly flagged in the current
-//                  dictionary switches to the installed language that fits it
-// Version: 1.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 //
 // The checking itself lives in the framework (UltraCanvasSpellChecker plus the
@@ -609,28 +594,28 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildEditorContextMenuItems(
                  : textArea->GetSpellErrorAtPosition(event.pointer.x, event.pointer.y);
     if (hit) {
         const SpellError error = *hit;
-        std::function<void(const std::string&)> apply;
+        std::function<void(const SpellError&, const std::string&)> apply;
         std::function<void()> recheck;
 
         if (richEdit) {
             std::weak_ptr<UltraCanvasRichTextEdit> weakEdit = richEdit;
-            apply = [weakEdit, error](const std::string& replacement) {
-                if (auto edit = weakEdit.lock()) edit->ApplySpellSuggestion(error, replacement);
+            apply = [weakEdit](const SpellError& replaced, const std::string& replacement) {
+                if (auto edit = weakEdit.lock()) edit->ApplySpellSuggestion(replaced, replacement);
             };
             recheck = [weakEdit]() {
                 if (auto edit = weakEdit.lock()) edit->RunSpellCheck();
             };
         } else {
             std::weak_ptr<UltraCanvasTextArea> weakArea = textArea;
-            apply = [weakArea, error](const std::string& replacement) {
-                if (auto area = weakArea.lock()) area->ApplySpellSuggestion(error, replacement);
+            apply = [weakArea](const SpellError& replaced, const std::string& replacement) {
+                if (auto area = weakArea.lock()) area->ApplySpellSuggestion(replaced, replacement);
             };
             recheck = [weakArea]() {
                 if (auto area = weakArea.lock()) area->RunSpellCheck();
             };
         }
 
-        for (MenuItemData& item : UltraCanvasSpellChecker::BuildSuggestionMenuItems(
+        for (MenuItemData& item : UltraCanvasSpellChecker::BuildCorrectionMenuItems(
                  error, std::move(apply), std::move(recheck))) {
             items.push_back(std::move(item));
         }

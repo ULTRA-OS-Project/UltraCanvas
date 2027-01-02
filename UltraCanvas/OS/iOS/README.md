@@ -13,16 +13,18 @@ core library and DemoApp for the simulator, installs `UltraCanvasDemo.app` on
 a booted simulator, launches it, and fails when it is not running 45 s later
 or its screenshot is one colour. It then runs UltraNet's check program in the
 same simulator, and an app that plays a video and an MP3, checks spelling and
-renders through GL there. The workflow runs on a push to `main` and by hand (Actions,
-iOS build, Run workflow, on a branch), not on pull requests: a pull request
-that changes this directory or its sysroot runs it by hand. What it does not
+renders through GL there. The workflow runs on a push to `main` that changes
+iOS-only code (this directory, `scripts/ios-*`, `Tests/iOS/`), on a pull
+request labelled `ci:ios`, and by hand (Actions, iOS build, Run workflow, on a
+branch). Shared code and ChatCube do not start it. What it does not
 drive yet: the keyboards, composition and the document picker.
 
 Every run leaves the apps it built as artifacts - for the simulator, for a
 device unsigned, and signed `.ipa` files when the repository has the signing
 secrets: [The packages a CI run leaves](#the-packages-a-ci-run-leaves) says
 how to run each, [Signed packages from CI](#signed-packages-from-ci) what to
-set. **DemoApp and UltraFiler are the applications built for iOS so far**;
+set. **DemoApp, UltraFiler, ChatCube and QRreader are the applications built
+for iOS so far**;
 UltraFiler is launched on the same simulator after the demo and must be
 running and drawing 30 s later. The others (Texter and the rest) reach
 Android inside MobilePC, which is an Android app, and have no iOS target yet.
@@ -79,17 +81,17 @@ a dialog was drawn and could not be pressed - the fault found on Android in
 UltraCanvas Demo's About window. `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a
 modal window over the first and requires the taps to follow the screen.
 Written and compiled against stand-in UIKit headers on Linux; **not yet built
-with Xcode or run on a simulator** - the iOS workflow runs on `main` and by
-hand, not on pull requests.
+with Xcode or run on a simulator** - on a pull request the iOS workflow runs
+only with the label `ci:ios`.
 
 ## The packages a CI run leaves
 
 On the run's page (Actions, *iOS build*, the run, *Artifacts*). GitHub wraps
 each artifact in a zip of its own, so a downloaded artifact is unzipped once
 for the files below, and a `.zip` among them once more for the `.app`.
-Each holds three apps: DemoApp (`UltraCanvasDemo`), UltraFiler
-(`UltraFiler`) and ChatCube (`ChatCube`). The names below are DemoApp's. The
-other two apps' files are named the same way with their own name in front, and
+Each holds four apps: DemoApp (`UltraCanvasDemo`), UltraFiler
+(`UltraFiler`), ChatCube (`ChatCube`) and QRreader (`QRreader`). The names
+below are DemoApp's. The other apps' files are named the same way with their own name in front, and
 their bundle identifiers end in their name - ChatCube's in lower case, as
 its App Store Connect record has it (`UltraFiler-simulator-arm64.zip`,
 `UltraFiler-development.ipa`, `org.ultraos.UltraFiler`; `ChatCube-development.ipa`,
@@ -101,6 +103,7 @@ layout on an iPhone: `Apps/ChatCube/ios/README.md`.
 | `UltraCanvas-ios-simulator-arm64` | `UltraCanvasDemo-simulator-arm64.zip` | the iOS simulator of an Apple-silicon Mac |
 | `UltraCanvas-ios-simulator-x86_64` | `UltraCanvasDemo-simulator-x86_64.zip` | the iOS simulator of an Intel Mac, which is also what a macOS virtual machine on a PC has. Built only when asked for (the *intel_simulator* box of *Run workflow*, or the variable `IOS_INTEL_SIMULATOR` = `true`), and without GL surfaces |
 | `UltraCanvas-ios-device-unsigned` | `UltraCanvasDemo-device-unsigned.zip` | an iPhone or iPad, once signed (`scripts/ios-sign-app.sh`, below) |
+| `UltraCanvas-ios-device-symbols` | `UltraCanvasDemo`, `UltraFiler`, `ChatCube`: each device program before stripping | reading a crash report: `atos -o ChatCube -arch arm64 -l <load address> <address>...`. A release build's app ships without its symbol table, as an Xcode archive does (`ultracanvas_ios_strip` in `CMakeLists.txt`); a Debug build keeps it |
 | `UltraCanvas-ios-ipa` | `UltraCanvasDemo-development.ipa`, `-adhoc.ipa`, `-appstore.ipa` - one per kind of provisioning profile the secrets hold | the devices a development or ad hoc profile lists; App Store Connect and TestFlight for `-appstore` |
 | `UltraCanvasDemo-ios-simulator` | the screenshot and logs of the run's own simulator check | reading, not running |
 
@@ -223,10 +226,11 @@ membership:
 
    Paste as `IOS_CERTIFICATES_P12`; the password is
    `IOS_CERTIFICATES_PASSWORD`.
-2. **Identifier.** Under *Identifiers*, an App ID for
-   `<prefix>.UltraCanvasDemo` and one for `<prefix>.UltraFiler` (explicit -
-   App Store Connect wants one per app; a wildcard `<prefix>.*` development
-   profile signs both for your own devices). Set the variable
+2. **Identifier.** Under *Identifiers*, an App ID for each app:
+   `<prefix>.UltraCanvasDemo`, `<prefix>.UltraFiler`, `<prefix>.chatcube` and
+   `<prefix>.QRreader` (explicit - App Store Connect wants one per app; a
+   wildcard `<prefix>.*` development profile signs them all for your own
+   devices). Set the variable
    `IOS_BUNDLE_PREFIX` to `<prefix>`. An app no profile fits is left
    unsigned and the run says so; the others are signed.
 3. **Devices.** Under *Devices*, each iPhone and iPad a development or ad hoc
@@ -333,7 +337,22 @@ at every start (`UltraCanvasFolderAccess`, a security-scoped bookmark). Open pro
 Share by e-mail say that an iOS app cannot start another program, and the
 RAM disc is not offered. With `-DBUILD_CHATCUBE=ON`, ChatCube is
 `ChatCube.app` (`--target ChatCube`), for iPhone and iPad, with its networks linked in
-(`Apps/ChatCube/ios/README.md`).
+(`Apps/ChatCube/ios/README.md`). QRreader is `QRreader.app` (`--target
+QRreader`, built where the sysroot has zbar): `Apps/QRreader/ios/README.md`.
+
+### Pictures, and files from other apps
+
+A file dialog that names JPEG among what it opens asks first where the
+picture is: *Photo library* or *Files*. The library is the system's picker
+(`PHPickerViewController`), which runs outside the app: no permission, no
+usage string, and the app gets copies of the chosen photos only, a HEIC one
+as JPEG. `Apps/QRreader` opens its pictures with it.
+
+An app whose `Info.plist` has `CFBundleDocumentTypes` is offered by the Files
+app and others (*Open in*). The scene delegate copies the file into the app's
+temporary folder, and `UltraCanvasApplicationBase::SetOpenFilesHandler` gets
+its path. `OpenAppSettings` opens the app's page in the Settings app, for a
+permission that was refused.
 
 ## A device
 
@@ -403,13 +422,14 @@ its own.
 - **Recording:** the microphone and the camera are wired (the permission,
   the session, the usage strings), but no check records on a simulator,
   which has no camera.
-- **The audio codecs beyond miniaudio's own** (FLAC, Vorbis, Opus encode,
-  AAC through FAAD2 / fdk-aac): not in the sysroot, so those formats are not
-  offered. AVFoundation could decode AAC instead.
+- **Saving FLAC and MP3:** libFLAC and LAME are not in the sysroot, so sound is
+  saved as WAV, Ogg Vorbis and Opus only. Both open, and AAC (`.m4a`) through
+  AudioToolbox.
 - **A run on a device:** CI builds for devices and signs with the
   repository's secrets, but cannot run that build; nothing has been seen on
   an iPhone or iPad yet.
-- **The other applications:** DemoApp and UltraFiler have iOS targets.
+- **The other applications:** DemoApp, UltraFiler, ChatCube and QRreader have
+  iOS targets.
   Texter, UltraViewer, UltraPaint and ArtCreator run on Android inside
   MobilePC, which stands on the Android backend's desktop mode; an iOS app
   for any of them is a bundle target and its resources, as UltraFiler's
@@ -418,8 +438,10 @@ its own.
   from the Files app...* and the bookmarks that bring them back
   (`UltraCanvasFolderAccess`) are compiled, but no CI step can pick a folder
   in the simulator's picker, so they have not been seen working yet. Nor has
-  the download of an iCloud file on open (`FolderAccess::Download`): the
-  simulator has no iCloud account in CI.
+  the download of an iCloud file before it is opened, opened with another
+  application, copied, moved, drawn as a thumbnail, or shown or browsed to in
+  the media viewer (`FolderAccess::Download`, `DownloadNow`): the simulator
+  has no iCloud account in CI.
 - **The App Store:** the export compliance answer
   (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
   and with what, is theirs to declare. The x86_64 simulator build has only

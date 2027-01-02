@@ -6,35 +6,6 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
-// Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
-// Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
-// Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
-//                   was ambiguous with Windows' file clock
-// Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
-//                  compatibility mode); ApplicationEntryFromFile
-// Version: 1.16.0 - macOS takes its displays and the mouse pointer from
-//                  OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
-// Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
-// Version: 1.14.0 - GetPointerPosition
-// Version: 1.14.0 - GetSystemDesktopSwitchUnavailableReason(how)
-// Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
-//                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
-// Version: 1.12.0 - OpenDisplaySettings, CanOpenDisplaySettings
-// Version: 1.11.0 - CaptureWindowImage (scaled down here); MatchApplication
-//                  matches Windows' AppUserModelID first
-// Version: 1.10.0 - CaptureScreenArea, DefaultRecordingPath
-// Version: 1.9.0 - GetWindowBounds, MoveWindow, BringWindowOnScreen,
-//                  KillWindowProcess; CloseWindow brings the window to the
-//                  front (and onto a screen) before asking it to close
-// Version: 1.8.0 - CloseWindow shows a minimized window first, so a question
-//                  it asks before closing is seen
-// Version: 1.7.0 - FindProgram finds a sibling application's bundle on macOS
-// Version: 1.6.0 - LockSession, the loudspeaker's volume, ActivateMenuItem
-// Version: 1.5.0 - GetSystemDesktopSwitchUnavailableReason
-// Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
-// Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
-// Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -50,6 +21,7 @@
 #include "UltraCanvasHostedApps.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo.h>
 
@@ -60,6 +32,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <mutex>
 #include <cstdlib>
@@ -184,15 +157,12 @@ namespace {
         return true;
     }
 
-    std::string LowerCase(std::string text) {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    }
-
     void SortByName(std::vector<UCDesktopEntry>& apps) {
-        std::sort(apps.begin(), apps.end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
-            return LowerCase(a.name) < LowerCase(b.name);
+        // The language is read once: the list may be made on a worker, and one
+        // chosen meanwhile must not change the order under the sort.
+        const std::string language = UltraLocalisation::CurrentLanguage();
+        std::sort(apps.begin(), apps.end(), [&language](const UCDesktopEntry& a, const UCDesktopEntry& b) {
+            return UltraLocalisation::CompareText(a.name, b.name, language) < 0;
         });
     }
 
@@ -473,13 +443,37 @@ bool UltraCanvasDesktopShell::GetScreenSize(int& width, int& height) {
     return DesktopShellBackend::GetScreenSize(width, height);
 }
 
+double DesktopScreenInfo::DiagonalInches() const {
+    constexpr double kMillimetresPerInch = 25.4;
+    if (widthMillimetres <= 0 || heightMillimetres <= 0) return 0.0;
+    return std::hypot(widthMillimetres, heightMillimetres) / kMillimetresPerInch;
+}
+
+double DesktopScreenInfo::Dpi() const {
+    const double inches = DiagonalInches();
+    // Along the diagonal: a size in whole centimetres is off by less there
+    // than along either edge.
+    return inches > 0.0 ? std::hypot(pixelWidth, pixelHeight) / inches : 0.0;
+}
+
 std::vector<DesktopScreenInfo> UltraCanvasDesktopShell::ListScreens() {
     std::vector<DesktopScreenInfo> screens = DesktopShellBackend::ListScreens();
     if (screens.empty()) {
         DesktopScreenInfo only;
         only.primary = true;
-        if (DesktopShellBackend::GetScreenSize(only.width, only.height)) screens.push_back(only);
+        if (DesktopShellBackend::GetScreenSize(only.width, only.height)) {
+            only.pixelWidth = only.width;
+            only.pixelHeight = only.height;
+            screens.push_back(only);
+        }
         return screens;
+    }
+    // A backend that names no resolution of its own lists its screens in
+    // pixels, or in units of `scale` of them.
+    for (DesktopScreenInfo& screen : screens) {
+        if (screen.pixelWidth > 0 && screen.pixelHeight > 0) continue;
+        screen.pixelWidth = static_cast<int>(std::lround(static_cast<double>(screen.width) * screen.scale));
+        screen.pixelHeight = static_cast<int>(std::lround(static_cast<double>(screen.height) * screen.scale));
     }
     // The primary first, the rest left to right, top to bottom.
     std::stable_sort(screens.begin(), screens.end(), [](const DesktopScreenInfo& a, const DesktopScreenInfo& b) {
@@ -543,16 +537,44 @@ bool UltraCanvasDesktopShell::CaptureScreenImage(DesktopScreenImage& out, std::s
 }
 
 bool UltraCanvasDesktopShell::CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out,
-                                                std::string* error) {
+                                                std::string* error, bool withPointer) {
     std::string reason;
     if (width <= 0 || height <= 0) {
         reason = "The area to capture is empty.";
-    } else if (DesktopShellBackend::CaptureScreenArea(x, y, width, height, out, reason)) {
+    } else if (DesktopShellBackend::CaptureScreenArea(x, y, width, height, out, reason, withPointer)) {
         return true;
     }
     out = DesktopScreenImage();
     if (error) *error = reason;
     return false;
+}
+
+bool UltraCanvasDesktopShell::CanCapturePointer() { return DesktopShellBackend::CanCapturePointer(); }
+
+void DesktopShellBackend::DrawPointerImage(DesktopScreenImage& image, int x, int y, int width, int height,
+                                           const uint32_t* pixels, int stride) {
+    if (!image.IsValid() || !pixels || width <= 0 || height <= 0) return;
+    const int left = std::max(0, x - image.x);
+    const int top = std::max(0, y - image.y);
+    const int right = std::min(image.width, x - image.x + width);
+    const int bottom = std::min(image.height, y - image.y + height);
+    for (int row = top; row < bottom; ++row) {
+        const uint32_t* from = pixels + static_cast<size_t>(row + image.y - y) * static_cast<size_t>(stride) +
+                               (left + image.x - x);
+        uint8_t* to = image.pixels.data() + static_cast<size_t>(row) * static_cast<size_t>(image.stride) +
+                      static_cast<size_t>(left) * 4;
+        for (int column = left; column < right; ++column, ++from, to += 4) {
+            const uint32_t pixel = *from;
+            const uint32_t through = 255 - (pixel >> 24);
+            if (through == 255 && (pixel & 0xFFFFFF) == 0) continue;
+            const auto blend = [through](uint32_t own, uint8_t below) {
+                return static_cast<uint8_t>(std::min<uint32_t>(255, own + (below * through + 127) / 255));
+            };
+            to[0] = blend(pixel & 0xFF, to[0]);
+            to[1] = blend((pixel >> 8) & 0xFF, to[1]);
+            to[2] = blend((pixel >> 16) & 0xFF, to[2]);
+        }
+    }
 }
 
 namespace {
@@ -670,12 +692,15 @@ std::string UltraCanvasDesktopShell::DefaultRecordingPath() {
 DesktopDeviceActivity UltraCanvasDesktopShell::ReadDeviceActivity() {
     DesktopDeviceActivity activity;
 
+    const NetworkTraffic traffic =
+        UltraCanvasHardwareInfo::TotalNetworkTraffic(UltraCanvasHardwareInfo::ListNetworkTraffic());
+    activity.bytesReceived = traffic.bytesReceived;
+    activity.bytesSent = traffic.bytesSent;
+
     // Network: what UltraCanvasHardwareInfo already knows how to read, so the
     // desktop and the hardware panel never disagree about an interface.
     for (const NetworkInterfaceInfo& adapter : UltraCanvasHardwareInfo::ListNetworkInterfaces()) {
         if (adapter.type == NetworkLinkType::Loopback || adapter.name == "lo") continue;
-        activity.bytesReceived += adapter.bytesReceived;
-        activity.bytesSent += adapter.bytesSent;
         const bool carrier = adapter.up && adapter.connected;
         if (carrier) activity.internetInterfaceUp = true;
         if (adapter.wifi || adapter.type == NetworkLinkType::WiFi) {
@@ -1256,6 +1281,78 @@ bool UltraCanvasDesktopShell::OpenDisplaySettings(std::string* error) {
 
 // ===== THE LOUDSPEAKER =====
 
+namespace DesktopShellBackend {
+
+namespace {
+    std::string LowerAscii(std::string text) {
+        for (char& c : text) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        return text;
+    }
+
+    bool HasAny(const std::string& text, std::initializer_list<const char*> words) {
+        for (const char* word : words) {
+            if (text.find(word) != std::string::npos) return true;
+        }
+        return false;
+    }
+
+    // The word on its own: "Galaxy Buds2 Pro" has "buds", "Budster" has not.
+    bool HasWord(const std::string& text, const std::string& word) {
+        const auto letter = [](char c) { return c >= 'a' && c <= 'z'; };
+        for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+            const size_t end = at + word.size();
+            if ((at == 0 || !letter(text[at - 1])) && (end >= text.size() || !letter(text[end]))) return true;
+        }
+        return false;
+    }
+
+    // A name that says so itself, in the languages systems and makers write
+    // it in ("Kopfhörer (Realtek Audio)" on a German Windows).
+    bool NameIsHeadphones(const std::string& name) {
+        const std::string n = LowerAscii(name);
+        // "Speakers / Headphones": one output for the loudspeaker and the
+        // jack, which does not say which of them is heard.
+        if (HasAny(n, {"speaker/h", "speakers/h", "speaker / h", "speakers / h", "speaker + h", "speakers + h",
+                       "phone/s", "phones/s", "phone / s", "phones / s"})) {
+            return false;
+        }
+        return HasAny(n, {"headphone", "headset", "earphone", "earbud", "earplug", "ear plug", "airpod", "earpod",
+                          "kopfh", "ohrh", "casque", "couteur", "auricular", "cuffie", "koptelefoon",
+                          "hoofdtelefoon", "h\xC3\xB6rlur", "hovedtelefon", "hodetelefon", "kuulokke", "s\xC5\x82uchawk",
+                          "sluch\xC3\xA1t", "fejhallgat", "fones de ouvido", "auscultador", "kulakl",
+                          "\xD0\xBD\xD0\xB0\xD1\x83\xD1\x88\xD0\xBD\xD0\xB8\xD0\xBA",          // Russian "naushnik"
+                          "\xE3\x83\x98\xE3\x83\x83\xE3\x83\x89",                              // Japanese "heddo"
+                          "\xE8\x80\xB3\xE6\x9C\xBA", "\xE8\x80\xB3\xE6\xA9\x9F"})              // Chinese "erji", both scripts
+               || HasWord(n, "buds");
+    }
+} // namespace
+
+void DescribeAudioOutput(DesktopAudioOutput& out, const AudioOutputHints& hints) {
+    const std::string port = LowerAscii(hints.port);
+    const std::string form = LowerAscii(hints.formFactor);
+    const std::string id = LowerAscii(hints.id);
+    if (HasAny(port, {"headphone", "headset", "earpiece"})) {
+        out.headphones = true;
+    } else if (HasAny(port, {"speaker", "hdmi", "displayport", "iec958", "lineout"})) {
+        out.headphones = false;
+    } else if (form == "headphone" || form == "headset") {
+        out.headphones = true;
+    } else if (form == "tv" || form == "car" || form == "hifi") {
+        out.headphones = false;
+    } else {
+        // "internal", "hands-free", nothing - and "speaker", which is what
+        // the radio stick of many a headset calls itself: "Speakers (G733
+        // Gaming Headset)". The name knows better.
+        out.headphones = NameIsHeadphones(out.device);
+    }
+    out.bluetooth = LowerAscii(hints.bus) == "bluetooth" || LowerAscii(hints.api).rfind("bluez", 0) == 0 ||
+                    id.rfind("bluez", 0) == 0;
+}
+
+} // namespace DesktopShellBackend
+
 DesktopAudioOutput UltraCanvasDesktopShell::ReadAudioOutput() {
     return DesktopShellBackend::ReadAudioOutput();
 }
@@ -1270,6 +1367,24 @@ bool UltraCanvasDesktopShell::SetAudioOutputVolume(int percent, std::string* err
 bool UltraCanvasDesktopShell::SetAudioOutputMuted(bool muted, std::string* error) {
     std::string reason;
     if (DesktopShellBackend::SetAudioOutputMuted(muted, reason)) return true;
+    if (error) *error = reason;
+    return false;
+}
+
+DesktopAudioInput UltraCanvasDesktopShell::ReadAudioInput() { return DesktopShellBackend::ReadAudioInput(); }
+
+bool UltraCanvasDesktopShell::SetAudioInputsMuted(bool muted, std::string* error) {
+    std::string reason;
+    if (DesktopShellBackend::SetAudioInputsMuted(muted, reason)) return true;
+    if (error) *error = reason;
+    return false;
+}
+
+DesktopCameras UltraCanvasDesktopShell::ReadCameras() { return DesktopShellBackend::ReadCameras(); }
+
+bool UltraCanvasDesktopShell::SetCamerasOff(bool off, std::string* error) {
+    std::string reason;
+    if (DesktopShellBackend::SetCamerasOff(off, reason)) return true;
     if (error) *error = reason;
     return false;
 }
@@ -1403,6 +1518,14 @@ UltraCanvasGlobalShortcut::UltraCanvasGlobalShortcut() : impl(std::make_unique<I
 
 UltraCanvasGlobalShortcut::~UltraCanvasGlobalShortcut() {
     Stop();
+}
+
+bool UltraCanvasGlobalShortcut::IsSessionManaged() {
+#ifdef ULTRACANVAS_DISPLAY_WAYLAND
+    return true;
+#else
+    return false;
+#endif
 }
 
 bool UltraCanvasGlobalShortcut::Start(const std::string& accelerator, PressedCallback onPressed, std::string* error) {
@@ -1577,6 +1700,122 @@ namespace DesktopShellBackend {
         g_embeddedChanged.notify_all();
     }
 
+    // ===== WHAT A MONITOR IS CALLED, AND HOW LARGE IT IS =====
+
+    namespace {
+        // An EDID's base block: 128 bytes behind a fixed header, whose last
+        // part is four descriptors of 18 bytes at 54.
+        constexpr size_t kFirstDescriptor = 54, kDescriptor = 18;
+
+        bool IsEdid(const unsigned char* edid, size_t size) {
+            constexpr size_t kBlock = 128;
+            constexpr unsigned char kHeader[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
+            return edid && size >= kBlock && std::memcmp(edid, kHeader, sizeof(kHeader)) == 0;
+        }
+    }
+
+    std::string MonitorModelFromEdid(const unsigned char* edid, size_t size) {
+        // A descriptor that starts with three zeros is no video mode but says
+        // in its fourth byte what it is.
+        constexpr size_t kText = 5;
+        constexpr unsigned char kMonitorName = 0xFC;
+        if (!IsEdid(edid, size)) return "";
+        for (int i = 0; i < 4; ++i) {
+            const unsigned char* descriptor = edid + kFirstDescriptor + static_cast<size_t>(i) * kDescriptor;
+            if (descriptor[0] != 0 || descriptor[1] != 0 || descriptor[2] != 0 || descriptor[3] != kMonitorName) continue;
+            // Up to 13 characters, a line feed after a shorter one, then spaces.
+            std::string name;
+            for (size_t at = kText; at < kDescriptor && descriptor[at] != '\n' && descriptor[at] != 0; ++at) {
+                if (descriptor[at] >= 0x20 && descriptor[at] < 0x7F) name += static_cast<char>(descriptor[at]);
+            }
+            const size_t first = name.find_first_not_of(' ');
+            if (first == std::string::npos) continue;
+            return name.substr(first, name.find_last_not_of(' ') - first + 1);
+        }
+        return "";
+    }
+
+    bool MonitorSizeFromEdid(const unsigned char* edid, size_t size, int& widthMillimetres, int& heightMillimetres) {
+        widthMillimetres = heightMillimetres = 0;
+        if (!IsEdid(edid, size)) return false;
+        // Twice: in whole centimetres at 21 and 22 - where a single 0 makes
+        // the other an aspect ratio, and two say "none" - and in millimetres
+        // in the first video mode, the monitor's own resolution: 12 bits
+        // each, the upper four of both in one byte.
+        const bool measured = edid[21] != 0 && edid[22] != 0;
+        const int coarseWidth = measured ? edid[21] * 10 : 0;
+        const int coarseHeight = measured ? edid[22] * 10 : 0;
+        const unsigned char* mode = edid + kFirstDescriptor;
+        const bool isMode = mode[0] != 0 || mode[1] != 0;   // its pixel clock
+        const int fineWidth = isMode ? mode[12] | (mode[14] & 0xF0) << 4 : 0;
+        const int fineHeight = isMode ? mode[13] | (mode[14] & 0x0F) << 8 : 0;
+        // Some write centimetres, or another model's size, into the mode:
+        // the millimetres count where they are the centimetres' size.
+        constexpr int kRounding = 10;
+        const bool agree = std::abs(fineWidth - coarseWidth) <= kRounding && std::abs(fineHeight - coarseHeight) <= kRounding;
+        const bool fine = fineWidth > 0 && fineHeight > 0 && (agree || !measured);
+        widthMillimetres = fine ? fineWidth : coarseWidth;
+        heightMillimetres = fine ? fineHeight : coarseHeight;
+        return widthMillimetres > 0 && heightMillimetres > 0;
+    }
+
+    void SetMonitorSize(DesktopScreenInfo& screen, int widthMillimetres, int heightMillimetres, double inventedDpi) {
+        screen.widthMillimetres = screen.heightMillimetres = 0;
+        if (widthMillimetres <= 0 || heightMillimetres <= 0) return;
+        // The monitor tells the size it was built with; a picture turned by
+        // 90 degrees has it turned.
+        if ((widthMillimetres > heightMillimetres) != (screen.width > screen.height)) {
+            std::swap(widthMillimetres, heightMillimetres);
+        }
+        const int longer = std::max(widthMillimetres, heightMillimetres);
+        const int shorter = std::min(widthMillimetres, heightMillimetres);
+        // 16:9 and 16:10 written as a size, in centimetres or millimetres:
+        // what televisions send, and no monitor measures.
+        for (const int unit : {1, 10, 100}) {
+            if (longer == 16 * unit && (shorter == 9 * unit || shorter == 10 * unit)) return;
+        }
+        if (inventedDpi > 0) {
+            // To the millimetre the picture at that resolution, in the
+            // units of the list or in pixels.
+            const auto invented = [&](double scale) {
+                constexpr double kMillimetresPerInch = 25.4, kRounding = 1.0;
+                const auto size = [&](int units) { return units * scale * kMillimetresPerInch / inventedDpi; };
+                return std::abs(size(screen.width) - widthMillimetres) <= kRounding &&
+                       std::abs(size(screen.height) - heightMillimetres) <= kRounding;
+            };
+            if (invented(1.0) || invented(screen.scale)) return;
+        }
+        screen.widthMillimetres = widthMillimetres;
+        screen.heightMillimetres = heightMillimetres;
+    }
+
+    std::string MonitorModelFromMakeAndModel(const std::string& make, const std::string& model) {
+        const auto known = [](const std::string& text) {
+            std::string lower;
+            for (const char c : text) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return !lower.empty() && lower != "unknown" && lower != "(null)";
+        };
+        // "0x40F5": the product code, where the monitor gave no name.
+        if (known(model) && model.rfind("0x", 0) != 0) return model;
+        return known(make) ? make : std::string();
+    }
+
+    bool IsBuiltInConnection(const std::string& connection) {
+        for (const std::string kind : {"edp", "lvds", "dsi"}) {
+            if (connection.size() < kind.size()) continue;
+            bool same = true;
+            for (size_t i = 0; i < kind.size() && same; ++i) {
+                same = std::tolower(static_cast<unsigned char>(connection[i])) == kind[i];
+            }
+            // "eDP-1", "eDP1", "LVDS" - not a word that only begins like one.
+            if (same && (connection.size() == kind.size() ||
+                         !std::isalpha(static_cast<unsigned char>(connection[kind.size()])))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
 } // namespace DesktopShellBackend
 
 #ifndef ULTRACANVAS_DESKTOPSHELL_NATIVE
@@ -1654,11 +1893,12 @@ namespace DesktopShellBackend {
         error = "Screenshots are not available on this platform yet.";
         return false;
     }
-    bool CaptureScreenArea(int, int, int, int, DesktopScreenImage& out, std::string& error) {
+    bool CaptureScreenArea(int, int, int, int, DesktopScreenImage& out, std::string& error, bool) {
         out = DesktopScreenImage();
         error = "Screenshots are not available on this platform yet.";
         return false;
     }
+    bool CanCapturePointer() { return false; }
 #endif // !ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE
     bool CaptureWindowImage(uint64_t, DesktopScreenImage& out, std::string& error) {
         out = DesktopScreenImage();
@@ -1740,6 +1980,24 @@ namespace DesktopShellBackend {
     }
     bool SetAudioOutputMuted(bool, std::string& error) {
         error = "The loudspeaker's volume is not set on this platform yet.";
+        return false;
+    }
+    DesktopAudioInput ReadAudioInput() {
+        DesktopAudioInput out;
+        out.error = "The microphones are not switched on this platform yet.";
+        return out;
+    }
+    bool SetAudioInputsMuted(bool, std::string& error) {
+        error = "The microphones are not switched on this platform yet.";
+        return false;
+    }
+    DesktopCameras ReadCameras() {
+        DesktopCameras out;
+        out.error = "The cameras are not switched on this platform yet.";
+        return out;
+    }
+    bool SetCamerasOff(bool, std::string& error) {
+        error = "The cameras are not switched on this platform yet.";
         return false;
     }
 

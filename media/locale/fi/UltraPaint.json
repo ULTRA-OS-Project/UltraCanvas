@@ -95,6 +95,7 @@
   "Curve": "Käyrä",
   "Curve: drag or click to bend it (Enter keeps it straight)": "Käyrä: taivuta vetämällä tai napsauttamalla (Enter pitää sen suorana)",
   "Curve: drag or click to bend the far half (Enter keeps it as it is)": "Käyrä: taivuta kauempaa puoliskoa vetämällä tai napsauttamalla (Enter pitää sen ennallaan)",
+  "Default colours": "Oletusvärit",
   "Desaturate": "Poista värikylläisyys",
   "Despeckle": "Poista täplät",
   "Difference": "Erotus",
@@ -144,7 +145,6 @@
   "Fit to window (Ctrl+0)": "Sovita ikkunaan (Ctrl+0)",
   "Flow": "Virtaus",
   "From Layer Alpha": "Tason alfasta",
-  "Gamma": "Gamma",
   "Gamma...": "Gamma...",
   "Gaussian Blur...": "Gaussin sumennus...",
   "Grow by (pixels):": "Kasvata (pikseliä):",
@@ -329,8 +329,10 @@
   "Spacing": "Väli",
   "Square": "Neliö",
   "Static toolbar - always the group's main tool": "Kiinteä työkalupalkki - aina ryhmän päätyökalu",
+  "Strength %": "Voimakkuus %",
   "Stylize": "Tyylittele",
   "Subtract": "Vähennys",
+  "Swap colours": "Vaihda värit keskenään",
   "Text Alignment": "Tekstin tasaus",
   "Text Bold": "Tekstin lihavointi",
   "Text Colour": "Tekstin väri",
@@ -365,6 +367,7 @@
   "This image is password-protected: saved as an UltraCanvas layered image (.ucd), it is encrypted with its password. Change the password, or remove the protection.": "Tämä kuva on salasanasuojattu: UltraCanvas-tasokuvana (.ucd) tallennettuna se salataan salasanallaan. Vaihda salasana tai poista suojaus.",
   "Threshold": "Kynnys",
   "Threshold...": "Kynnys...",
+  "Tint": "Sävytys",
   "Tolerance": "Toleranssi",
   "Tool Options": "Työkalun asetukset",
   "Tool palette": "Työkalupaletti",
@@ -373,7 +376,6 @@
   "Top right": "Yläoikea",
   "Transparency %": "Läpinäkyvyys %",
   "Type a password.": "Kirjoita salasana.",
-  "Type the password.": "Kirjoita salasana.",
   "Typing a new text: Escape, Ctrl+Enter or a click outside finishes; Ctrl+Z takes back typing": "Kirjoitetaan uutta tekstiä: Escape, Ctrl+Enter tai napsautus muualle lopettaa; Ctrl+Z kumoaa kirjoittamisen",
   "UltraFeedback could not be started.": "UltraFeedbackia ei voitu käynnistää.",
   "UltraPaint - Fatal Error": "UltraPaint - vakava virhe",
@@ -385,14 +387,11 @@
   "Unknown exception occurred": "Tapahtui tuntematon poikkeus",
   "Unsharp Mask...": "Epäterävä maski...",
   "Untitled {0}": "Nimetön {0}",
-  "Vector drawing": "Vektoripiirros",
   "Vector drawing, {0} at its natural size": "Vektoripiirros, {0} luonnollisessa koossa",
   "Width:": "Leveys:",
   "Window size:": "Ikkunan koko:",
   "With the static toolbar the button stays highlighted while any tool of its group is in use, and the bar marks which one.": "Kiinteällä työkalupalkilla painike pysyy korostettuna, kun mikä tahansa sen ryhmän työkalu on käytössä, ja palkki merkitsee, mikä.",
   "Without a selection the whole layer moves": "Ilman valintaa koko taso siirtyy",
-  "Zoom in (+)": "Lähennä (+)",
-  "Zoom out (-)": "Loitonna (-)",
   "{0}  [locked]": "{0}  [lukittu]",
   "{0} and one more file": "{0} ja 1 muu tiedosto",
   "{0} and {n} more file": {
@@ -401,9 +400,5 @@
   },
   "{0} could not be applied": "Käyttö epäonnistui: {0}",
   "{0} x {1}": "{0} x {1}",
-  "{0} x {1} px, {2}": "{0} x {1} px, {2}",
-  "{n} layer": {
-    "one": "{n} taso",
-    "other": "{n} tasoa"
-  }
+  "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

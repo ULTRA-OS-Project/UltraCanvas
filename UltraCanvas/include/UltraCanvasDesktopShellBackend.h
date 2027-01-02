@@ -3,27 +3,6 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
-// Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
-// Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
-// Version: 1.14.0 - SystemDesktopSwitchUnavailableReason(how)
-// Version: 1.13.0 - GetPointerPosition
-// Version: 1.12.0 - EmbeddedHost: an in-program window manager answers where
-//                  no native backend does (Android's desktop mode)
-// Version: 1.11.0 - macOS: the screen's capture native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
-// Version: 1.10.0 - CanOpenDisplaySettings, OpenDisplaySettings
-// Version: 1.9.0 - CaptureWindowImage
-// Version: 1.8.0 - macOS: ListNativeApplications and LaunchShortcut native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_APPLICATIONS)
-// Version: 1.7.0 - GetWindowBounds, MoveWindowTo, KillProcess
-// Version: 1.6.0 - LockSession; the loudspeaker's volume; TrayHostMenuActivate
-// Version: 1.5.0 - LaunchPackagedApplication (Microsoft Store applications),
-//                  ListScreens
-// Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
-// Version: 1.3.0 - the Windows backend; ListNativeApplications;
-//                  in place of the system's desktop
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -128,6 +107,28 @@ namespace DesktopShellBackend {
     bool GetScreenSize(int& width, int& height);
     // Every monitor, any order; empty when the platform tells none apart.
     std::vector<DesktopScreenInfo> ListScreens();
+    // For ListScreens' DesktopScreenInfo::model and builtIn, the parts no
+    // platform has to itself (core/UltraCanvasDesktopShell.cpp).
+    // The name in a monitor's EDID - the display descriptor 0xFC of its base
+    // block, "DELL U2720Q"; empty when there is none, or `edid` is none.
+    std::string MonitorModelFromEdid(const unsigned char* edid, size_t size);
+    // How large the picture is, in millimetres, by the same block; false when
+    // the monitor gives no size (a projector), or `edid` is none.
+    bool MonitorSizeFromEdid(const unsigned char* edid, size_t size, int& widthMillimetres, int& heightMillimetres);
+    // Give `screen` that size - every backend's one way to: turned as the
+    // screen's rectangle is, and left at 0 where it is no size a monitor has
+    // (nothing, or an aspect ratio sent in its place). `inventedDpi` is the
+    // resolution the platform makes a size up from when the monitor gave
+    // none - 72 on macOS, 96 on an X server; a size that is exactly that is
+    // not taken either. 0 where the size is the monitor's own for certain.
+    void SetMonitorSize(DesktopScreenInfo& screen, int widthMillimetres, int heightMillimetres, double inventedDpi = 0);
+    // The model from the two texts a Wayland compositor gives: the model, or
+    // the make where the model is only a number ("0x40F5"); empty when it
+    // knows neither ("Unknown").
+    std::string MonitorModelFromMakeAndModel(const std::string& make, const std::string& model);
+    // Whether a connection's name ("eDP-1", "LVDS1", "DSI-1") is that of a
+    // panel inside the computer. X11 and Wayland name them alike.
+    bool IsBuiltInConnection(const std::string& connection);
     // Where the mouse pointer is, in the units of ListScreens; false (with
     // 0,0) where the platform does not say.
     bool GetPointerPosition(int& x, int& y);
@@ -138,8 +139,18 @@ namespace DesktopShellBackend {
     bool CaptureScreenImage(DesktopScreenImage& out, std::string& error);
     // One rectangle of the screen, in the pixels of ListScreens, clipped to
     // the screen by the backend; false (with the reason) when nothing of it
-    // is on the screen. `out.x` / `out.y` say what was captured.
-    bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error);
+    // is on the screen. `out.x` / `out.y` say what was captured. With
+    // `withPointer` the mouse pointer is in the picture where
+    // CanCapturePointer() says it can be.
+    bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                           bool withPointer);
+    bool CanCapturePointer();
+    // The pointer's own picture over a captured one: `width` x `height`
+    // pixels of premultiplied 0xAARRGGBB, `stride` pixels from row to row,
+    // its top-left corner at `x`, `y` on the screen (the units of
+    // DesktopScreenImage::x). Clipped to the image.
+    void DrawPointerImage(DesktopScreenImage& image, int x, int y, int width, int height, const uint32_t* pixels,
+                          int stride);
     // One window at its own size (the core scales it down); false (with the
     // reason) for a minimized or vanished window.
     bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error);
@@ -203,8 +214,30 @@ namespace DesktopShellBackend {
     // The default output's volume: `available` false with `error` set when
     // no sound server answers.
     DesktopAudioOutput ReadAudioOutput();
+    // What a system says about an output besides its name, in the words of
+    // the freedesktop sound servers; the Windows backend puts its own answers
+    // into the same ones. Empty where it says nothing.
+    struct AudioOutputHints {
+        std::string formFactor;   // "headset", "headphone", "speaker", "internal" ...
+        std::string port;         // the active port: "analog-output-headphones", "headset-output"
+        std::string bus;          // "bluetooth", "usb", "pci"
+        std::string api;          // "bluez", "bluez5", "alsa"
+        std::string id;           // the server's own name: "bluez_output.AA_BB..."
+    };
+    // Sets `headphones` and `bluetooth` from them and from the output's name
+    // (`out.device`). The port is asked first - a laptop's jack is the same
+    // output as its loudspeaker, on another port - then the form factor, and
+    // the name where neither says headphones.
+    void DescribeAudioOutput(DesktopAudioOutput& out, const AudioOutputHints& hints);
     bool SetAudioOutputVolume(int percent, std::string& error);
     bool SetAudioOutputMuted(bool muted, std::string& error);
+
+    // Every microphone together, and every camera (DesktopAudioInput,
+    // DesktopCameras).
+    DesktopAudioInput ReadAudioInput();
+    bool SetAudioInputsMuted(bool muted, std::string& error);
+    DesktopCameras ReadCameras();
+    bool SetCamerasOff(bool off, std::string& error);
 
     // The parts of the device activity only the platform can read: audio
     // and video capture in use, playback running, the battery, the keyboard

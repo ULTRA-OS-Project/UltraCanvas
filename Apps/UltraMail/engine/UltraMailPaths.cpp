@@ -1,11 +1,8 @@
 // Apps/UltraMail/engine/UltraMailPaths.cpp
 // See UltraMailPaths.h.
-// Version: 0.2.0 - SecureDataDir
-// Version: 0.1.1 - the rule and the move come from the framework's UltraCanvasDataFolder.h
-// Version: 0.1.0 - the per-platform application data folder
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPaths.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCanvasDataFolder.h"   // DataFolderRootFor / AdoptLegacyDataFolder
 #include "UltraCanvasPathUtf8.h"     // PathToUtf8 / GetEnvUtf8
@@ -15,6 +12,7 @@
 
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -53,13 +51,13 @@ bool SecureDataDir(const std::string& dataDir, std::string& error) {
     std::error_code ec;
     fs::create_directories(directory, ec);
     if (ec || !fs::is_directory(directory, ec)) {
-        error = "cannot create " + dataDir + (ec ? ": " + ec.message() : std::string());
+        error = TrF("cannot create {0}", dataDir) + (ec ? ": " + ec.message() : std::string());
         return false;
     }
 #if !defined(_WIN32)
     fs::permissions(directory, fs::perms::owner_all, fs::perm_options::replace, ec);
     if (ec) {
-        error = "cannot make " + dataDir + " private: " + ec.message();
+        error = TrF("cannot make {0} private: {1}", dataDir, ec.message());
         return false;
     }
     // One level down is enough: nobody else can pass through the folder, and

@@ -11,6 +11,15 @@
 //   scale=1.0            over the host's text scale, 0.5 to 4
 //   contrast=system      system | high | normal
 //   lighttext=firm       firm | plain
+//   scrollbar=normal     slim | normal | wide          6, 8, 12 px
+//   scrollbarshow=always always | pointing | system    system: hidden where the desktop hides them
+//   corners=soft         square | soft | round
+//
+// The last three are the shape of every scrollbar (UltraCanvasTheme::shape);
+// a file that leaves one out leaves it to the file under it, so one
+// application's own file changes only what it names. A line this version
+// does not know is kept and written back: a newer UOS-Settings' choices
+// survive an older one.
 //
 // lighttext is the one line no host has a word for: firm, the default,
 // draws light text on a dark ground a second time so it keeps its weight
@@ -33,13 +42,6 @@
 // the choice elements of UltraCanvasAppLookChoice.h are the control an
 // application's settings show for it.
 //
-// Version: 1.3.0 - one application's own file (FileNameFor, FilePathFor, LoadFor, SaveFor);
-//                  ApplyTo names the mark the source gains
-// Version: 1.2.0 - Save(error): the system's reason when the file cannot be written
-// Version: 1.1.1 - Save retries a refused replace, then writes in place
-// Version: 1.1.0 - lighttext=firm|plain
-// Version: 1.0.0
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -58,14 +60,19 @@ namespace UltraCanvas {
         double scale = 1.0;                // over the host's text scale
         std::string contrast = "system";   // system | high | normal
         std::string lightText = "firm";    // firm | plain
+        std::string scrollbar;             // slim | normal | wide; empty: not said here
+        std::string scrollbarShow;         // always | pointing | system; empty: not said here
+        std::string corners;               // square | soft | round; empty: not said here
+        std::string otherLines;            // the lines this version does not know, as they were
 
         bool operator==(const AppearanceSettings&) const = default;
 
-        // Every line says "system": the file changes nothing.
+        // Every line says "system" and there is none this version does not
+        // know: the file changes nothing.
         bool IsSystem() const;
 
-        // The file's text and back. Parse ignores lines it does not know and
-        // keeps the default for a value it does not accept (a look that is
+        // The file's text and back. Parse keeps lines it does not know as
+        // they are (otherLines), and the default for a value it does not accept (a look that is
         // not light or dark, an accent that is not a colour, a size that is
         // not a positive number, a scale outside 0.5 to 4, a light text that is
         // not firm or plain). Pure.

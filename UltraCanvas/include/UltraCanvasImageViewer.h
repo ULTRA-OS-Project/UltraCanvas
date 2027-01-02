@@ -2,17 +2,6 @@
 // Reusable lightbox image viewer: a zoomable / pannable image above a dark
 // info panel, opened in its own window. Shared by the markdown renderer's
 // image-click action and the Album photo viewer.
-// Version: 1.4.0 - ZoomPanImage: a finger's drag pans the image; it never scrolls the view around it
-// Version: 1.3.0 - ZoomPanImage: SetSharpPixelsFrom (each pixel a hard-edged square once
-//   enlarged that far, as a paint program shows it)
-// Version: 1.2.0 - ZoomPanImage: SetFitEnlarges (a small image starts at its own
-//   size) and SetPanKeptInView (moves only while zoomed past the view, never
-//   off it); GetZoom
-// Version: 1.1.0
-// Last Modified: 2026-12-02
-// V1.1.0: Animated images (GIF / animated WebP) now play in the lightbox — the
-//   zoom / pan surface steps them with a UCImageAnimationController, matching
-//   UltraCanvasImageElement.
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -65,6 +54,11 @@ public:
     void SetSharpPixelsFrom(double scale) { sharpPixelsFrom = std::max(0.0, scale); RequestRedraw(); }
     // The zoom now, as a multiple of the starting scale (1.0 == the start)
     double GetZoom() const { return zoom; }
+    // Where the picture lies in the element now (element-local, reaching past
+    // the view when zoomed): a point (x, y) of a picture of width W is drawn
+    // at rect.x + x * rect.width / W. For marks a subclass draws over it in
+    // Render, after this class's own. Empty without a picture.
+    Rect2Dd GetShownImageRect() const;
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;

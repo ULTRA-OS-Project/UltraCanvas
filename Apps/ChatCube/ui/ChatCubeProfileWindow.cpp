@@ -1,23 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
-// Version: 0.1.9 - opens over the main window, centred on it and on its monitor (its parent), not at a
-//                   place worked out by hand
-// Version: 0.1.8 - a narrow window (a phone): the cards, the fields and the texts as wide as it has room
-//                   for (FitWidths)
-// Version: 0.1.7 - ConnectionChanged; UpdateRecovery says the relay cannot be reached while it cannot
-// Version: 0.1.6 - SavePicture: the picture saved and sent as soon as it is chosen or removed
-// Version: 0.1.5 - PictureAfterFailedSave: a picture stored by a save that then failed (the relay out of
-//                  reach, or refusing the rest) is shown as saved and told to the main window, which kept
-//                  the logo beside the ID until the next start
-// Version: 0.1.4 - the profile picture: UltraCanvasProfilePictureEditor at the head of the card, kept under
-//                  32 KiB, sent with Save profile (UltraIMAccountProfile::pictureChanged)
-// Version: 0.1.3 - follows a change of the look while open (OnLook, SetInk); the scroll bar and the
-//                  dropdown in the theme's colours
-// Version: 0.1.2 - the e-mail address confirmed by the link e-mailed to it (Check, Send again); recovery
-//                  by an e-mailed link, on once the address is confirmed
-// Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeProfileWindow.h"
@@ -33,12 +15,14 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasUtils.h"
 #include "UltraCanvasWindow.h"
 #include "UltraIM/UltraIMCore.h"
 #include "Plugins/QRCode/UltraCanvasQRCode.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <ctime>
 #include <filesystem>
 #include <system_error>
 
@@ -160,6 +144,7 @@ void ChatCubeProfileWindow::Show(UltraCanvasWindowBase* host) {
     }
     Close();
     Build(host);
+    planAsked_ = false;
     Load();
 }
 
@@ -340,7 +325,6 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         DropdownStyle dropStyle = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), drop.GetStyle());
         dropStyle.fontSize = kTextFont;
         dropStyle.cornerRadius = kControlRadius;
-        dropStyle.itemHeight = 28.0f;
         dropStyle.maxItemWidth = static_cast<float>(kFieldWidth + 60);
         drop.SetStyle(dropStyle);
     });
@@ -469,22 +453,59 @@ void ChatCubeProfileWindow::Load() {
         UpdateRecovery();
         if (p.email.empty() || p.phoneNumber.empty())
             SetProfileStatus(Tr("Add your e-mail address and phone number: they are how you get your account back."));
+        ShowPlan();
     });
 }
 
-void ChatCubeProfileWindow::Refresh() {
-    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+void ChatCubeProfileWindow::ShowPlan() {
+    // Nothing to show a relay that confirms no number, or one that knows a
+    // plan paid for a while yet.
+    constexpr int64_t kSoon = 7 * 24 * 3600;
+    if (planAsked_ || !cloud_ || !profile_.phoneCodesAvailable) return;
+    if (profile_.paidPlan && profile_.paidUntil > static_cast<int64_t>(std::time(nullptr)) + kSoon) return;
+    UltraIMProviderInfo info;
+    if (!UltraIM_GetProviderInfo(providerId_, info) || info.localUserId.empty() ||
+        info.connectionState != UltraIMConnectionState::Connected)
+        return;                                 // ConnectionChanged comes again
+    planAsked_ = true;
+    const bool had = profile_.paidPlan;
+    cloud_->AskPlanPass(info.localUserId, [this, had](CloudStorage::PlanPass state, const std::string& pass) {
+        if (!window_) return;
+        planState_ = state;
+        if (state != CloudStorage::PlanPass::Given) return UpdateVerification();
+        UltraIM_ShowPlanPass(providerId_, pass, [this, had](const UltraIMResult& r) {
+            if (!window_) return;
+            if (!r) {
+                // Not taken: the relay's own words, where a number waits for it.
+                planState_ = CloudStorage::PlanPass::NotAnswered;
+                UpdateVerification();
+                if (NeedsPlan() && !profile_.phoneNumber.empty() && r.code != UltraIMResultCode::CapabilityMissing)
+                    SetProfileStatus(r.message, true);
+                return;
+            }
+            Refresh([this, had]() {
+                // A number typed while the relay knew no plan got no code: now it does.
+                if (!had && profile_.paidPlan && !profile_.phoneNumber.empty() && !profile_.phoneVerified)
+                    SendAgain(UltraIMContactChannel::Phone);
+            });
+        });
+    });
+}
+
+void ChatCubeProfileWindow::Refresh(std::function<void()> then) {
+    UltraIM_FetchAccountProfile(providerId_, [this, then](const UltraIMResult& r, const UltraIMAccountProfile& p) {
         if (!window_ || !r) return;
         profile_ = p;
         // After a save the network's own copy is shown; the staged one goes.
         if (!pictureChanged_) ShowStoredPicture(p);
         UpdateVerification();
         UpdateRecovery();
+        if (then) then();
     });
 }
 
 void ChatCubeProfileWindow::ConnectionChanged() {
-    if (window_ && !closed_) Refresh();
+    if (window_ && !closed_) Refresh([this]() { ShowPlan(); });
 }
 
 void ChatCubeProfileWindow::ShowStoredPicture(const UltraIMAccountProfile& stored) {
@@ -528,20 +549,42 @@ void ChatCubeProfileWindow::UpdateVerification() {
         const std::string& value = email ? profile_.email : profile_.phoneNumber;
         const bool confirmed = email ? profile_.emailVerified : profile_.phoneVerified;
         // Nothing to say without a value, or without a relay that confirms it.
-        const bool confirms = email ? profile_.recoveryAvailable : profile_.phoneCodesAvailable;
+        const bool confirms = email ? profile_.recoveryAvailable || profile_.waitsForEmail : profile_.phoneCodesAvailable;
         v.row->SetVisible(!value.empty() && confirms);
+        // Nothing went out: there is no link to open and no code to type, only
+        // another to ask for.
+        const bool notSent = !confirmed && (email ? profile_.emailLinkFailed : profile_.phoneCodeFailed);
+        // An SMS costs the relay's operator money: no code without a paid
+        // plan (relay 1.19). What is missing, and where it is got.
+        const bool needsPlan = !email && NeedsPlan();
+        const bool plansToSee = needsPlan && planState_ == CloudStorage::PlanPass::NotPaid;
         if (confirmed) {
             v.state->SetText(Tr("Confirmed"));
             SetInk(v.state, &Look::accent);
+        } else if (needsPlan) {
+            v.state->SetText(
+                plansToSee ? Tr("Not confirmed - that takes a paid ULTRA OS Cloud plan, and your account has none.")
+                : planState_ == CloudStorage::PlanPass::NotAnswered && planAsked_
+                    ? Tr("Not confirmed - ChatCube could not ask your ULTRA OS Cloud account for your plan. It asks "
+                         "again when this window is opened.")
+                    : Tr("Not confirmed - that takes a paid ULTRA OS Cloud plan. Sign in to your ULTRA OS Cloud "
+                         "account in Settings > Networks > Cloud storage on a computer; ChatCube then tells your "
+                         "relay."));
+            SetInk(v.state, &Look::inkMuted);
+        } else if (notSent) {
+            v.state->SetText(email ? Tr("Not confirmed yet - the e-mail with the link could not be sent:")
+                                   : Tr("Not confirmed yet - the SMS with the code could not be sent:"));
+            SetInk(v.state, &Look::danger);
         } else {
             v.state->SetText(email ? Tr("Not confirmed yet - open the link we e-mailed you, then:")
                                    : Tr("Not confirmed yet - type the code we sent by SMS:"));
             SetInk(v.state, &Look::inkMuted);
         }
-        v.code->SetVisible(!confirmed && !email);
+        v.code->SetVisible(!confirmed && !email && !notSent && !needsPlan);
         v.confirm->SetText(email ? Tr("Check") : Tr("Confirm"));
-        v.confirm->SetVisible(!confirmed);
-        v.again->SetVisible(!confirmed);
+        v.confirm->SetVisible(!confirmed && !notSent && !needsPlan);
+        v.again->SetText(plansToSee ? Tr("See the plans") : Tr("Send again"));
+        v.again->SetVisible(!confirmed && (!needsPlan || plansToSee));
     }
     if (window_) window_->RequestRedraw();
 }
@@ -555,8 +598,9 @@ void ChatCubeProfileWindow::Confirm(UltraIMContactChannel channel) {
             profile_ = p;
             UpdateVerification();
             UpdateRecovery();
-            SetProfileStatus(p.emailVerified ? Tr("Your e-mail address is confirmed.")
-                                             : Tr("Not yet - open the link in the e-mail we sent, or Send again."),
+            SetProfileStatus(p.emailVerified     ? Tr("Your e-mail address is confirmed.")
+                             : p.emailLinkFailed ? Tr("The e-mail could not be sent. Check the address, or try again later.")
+                                                 : Tr("Not yet - open the link in the e-mail we sent, or Send again."),
                              !p.emailVerified);
         });
         return;
@@ -577,12 +621,34 @@ void ChatCubeProfileWindow::Confirm(UltraIMContactChannel channel) {
 }
 
 void ChatCubeProfileWindow::SendAgain(UltraIMContactChannel channel) {
+    if (channel == UltraIMContactChannel::Phone && NeedsPlan()) {
+        // The button reads "See the plans" then: the store's page for them.
+        const std::string more = cloud_ ? cloud_->GetInfo().moreUrl : std::string();
+        OpenURL(more.rfind("http", 0) == 0 ? more : std::string("https://store.ultraos.eu/storage/"));
+        return;
+    }
     UltraIM_ResendContactCode(providerId_, channel, [this, channel](const UltraIMResult& r) {
         if (!window_) return;
-        if (!r) return SetProfileStatus(r.message, true);
-        SetProfileStatus(channel == UltraIMContactChannel::Email
-                             ? Tr("A new link is on its way to your e-mail - the one before no longer works.")
-                             : Tr("A new code is on its way by SMS."));
+        const bool email = channel == UltraIMContactChannel::Email;
+        if (r) {
+            const std::string sent = email ? Tr("A new link is on its way to your e-mail - the one before no longer works.")
+                                           : Tr("A new code is on its way by SMS.");
+            SetProfileStatus(sent);
+            // (The main window's status line may still say that none was sent.)
+            if (onSaved) onSaved(sent);
+        } else {
+            SetProfileStatus(r.message, true);
+        }
+        // The row under the field follows: a link to open or a code to type
+        // now, or none. What could not be sent is said in the reader's
+        // language; asking too often, or a relay out of reach, in its own
+        // words (above).
+        const bool refused = !r && r.code == UltraIMResultCode::InvalidArgument;
+        Refresh([this, refused, email]() {
+            if (!refused || !(email ? profile_.emailLinkFailed : profile_.phoneCodeFailed)) return;
+            SetProfileStatus(email ? Tr("The e-mail could not be sent. Check the address, or try again later.")
+                                   : Tr("The SMS could not be sent. Check the phone number, or try again later."), true);
+        });
     });
 }
 
@@ -608,7 +674,12 @@ void ChatCubeProfileWindow::UpdateRecovery() {
         recoveryText_->SetText(Tr("Recovery is on. On another computer, \"Recover my ChatCube ID\" on the sign-in "
                                "page has a link e-mailed to your address; opening it and confirming brings this "
                                "ID back there. You get an e-mail whenever that happens. Your relay keeps a copy "
-                               "of your key for it."));
+                               "of your key for it.") +
+                               (profile_.phoneRecoveryAvailable && profile_.phoneVerified
+                                    ? " " + Tr("Without that mailbox, your confirmed phone number does it too: the link "
+                                               "then comes by SMS, and the ID is handed over a day after you confirm - "
+                                               "until then every device signed in to it can stop it.")
+                                    : std::string()));
         recoveryButton_->SetText(Tr("Turn recovery off"));
         recoveryButton_->SetVisible(true);
         recoveryButton_->SetDisabled(false);
@@ -764,7 +835,20 @@ void ChatCubeProfileWindow::SaveProfile() {
         } else {
             SetProfileStatus(Tr("Saved. A changed e-mail address or phone number gets a code to confirm it."));
         }
-        Refresh();
+        Refresh([this]() {
+            // Not "gets a code", then: it is saved, and nothing was sent.
+            const bool noLink = profile_.recoveryAvailable && profile_.emailLinkFailed;
+            const bool noCode = profile_.phoneCodesAvailable && profile_.phoneCodeFailed;
+            if (noLink && noCode)
+                SetProfileStatus(Tr("Saved, but neither the e-mail with the link nor the SMS with the code could be "
+                                    "sent. Check the address and the number, or send them again later."), true);
+            else if (noLink)
+                SetProfileStatus(Tr("Saved, but the e-mail with the link for your address could not be sent. "
+                                    "Check the address, or send it again later."), true);
+            else if (noCode)
+                SetProfileStatus(Tr("Saved, but the SMS with the code for your phone number could not be sent. "
+                                    "Check the number, or send it again later."), true);
+        });
         if (onProfileChanged) onProfileChanged(profile);
         if (onSaved) onSaved(Tr("Your profile is saved."));
     });

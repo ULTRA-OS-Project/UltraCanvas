@@ -1,36 +1,5 @@
 // libspecific/Cairo/RenderContextCairo.cpp
 // Cairo support implementation for UltraCanvas Framework
-// Version: 1.0.21 - DrawPartOfPixmap measures the pixmap unrounded and draws the part of a source
-//                   rectangle on it: at a fractional device scale the whole picture read one pixel
-//                   past GetWidth() and nothing was drawn (the profile picture cropper stayed black)
-// Version: 1.0.20 - the list of live contexts (g_Instances) is locked: contexts are made and destroyed
-//                   on any thread, and two threads growing and shrinking the vector at once corrupted
-//                   the heap (TextRenderThreadsTest aborted in malloc now and then)
-// Version: 1.0.19 - the text-layout cache is per thread: a Pango layout is never used by a thread other
-//                   than the one that made it (UltraFiler's crash in cairo's glyph lookup while
-//                   thumbnail workers drew document pages)
-// Version: 1.0.18 - text sits on the pixel grid (SnapTextOrigin): the left edge of its ink and its
-//                   baseline on whole device pixels. A label centred at a half pixel, or a letter
-//                   with a fractional side bearing, drew its first stem as two grey columns - an R
-//                   or I at the start of a file name looked blurred and lighter than the rest
-// Version: 1.0.17 - the text-layout cache key holds the whole text: two texts that
-//                  matched in their first 300 characters shared one layout; an
-//                  entry's size counts its text
-// Version: 1.0.16 - SetAlpha fades fills, strokes and text too, not only images: a
-//                  colour's alpha is scaled by it, and a pattern (gradient) is
-//                  painted through a group laid down at it
-// Version: 1.0.15 - CompositeToSurfaceWithOpacity: the OVER composite painted at an
-//                  alpha, so transparent pixels keep the destination through a fade
-// Version: 1.0.14 - FlushToSurfaceWithOpacity: the flush's SOURCE copy painted at an
-//                  alpha, which cairo applies as a mix with the destination
-// Version: 1.0.13 - borders drawn as filled wedges of the border ring: sides meet on
-//                  the corner's diagonal (mitred), each in its own colour, and rounded
-//                  corners are shared the same way; dashed sides stay strokes
-// Version: 1.0.12 - per-side borders: each side strokes in its own colour, dashed
-//                  or solid on its own (a dashed side took the previous colour and
-//                  passed its dash on to the sides after it)
-// Version: 1.0.11 - A non-invertible matrix is refused instead of killing the context
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -40,6 +9,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
 #include "../libspecific/Cairo/RenderContextCairo.h"
+#include "TextEngineLock.h"
 #include <cstring>
 #include <cmath>
 #include <thread>
@@ -190,6 +160,7 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::ApplyPangoFontOptions() {
+        TextEngineLock textEngine;
         cairo_font_options_t *opts = CreateTextFontOptions();
         pango_cairo_context_set_font_options(pangoContext, opts);
         cairo_font_options_destroy(opts);
@@ -212,7 +183,9 @@ namespace UltraCanvas {
         // The first-surface diagnostic logged the options text started with;
         // this line keeps the log true after a runtime change to them.
         // The list is held for the whole walk: no context is made or
-        // destroyed under it (ApplyPangoFontOptions makes none).
+        // destroyed under it (ApplyPangoFontOptions makes none). The text
+        // engine first, as everywhere: the contexts are other threads' too.
+        TextEngineLock textEngine;
         std::lock_guard<std::mutex> lock(InstancesMutex());
         {
             cairo_font_options_t* opts = CreateTextFontOptions();
@@ -444,6 +417,8 @@ namespace UltraCanvas {
     // The cairo and Pango contexts for `surface`, replacing any earlier ones
     // (and releasing `oldCairoSurface`).
     bool RenderContextCairo::InitializeForSurface(cairo_surface_t* oldCairoSurface) {
+        TextEngineLock textEngine;
+        textEngine.KeepThreadFontMap();
         if (pangoContext) {
             g_object_unref(pangoContext);
             pangoContext = nullptr;
@@ -557,6 +532,7 @@ namespace UltraCanvas {
 
     RenderContextCairo::~RenderContextCairo() {
         debugOutput << "RenderContextCairo: Destroying..." << std::endl;
+        TextEngineLock textEngine;   // the contexts below hold fonts
 
         {
             std::lock_guard<std::mutex> lock(InstancesMutex());
@@ -1041,6 +1017,8 @@ namespace UltraCanvas {
         if (text.empty()) {
             return nullptr;
         }
+        // Before the cache's own mutex: making room there destroys layouts.
+        TextEngineLock textEngine;
 
         // Generate cache key
         std::string cacheKey = GenerateTextCacheKey(text, sz, isMarkup);
@@ -1079,6 +1057,29 @@ namespace UltraCanvas {
         return newLayout;
     }
 
+    std::shared_ptr<ITextLayout> RenderContextCairo::GetOrCreateDocumentTextLayout(const std::string& text) {
+        if (text.empty()) {
+            return nullptr;
+        }
+        TextEngineLock textEngine;   // before the cache's mutex, as above
+        // Apart from the interface's layouts of the same words, and by the
+        // exact size: that key counts in tenths of a point, which is all the
+        // size there is in a drawing in metres.
+        std::ostringstream key;
+        key << "document|" << currentState.fontStyle.fontSize << "|" << GenerateTextCacheKey(text, {0, 0}, false);
+        const std::string cacheKey = key.str();
+        if (auto cached = g_TextLayoutsCache.GetFromCache(cacheKey)) {
+            return cached;
+        }
+        auto newLayout = std::make_shared<UCTextLayout>(pangoContext, /*exactGlyphPositions*/ true);
+        newLayout->SetFontStyle(currentState.fontStyle);
+        newLayout->SetAlignment(currentState.textStyle.alignment);
+        newLayout->SetWrap(currentState.textStyle.wrap);
+        newLayout->SetText(text);
+        g_TextLayoutsCache.AddToCache(cacheKey, newLayout);
+        return newLayout;
+    }
+
 
     // Text sits on the pixel grid. Glyphs are hinted only vertically
     // (HINT_STYLE_SLIGHT) and advance by fractional widths (HINT_METRICS_OFF),
@@ -1107,6 +1108,7 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::DrawTextLayout(ITextLayout &layout, const Point2Dd &pos) {
+        TextEngineLock textEngine;
         auto extents = layout.GetLayoutExtents();
 //        debugOutput << "RenderContextCairo::DrawTextLayout txt=" << layout.GetText() << " pos=" << pos.x << "," << pos.y << " offset=" << layout.GetLayoutVerticalOffset() <<  " extents=" << extents.logical.x << "," << extents.logical.y << " " << extents.logical.width << "x" << extents.logical.height << " ink=" << extents.ink.x << "," << extents.ink.y << " " << extents.ink.width << "x" << extents.ink.height << std::endl;
         const bool group = BeginAlphaGroup(currentState.textSourceColor, currentState.textSourcePattern);
@@ -1185,6 +1187,7 @@ namespace UltraCanvas {
             return -1;
         }
 
+        TextEngineLock textEngine;
         try {
             PangoFontDescription *desc = CreatePangoFont(currentState.fontStyle);
             if (!desc) {
@@ -1723,6 +1726,32 @@ namespace UltraCanvas {
             PopState();
             return;
         }
+
+        // One dash pattern all round a rounded box: a single stroke that goes
+        // round the corners too, which sides stroked one by one leave open.
+        auto sameDashed = [&](double w, const Color& c, const UCDashPattern& d) {
+            return w == tw && d.dashes == borderTopPattern.dashes && d.offset == borderTopPattern.offset &&
+                   c.r == borderTopColor.r && c.g == borderTopColor.g && c.b == borderTopColor.b &&
+                   c.a == borderTopColor.a;
+        };
+        if (tw > 0 && hasInner && !borderTopPattern.dashes.empty() &&
+            topLeftRadius + topRightRadius + bottomRightRadius + bottomLeftRadius > 0 &&
+            sameDashed(rw, borderRightColor, borderRightPattern) &&
+            sameDashed(bw, borderBottomColor, borderBottomPattern) &&
+            sameDashed(lw, borderLeftColor, borderLeftPattern)) {
+            const double half = tw / 2.0;
+            ClearPath();
+            roundedPath(x + half, y + half, width - tw, height - tw, std::max(0.0, topLeftRadius - half),
+                        std::max(0.0, topRightRadius - half), std::max(0.0, bottomRightRadius - half),
+                        std::max(0.0, bottomLeftRadius - half));
+            SetStrokeWidth(tw);
+            SetStrokePaint(borderTopColor);
+            SetLineDash(borderTopPattern);
+            Stroke();
+            SetLineDash(UCDashPattern());
+            PopState();
+            return;
+        }
         if (borderTopWidth > 0) {
             if (borderTopPattern.dashes.empty())
                 fillSide(borderTopColor, { {x, y}, {x + width, y}, {iR, iT}, {cx, cy}, {iL, iT} });
@@ -2076,14 +2105,19 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::FillText(const std::string& text, double x, double y) {
+        // Saved and restored so that the font does not stay on the cairo
+        // context, to be let go of outside the lock.
+        TextEngineLock textEngine;
         const bool group = BeginAlphaGroup(currentState.fillSourceColor, currentState.fillSourcePattern);
         ApplyFillSource();
+        cairo_save(cairo);
         cairo_select_font_face(cairo, currentState.fontStyle.fontFamily.c_str(),
                                currentState.fontStyle.fontSlant == FontSlant::Oblique ? CAIRO_FONT_SLANT_OBLIQUE : (currentState.fontStyle.fontSlant == FontSlant::Italic ? CAIRO_FONT_SLANT_ITALIC : CAIRO_FONT_SLANT_NORMAL),
                                currentState.fontStyle.fontWeight == FontWeight::Bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
 
         cairo_move_to(cairo, x, y);
         cairo_show_text(cairo, text.c_str());
+        cairo_restore(cairo);
         EndAlphaGroup(group);
         // cairo_show_text leaves the current point at the end of the text;
         // drop it so the next cairo_arc-based primitive doesn't connect to it.
@@ -2091,14 +2125,17 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::StrokeText(const std::string& text, double x, double y) {
+        TextEngineLock textEngine;   // and the font restored, as in FillText
         const bool group = BeginAlphaGroup(currentState.strokeSourceColor, currentState.strokeSourcePattern);
         ApplyStrokeSource();
+        cairo_save(cairo);
         cairo_select_font_face(cairo, currentState.fontStyle.fontFamily.c_str(),
                                currentState.fontStyle.fontSlant == FontSlant::Oblique ? CAIRO_FONT_SLANT_OBLIQUE : (currentState.fontStyle.fontSlant == FontSlant::Italic ? CAIRO_FONT_SLANT_ITALIC : CAIRO_FONT_SLANT_NORMAL),
                                currentState.fontStyle.fontWeight == FontWeight::Bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
         cairo_move_to(cairo, x, y);
         cairo_text_path(cairo, text.c_str());
         cairo_stroke(cairo);
+        cairo_restore(cairo);
         EndAlphaGroup(group);
     }
 
@@ -2335,6 +2372,7 @@ namespace UltraCanvas {
 
         // Re-associate Pango context with new Cairo context
         if (pangoContext) {
+            TextEngineLock textEngine;
             pango_cairo_update_context(cairo, pangoContext);
             pango_cairo_context_set_resolution(pangoContext, g_PangoResolution);
             ApplyPangoFontOptions();
@@ -2712,6 +2750,7 @@ namespace UltraCanvas {
     void RenderContextCairo::AppendTextLayoutPath(ITextLayout& layout, const Point2Dd& pos) {
         auto* pangoLayout = static_cast<PangoLayout*>(layout.GetHandle());
         if (!pangoLayout) return;
+        TextEngineLock textEngine;
         cairo_move_to(cairo, pos.x, pos.y + layout.GetLayoutVerticalOffset());
         pango_cairo_layout_path(cairo, pangoLayout);
     }

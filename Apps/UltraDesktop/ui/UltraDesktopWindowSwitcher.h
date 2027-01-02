@@ -12,12 +12,13 @@
 // icon. The overview is a window of its own that takes the keyboard focus -
 // it has to see Alt go up; the desktop opens it from its Alt+Tab shortcut
 // (UltraDesktopWindow::SwitchWindows), whose further presses arrive through
-// Step.
-// Version: 0.1.0
+// Step. Alt+Tab is what it comes with: with another combination
+// (SetShortcut) that one's key and modifiers do what Tab and Alt do here.
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasKeyShortcut.h"
 #include "UltraCanvasWindow.h"
 
 #include <cstdint>
@@ -59,6 +60,10 @@ public:
               float scale);
     // Alt+Tab again (+1) or Alt+Shift+Tab (-1): the next tile, round.
     void Step(int delta);
+    // The combination that opens it, for the next Show: its key steps on, and
+    // letting go of its Super, Ctrl or Alt chooses. One that has none of them
+    // (F12, or Super alone) leaves the overview open until Enter or a click.
+    void SetShortcut(const UltraCanvas::KeyShortcut& shortcut) { shortcut_ = shortcut; }
     void Close();
     bool IsOpen() const { return window_ != nullptr; }
 
@@ -81,10 +86,12 @@ private:
     // Closes the overview after the event in hand, then brings the chosen
     // window forward (`choose`) or not.
     void Finish(bool choose);
+    bool HoldsOpen(UltraCanvas::UCKeys key) const;   // a modifier of the shortcut
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::vector<Tile> tiles_;
     int selected_ = -1;
+    UltraCanvas::KeyShortcut shortcut_ = UltraCanvas::KeyShortcut::Parse("Alt+Tab");
     bool focused_ = false;      // it had the focus: losing it closes it
     bool finishing_ = false;
     bool picturesPlaced_ = false;

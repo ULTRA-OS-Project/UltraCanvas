@@ -1,8 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterControls.cpp
-// Version: 0.4.1 - the blind's Open and Close buttons are texts of their own (blind action), not the state "Open"
-// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
-// Version: 0.3.0 - a dark look: the sliders and the sensor's reading keep their colours through a change of look
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterControls.h"
 #include "SmartHomeCenterStyle.h"
@@ -183,7 +179,7 @@ void DeviceControls::Build(const DeviceView& v) {
         }
         case DeviceKind::Lock: {
             const bool locked = !v.active;
-            action = MakeButton(Id("Lock"), locked ? Tr("Unlock") : Tr("Lock"), ButtonKind::Primary);
+            action = MakeButton(Id("Lock"), locked ? TrC("lock action", "Unlock") : TrC("lock action", "Lock"), ButtonKind::Primary);
             action->SetIcon(iconsDir + (locked ? "unlock.svg" : "lock.svg"));
             action->SetIconSize(18, 18);
             action->SetIconSpacing(8);
@@ -245,7 +241,7 @@ bool DeviceControls::Update(const DeviceView& v) {
     }
     if (v.kind == DeviceKind::Lock && action) {
         const bool locked = !v.active;
-        action->SetText(locked ? Tr("Unlock") : Tr("Lock"));
+        action->SetText(locked ? TrC("lock action", "Unlock") : TrC("lock action", "Lock"));
         action->SetIcon(iconsDir + (locked ? "unlock.svg" : "lock.svg"));
     }
     if (v.kind == DeviceKind::Blind) {

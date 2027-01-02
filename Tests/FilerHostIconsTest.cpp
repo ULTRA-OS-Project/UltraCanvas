@@ -22,9 +22,6 @@
 // first start, both choices across a restart, and the files earlier releases
 // left behind - every one of which says "simple" under the old key, chosen or
 // not, and must take the new default rather than keep the old one forever.
-// Version: 1.4.0 - the probe name a backend asks the host with
-// Version: 1.3.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"
@@ -145,16 +142,17 @@ void TestUltraFilerSavedChoice() {
 }
 
 // Settings > Display > Tab style, read back the same way: the window's tab
-// strip has been Modern - the capsules - since 1.71.0, a saved choice comes
-// back after a restart, and a value a later release might add reads back as
-// the default.
-FilerTabStripStyle LoadedTabStyle() {
+// strip has been the outlined capsules since 1.71.0, a saved design comes back
+// after a restart, the three words of the releases before the framework's
+// designs name what those looks became, and a word a later release might add
+// reads back as the default.
+TabDesign LoadedTabDesign() {
     UltraFilerSettings settings;
     settings.Load();
-    return settings.tabStripStyle;
+    return settings.tabDesign;
 }
 
-void TestTabStripStyleSavedChoice() {
+void TestTabDesignSavedChoice() {
     std::cout << "\n-- UltraFiler's saved tab style --\n";
     std::error_code ec;
     const std::filesystem::path root =
@@ -167,34 +165,31 @@ void TestTabStripStyleSavedChoice() {
     }
     RedirectConfigDirectory(root);
 
-    Check(UltraFilerSettings().tabStripStyle == FilerTabStripStyle::Modern,
-          "the tab strip is Modern by default");
-    Check(LoadedTabStyle() == FilerTabStripStyle::Modern,
-          "a first start, with no config file, draws the Modern strip");
+    Check(UltraFilerSettings().tabDesign == TabDesign::OutlinedCapsule,
+          "the tab strip is outlined capsules by default");
+    Check(LoadedTabDesign() == TabDesign::OutlinedCapsule,
+          "a first start, with no config file, draws them");
 
-    struct Named { FilerTabStripStyle style; const char* name; };
-    for (Named n : {Named{FilerTabStripStyle::Modern, "Modern"},
-                    Named{FilerTabStripStyle::SimpleModern, "Simple modern"},
-                    Named{FilerTabStripStyle::Classic, "Classic"}}) {
+    for (TabDesign design : AllTabDesigns()) {
         UltraFilerSettings settings;
-        settings.tabStripStyle = n.style;
+        settings.tabDesign = design;
         Check(settings.Save(), "the tab style is saved with the other settings");
-        Check(LoadedTabStyle() == n.style,
-              std::string("\"") + n.name + "\" comes back after a restart");
+        Check(LoadedTabDesign() == design,
+              "\"" + TabDesignId(design) + "\" comes back after a restart");
     }
 
-    WriteConfig("display.tabs.style = classic\n");
-    Check(LoadedTabStyle() == FilerTabStripStyle::Classic,
-          "the key reads \"classic\" by name");
-    WriteConfig("display.tabs.style = simple-modern\n");
-    Check(LoadedTabStyle() == FilerTabStripStyle::SimpleModern,
-          "and \"simple-modern\"");
-    WriteConfig("display.tabs.style = some-later-style\n");
-    Check(LoadedTabStyle() == FilerTabStripStyle::Modern,
-          "an unknown style reads back as Modern");
+    struct Named { const char* word; TabDesign design; };
+    for (Named n : {Named{"modern", TabDesign::OutlinedCapsule},
+                    Named{"simple-modern", TabDesign::LineBelow},
+                    Named{"classic", TabDesign::Rounded},
+                    Named{"some-later-design", TabDesign::OutlinedCapsule}}) {
+        WriteConfig(std::string("display.tabs.style = ") + n.word + "\n");
+        Check(LoadedTabDesign() == n.design,
+              std::string("\"") + n.word + "\" in the file reads as " + TabDesignId(n.design));
+    }
     WriteConfig("display.file.icons.style = simple\n");
-    Check(LoadedTabStyle() == FilerTabStripStyle::Modern,
-          "a config from before 1.71.0, with no tab style key, draws the Modern strip");
+    Check(LoadedTabDesign() == TabDesign::OutlinedCapsule,
+          "a config from before 1.71.0, with no tab style key, draws the default");
 
     std::filesystem::remove_all(root, ec);
 }
@@ -375,7 +370,7 @@ int main() {
     filer.SetFileIconStyle(FilerFileIconStyle::Simple);
 
     TestUltraFilerSavedChoice();
-    TestTabStripStyleSavedChoice();
+    TestTabDesignSavedChoice();
 
     std::cout << "\n";
     if (g_failures == 0) {

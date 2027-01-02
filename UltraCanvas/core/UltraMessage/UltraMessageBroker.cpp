@@ -3,10 +3,6 @@
 // one mutex so a sender's messages stay in order, journal writes before
 // fan-out, and a housekeeping thread that bounces unacknowledged recorded
 // notices and applies journal retention.
-// Version: 0.3.1 - presented before it is journaled and delivered, so every copy
-//                   says what shows it (body.displayed)
-// Version: 0.3.0 - an application's system.notification is handed to the presenters
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageBroker.h"
@@ -612,6 +608,53 @@ JSONValue Broker::RunControl(const SessionPtr& session, const std::string& op, c
             return out;
         }
         out.Set("state", AdapterStateToJson(state));
+        return out;
+    }
+    if (op == Op::PermissionsCheck || op == Op::PermissionsGrant) {
+        UltraMsgPermission asked;
+        const std::string instance = Str(args, "instance");
+        int callerPid = 0;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const auto& other : sessions_) {
+                if (!other->greeted || other->instanceId != instance) continue;
+                asked.caller = ApplicationOfEndpoint(other->appId);
+                asked.callerName = other->displayName;
+                callerPid = other->verified ? other->processId : 0;
+            }
+            asked.target = ApplicationOfEndpoint(session->appId);
+            asked.targetName = session->displayName;
+        }
+        if (asked.caller.empty()) {
+            result = UltraMsgResult::Error(UltraMsgResultCode::NoSuchTarget, "no endpoint " + instance);
+            return out;
+        }
+        if (callerPid > 0) asked.callerProgram = ProgramOfProcess(callerPid);
+        out.Set("permission", PermissionToJson(asked));
+        bool allowed = false;
+        if (op == Op::PermissionsGrant) {
+            if (!journalRequired()) return out;
+            result = journal_.AddPermission(asked);
+            allowed = result.ok;
+        } else if (journalOpen_) {               // without one nothing is allowed yet, which is no error
+            result = journal_.FindPermission(asked, allowed);
+        }
+        out.Set("allowed", allowed);
+        return out;
+    }
+    if (op == Op::PermissionsList) {
+        if (!journalRequired()) return out;
+        std::vector<UltraMsgPermission> permissions;
+        result = journal_.ListPermissions(permissions);
+        JSONValue list = JSONValue::MakeArray();
+        for (const auto& p : permissions) list.Append(PermissionToJson(p));
+        out.Set("permissions", std::move(list));
+        return out;
+    }
+    if (op == Op::PermissionsRevoke) {
+        if (!journalRequired()) return out;
+        result = journal_.RemovePermission(ApplicationOfEndpoint(Str(args, "caller")),
+                                           ApplicationOfEndpoint(Str(args, "target")));
         return out;
     }
     result = UltraMsgResult::Error(UltraMsgResultCode::InvalidArgument, "unknown control op: " + op);

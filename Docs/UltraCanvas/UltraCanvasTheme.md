@@ -15,13 +15,14 @@ like.
 **Readers:** `FromTheme` on `ButtonStyle`, `LabelStyle`, `DropdownStyle`,
 `SliderVisualStyle`, `SwitchVisualStyle`, `TextInputStyle`,
 `ToolbarAppearance`, `SplitPaneStyle`, `AlbumConfig`, `MenuStyle`,
-`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`; `ApplyTheme` on
+`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`,
+`SpreadsheetStyle`; `ApplyTheme` on
 those elements, the tabbed container and the text area
 (`include/UltraCanvasUIElement.h`)
 **Tests:** `Tests/UltraCanvasThemeTest.cpp` (without a display)
 **Design:** `Docs/Research/UltraVideoDesignProposal.md` §5.8
-**Version:** 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
-**Last Modified:** 2026-11-15
+**Version:** 1.18.0 - the shape: one scrollbar for every element, three settings for it, TakeHostShape; 1.17.0 - the spreadsheet follows the theme; AdaptDocumentColorToPage is the theme's; 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
+**Last Modified:** 2026-12-30
 **Author:** UltraCanvas Framework
 
 ## Contents
@@ -31,9 +32,14 @@ those elements, the tabbed container and the text area
   - [Readability](#readability)
 - [Using it](#using-it)
   - [Following the theme](#following-the-theme)
+  - [A document's own colours](#a-documents-own-colours)
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
+- [The shape](#the-shape)
+  - [Corners](#corners)
+  - [The focus line](#the-focus-line)
+  - [Rows of an opened list](#rows-of-an-opened-list)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
@@ -47,7 +53,7 @@ The theme, its two presets, the current theme and its change handlers are
 in place. Every panel element reads it: the button, label, dropdown,
 slider, switch, text input, toolbar, split pane and album, and the input
 elements - checkbox, radio, segmented control, spinner, stepper, rating,
-the calendar view and the date, date range and time pickers with the
+the password checklist and strength meter, the calendar view and the date, date range and time pickers with the
 clock view - the lists - the scrollbar, list view, columns tree view and
 filer widget - and the containers and pickers - the container's
 scrollbars, group box, breadcrumb, pagination, the colour picker, swatch
@@ -103,8 +109,10 @@ right. The video timeline's are `video-timeline.playhead`,
 for `image`, `card`, `title` and `audio`, `video-timeline.waveform`,
 `video-timeline.transition-fill`, `video-timeline.on-transition`,
 `video-timeline.beat`, `video-timeline.trim-overflow`,
-`video-timeline.drop-soft`, `video-timeline.range-fill`,
-`video-timeline.muted-hatch` and `video-timeline.scrollbar`. The slider's
+`video-timeline.drop-soft`, `video-timeline.range-fill` and
+`video-timeline.muted-hatch`. Every scrollbar's are `scrollbar.track` and
+`scrollbar.thumb` (the ink at 12 % and the muted ink at 78 % otherwise; the
+stronger thumb under the pointer is mixed from the one named). The slider's
 are `slider.handle` and `slider.handle-border` (the raised surface and the
 control border otherwise), the switch's `switch.thumb` and
 `switch.thumb-border`: a design whose handle is ink or whose thumb is the
@@ -236,7 +244,10 @@ follows the same rule for its type sizes: a style that changes only sizes
 the file display's and the Save settings' dialogs set) keeps the dialog
 following, and every theme change after keeps those sizes; a style that
 changes the message or details colour stops the following, as any
-`SetStyle` by hand does. A dialog left open while the theme changes is
+`SetStyle` by hand does. The password checklist's and strength meter's
+`SetConfig` follow it as well: a config that sets the style, the sizes or the
+level colours keeps them following, one that chooses a text, an unmet or a
+track colour stops it. A dialog left open while the theme changes is
 re-styled whole - its surface, message, buttons by their role and the
 elements added to it.
 
@@ -289,7 +300,10 @@ An element with a colour of its own that no shared role fits names an
 checkbox's mark and the radio's dot (`checkbox.mark`, `radio.dot`, the
 accent), a filled rating symbol with its hover and outline (`rating.on`,
 `rating.hover`, `rating.border`, the amber the struct defaults to on any
-window), a stepper's error glyph (`stepper.on-error`, white), the
+window), a met and an unmet rule of the password checklist
+(`password-rule.met`, its green; `password-rule.unmet`, the danger role) and
+the strength meter's empty track (`password-strength.track`, a quiet grey of
+the look), a stepper's error glyph (`stepper.on-error`, white), the
 calendar's weekends (`calendar.weekend`, its red), the clock's dial
 (`time-picker.clock-face`, the pressed fill), a scrollbar's track and
 thumb (`scrollbar.track`, `scrollbar.thumb`, the panel and the control
@@ -300,7 +314,8 @@ border), a columns tree's section header (`columns-tree.group-header`,
 the colour picker's markers (`color-picker.marker`,
 `color-picker.marker-outline`, white and black), the rich text edit's
 paper and desk (`rich-text.page`, the lighter of the well and the panel;
-`rich-text.desk`, the panel a shade darker), the busy indicator's second arc
+`rich-text.desk`, the panel a shade darker), the spreadsheet's sheet
+(`spreadsheet.page`, chosen as the rich text edit's paper is), the busy indicator's second arc
 (`busy-indicator.second-arc`, its orange), the recorder's pulse
 (`audio-recorder.pulse`, its red), the video player's, recorder's and
 tile's dark stages and bars (`video-player.stage`,
@@ -315,6 +330,18 @@ brand.SetRole("rating.on", Color(242, 165, 58));                 // the brand's 
 brand.SetRole("calendar.weekend", brand.roles.inkMuted);         // weekends quiet, not red
 CheckboxVisualStyle box = CheckboxVisualStyle::FromTheme(brand); // the accent for the mark: not named
 RatingStyle stars = RatingStyle::FromTheme(brand, RatingStyle());
+```
+
+### A document's own colours
+
+A document states its colours for white paper. `AdaptDocumentColorToPage`
+fits one to the page a view draws it on: unchanged on a light page, on a dark
+one its lightness turned over and set between the page's and the ink's, the
+hue kept. The rich text edit and the spreadsheet draw with it.
+
+```cpp
+const ThemeRoles& r = UltraCanvasTheme::Current().roles;
+Color shown = AdaptDocumentColorToPage(Color(0, 0, 128), r.panel, r.ink);   // dark blue, light blue in the dark
 ```
 
 ### Colours chosen for the light look
@@ -350,7 +377,7 @@ set it and calls it again after every theme change:
 ```cpp
 // doc-check: std::shared_ptr<UltraCanvasContainer> card; std::shared_ptr<UltraCanvasLabel> note; std::shared_ptr<UltraCanvasButton> button;
 UltraCanvasThemeFollow::Fill(card, &ThemeRoles::panel);            // a background from a role
-UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, 8.0f); // a border: width, role, radius
+UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, ThemeRadius::Surface); // a border: width, role, radius
 UltraCanvasThemeFollow::Ink(note, &ThemeRoles::inkMuted);           // a text colour
 UltraCanvasThemeFollow::Style(button, "style", [](UltraCanvasButton& b, const UltraCanvasTheme& theme) {
     ButtonStyle style = ButtonStyle::FromTheme(theme, b.GetStyle());
@@ -424,6 +451,94 @@ the timeline take the families only (their sizes are pixels of a design).
 The style struct's own literal stays the default of an element styled by
 hand, as the colour defaults do. The text area keeps its font: it is the
 document's, not the window's.
+
+## The shape
+
+`theme.shape` (`ThemeShape`) is what is neither a colour nor a font: the one
+scrollbar every element draws, how round the corners are, how wide the line
+round what has the keyboard is.
+
+| `shape.scrollbar` | Default | |
+|---|---|---|
+| `thumb` | 8 | the bar itself; 6 under *Slim*, 12 under *Wide* |
+| `inset` | 2 | to the edge, to the content and at its two ends |
+| `minThumb` | 30 | the thumb is never shorter |
+| `round` | `true` | fully round ends; square where the person asked for square corners |
+| `alwaysShown` | `true` | `false`: while the pointer is over the view, while it is held, and for a second after the view moved |
+| `Gutter()` | 12 | the room beside the content: `thumb + 2 * inset` |
+
+An element's scrollbar takes the shape each time it is drawn, so a change
+reaches bars that exist, under `SetFollowTheme(false)` too. `Modern`,
+`Minimal`, `DropDown` and `Default` are the same bar; `ScrollbarStyle::Classic`
+(16 px, square, with arrows) and a style that states a `trackSize` of its own
+keep theirs. A layout asks `ScrollbarStyle::Gutter()` for the room, never
+`trackSize`, which is 0 while the theme decides.
+
+```cpp
+const int room = ScrollbarStyle().Gutter();                      // beside the content, whatever was chosen
+UltraCanvasTheme theme = UltraCanvasTheme::Current();
+theme.shape.scrollbar.thumb = 10;                                // a design's own width
+UltraCanvasTheme::SetCurrent(theme);                             // every bar and every layout takes it
+```
+
+An element that paints its whole view itself draws its bars with
+`PaintedScrollbar` (`UltraCanvasScrollbarPainter.h`; the header shows how),
+everything else has an `UltraCanvasScrollbar`. `scripts/check_ui_reuse.py`
+refuses a scrollbar drawn any other way, and `Tests/ScrollbarShapeTest.cpp`
+measures them all.
+
+### Corners
+
+`shape.corners` is the person's choice. It sets three radii, one for each kind
+of thing:
+
+| | *Square* | *Soft* (default) | *Round* | A style says | For |
+|---|---|---|---|---|---|
+| `controlRadius` | 0 | 4 | 8 | `ThemeRadius::Control` | buttons, fields, dropdowns, spinners, pickers, segments, tag inputs |
+| `surfaceRadius` | 0 | 8 | 12 | `ThemeRadius::Surface` | menus, opened lists, tooltips, dialogs, cards |
+| `markRadius` | 0 | 3 | 5 | `ThemeRadius::Mark` | checkboxes, swatches, the highlight of a row |
+
+A style's `cornerRadius` or `borderRadius` is one of the three unless it
+states a number. The three are looked up each time the element is drawn, so
+the *Corners* setting reaches what is on the screen; a number of 0 or more is
+kept whatever the person chose. What is round by nature - a chip, a switch, a
+slider's track, an avatar - does not change, and neither do charts and
+diagrams, whose rounding is part of the picture.
+
+```cpp
+ButtonStyle keep;                                   // cornerRadius is ThemeRadius::Control
+keep.cornerRadius = 12.0f;                          // a design's own, under every choice
+auto panel = std::make_shared<UltraCanvasContainer>("panel");
+panel->SetBorders(1, UltraCanvasTheme::Current().roles.line, ThemeRadius::Surface);
+const float r = ThemeCorners(ThemeRadius::Control, 120, 28);   // in pixels, at most half the shorter side
+```
+
+A style's number may be one of the three: read it through `ThemeCorners`
+before calculating with it.
+
+### The focus line
+
+`shape.focusWidth` (2 px) is the width of the line round what has the
+keyboard, in the role `focus`, along the control's own corners. An element
+that draws a frame draws both with `DrawControlFrame`
+(`UltraCanvasControlFrame.h`), one whose face has several parts draws the line
+with `DrawFocusLine`. It lies inside the element, so nothing moves when the
+focus comes and goes; on a face in the line's own colour, a dialog's main
+button, a pixel of the ground keeps the two apart. A field without a border
+shows none: it belongs to an element round it, which does.
+
+### Rows of an opened list
+
+`RowHeight()` is the height of a row in a menu, a dropdown's list, an
+auto-complete and a font list: the body text's line with 5 px above and below,
+28 px at the bundled 12 pt, growing with the text. A style's `itemHeight` of 0
+means it. An opened list is a panel like a menu's, `ThemeRadius::Surface`
+round (`UltraCanvasListView::SetOpenedLook`).
+
+`Tests/ControlShapeTest.cpp` measures the corners and the focus line of a
+form's controls under each choice, and `scripts/check_ui_reuse.py` refuses a
+framework style whose corners start at a number and a focus line stroked by
+hand.
 
 ## The theme from the host
 
@@ -500,10 +615,11 @@ An `Own` provider builds the application's theme and takes the host's
 fonts onto it with `TakeHostFonts` - the interface and monospace fonts
 where the host names one, the text scale where it is positive, as
 `FromHost` does - so the application's colours come with the desktop's
-fonts. UltraVideo, UltraPress, ChatCube and UltraDBAdmin do this: their
-`ThemeFor` / `AppTheme` is the provider, the look picked from their own
-setting (`system`, which follows the desktop, `light` or `dark`) where
-they have one.
+fonts; `TakeHostShape` beside it does the same for the scrollbars the person
+chose (*The shape* below). UltraVideo, UltraPress, UltraAlbum, ChatCube and
+UltraDBAdmin do this: their `ThemeFor` / `AppTheme` is the provider, the look
+picked from their own setting (`system`, which follows the desktop, `light`
+or `dark`) where they have one.
 
 ```cpp
 app->SetThemePolicy(ThemePolicy::Own);
@@ -511,6 +627,7 @@ app->SetThemeProvider([](const HostAppearance& host) {
     UltraCanvasTheme theme = host.dark ? UltraCanvasTheme::Dark() : UltraCanvasTheme::Light();
     theme.name = "My app";
     theme.TakeHostFonts(host);
+    theme.TakeHostShape(host);
     return theme;
 });
 ThemePolicy policy = app->GetThemePolicy();
@@ -532,7 +649,13 @@ fontsize=system      system | <points>
 scale=1.0            over the host's text scale, 0.5 to 4
 contrast=system      system | high | normal
 lighttext=firm       firm | plain
+scrollbar=normal     slim | normal | wide
+scrollbarshow=always always | pointing | system
+corners=soft         square | soft | round
 ```
+
+The last three are the shape (above). Lines this version does not know are
+kept when the file is written.
 
 `lighttext` is the one line no host has a word for: `firm`, the default,
 draws light text on a dark ground a second time so it keeps its weight
@@ -604,3 +727,4 @@ bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)
 - [`UltraCanvasHostAppearance.md`](UltraCanvasHostAppearance.md) — what `FromHost` reads: the desktop's dark flag, contrast, accent, fonts and text scale
 - [`UltraCanvasHostThemeProposal.md`](UltraCanvasHostThemeProposal.md) — the whole: every element following by default (T4), the setting and UOS-Settings (T5)
+- [`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md) — proposed: the shape in the theme too, one scrollbar and one set of corners

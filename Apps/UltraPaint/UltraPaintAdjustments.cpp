@@ -1,7 +1,5 @@
 // Apps/UltraPaint/UltraPaintAdjustments.cpp
 // The stack of adjustments behind the Adjust panel. See UltraPaintAdjustments.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustments.h"
@@ -15,7 +13,7 @@ namespace UltraCanvas {
 namespace {
 
 // The order the known steps are applied in; an adjustment the catalogue
-// gains later goes after these and before Colour to Alpha.
+// gains later goes after these and before Tint and Colour to Alpha.
 const char* const kKnownOrder[] = {
     "auto-contrast", "equalize",
     "levels", "brightness-contrast", "gamma", "curves",
@@ -27,6 +25,16 @@ const char* const kKnownOrder[] = {
 bool Same(float a, float b) { return std::fabs(a - b) < 1e-4f; }
 
 } // namespace
+
+Color PaintAdjustTint::ColourFor(const Color& foreground) {
+    // Less than this between its strongest and its weakest channel and a
+    // colour reads as a grey.
+    constexpr int kLeastColour = 16;
+    const int most = std::max({ foreground.r, foreground.g, foreground.b });
+    const int least = std::min({ foreground.r, foreground.g, foreground.b });
+    if (most - least < kLeastColour) return StartColour();
+    return Color(foreground.r, foreground.g, foreground.b, 255);
+}
 
 PaintAdjustKind PaintAdjustStack::KindOf(const PaintFilter& filter) {
     if (!filter.HasParams()) return PaintAdjustKind::Toggle;
@@ -54,6 +62,7 @@ PaintAdjustStack::PaintAdjustStack() {
     };
     for (const char* id : kKnownOrder) take(id);
     while (!adjustments.empty()) take(std::string(adjustments.front()->id));
+    order.push_back(TintId());
     order.push_back(ColourToAlphaId());
 }
 
@@ -96,6 +105,7 @@ void PaintAdjustStack::SetOn(const std::string& id, bool on) {
 
 bool PaintAdjustStack::IsNeutral(const std::string& id) const {
     if (id == CurvesId()) return curves.IsIdentity();
+    if (id == TintId()) return tint.strength <= 0;
     if (id == ColourToAlphaId()) return !colourToAlpha.on || colourToAlpha.transparency <= 0;
     const Step* s = Find(id);
     if (!s) return true;
@@ -118,6 +128,7 @@ std::vector<std::string> PaintAdjustStack::ChangedSteps() const {
 
 void PaintAdjustStack::Reset(const std::string& id) {
     if (id == CurvesId()) { curves.Reset(); return; }
+    if (id == TintId()) { tint.strength = 0; return; }   // the colour the user picked stays
     if (id == ColourToAlphaId()) {
         // Off, with the values a first use starts from - but the colour the user picked stays.
         const Color keep = colourToAlpha.colour;
@@ -147,6 +158,13 @@ PaintAdjustStack::Op PaintAdjustStack::Compose() const {
                 std::vector<std::vector<uint8_t>> tables;
                 for (const auto& l : luts) tables.emplace_back(l.begin(), l.end());
                 return PaintFilterOnRGB(img, [&](const PixelFX::PFXImage& rgb) { return PixelFX::Colour::MapLut(rgb, tables); });
+            });
+        } else if (id == TintId()) {
+            const PaintAdjustTint p = tint;
+            ops.push_back([p](const PixelFX::PFXImage& img) -> PixelFX::PFXImage {
+                return PixelFX::Colour::Tint(img,
+                        { static_cast<double>(p.colour.r), static_cast<double>(p.colour.g), static_cast<double>(p.colour.b) },
+                        p.strength / 100.0);
             });
         } else if (id == ColourToAlphaId()) {
             const PaintAdjustColourToAlpha p = colourToAlpha;

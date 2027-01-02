@@ -6,8 +6,6 @@
 // All functions here may block on filesystem I/O; the core keeps them off the
 // UI thread. They are called under the core's backend mutex — never from two
 // threads at once — so implementations need no locking of their own.
-// Version: 1.2.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -46,6 +44,9 @@ namespace UltraCanvas {
         // Launchers. All detach the started application from this process.
         bool LaunchDefault(const std::vector<std::string>& paths,
                            std::string& outError);
+        // `path` exists: its folder in the file manager with it selected,
+        // or the folder alone where the file manager cannot select.
+        bool ShowInFolder(const std::string& path, std::string& outError);
         bool LaunchWith(const FileAssociationApp& app,
                         const std::vector<std::string>& paths,
                         std::string& outError);

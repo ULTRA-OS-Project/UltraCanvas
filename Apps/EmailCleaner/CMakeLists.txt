@@ -2,7 +2,6 @@
 # EmailCleaner — loads several mail accounts into an analysis database and maps
 # who sends what, when. Builds the headless analysis engine library and, on top
 # of it, the GUI executable (sender map, timetable, sender detail).
-# Version: 0.3.0 - own accounts; builds the IMAP / SMTP plug-ins it loads
 # Author: UltraCanvas Framework / ULTRA OS
 
 # The engine analyses mail UltraMail has fetched and cached, so it needs the

@@ -3,12 +3,6 @@
 // engine side by side with the legacy chart it is meant to replace, on the
 // same data. One tab row per chart family, one tab per chart; the family files
 // (UltraCanvasEngineComparison*.cpp) build the tabs.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the family tabs, which fill the rest of the
-//                  area in a card; captions, side headings and strip labels
-//                  sized to their text and wrapped
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

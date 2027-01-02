@@ -20,10 +20,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasAlbumExamples](../../UltraCanvas/UltraCanvasAlbumExamples.md)
 - [UltraCanvasPhotoLibrary](../../UltraCanvas/UltraCanvasPhotoLibrary.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
 - [UltraCanvasImageFileWatch](../../UltraCanvas/UltraCanvasImageFileWatch.md)
-- [UltraCanvasSlideEdit](../../UltraCanvas/UltraCanvasSlideEdit.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasPictureDecodeQueue](../../UltraCanvas/UltraCanvasPictureDecodeQueue.md)
 
 ## Creating it
 
@@ -52,6 +52,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 |---|---|---|
 | `SetItemSections()` | `void SetItemSections(const std::function<AlbumSection(const AlbumItem&)>& sectionOf)` | Groups the items anew (days, months, years) without replacing them: `sectionOf` is asked once for each, and what is selected stays so. The item at the top of the view stays there. |
 | `onThumbnailNeeded` | `std::function<void(size_t)> onThumbnailNeeded` | For a library too large to make every thumbnail beforehand. While it is set, an item without a thumbnailPath - or with one that can no longer be read - draws as a quiet empty tile, never from its own full-size file, and its index is handed over here: the ones in view, then those within a view's height above and below. … |
+| `onSharperThumbnailNeeded` | `std::function<void(size_t, int side)> onSharperThumbnailNeeded` | A tile in view is drawn a good deal larger than its thumbnail was made for (AlbumItem::thumbnailSide, where that is set): its index, and the shorter side it is drawn at in the screen's pixels. The thumbnail it has stays until SetItemThumbnail brings another. Asked at every paint, from inside it, as onThumbnailNeeded … |
 | `onItemClicked` | `std::function<void(size_t)> onItemClicked` | single click / tap |
 | `onItemPressed` | `std::function<void(size_t)> onItemPressed` | The left button pressed on a tile, before anything is decided: an app that carries the tile's drag itself arms it here and, once its drag starts, calls ReleaseDrag() so the album's own reorder (edit modes) does not follow the same press. |
 | `onLinkClicked` | `std::function<void(size_t)> onLinkClicked` | subtitle link row clicked |
@@ -86,7 +87,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItems` | `void SetItems(const std::vector<AlbumItem>& items)` |  |
 | `ClearItems` | `void ClearItems()` |  |
 | `RemoveItem` | `bool RemoveItem(size_t index)` |  |
-| `SetItemThumbnail` | `void SetItemThumbnail(size_t index, const std::string& path)` | The thumbnail asked for by onThumbnailNeeded is there: the tile draws `path` from now on. The layout stays as it is, so set the item's aspectRatio beforehand for a layout that follows it. |
+| `SetItemThumbnail` | `void SetItemThumbnail(size_t index, const std::string& path, int side = 0)` | The thumbnail asked for by onThumbnailNeeded is there: the tile draws `path` from now on. The layout stays as it is, so set the item's aspectRatio beforehand for a layout that follows it. `side`: see AlbumItem::thumbnailSide. |
 | `AddAction` | `void AddAction(const AlbumAction& action)` |  |
 | `ClearActions` | `void ClearActions()` |  |
 | `ClearSelection` | `void ClearSelection()` |  |
@@ -107,6 +108,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsSelecting` | `bool IsSelecting() const` |  |
 | `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | The album keeps its own scroll position, so it answers the application's finger-drag scrolling itself: a drag along its scrolling axis (down for the grids, across for the Filmstrip) moves the content with the finger, and a fast release flings it on. A drag that starts on the album's scrollbar is the bar's, and in the … |
 | `GetScrollPosition` | `Point2Di GetScrollPosition() const` | How far the content is scrolled, in pixels: x for the Filmstrip, y for the other layouts. |
+| `GetDrawnImageCount` | `size_t GetDrawnImageCount() const` | What the last paint showed: the pictures drawn, and with decodeInBackground those still being decoded (the view's and the ones prepared around it). |
+| `GetPicturesWaiting` | `size_t GetPicturesWaiting() const` |  |
 
 ## Other methods
 
@@ -119,6 +122,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ReleaseDrag` | `void ReleaseDrag()` | The owner carries the pressed tile itself (its drag, armed from onItemPressed, has started): the press is forgotten, so no click and no reorder follows it. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the pictures, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
@@ -241,6 +245,7 @@ The translucent backing drawn behind each kebab / action glyph.
 | `favourite` | `bool favourite = false` | A heart on the tile's lower left corner. |
 | `focusPoint` | `Point2Df focusPoint{0.5f, 0.5f}` | Focus point (0..1) used when the image is cropped / zoomed. (0,0) keeps the top-left, (0.5,0.5) centers, (1,1) keeps the bottom-right. |
 | `aspectRatio` | `double aspectRatio = 0.0` | Known aspect ratio (width / height). 0 = derive from the bitmap; used by Justified / Masonry so the layout can run without decoding every image. |
+| `thumbnailSide` | `int thumbnailSide = 0` | What the thumbnail's shorter side was made for, in pixels, where the app makes thumbnails in several sizes (onSharperThumbnailNeeded). 0 = the only size there is. |
 | `featured` | `bool featured = false` | Promote this item in the Mosaic layout (spans a 2x2 block). The first featured item wins; if none is flagged, item 0 is treated as featured. |
 
 ### struct `AlbumSection`
@@ -281,6 +286,8 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `pinchItemsPerRow` | `bool pinchItemsPerRow = false` | Two fingers pinched on a touch screen change the items per row: apart for fewer, larger tiles, together for more, smaller ones, within these limits. For the layouts built from columns (Uniform Grid, Cards, Masonry, Mosaic); in the ImageSize mode a pinch goes on from the columns that size gives, and sets ItemsPerRow. … |
 | `pinchMinItemsPerRow` | `int pinchMinItemsPerRow = 3` |  |
 | `pinchMaxItemsPerRow` | `int pinchMaxItemsPerRow = 7` |  |
+| `wholeAtOnePerRow` | `bool wholeAtOnePerRow = false` | The Uniform Grid with one item per row, as a pinch can leave it: each picture in its own proportions (its aspectRatio, no taller than the view), in place of the grid's cell. Opt-in. |
+| `decodeInBackground` | `bool decodeInBackground = false` | Pictures are decoded on worker threads, to the screen's own pixels, the ones a scroll reaches next beforehand; a tile stays quiet until its picture is there. Without it each is decoded in the paint that first draws it, which a scroll through many shows as a stutter. Give the items their aspectRatio: a layout that has … |
 | `gap` | `int gap = 8` | spacing between tiles (px) |
 | `outerPadding` | `int outerPadding = 12` | padding around the whole album (px) |
 | `imageDisplay` | `AlbumImageDisplay imageDisplay = AlbumImageDisplay::Crop` |  |
@@ -297,7 +304,7 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `showBorder` | `bool showBorder = true` |  |
 | `borderColor` | `Color borderColor = Color(208, 208, 214, 255)` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 6.0f` | tile (frame / background) corner radius |
+| `cornerRadius` | `float cornerRadius = 6.0f` | of a tile (own corners: a picture's frame) |
 | `imageCornerRadius` | `float imageCornerRadius = -1.0f` | Image corner rounding, independent of the tile frame: &lt; 0 -&gt; follow cornerRadius (the image inherits the tile rounding) == 0 -&gt; square image corners &gt; 0 -&gt; an explicit image corner radius Only the corners that meet the tile edge are rounded; when a caption strip sits below the image, the image's lower corners stay … |
 | `dropShadow` | `bool dropShadow = false` |  |
 | `shadowColor` | `Color shadowColor = Color(0, 0, 0, 40)` |  |
@@ -321,7 +328,8 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `sectionInset` | `int sectionInset = 4` | px from the tiles' edges to the texts |
 | `sectionSpacing` | `int sectionSpacing = 8` | px between a section and the next header |
 | `stickySectionHeaders` | `bool stickySectionHeaders = true` | the current one stays at the top while scrolling |
-| `fastScrollHandle` | `bool fastScrollHandle = false` | In place of the thin scrollbar, a handle a finger can take hold of (the layouts that scroll down). It shows while the album scrolls and for fastScrollHideMs after (0 = always), and while it is dragged a label beside it says where: what fastScrollLabel answers, or the section's title. Opt-in. |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
+| `fastScrollHandle` | `bool fastScrollHandle = false` | In place of the scrollbar, a handle a finger can take hold of (the layouts that scroll down). It shows while the album scrolls and for fastScrollHideMs after (0 = always), and while it is dragged a label beside it says where: what fastScrollLabel answers, or the section's title. Opt-in. |
 | `fastScrollHideMs` | `int fastScrollHideMs = 1500` |  |
 | `hoverScrim` | `bool hoverScrim = true` | darken a tile slightly on hover |
 | `hoverZoom` | `bool hoverZoom = false` | subtle image zoom on hover (Crop/Zoom) |
@@ -404,20 +412,19 @@ Subtitle-link hit rects recomputed each frame (items with a `link`).
 | `rect` | `Rect2Di rect` |  |
 | `itemIndex` | `size_t itemIndex` |  |
 
-### struct `ScrollbarGeom`
+### struct `FastScrollHandle`
 
-Scrollbar geometry (vertical for the scrolling layouts, horizontal for the filmstrip), shared by the renderer and the event handler so a click hits exactly what is drawn. `active` is false when nothing overflows.
+The finger-sized handle in its place.
 
 | Field | Declaration | Notes |
 |---|---|---|
-| `active` | `bool active = false` |  |
-| `horizontal` | `bool horizontal = false` |  |
-| `track` | `Rect2Di track` | clickable track region |
-| `thumb` | `Rect2Di thumb` | draggable thumb |
-| `travel` | `int travel = 0` | pixels the thumb can move |
+| `active` | `bool active = false` | the album has one now |
+| `shown` | `bool shown = false` | it hides while nothing scrolls |
+| `rect` | `Rect2Di rect` |  |
+| `travel` | `int travel = 0` | pixels it can move |
 | `maxScroll` | `int maxScroll = 0` |  |
-| `handle` | `bool handle = false` | the finger-sized handle, not the thin bar |
-| `shown` | `bool shown = true` | the handle hides while nothing scrolls |
+
+Methods: `Hit`
 
 ---
 

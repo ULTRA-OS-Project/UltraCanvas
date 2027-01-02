@@ -7,11 +7,6 @@
 // surface variants, and the GL-backed surface on the UC OpenGL element. Each
 // tab's second description line states what the mouse does there and which
 // renderer draws the tab.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the page area, the charts as wide as their tab, the
-//                  option panel and every description sized to its text
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

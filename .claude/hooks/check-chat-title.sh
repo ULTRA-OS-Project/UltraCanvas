@@ -37,8 +37,6 @@
 # only place set_session_title exists; elsewhere rule 7 asks the session to
 # give the user the number instead, and a hook cannot check that.
 #
-# Version: 1.0.1
-# Last Modified: 2026-10-08
 # Author: UltraCanvas Framework
 set -u
 

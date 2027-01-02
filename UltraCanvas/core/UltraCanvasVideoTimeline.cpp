@@ -4,13 +4,6 @@
 // drag feedback, readouts), hit testing and the interactions that turn into
 // reported changes. The model operations it previews with live in
 // UltraCanvasVideoTimelineModel.cpp.
-// Version: 1.5.0 - MakeVideoTimelineDescriptor / RegisterVideoTimelineElement ("video-timeline")
-// Version: 1.4.0 - filmstrips cover the whole clip at any zoom: time-aligned slots, asked for in chunks, only those in view
-// Version: 1.3.0 - the close-gap button in each gap of a free track
-// Version: 1.2.0 - the application's drop feedback, ring and marker in one (SetDropFeedback); DragLeave clears both
-// Version: 1.1.0 - the drop-target clip's ring
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #include "UltraCanvasVideoTimeline.h"
 #include "UltraCanvasEvent.h"
@@ -143,7 +136,7 @@ VideoTimelineStyle VideoTimelineStyle::DarkPalette() {
     s.dropSoft = Color(91, 196, 245, 41);
     s.rangeFill = Color(242, 165, 58, 41);
     s.mutedHatch = Color(13, 14, 16, 140);
-    s.scrollbar = Color(166, 173, 181, 120);
+    s.scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Dark());
     return s;
 }
 
@@ -190,11 +183,10 @@ VideoTimelineStyle VideoTimelineStyle::FromTheme(const UltraCanvasTheme& t) {
     s.dropSoft = Color(r.focus.r, r.focus.g, r.focus.b, 31);
     s.rangeFill = Color(r.accent.r, r.accent.g, r.accent.b, 36);
     s.mutedHatch = Color(r.panel.r, r.panel.g, r.panel.b, 150);
-    s.scrollbar = Color(r.lineStrong.r, r.lineStrong.g, r.lineStrong.b, 120);
+    s.scrollbarStyle = ScrollbarStyle::FromTheme(t);
     role("drop-soft", s.dropSoft);
     role("range-fill", s.rangeFill);
     role("muted-hatch", s.mutedHatch);
-    role("scrollbar", s.scrollbar);
     return s;
 }
 
@@ -225,6 +217,7 @@ void UltraCanvasVideoTimeline::SetModel(const TimelineModel& m) {
         for (const TimelineTrack& t : model.tracks) if (t.kind == TimelineTrackKind::MainVideo) { selectedTrack = t.id; break; }
     }
     drag = Drag::NoDrag;
+    scrollbar.Release();
     ClampScroll();
     RequestRedraw();
 }
@@ -364,7 +357,7 @@ Rect2Df UltraCanvasVideoTimeline::BodyRect() const {
 Rect2Df UltraCanvasVideoTimeline::LanesRect() const {
     const Rect2Df body = BodyRect();
     return Rect2Df(body.x, style.rulerHeight, body.width,
-                   std::max(0.0f, body.height - style.rulerHeight - style.scrollbarHeight));
+                   std::max(0.0f, body.height - style.rulerHeight - style.scrollbarStyle.Gutter()));
 }
 
 float UltraCanvasVideoTimeline::TrackDefaultHeight(const TimelineTrack& track) const {
@@ -455,7 +448,7 @@ UltraCanvasVideoTimeline::Hit UltraCanvasVideoTimeline::HitTest(float x, float y
         }
         return hit;
     }
-    if (x >= body.x && y >= b.height - style.scrollbarHeight) {
+    if (x >= body.x && y >= b.height - style.scrollbarStyle.Gutter()) {
         hit.kind = Hit::Scrollbar;
         return hit;
     }
@@ -1267,17 +1260,19 @@ void UltraCanvasVideoTimeline::DrawReadout(IRenderContext* ctx, const std::strin
     ctx->DrawTextInRect(text, Rect2Dd(left, top, w, h));
 }
 
-void UltraCanvasVideoTimeline::DrawScrollbar(IRenderContext* ctx, const Rect2Df& body) {
+// The timeline can be scrolled a quarter of the view past its end.
+void UltraCanvasVideoTimeline::LayoutScrollbar() {
+    const Rect2Df body = BodyRect();
     const double visible = VisibleSeconds();
-    const double total = std::max(model.Length() + visible * 0.25, visible);
-    if (total <= 0.0) return;
-    const float top = body.y + body.height - style.scrollbarHeight;
+    scrollbar.Layout(style.scrollbarStyle, ScrollbarPainter::Strip(body, style.scrollbarStyle, true), true,
+                     visible, model.Length() + visible * 0.25, scrollSeconds);
+}
+
+void UltraCanvasVideoTimeline::DrawScrollbar(IRenderContext* ctx, const Rect2Df& body) {
     ctx->SetFillPaint(style.header);
-    ctx->FillRectangle(Rect2Dd(body.x, top, body.width, style.scrollbarHeight));
-    const float thumbW = std::max(24.0f, static_cast<float>(body.width * visible / total));
-    const float thumbX = body.x + static_cast<float>((body.width - thumbW) * (scrollSeconds / std::max(1e-9, total - visible)));
-    ctx->SetFillPaint(style.scrollbar);
-    ctx->FillRoundedRectangle(Rect2Dd(thumbX, top + 2.0, thumbW, style.scrollbarHeight - 4.0), 2.0);
+    ctx->FillRectangle(ScrollbarPainter::Strip(body, style.scrollbarStyle, true));
+    LayoutScrollbar();
+    scrollbar.Draw(ctx, style.scrollbarStyle, *this);
 }
 
 // ============================================================================
@@ -1370,6 +1365,7 @@ bool UltraCanvasVideoTimeline::OnEvent(const UCEvent& event) {
         case UCEventType::MouseWheel: return HandleWheel(event, x, y, false);
         case UCEventType::MouseWheelHorizontal: return HandleWheel(event, x, y, true);
         case UCEventType::MouseLeave:
+            if (scrollbar.PointerLeft()) RequestRedraw();
             if (drag == Drag::NoDrag && hover.kind != Hit::Nothing) {
                 if (hover.kind == Hit::GapClose) SetTooltip("");
                 hover = Hit();
@@ -1467,8 +1463,15 @@ bool UltraCanvasVideoTimeline::HandleMouseDown(const UCEvent& event, float x, fl
             MovePlayheadTo(hit.seconds, true);
             return true;
         case Hit::Scrollbar:
-            drag = Drag::Scrollbar;
-            scrollDragStart = scrollSeconds;
+            LayoutScrollbar();
+            switch (scrollbar.Press(Point2Dd(x, y))) {
+                case ScrollbarPart::Thumb: drag = Drag::Scrollbar; break;
+                case ScrollbarPart::TrackBefore: scrollSeconds -= scrollbar.Page(); break;
+                case ScrollbarPart::TrackAfter: scrollSeconds += scrollbar.Page(); break;
+                case ScrollbarPart::Outside: break;   // everything shows
+            }
+            ClampScroll();
+            RequestRedraw();
             return true;
         case Hit::HeaderToggle: {
             const TimelineTrack& track = model.tracks[hit.trackIndex];
@@ -1576,7 +1579,8 @@ bool UltraCanvasVideoTimeline::HandleMouseMove(const UCEvent& /*event*/, float x
         else if (h.kind != Hit::GapClose && hover.kind == Hit::GapClose)
             SetTooltip("");
         hover = h;
-        if (changed) RequestRedraw();
+        const bool onBar = scrollbar.PointAt(Point2Dd(x, y));
+        if (changed || onBar) RequestRedraw();
         return h.kind != Hit::Nothing;
     }
     if (std::fabs(x - dragStart.x) > 3.0f || std::fabs(y - dragStart.y) > 3.0f) dragMoved = true;
@@ -1587,11 +1591,7 @@ bool UltraCanvasVideoTimeline::HandleMouseMove(const UCEvent& /*event*/, float x
             dragReadout = TimelineTimecode(playhead, model.frameRate);
             return true;
         case Drag::Scrollbar: {
-            const Rect2Df body = BodyRect();
-            const double visible = VisibleSeconds();
-            const double total = std::max(model.Length() + visible * 0.25, visible);
-            const double perPixel = total / std::max(1.0f, body.width);
-            scrollSeconds = scrollDragStart + (x - dragStart.x) * perPixel;
+            scrollSeconds = scrollbar.OffsetAt(Point2Dd(x, y));
             ClampScroll();
             RequestRedraw();
             return true;
@@ -1735,6 +1735,7 @@ void UltraCanvasVideoTimeline::FinishDrag(float x, float y) {
     (void)y;
     const Drag finished = drag;
     drag = Drag::NoDrag;
+    scrollbar.Release();
     dragReadout.clear();
     dragSnapped = false;
     if (dragTrackIndex >= model.tracks.size()) { RequestRedraw(); return; }
@@ -1817,6 +1818,7 @@ void UltraCanvasVideoTimeline::FinishDrag(float x, float y) {
 bool UltraCanvasVideoTimeline::HandleDoubleClick(const UCEvent& event, float x, float y) {
     if (event.button != UCMouseButton::Left && event.button != UCMouseButton::NoneButton) return false;
     const Hit hit = HitTest(x, y);
+    if (hit.kind == Hit::Scrollbar) return HandleMouseDown(event, x, y);   // the second of two quick presses
     drag = Drag::NoDrag;
     switch (hit.kind) {
         case Hit::ClipBody:
@@ -2053,6 +2055,7 @@ bool UltraCanvasVideoTimeline::HandleKey(const UCEvent& event) {
         case UCKeys::Escape:
             if (drag != Drag::NoDrag) {
                 drag = Drag::NoDrag;
+                scrollbar.Release();
                 dragPreview = TimelineTrack();
                 dragReadout.clear();
                 RequestRedraw();

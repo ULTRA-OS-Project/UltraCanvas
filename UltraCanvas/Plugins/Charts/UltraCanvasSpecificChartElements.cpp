@@ -1,17 +1,9 @@
 // Plugins/Charts/UltraCanvasSpecificChartElements.cpp
 // Specific chart element implementations with aligned X-axis positioning
-// Version: 1.3.2 - a bar chart's value labels, a horizontal one's category labels and the room for them at the
-//                  theme's text size (ThemeTextScale)
-// Version: 1.3.1 - a horizontal bar chart's category labels in the chart's axisColor
-// Version: 1.3.0 - bars: the value axis reaches 0 before it is padded; a
-//                  horizontal orientation; a fixed value range; value labels
-// Version: 1.2.0 - zoomed line/area/scatter clip to the plot and hover only
-//                  points in view; bars rise from the zero line
-// Version: 1.1.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -547,11 +539,9 @@ namespace UltraCanvas {
                                                               double slope, double intercept) {
         double r = GetCorrelationCoefficient();
 
-        char equation[96];
-        std::snprintf(equation, sizeof(equation), "y = %.4gx %c %.4g",
-                      slope, intercept < 0.0 ? '-' : '+', std::fabs(intercept));
-        char correlation[64];
-        std::snprintf(correlation, sizeof(correlation), "r = %.3f   r² = %.3f", r, r * r);
+        const std::string equation = "y = " + ChartNumberShort(slope, 4) + (intercept < 0.0 ? "x - " : "x + ") +
+                                     ChartNumberShort(std::fabs(intercept), 4);
+        const std::string correlation = "r = " + ChartNumber(r, 3) + "   r² = " + ChartNumber(r * r, 3);
 
         ctx->SetFontSize(correlationInfoFontSize);
         ctx->SetTextPaint(correlationInfoColor);

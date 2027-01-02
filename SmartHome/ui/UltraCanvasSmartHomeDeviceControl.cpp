@@ -16,7 +16,6 @@
 // the device into the control must not get its own update echoed as a
 // command.
 //
-// Version: 2.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomeDeviceControl.h"

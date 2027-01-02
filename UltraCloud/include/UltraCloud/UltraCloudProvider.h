@@ -2,11 +2,6 @@
 // The provider interface every cloud storage backend implements, and the
 // process-wide provider registry. Providers are stateless: every call gets
 // the account and the resolved credentials.
-// Version: 0.5.0 - IStorageUsageProvider: how much an account holds and may hold
-// Version: 0.4.0 - SetThreadDownloadContinues / DownloadContinues: a download that
-//                  continues a partial copy
-// Version: 0.3.0 - SetThreadSignInCancel / SignInCancelled
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -107,6 +102,71 @@ public:
     virtual Result GetUsage(const Account& account, const Credentials& credentials,
                             StorageUsage& out) = 0;
 };
+
+// ---- A pass that says an account pays for a plan ------------------------------
+// Another service of the same people gives something only to who pays - the
+// ChatCube relay texts the code that confirms a phone number only then - and
+// knows no accounts. The storage's service does, and says it in a **pass** it
+// signs for one `subject` (ChatCube: the ChatCube ID), which the application
+// carries over. A provider whose service signs such passes implements this
+// beside ICloudProvider; CloudService::GetPlanPass answers Unsupported for
+// one without.
+class IPlanPassProvider {
+public:
+    virtual ~IPlanPassProvider() = default;
+    // NotInPlan when the account pays for nothing now.
+    virtual Result GetPlanPass(const Account& account, const Credentials& credentials,
+                               const std::string& subject, std::string& pass) = 0;
+};
+
+// ---- A stored file for somebody without an account ---------------------------
+// Not a share link (CreateShareLink), which anyone opens in a browser: a
+// **word**, 43 random characters, that an application passes to another copy
+// of itself over a way of its own - ChatCube in an encrypted message - and
+// that only an application can turn into the file. Files that have to stay
+// private are encrypted before they are uploaded, and the key goes with the
+// word: the service keeps neither.
+class IHandOverProvider {
+public:
+    virtual ~IHandOverProvider() = default;
+    // The word for a stored file; asked again, the same. NotInPlan when the
+    // account's plan does not have it for a file of this size
+    // (StorageUsage::handOverBytes).
+    virtual Result HandOver(const Account& account, const Credentials& credentials,
+                            const std::string& remotePath, std::string& word) = 0;
+    // The word opens nothing any more; the file stays. (Deleting the file does
+    // the same to it.)
+    virtual Result TakeBack(const Account& account, const Credentials& credentials,
+                            const std::string& remotePath) = 0;
+    // The file a word stands for, without an account. `expectedBytes` is what
+    // whoever gave the word said its size is: another size is refused before
+    // anything is fetched. Continues a partial copy at `localPath` and leaves
+    // one when it fails, whatever SetThreadDownloadContinues says. NotFound
+    // when there is no such file, or not any more.
+    virtual Result FetchHandedOver(const std::string& word, int64_t expectedBytes,
+                                   const std::string& localPath) = 0;
+};
+
+// ---- How far a transfer is ---------------------------------------------------
+// Told while the calling thread uploads or downloads a file: the bytes that are
+// through and the file's size, -1 when the server does not say it. On the
+// calling thread, several times a second; the bytes start again when a request
+// is sent again. The providers over HTTP tell it, FTP and SFTP do not. To call
+// a transfer off: UltraNet_SetThreadAbortCheck. Returns the previous one; an
+// empty function clears it.
+using TransferProgressCallback = std::function<void(int64_t done, int64_t total)>;
+TransferProgressCallback SetThreadTransferProgress(TransferProgressCallback progress);
+const TransferProgressCallback& ThreadTransferProgress();
+
+// ---- A token that runs out during a call --------------------------------------
+// A large file on a slow line takes longer to upload than an access token
+// lasts. A provider that has to ask the service something after the file is
+// through renews the token here when it is rejected, instead of failing - which
+// would have the whole file sent once more. CloudService sets it for the length
+// of every call; without one, RenewThreadCredentials answers Unsupported.
+using CredentialRenewal = std::function<Result(Credentials& credentials)>;
+CredentialRenewal SetThreadCredentialRenewal(CredentialRenewal renew);
+Result RenewThreadCredentials(Credentials& credentials);
 
 // ---- Calling a sign-in off ---------------------------------------------------
 // A sign-in can wait minutes for the user to answer in the browser, and the

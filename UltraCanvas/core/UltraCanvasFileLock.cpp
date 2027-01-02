@@ -2,11 +2,11 @@
 // Platform-independent half of the file-lock probe: the public entry points,
 // the fallback for platforms with no backend, and the wording every display
 // of the result shares. Every operating system call lives in OS/<Platform>/.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLock.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 
@@ -68,19 +68,20 @@ namespace UltraCanvas {
         if (info.state == FileLockState::OpenElsewhere) {
             // Not a warning: on POSIX this is the everyday state of a file
             // something is reading, and it stops nothing.
-            return who.empty() ? "Open in another program"
-                               : "Open in " + who;
+            return who.empty() ? TrC("file state", "Open in another program")
+                               : LocalisationDetail::Substitute(
+                                         TrC("file state", "Open in {0}"), {who});
         }
 
-        std::string text = who.empty() ? "In use by another program"
-                                       : "In use by " + who;
+        std::string text = who.empty() ? Tr("In use by another program")
+                                       : TrF("In use by {0}", who);
         // Which half of the problem it is, when only one half applies: a file
         // that cannot be replaced is the one that fails a copy, and saying so
         // is what turns the badge into an explanation.
         if (info.replaceBlocked && !info.writeBlocked)
-            text += " (cannot be replaced)";
+            text += " (" + Tr("cannot be replaced") + ")";
         else if (info.writeBlocked && !info.replaceBlocked)
-            text += " (cannot be written)";
+            text += " (" + Tr("cannot be written") + ")";
         return text;
     }
 

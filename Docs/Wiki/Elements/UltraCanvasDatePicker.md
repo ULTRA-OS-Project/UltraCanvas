@@ -67,7 +67,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetRange` | `void SetRange(const UCDate& start, const UCDate& end, bool runCallbacks = false)` |  |
 | `Clear` | `void Clear(bool runCallbacks = false)` |  |
 | `SetDateFormat` | `void SetDateFormat(const std::string& fmt)` |  |
-| `SetPlaceholder` | `void SetPlaceholder(const std::string& text)` | The hint shown while no date is in: reaches the field, whenever it is set (until 2026-10 the field kept the hint it was made with). |
+| `SetPlaceholder` | `void SetPlaceholder(const std::string& text)` | The hint shown while no date is in: reaches the field, whenever it is set (until 2026-10 the field kept the hint it was made with). Until one is set it is "Select a date" in the current language, again when that changes. |
 | `SetAllowTextInput` | `void SetAllowTextInput(bool allow)` | Whether the user may type the date directly into the field. |
 | `SetMinDate` | `void SetMinDate(const UCDate& d)` | Constraints / localisation forwarded to the calendar. |
 | `SetMaxDate` | `void SetMaxDate(const UCDate& d)` |  |
@@ -169,7 +169,7 @@ Methods: `IsValid`, `IsEmpty`, `DayOfWeek`, `ISOWeek`, `ToOrdinal`, `FromOrdinal
 | `backgroundColor` | `Color backgroundColor = Colors::White` | Panel |
 | `borderColor` | `Color borderColor = Color(180, 180, 180, 255)` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Surface` | or a number of pixels, as the cells' |
 | `headerBackgroundColor` | `Color headerBackgroundColor = Colors::White` | Header / navigation bar |
 | `headerTextColor` | `Color headerTextColor = Color(30, 30, 30, 255)` |  |
 | `headerHoverColor` | `Color headerHoverColor = Color(235, 242, 255, 255)` |  |
@@ -199,10 +199,11 @@ Methods: `IsValid`, `IsEmpty`, `DayOfWeek`, `ISOWeek`, `ToOrdinal`, `FromOrdinal
 | `footerHeight` | `float footerHeight = 32.0f` |  |
 | `panelPadding` | `float panelPadding = 8.0f` |  |
 | `weekNumberColumnWidth` | `float weekNumberColumnWidth = 26.0f` |  |
-| `cellCornerRadius` | `float cellCornerRadius = 4.0f` |  |
+| `cellCornerRadius` | `float cellCornerRadius = ThemeRadius::Mark` |  |
 | `fontFamily` | `std::string fontFamily` | Fonts |
 | `fontSize` | `float fontSize = 12.0f` |  |
 | `headerFontSize` | `float headerFontSize = 13.0f` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` | The bar beside the scrolling strip of months |
 
 Methods: `FromTheme`
 
@@ -221,7 +222,7 @@ Methods: `FromTheme`
 | `iconColor` | `Color iconColor = Color(90, 90, 90, 255)` |  |
 | `caretColor` | `Color caretColor = Colors::Black` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 3.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `paddingLeft` | `float paddingLeft = 8.0f` |  |
 | `buttonWidth` | `float buttonWidth = 28.0f` |  |
 | `fontFamily` | `std::string fontFamily` |  |

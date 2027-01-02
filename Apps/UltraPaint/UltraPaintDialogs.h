@@ -4,16 +4,6 @@
 // import question a dropped file asks and the password a *.ucd is saved with. Each is an UltraCanvasWindow built
 // out of framework elements (spinners, dropdowns, text input, colour picker,
 // buttons) and reports through callbacks.
-// Version: 1.10.0 - the Colour to Alpha window is gone: the Adjust panel has its controls (UltraPaintAdjustPanel)
-// Version: 1.9.0 - UltraPaintDialogParts::LookColor: a colour of the light design, or the theme's role under a dark look
-// Version: 1.8.0 - UltraPaintImagePickerDialog: a grid of thumbnails to pick an image from
-// Version: 1.7.0 - every text in the person's language; BlendModeDisplayName for the blend-mode lists
-// Version: 1.6.0 - Scale Image: the resampling method and Sharpen after scaling
-// Version: 1.5.0 - the import question offers "Open in new tab" (Action::NewTab) in place of a new window
-// Version: 1.4.0 - Password Protection: the password a *.ucd is saved with
-// Version: 1.3.0 - the Text tool's entry is gone: text is typed on the canvas
-// Version: 1.2.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -203,8 +193,15 @@ namespace UltraPaintDialogParts {
                      std::shared_ptr<UltraCanvasUIElement> element);
     // Auto width with a minimum, so a translated button label fits.
     void SizeButtonToText(const std::shared_ptr<UltraCanvasButton>& button);
+    // Enter (the keypad's too) runs `onEnter`, Escape runs `onEscape` - by
+    // default it closes the window. A button with the keyboard keeps its own
+    // Enter, an open list both keys; a number being typed is taken before
+    // `onEnter` reads it, and Escape first drops it.
+    void AnswerKeys(UltraCanvasWindow* win, const std::function<void()>& onEnter,
+                    const std::function<void()>& onEscape = {});
     // OK / Cancel row; `onOk` runs before the window closes. An empty
-    // `okLabel` is "OK" in the person's language.
+    // `okLabel` is "OK" in the person's language. Enter and Escape press the
+    // two (AnswerKeys).
     std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanvasWindow* win,
                                                     const std::function<void()>& onOk, const std::string& okLabel = {});
     // A blend mode's name as a list shows it, in the person's language

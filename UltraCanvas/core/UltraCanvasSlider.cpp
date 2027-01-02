@@ -1,18 +1,9 @@
 // core/UltraCanvasSlider.cpp
 // Platform-independent slider component implementation
-// Version: 1.7.0 - the slider sizes itself: its minimum and preferred size for the layout, and a
-//                  cross-axis minimum of its own when the given size is too small for what it shows
-// Version: 1.6.0 - ticks and labels, the new handle shapes and styles, the bubble, the
-//                  fill origin, rounded track ends, the circular value arc, relative drag
-//                  and the wheel for knobs and the ruler, double-click reset
-// Version: 1.5.1 - the two key switches say the keys they ignore (default; -Wswitch)
-// Version: 1.5.0 - slider.handle, slider.handle-border
-// Version: 1.4.0 - SliderVisualStyle::FromTheme
-// Version: 1.3.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasCommonTypes.h"
@@ -308,6 +299,17 @@ namespace UltraCanvas {
             }
         }
 
+        // ===== RENDER THE FOCUS =====
+        // The handle, the knob's cap and the field's outline show it
+        // themselves; what has none of them is framed.
+        if (ShowsFocus()) {
+            const bool ranged = isRangeMode || sliderStyle == SliderStyle::Range;
+            const bool ownFocus = !ranged && (sliderStyle == SliderStyle::Knob || sliderStyle == SliderStyle::Field);
+            const bool noHandle = style.handleShape == SliderHandleShape::NoHandle ||
+                                  (!ranged && (sliderStyle == SliderStyle::Progress || sliderStyle == SliderStyle::Ruler));
+            if (!ownFocus && noHandle) RenderFocusFrame(ctx, bounds, 3.0);
+        }
+
         // ===== RENDER VALUE DISPLAY =====
         if (!drawsOwnValue && ShouldShowValueText()) {
             RenderValueDisplay(bounds, ctx);
@@ -359,6 +361,11 @@ namespace UltraCanvas {
                 hoverPosition = -1;
                 RequestRedraw();
                 return true;
+
+            case UCEventType::FocusLost:
+                // The next one to bring the focus starts with both handles.
+                if (!isDragging) activeHandle = RangeHandle::NoneRange;
+                return false;
 
             default:
                 break;
@@ -428,10 +435,14 @@ namespace UltraCanvas {
 
         double DegreesToRadians(double degrees) { return degrees * SliderPi / 180.0; }
 
+        // How thick the keyboard focus is drawn
+        double FocusRim() { return FocusLineWidth(); }
+
         // The radius that rounds a bar `thickness` thick: the style's corner
         // radius, but never more than half the thickness (a pill).
         double BarRadius(float cornerRadius, double thickness) {
-            return std::max(0.0, std::min<double>(cornerRadius, thickness / 2.0));
+            const double stated = cornerRadius < 0.0f ? 3.0 : cornerRadius;   // the theme's: a track's round ends
+            return std::max(0.0, std::min(stated, thickness / 2.0));
         }
 
         void FillBar(IRenderContext* ctx, const Rect2Dd& rect, double radius) {
@@ -1186,7 +1197,7 @@ namespace UltraCanvas {
         }
 
         RenderTicks(bounds, ctx);
-        RenderHandle(handlePos, ctx);
+        RenderHandle(handlePos, ctx, false, ShowsFocus());
     }
 
     void UltraCanvasSlider::RenderRangeSlider(const Rect2Di &bounds, IRenderContext *ctx) {
@@ -1216,11 +1227,15 @@ namespace UltraCanvas {
         Point2Di lowerHandlePos = GetHandlePosition(bounds, isVertical, lowerValue);
         Point2Di upperHandlePos = GetHandlePosition(bounds, isVertical, upperValue);
 
-        // Draw lower handle
-        RenderHandle(lowerHandlePos, ctx, (activeHandle == RangeHandle::Lower) || (hoveredHandle == RangeHandle::Lower));
-
-        // Draw upper handle
-        RenderHandle(upperHandlePos, ctx, (activeHandle == RangeHandle::Upper) || (hoveredHandle == RangeHandle::Upper));
+        auto highlighted = [&](RangeHandle handle) {
+            return (isDragging && activeHandle == handle) || hoveredHandle == handle;
+        };
+        // The focus is on the handle the keys move: the active one, or both
+        auto focused = [&](RangeHandle handle) {
+            return ShowsFocus() && (activeHandle == handle || activeHandle == RangeHandle::NoneRange);
+        };
+        RenderHandle(lowerHandlePos, ctx, highlighted(RangeHandle::Lower), focused(RangeHandle::Lower));
+        RenderHandle(upperHandlePos, ctx, highlighted(RangeHandle::Upper), focused(RangeHandle::Upper));
     }
 
     void UltraCanvasSlider::RenderProgressSlider(const Rect2Di &bounds, IRenderContext *ctx) {
@@ -1278,7 +1293,7 @@ namespace UltraCanvas {
         }
 
         RenderTicks(bounds, ctx);
-        RenderHandle(GetHandlePosition(bounds, isVertical, currentValue), ctx);
+        RenderHandle(GetHandlePosition(bounds, isVertical, currentValue), ctx, false, ShowsFocus());
     }
 
     void UltraCanvasSlider::RenderSeekSlider(const Rect2Di &bounds, IRenderContext *ctx) {
@@ -1352,7 +1367,7 @@ namespace UltraCanvas {
         // Draw handle at arc end
         Point2Di handlePos((int)std::lround(centerX + radius * std::cos(a1)),
                            (int)std::lround(centerY + radius * std::sin(a1)));
-        RenderHandle(handlePos, ctx);
+        RenderHandle(handlePos, ctx, false, ShowsFocus());
 
         if (ShouldShowValueText()) {
             std::string text = GetDisplayText();
@@ -1411,6 +1426,11 @@ namespace UltraCanvas {
         ctx->SetStrokePaint(GetCurrentHandleBorderColor());
         ctx->SetStrokeWidth(style.borderWidth);
         ctx->DrawCircle(Point2Dd(centerX, centerY), cap);
+        if (ShowsFocus()) {
+            ctx->SetStrokePaint(FocusRingColorOn(top));
+            ctx->SetStrokeWidth(FocusRim());
+            ctx->DrawCircle(Point2Dd(centerX, centerY), cap - FocusRim() / 2.0);
+        }
 
         // The pointer line, from inside the cap to near its rim
         double a = start + sweep * valueFraction;
@@ -1437,7 +1457,7 @@ namespace UltraCanvas {
         // A field the full size of the element: its background fills with the
         // value, the name (SetCustomText) sits on the left, the number right.
         Rect2Di field(bounds.x, bounds.y, bounds.width, bounds.height);
-        const double radius = BarRadius(style.cornerRadius, field.height);
+        const double radius = ThemeCorners(style.cornerRadius, field.width, field.height);   // a field among fields
 
         ctx->SetFillPaint(GetCurrentTrackColor());
         FillBar(ctx, field, radius);
@@ -1456,10 +1476,13 @@ namespace UltraCanvas {
             ctx->PopState();
         }
 
-        ctx->SetStrokePaint((IsFocused() || isDragging) && !IsDisabled() ? GetCurrentActiveTrackColor()
-                                                                          : GetCurrentHandleBorderColor());
-        ctx->SetStrokeWidth(style.borderWidth);
-        Rect2Dd outline(field.x + 0.5, field.y + 0.5, field.width - 1.0, field.height - 1.0);
+        const bool focused = ShowsFocus();
+        ctx->SetStrokePaint(focused ? FocusRingColorOn(GetCurrentTrackColor())
+                            : isDragging && !IsDisabled() ? GetCurrentActiveTrackColor() : GetCurrentHandleBorderColor());
+        const double line = focused ? FocusRim() : style.borderWidth;
+        ctx->SetStrokeWidth(line);
+        const double inset = focused ? line / 2.0 : 0.5;
+        Rect2Dd outline(field.x + inset, field.y + inset, field.width - 2.0 * inset, field.height - 2.0 * inset);
         if (radius > 0.0) ctx->DrawRoundedRectangle(outline, radius);
         else ctx->DrawRectangle(outline);
 
@@ -1528,7 +1551,7 @@ namespace UltraCanvas {
 
     // ===== HANDLE =====
 
-    void UltraCanvasSlider::RenderHandle(const Point2Di &position, IRenderContext *ctx, bool highlighted) {
+    void UltraCanvasSlider::RenderHandle(const Point2Di &position, IRenderContext *ctx, bool highlighted, bool focused) {
         if (style.handleShape == SliderHandleShape::NoHandle) return;
         const bool isVertical = (orientation == SliderOrientation::Vertical);
         const double size = style.handleSize;
@@ -1668,6 +1691,65 @@ namespace UltraCanvas {
                 ctx->DrawCircle(position, handleRadius);
                 break;
         }
+
+        if (focused) {
+            // The rim lies inside the handle's own edge: at either end of the
+            // track the handle touches the slider's edge, and a ring around it
+            // would be cut off there.
+            const double half = FocusRim() / 2.0;
+            ctx->SetStrokeWidth(FocusRim());
+            if (shape == SliderHandleShape::Bar) {
+                // Too slim for a rim: a frame in the clear space beside it
+                Rect2Dd box = boxOf(0.0, 0.0);
+                const double beside = 3.0;
+                if (isVertical) box = Rect2Dd(box.x + half, box.y - beside, box.width - FocusRim(), box.height + 2.0 * beside);
+                else box = Rect2Dd(box.x - beside, box.y + half, box.width + 2.0 * beside, box.height - FocusRim());
+                ctx->SetStrokePaint(FocusRingColorOn(handleColor));
+                ctx->DrawRoundedRectangle(box, boxRadius + beside - half);
+            } else if (isBox) {
+                Rect2Dd box = boxOf(0.0, 0.0);
+                box = Rect2Dd(box.x + half, box.y + half, box.width - FocusRim(), box.height - FocusRim());
+                ctx->SetStrokePaint(FocusRingColorOn(handleColor));
+                if (boxRadius > 0.0) ctx->DrawRoundedRectangle(box, std::max(0.5, boxRadius - half));
+                else ctx->DrawRectangle(box);
+            } else if (isPolygon) {
+                std::vector<Point2Dd> points = outline(0.0, 0.0);
+                const double shrink = std::max(0.0, 1.0 - 2.0 * half / handleRadius);
+                for (Point2Dd& p : points) p = Point2Dd(x + (p.x - x) * shrink, y + (p.y - y) * shrink);
+                ctx->SetStrokePaint(FocusRingColorOn(handleColor));
+                ctx->DrawLinePath(points, true);
+            } else {
+                ctx->SetStrokePaint(FocusRingColorOn(handleColor));
+                ctx->DrawCircle(position, handleRadius - half);
+            }
+        }
+    }
+
+    Color UltraCanvasSlider::FocusRingColorOn(const Color &ground) const {
+        // The colour of the active track unless one is set; where that does
+        // not stand out from what it is drawn on (an amber fill's rim on a
+        // white handle, an accent-coloured handle), the text's.
+        Color ring = style.focusRingColor;
+        if (ring.a == 0) ring = style.activeTrackColor.WithAlpha(255);
+        const double needed = 3.0;   // WCAG 2.2, non-text contrast
+        const double contrast = UltraCanvasTheme::Contrast(ring, ground);
+        if (contrast >= needed || UltraCanvasTheme::Contrast(style.textColor, ground) <= contrast) return ring;
+        return style.textColor;
+    }
+
+    void UltraCanvasSlider::RenderFocusFrame(IRenderContext *ctx, const Rect2Di &frame, double radius) {
+        const double half = FocusRim() / 2.0;
+        // A light line inside the frame, or it would not be seen on a bar
+        // filled in the frame's own colour.
+        ctx->SetStrokeWidth(1.0);
+        ctx->SetStrokePaint(style.handleColor);
+        ctx->DrawRoundedRectangle(Rect2Dd(frame.x + FocusRim() + 0.5, frame.y + FocusRim() + 0.5,
+                                          frame.width - 2.0 * FocusRim() - 1.0,
+                                          frame.height - 2.0 * FocusRim() - 1.0), std::max(0.5, radius - half));
+        ctx->SetStrokeWidth(FocusRim());
+        ctx->SetStrokePaint(FocusRingColorOn(style.handleColor));
+        ctx->DrawRoundedRectangle(Rect2Dd(frame.x + half, frame.y + half,
+                                          frame.width - FocusRim(), frame.height - FocusRim()), radius);
     }
 
     // ===== VALUE DISPLAY =====
@@ -1697,7 +1779,7 @@ namespace UltraCanvas {
                         Point2Dd(anchor.x, box.y + h + tail - 1) };
         }
         ctx->SetFillPaint(style.bubbleColor);
-        ctx->FillRoundedRectangle(box, 4.0);
+        ctx->FillRoundedRectangle(box, ThemeCorners(ThemeRadius::Control));
         ctx->FillLinePath(pointer);
         ctx->SetTextPaint(style.bubbleTextColor);
         ctx->DrawText(text, Point2Dd(box.x + padX, box.y + padY));
@@ -1870,7 +1952,16 @@ namespace UltraCanvas {
         dragStartPos = mousePos;
         isDragging = true;
         hoverPosition = -1;
-        SetFocus(true);
+        if (focusOnClick && !IsFocused()) {
+            const bool shown = GetWindow() != nullptr;
+            SetFocus(true);
+            // The element that lost the focus may have rebuilt the panel the
+            // slider is in (a field that commits what was typed).
+            if (shown && !GetWindow()) {
+                isDragging = false;
+                return true;
+            }
+        }
         // A knob or a ruler is turned by dragging, not set by where the
         // press lands: the value moves with the pointer from where it was.
         if (isRangeMode || !UsesRelativeDrag()) {
@@ -1927,7 +2018,8 @@ namespace UltraCanvas {
     bool UltraCanvasSlider::HandleMouseUp(const UCEvent &event) {
         if (isDragging) {
             isDragging = false;
-            activeHandle = RangeHandle::NoneRange;
+            // The handle just moved is the one the arrow keys move next.
+            if (!IsFocused()) activeHandle = RangeHandle::NoneRange;
             RequestRedraw();
 
             // Report the value the drag settled on. SetValue() hands the
@@ -1964,90 +2056,114 @@ namespace UltraCanvas {
 
     bool UltraCanvasSlider::HandleKeyDown(const UCEvent &event) {
         if (!IsFocused()) return false;
+        // Alt+Left, Ctrl+Home and the like are shortcuts of the window or of
+        // the view around the slider, not steps of its value.
+        if (event.ctrl || event.alt || event.meta) return false;
 
-        float increment = step > 0 ? step : (maxValue - minValue) / 100.0f;
+        const float increment = step > 0 ? step : (maxValue - minValue) / 100.0f;
+        if (isRangeMode) return HandleRangeKey(event, increment);
 
-        if (isRangeMode) {
-            // In range mode, arrows move the active handle (or both)
-            RangeHandle targetHandle = (activeHandle != RangeHandle::NoneRange) ? activeHandle : RangeHandle::Both;
+        switch (event.virtualKey) {
+            case UCKeys::Left:
+            case UCKeys::Down:
+                SetValue(currentValue - increment);
+                return true;
 
-            switch (event.virtualKey) {
-                case UCKeys::Left:
-                case UCKeys::Down:
-                    if (targetHandle == RangeHandle::Lower || targetHandle == RangeHandle::Both) {
-                        SetLowerValue(lowerValue - increment);
-                    }
-                    if (targetHandle == RangeHandle::Upper || targetHandle == RangeHandle::Both) {
-                        SetUpperValue(upperValue - increment);
-                    }
-                    return true;
+            case UCKeys::Right:
+            case UCKeys::Up:
+                SetValue(currentValue + increment);
+                return true;
 
-                case UCKeys::Right:
-                case UCKeys::Up:
-                    if (targetHandle == RangeHandle::Lower || targetHandle == RangeHandle::Both) {
-                        SetLowerValue(lowerValue + increment);
-                    }
-                    if (targetHandle == RangeHandle::Upper || targetHandle == RangeHandle::Both) {
-                        SetUpperValue(upperValue + increment);
-                    }
-                    return true;
+            case UCKeys::Home:
+                SetValue(minValue);
+                return true;
 
-                case UCKeys::Home:
-                    if (targetHandle == RangeHandle::Lower || targetHandle == RangeHandle::Both) {
-                        SetLowerValue(minValue);
-                    }
-                    return true;
+            case UCKeys::End:
+                SetValue(maxValue);
+                return true;
 
-                case UCKeys::End:
-                    if (targetHandle == RangeHandle::Upper || targetHandle == RangeHandle::Both) {
-                        SetUpperValue(maxValue);
-                    }
-                    return true;
+            case UCKeys::PageUp:
+                SetValue(currentValue + increment * 10);
+                return true;
 
-                case UCKeys::Tab:
-                    // Switch active handle
-                    activeHandle = (activeHandle == RangeHandle::Lower) ? RangeHandle::Upper : RangeHandle::Lower;
-                    RequestRedraw();
-                    return true;
+            case UCKeys::PageDown:
+                SetValue(currentValue - increment * 10);
+                return true;
 
-                default:
-                    break;
-            }
-        } else {
-            // Single handle mode - standard behavior
-            switch (event.virtualKey) {
-                case UCKeys::Left:
-                case UCKeys::Down:
-                    SetValue(currentValue - increment);
-                    return true;
-
-                case UCKeys::Right:
-                case UCKeys::Up:
-                    SetValue(currentValue + increment);
-                    return true;
-
-                case UCKeys::Home:
-                    SetValue(minValue);
-                    return true;
-
-                case UCKeys::End:
-                    SetValue(maxValue);
-                    return true;
-
-                case UCKeys::PageUp:
-                    SetValue(currentValue + increment * 10);
-                    return true;
-
-                case UCKeys::PageDown:
-                    SetValue(currentValue - increment * 10);
-                    return true;
-
-                default:
-                    break;
-            }
+            default:
+                return false;
         }
+    }
 
-        return false;
+    bool UltraCanvasSlider::HandleRangeKey(const UCEvent &event, float increment) {
+        // The keys move the active handle, stopped by the other one, or both
+        // when none is active.
+        const float whole = maxValue - minValue;
+        auto move = [&](float delta) {
+            if (activeHandle == RangeHandle::Lower) SetLowerValue(lowerValue + delta);
+            else if (activeHandle == RangeHandle::Upper) SetUpperValue(upperValue + delta);
+            else MoveRange(delta);
+        };
+
+        switch (event.virtualKey) {
+            case UCKeys::Left:
+            case UCKeys::Down:
+                move(-increment);
+                return true;
+
+            case UCKeys::Right:
+            case UCKeys::Up:
+                move(increment);
+                return true;
+
+            case UCKeys::PageUp:
+                move(increment * 10);
+                return true;
+
+            case UCKeys::PageDown:
+                move(-increment * 10);
+                return true;
+
+            case UCKeys::Home:
+                move(-whole);
+                return true;
+
+            case UCKeys::End:
+                move(whole);
+                return true;
+
+            case UCKeys::Tab:
+                return MoveToNextHandle(event.shift);
+
+            default:
+                return false;
+        }
+    }
+
+    bool UltraCanvasSlider::MoveToNextHandle(bool backwards) {
+        // Tab: both handles, the lower, the upper, and on to the next element;
+        // Shift+Tab the same way back. It has to end, or the keyboard could
+        // never leave the slider.
+        RangeHandle next = RangeHandle::NoneRange;
+        bool stays = true;
+        if (activeHandle == RangeHandle::Lower) {
+            if (!backwards) next = RangeHandle::Upper;
+        } else if (activeHandle == RangeHandle::Upper) {
+            if (backwards) next = RangeHandle::Lower;
+            else stays = false;
+        } else {
+            if (!backwards) next = RangeHandle::Lower;
+            else stays = false;
+        }
+        activeHandle = next;
+        RequestRedraw();
+        return stays;
+    }
+
+    void UltraCanvasSlider::MoveRange(float delta) {
+        // As far as the end both can reach: the range keeps its width there.
+        delta = std::max(minValue - lowerValue, std::min(maxValue - upperValue, delta));
+        SetRangeValues(lowerValue + delta, upperValue + delta);
     }
 
 
@@ -2108,6 +2224,7 @@ namespace UltraCanvas {
         s.secondaryTrackColor = r.inkFaint;
         s.histogramColor = r.line;
         s.histogramActiveColor = r.accent.WithAlpha(200);
+        s.focusRingColor = r.focus;
         return s;
     }
 } // namespace UltraCanvas
