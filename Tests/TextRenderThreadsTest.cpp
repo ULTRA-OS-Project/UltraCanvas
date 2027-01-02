@@ -35,6 +35,11 @@
 // aborted in about every second run of six seconds.
 //
 // With a part's name as the argument, that part alone runs.
+//
+// What a build cannot do is skipped: everything where there is no offscreen
+// context, "svgtext" where no SVG is read. ULTRACANVAS_TEST_TEXT_RENDER_REQUIRED
+// in the environment makes that a failure - CI sets it, where a skip would
+// look like a pass.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"     // RegisterBundledFontsWithoutApplication
@@ -44,6 +49,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -161,11 +167,12 @@ int main(int argc, char** argv) {
     std::cout << "TextRenderThreadsTest\n";
     const std::string only = argc > 1 ? argv[1] : "";
     auto runs = [&only](const char* part) { return only.empty() || only == part; };
+    const bool required = std::getenv("ULTRACANVAS_TEST_TEXT_RENDER_REQUIRED") != nullptr;
     // The bundled fonts, so that there are more files than ten on any machine.
     const int bundled = RegisterBundledFontsWithoutApplication();
     if (!DrawRound(0)) {
-        std::cout << "SKIP: no offscreen render context in this build\n";
-        return 0;
+        std::cout << (required ? "FAIL" : "SKIP") << ": no offscreen render context in this build\n";
+        return required ? 1 : 0;
     }
     if (bundled <= 10) {
         // Run away from the build's fonts it passed with the crash still in.
@@ -194,7 +201,8 @@ int main(int argc, char** argv) {
                 return picture && picture->CreatePixmap(width, width * 3 / 4, ImageFitMode::Fill) != nullptr;
             });
         } else {
-            std::cout << "  svgtext: skipped, this build reads no SVG\n";
+            std::cout << (required ? "FAIL: svgtext" : "  svgtext: skipped") << ", this build reads no SVG\n";
+            drawn = !required;
         }
         std::error_code ignored;
         std::filesystem::remove(PathFromUtf8(svg), ignored);

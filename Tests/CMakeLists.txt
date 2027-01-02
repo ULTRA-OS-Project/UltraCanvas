@@ -3634,21 +3634,11 @@ if(TARGET UltraCanvas)
 endif()
 
 # ===== TEXT RENDER THREADS TEST =====
-# Text measured and drawn on five threads at once, in offscreen contexts of
-# their own - the UI thread and the Filer's thumbnail workers - must not
-# crash (UltraFiler's access violation in cairo's glyph lookup, when every
-# context shared one cache of Pango layouts; ChatCube's inside FreeType, when
-# cairo closed a font file another thread was reading). Headless.
-if(TARGET UltraCanvas)
-    message(STATUS "  Building TextRenderThreadsTest...")
-    add_executable(TextRenderThreadsTest ${CMAKE_CURRENT_SOURCE_DIR}/TextRenderThreadsTest.cpp)
-    target_include_directories(TextRenderThreadsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
-    target_compile_features(TextRenderThreadsTest PRIVATE cxx_std_20)
-    target_link_libraries(TextRenderThreadsTest PRIVATE UltraCanvas)
-    set_target_properties(TextRenderThreadsTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    add_test(NAME TextRenderThreadsTest COMMAND TextRenderThreadsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    message(STATUS "    Test registered: TextRenderThreadsTest")
-endif()
+# Text drawn on five threads at once must not crash. Defined in
+# TextRenderThreadsTests.cmake, which the top level also includes on its own
+# (ULTRACANVAS_BUILD_TEXT_RENDER_TESTS) where BUILD_TESTS is off - the Windows
+# and macOS CI rows.
+include(${CMAKE_CURRENT_SOURCE_DIR}/TextRenderThreadsTests.cmake)
 
 # ===== PROGRESS TIME LEFT TEST =====
 # The progress window's time left, from the whole run so far (items and bytes

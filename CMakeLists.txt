@@ -1937,6 +1937,16 @@ if(ULTRACANVAS_BUILD_JXL_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/ImageJxlTests.cmake)
 endif()
 
+# ===== TEXT RENDER THREADS TEST WITHOUT THE FULL SUITE =====
+# TextRenderThreadsTest alone, for builds that leave BUILD_TESTS off (the
+# Windows and macOS CI rows): text drawn on several threads at once crashed on
+# Windows, and each system has font files, font maps and threads of its own.
+option(ULTRACANVAS_BUILD_TEXT_RENDER_TESTS "Build TextRenderThreadsTest without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_TEXT_RENDER_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/TextRenderThreadsTests.cmake)
+endif()
+
 # ===== HEIF / AVIF TEST WITHOUT THE FULL SUITE =====
 # ImageHeifTest alone, for builds that leave BUILD_TESTS off (the macOS and
 # Windows CI rows): the libheif each of them ships has to decode and encode
