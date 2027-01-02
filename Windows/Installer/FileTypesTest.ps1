@@ -119,15 +119,13 @@ function Check-Opens([string]$type, [string]$program, [string]$why) {
   $seen = Open $type -InFiler
   Check "$type in UltraFiler too" ($seen -eq $program) $seen
 }
-# Chosen by the user: still opened by that program without a question, and
-# ours is in the "Open with" menu.
-function Check-Chosen([string]$type, [string]$program, [string]$before) {
-  $now = & "$Work\shell.exe" program $type
-  Check "$type stays with the program chosen for it" ($now -eq $before) "$now, not $before"
-  Check "$type opens without a question" ((Open $type) -ne 'asks') 'asks'
-  $offered = @(& "$Work\shell.exe" offered $type)
-  Check "$type has $(Split-Path -Leaf $program) in Open with" ($offered -contains $program) ($offered -join ', ')
-  Get-Process ([IO.Path]::GetFileNameWithoutExtension($before)) -ErrorAction SilentlyContinue | Stop-Process -Force
+# What Windows does with a type of this computer's own: the program it names,
+# what a double-click does, and the "Open with" menu.
+function Get-State([string]$type) {
+  $program = & "$Work\shell.exe" program $type
+  $seen = Open $type
+  Get-Process ([IO.Path]::GetFileNameWithoutExtension($program)) -ErrorAction SilentlyContinue | Stop-Process -Force
+  "$program, $(if ($seen -eq 'asks') { 'asks' } else { 'does not ask' }), offered: $(@(& "$Work\shell.exe" offered $type) -join ', ')"
 }
 # Offered by another program as well, never chosen: Windows asks, and only
 # UltraFiler goes by the default.
@@ -149,10 +147,14 @@ Set-ItemProperty -Path "$everyone\.docx" -Name '(default)' -Value 'UltraCanvasTe
 New-Item -Path "$classes\.epub" -Force | Set-ItemProperty -Name '(default)' -Value 'UltraCanvasTest.Gone'
 "Before: .md $(Open '.md'), .markdown $(Open '.markdown'), .mkd $(Open '.mkd'), .csv $(Open '.csv'), .json $(Open '.json')"
 Check-Opens '.docx' $other 'its default before'
-# A choice is guarded by a hash, so the test takes one the computer came with.
-$text = & "$Work\shell.exe" program '.txt'
-$textChosen = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.txt\UserChoice'
-"Text files before: $text, chosen: $textChosen"
+# Types of ours a program is chosen for. A choice is guarded by a hash, so the
+# test takes those the computer came with.
+$chosen = @{}
+foreach ($type in '.txt', '.png', '.mp4') {
+  if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$type\UserChoice")) { continue }
+  $chosen[$type] = Get-State $type
+  "$type, chosen: $($chosen[$type])"
+}
 
 function Check-Suite([string]$after) {
   "--- $after"
@@ -162,7 +164,10 @@ function Check-Suite([string]$after) {
   Check-Opens '.epub' "$suite\UltraViewer.exe" 'the program that was its default is gone'
   Check-Opens '.docx' $other 'the default stays, and Windows does not ask'
   Check-Opens '.qoi' $other 'the only one offered stays, and Windows does not ask'
-  if ($textChosen) { Check-Chosen '.txt' "$suite\Texter.exe" $text }
+  foreach ($type in $chosen.Keys) {
+    $now = Get-State $type
+    Check "$type is as it was: the user chose" ($now -eq $chosen[$type]) $now
+  }
   $offered = @(& "$Work\shell.exe" offered '.docx')
   Check '.docx has no second program, which would make Windows ask' ($offered.Count -eq 1) ($offered -join ', ')
   Check-Asked '.md' "$suite\Texter.exe"

@@ -172,17 +172,15 @@ alone:
   another program only offers itself. A choice the user made and another
   program's default still stand.
 - ***Open with*** and *Settings > Apps > Default apps* list ours for the types
-  it takes and for those the user has chosen a program for, whose choice
-  stands. For any other type ours is reached through *Choose another app >
-  Choose an app on your PC*.
+  it takes. For any other type it is reached through *Open with > Choose
+  another app > Choose an app on your PC*.
 
 **Windows asks when two programs want a type.** From Windows 8 on, a second
 program offered for a type (`OpenWithProgids`, *Default apps*) makes Explorer
 put up its chooser instead of starting the default, until the user has picked
-one. No installer can pick for them. So ours is not offered for a type that
-opens in another program nobody chose - a `.docx` keeps starting Word without a
-question - and for Markdown Explorer may ask once, with UltraTexter in the
-list.
+one. No installer can pick for them. So ours is not even offered for a type
+another program opens - a `.docx` keeps starting Word without a question - and
+for Markdown Explorer may ask once, with UltraTexter in the list.
 UltraFiler does not ask: where the shell answers with its chooser,
 `HasDefaultApplication` and `OpenWithDefaultApplication` go by the default the
 type itself names (`OS/MSWindows/UltraCanvasWindowsDefaultProgram.h`).

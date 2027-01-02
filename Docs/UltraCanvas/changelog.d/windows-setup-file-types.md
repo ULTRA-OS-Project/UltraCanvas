@@ -4,9 +4,8 @@
   application's own now register each application for what its desktop entry
   names: it takes the double-click of the types nothing else opens. Markdown
   goes to UltraTexter also where another program only offers itself; Explorer
-  may then ask once. A program that is the default keeps its types, and Windows
-  does not ask about them. So does one the user chose, with ours in *Open
-  with*.
+  may then ask once. A program that is the default, or that the user chose,
+  keeps its types, and Windows does not ask about them.
   - Uninstalling removes only these registrations. With the suite and an
     application's own setup both installed, they pass to the one that stays.
   - `FileAssociations` on Windows goes by the default a type names where the

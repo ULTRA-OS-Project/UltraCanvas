@@ -11,21 +11,20 @@
 ;
 ; Everything is the account's own (HKEY_CURRENT_USER), no administrator rights.
 ; Every type of a program is named in Software\Classes\Applications\<program>,
-; SupportedTypes, which changes nothing for the type. A type it takes, or is
-; offered for, gets
+; SupportedTypes, which changes nothing for the type. A type it takes gets
 ;   - a class, Software\Classes\UltraCanvas.Texter.md: what Explorer calls the
 ;     file, its icon, the command;
 ;   - the class under the type's OpenWithProgids: "Open with" lists it;
 ;   - a line in Software\UltraCanvas\Capabilities\<program>, named in
 ;     Software\RegisteredApplications: Settings > Apps > Default apps lists
 ;     it. This is also the list the uninstaller works from;
-; and one it takes also names the class as its default.
+;   - the class as its default.
 ;
-; Offered without taking it: only where the user has chosen a program, whose
-; choice stands. Without one, Windows 8 and later drop a type's default as
-; soon as a second program is named for it: a double-click on a .docx would
-; ask instead of starting Word, because UltraOffice was installed (measured
-; on Windows Server 2025, FileTypesTest.ps1).
+; None of that for a type it does not take, not even the offer in "Open with":
+; Windows 8 and later ask as soon as a second program is named for a type. A
+; double-click on a .docx would put up the chooser instead of starting Word,
+; because UltraOffice was installed (measured on Windows Server 2025,
+; FileTypesTest.ps1).
 ;
 ; A type is taken only where nothing has it:
 ;   - never where the user chose a program (Explorer's UserChoice, which
@@ -215,9 +214,9 @@ Function RegisterFileType
 
   ; Registered by the other installer's copy of the program, it is ours
   ; already: both copies share the class, which must not name a folder that
-  ; may be removed first. Where the user chose a program, ours is offered -
-  ; and there again, if it is the one chosen and the version installed before
-  ; took it out. Else it is ours or left alone (see the head of this file).
+  ; may be removed first. So it is where the user chose it: the version
+  ; installed before took it out, and it has to be there again. Else the type
+  ; is free or left alone (see the head of this file).
   ReadRegStr $7 HKCU "${UC_CAPABILITIES_KEY}\$1\FileAssociations" $5
   ${If} $7 != $6
     ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoiceLatest\ProgId" "ProgId"
@@ -234,6 +233,8 @@ Function RegisterFileType
         Return
       ${EndIf}
       WriteRegStr HKCU "${UC_CLASSES_KEY}\$5" "" $6
+    ${ElseIf} $7 != $6
+      Return
     ${EndIf}
   ${EndIf}
 
