@@ -1,0 +1,124 @@
+# Windows/Installer/FileTypesTest.ps1
+# Installs the suite's setup and UltraTexter's own, both built around stand-in
+# programs, and opens files the way Explorer does: who starts, and whether
+# Windows asks instead. What the registry holds is the lesser half of it -
+# Windows drops a default as soon as a second program is offered for the type
+# (UltraCanvasFileTypes.nsh), which no reading of the keys shows.
+#
+#   FileTypesTest.ps1 -Programs    writes the stand-ins (dist, app) to -Work
+#   FileTypesTest.ps1              runs the test with -Work\suite.exe, texter.exe
+#
+# For a machine that is thrown away afterwards (.github/workflows/windows-setup.yml):
+# it registers programs for the whole computer.
+# Author: UltraCanvas Framework / ULTRA OS
+param([switch]$Programs, [string]$Work = (Join-Path $env:RUNNER_TEMP 'setup-test'))
+$ErrorActionPreference = 'Stop'
+$log = Join-Path $Work 'started.txt'
+
+if ($Programs) {
+  New-Item -ItemType Directory -Force "$Work\dist", "$Work\app", "$Work\other" | Out-Null
+  # Writes down what it was started as, and with which files.
+  @"
+using System; using System.IO;
+static class StandIn { static void Main(string[] files) {
+  File.AppendAllText(@"$log", System.Reflection.Assembly.GetExecutingAssembly().Location + "|" + string.Join("|", files) + "\n"); } }
+"@ | Set-Content "$Work\standin.cs"
+  # A double-click, and the program Windows names for a type.
+  @'
+using System; using System.Diagnostics; using System.Text; using System.Runtime.InteropServices;
+static class Shell {
+  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+  static extern int AssocQueryStringW(int flags, int what, string type, string extra, StringBuilder text, ref int size);
+  static void Main(string[] a) {
+    if (a[0] == "open") { Process.Start(new ProcessStartInfo(a[1]) { UseShellExecute = true }); return; }
+    int size = 1024; var text = new StringBuilder(size);
+    Console.OutputEncoding = Encoding.UTF8;
+    Console.WriteLine(AssocQueryStringW(0, 2, a[1], null, text, ref size) == 0 ? text.ToString() : "");
+  }
+}
+'@ | Set-Content "$Work\shell.cs"
+  $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+  & $csc /nologo /target:winexe "/out:$Work\other\Other.exe" "$Work\standin.cs"
+  & $csc /nologo "/out:$Work\shell.exe" "$Work\shell.cs"
+  foreach ($name in 'Texter', 'UltraViewer', 'UltraOffice', 'UltraPaint', 'ArtCreator', 'UltraVideo', 'UltraCharMap', 'UltraFiler') {
+    Copy-Item "$Work\other\Other.exe" "$Work\dist\$name.exe"
+  }
+  Copy-Item "$Work\other\Other.exe" "$Work\app\Texter.exe"
+  return
+}
+
+$failures = 0
+function Check([string]$what, [bool]$good, $seen = '') {
+  if ($good) { "ok    $what" } else { "FAIL  $what   <- $seen"; $script:failures++ }
+}
+$suite = Join-Path $Work 'installed suite'
+$own = Join-Path $Work 'installed Texter'
+function Install([string]$setup, [string]$folder) {
+  $p = Start-Process -FilePath (Join-Path $Work $setup) -ArgumentList "/S /D=$folder" -Wait -PassThru   # /D= unquoted, to the end of the line
+  Check "$setup installs" ($p.ExitCode -eq 0) $p.ExitCode
+}
+function Uninstall([string]$folder) {
+  $p = Start-Process -FilePath (Join-Path $folder 'Uninstall.exe') -ArgumentList "/S _?=$folder" -Wait -PassThru
+  Check "uninstalled from $folder" ($p.ExitCode -eq 0) $p.ExitCode
+}
+# Opens a file of the type: the program that started, 'asks', or 'nothing'.
+function Open([string]$type) {
+  $file = Join-Path $Work "Ünï notes ไทย$type"
+  Set-Content -LiteralPath $file 'x'
+  Remove-Item $log -ErrorAction SilentlyContinue
+  Get-Process OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force
+  # In a process of its own: where Windows asks, the call may not return.
+  $opener = Start-Process -FilePath "$Work\shell.exe" -ArgumentList 'open', "`"$file`"" -PassThru -WindowStyle Hidden
+  $until = (Get-Date).AddSeconds(8)
+  do { Start-Sleep -Milliseconds 200 } until ((Test-Path $log) -or (Get-Process OpenWith -ErrorAction SilentlyContinue) -or (Get-Date) -gt $until)
+  Start-Sleep -Milliseconds 200
+  $seen = if (Test-Path $log) { (Get-Content $log -Raw -Encoding utf8).Trim() } elseif (Get-Process OpenWith -ErrorAction SilentlyContinue) { 'asks' } else { 'nothing' }
+  Get-Process OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force
+  if (-not $opener.HasExited) { Stop-Process -Id $opener.Id -Force -ErrorAction SilentlyContinue }
+  if ($seen.EndsWith("|$file")) { $seen.Substring(0, $seen.Length - $file.Length - 1) } else { $seen }
+}
+function Check-Opens([string]$type, [string]$program, [string]$why) {
+  $seen = Open $type
+  Check "$type opens in $(Split-Path -Leaf $program): $why" ($seen -eq $program) $seen
+}
+
+$classes = 'HKCU:\Software\Classes'
+$everyone = 'HKLM:\Software\Classes'
+$other = "$Work\other\Other.exe"
+New-Item -Path "$everyone\UltraCanvasTest.Other\shell\open\command" -Force | Set-ItemProperty -Name '(default)' -Value "`"$other`" `"%1`""
+foreach ($type in '.docx', '.qoi', '.mkd') {
+  New-Item -Path "$everyone\$type\OpenWithProgids" -Force | New-ItemProperty -Name 'UltraCanvasTest.Other' -Value '' -Force | Out-Null
+}
+Set-ItemProperty -Path "$everyone\.docx" -Name '(default)' -Value 'UltraCanvasTest.Other'
+New-Item -Path "$classes\.epub" -Force | Set-ItemProperty -Name '(default)' -Value 'UltraCanvasTest.Gone'
+"Before: .md $(Open '.md'), .markdown $(Open '.markdown'), .mkd $(Open '.mkd'), .csv $(Open '.csv'), .json $(Open '.json')"
+Check-Opens '.docx' $other 'its default before'
+
+function Check-Suite([string]$after) {
+  "--- $after"
+  Check-Opens '.markdown' "$suite\Texter.exe" 'nothing opened it'
+  Check-Opens '.ultravideo' "$suite\UltraVideo.exe" 'nothing opened it'
+  Check-Opens '.exr' "$suite\UltraViewer.exe" 'the first of two of ours'
+  Check-Opens '.epub' "$suite\UltraViewer.exe" 'the program that was its default is gone'
+  Check-Opens '.docx' $other 'the default stays, and Windows does not ask'
+  Check-Opens '.qoi' $other 'the only one offered stays, and Windows does not ask'
+  "      .md $(Open '.md'), .mkd $(Open '.mkd'), .csv $(Open '.csv'), .json $(Open '.json')"
+}
+Install 'suite.exe' $suite
+Check-Suite 'the suite installed'
+Install 'suite.exe' $suite
+Check-Suite 'installed again'
+Install 'texter.exe' $own
+Check-Opens '.markdown' "$own\Texter.exe" 'installed last'
+Uninstall $own
+Check-Suite "UltraTexter's own setup removed again"
+Uninstall $suite
+'--- uninstalled'
+Check-Opens '.docx' $other 'its default'
+Check-Opens '.qoi' $other 'the only one offered'
+"      .md $(Open '.md'), .markdown $(Open '.markdown'), .mkd $(Open '.mkd')"
+$left = @(Get-ChildItem $classes | Where-Object { $_.PSChildName -like 'UltraCanvas.*' } | ForEach-Object PSChildName)
+Check 'no class of ours is left' ($left.Count -eq 0) ($left -join ', ')
+Check 'nor the list of them' (-not (Test-Path 'HKCU:\Software\UltraCanvas\Capabilities'))
+"failures: $failures"
+if ($failures) { exit 1 }

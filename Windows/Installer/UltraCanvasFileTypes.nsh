@@ -201,19 +201,30 @@ FunctionEnd
 Function RegisterFileType
   StrCpy $3 $INSTDIR
   StrCpy $6 "UltraCanvas.$1$5"
-  ${If} $9 != ""
+  WriteRegStr HKCU "${UC_CLASSES_KEY}\Applications\$1.exe\SupportedTypes" $5 ""
+
+  ; Nothing more than that where the type is somebody else's, or another
+  ; program's of ours (see the head of this file). Registered by the other
+  ; installer's copy of the program, it is ours already: both copies share
+  ; the class, which must not name a folder that may be removed first.
+  ReadRegStr $7 HKCU "${UC_CAPABILITIES_KEY}\$1\FileAssociations" $5
+  ${If} $7 != $6
+    ${If} $9 == ""
+      Return
+    ${EndIf}
     Call TypeIsFree
     Pop $7
-    ${If} $7 == "1"
-      WriteRegStr HKCU "${UC_CLASSES_KEY}\$5" "" $6
+    ${If} $7 != "1"
+      Return
     ${EndIf}
+    WriteRegStr HKCU "${UC_CLASSES_KEY}\$5" "" $6
   ${EndIf}
+
   WriteRegStr HKCU "${UC_CLASSES_KEY}\$6" "" "$8"
   ReadRegStr $7 HKCU "${UC_CAPABILITIES_KEY}\$1" "ApplicationName"
   WriteRegStr HKCU "${UC_CLASSES_KEY}\$6\Application" "ApplicationName" "$7"
   Call PlaceFileClass
   WriteRegStr HKCU "${UC_CLASSES_KEY}\$5\OpenWithProgids" $6 ""
-  WriteRegStr HKCU "${UC_CLASSES_KEY}\Applications\$1.exe\SupportedTypes" $5 ""
   WriteRegStr HKCU "${UC_CAPABILITIES_KEY}\$1\FileAssociations" $5 $6
 FunctionEnd
 
@@ -259,10 +270,13 @@ FunctionEnd
 ; Pushes "1" when $6 may become the default for files ending in $5, else
 ; "0"; $9 is "free" or "own".
 Function TypeIsFree
-  ; Chosen by the user: in "Open with" or in Settings.
-  ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoice" "ProgId"
-  StrCmp $7 "" 0 taken
+  ; Chosen by the user: in "Open with" or in Settings. Chosen was our class,
+  ; taken out with the version installed before: it has to be there again.
   ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoiceLatest\ProgId" "ProgId"
+  ${If} $7 == ""
+    ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoice" "ProgId"
+  ${EndIf}
+  StrCmp $7 $6 free
   StrCmp $7 "" 0 taken
 
   ; The default. One whose class is gone - its program was uninstalled -
