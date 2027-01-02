@@ -118,6 +118,18 @@ them by libav. `broughtBy` names the one that helps, from the list in
 the format is in no set, the set is installed already, or the program is a
 package that brought its own GStreamer and cannot load the system's codecs.
 
+`CheckMediaFormats()` asks the same about the computer instead of a clip: each
+kind of video people have, the file endings, and the decoders missing for it
+(none: it plays). It may take a second the first time, so call it on a worker
+thread. It is what Apps/UltraDrivers shows, and is empty where the system cannot
+be asked - everywhere but Linux.
+
+```cpp
+for (const MediaFormatSupport& kind : CheckMediaFormats()) {
+    // kind.name ("Windows Media"), kind.files (".wmv, .asf"), kind.missing
+}
+```
+
 Linux reports both tracks; Windows the picture's, where the clip has a sound
 (without one it does not open). macOS, iOS and Android name no format: a clip
 they cannot play ends in `onError` with the system's own reason.
@@ -351,6 +363,11 @@ reason. When nothing plays, the bar is greyed and does nothing, as with no
 clip. When only the sound cannot be decoded the picture plays and a line above
 it says so, shown and hidden with the bar. `GetStageMessage()` returns what the
 surface says, empty with a picture; a host needs no message of its own.
+
+Where a package brings the decoder and UltraDrivers is there (beside the
+program or on the PATH; Linux), an Install button stands under that reason, or
+at the end of the line about the sound, and opens it. `OffersInstall()` says
+whether it is shown. The clip has to be opened again after the installation.
 
 **The clip's end.** The element's `onEnded` comes on the UI thread, from the
 event loop, so it may load the next clip, change a label or destroy the

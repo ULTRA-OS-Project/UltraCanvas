@@ -5,6 +5,7 @@
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSingleInstance.h"
@@ -29,13 +30,27 @@ constexpr int kWidth = 860;
 constexpr int kHeight = 640;
 constexpr int kPagesWidth = 210;
 constexpr int kButtonWidth = 130;
-constexpr int kRowText = 420;        // beside one button
+constexpr int kSymbolSize = 24;
+constexpr int kRowText = 384;        // beside the symbol and one button
 constexpr const char* kTestPage = "/usr/share/cups/data/default-testpage.pdf";
 
 std::string JoinComma(const std::vector<std::string>& parts) {
     std::string out;
     for (const std::string& part : parts) out += (out.empty() ? "" : ", ") + part;
     return out;
+}
+
+// The packages that bring what is missing for the videos, or the sound files.
+std::vector<std::string> MissingPackages(const std::vector<MediaFormatSupport>& formats, bool sound) {
+    std::vector<std::string> packages;
+    for (const MediaFormatSupport& format : formats) {
+        if (format.sound != sound) continue;
+        for (const MissingVideoDecoder& decoder : format.missing)
+            if (!decoder.broughtBy.empty() &&
+                std::find(packages.begin(), packages.end(), decoder.broughtBy) == packages.end())
+                packages.push_back(decoder.broughtBy);
+    }
+    return packages;
 }
 
 } // namespace
@@ -58,6 +73,7 @@ bool UltraDriversWindow::Create(const std::string& startPage) {
     shell_.tree->SetBorders(0);
     shell_.tree->SetRowHeight(32);
     shell_.AddSection(kPageVideos, Tr("Videos"), "UltraDrivers/videos.svg");
+    shell_.AddSection(kPageSounds, Tr("Sound files"), "UltraDrivers/sounds.svg");
     shell_.AddSection(kPageDevices, Tr("Printers and scanners"), "UltraDrivers/devices.svg");
     shell_.AddSection(kPageDrivers, Tr("All drivers"), "UltraDrivers/drivers.svg");
 
@@ -65,6 +81,10 @@ bool UltraDriversWindow::Create(const std::string& startPage) {
     AddNote(videos_, "ud-videos-note",
             Tr("What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. "
                "A video that is playing now has to be opened again."));
+    sounds_ = MakePage("ud-sounds", Tr("Sound files"), Tr("Which kinds of sound file this computer plays:"), true);
+    AddNote(sounds_, "ud-sounds-note",
+            Tr("This is for every program that plays sound with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, "
+               "FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files."));
     devices_ = MakePage("ud-devices", Tr("Printers and scanners"),
                         Tr("The printers and scanners connected to this computer:"), true);
     AddNote(devices_, "ud-devices-note",
@@ -76,7 +96,7 @@ bool UltraDriversWindow::Create(const std::string& startPage) {
             canInstall_ ? Tr("All of these are free software from your system's own package sources.")
                         : Tr("UltraDrivers can install on Debian and the systems made from it, such as Ubuntu, Linux Mint "
                              "and ULTRA OS. On this system, install what is missing with its own package program."));
-    for (const auto& [id, page] : { std::pair{ kPageVideos, &videos_ }, { kPageDevices, &devices_ },
+    for (const auto& [id, page] : { std::pair{ kPageVideos, &videos_ }, { kPageSounds, &sounds_ }, { kPageDevices, &devices_ },
                                     { kPageDrivers, &drivers_ } }) {
         shell_.AddPage(id, page->page);
         shell_.resets[id] = { Tr("Look again"), 130, [this]() { Refresh(Tr("Looking at this computer...")); } };
@@ -184,15 +204,14 @@ void UltraDriversWindow::ShowStatus(const std::string& text, double fraction) {
 void UltraDriversWindow::Refresh(const std::string& message) {
     RunJob(message, [this]() -> std::function<void()> {
         auto found = std::make_shared<Found>();
-        found->videos = CheckVideoFormats();
+        found->formats = CheckMediaFormats();
         Computer computer = ReadComputer();
         found->devices = JudgeDevices(computer);
         found->packages = std::move(computer.packages);
-        std::vector<std::string> missing;
-        for (const VideoFormatSupport& video : found->videos)
-            for (const MissingVideoDecoder& decoder : video.missing)
-                if (!decoder.broughtBy.empty()) missing.push_back(decoder.broughtBy);
-        if (!missing.empty()) found->missingDownload = MeasureDownload(missing);
+        for (const bool sound : { false, true }) {
+            const std::vector<std::string> missing = MissingPackages(found->formats, sound);
+            if (!missing.empty()) (sound ? found->soundDownload : found->videoDownload) = MeasureDownload(missing);
+        }
         return [this, found]() { Apply(std::move(*found)); };
     });
 }
@@ -200,7 +219,8 @@ void UltraDriversWindow::Refresh(const std::string& message) {
 void UltraDriversWindow::Apply(Found found) {
     found_ = std::move(found);
     actions_.clear();
-    FillVideos();
+    FillFormats(false);
+    FillFormats(true);
     FillDevices();
     FillDrivers();
 }
@@ -220,11 +240,11 @@ void UltraDriversWindow::Install(const std::vector<std::string>& packages) {
         });
         return [this, outcome]() {
             if (outcome.refused) {
-                ShowStatus(Tr("Nothing was installed: the password was not given."));
+                ShowStatus(Tr("Nothing was changed: the password was not given."));
                 return;
             }
             if (!outcome.ok)
-                UltraCanvasDialogManager::ShowError(Tr("The installation did not work. The system says:") + "\n\n" + outcome.error,
+                UltraCanvasDialogManager::ShowError(Tr("This did not work. The system says:") + "\n\n" + outcome.error,
                                                     "UltraDrivers", nullptr, shell_.window.get());
             Refresh(Tr("Looking at this computer..."));
         };
@@ -238,12 +258,11 @@ void UltraDriversWindow::SetUp(const Device& device) {
         const Outcome outcome = SetUpPrinter(device.serial, device.queue, device.driver);
         return [this, outcome, device]() {
             if (outcome.refused) {
-                ShowStatus(Tr("The printer was not set up: the password was not given."));
+                ShowStatus(Tr("Nothing was changed: the password was not given."));
                 return;
             }
             if (!outcome.ok)
-                UltraCanvasDialogManager::ShowError(TrF("{0} could not be set up. The system says:", device.name) + "\n\n" +
-                                                        outcome.error,
+                UltraCanvasDialogManager::ShowError(Tr("This did not work. The system says:") + "\n\n" + outcome.error,
                                                     "UltraDrivers", nullptr, shell_.window.get());
             Refresh(Tr("Looking at this computer..."));
         };
@@ -255,7 +274,7 @@ void UltraDriversWindow::PrintTestPage(const std::string& queue) {
         const ProcessOutput out = RunProcessCaptured({ FindTool("lp"), "-d", queue, kTestPage }, {});
         return [this, out]() {
             if (out.Succeeded()) ShowStatus(Tr("The test page is on its way to the printer."));
-            else UltraCanvasDialogManager::ShowError(Tr("The test page could not be printed. The system says:") + "\n\n" +
+            else UltraCanvasDialogManager::ShowError(Tr("This did not work. The system says:") + "\n\n" +
                                                          (out.started ? out.standardError : out.error),
                                                      "UltraDrivers", nullptr, shell_.window.get());
         };
@@ -264,13 +283,21 @@ void UltraDriversWindow::PrintTestPage(const std::string& queue) {
 
 // ===== THE PAGES =====
 
-void UltraDriversWindow::AddRow(const Box& body, const std::string& name, const std::string& text,
+void UltraDriversWindow::AddRow(const Box& body, Mark mark, const std::string& name, const std::string& text,
                                 const std::string& buttonText, std::function<void()> onClick,
                                 const std::string& secondText, std::function<void()> onSecond) {
     const std::string id = body->GetIdentifier() + "-row" + std::to_string(body->GetChildren().size());
     const int width = kRowText - (secondText.empty() ? 0 : kButtonWidth + 12) + (buttonText.empty() ? kButtonWidth + 12 : 0);
     auto card = MakeCard(id);
     card->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    if (mark != Mark::Unmarked) {
+        const char* picture = mark == Mark::Works ? "works" : mark == Mark::Missing ? "missing" : mark == Mark::NoHelp ? "none" : "off";
+        auto symbol = std::make_shared<UltraCanvasImageElement>(id + "-state", 0, 0, kSymbolSize, kSymbolSize);
+        symbol->LoadFromFile(IconPath(std::string("UltraDrivers/state-") + picture + ".svg"));
+        symbol->SetFitMode(ImageFitMode::Contain);
+        symbol->layoutItem.SetFlexShrink(0);
+        card->AddChild(symbol);
+    }
     auto texts = std::make_shared<UltraCanvasContainer>(id + "-texts");
     texts->layout.SetFlexColumn().SetFlexGap(3).SetFlexAlignItems(CSSLayout::AlignItems::Start);
     texts->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -288,48 +315,37 @@ void UltraDriversWindow::AddRow(const Box& body, const std::string& name, const 
     body->AddChild(card);
 }
 
-std::vector<std::string> UltraDriversWindow::MissingVideoPackages() const {
-    std::vector<std::string> packages;
-    for (const VideoFormatSupport& video : found_.videos)
-        for (const MissingVideoDecoder& decoder : video.missing)
-            if (!decoder.broughtBy.empty() &&
-                std::find(packages.begin(), packages.end(), decoder.broughtBy) == packages.end())
-                packages.push_back(decoder.broughtBy);
-    return packages;
-}
-
-void UltraDriversWindow::FillVideos() {
-    const Box& body = videos_.body;
+void UltraDriversWindow::FillFormats(bool sound) {
+    const Box& body = (sound ? sounds_ : videos_).body;
     body->ClearChildren();
-    const std::vector<std::string> missing = MissingVideoPackages();
+    const std::vector<std::string> missing = MissingPackages(found_.formats, sound);
     if (!missing.empty() && canInstall_) {
         std::string what = JoinComma(missing);
-        if (found_.missingDownload > 0)
-            what += " - " + TrF("{0} to download", UltraLocalisation::FormatFileSize(found_.missingDownload));
-        AddRow(body, Tr("Play all of them"), what, Tr("Install all"), [this, missing]() { Install(missing); });
+        if (const uint64_t size = sound ? found_.soundDownload : found_.videoDownload)
+            what += " - " + TrF("{0} to download", UltraLocalisation::FormatFileSize(size));
+        AddRow(body, Mark::Unmarked, Tr("Play all of them"), what, Tr("Install all"), [this, missing]() { Install(missing); });
     }
+    std::vector<MediaFormatSupport> formats;
+    for (const MediaFormatSupport& format : found_.formats)
+        if (format.sound == sound) formats.push_back(format);
     // What is missing first.
-    std::vector<VideoFormatSupport> videos = found_.videos;
-    std::stable_partition(videos.begin(), videos.end(), [](const VideoFormatSupport& v) { return !v.missing.empty(); });
-    for (const VideoFormatSupport& video : videos) {
-        if (video.missing.empty()) {
-            AddRow(body, video.name, (video.files.empty() ? "" : video.files + " - ") + Tr("plays"), "", {});
+    std::stable_partition(formats.begin(), formats.end(), [](const MediaFormatSupport& f) { return !f.missing.empty(); });
+    for (const MediaFormatSupport& format : formats) {
+        const std::string files = format.files.empty() ? "" : format.files + " - ";
+        if (format.missing.empty()) {
+            AddRow(body, Mark::Works, format.name, files + Tr("plays"), "", {});
             continue;
         }
-        std::vector<std::string> formats, packages;
-        for (const MissingVideoDecoder& decoder : video.missing) {
-            formats.push_back(decoder.format);
-            if (!decoder.broughtBy.empty() &&
-                std::find(packages.begin(), packages.end(), decoder.broughtBy) == packages.end())
-                packages.push_back(decoder.broughtBy);
-        }
-        std::string text = (video.files.empty() ? "" : video.files + " - ") + TrF("missing: {0}", JoinComma(formats));
+        std::vector<std::string> lacks;
+        for (const MissingVideoDecoder& decoder : format.missing) lacks.push_back(decoder.format);
+        const std::vector<std::string> packages = MissingPackages({ format }, sound);
+        std::string text = files + TrF("missing: {0}", JoinComma(lacks));
         if (!canInstall_ && !packages.empty()) text += "\n" + TrF("Package: {0}", JoinComma(packages));
-        AddRow(body, video.name, text, canInstall_ && !packages.empty() ? Tr("Install") : "",
-               [this, packages]() { Install(packages); });
+        AddRow(body, packages.empty() ? Mark::NoHelp : Mark::Missing, format.name, text,
+               canInstall_ && !packages.empty() ? Tr("Install") : "", [this, packages]() { Install(packages); });
     }
-    if (found_.videos.empty())
-        AddRow(body, Tr("This system does not say which videos it plays."), "", "", {});
+    if (formats.empty())
+        AddRow(body, Mark::Unmarked, Tr("This system does not say what it plays."), "", "", {});
     body->InvalidateLayout();
 }
 
@@ -339,8 +355,10 @@ void UltraDriversWindow::FillDevices() {
     for (const Device& device : found_.devices) {
         std::string text = DescribeDevice(device), button, second;
         std::function<void()> action, secondAction;
+        Mark mark = Mark::Missing;
         switch (device.state) {
             case DeviceState::Ready:
+                mark = Mark::Works;
                 if (!device.queue.empty() && !FindTool("lp").empty() && std::filesystem::exists(kTestPage)) {
                     button = Tr("Test page");
                     action = [this, queue = device.queue]() { PrintTestPage(queue); };
@@ -361,7 +379,10 @@ void UltraDriversWindow::FillDevices() {
                 }
                 break;
             case DeviceState::WorksAlone:
+                mark = Mark::Works;
+                break;
             case DeviceState::NoDriver:
+                mark = Mark::NoHelp;
                 break;
         }
         if ((device.state == DeviceState::NoDriver || device.state == DeviceState::NeedsMakersFile) &&
@@ -369,10 +390,10 @@ void UltraDriversWindow::FillDevices() {
             second = Tr("Maker's website");
             secondAction = [url = device.website]() { OpenURL(url); };
         }
-        AddRow(body, device.name, text, button, action, second, secondAction);
+        AddRow(body, mark, device.name, text, button, action, second, secondAction);
     }
     if (found_.devices.empty())
-        AddRow(body, Tr("No printer or scanner was found."), "", "", {});
+        AddRow(body, Mark::Unmarked, Tr("No printer or scanner was found."), "", "", {});
     body->InvalidateLayout();
 }
 
@@ -382,7 +403,7 @@ void UltraDriversWindow::FillDrivers() {
     for (const DriverSet& set : DriverSets()) {
         const auto found = found_.packages.find(set.package);
         const bool installed = found != found_.packages.end() && found->second == PackageState::Installed;
-        AddRow(body, set.maker.empty() ? set.what : set.maker + " - " + set.what,
+        AddRow(body, installed ? Mark::Works : Mark::Off, set.maker.empty() ? set.what : set.maker + " - " + set.what,
                set.package + (installed ? " - " + Tr("installed") : ""),
                !installed && canInstall_ ? Tr("Install") : "", [this, package = set.package]() { Install({ package }); });
     }

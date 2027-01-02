@@ -126,6 +126,7 @@ Recommends:
  gstreamer1.0-plugins-ugly,
  gvfs-backends,
  libnss-mdns,
+ libsane-hpaio,
  pipewire-alsa,
  pipewire-pulse,
  power-profiles-daemon,

@@ -66,6 +66,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # into a text or copied.
 # QRreader reads the QR code in a picture and opens its link; built only with
 # the QR decoder (zbar).
+# UltraDrivers installs the codecs and the printer and scanner drivers this
+# computer lacks; the video player's Install button starts it by name.
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
 # UltraAffiliates is the store's affiliate programme: links, numbers, payouts.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
@@ -78,7 +80,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
       UltraAuthenticator UltraAccount UltraAffiliates UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader)
+      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader UltraDrivers)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.

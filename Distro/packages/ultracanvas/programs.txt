@@ -25,6 +25,7 @@ ultraos-apps-core UltraStore
 ultraos-apps-core UltraAccount
 ultraos-apps-core FontFinder
 ultraos-apps-core QRreader
+ultraos-apps-core UltraDrivers
 
 ultraos-apps-media UltraPaint
 ultraos-apps-media ArtCreator

@@ -18,10 +18,11 @@
 #   /usr/lib/ultraos/share               links to /usr/share/ultraos
 #   /usr/share/ultraos/{media,Docs,DemoApp}
 #   /usr/share/applications, /usr/share/icons, /usr/share/mime
+#   /usr/share/polkit-1/actions          UltraDrivers' password question
 set -euo pipefail
 
 if [ $# -ne 3 ]; then
-    sed -n '2,23s/^# \{0,1\}//p' "$0"
+    sed -n '2,24s/^# \{0,1\}//p' "$0"
     exit 2
 fi
 source_tree=$(cd "$1" && pwd)
@@ -133,6 +134,13 @@ rm -rf "$data/Docs/Research" "$data/Docs/VideoScripts"
 find "$data" -type d -name changelog.d -prune -exec rm -rf {} +
 find "$data" -type f -exec chmod 644 {} +
 find "$data" -type d -exec chmod 755 {} +
+# The script UltraDrivers runs as the administrator, and the question polkit
+# asks for it. The path in the action is the one it has here.
+helper=media/UltraDrivers/ultradrivers-helper
+chmod 755 "$data/$helper"
+action="$source_tree/Apps/UltraDrivers/org.ultraos.ultradrivers.policy"
+grep -qF ">/usr/share/ultraos/$helper<" "$action" || fail "$action names another path than /usr/share/ultraos/$helper"
+install -Dm644 "$action" "$output/ultraos-apps-core/usr/share/polkit-1/actions/$(basename "$action")"
 
 types=$(find "$source_tree/Apps" -name '*-mimetypes.xml')
 for file in $types; do

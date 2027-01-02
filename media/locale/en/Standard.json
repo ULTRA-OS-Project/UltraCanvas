@@ -814,6 +814,7 @@
   "Document information": "Document information",
   "Document navigator": "Document navigator",
   "Documents": "Documents",
+  "Dolby Digital and DTS sound": "Dolby Digital and DTS sound",
   "Don't Save": "Don't Save",
   "Done": "Done",
   "Dotted": "Dotted",
@@ -1636,6 +1637,7 @@
     "one": "Moving {n} item to the Trash",
     "other": "Moving {n} items to the Trash"
   },
+  "MPEG and TV recordings": "MPEG and TV recordings",
   "multi-page document": "multi-page document",
   "Multi-page TIFF": "Multi-page TIFF",
   "Multiple": "Multiple",
@@ -2610,6 +2612,7 @@
   "Total": "Total",
   "Totals": "Totals",
   "Tracked changes": "Tracked changes",
+  "Tracker music": "Tracker music",
   "Tracks": "Tracks",
   "transition|Cross fade": "Cross fade",
   "transition|Fade out/in": "Fade out/in",

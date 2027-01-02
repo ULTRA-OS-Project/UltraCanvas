@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraDrivers, a row's state: not installed, and nothing asks for it. For either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <circle cx="12" cy="12" r="9.5" fill="none" stroke="#8a93a0" stroke-width="2"/>
+</svg>

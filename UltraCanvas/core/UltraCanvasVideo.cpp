@@ -28,9 +28,9 @@ std::string DescribeMissingVideoDecoders(const std::vector<MissingVideoDecoder>&
     return text;
 }
 
-std::vector<VideoFormatSupport> CheckVideoFormats() {
+std::vector<MediaFormatSupport> CheckMediaFormats() {
     IVideoBackend* backend = GetVideoBackend();
-    return backend ? backend->CheckFormats() : std::vector<VideoFormatSupport>{};
+    return backend ? backend->CheckFormats() : std::vector<MediaFormatSupport>{};
 }
 
 std::shared_ptr<UCVideoFrame> UCVideoFrame::FromRGBA(const uint8_t* pixels,

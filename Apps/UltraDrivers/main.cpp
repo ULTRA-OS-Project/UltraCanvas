@@ -4,6 +4,7 @@
 //
 //   UltraDrivers               the window, on the videos
 //   UltraDrivers --videos      the same
+//   UltraDrivers --sounds      on the sound files
 //   UltraDrivers --devices     on the printers and scanners
 //   UltraDrivers --drivers     on the list of all drivers
 //   UltraDrivers --list        what was found, as text, without a window
@@ -43,6 +44,7 @@ void PrintUsage(const char* prog) {
     std::cout << "UltraDrivers - codecs for videos, drivers for printers and scanners.\n"
               << "Usage: " << prog << " [options]\n"
               << "  --videos       open on the kinds of video (the default)\n"
+              << "  --sounds       open on the kinds of sound file\n"
               << "  --devices      open on the printers and scanners\n"
               << "  --drivers      open on the list of all drivers\n"
               << "  --list         print what was found and quit\n"
@@ -52,10 +54,13 @@ void PrintUsage(const char* prog) {
 
 void PrintList() {
     std::cout << "Videos\n";
-    for (const VideoFormatSupport& video : CheckVideoFormats()) {
-        std::cout << "  " << video.name << (video.files.empty() ? "" : " (" + video.files + ")") << ": "
-                  << (video.missing.empty() ? "plays" : "missing");
-        for (const MissingVideoDecoder& decoder : video.missing)
+    bool sounds = false;
+    for (const MediaFormatSupport& format : CheckMediaFormats()) {
+        if (format.sound && !sounds) std::cout << "Sound files\n";
+        sounds = format.sound;
+        std::cout << "  " << format.name << (format.files.empty() ? "" : " (" + format.files + ")") << ": "
+                  << (format.missing.empty() ? "plays" : "missing");
+        for (const MissingVideoDecoder& decoder : format.missing)
             std::cout << " [" << decoder.format << (decoder.broughtBy.empty() ? "" : " <- " + decoder.broughtBy) << "]";
         std::cout << "\n";
     }
@@ -95,6 +100,7 @@ int main(int argc, char* argv[]) {
             return EXIT_SUCCESS;
         }
         if (a == "--videos") page = UltraDrivers::kPageVideos;
+        else if (a == "--sounds") page = UltraDrivers::kPageSounds;
         else if (a == "--devices") page = UltraDrivers::kPageDevices;
         else if (a == "--drivers") page = UltraDrivers::kPageDrivers;
         else if (a == "--list") list = true;

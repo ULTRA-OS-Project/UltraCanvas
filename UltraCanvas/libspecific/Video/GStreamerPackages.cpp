@@ -37,11 +37,11 @@ const PluginSet kSets[] = {
       "audio/x-wav; audio/x-rf64; audio/x-au; "
       "video/x-vp8; video/x-vp9; image/jpeg; image/png; "
       "audio/mpeg, mpegversion=(int)1; audio/x-flac; audio/x-speex; audio/x-wavpack; "
-      "audio/x-alaw; audio/x-mulaw" },
+      "audio/x-alaw; audio/x-mulaw; audio/x-amr-nb-sh; audio/x-amr-wb-sh" },
 
     { "libav", "libav",
-      "application/mxf; application/gxf; video/x-ivf; video/x-nsv; video/x-pva; video/x-4xm; "
-      "audio/x-aiff; audio/x-voc; audio/x-ttafile; "
+      "application/gxf; video/x-ivf; video/x-nsv; video/x-pva; video/x-4xm; "
+      "audio/x-aiff; audio/x-voc; audio/x-ttafile; application/x-ape; "
       "video/x-h264; video/x-h265; video/mpeg, systemstream=(boolean)false; "
       "video/x-h261; video/x-h263; video/x-intel-h263; video/x-divx; video/x-msmpeg; "
       "video/x-wmv; video/x-pn-realvideo; video/x-svq; video/x-indeo; video/x-cinepak; "
@@ -72,9 +72,9 @@ const PluginSet kSets[] = {
       "audio/x-sid" },
 
     { "plugins-bad", "mpegtsdemux",
-      "video/mpegts; video/mpeg, systemstream=(boolean)true; video/x-cdxa; "
+      "video/mpegts; video/mpeg, systemstream=(boolean)true; video/x-cdxa; application/mxf; "
       "application/x-hls; application/dash+xml; application/vnd.ms-sstr+xml; "
-      "video/x-av1; image/webp; image/x-exr; audio/x-sbc; audio/x-siren" },
+      "video/x-av1; image/webp; image/x-exr; audio/x-sbc; audio/x-siren; audio/x-mod" },
 };
 
 const PluginSet* SetFor(const GstCaps* caps) {

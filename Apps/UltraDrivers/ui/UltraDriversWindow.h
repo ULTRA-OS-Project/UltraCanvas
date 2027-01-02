@@ -33,6 +33,7 @@ class UltraCanvasGaugeDiagramElement;
 namespace UltraDrivers {
 
 inline constexpr const char* kPageVideos = "videos";
+inline constexpr const char* kPageSounds = "sounds";
 inline constexpr const char* kPageDevices = "devices";
 inline constexpr const char* kPageDrivers = "drivers";
 
@@ -51,22 +52,25 @@ private:
 
     // What a look at the computer found.
     struct Found {
-        std::vector<UltraCanvas::VideoFormatSupport> videos;
+        std::vector<UltraCanvas::MediaFormatSupport> formats;
         std::vector<Device> devices;
         PackageStates packages;
-        uint64_t missingDownload = 0;   // of all missing video packages
+        uint64_t videoDownload = 0;     // of all packages missing for videos
+        uint64_t soundDownload = 0;     // and for sound files
     };
 
     void Refresh(const std::string& message);
     void Apply(Found found);
-    void FillVideos();
+    void FillFormats(bool sound);
     void FillDevices();
     void FillDrivers();
-    // A card with a name, a line under it and, when given, a button.
-    void AddRow(const Box& body, const std::string& name, const std::string& text, const std::string& buttonText,
+    // What the symbol in front of a row says. Off: not installed, and nothing
+    // connected asks for it; Unmarked: no symbol.
+    enum class Mark { Unmarked, Works, Missing, NoHelp, Off };
+    // A card with its symbol, a name, a line under it and, when given, a button.
+    void AddRow(const Box& body, Mark mark, const std::string& name, const std::string& text, const std::string& buttonText,
                 std::function<void()> onClick, const std::string& secondText = {},
                 std::function<void()> onSecond = {});
-    std::vector<std::string> MissingVideoPackages() const;
 
     void Install(const std::vector<std::string>& packages);
     void SetUp(const Device& device);
@@ -78,7 +82,7 @@ private:
     void ShowStatus(const std::string& text, double fraction = -2);   // -1: a moving bar, -2: no bar
 
     UltraCanvas::SettingsPageKit::UltraCanvasSettingsWindow shell_;
-    UltraCanvas::SettingsPageKit::PageParts videos_, devices_, drivers_;
+    UltraCanvas::SettingsPageKit::PageParts videos_, sounds_, devices_, drivers_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement> bar_;
     std::vector<std::weak_ptr<UltraCanvas::UltraCanvasButton>> actions_;   // off while a job runs

@@ -145,8 +145,8 @@ public:
         return nullptr;
     }
 
-    // CheckVideoFormats (UltraCanvasVideo.h); empty where it cannot be asked.
-    virtual std::vector<VideoFormatSupport> CheckFormats() { return {}; }
+    // CheckMediaFormats (UltraCanvasVideo.h); empty where it cannot be asked.
+    virtual std::vector<MediaFormatSupport> CheckFormats() { return {}; }
 };
 
 // ===== ACCESSOR =====
