@@ -85,9 +85,8 @@ cancelled or fails, keeps everything open and as it was.
 each image changed since its last copy, in every window, so a crash or a power
 cut costs the last few minutes at most; the work goes on meanwhile. At a logout,
 restart or shutdown nobody is there to answer either: told to quit by the system,
-by a newer UltraPaint that takes over, by an installer (Windows), by *Quit* in
-the Dock or the application menu (macOS), or left without a display (Linux), it
-brings the copies up to date first. The next start offers them: **Open** opens
+by a newer UltraPaint that takes over, by an installer (Windows), or left without
+a display (Linux), it brings the copies up to date first. The next start offers them: **Open** opens
 each in a tab, unsaved and with the file it belongs to, **Delete** throws them
 away, **Not now** asks again at the next start. A copy has the layers and the text
 of the image, not its undo steps, and a password-protected image is protected

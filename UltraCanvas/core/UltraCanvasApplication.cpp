@@ -1580,6 +1580,7 @@ namespace UltraCanvas {
         ProcessEvents();
         ProcessTimers();
         ProcessPostedTasks();
+        if (quitUnderWay_ && !HasActiveModalWindow()) AskNextWindowToQuit();
 
         std::erase_if(windows, [](const auto& w) {
             return (w->GetState() == WindowState::Closed && w->GetConfig().deleteOnClose);
@@ -1708,6 +1709,49 @@ namespace UltraCanvas {
             Exit();
             return true;
         }
+    }
+
+    void UltraCanvasApplicationBase::RequestQuit() {
+        if (!running) return;
+        debugOutput << "UltraCanvas: quit requested" << std::endl;
+        if (onQuitRequest && onQuitRequest()) return;
+        if (auto* dialog = GetCurrentModalWindow()) {
+            dialog->RaiseAndFocus();
+            return;
+        }
+        quitAsks_.reset();
+        AskNextWindowToQuit();
+    }
+
+    void UltraCanvasApplicationBase::AskNextWindowToQuit() {
+        const auto gone = [](const UltraCanvasWindowBase& window) {
+            const WindowState state = window.GetState();
+            return !window.IsCreated() || state == WindowState::Closing || state == WindowState::Closed;
+        };
+        quitUnderWay_ = false;
+        // The question has been answered, and its window stays.
+        if (const auto asked = quitAsks_.lock(); asked && !gone(*asked)) return;
+        quitAsks_.reset();
+
+        // A copy: a window that closes takes itself out of `windows`, and its
+        // child windows with it. These are asked before it, being younger.
+        const std::vector<std::shared_ptr<UltraCanvasWindowBase>> open = windows;
+        for (auto it = open.rbegin(); it != open.rend(); ++it) {
+            const auto& window = *it;
+            if (!window || gone(*window)) continue;
+            const WindowType type = window->GetConfig().type;
+            if (type == WindowType::Tooltip || type == WindowType::Popup) continue;
+            // Closed inside its own question, too: a native dialog is
+            // answered before Close() returns.
+            if (window->Close() || gone(*window)) continue;
+            if (HasActiveModalWindow()) {
+                quitAsks_ = window;
+                quitUnderWay_ = true;
+                return;
+            }
+            if (window->IsWindowVisible()) return;
+        }
+        RequestExit();
     }
 
     void UltraCanvasApplicationBase::NotifyDisplayLost() {

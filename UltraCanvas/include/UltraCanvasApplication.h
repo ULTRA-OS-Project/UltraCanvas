@@ -256,6 +256,12 @@ namespace UltraCanvas {
         void RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered);
         std::vector<std::weak_ptr<UltraCanvasWindowBase>> activeModalWindows;
 
+        // RequestQuit(): the window whose question is open, and that the
+        // next window's turn comes when it has closed.
+        bool quitUnderWay_ = false;
+        std::weak_ptr<UltraCanvasWindowBase> quitAsks_;
+        void AskNextWindowToQuit();
+
         // Non-owning references to transient UI state. Stored as weak_ptr so a
         // destroyed window/element simply lock()s to nullptr instead of dangling.
         std::weak_ptr<UltraCanvasWindowBase> focusedWindow;
@@ -801,11 +807,28 @@ namespace UltraCanvas {
         //   - Windows: the session ends (WM_ENDSESSION), too late to refuse,
         //     and the process ends with this call, without onApplicationExit;
         //     or an installer wants the program closed, a RequestExit().
-        //   - macOS: a logout, restart or shutdown, and Quit in the Dock or
-        //     the application menu (applicationShouldTerminate:). The process
-        //     ends with this call, without onApplicationExit, unless it
-        //     refuses, which calls the logout off.
+        //   - macOS: a logout, restart or shutdown. The process ends with this
+        //     call, without onApplicationExit, unless it refuses, which calls
+        //     the logout off. Quit in the Dock or the application menu is a
+        //     RequestQuit().
         std::function<bool()> onApplicationExitRequest;
+
+        // Quit as the person at the screen means it: everything unsaved is
+        // asked about first. macOS calls it for Quit in the application menu
+        // (Cmd+Q) and the Dock; RequestExit() asks nobody.
+        // The windows are asked to close one after the other, the last opened
+        // first and as by their close button (UltraCanvasWindow::Close). One
+        // that refuses stops it; when it refused to ask a question, the next
+        // window's turn comes once the answer has closed it, and an answer
+        // that keeps it open ends the matter. One that hides instead of
+        // closing stays in the background, which Quit is there to end: it
+        // counts as closed. With none left that refuses, RequestExit().
+        // A modal dialog that is open already is to be answered first: it
+        // comes to the front, and nothing else happens.
+        void RequestQuit();
+        // RequestQuit() answered in the application's own way: true. False
+        // leaves it to the above. Called with a modal dialog open too.
+        std::function<bool()> onQuitRequest;
         std::function<void()> onApplicationExit;
         // The display server closed the connection, and the application ends
         // right after this call: the end of a session often takes the display

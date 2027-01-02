@@ -24,18 +24,40 @@
 @interface UltraCanvasAppDelegate : NSObject <NSApplicationDelegate>
 @end
 
+// Whether the quit under way is the end of the session: the system's "quit"
+// Apple event then carries a reason (all quit, restart, shutdown or logout).
+// From the Dock or a script it has none, and the menu sends no event. The
+// keyword is AERegistry.h's kAEQuitReason, written out because Carbon's
+// headers bring their own Rect and Point.
+static bool UltraCanvasSessionIsEnding() {
+    NSAppleEventDescriptor* event = [[NSAppleEventManager sharedAppleEventManager] currentAppleEvent];
+    return [event attributeDescriptorForKeyword:'why?'] != nil;
+}
+
 @implementation UltraCanvasAppDelegate
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)app {
     return YES;
 }
 
-// A logout, restart or shutdown, Quit in the Dock or in the application menu:
-// AppKit ends the process right after this answer, without returning to our
-// main loop. An application that refuses calls the logout off.
+// At the end of the session AppKit ends the process right after this answer,
+// without returning to our main loop, and nobody may be there for a question;
+// an application that refuses calls the logout off. Quit in the Dock or in the
+// application menu asks about unsaved work instead, from the main loop, which
+// then ends in its usual way: for AppKit that quit is over.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
     auto* app = UltraCanvas::UltraCanvasMacOSApplication::GetInstance();
-    if (!app || !app->onApplicationExitRequest) return NSTerminateNow;
-    return app->RequestExit() ? NSTerminateNow : NSTerminateCancel;
+    if (!app) return NSTerminateNow;
+    if (UltraCanvasSessionIsEnding()) {
+        if (!app->onApplicationExitRequest) return NSTerminateNow;
+        return app->RequestExit() ? NSTerminateNow : NSTerminateCancel;
+    }
+    if (!app->IsRunning()) return NSTerminateNow;
+    app->PostToUIThread([app] {
+        app->RequestQuit();
+        // Asked from the Dock, the question may be behind another program.
+        if (app->IsRunning()) [NSApp activateIgnoringOtherApps:YES];
+    });
+    return NSTerminateCancel;
 }
 @end
 

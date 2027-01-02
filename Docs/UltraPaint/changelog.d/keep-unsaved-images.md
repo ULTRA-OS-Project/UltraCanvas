@@ -5,7 +5,6 @@
   is removed once the image has been saved or let go.
   - Told to quit when nobody can be asked - a logout, restart or shutdown on
     Linux, Windows and macOS, a newer UltraPaint taking over, an installer on
-    Windows, *Quit* in the Dock or the application menu on macOS - it brings the
-    copies up to date first.
+    Windows - it brings the copies up to date first.
 - **A `.ucd` is saved much faster:** a 24-megapixel photo takes about two
   seconds instead of fourteen. The file is about a fifth larger.

@@ -2635,13 +2635,15 @@ jobs:
       # after the answer: an application is asked in time to write down what
       # must not be lost, and the copies UltraPaint keeps then come back whole.
       # SessionEndTest opens windows on the runner's desktop and tells them of
-      # a logout; nothing is logged out. ULTRACANVAS_BUILD_SESSION_END_TESTS
-      # builds both without BUILD_TESTS; Linux, where the end of a session is a
-      # signal, runs ExitFromSignalTest and the copies' test.
+      # a logout; nothing is logged out. macOS runs QuitRequestTest too: Quit
+      # in its application menu and the Dock asks about unsaved work.
+      # ULTRACANVAS_BUILD_SESSION_END_TESTS builds them without BUILD_TESTS;
+      # Linux, where the end of a session is a signal, runs
+      # ExitFromSignalTest, QuitRequestTest and the copies' test.
       - name: Run the session end tests (macOS/Windows)
         if: runner.os != 'Linux'
         working-directory: build
-        run: ctest --output-on-failure --no-tests=error -R "^(SessionEndTest|UltraPaintRecoveryTest)$"
+        run: ctest --output-on-failure --no-tests=error -R "^(SessionEndTest|UltraPaintRecoveryTest|QuitRequestTest)$"
 
       # The file display against Thai, CJK and emoji names, on Windows: the
       # name-encoding test writes such files to a real folder and lists it
@@ -3229,7 +3231,7 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerVideoEndTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
-            QRreaderWindowTest
+            QRreaderWindowTest QuitRequestTest
             PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
             SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest

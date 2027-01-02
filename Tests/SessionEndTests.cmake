@@ -1,6 +1,7 @@
 # Tests/SessionEndTests.cmake
 # UltraPaintRecoveryTest and, on Windows and macOS, SessionEndTest: what a
-# program writes down when the system ends it without a question. Included by
+# program writes down when the system ends it without a question; and, on macOS
+# and X11, QuitRequestTest: what Quit asks when somebody is there. Included by
 # Tests/CMakeLists.txt under BUILD_TESTS, and by the top-level CMakeLists.txt
 # on its own under ULTRACANVAS_BUILD_SESSION_END_TESTS - so the Windows and
 # macOS CI rows, which build no full test suite, run them where the end of a
@@ -42,6 +43,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraPaintRecoveryTest")
 else()
     message(STATUS "  UltraPaintRecoveryTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== QUIT REQUEST TEST =====
+# Quit asks the windows one after the other and ends the program when none
+# refuses (UltraCanvasApplicationBase::RequestQuit). Opens windows, starts
+# itself once per case.
+if(TARGET UltraCanvas AND UNIX AND NOT IOS AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building QuitRequestTest...")
+    add_executable(QuitRequestTest ${_SE_DIR}/QuitRequestTest.cpp)
+    target_include_directories(QuitRequestTest PRIVATE ${_SE_ROOT}/UltraCanvas/include)
+    target_compile_features(QuitRequestTest PRIVATE cxx_std_20)
+    target_link_libraries(QuitRequestTest PRIVATE UltraCanvas)
+    set_target_properties(QuitRequestTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_SE_BIN_DIR}
+    )
+    add_test(NAME QuitRequestTest COMMAND QuitRequestTest
+             WORKING_DIRECTORY ${_SE_BIN_DIR})
+    set_tests_properties(QuitRequestTest PROPERTIES TIMEOUT 300)
+    message(STATUS "    Test registered: QuitRequestTest")
+else()
+    message(STATUS "  QuitRequestTest skipped (UltraCanvas target not present, or neither macOS nor X11)")
 endif()
 
 # ===== SESSION END TEST =====

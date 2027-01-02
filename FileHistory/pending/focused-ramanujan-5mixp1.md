@@ -110,3 +110,27 @@ new: an application is asked before the session ends, on Windows and on macOS
 ## Tests/SessionEndTests.cmake
 ## Tests/CMakeLists.txt
 SessionEndTest and UltraPaintRecoveryTest in a suite of their own, for the Windows and macOS rows
+
+## UltraCanvas/core/UltraCanvasApplication.cpp
+## UltraCanvas/include/UltraCanvasApplication.h
+RequestQuit and onQuitRequest: Quit asks every window about unsaved work before the program ends
+
+## UltraCanvas/OS/MacOS/UltraCanvasMacOSApplication.mm
+Quit in the application menu and the Dock asks (RequestQuit); the end of a session is told apart by its event's reason
+
+## Apps/UltraAuthenticator/AuthenticatorWindow.cpp
+## Apps/UltraAuthenticator/AuthenticatorWindow.h
+## Apps/UltraAuthenticator/main.cpp
+The system's Quit ends the application from behind the lock screen and the new vault's dialog
+
+## Tests/QuitRequestTest.cpp
+new: what Quit asks, and in which order
+
+## Tests/SessionEndTest.mm
+Quit from the Dock and the menu asks the window; a logout does not
+
+## Tests/SessionEndTests.cmake
+QuitRequestTest
+
+## CMakeLists.txt
+Objective-C++ enabled at the top on macOS: the tests' own .mm did not configure there

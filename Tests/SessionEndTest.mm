@@ -2,13 +2,18 @@
 // macOS: a program is asked before its session ends
 // (UltraCanvasApplicationBase::onApplicationExitRequest), in time to write down
 // what must not be lost: AppKit ends the process without returning to the main
-// loop. Windows has a test of its own, SessionEndTest.cpp.
+// loop. Quit asks its windows about unsaved work instead
+// (UltraCanvasApplicationBase::RequestQuit). Windows has a test of its own,
+// SessionEndTest.cpp.
 //
-// A logout reaches a program as the Apple event "quit" with a reason. This
-// program starts itself once per case and sends the event to itself:
+// A logout reaches a program as the Apple event "quit" with a reason, Quit in
+// the Dock as the same event without one. This program starts itself once per
+// case, sends the event to itself and says what it is asked:
 //
-//     logout   the application is asked, and the process ends
-//     menu     the same for Quit in the application menu, which has no event
+//     logout   the application is asked, no window is, and the process ends
+//     dock     the window is asked, and refuses: the program goes on; the
+//              second time it agrees, and the main loop returns
+//     menu     the same for Quit in the application menu, which sends no event
 //     refused  the application refuses the first time: it goes on, and the
 //              logout is called off; the second time it ends
 //     plain    an application with nothing to say ends, as before
@@ -55,8 +60,8 @@ void Say(const char* word) {
 constexpr AEKeyword kQuitReason = 'why?';
 constexpr OSType kReallyLogOut = 'rlgo';
 
-// What loginwindow sends at a logout.
-void SendQuitForLogout() {
+// What loginwindow sends at a logout, and the Dock for Quit.
+void SendQuit(bool forLogout) {
     @autoreleasepool {
         NSError* error = nil;
         for (NSAppleEventDescriptor* target in @[ [NSAppleEventDescriptor descriptorWithProcessIdentifier:getpid()],
@@ -67,8 +72,10 @@ void SendQuitForLogout() {
                                                 targetDescriptor:target
                                                         returnID:kAutoGenerateReturnID
                                                    transactionID:kAnyTransactionID];
-            [quit setAttributeDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:kReallyLogOut]
-                              forKeyword:kQuitReason];
+            if (forLogout) {
+                [quit setAttributeDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:kReallyLogOut]
+                                  forKeyword:kQuitReason];
+            }
             error = nil;
             [quit sendEventWithOptions:NSAppleEventSendNoReply timeout:5.0 error:&error];
             if (!error) { Say("sent"); return; }
@@ -102,18 +109,27 @@ int RunCase(const std::string& name) {
             return ++asked > 1 || name != "refused";
         };
     }
-    app.StartTimer(500, false, [&name](TimerId) {
+    int windowAsked = 0;
+    window->onWindowClosing = [&windowAsked] {
+        Say("window asked");
+        return ++windowAsked > 1;
+    };
+    window.reset();
+    const auto quit = [&name] {
         if (name == "menu") [NSApp terminate:nil];
-        else SendQuitForLogout();
-    });
-    if (name == "refused") {
-        app.StartTimer(2500, false, [](TimerId) {
+        else SendQuit(name != "dock");
+    };
+    const bool byHand = name == "menu" || name == "dock";
+    app.StartTimer(500, false, [quit](TimerId) { quit(); });
+    if (byHand || name == "refused") {
+        app.StartTimer(2500, false, [quit](TimerId) {
             Say("still here");
-            SendQuitForLogout();
+            quit();
         });
     }
     app.Run();
-    return 96;   // AppKit ends the process before this
+    Say("returned");
+    return byHand ? 0 : 96;   // at a logout AppKit ends the process before this
 }
 
 // ===== THE ONE THAT READS WHAT IT SAYS =====
@@ -149,10 +165,17 @@ int main(int argc, char** argv) {
 
     const Ending logout = Start(argv[0], "logout");
     Test("a logout asks the application, once", logout.Times("asked") == 1);
+    Test("and no window of it, which could only ask a question", logout.Times("window asked") == 0);
     Test("and the process ends", logout.code == 0);
 
-    const Ending menu = Start(argv[0], "menu");
-    Test("so does Quit in the application menu", menu.Times("asked") == 1 && menu.code == 0);
+    for (const char* from : { "dock", "menu" }) {
+        const Ending quit = Start(argv[0], from);
+        const std::string where = std::string(" (") + from + ")";
+        Test("Quit asks the window, which keeps the program running" + where, quit.Times("still here") == 1);
+        Test("and asks it again the next time" + where, quit.Times("window asked") == 2);
+        Test("then the program ends through its main loop" + where,
+             quit.Times("asked") == 1 && quit.Times("returned") == 1 && quit.code == 0);
+    }
 
     const Ending refused = Start(argv[0], "refused");
     Test("an application that refuses goes on", refused.Times("still here") == 1);
