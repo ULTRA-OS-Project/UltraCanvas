@@ -45,7 +45,7 @@
 ;   - "UltraDesktop" works in Run boxes (App Paths): Task Manager's "Run new
 ;     task" is the way back for a desktop that stopped responding
 ;     (UltraDesktop --restore-desktop).
-;   - File types: a double-click on a Markdown file opens UltraTexter, and
+;   - File types: Markdown files belong to UltraTexter, and
 ;     every application is offered in "Open with" for what it opens. A type
 ;     another program opens stays with it (UltraCanvasFileTypes.nsh).
 ;   - Uninstall: the Windows desktop first (UltraDesktop --restore-desktop:

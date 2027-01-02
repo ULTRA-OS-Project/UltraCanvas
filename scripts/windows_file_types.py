@@ -211,9 +211,10 @@ MORE_NAMES = {
 }
 
 # Types an application of ours takes the double-click of also where another
-# one only offers itself for them (Notepad names Markdown, and Windows then
-# asks): UltraTexter is the suite's Markdown editor. Never where somebody
-# chose a program, nor where one is the default.
+# one only offers itself for them: UltraTexter is the suite's Markdown editor.
+# Never where somebody chose a program, nor where one is the default. Explorer
+# asks once for such a type; UltraFiler goes by the default
+# (UltraCanvasFileTypes.nsh).
 OWN_TYPES = {".md", ".markdown", ".mkd"}
 
 

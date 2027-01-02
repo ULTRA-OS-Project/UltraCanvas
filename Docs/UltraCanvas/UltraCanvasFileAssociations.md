@@ -164,14 +164,28 @@ alone:
   (`ultraos-mimeapps.list`). `scripts/windows_file_types.py` turns both into
   Windows' extensions. A new MIME type needs a row in its `EXTENSIONS`; its
   test names the one that is missing.
-- **Every type** puts the application in *Open with* and in *Settings > Apps >
-  Default apps*.
+- **Every type** is named in the application's `SupportedTypes`, which puts it
+  in *Open with* and changes nothing else for the type.
 - **The double-click** goes to ours only where nothing opens the type: not
   where the user chose a program, a program is the default, another one
-  offers itself, or Windows opens the kind of file itself.
+  offers itself, or Windows opens the kind of file itself. Of several of our
+  applications, the first in ULTRA OS's list gets it. Only these types are in
+  the application's entry in *Settings > Apps > Default apps*.
 - **Markdown** (`.md`, `.markdown`, `.mkd`) goes to UltraTexter also where
-  another program only offers itself, where Windows would otherwise ask. A
-  choice the user made and another program's default still stand.
+  another program only offers itself. A choice the user made and another
+  program's default still stand.
+
+**Windows asks when two programs want a type.** From Windows 8 on, a second
+program offered for a type (`OpenWithProgids`, *Default apps*) makes Explorer
+put up its chooser instead of starting the default, until the user has picked
+one. No installer can pick for them. So the setup offers ours that way only
+for the types it takes - a `.docx` keeps starting Word without a question -
+and for Markdown Explorer may ask once, with UltraTexter in the list.
+UltraFiler does not ask: where the shell answers with its chooser,
+`HasDefaultApplication` and `OpenWithDefaultApplication` go by the default the
+type itself names (`OS/MSWindows/UltraCanvasWindowsDefaultProgram.h`).
+`Windows/Installer/FileTypesTest.ps1` opens files on a real Windows to check
+all of it (`.github/workflows/windows-setup.yml`).
 
 The uninstaller removes its own registrations and nothing else. With the suite
 and an application's own setup both installed, the one installed last opens
@@ -245,6 +259,8 @@ code.
 
 ## Version
 
+- 1.5.1 (2027-01-02): Windows - a type that names a default program opens with
+  it although another program also offers itself and the shell would ask.
 - 1.5.0 (2026-12-24): `CanOpenFolders`; on Linux/BSD a folder opens in the
   file manager, whatever its name ends in and whichever other program
   registers for folders. With no program registered and no `xdg-open`, a

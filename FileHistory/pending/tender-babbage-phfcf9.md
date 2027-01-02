@@ -41,3 +41,12 @@ register the file types the installed applications open, and remove them again
 
 ## scripts/make_msix_layout.py
 the file type tables moved to windows_file_types.py, shared with the installers
+
+## Windows/Installer/FileTypesTest.ps1
+new: installs both setups around stand-in programs on a real Windows and opens files, as Explorer and as UltraFiler do
+
+## UltraCanvas/OS/MSWindows/UltraCanvasWindowsDefaultProgram.h
+new: the class a type names as its default where the shell answers with its chooser
+
+## UltraCanvas/OS/MSWindows/UltraCanvasWindowsFileAssociations.cpp
+a type with a default and a second program offered opens with the default instead of counting as unregistered

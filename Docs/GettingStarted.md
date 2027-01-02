@@ -642,8 +642,9 @@ entry, and the suite gets an *Apps & features* entry. A page asks which of
 its three layouts UltraDesktop starts with (`/LAYOUT=bars`, `dock` or `panel`
 for a silent run, `/S`), and the finish page offers UltraDesktop as the
 Windows desktop. The file types the applications open are registered, so a
-double-click on a Markdown file opens UltraTexter; a type another program
-opens stays with it, and ours is offered in *Open with* (see
+double-click on a Markdown file opens UltraTexter (Explorer may ask once,
+where another program offers itself too); a type another program opens stays
+with it, and ours is offered in *Open with* (see
 [File types on Windows](UltraCanvas/UltraCanvasFileAssociations.md#file-types-the-windows-setup-registers)).
 Building the installer needs Python 3, which makes the list of them. The installer of one processor refuses the other
 (`Windows/Installer/UltraCanvasCheckMachine.nsh`, exit code 216): both start

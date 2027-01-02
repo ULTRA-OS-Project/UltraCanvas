@@ -40,6 +40,28 @@ static class Shell {
   $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
   & $csc /nologo /target:winexe "/out:$Work\other\Other.exe" "$Work\standin.cs"
   & $csc /nologo "/out:$Work\shell.exe" "$Work\shell.cs"
+  # The same by UltraFiler's rule: the framework's own header.
+  @'
+#include "UltraCanvasWindowsDefaultProgram.h"
+#include <shellapi.h>
+#include <objbase.h>
+int wmain(int, wchar_t** a) {
+  CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  const std::wstring file = a[1];
+  const std::wstring named = UltraCanvas::WindowsDefaultProgram::ClassBehindChooser(PathFindExtensionW(a[1]));
+  SHELLEXECUTEINFOW info = {};
+  info.cbSize = sizeof(info);
+  info.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | (named.empty() ? 0u : SEE_MASK_CLASSNAME);
+  info.lpClass = named.empty() ? nullptr : named.c_str();
+  info.lpVerb = L"open";
+  info.lpFile = file.c_str();
+  info.nShow = SW_SHOWNORMAL;
+  return ShellExecuteExW(&info) ? 0 : 1;
+}
+'@ | Set-Content "$Work\filer.cpp"
+  $include = Join-Path $PSScriptRoot '..\..\UltraCanvas\OS\MSWindows'
+  g++ -std=c++20 -municode -static -o "$Work\filer.exe" "$Work\filer.cpp" "-I$include" -lshlwapi -lole32
+  if ($LASTEXITCODE) { throw 'filer.exe was not built' }
   foreach ($name in 'Texter', 'UltraViewer', 'UltraOffice', 'UltraPaint', 'ArtCreator', 'UltraVideo', 'UltraCharMap', 'UltraFiler') {
     Copy-Item "$Work\other\Other.exe" "$Work\dist\$name.exe"
   }
@@ -61,14 +83,16 @@ function Uninstall([string]$folder) {
   $p = Start-Process -FilePath (Join-Path $folder 'Uninstall.exe') -ArgumentList "/S _?=$folder" -Wait -PassThru
   Check "uninstalled from $folder" ($p.ExitCode -eq 0) $p.ExitCode
 }
-# Opens a file of the type: the program that started, 'asks', or 'nothing'.
-function Open([string]$type) {
+# Opens a file of the type, as Explorer does or as UltraFiler does: the
+# program that started, 'asks', or 'nothing'.
+function Open([string]$type, [switch]$InFiler) {
   $file = Join-Path $Work "Ünï notes ไทย$type"
   Set-Content -LiteralPath $file 'x'
   Remove-Item $log -ErrorAction SilentlyContinue
   Get-Process OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force
   # In a process of its own: where Windows asks, the call may not return.
-  $opener = Start-Process -FilePath "$Work\shell.exe" -ArgumentList 'open', "`"$file`"" -PassThru -WindowStyle Hidden
+  $opener = if ($InFiler) { Start-Process -FilePath "$Work\filer.exe" -ArgumentList "`"$file`"" -PassThru -WindowStyle Hidden }
+            else { Start-Process -FilePath "$Work\shell.exe" -ArgumentList 'open', "`"$file`"" -PassThru -WindowStyle Hidden }
   $until = (Get-Date).AddSeconds(8)
   do { Start-Sleep -Milliseconds 200 } until ((Test-Path $log) -or (Get-Process OpenWith -ErrorAction SilentlyContinue) -or (Get-Date) -gt $until)
   Start-Sleep -Milliseconds 200
@@ -80,6 +104,16 @@ function Open([string]$type) {
 function Check-Opens([string]$type, [string]$program, [string]$why) {
   $seen = Open $type
   Check "$type opens in $(Split-Path -Leaf $program): $why" ($seen -eq $program) $seen
+  $seen = Open $type -InFiler
+  Check "$type in UltraFiler too" ($seen -eq $program) $seen
+}
+# Offered by another program as well, never chosen: Windows asks, and only
+# UltraFiler goes by the default.
+function Check-Asked([string]$type, [string]$program) {
+  $seen = Open $type
+  Check "$($type): Explorer opens it in ours or asks" ($seen -in $program, 'asks') $seen
+  $seen = Open $type -InFiler
+  Check "$type opens in $(Split-Path -Leaf $program) in UltraFiler" ($seen -eq $program) $seen
 }
 
 $classes = 'HKCU:\Software\Classes'
@@ -102,7 +136,9 @@ function Check-Suite([string]$after) {
   Check-Opens '.epub' "$suite\UltraViewer.exe" 'the program that was its default is gone'
   Check-Opens '.docx' $other 'the default stays, and Windows does not ask'
   Check-Opens '.qoi' $other 'the only one offered stays, and Windows does not ask'
-  "      .md $(Open '.md'), .mkd $(Open '.mkd'), .csv $(Open '.csv'), .json $(Open '.json')"
+  Check-Asked '.md' "$suite\Texter.exe"
+  Check-Asked '.mkd' "$suite\Texter.exe"
+  "      .csv $(Open '.csv'), .json $(Open '.json')"
 }
 Install 'suite.exe' $suite
 Check-Suite 'the suite installed'

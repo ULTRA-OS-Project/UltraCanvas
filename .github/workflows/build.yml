@@ -3473,9 +3473,10 @@ jobs:
       # console companions, and the uninstaller removes exactly what it put
       # there. /D= and _?= must be last and unquoted, hence a path
       # without spaces. /LAYOUT= is the desktop layout page's choice, which
-      # UltraDesktop must have kept. A Markdown file opens in UltraTexter
-      # unless the runner has a program for it, and a type another program
-      # opens stays with it (UltraCanvasFileTypes.nsh).
+      # UltraDesktop must have kept. Markdown is UltraTexter's unless the
+      # runner has a program for it, and a type another program opens stays
+      # with it, without Windows asking (UltraCanvasFileTypes.nsh; who really
+      # starts is what windows-setup.yml tests).
       - name: Install and uninstall the installer (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
         shell: pwsh
@@ -3563,14 +3564,18 @@ jobs:
           function Assert-FileTypes([string]$after) {
             $texter = Join-Path $dir 'Texter.exe'
             $command = (Get-ItemProperty "$classes\UltraCanvas.Texter.md\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
-            if ($command -ne "`"$texter`" `"%1`"") { throw "After $($after): UltraTexter's Markdown class runs '$command'" }
-            if ((Get-Item "$classes\.md\OpenWithProgids").Property -notcontains 'UltraCanvas.Texter.md') { throw "After $($after): UltraTexter is not offered for .md" }
             if ($markdownBefore -or $markdownChosen) {
               if ((Get-DefaultClass '.md') -ne $markdownBefore) { throw "After $($after): .md was taken from '$markdownBefore'" }
-            } elseif ((Get-Opener '.md') -ne $texter) { throw "After $($after): .md opens with '$(Get-Opener '.md')', not UltraTexter" }
+              if ($command) { throw "After $($after): UltraTexter is offered for .md, and Windows asks" }
+            } else {
+              if ((Get-DefaultClass '.md') -ne 'UltraCanvas.Texter.md') { throw "After $($after): .md is '$(Get-DefaultClass '.md')', not UltraTexter's" }
+              if ($command -ne "`"$texter`" `"%1`"") { throw "After $($after): UltraTexter's Markdown class runs '$command'" }
+            }
+            if ((Get-Item "$classes\Applications\Texter.exe\SupportedTypes").Property -notcontains '.md') { throw "After $($after): UltraTexter does not name .md" }
             $video = Get-Opener '.ultravideo'
             if ((Test-Path (Join-Path $dir 'UltraVideo.exe')) -and $video -ne (Join-Path $dir 'UltraVideo.exe')) { throw "After $($after): .ultravideo opens with '$video'" }
             if ((Get-DefaultClass '.ucraster') -ne $other) { throw "After $($after): .ucraster was taken from another program" }
+            if ((Split-Path -Leaf (Get-Opener '.ucraster')) -ne 'notepad.exe') { throw "After $($after): .ucraster opens with '$(Get-Opener '.ucraster')', not the program that had it" }
             if (-not (Get-ItemProperty 'HKCU:\Software\RegisteredApplications' -ErrorAction SilentlyContinue).UltraTexter) { throw "After $($after): UltraTexter is not in Default apps" }
             "File types after $($after): .md opens with '$(Get-Opener '.md')', .ultravideo with '$video', .ucraster with '$(Get-Opener '.ucraster')'"
           }

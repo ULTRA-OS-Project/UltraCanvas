@@ -16,8 +16,10 @@
 // OpenWithProgids registration is not a handler the enumerator reports - the
 // one the registry names is added in front of the list instead, so "is a
 // program assigned to this file type" has a truthful answer. The chooser
-// stub OpenWith.exe is never that program: the shell names it exactly when
-// nothing is registered.
+// stub OpenWith.exe is never that program: the shell names it when nothing
+// is registered, and also when a second program offers itself and the user
+// never picked one. The type's own default is looked up then, and opens the
+// file (UltraCanvasWindowsDefaultProgram.h).
 // Launching a specific handler goes through IAssocHandler::CreateInvoker /
 // Invoke on an IDataObject built from the whole selection — the same path
 // Explorer takes, so per-app quirks (DDE, UWP handlers, single-instance
@@ -60,6 +62,7 @@
 #include "UltraCanvasFileAssociationsBackend.h"
 #include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasUtils.h"   // Utf8ToWide, WideToUtf8, LaunchDetachedProcess
+#include "UltraCanvasWindowsDefaultProgram.h"
 #include "UltraCanvasWindowsIcons.h"
 
 #include <windows.h>
@@ -219,10 +222,8 @@ namespace {
     // an answer: AssocQueryString names %SystemRoot%\system32\OpenWith.exe,
     // the chooser Explorer puts up. Taking that for the registered application
     // is what makes "nothing is registered" look like "a program is assigned",
-    // so it is filtered wherever the default is asked for.
-    bool IsOpenWithStub(const std::string& executable) {
-        return EqualsIgnoreCase(FileNameOf(executable), "openwith.exe");
-    }
+    // so it is filtered wherever the default is asked for
+    // (WindowsDefaultProgram::IsChooser).
 
     // ShellExecuteEx reports the association cases in hInstApp (an SE_ERR_*
     // code below 32, kept for compatibility with the 16-bit original) and the
@@ -372,18 +373,6 @@ namespace {
             EnumerateHandlers(extension, ASSOC_FILTER_NONE, visit);
     }
 
-    std::string AssocString(const std::wstring& extension, ASSOCSTR what) {
-        wchar_t buffer[2048] = {};
-        DWORD size = static_cast<DWORD>(std::size(buffer));
-        // S_FALSE means "the buffer was too small", and leaves it unwritten -
-        // a success test that lets that through returns whatever was on the
-        // stack.
-        if (AssocQueryStringW(ASSOCF_NONE, what, extension.c_str(),
-                              nullptr, buffer, &size) != S_OK)
-            return {};
-        return WideToUtf8(buffer);
-    }
-
     // A handler is the default when the shell names its executable (or its
     // friendly name) as the one a double-click would run.
     bool IsDefaultHandler(const FileAssociationApp& app,
@@ -428,13 +417,17 @@ std::vector<FileAssociationApp> ResolveFile(const std::string& fileName) {
     if (extension.empty()) return {};   // no extension, no association
 
     ComScope com;
-    std::string defaultExecutable = AssocString(extension, ASSOCSTR_EXECUTABLE);
-    std::string defaultName = AssocString(extension, ASSOCSTR_FRIENDLYAPPNAME);
-    // "Registered: OpenWith.exe" is the shell saying nothing is registered.
-    // Both strings describe the same chooser, so both go.
-    if (IsOpenWithStub(defaultExecutable)) {
-        defaultExecutable.clear();
-        defaultName.clear();
+    // "Registered: OpenWith.exe" is the shell saying that it would ask. Both
+    // strings describe the same chooser then, so both go - and the program
+    // the type itself names, if it names one, is what LaunchDefault starts.
+    std::wstring association = extension;
+    if (WindowsDefaultProgram::IsChooser(WindowsDefaultProgram::AssocText(extension, ASSOCSTR_EXECUTABLE)))
+        association = WindowsDefaultProgram::ClassBehindChooser(extension);
+    std::string defaultExecutable;
+    std::string defaultName;
+    if (!association.empty()) {
+        defaultExecutable = WideToUtf8(WindowsDefaultProgram::AssocText(association, ASSOCSTR_EXECUTABLE));
+        defaultName = WideToUtf8(WindowsDefaultProgram::AssocText(association, ASSOCSTR_FRIENDLYAPPNAME));
     }
 
     std::vector<FileAssociationApp> apps;
@@ -517,10 +510,12 @@ namespace {
     // owner window of this thread (so a UAC prompt, or an error box of the
     // program that starts, comes up in front of the file manager rather than
     // behind it), a full native path, and the file's own folder as the
-    // working directory.
+    // working directory. `className` opens the file as that class instead of
+    // the one the shell finds for it.
     ShellExecuteOutcome ShellExecuteVerb(const wchar_t* verb,
                                          const std::wstring& nativeFile,
-                                         bool allowUI) {
+                                         bool allowUI,
+                                         const std::wstring& className = {}) {
         const std::wstring directory = NativeParentDirectory(nativeFile);
         SHELLEXECUTEINFOW info = {};
         info.cbSize = sizeof(info);
@@ -532,6 +527,10 @@ namespace {
         info.lpFile = nativeFile.c_str();
         info.lpDirectory = directory.empty() ? nullptr : directory.c_str();
         info.nShow = SW_SHOWNORMAL;
+        if (!className.empty()) {
+            info.fMask |= SEE_MASK_CLASSNAME;
+            info.lpClass = className.c_str();
+        }
         // The monitor it is opened from: one of our programs reads it from
         // its environment, which the shell takes from this process at the
         // moment of the call (UltraCanvasLaunchScreen.h); another program's
@@ -572,6 +571,15 @@ bool LaunchDefault(const std::vector<std::string>& paths, std::string& outError)
     bool allOk = true;
     for (const std::string& path : paths) {
         const std::wstring file = NativeShellPath(path);
+
+        // The shell would ask, but the type names a program: that one opens
+        // it, as ResolveFile says. A folder has no type, whatever its name.
+        std::error_code ec;
+        if (fs::is_regular_file(PathFromUtf8(path), ec) && !ec) {
+            const std::wstring named = WindowsDefaultProgram::ClassBehindChooser(ExtensionOf(path));
+            if (!named.empty() && ShellExecuteVerb(L"open", file, false, named).ok) continue;
+        }
+
         const ShellExecuteOutcome opened = ShellExecuteVerb(L"open", file, false);
         if (opened.ok) continue;
 

@@ -9,6 +9,7 @@ on:
       - 'Windows/Installer/**'
       - 'scripts/build-windows-installer.sh'
       - 'scripts/windows_file_types.py'
+      - 'UltraCanvas/OS/MSWindows/UltraCanvasWindowsDefaultProgram.h'
       - 'Apps/*/*.desktop'
       - '.github/workflows/windows-setup.yml'
 
@@ -32,6 +33,7 @@ jobs:
             LICENSE
             Apps/*/*.desktop
             Distro/packages/ultraos/session
+            UltraCanvas/OS/MSWindows/UltraCanvasWindowsDefaultProgram.h
             Windows/Installer
             media/appicon
             media/images/desktop

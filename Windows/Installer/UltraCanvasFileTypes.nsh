@@ -9,24 +9,32 @@
 ; scripts/windows_file_types.py from the desktop entries; the list holds one
 ; UC_FILE_PROGRAM per program followed by its UC_FILE_TYPE lines.
 ;
-; Everything is the account's own (HKEY_CURRENT_USER), no administrator rights:
-;   - a class per program and type, Software\Classes\UltraCanvas.Texter.md:
-;     what Explorer calls the file, its icon, the command;
-;   - the class under the type's OpenWithProgids, and the program under
-;     Software\Classes\Applications: "Open with" offers it;
-;   - Software\UltraCanvas\Capabilities\<program>, named in
+; Everything is the account's own (HKEY_CURRENT_USER), no administrator rights.
+; Every type of a program is named in Software\Classes\Applications\<program>,
+; SupportedTypes: "Open with" finds the program there. A type it takes gets
+;   - a class, Software\Classes\UltraCanvas.Texter.md: what Explorer calls the
+;     file, its icon, the command - and the type's default names the class;
+;   - the class under the type's OpenWithProgids;
+;   - a line in Software\UltraCanvas\Capabilities\<program>, named in
 ;     Software\RegisteredApplications: Settings > Apps > Default apps lists
 ;     it. This is also the list the uninstaller works from.
 ;
-; "Open with" is all a type gets where another program opens it. The
-; double-click is taken - the type's own default - only where nothing has it:
+; Those last two only for a type it takes. Windows 8 and later drop a type's
+; default as soon as they name a second program for it and the user has never
+; chosen one: a double-click on a .docx would ask instead of starting Word,
+; because UltraOffice was installed (measured on Windows Server 2025,
+; FileTypesTest.ps1). SupportedTypes alone changes nothing for the type.
+;
+; A type is taken only where nothing has it:
 ;   - never where the user chose a program (Explorer's UserChoice, which
 ;     Windows guards with a hash; nothing here reads more than its presence);
 ;   - never where a program is the default, unless that program is gone;
 ;   - "free" types not either where another program offers itself, or Windows
 ;     opens the kind of file (PerceivedType: Notepad for "text");
-;   - "own" types (Markdown) also where others only offer themselves, and
-;     Windows would otherwise ask.
+;   - "own" types (Markdown) also where others only offer themselves. Windows
+;     asks for those, once, with ours in the list; UltraFiler goes by the
+;     default and does not ask (UltraCanvasWindowsDefaultProgram.h).
+; Of several programs of ours one type goes to the first, for the same reason.
 ;
 ; The uninstaller takes out what names programs in its own folder. Where the
 ; other installer's copy of the same program is still there (the suite's
