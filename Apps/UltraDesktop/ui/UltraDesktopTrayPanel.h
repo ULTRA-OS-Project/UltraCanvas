@@ -53,7 +53,6 @@ protected:
     void Unbuild() override;
 
 private:
-
     TrayPanelHooks hooks_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> list_;
     std::string shown_;     // what the rows show: built again only when it changed
