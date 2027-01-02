@@ -1520,6 +1520,20 @@ private:
                 add(first, "adj2", share(21600 - 2 * v1));
                 add(third, "adj3", share(v3));
                 break;
+            // Waves: the ends' distance in from the edge (v1; the text 2 v1
+            // in), and the sideways shift, 2 (v2 - 10800) - which end moves
+            // by the same sign in both.
+            case 64: case 188:                                // wave, doubleWave
+                add(first, "adj1", share(v1));
+                add(second, "adj2", share(v2 - 10800));
+                break;
+            // Scrolls: the roll, v in from each side in that side's units -
+            // stretched with the box, where DrawingML's is round, measured in
+            // the shorter side: kept where the body's long edges are, v in
+            // across the shorter side.
+            case 97: case 98:                                 // verticalScroll, horizontalScroll
+                add(first, "adj", share(v1));
+                break;
             // Curved arrows: v1 the head's near side (its width 21600 - v1,
             // its tip half way to the far side), v2 the body's far edge (its
             // thickness 2 v2 - 21600 - v1), v3 where the head starts along

@@ -21,8 +21,8 @@
 //   * Tests/fixtures/ppt-adjusted-shapes.ppt: shape types with their adjust
 //     values moved, read as DrawingML presets with DrawingML's values - the
 //     arrow, hexagon and callout as LibreOffice converts them, the stars,
-//     ribbons and curved arrows drawn with their features where [MS-ODRAW]'s
-//     formulas put them;
+//     ribbons, curved arrows, waves and scrolls drawn with their features
+//     where [MS-ODRAW]'s formulas put them;
 //   * UltraCanvasFileLoader: the kind a .ppt is (also renamed), LoadPresentation,
 //     the outline; the slides drawn; the deck written as .pptx and read back.
 // UC_PPT_TEST_DUMP=<dir> writes the drawn slides there as .ppm.
@@ -847,7 +847,7 @@ void TestAdjustedShapes() {
           "the callout's tip (adj1 -40741, adj2 88889) - " + std::to_string(value(callout, "adj1")) + ", " +
               std::to_string(value(callout, "adj2")));
 
-    // The second slide: stars, ribbons and curved arrows, 2.8" x 1.4". Each
+    // The second slide: stars, ribbons, curved arrows, waves and scrolls, 1.6" x 0.8". Each
     // drawn from its preset with the values read, its features where
     // [MS-ODRAW]'s formulas put them for the values LibreOffice wrote (in
     // 21600ths of the box; make-ppt-fixtures.py).
@@ -934,6 +934,35 @@ void TestAdjustedShapes() {
               std::string(head.label) + ": its tip at " + std::to_string(tipAcross) + " across, its head from " +
                   std::to_string(barb) + " along (MS-ODRAW: " + std::to_string((21600 + head.v1) / 43200) + ", " +
                   std::to_string(head.v3 / 21600) + ") - " + describe(arrow));
+    }
+    // A wave's ends: v1 in from the edge, its text 2 v1 in, the top
+    // wave starting where the shift leaves it (MS-ODRAW: |2 (v2 - 10800)|
+    // in when v2 is below 10800, else at the edge).
+    struct Ends { const char* label; const char* preset; double v1, v2; };
+    const Ends waves[] = {{"Wave", "wave", 1800, 9800}, {"DoubleWave", "doubleWave", 1000, 12000}};
+    for (const Ends& wave : waves) {
+        const PptxShape* shape = named(wave.label);
+        DrawingMLPresetGeometry geometry;
+        const bool drawn = outline(shape, geometry);
+        const RichShape::PathPoint start = drawn ? geometry.paths[0].points[0] : RichShape::PathPoint{};
+        const double startX = wave.v2 < 10800 ? 2 * (10800 - wave.v2) / 21600 : 0;
+        Check(shape && shape->geometry == wave.preset && drawn && nearTo(start.x, startX) &&
+                  nearTo(start.y, wave.v1 / 21600) && nearTo(geometry.textTop, 2 * wave.v1 / 21600),
+              std::string(wave.label) + ": its top wave from (" + std::to_string(start.x) + ", " +
+                  std::to_string(start.y) + "), its text from " + std::to_string(geometry.textTop) +
+                  " down (MS-ODRAW: " + std::to_string(startX) + ", " + std::to_string(wave.v1 / 21600) + "; " +
+                  std::to_string(2 * wave.v1 / 21600) + ") - " + describe(shape));
+    }
+    // A scroll's body: its long edges where MS-ODRAW's are, v in across
+    // the shorter side (the height here; v = 4000), its text inside them.
+    for (const auto& [label, preset] : {std::pair<const char*, const char*>{"VerticalScroll", "verticalScroll"},
+                                        std::pair<const char*, const char*>{"HorizontalScroll", "horizontalScroll"}}) {
+        const PptxShape* scroll = named(label);
+        DrawingMLPresetGeometry geometry;
+        const bool drawn = outline(scroll, geometry);
+        Check(scroll && scroll->geometry == preset && drawn && nearTo(geometry.textTop, 4000.0 / 21600),
+              std::string(label) + ": its text from " + std::to_string(geometry.textTop) + " down, MS-ODRAW's " +
+                  std::to_string(4000.0 / 21600) + " - " + describe(scroll));
     }
     auto drawn = RenderPptxSlide(deck, 1, 1280);
     if (drawn) Dump(*drawn, "ppt-adjusted-shapes-2");

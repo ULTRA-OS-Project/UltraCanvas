@@ -29,8 +29,9 @@
                              from x 12000, shaft from y 7000 of 21600), a
                              hexagon (corners in 2000), a rectangular callout
                              (its tip at 2000, 30000); then stars of 4, 8, 16,
-                             24 and 32 points, the four ribbons and the four
-                             curved arrows, each labelled - which LibreOffice
+                             24 and 32 points, the four ribbons, the four
+                             curved arrows, the two waves and the two
+                             scrolls, each labelled - which LibreOffice
                              writes as MS-ODRAW shape types with their adjust
                              values, as PowerPoint writes its shapes
 
@@ -222,7 +223,7 @@ def build_adjusted_shapes_deck(path):
         ("right-arrow", "12000 7000", "Arrow", 0.8), ("hexagon", "2000", "Hexagon", 4.6),
         ("rectangular-callout", "2000 30000", "Callout", 8.4)])
     # LibreOffice's names for the shape types it has no ODF name of its own for: mso-spt<type>.
-    second = "".join(shape(kind, modifiers, name, 0.3 + 2.15 * (i % 5), 0.3 + 2.0 * (i // 5), 1.9, 0.95)
+    second = "".join(shape(kind, modifiers, name, 0.2 + 1.8 * (i % 6), 0.3 + 2.0 * (i // 6), 1.6, 0.8)
                      for i, (kind, modifiers, name) in enumerate([
                          ("star4", "4000", "Star4"), ("star8", "5000", "Star8"), ("mso-spt59", "1500", "Star16"),
                          ("star24", "4000", "Star24"), ("mso-spt60", "3000", "Star32"),
@@ -232,7 +233,10 @@ def build_adjusted_shapes_deck(path):
                          ("mso-spt102", "13000 19500 12000", "CurvedRight"),
                          ("mso-spt103", "13000 19500 9000", "CurvedLeft"),
                          ("mso-spt104", "13000 19500 9000", "CurvedUp"),
-                         ("mso-spt105", "13000 19500 12000", "CurvedDown")]))
+                         ("mso-spt105", "13000 19500 12000", "CurvedDown"),
+                         ("mso-spt64", "1800 9800", "Wave"), ("mso-spt188", "1000 12000", "DoubleWave"),
+                         ("vertical-scroll", "4000", "VerticalScroll"),
+                         ("horizontal-scroll", "4000", "HorizontalScroll")]))
     body = ('<draw:page draw:name="Shapes" draw:master-page-name="Default">' + first + '</draw:page>'
             '<draw:page draw:name="More" draw:master-page-name="Default">' + second + '</draw:page>')
     with open(path, "w", encoding="utf-8") as f:
