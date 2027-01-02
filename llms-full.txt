@@ -36990,7 +36990,7 @@ A config starts without filters: the dialog then lists every file under an
 | `initialDirectory` | Where it opens. Empty means the last used folder (below), else the user's home folder. A relative folder, or one that is gone, is read against the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32) |
 | `defaultFileName` | Put into the name field (Save) |
 | `defaultExtension` | Save: added to a name that still has no extension after the chosen type's - under All files, or with no filters (undotted, e.g. `"png"`) |
-| `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice |
+| `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice. The dialog writes the patterns behind the description ("Text files (*.txt, *.log)"), so leave them out of it; a description that names its own ("All files (*.*)") is shown as it is |
 | `allowMultipleSelection` | Set by `OpenMultiple`: the listing takes a multi-selection |
 | `showHiddenFiles` | List dot-files / hidden files |
 | `filterToggles` | Toggle buttons instead of the dropdown |
@@ -127804,6 +127804,10 @@ App / Module (UltraCanvas, UltraAI, IODeviceManager, ...)
   `UltraNet_ResultText(result)` (`UltraNet/UltraNetResultText.h`,
   header-only) is the failure in the person's language beside the English
   one, with the server's own refusal word for word.
+  `UltraNet_FailureText(result)` is the text for the person alone, never
+  empty - for an async request `UltraNet_FailureText(response)`, by its
+  `transferCode` -, and `UltraNet_SignInText(result)` the one for a sign-in
+  in the browser.
 * Sync **and** async variants for HTTP requests; cancellation via
   `UltraNet_CancelRequest(handle)`.
 * Protocol additions are **plugin-only** — the core binary doesn't
@@ -134068,6 +134072,14 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
   browser has, here too.
 
 ==============================================================================
+FILE: Docs/UltraAccount/changelog.d/network-error-languages.md
+==============================================================================
+
+- **A lost connection, and a sign-in that the browser did not complete, are
+  explained in the system's language**, no longer in the network library's
+  English.
+
+==============================================================================
 FILE: Docs/UltraAffiliates/README.md
 ==============================================================================
 
@@ -134355,6 +134367,13 @@ UltraFeedback target, so building one of them alone builds it too.
 Drafts kept while offline, and a notification while UltraFeedback is not
 running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
+
+==============================================================================
+FILE: Docs/UltraFeedback/changelog.d/network-error-languages.md
+==============================================================================
+
+- **A lost connection is explained in the system's language** when a report
+  cannot be sent, no longer in the network library's English.
 
 ==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
@@ -135908,6 +135927,13 @@ installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
 `BUILD_TESTS`) checks them against a small signed mirror built in the test.
 It covers the refused lists, a folder mirror and an HTTP one with its 304,
 and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
+
+==============================================================================
+FILE: Docs/FontFinder/changelog.d/network-error-languages.md
+==============================================================================
+
+- **A lost connection is explained in the system's language** when a font
+  mirror cannot be reached, no longer in the network library's English.
 
 ==============================================================================
 FILE: Docs/UltraCharMap/README.md
@@ -139856,6 +139882,13 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/network-error-languages.md
+==============================================================================
+
+- **A lost connection is explained in the system's language** in the radio and
+  in the widgets that read a feed, no longer in the network library's English.
+
+==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -142096,6 +142129,13 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
+FILE: Docs/UltraMail/changelog.d/network-error-languages.md
+==============================================================================
+
+- **A sign-in in the browser that fails says why in the system's language**
+  (called off, declined, no answer in time, no connection).
+
+==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -142942,6 +142982,13 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
+
+==============================================================================
+FILE: Docs/UltraPress/changelog.d/network-error-languages.md
+==============================================================================
+
+- **A lost connection is explained in the system's language** when publishing
+  to a server or a cloud fails, no longer in the network library's English.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/ChatCube.de.md
