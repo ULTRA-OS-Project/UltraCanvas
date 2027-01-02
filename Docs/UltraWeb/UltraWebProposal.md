@@ -6,7 +6,7 @@ and shows web pages through the HTML reader, without JavaScript
 ([`UltraWeb.md`](UltraWeb.md)). The rest of this document — the feasibility
 study, the architecture and the later phases — is not implemented yet.
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-10-12
+**Last Modified:** 2027-01-02
 
 **Decision (2026-10-06).** UltraWeb starts as a **host for WebAssembly
 applications written against UltraCanvas**: a URL loads a `.wasm` module,
@@ -663,6 +663,11 @@ rejected as the primary path for three reasons:
 
 It remains a sensible later fallback behind the same tab API: "open in
 full engine" for the pages the native path cannot show.
+
+Blood Browser, an independent engine written in the Blood language, was
+measured for the same role on 2027-01-02. It is not ready for it, and its code
+is neither ported nor forked:
+[`BloodBrowserInvestigation.md`](../Research/BloodBrowserInvestigation.md).
 
 ---
 
