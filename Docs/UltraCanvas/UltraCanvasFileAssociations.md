@@ -164,23 +164,25 @@ alone:
   (`ultraos-mimeapps.list`). `scripts/windows_file_types.py` turns both into
   Windows' extensions. A new MIME type needs a row in its `EXTENSIONS`; its
   test names the one that is missing.
-- **Every type** is named in the application's `SupportedTypes`, which puts it
-  in *Open with* and changes nothing else for the type.
 - **The double-click** goes to ours only where nothing opens the type: not
   where the user chose a program, a program is the default, another one
   offers itself, or Windows opens the kind of file itself. Of several of our
-  applications, the first in ULTRA OS's list gets it. Only these types are in
-  the application's entry in *Settings > Apps > Default apps*.
+  applications, the first in ULTRA OS's list gets it.
 - **Markdown** (`.md`, `.markdown`, `.mkd`) goes to UltraTexter also where
   another program only offers itself. A choice the user made and another
   program's default still stand.
+- ***Open with*** and *Settings > Apps > Default apps* list ours for the types
+  it takes and for those the user has chosen a program for, whose choice
+  stands. For any other type ours is reached through *Choose another app >
+  Choose an app on your PC*.
 
 **Windows asks when two programs want a type.** From Windows 8 on, a second
 program offered for a type (`OpenWithProgids`, *Default apps*) makes Explorer
 put up its chooser instead of starting the default, until the user has picked
-one. No installer can pick for them. So the setup offers ours that way only
-for the types it takes - a `.docx` keeps starting Word without a question -
-and for Markdown Explorer may ask once, with UltraTexter in the list.
+one. No installer can pick for them. So ours is not offered for a type that
+opens in another program nobody chose - a `.docx` keeps starting Word without a
+question - and for Markdown Explorer may ask once, with UltraTexter in the
+list.
 UltraFiler does not ask: where the shell answers with its chooser,
 `HasDefaultApplication` and `OpenWithDefaultApplication` go by the default the
 type itself names (`OS/MSWindows/UltraCanvasWindowsDefaultProgram.h`).

@@ -224,8 +224,9 @@ class Registration:
     program: str       # the .exe's name without .exe
     extension: str     # ".md"
     name: str          # "Markdown document"
-    takes: str         # "": only "Open with"; "free": also the double-click,
-                       # where nothing opens the type; "own": see OWN_TYPES
+    takes: str         # "": never the double-click, another of ours comes
+                       # first; "free": where nothing opens the type; "own":
+                       # see OWN_TYPES
 
 
 @dataclass

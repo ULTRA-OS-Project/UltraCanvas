@@ -1,3 +1,7 @@
+# The file types the Windows installers register, tried out: both setups are
+# built around stand-in programs, installed on a real Windows, and files are
+# opened as Explorer and as UltraFiler open them. Takes two minutes, where the
+# Build runs an hour before it installs its setup. Author: UltraCanvas Framework
 name: Windows setup
 
 on:
@@ -24,7 +28,7 @@ jobs:
   file-types:
     name: file types (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,20 +44,14 @@ jobs:
             scripts
           sparse-checkout-cone-mode: false
 
-      - name: How Windows chooses
-        shell: pwsh
-        run: Windows/Installer/Probe.ps1
-
       # As in build.yml, whose cache it reads: this runner image has none.
       - name: Restore NSIS
-        if: success() || failure()
         uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}\nsis-cache
           key: nsis-${{ runner.os }}-${{ runner.arch }}-1
 
       - name: Build the setups around stand-in programs
-        if: success() || failure()
         shell: pwsh
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS"
@@ -67,6 +65,5 @@ jobs:
           if ($LASTEXITCODE) { throw "The setups were not built ($LASTEXITCODE)" }
 
       - name: Install them, and open files
-        if: success() || failure()
         shell: pwsh
         run: Windows/Installer/FileTypesTest.ps1

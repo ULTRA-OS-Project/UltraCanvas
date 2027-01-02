@@ -21,9 +21,9 @@
 ;   - Apps & features: an entry of its own - the application's own version,
 ;     its icon, its size and its uninstaller - apart from the suite's.
 ;   - "<App>" works in Run boxes (App Paths).
-;   - The file types the application opens: it is offered in "Open with", and
-;     takes the double-click of those nothing else opens - UltraTexter that
-;     of Markdown (UltraCanvasFileTypes.nsh).
+;   - The file types the application opens: it takes the double-click of those
+;     nothing else opens - UltraTexter that of Markdown
+;     (UltraCanvasFileTypes.nsh).
 ;   - Finish page: "Start <Name>", ticked.
 ;   - Installed over an earlier version in the same folder: that version's
 ;     uninstaller runs first, so a file the new version no longer has does

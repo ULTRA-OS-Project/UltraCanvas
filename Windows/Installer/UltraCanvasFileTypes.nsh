@@ -11,19 +11,21 @@
 ;
 ; Everything is the account's own (HKEY_CURRENT_USER), no administrator rights.
 ; Every type of a program is named in Software\Classes\Applications\<program>,
-; SupportedTypes: "Open with" finds the program there. A type it takes gets
+; SupportedTypes, which changes nothing for the type. A type it takes, or is
+; offered for, gets
 ;   - a class, Software\Classes\UltraCanvas.Texter.md: what Explorer calls the
-;     file, its icon, the command - and the type's default names the class;
-;   - the class under the type's OpenWithProgids;
+;     file, its icon, the command;
+;   - the class under the type's OpenWithProgids: "Open with" lists it;
 ;   - a line in Software\UltraCanvas\Capabilities\<program>, named in
 ;     Software\RegisteredApplications: Settings > Apps > Default apps lists
-;     it. This is also the list the uninstaller works from.
+;     it. This is also the list the uninstaller works from;
+; and one it takes also names the class as its default.
 ;
-; Those last two only for a type it takes. Windows 8 and later drop a type's
-; default as soon as they name a second program for it and the user has never
-; chosen one: a double-click on a .docx would ask instead of starting Word,
-; because UltraOffice was installed (measured on Windows Server 2025,
-; FileTypesTest.ps1). SupportedTypes alone changes nothing for the type.
+; Offered without taking it: only where the user has chosen a program, whose
+; choice stands. Without one, Windows 8 and later drop a type's default as
+; soon as a second program is named for it: a double-click on a .docx would
+; ask instead of starting Word, because UltraOffice was installed (measured
+; on Windows Server 2025, FileTypesTest.ps1).
 ;
 ; A type is taken only where nothing has it:
 ;   - never where the user chose a program (Explorer's UserChoice, which
@@ -211,21 +213,28 @@ Function RegisterFileType
   StrCpy $6 "UltraCanvas.$1$5"
   WriteRegStr HKCU "${UC_CLASSES_KEY}\Applications\$1.exe\SupportedTypes" $5 ""
 
-  ; Nothing more than that where the type is somebody else's, or another
-  ; program's of ours (see the head of this file). Registered by the other
-  ; installer's copy of the program, it is ours already: both copies share
-  ; the class, which must not name a folder that may be removed first.
+  ; Registered by the other installer's copy of the program, it is ours
+  ; already: both copies share the class, which must not name a folder that
+  ; may be removed first. Where the user chose a program, ours is offered -
+  ; and there again, if it is the one chosen and the version installed before
+  ; took it out. Else it is ours or left alone (see the head of this file).
   ReadRegStr $7 HKCU "${UC_CAPABILITIES_KEY}\$1\FileAssociations" $5
   ${If} $7 != $6
-    ${If} $9 == ""
-      Return
+    ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoiceLatest\ProgId" "ProgId"
+    ${If} $7 == ""
+      ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoice" "ProgId"
     ${EndIf}
-    Call TypeIsFree
-    Pop $7
-    ${If} $7 != "1"
-      Return
+    ${If} $7 == ""
+      ${If} $9 == ""
+        Return
+      ${EndIf}
+      Call TypeIsFree
+      Pop $7
+      ${If} $7 != "1"
+        Return
+      ${EndIf}
+      WriteRegStr HKCU "${UC_CLASSES_KEY}\$5" "" $6
     ${EndIf}
-    WriteRegStr HKCU "${UC_CLASSES_KEY}\$5" "" $6
   ${EndIf}
 
   WriteRegStr HKCU "${UC_CLASSES_KEY}\$6" "" "$8"
@@ -275,18 +284,9 @@ FunctionEnd
   ${Loop}
 !macroend
 
-; Pushes "1" when $6 may become the default for files ending in $5, else
-; "0"; $9 is "free" or "own".
+; Pushes "1" when $6 may become the default for files ending in $5, which
+; the user chose no program for, else "0"; $9 is "free" or "own".
 Function TypeIsFree
-  ; Chosen by the user: in "Open with" or in Settings. Chosen was our class,
-  ; taken out with the version installed before: it has to be there again.
-  ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoiceLatest\ProgId" "ProgId"
-  ${If} $7 == ""
-    ReadRegStr $7 HKCU "${UC_FILE_EXTS_KEY}\$5\UserChoice" "ProgId"
-  ${EndIf}
-  StrCmp $7 $6 free
-  StrCmp $7 "" 0 taken
-
   ; The default. One whose class is gone - its program was uninstalled -
   ; opens nothing.
   !insertmacro READ_CLASS $7 "$5" ""
