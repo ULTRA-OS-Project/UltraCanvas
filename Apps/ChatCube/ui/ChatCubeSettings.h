@@ -93,11 +93,9 @@ struct Settings {
     // Handling
     PictureTransfer pictureTransfer = PictureTransfer::Optimize;   // a picture on its way out
     VideoPreviews   videoPreviews = VideoPreviews::UpTo10MB;       // a video in, without a preview picture
-    // Copy on a message: it chooses that message and waits for more to be
-    // ticked, then copies them together - or, off, copies the one at once.
-    // One switch for the Copy in the bar over a message, one for Copy text
-    // in its menu.
-    bool      copyChoosesFromBar = true;
+    // Copy text in a message's menu: it chooses that message and waits for
+    // more to be ticked, then copies them together - or, off, copies the one
+    // at once. (The Copy in the bar over a message always copies at once.)
     bool      copyChoosesFromMenu = true;
     // Translate in a message's menu translates: off until the owner turns it
     // on, and Translate opens Handling > Translation until then. And the

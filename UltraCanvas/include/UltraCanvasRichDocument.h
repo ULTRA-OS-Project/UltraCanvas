@@ -541,6 +541,10 @@ struct RichTableGridSlot {
     bool Occupied() const { return cellIndex >= 0; }
 };
 
+// The most columns one cell is taken to span; a reader keeps a file's number
+// within it. Word allows 63, HTML 1000.
+constexpr int kRichTableMaxColumnSpan = 1024;
+
 struct RichTableGrid {
     int rowCount = 0;
     int columnCount = 0;    // widest row, counting column spans
@@ -561,7 +565,8 @@ private:
 // Resolves `table`'s cells onto the grid they occupy. A non-table block yields
 // an empty grid. Spans are clamped so a malformed document (a span reaching
 // past the last row, a zero span) still produces a consistent grid rather than
-// reading out of bounds.
+// reading out of bounds. A table of few cells that claims a vast grid gets one
+// of fewer columns; a cell past them is not in it (OriginOf says so).
 RichTableGrid BuildTableGrid(const RichDocBlock& table);
 
 // The number an ordered ListItem at `index` displays: its own

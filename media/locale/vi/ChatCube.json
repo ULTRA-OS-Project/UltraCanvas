@@ -860,7 +860,7 @@
   "The colours of the ChatCube window:": "Màu sắc của cửa sổ ChatCube:",
   "The connection ended - sign in again.": "Kết nối đã kết thúc - hãy đăng nhập lại.",
   "The connection was lost - reconnecting…": "Mất kết nối - đang kết nối lại…",
-  "The Copy icon in the bar over a message": "Biểu tượng \"Sao chép\" trong thanh phía trên tin nhắn",
+  "The Copy icon in the bar over a message always copies that message at once.": "Biểu tượng \"Sao chép\" trong thanh phía trên tin nhắn luôn sao chép ngay tin nhắn đó.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Thư mục dữ liệu chứa kho khóa của ChatCube ID, liên hệ và lịch sử các cuộc hội thoại của bạn, các phiên Matrix, Telegram và Mastodon, và trong cache/ là hình ảnh và tệp của các tin nhắn.",
   "The description is too long - at most {0} characters.": "Mô tả quá dài - tối đa {0} ký tự.",
   "The devices your ChatCube ID is used on:": "Các thiết bị đang dùng ChatCube ID của bạn:",

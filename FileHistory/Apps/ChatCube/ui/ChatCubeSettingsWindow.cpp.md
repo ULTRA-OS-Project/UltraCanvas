@@ -1,5 +1,6 @@
 # Apps/ChatCube/ui/ChatCubeSettingsWindow.cpp
 
+- **0.21.1** (2027-01-02) no setting any more for the hover bar's Copy (handling.copy-messages.bar)
 - **0.21.0** (2026-12-31) Networks > Devices: a device that asks for the earlier chats says so in its row, and its menu takes the owner's word; the history line says when another device asks its owner, or said no
 - **0.20.2** Handling > Translation: a long language name takes two lines
 - **0.20.1** Handling > Translation: English is in the list too, as Loaded; the switch says Translate messages, and Download turns it on

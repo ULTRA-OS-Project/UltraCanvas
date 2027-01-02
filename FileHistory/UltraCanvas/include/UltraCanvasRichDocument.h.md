@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasRichDocument.h
 
+- **1.24.1** (2027-01-02) BuildTableGrid keeps the grid in proportion to the table's cells (kRichTableMaxColumnSpan)
 - **1.24.0** (2026-11-27) RichTextRun::notBold: a regular word in a paragraph that is bold of its own (a heading)
 - **1.23.1** RichTabStop::positionPt: from the column's right edge in a right-to-left paragraph
 - **1.23.0** ParagraphStyleOf: what a paragraph takes from its style where it states nothing; a cell's fill is drawn and written whether or not its table's lines are the document's

@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasRichDocument.cpp
 
+- **1.14.1** (2027-01-02) BuildTableGrid keeps the grid in proportion to the table's cells (kRichTableMaxColumnSpan)
 - **1.14.0** (2026-12-04) ToHTML: a table with lines of its own is as wide as it is laid out, its columns too, and its header cells are as their words say (a browser centres them in bold)
 - **1.13.0** ToHTML writes a notBold run (a regular word in a heading) as font-weight:normal
 - **1.12.1** ToHTML writes a heading's text without a <b> of its own: <hN> is bold already
