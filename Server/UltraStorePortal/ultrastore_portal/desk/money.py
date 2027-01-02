@@ -86,7 +86,7 @@ class _Payouts(Kind):
 
 @kind
 class PayoutKind(_Payouts):
-    kind, area, name = "payout", "money", Label("Payouts to publishers")
+    kind, area, name = "payout", "money", Label("Publisher payouts")
 
     def sheet(self, user, p):
         held = payouts.lines(p)
@@ -118,7 +118,7 @@ class PayoutKind(_Payouts):
 
 @kind
 class AffiliatePayoutKind(_Payouts):
-    kind, area, name = "affiliate_payout", ("money", "programmes"), Label("Payouts to affiliates")
+    kind, area, name = "affiliate_payout", ("money", "programmes"), Label("Affiliate payouts")
     model, payee = AffiliatePayout, "affiliate"
 
     def on(self):

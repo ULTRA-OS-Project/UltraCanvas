@@ -26,7 +26,7 @@ namespace UltraAdminSupport {
 
 namespace {
 constexpr unsigned kTickMs = 60000;       // what waits follows the portal once a minute
-constexpr float kSidebarWidth = 190.0f;
+constexpr float kSidebarWidth = 204.0f;
 constexpr float kListWidth = 350.0f;
 constexpr float kAboutWidth = 300.0f;
 constexpr float kDetailWidth = 380.0f;     // at least, before the two columns beside it give way
@@ -188,6 +188,9 @@ void SupportWindow::AddNav(View view, const std::string& text, const std::string
     before->layoutItem.SetFlexShrink(0);
     row->AddChild(before);
     button->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    CSSLayout::BoxConstraints limits = button->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    limits.minWidth = CSSLayout::Dimension::Px(0);   // no wider than the side, whatever its name
+    button->boxConstraints = limits;
     row->AddChild(button);
     side_->AddChild(row);
 }

@@ -27,7 +27,7 @@ class LetterText:
     language: str                         # de or en
     sender: str
     sender_address: str
-    address: str                          # where it goes: the address of the record, line by line
+    address: str                          # where it goes: the name and the address of the record, line by line
     date: str
     title: str
     before: tuple[str, ...]               # paragraphs before the code
@@ -42,6 +42,14 @@ class LetterText:
 def _day(moment, german: bool) -> str:
     day = timezone.localtime(moment).date() if hasattr(moment, "hour") else moment
     return f"{day:%d.%m.%Y}" if german else f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+
+
+def _to(name: str, address: str) -> str:
+    """The address on the envelope: the organisation's name over it, unless the
+    operator wrote the name down with the address. Without it a letter to a
+    house with ten firms comes back."""
+    first = address.partition("\n")[0]
+    return address if first.casefold().startswith(name.casefold()) else f"{name}\n{address}"
 
 
 def compose(case: Case, letter: Letter, code: str) -> LetterText:
@@ -62,5 +70,5 @@ def compose(case: Case, letter: Letter, code: str) -> LetterText:
         after = (("If it was you:", f"enter the code on the page of your check. It is good until {until}."),
                  ("If you know nothing of it:", f"give the code to nobody, not on the telephone either. Without it nothing is confirmed. Please write to us: {support}"))
         small = ("", "")
-    return LetterText(language="de" if german else "en", sender=settings.SELLER_NAME, sender_address=settings.SELLER_ADDRESS, address=letter.address, date=_day(timezone.localdate(), german), title=title, before=before,
-                      code=code, after=after, small=small, url=url, modules=qr.encode(url), signed="UltraVerify")
+    return LetterText(language="de" if german else "en", sender=settings.SELLER_NAME, sender_address=", ".join(filter(None, map(str.strip, settings.SELLER_ADDRESS.splitlines()))),
+                      address=_to(name, letter.address), date=_day(timezone.localdate(), german), title=title, before=before, code=code, after=after, small=small, url=url, modules=qr.encode(url), signed="UltraVerify")

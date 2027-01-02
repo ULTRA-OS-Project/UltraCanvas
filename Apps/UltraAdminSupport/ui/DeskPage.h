@@ -28,8 +28,8 @@ std::string DeskText(const std::string& label);
 // What a cell says: a moment and an amount as their reader writes them.
 std::string CellText(const DeskCell& cell);
 UltraCanvas::BadgeVariant ToneVariant(const std::string& tone);
-// The badges of a page beside each other, of an entry under each other.
-Container MakeBadges(const std::string& id, const std::vector<DeskBadge>& badges, bool stacked = false);
+// The badges of a page or an entry, beside each other.
+Container MakeBadges(const std::string& id, const std::vector<DeskBadge>& badges);
 
 // What a page needs of the window it is in.
 struct DeskView {

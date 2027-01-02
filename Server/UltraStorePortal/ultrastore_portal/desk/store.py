@@ -15,7 +15,7 @@ from ..store import catalog, constants, services, verification
 from ..store.models import App, AuditEntry, Package, Publisher, Release
 from ..store.packages import package_path
 from . import sheets
-from .sheets import LINES, TICK, Act, Asked, Field, Kind, Label, Listing, Row, Sheet, badge, facts, history, kind, link, notes, opens, pictures, table, words
+from .sheets import LINES, TICK, Act, Asked, Field, Kind, Label, Listing, Row, Sheet, badge, facts, history, kind, link, money, notes, opens, pictures, several, table, words
 
 TONES = {"applied": "wait", "submitted": "wait", "approved": "good", "published": "good", "rejected": "bad", "suspended": "bad", "changes": "info"}
 MESSAGE = Field("message", Label("Message to the publisher"), LINES)
@@ -29,6 +29,17 @@ def address(path: str) -> str:
 
 def state_of(name: str, state: str) -> dict:
     return badge(name, TONES.get(state, ""))
+
+
+def price(app: App) -> dict | Label:
+    if app.is_free:
+        return Label("Free")
+    amount = money(app.price, app.currency)
+    return several(amount, Label("per month" if app.pricing_model == "monthly" else "per year")) if app.pricing_model in ("monthly", "yearly") else amount
+
+
+def age(app: App) -> str | Label:
+    return app.get_age_rating_display() if app.age_rating else Label("Everyone")
 
 
 def past(target_kind: str, target: str) -> dict:
@@ -132,8 +143,8 @@ class ReleaseKind(Kind):
             pictures(Label("The store listing"), [(address(app.icon.url), app.name)] * bool(app.icon) + [(address(shot.image.url), Label("Screenshot")) for shot in app.screenshots.all()]),
             words(app.summary, app.description),
             facts("", (Label("App id"), app.app_id), (Label("Publisher"), opens("publisher", app.publisher.slug, app.publisher.name)), (Label("Kind"), Label(app.get_kind_display())),
-                  (Label("Category"), app.category_name), (Label("Price"), app.price_label), (Label("Days of trial"), app.trial_days or ""), (Label("Licence"), app.license),
-                  (Label("Age"), app.get_age_rating_display()), *addresses, (Label("Depends on"), r.depends_text)),
+                  (Label("Category"), app.category_name), (Label("Price"), price(app)), (Label("Days of trial"), app.trial_days or ""), (Label("Licence"), app.license),
+                  (Label("Age"), age(app)), *addresses, (Label("Depends on"), r.depends_text)),
             words(Label("What's new"), r.notes) if r.notes else None,
             words(Label("The decision"), f"{r.review_message}\n{r.reviewed_by or ''}".strip()) if r.review_message else None,
             table(Label("Other releases of this app"), [Label("Version"), Label("State"), Label("Made on")],
@@ -176,7 +187,7 @@ class ReleaseKind(Kind):
 
 @kind
 class ProductKind(Kind):
-    kind, area, name = "product", "store", Label("Products of the shops")
+    kind, area, name = "product", "store", Label("Shop products")
     filters = (("waiting", Label("In review")), ("", Label("All products")))
     searches = True
 
@@ -200,11 +211,14 @@ class ProductKind(Kind):
 
     def sheet(self, user, p):
         app, lacks = p.app, shops.problems_of(p)
-        rows = [(Label("Merchant"), opens("publisher", app.publisher.slug, app.publisher.name)), (Label("Shop"), Label(p.shop_name)), (Label("Kind"), Label(p.kind_name)), (Label("Price"), app.price_label),
+        rows = [(Label("Merchant"), opens("publisher", app.publisher.slug, app.publisher.name)), (Label("Shop"), Label(p.shop_name)), (Label("Kind"), Label(p.kind_name)), (Label("Price"), price(app)),
                 (Label("From a quantity"), str(p.price_tiers) if p.price_tiers else ""), (Label("Category"), p.genre_name), (Label("Creator"), p.creator), (Label("Search words"), str(app.tags) if app.tags else ""),
-                (Label("Age"), app.get_age_rating_display()), (Label("Marked explicit"), True if p.explicit else ""), (Label("Licence"), p.licence_name)]
+                (Label("Age"), age(app)), (Label("Marked explicit"), True if p.explicit else ""), (Label("Licence"), p.licence_name if p.licence else Label("All rights reserved"))]
         if p.kind == "goods":
-            rows += [(Label("Condition"), p.condition_name), (Label("In stock"), p.stock), (Label("Delivery"), p.delivery_label), (Label("Days to return it"), p.returns_days)]
+            rows += [(Label("Condition"), Label(p.condition_name) if p.condition_name else ""), (Label("In stock"), p.stock),
+                     (Label("Delivery"), money(p.delivery_price, app.currency) if p.delivery_price else Label("Free")),
+                     (Label("Free delivery from"), money(p.free_delivery_from, app.currency) if p.delivery_price and p.free_delivery_from is not None else ""),
+                     (Label("Working days on the way"), p.delivery_days), (Label("Days to return it"), p.returns_days)]
         if p.kind == "offer":
             rows += [(Label("At least"), f"{p.min_order} {p.unit_name}"), (Label("Days until it leaves"), p.lead_time_days), (Label("Made in"), p.origin_country)]
         rows += [(Label("What the buyer gets"), link(address(p.file.url))) if p.file else None, (Label("The sample"), link(address(p.sample.url))) if p.sample else None]
@@ -271,7 +285,7 @@ class AppKind(Kind):
         blocks = [
             words(Label("Why it is suspended"), a.suspend_reason) if a.suspended else None,
             facts("", (Label("App id"), a.app_id), (Label("Publisher"), opens("publisher", a.publisher.slug, a.publisher.name)), (Label("Kind"), Label(a.get_kind_display())), (Label("Category"), a.category_name),
-                  (Label("Price"), a.price_label)),
+                  (Label("Price"), price(a))),
             words(a.summary, a.description),
             table(Label("Releases"), [Label("Version"), Label("State"), Label("Made on")], [(opens("release", r.pk, r.version), Label(r.get_state_display()), r.created) for r in a.releases.all()[:50]],
                   Label("No release yet.")),

@@ -84,6 +84,7 @@ class Desk:
     def good(self, answer) -> dict:
         self.assertEqual(answer.status_code, 200, answer.content[:600])
         found = answer.json()
+        self.assertNotRegex(answer.content.decode(), r"<bound |<function |<class | object at 0x|<[A-Z]\w+: |<QuerySet|Decimal\(", "a program's word for a thing, not the thing")
         self.assertEqual(labels_of(found) - KNOWN, set(), "labels the application has no translation for: see desk/texts.py")
         return found
 
@@ -264,6 +265,9 @@ class StoreTests(Desk, ShopCase):
         lamp.app.save()
         self.refused(self.give("product/org.acme.lamp", "reviewer", "release", version=page["version"]), 400, "invalid")
         page = self.sheet("product/org.acme.lamp", "reviewer")
+        seen = self.facts(page)
+        self.assertEqual((seen["Price"]["amount"], seen["Price"]["currency"], seen["Delivery"], seen["Condition"], seen["Age"]),
+                         ("40.00", "EUR", {"name": "Delivery", "label": "Free"}, {"name": "Condition", "label": "New"}, {"name": "Age", "label": "Everyone"}))
         self.done("product/org.acme.lamp", "reviewer", "release", version=page["version"])
         self.assertEqual(self.acts("product/org.acme.lamp", "reviewer"), [])
         self.assertEqual(self.sheet("product", "reviewer")["total"], 0)
@@ -542,7 +546,8 @@ class CheckTests(Desk, VerifyCase):
         self.refused(self.give(path, "verifier", "record", entry), 400, "invalid", "Link")
         self.done(path, "verifier", "record", {**entry, "link": ""})
         printed = self.done(path, "verifier", "letter")["letter"]
-        self.assertEqual((printed["language"], printed["address"], printed["sender"]), ("de", entry["address"], "ULTRA OS Development GmbH"))
+        self.assertEqual((printed["language"], printed["address"], printed["sender"], printed["sender_address"]),
+                         ("de", "Nordfertigung GmbH\n" + entry["address"], "ULTRA OS Development GmbH", "Teststrasse 1, 10115 Berlin"))
         self.assertRegex(printed["code"], r"^[A-Z0-9]{4}-[A-Z0-9]{3}-[A-Z0-9]{3}$")
         self.assertEqual(len({len(row) for row in printed["modules"]} | {len(printed["modules"])}), 1)
         self.assertNotIn(printed["code"], json.dumps(self.sheet(path, "verifier")))                                      # it is on the paper and nowhere else

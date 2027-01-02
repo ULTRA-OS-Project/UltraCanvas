@@ -207,7 +207,7 @@ Container MakeBox(const std::string& id, const std::string& title) {
     box->SetPadding(10, 12, 10, 12);
     box->SetBorders(1, Ui::Roles().line, 8);
     box->SetBackgroundColor(Ui::Roles().panel);
-    box->AddChild(Ui::MakeWrapped(id + "Title", title, Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
+    if (!title.empty()) box->AddChild(Ui::MakeWrapped(id + "Title", title, Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
     return box;
 }
 
@@ -219,7 +219,10 @@ Container MakeFacts(const std::string& id) {
 
 // An address or a number is read whole, in a narrow window too.
 static std::shared_ptr<UltraCanvasUIElement> Breaking(const std::shared_ptr<UltraCanvasUIElement>& label) {
-    if (auto text = std::dynamic_pointer_cast<UltraCanvasLabel>(label)) text->SetWrap(TextWrap::WrapWordChar);
+    if (auto text = std::dynamic_pointer_cast<UltraCanvasLabel>(label)) {
+        text->SetWrap(TextWrap::WrapWordChar);
+        text->SetInsertHyphens(false);   // one in a number or an address would be read as part of it
+    }
     return label;
 }
 

@@ -353,7 +353,7 @@ class CaseKind(Kind):
 
 @kind
 class OrganisationKind(Kind):
-    kind, area, name = "organisation", "verify", Label("Confirmed organisations")
+    kind, area, name = "organisation", "verify", Label("Organisations")
     searches = True
 
     def on(self):

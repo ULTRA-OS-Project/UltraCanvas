@@ -41,7 +41,7 @@ from ultrastore_portal.accounts.roles import allowed
 from ultrastore_portal.store import services as store
 from ultrastore_portal.store import verification
 from ultrastore_portal.store.models import AuditEntry, Publisher, Setting, TermsVersion
-from ultrastore_portal.verify import names, seal, services
+from ultrastore_portal.verify import letter_text, names, seal, services
 from ultrastore_portal.verify.db import alias
 from ultrastore_portal.verify.methods import domain, vies
 from ultrastore_portal.verify.methods.person import turns
@@ -264,6 +264,12 @@ class LetterTests(VerifyCase):
         self.assertNotContains(page, "stranger")
         self.assertEqual(Letter.objects.get().address, ADDRESS)
         self.assertEqual(page["Cache-Control"].count("no-store"), 1)
+        # The organisation's name stands over the address, once.
+        printed = page.context["letter"].address
+        self.assertEqual(printed.count("Nordfertigung GmbH"), 1)
+        self.assertEqual(printed.partition("\n")[0], "Nordfertigung GmbH")
+        self.assertEqual(letter_text._to("Nord GmbH", "Werkstr. 4\n44787 Bochum"), "Nord GmbH\nWerkstr. 4\n44787 Bochum")
+        self.assertEqual(letter_text._to("Nord GmbH", "NORD GMBH\nWerkstr. 4"), "NORD GMBH\nWerkstr. 4")
 
     def test_a_code_works_once_and_for_its_case_alone(self):
         case, other = self.ask(), self.ask(name="Suedfertigung GmbH", number="HRB 9")

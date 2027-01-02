@@ -68,6 +68,8 @@ def cell(value: Any) -> dict:
         return {"at": iso(value)}
     if isinstance(value, dt.date):
         return {"at": value.isoformat()}
+    if callable(value):
+        raise TypeError(f"{value!r} is no value: it was not called")
     return {"text": "" if value is None else str(value)}
 
 
@@ -139,7 +141,7 @@ def badge(name: Label, tone: str = "") -> dict:
 
 @dataclass
 class Sheet:
-    title: str
+    title: Any                                   # words, a label, or several()
     about: str = ""                              # a line under the title
     badges: list[dict] = field(default_factory=list)
     blocks: list[dict] = field(default_factory=list)
@@ -150,7 +152,7 @@ class Sheet:
 @dataclass
 class Row:
     id: str
-    title: str
+    title: Any
     line: list[Any] = field(default_factory=list)
     badges: list[dict] = field(default_factory=list)
 

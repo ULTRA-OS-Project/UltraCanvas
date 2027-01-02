@@ -7,7 +7,6 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SupportWindow.h"
 
-#include "UltraCanvasBadge.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -107,9 +106,8 @@ void SupportWindow::ShowDeskList(const DeskList& list) {
             trail_.clear();
             Open(what);
         });
-        if (row.badges.size() == 1)
-            Ui::SetCardBadge(card, CreateBadge(id + ".badge", 0, 0, DeskText(row.badges.front().label), ToneVariant(row.badges.front().tone)));
-        else if (!row.badges.empty()) Ui::SetCardBadge(card, MakeBadges(id + ".badges", row.badges, true));
+        // Under the line: in most languages they are too long to stand beside a name.
+        if (!row.badges.empty()) card->AddContent(MakeBadges(id + ".badges", row.badges));
         card->SetSelected(what == open_);
         cards_.emplace_back(what, card.get());
         list_->AddChild(card);

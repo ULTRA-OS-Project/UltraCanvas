@@ -30,6 +30,7 @@ bool OfTheWeb(const std::string& address) { return address.rfind("https://", 0) 
 std::shared_ptr<UltraCanvasLabel> MakeCell(const std::string& id, const DeskCell& cell, const DeskView& view, float size, LabelVariant variant = LabelVariant::Body) {
     auto label = Ui::MakeWrapped(id, CellText(cell), size, variant);
     label->SetWrap(TextWrap::WrapWordChar);   // an address or a number is read whole, in a narrow window too
+    label->SetInsertHyphens(false);           // and as it is: a hyphen would be read as part of it
     std::function<void()> go;
     if (!cell.open.kind.empty() && view.opens(cell.open)) go = [open = view.open, target = cell.open]() { open(target); };
     else if (OfTheWeb(cell.link)) {
@@ -206,10 +207,9 @@ BadgeVariant ToneVariant(const std::string& tone) {
     return BadgeVariant::Neutral;
 }
 
-Container MakeBadges(const std::string& id, const std::vector<DeskBadge>& badges, bool stacked) {
+Container MakeBadges(const std::string& id, const std::vector<DeskBadge>& badges) {
     auto row = CreateContainer(id, 0, 0, 0, 0);
-    if (stacked) row->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::End);
-    else row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     row->size.width = CSSLayout::Dimension::Auto();
     row->size.height = CSSLayout::Dimension::Auto();
     row->layoutItem.SetFlexShrink(0);

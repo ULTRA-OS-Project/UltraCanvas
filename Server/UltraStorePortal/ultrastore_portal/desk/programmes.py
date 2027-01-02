@@ -23,7 +23,7 @@ from ..promote.models import AREAS, Campaign, DirectAd, LedgerEntry, Placement, 
 from ..promote.policy_text import PREPARED
 from ..store.models import Publisher
 from ..verify import services as verify
-from .sheets import AMOUNT, CHOICE, DAY, LINE, LINES, TICK, Act, Asked, Field, Kind, Label, Listing, Refused, Row, Sheet, badge, facts, kind, link, money, notes, opens, percent, pictures, table, words
+from .sheets import AMOUNT, CHOICE, DAY, LINE, LINES, TICK, Act, Asked, Field, Kind, Label, Listing, Refused, Row, Sheet, badge, facts, kind, link, money, notes, opens, percent, pictures, several, table, words
 from .store import address, past
 
 MANAGE = "programmes.manage"
@@ -480,7 +480,7 @@ class PolicyKind(Kind):
 
     def sheet(self, user, v):
         current = PolicyVersion.current()
-        return Sheet(f"{self.name} {v.version}", "", [badge(Label("In force"), "good")] if current is not None and current.pk == v.pk else [], [
+        return Sheet(several(self.name, v.version), "", [badge(Label("In force"), "good")] if current is not None and current.pk == v.pk else [], [
             facts("", (Label("Version"), v.version), (Label("In force since"), v.in_force_from), (Label("Accepted by"), PolicyAcceptance.objects.filter(version=v.version).count())),
             words(Label("What changed"), v.changes) if v.changes else None, words(Label("The text"), v.text)])
 
@@ -501,7 +501,7 @@ class PolicyKind(Kind):
 
 @kind
 class SettingKind(Kind):
-    kind, area, name = "ad_setting", "programmes", Label("Settings of advertising")
+    kind, area, name = "ad_setting", "programmes", Label("Ad settings")
     SAYS = {"results_per_ad": Label("At most one ad for this many results on a page."), "auto_factor": Label("A campaign with no highest price offers the least price times this."),
             "attribution_days": Label("An install or an order counts for a click this many days back."), "click_days": Label("How many days a click is kept."),
             "burst_clicks": Label("More clicks than this on one campaign from one address in ten minutes do not count."), "low_balance": Label("The publisher is mailed once when their balance is under this."),
@@ -512,13 +512,13 @@ class SettingKind(Kind):
 
     def listing(self, user, state, words_, offset, limit):
         names = list(promote.DEFAULTS)
-        return Listing([Row(name, name, [promote.setting(name), self.SAYS.get(name, "")], []) for name in names[offset:offset + limit]], len(names))
+        return Listing([Row(name, self.SAYS.get(name, name), [promote.setting(name), name], []) for name in names[offset:offset + limit]], len(names))
 
     def find(self, pk):
         return pk if pk in promote.DEFAULTS else None
 
     def sheet(self, user, name):
-        return Sheet(name, "", [], [facts("", (Label("What it does"), self.SAYS.get(name, "")), (Label("Value"), promote.setting(name)), (Label("Unless set"), promote.DEFAULTS[name])), past("promote", name)])
+        return Sheet(self.SAYS.get(name, name), name, [], [facts("", (Label("Value"), promote.setting(name)), (Label("Unless set"), promote.DEFAULTS[name])), past("promote", name)])
 
     def acts(self, user, name):
         if name is None:

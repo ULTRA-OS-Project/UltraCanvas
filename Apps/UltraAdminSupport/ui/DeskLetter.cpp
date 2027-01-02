@@ -166,6 +166,7 @@ void ShowLetter(UltraCanvasWindowBase* window, const std::string& said, const De
     paper->SetShowFontNotice(false);
     paper->SetReadOnly(true);
     paper->SetPageView(true);
+    paper->SetZoomFit(UltraCanvasRichTextEdit::ZoomFit::PageWidth);
     paper->SetDocument(Compose(letter));
     paper->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     dialog->AddChild(paper);

@@ -11,6 +11,7 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTimePicker.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasUtilsUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -42,7 +43,9 @@ namespace {
 
 constexpr int kWidth = 560;
 constexpr int kTallest = 720;           // more fields than that have room for scroll
-constexpr size_t kLongCaption = 30;     // a caption beyond that stands over its field: beside it there would be no room for one
+constexpr int kPageWidth = 780, kPageHeight = 360;   // where a long text is read and changed
+constexpr size_t kLongText = 400;
+constexpr int kLongCaption = 30;        // a caption beyond that stands over its field: beside it there would be no room for one
 
 // How tall a text is in the dialog, in lines: about, for the dialog's height.
 int LinesOf(const std::string& text) { return text.empty() ? 0 : 1 + static_cast<int>(text.size()) / 72; }
@@ -194,14 +197,18 @@ void DialogFoot::Show(UltraCanvasWindowBase* parent, UltraCanvasUIElement* first
 // A dialog of fields
 // ===========================================================================
 void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std::function<Error(const Values&)> work, std::function<void()> done) {
-    const auto over = [](const Field& field) { return field.caption.size() > kLongCaption; };
+    // A text that is there already and is read before it is sent - a policy -
+    // has a page's room, not three lines'.
+    const auto page = [](const Field& field) { return field.kind == FieldKind::Area && field.text.size() > kLongText; };
+    const auto over = [page](const Field& field) { return utf8_length(field.caption) > kLongCaption || page(field); };
+    const bool pages = std::any_of(action.fields.begin(), action.fields.end(), page);
     int fieldsHeight = 0;
     for (const Field& field : action.fields)
-        fieldsHeight += field.kind == FieldKind::Area ? 104 : field.kind == FieldKind::Check ? 18 + 20 * std::max(1, LinesOf(field.hint)) : 38;
+        fieldsHeight += page(field) ? kPageHeight + 12 : field.kind == FieldKind::Area ? 104 : field.kind == FieldKind::Check ? 18 + 20 * std::max(1, LinesOf(field.hint)) : 38;
     fieldsHeight += 26 * static_cast<int>(std::count_if(action.fields.begin(), action.fields.end(), over));
     const int rest = 128 + LinesOf(action.intro) * 20 + 44;   // two lines for a refusal
     const bool scrolls = rest + fieldsHeight > kTallest;
-    auto dialog = MakeDialog(action.title, kWidth, scrolls ? kTallest : rest + fieldsHeight);
+    auto dialog = MakeDialog(action.title, pages ? kPageWidth : kWidth, scrolls ? kTallest : rest + fieldsHeight);
     const std::string id = action.id;
     if (!action.intro.empty()) dialog->AddChild(Ui::MakeWrapped(id + "Intro", action.intro, Ui::SizeBody(), LabelVariant::Muted));
 
@@ -214,7 +221,7 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
         std::shared_ptr<UltraCanvasUIElement> element;
         std::function<std::string()> read;
         if (field.kind == FieldKind::Area) {
-            auto area = std::make_shared<UltraCanvasTextArea>(name, 0, 0, 0, 92);
+            auto area = std::make_shared<UltraCanvasTextArea>(name, 0, 0, 0, page(field) ? kPageHeight : 92);
             area->SetWordWrap(true);
             area->SetShowLineNumbers(false);
             area->SetHighlightSyntax(false);
