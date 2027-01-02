@@ -2277,6 +2277,26 @@ void TestRelayOutOfReach(const std::string& relayUrl, const fs::path& base, Prov
     }
     CHECK(Say(iris, kim.id, "before the relay was gone"));
     CHECK(kim.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "before the relay was gone"); }));
+    // A file goes only to somebody who has let one in, and that Kim did is
+    // news the relay brings Iris a moment after Kim's answer - the relay that
+    // is about to be out of her reach. Until she has heard, the picture below
+    // is refused (text only), and nothing tells her while the relay is away:
+    // so she has heard before it goes. A send that is refused leaves nothing
+    // behind; the one that is taken shows that she has, and is at Kim's
+    // before Iris leaves. (The test took the relay away without waiting, and
+    // failed whenever the news was the slower of the two.)
+    WritePattern(base / "heard.bin", 900, 9);
+    CHECK(WaitUntil([&]() {
+        UltraIMSendOptions heard;
+        heard.clientMessageId = "iris-heard";
+        return static_cast<bool>(iris.provider->SendFile(kim.id, UltraCanvas::PathToUtf8(base / "heard.bin"), heard));
+    }));
+    CHECK(WaitUntil([&]() {
+        for (const UltraIMMessage& m : History(kim, iris.id)) {
+            if (m.clientMessageId == "iris-heard" && m.attachment.isDownloaded) return true;
+        }
+        return false;
+    }));
 
     // Both start again, she with an address where no relay is.
     iris.provider->SignOut();
