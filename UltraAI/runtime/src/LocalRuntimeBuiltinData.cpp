@@ -47,7 +47,7 @@ namespace local_detail {
 const char* BuiltinGalleryJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2027-01-01",
+  "published": "2027-01-02",
   "engines": [
     {
       "id": "llama-server",
@@ -97,6 +97,16 @@ const char* BuiltinGalleryJson() {
       "serves": ["imagegen"],
       "defaultArgs": ["--weight-residency-ttl", "120"],
       "bundles": [
+        {"platform": "linux-x64",   "accel": "cpu",    "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-x64-cpu.tar.gz", "sha256": "93343b4f9ce1c012f4bf761c1dd8c35d461df7c64fa6d91d66bf97440ab8bdd6", "size": 26544804},
+        {"platform": "linux-x64",   "accel": "vulkan", "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-x64-vulkan.tar.gz", "sha256": "9f50e9bb353676f87dfe7160587e088940be4d845ac23a8a53975dc3367aeeb8", "size": 31292487},
+        {"platform": "linux-arm64", "accel": "cpu",    "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-arm64-cpu.tar.gz", "sha256": "046a84d104104af030685bdce3a455af7a2f293af0fcc91ba0ecc565a2a97e54", "size": 19119862},
+        {"platform": "linux-arm64", "accel": "vulkan", "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-arm64-vulkan.tar.gz", "sha256": "db11ef8abd59bf3304d6cd48eee5ccc9c49863598ba3e79da3a97ce59aad5b24", "size": 23972897, "optional": true},
+        {"platform": "macos-arm64", "accel": "metal",  "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-macos-arm64-metal.tar.gz", "sha256": "e7dc1041d0fdd2b504ea90132ec1d21cb0435cac020a5550a6aeba0a26fa9a7b", "size": 20208056, "minOs": "13.3"},
+        {"platform": "macos-x64",   "accel": "cpu",    "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-macos-x64-cpu.tar.gz", "sha256": "935332b80d4a63f9b7adb86ea89ebad89351ff7ac6047bb8362d65bfc37cdb25", "size": 20419531, "minOs": "13.3"},
+        {"platform": "win-x64",     "accel": "cpu",    "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-x64-cpu.zip", "sha256": "bfda85b4c576d5d08b417331949d94c71e212427390d83fdc85f56caecea6822", "size": 19047208},
+        {"platform": "win-x64",     "accel": "vulkan", "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-x64-vulkan.zip", "sha256": "6916ef0fa6f65d62ca80c878cc8d9416e48ee823c1a527994222af47d77b428e", "size": 21984174},
+        {"platform": "win-arm64",   "accel": "cpu",    "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-arm64-cpu.zip", "sha256": "06d682a12d0dc8ab994a9d50b1ce9e02cae5c898f03a10cf463396c93c2d7c27", "size": 19799570},
+        {"platform": "win-arm64",   "accel": "vulkan", "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-arm64-vulkan.zip", "sha256": "b3feaedc82f75537ec792c81e97578cf40eb5cd218b9c82056fb808f2fce54d5", "size": 23245107}
       ]
     }
   ]
