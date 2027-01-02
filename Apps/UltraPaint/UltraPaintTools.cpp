@@ -257,6 +257,7 @@ Point2Dd ToView(const PaintViewTransform& v, const Point2Df& p) { return v.Image
 // Active layer if it can be painted on; reports why not otherwise. Painting
 // on a text layer would turn it into a bitmap, so that is asked first
 // (`action` names what was about to happen) and nothing is painted this time.
+// What is returned is the picture's own pixels, no adjustment shown on them.
 std::shared_ptr<UCRasterLayer> PaintableLayer(PaintToolContext& ctx, std::shared_ptr<UCRasterDocument>& doc,
                                               const std::string& action) {
     doc = ctx.getDocument ? ctx.getDocument() : nullptr;
@@ -270,6 +271,7 @@ std::shared_ptr<UCRasterLayer> PaintableLayer(PaintToolContext& ctx, std::shared
         else if (ctx.setStatus) ctx.setStatus(Tr("The active layer is a text layer: rasterize it to paint on it"));
         return nullptr;
     }
+    doc->AboutToChange();   // the tools write into the layer and record it after
     return layer;
 }
 
@@ -456,6 +458,7 @@ public:
             auto layer = doc->GetActiveLayer();
             const bool selection = doc->GetSelection().IsActive() && ctx.options->moveSelectionOnly;
             if (layer && layer->IsTextLayer() && !selection && !layer->locked && layer->visible) {
+                doc->AboutToChange();
                 snapshot = layer->Clone();
                 floating.reset();
                 movingSelection = false;

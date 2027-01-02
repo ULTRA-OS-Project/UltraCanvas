@@ -388,6 +388,8 @@ public:
     // removed from inside a callback; the callbacks of one notification
     // run on the list as it was when it began.
     struct Listener {
+        // See AboutToChange().
+        std::function<void()> aboutToChange;
         std::function<void(const Rect2Di&)> pixelsChanged;
         std::function<void()> structureChanged;
         std::function<void()> selectionChanged;
@@ -396,6 +398,15 @@ public:
     using ListenerId = unsigned int;      // never 0
     ListenerId AddListener(Listener listener);
     void RemoveListener(ListenerId id);   // an id that is not listening is ignored
+
+    // The picture is about to change, and nothing of it has been read for that
+    // yet: a listener that shows something in the layers that is no part of the
+    // picture - an adjustment being tried out - takes it out now, or the change
+    // makes it one and history keeps it. Everything here that changes layers or
+    // pixels, undo and redo too, says so by itself. Whoever writes into a layer
+    // and records it afterwards (RecordEdit) calls this before taking the copy
+    // of how the layer was.
+    void AboutToChange();
 
 private:
     void EmitPixels(const Rect2Di& rect);

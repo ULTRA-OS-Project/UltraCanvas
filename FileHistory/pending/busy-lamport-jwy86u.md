@@ -69,3 +69,15 @@ Files are written as UCD 2.3
 ## Apps/UltraPaint/UltraPaintWindow.h
 ## Apps/UltraPaint/UltraPaintWindow.cpp
 Image > Straighten, in the menu and with the Crop tool
+
+## UltraCanvas/include/UltraCanvasRasterDocument.h
+## UltraCanvas/core/UltraCanvasRasterDocument.cpp
+Listener::aboutToChange and AboutToChange(): told before anything is changed, copied for undo or read, so a preview in a layer's pixels can be taken out first
+
+## Apps/UltraPaint/UltraPaintTools.cpp
+## Apps/UltraPaint/UltraPaintWindow.cpp
+## Apps/UltraPaint/UltraPaintWindow.h
+An adjustment or filter being tried out is taken out of the layer before any change, save or export, and shown again after it
+
+## Tests/RasterEditingTest.cpp
+TestNothingTriedOutIsKept: 24 kinds of change with a preview in the layer

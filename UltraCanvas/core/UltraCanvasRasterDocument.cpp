@@ -165,6 +165,11 @@ void UCRasterDocument::RemoveListener(ListenerId id) {
                     listeners.end());
 }
 
+void UCRasterDocument::AboutToChange() {
+    const auto snapshot = listeners;
+    for (const auto& l : snapshot) if (l.second.aboutToChange) l.second.aboutToChange();
+}
+
 void UCRasterDocument::EmitStructure() {
     if (onStructureChanged) onStructureChanged();
     const auto snapshot = listeners;
@@ -202,6 +207,7 @@ std::vector<std::shared_ptr<UCRasterLayer>> UCRasterDocument::CloneLayers() cons
 
 void UCRasterDocument::BeginStructuralUndo(const std::string& label) {
     if (structuralOpen) EndStructuralUndo();
+    AboutToChange();
     pendingStructural = RasterUndoEntry();
     pendingStructural.label = label;
     pendingStructural.structural = true;
@@ -289,6 +295,7 @@ int UCRasterDocument::AddLayer(std::shared_ptr<UCRasterLayer> layer, int atIndex
 int UCRasterDocument::DuplicateLayer(int index) {
     auto src = GetLayer(index);
     if (!src) return -1;
+    AboutToChange();   // before the copy, here and below
     auto copy = src->Clone();
     copy->name = src->name + " copy";
     BeginStructuralUndo(Tr("Duplicate Layer"));
@@ -365,6 +372,7 @@ bool UCRasterDocument::ReplaceLayer(int index, std::shared_ptr<UCRasterLayer> re
 bool UCRasterDocument::RasterizeLayer(int index) {
     auto l = GetLayer(index);
     if (!l || !l->IsTextLayer()) return false;
+    AboutToChange();
     auto copy = l->Clone();
     copy->text.reset();
     return ReplaceLayer(index, copy, Tr("Rasterize Layer"));
@@ -410,6 +418,7 @@ namespace {
 void UCRasterDocument::SetLayerVisible(int index, bool visible) {
     auto l = GetLayer(index);
     if (!l || l->visible == visible) return;
+    AboutToChange();
     ReplaceLayer(index, WithAttribute(*l, [&](UCRasterLayer& c) { c.visible = visible; }), visible ? Tr("Show Layer") : Tr("Hide Layer"));
 }
 
@@ -417,24 +426,28 @@ void UCRasterDocument::SetLayerOpacity(int index, float opacity) {
     auto l = GetLayer(index);
     opacity = std::clamp(opacity, 0.0f, 1.0f);
     if (!l || std::fabs(l->opacity - opacity) < 1e-4f) return;
+    AboutToChange();
     ReplaceLayer(index, WithAttribute(*l, [&](UCRasterLayer& c) { c.opacity = opacity; }), Tr("Layer Opacity"));
 }
 
 void UCRasterDocument::SetLayerBlendMode(int index, RasterBlendMode mode) {
     auto l = GetLayer(index);
     if (!l || l->blendMode == mode) return;
+    AboutToChange();
     ReplaceLayer(index, WithAttribute(*l, [&](UCRasterLayer& c) { c.blendMode = mode; }), Tr("Layer Blend Mode"));
 }
 
 void UCRasterDocument::SetLayerName(int index, const std::string& name) {
     auto l = GetLayer(index);
     if (!l || l->name == name) return;
+    AboutToChange();
     ReplaceLayer(index, WithAttribute(*l, [&](UCRasterLayer& c) { c.name = name; }), Tr("Rename Layer"));
 }
 
 void UCRasterDocument::SetLayerLocked(int index, bool locked) {
     auto l = GetLayer(index);
     if (!l || l->locked == locked) return;
+    AboutToChange();
     ReplaceLayer(index, WithAttribute(*l, [&](UCRasterLayer& c) { c.locked = locked; }), locked ? Tr("Lock Layer") : Tr("Unlock Layer"));
 }
 
@@ -623,6 +636,7 @@ std::optional<double> UCRasterDocument::FindSkew() const {
 bool UCRasterDocument::Straighten(double degrees) {
     if (!IsValid() || !std::isfinite(degrees) || degrees == 0.0) return false;
 #ifdef HAS_LIBVIPS
+    AboutToChange();
     std::vector<std::shared_ptr<UCRasterLayer>> next;
     try {
         for (const auto& l : layers) {
@@ -672,6 +686,7 @@ void UCRasterDocument::BeginEdit(const std::string& label, int layerIndex, const
     if (editing) EndEdit();
     auto layer = GetLayer(layerIndex);
     if (!layer) return;
+    AboutToChange();
     pendingEdit = RasterUndoEntry();
     pendingEdit.label = label;
     pendingEdit.layerIndex = layerIndex;
@@ -798,6 +813,7 @@ bool UCRasterDocument::ApplyFilter(const std::string& label, const PixelFXOp& op
 bool UCRasterDocument::ApplyFilterToLayer(const std::string& label, int layerIndex, const PixelFXOp& op) {
     auto layer = GetLayer(layerIndex);
     if (!layer || !op) return false;
+    AboutToChange();
     try {
         PixelFX::PFXImage out = op(layer->ToPixelFX());
         UCRasterLayer result;
@@ -873,6 +889,7 @@ void UCRasterDocument::DeleteSelection() {
 bool UCRasterDocument::FlipSelection(bool horizontal) {
     auto layer = GetActiveLayer();
     if (!selection.IsActive() || !layer || layer->locked) return false;
+    AboutToChange();
     Point2Di origin;
     auto lifted = CopySelection(origin);
     if (!lifted || !lifted->IsValid()) return false;
@@ -941,6 +958,7 @@ void UCRasterDocument::Undo() {
     if (editing) EndEdit();
     if (structuralOpen) EndStructuralUndo();
     if (undoStack.empty()) return;
+    AboutToChange();   // what the layers hold now is what Redo brings back
     RasterUndoEntry e = std::move(undoStack.back());
     undoStack.pop_back();
     if (e.structural) ApplyStructural(e, false); else ApplyPixels(e, false);
@@ -954,6 +972,7 @@ void UCRasterDocument::Undo() {
 
 void UCRasterDocument::Redo() {
     if (redoStack.empty()) return;
+    AboutToChange();
     RasterUndoEntry e = std::move(redoStack.back());
     redoStack.pop_back();
     if (e.structural) ApplyStructural(e, true); else ApplyPixels(e, true);

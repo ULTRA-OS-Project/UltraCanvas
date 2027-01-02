@@ -1953,7 +1953,131 @@ static void TestScaleMethods() {
 #endif
 }
 
+// A viewer may show in a layer what is no part of the picture: UltraPaint's
+// adjustments before Apply. Told that the picture is about to change, it takes
+// it out. Without that, whatever copies a layer - turning, scaling, even a new
+// opacity - keeps it, and shown again it is there twice.
+namespace {
+    struct TriedOut {
+        UCRasterDocument& doc;
+        std::shared_ptr<UCRasterLayer> own;       // the layer's own pixels
+        std::weak_ptr<UCRasterLayer> layer;
+        UCRasterDocument::ListenerId id = 0;
+        int told = 0;
+
+        explicit TriedOut(UCRasterDocument& d) : doc(d) {
+            UCRasterDocument::Listener l;
+            l.aboutToChange = [this]() { ++told; Lift(); };
+            id = doc.AddListener(std::move(l));
+        }
+        ~TriedOut() { doc.RemoveListener(id); }
+
+        void Show() {   // everything 40 darker
+            auto active = doc.GetActiveLayer();
+            own = active->Clone();
+            layer = active;
+            for (int y = 0; y < active->GetHeight(); ++y)
+                for (int x = 0; x < active->GetWidth(); ++x)
+                    for (int c = 0; c < 3; ++c) {
+                        uint8_t& v = active->Row(y)[x * 4 + c];
+                        v = static_cast<uint8_t>(std::max(0, v - 40));
+                    }
+            doc.NotifyChanged(active->GetRect());
+        }
+        void Lift() {
+            if (auto shownOn = layer.lock(); shownOn && own) shownOn->CopyFrom(*own, 0, 0);
+            own.reset();
+            layer.reset();
+        }
+    };
+
+    // All layers, one after the other: what the picture is made of.
+    std::vector<uint8_t> PixelsOfAll(const UCRasterDocument& doc) {
+        std::vector<uint8_t> all;
+        for (const auto& l : doc.GetLayers()) all.insert(all.end(), l->Data(), l->Data() + l->DataSize());
+        return all;
+    }
+
+    void MakePicture(UCRasterDocument& doc) {
+        doc.GetLayer(0)->FillRect(Rect2Di(0, 0, 9, 5), RasterPixel(200, 120, 90, 255));
+        doc.AddLayer("upper", RasterPixel(0, 0, 0, 0));
+        doc.GetActiveLayer()->FillRect(Rect2Di(3, 2, 8, 6), RasterPixel(90, 210, 140, 255));
+        doc.InvalidateComposite();
+        doc.GetSelection().SetRectangle(Rect2Di(1, 1, 7, 5), RasterSelectionMode::Replace);
+        doc.CommitSelectionChange("Select");
+    }
+}
+
+static void TestNothingTriedOutIsKept() {
+    struct Change { const char* name; std::function<void(UCRasterDocument&)> run; };
+    const std::vector<Change> changes = {
+        { "flip horizontal", [](UCRasterDocument& d) { d.FlipHorizontal(); } },
+        { "flip vertical",   [](UCRasterDocument& d) { d.FlipVertical(); } },
+        { "rotate 90",       [](UCRasterDocument& d) { d.Rotate90(true); } },
+        { "rotate 180",      [](UCRasterDocument& d) { d.Rotate180(); } },
+        { "scale",           [](UCRasterDocument& d) { d.ScaleImage(32, 24); } },
+        { "canvas size",     [](UCRasterDocument& d) { d.ResizeCanvas(20, 20, 2, 2); } },
+        { "crop",            [](UCRasterDocument& d) { d.CropTo(Rect2Di(1, 1, 7, 5)); } },
+        { "flatten",         [](UCRasterDocument& d) { d.FlattenImage(); } },
+        { "merge down",      [](UCRasterDocument& d) { d.MergeLayerDown(1); } },
+        { "duplicate",       [](UCRasterDocument& d) { d.DuplicateLayer(1); } },
+        { "add layer",       [](UCRasterDocument& d) { d.AddLayer("new", RasterPixel(1, 2, 3, 255)); } },
+        { "delete layer",    [](UCRasterDocument& d) { d.RemoveLayer(1); } },
+        { "move layer",      [](UCRasterDocument& d) { d.MoveLayer(1, 0); } },
+        { "opacity",         [](UCRasterDocument& d) { d.SetLayerOpacity(1, 0.5f); } },
+        { "blend mode",      [](UCRasterDocument& d) { d.SetLayerBlendMode(1, RasterBlendMode::Multiply); } },
+        { "name",            [](UCRasterDocument& d) { d.SetLayerName(1, "another"); } },
+        { "visible",         [](UCRasterDocument& d) { d.SetLayerVisible(1, false); } },
+        { "locked",          [](UCRasterDocument& d) { d.SetLayerLocked(1, true); } },
+        { "flip selection",  [](UCRasterDocument& d) { d.FlipSelection(true); } },
+        { "delete",          [](UCRasterDocument& d) { d.DeleteSelection(); } },
+        { "fill",            [](UCRasterDocument& d) { d.FillSelection(RasterPixel(10, 20, 30, 128)); } },
+#ifdef HAS_LIBVIPS
+        { "filter",          [](UCRasterDocument& d) { d.ApplyFilter("Blur", [](const PixelFX::PFXImage& i) { return PixelFX::Convolution::GaussianBlur(i, 1.5); }); } },
+        { "straighten",      [](UCRasterDocument& d) { d.Straighten(5.0); } },
+#endif
+        // As the tools do it: into the layer, and recorded afterwards.
+        { "a stroke",        [](UCRasterDocument& d) {
+            d.AboutToChange();
+            auto layer = d.GetActiveLayer();
+            const auto before = layer->Clone();
+            layer->FillRect(Rect2Di(2, 2, 6, 3), RasterPixel(250, 250, 10, 255));
+            d.RecordEdit("Stroke", d.GetActiveLayerIndex(), layer->GetRect(), *before);
+        } },
+    };
+    for (const Change& change : changes) {
+        UCRasterDocument plain(16, 12, RasterPixel(180, 170, 160, 255)), shown(16, 12, RasterPixel(180, 170, 160, 255));
+        MakePicture(plain);
+        MakePicture(shown);
+        const auto start = PixelsOfAll(plain);
+        TriedOut trial(shown);
+        int wrong = 0;
+
+        trial.Show();
+        change.run(plain);
+        change.run(shown);
+        const auto after = PixelsOfAll(plain);
+        if (after != PixelsOfAll(shown) || trial.told == 0) ++wrong;
+
+        // Shown again on the result, and then back and forth.
+        trial.Show();
+        plain.Undo();
+        shown.Undo();
+        if (PixelsOfAll(plain) != start || PixelsOfAll(shown) != start) ++wrong;
+        trial.Show();
+        shown.Redo();
+        if (PixelsOfAll(shown) != after) ++wrong;
+        trial.Show();
+        trial.Lift();
+        if (PixelsOfAll(shown) != after) ++wrong;
+
+        ++checks;
+        if (wrong) { ++failures; std::printf("FAIL tried out and kept: %s (%d)\n", change.name, wrong); }
+    }
+}
+
 int main() {
+    TestNothingTriedOutIsKept();
 #ifdef HAS_LIBVIPS
     if (VIPS_INIT("RasterEditingTest")) { std::printf("vips init failed\n"); return 1; }
 #endif

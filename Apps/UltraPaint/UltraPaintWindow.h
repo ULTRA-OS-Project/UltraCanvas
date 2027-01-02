@@ -683,6 +683,7 @@ private:
     std::function<void(const UCRasterLayer&)> previewSourceChanged;
     bool previewActive = false;
     bool previewRefreshPending = false;
+    bool toolPressed = false;            // the button is down on the canvas: no preview comes back under a stroke
     std::weak_ptr<UltraCanvasWindow> activeDialog;
 
     UltraPaintNewImageResult lastNewImage;

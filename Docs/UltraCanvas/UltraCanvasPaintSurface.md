@@ -222,6 +222,13 @@ const UCRasterDocument::ListenerId id = doc->AddListener(std::move(l));
 doc->RemoveListener(id);    // an id that is not listening is ignored
 ```
 
+A listener has one callback more, `aboutToChange`. It comes **before** the
+document changes, copies for undo or reads a layer: an editor that shows a
+preview by writing it into the layer puts the layer's own pixels back there,
+and shows the preview again once the change is done. Without that, turning the
+picture would keep what was only being tried out. A tool that writes to a layer
+without one of the document's operations calls `doc->AboutToChange()` first.
+
 Every notification fires the slot first, then every listener, on the list
 as it was when the notification began - a callback may remove its own
 listener. `UltraCanvasPaintSurface::SetDocument()` adds the surface's

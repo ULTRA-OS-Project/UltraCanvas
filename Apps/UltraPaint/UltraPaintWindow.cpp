@@ -1418,14 +1418,23 @@ void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface
     // one `surface` names. While the start page shows there is none, and the
     // tools, which draw on it, are not asked.
     auto tool = [this]() { return surface ? ActiveTool() : nullptr; };
-    s->onToolPress = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnPress(toolContext, e); };
+    s->onToolPress = [this, tool](const PaintPointerEvent& e) {
+        toolPressed = true;
+        if (auto* t = tool()) t->OnPress(toolContext, e);
+    };
     s->onToolDrag = [this, tool](const PaintPointerEvent& e) {
         pointerX = e.x; pointerY = e.y; pointerInside = e.insideImage;
         if (auto* t = tool()) t->OnDrag(toolContext, e);
         UpdateStatus();
         UpdateMagnifier(e.x, e.y, e.view);
     };
-    s->onToolRelease = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnRelease(toolContext, e); };
+    s->onToolRelease = [this, tool](const PaintPointerEvent& e) {
+        if (auto* t = tool()) t->OnRelease(toolContext, e);
+        toolPressed = false;
+#ifdef HAS_LIBVIPS
+        SchedulePreviewRefresh();
+#endif
+    };
     s->onToolHover = [this, tool](const PaintPointerEvent& e) {
         pointerX = e.x; pointerY = e.y; pointerInside = e.insideImage;
         if (auto* t = tool()) t->OnHover(toolContext, e);
@@ -1947,6 +1956,7 @@ void UltraPaintWindow::SwitchToTab(int index) {
 #ifdef HAS_LIBVIPS
     LiftPreview();
 #endif
+    toolPressed = false;
     renamingLayer = -1;
     activeTab = index;
     const auto& tab = documentTabs[index];
@@ -2180,6 +2190,16 @@ void UltraPaintWindow::SetDocument(std::shared_ptr<UCRasterDocument> doc, const 
     // the panels.
     UCRasterDocument* raw = tab.document.get();
     UCRasterDocument::Listener l;
+#ifdef HAS_LIBVIPS
+    // The preview of an adjustment or a filter stands in the layer itself: out
+    // of it before anything is made of its pixels - turned, scaled, painted on,
+    // kept for undo - and on the result afterwards.
+    l.aboutToChange = [this, raw]() {
+        if (raw != document.get() || !previewActive) return;
+        LiftPreview();
+        SchedulePreviewRefresh();
+    };
+#endif
     l.stateChanged = [this, raw]() {
         const int index = TabIndexOf(raw);
         UpdateTabCaption(index);
@@ -2807,6 +2827,12 @@ bool UltraPaintWindow::SaveToPath(const std::string& path, const FileSaveImageSi
     // the picture become part of it first, as one step to undo - the file
     // would hold them either way, and the picture must not differ from it.
     if (adjustPreviewing) ApplyAdjustments();
+#ifdef HAS_LIBVIPS
+    // A filter's window still open has not been answered: what it shows is not
+    // in the picture, nor in the file.
+    LiftPreview();
+    SchedulePreviewRefresh();
+#endif
     std::string error;
     // Another size than the picture's: the image writer's options at that
     // size (and the format's save settings). Without one, SaveToFile takes
@@ -3913,9 +3939,13 @@ void UltraPaintWindow::CmdExport() {
         UCImageSave::ImageExportOptions options;
         const bool known = UltraCanvasFileLoader::GetImageExportOptions(path, size, options);
         std::string error;
+        // With the adjustments on show, as Save, but without what a filter's
+        // open window is trying out.
+        if (!adjustPreviewing) LiftPreview();
         if (!document->ExportToFile(path, error, known ? &options : nullptr))
             UltraCanvasDialogManager::ShowError(TrF("Could not export {0}", path) + "\n" + ShortError(error), Tr("Export"), nullptr, window.get());
         else if (statusHint) statusHint->SetText(TrF("Exported {0}", FileNameOf(path)));
+        SchedulePreviewRefresh();
     });
 #else
     UltraCanvasDialogManager::ShowError(Tr("Export needs a build with libvips."), Tr("Export"), nullptr, window.get());
@@ -4340,9 +4370,7 @@ void UltraPaintWindow::CmdStraighten() {
     CommitTextEdit();
     if (!document) return;
 #ifdef HAS_LIBVIPS
-    // Not into the pixels for good: an open adjustment shows itself again on
-    // the turned image.
-    LiftPreview();
+    LiftPreview();   // the lines are looked for in the picture, not in an adjustment of it
     const std::optional<double> skew = document->FindSkew();
     // Less than this is a pixel and a half over a sheet at 200 dpi: every turn
     // softens the picture a little, and that is not worth it.
@@ -4533,7 +4561,8 @@ void UltraPaintWindow::SchedulePreviewRefresh() {
     app->PostToUIThread([this, alive]() {
         if (alive.expired()) return;
         previewRefreshPending = false;
-        if (!previewActive || !document) return;
+        // Not under a brush that is down: the end of the stroke asks again.
+        if (!previewActive || !document || toolPressed) return;
         auto shownOn = previewLayer.lock();
         if (shownOn && shownOn == document->GetActiveLayer() && previewDocument.lock() == document &&
             PixelHash(*shownOn) == previewShownHash) return;   // nothing under the preview changed
