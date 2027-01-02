@@ -12,7 +12,8 @@
 //  - DeviceKeyVault (same skip rule): locked until unlocked, device-key
 //    auto-unlock creates key + vault and a second instance reopens them,
 //    profile-prefixed keys, no plaintext on disk, wrong / empty passphrase,
-//    OAuth token sets beside the password slot, 0.1-format migration, the
+//    OAuth token sets beside the password slot, the names of what is stored
+//    (ListNames), 0.1-format migration, the
 //    "vault exists but no device key" case that must prompt, two vaults
 //    taking turns, and four vaults used at once from four threads - one of
 //    them the direct way - each reading back only its own; Holds() answers
@@ -441,7 +442,26 @@ static void TestDeviceKeyVault(const fs::path& dir) {
 
         Check(vault.Remove("erika") == false, "Remove of an absent password reports false");
         Check(vault.Store("erika", "pw3") && vault.Remove("erika") && !vault.Has("erika"), "Remove");
+
+        // What is stored, by name: this vault's entries, not another module's.
+        std::vector<std::string> names = { "stale" };
+        Check(vault.ListNames(names) && names.empty(), "ListNames of an empty vault is empty");
+        Check(vault.Store("max", "pw") && vault.StoreOAuthTokens("erika", t) &&
+                  UltraVault::Put("other.app.tom", UltraVault::SecretValue::FromString("x")).IsOk(),
+              "entries of two accounts and of another module");
+        Check(vault.ListNames(names) &&
+                  names == std::vector<std::string>{ "erika.oauth.access", "erika.oauth.expires",
+                                                     "erika.oauth.refresh", "max" },
+              "ListNames names every entry under the prefix, without it");
+        Check(vault.Remove("max") && vault.RemoveOAuthTokens("erika") &&
+                  UltraVault::Delete("other.app.tom").IsOk(), "and they go again");
         vault.Lock();
+    }
+
+    {
+        DeviceKeyVault vault(UltraCanvas::PathToUtf8(dir), kTestProfile);
+        std::vector<std::string> names = { "stale" };
+        Check(!vault.ListNames(names) && names.empty(), "ListNames of a locked vault reports false");
     }
 
     // Wrong master password on an existing vault, no oracle beyond the status.

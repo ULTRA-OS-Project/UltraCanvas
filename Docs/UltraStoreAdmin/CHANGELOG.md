@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.1.33*
+- **A lost connection is explained in the system's language** when an upload
+  fails, no longer in the network library's English.
+
 #### 2026-12-31 *0.1.32*
 - **`ultrastoreadmin web-site` builds the HTML web store from a catalog somebody published**, as a site of its own: the UltraStore portal's catalog as an UltraSite
   store beside its Django pages. The catalog's signature and age are checked as the store does it, the pages are hidden from search engines unless `--index`, an

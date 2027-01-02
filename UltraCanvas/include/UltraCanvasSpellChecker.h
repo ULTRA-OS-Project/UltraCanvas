@@ -662,10 +662,14 @@ private:
     // Per context, the last detection: the language it ran against, how many
     // words the text had and what it found. A detection loads every
     // dictionary, so it is not repeated at every keystroke - only once the
-    // text has grown by half, or the language has changed. Guarded by jobMutex.
+    // text has grown by half, or the language has changed. One that found
+    // nothing in a text ending in a word still being typed is repeated as soon
+    // as that word is whole: half a word is in no dictionary. Guarded by
+    // jobMutex.
     struct LanguageDetectionMemo {
         std::string checkedLanguage;
         int checkedWordCount = 0;
+        int wholeWordCount = 0;     // checkedWordCount without a word at the text's very end
         std::string suggestedLanguage;
         double suggestedErrorRate = 0.0;
     };

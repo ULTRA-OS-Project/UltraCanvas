@@ -359,6 +359,34 @@ Callbacks: `onRecordingStateChanged`, `onLevelChanged(peak, rms)`,
 `onLiveFrame(frame)`, `onSilenceDetected`, `onClipping`,
 `onMaxDurationReached`, `onError`, `onPermissionChanged`.
 
+#### The computer's own sound
+
+`AudioCaptureConfig::source` says what is recorded: a microphone
+(`AudioCaptureSource::Microphone`, the default) or what the computer plays
+(`AudioCaptureSource::SystemOutput`), every program together, as the default
+output plays it - a screen recording's sound:
+
+```cpp
+if (UltraCanvasAudioDevices::CanCaptureSystemOutput()) {
+    AudioCaptureConfig cfg;
+    cfg.source = AudioCaptureSource::SystemOutput;
+    cfg.sampleRate = 48000;
+    cfg.channels = 2;
+    cfg.mode = AudioCaptureMode::Live;
+    auto r = CreateAudioRecorderWithConfig(cfg);
+    r->onLiveFrame = [](const AudioLiveFrame& f) { /* mix, encode */ };
+    r->Open();
+    r->Start();
+}
+```
+
+`CanCaptureSystemOutput()` is true on Windows (WASAPI loopback) and on Linux
+with PulseAudio or PipeWire's PulseAudio service (the default output's monitor),
+false on macOS and where no sound server runs. `deviceId` is not read, and the
+microphone permission is not asked for. Nothing may arrive while nothing plays
+(Windows), so a program that needs a continuous track fills in the silence
+itself, as UltraSnip's `SoundMixer` does.
+
 #### Live frames and live capture mode
 
 `onLiveFrame` delivers every captured frame as it arrives, in either mode —

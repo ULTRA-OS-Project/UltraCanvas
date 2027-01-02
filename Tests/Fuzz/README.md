@@ -21,6 +21,8 @@ sanitizer reports and memory blow-ups.
 | `ZipPackageFuzz.cpp` | a zip package | `UCZipPackageReader` over the bundled miniz - what every .odg, .docx, .xlsx, .pptx and .epub is opened with: the central directory, then every entry listed and read | `ZipPackageFuzzer` | `ZipPackageFuzzSmoke` |
 | `ArchiveReaderFuzz.cpp` | an archive: zip, 7z, tar (plain or compressed), cpio, cab, xar, ar | VirtualFS's `VirtualFSLibArchiveProvider` over the system's libarchive: opened from memory, every entry described, the first few read, the whole tested, then unpacked - whole and one entry by name - into a folder beside which nothing may appear | `ArchiveReaderFuzzer` | `ArchiveReaderFuzzSmoke` |
 | `DecompressFuzz.cpp` | one byte choosing the method, then a compressed stream | `UltraCanvasVirtualFSBridge::Decompress` / `DecompressAuto` and `VirtualFS_DecompressBuffer`: deflate, gzip, Zstandard, LZ4 blocks and frames | `DecompressFuzzer` | `DecompressFuzzSmoke` |
+| `DocxReaderFuzz.cpp` | the parts of a .docx, one after the other (below), or a whole .docx | the .docx reader (`UltraCanvasDocxFormat.cpp`) and what it reads with: styles, numbering, tables, sections, headers and footers, notes, comments, revisions, fields, drawings (DrawingML and VML), charts, formulas - then the document as plain text, Markdown and HTML | `DocxReaderFuzzer` | `DocxReaderFuzzSmoke` |
+| `DocReaderFuzz.cpp` | the streams of a .doc, one after the other (below), or a whole compound file | the Word 97-2003 reader (`UltraCanvasDocLegacyFormat.cpp`, `UltraCanvasOfficeArt.cpp`): the header, the piece table, pages of formatting, styles, lists, tables, sections, notes, text boxes, shapes, pictures - then the same three texts | `DocReaderFuzzer` | `DocReaderFuzzSmoke` |
 | `CDRReaderFuzz.cpp` | a .cdr | the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter (`UltraCanvasCDRPlugin::ParseCDRMemory`) | `CDRReaderFuzzer` | `CDRReaderFuzzSmoke` |
 | `XARReaderFuzz.cpp` | a .xar / .web | the Xara reader (`XARDocument`: records, compressed sections, bitmaps, text) and the conversion into the vector model (`XARConverter`) | `XARReaderFuzzer` | `XARReaderFuzzSmoke` |
 | `ODGReaderFuzz.cpp` | a .odg package or a .fodg | `ReadODGDocument` and the ZIP package reader under it (`UCZipPackageReader`) | `ODGReaderFuzzer` | `ODGReaderFuzzSmoke` |
@@ -60,9 +62,24 @@ it can write the format:
 | `corpus/icon` | `three-sizes.ico` (a 32-bit, a 4-bit and a PNG frame); `packed-and-png.icns` (a packed 16-pixel picture with its mask, and a PNG) |
 | `corpus/qoi` | `small.qoi`, a copy of `media/images/test_small.qoi` |
 | `corpus/zip` | `package.zip`: a stored entry, a directory, a deflated entry |
+| `corpus/docx` | `text.parts` (styles, lists, tables, fields, notes, comments, revisions, sections), `shapes.parts`, `header-shapes.parts`, `gradients.parts`, `vml.parts`, `charts.parts` (five kinds), `formulas.parts`, and `package.docx`, a whole file with a metafile picture: cut down from the .docx files in `Tests/fixtures` or written by hand |
+| `corpus/doc` | `*.streams`: the streams of the .doc files in `Tests/fixtures` - character and paragraph formatting, lists and tables, sections, notes, shapes, shapes in headers, gradients |
 | `corpus/emfplus` | written by hand, record by record: `shapes.bin` (rectangles, polygons, ellipses, pies, arcs, curves, Beziers), `objects.bin` (every brush, pen and path encoding, then the records that draw with them and the ones that fall back), `text.bin`, `containers.bin` (save / restore, containers, the world transforms), `continued.bin` (a path sent in two parts). `corpus/emf/emfplus-dual.emf` is `shapes.bin` inside an .emf comment, followed by its GDI copy |
 | `corpus/archive` | `plain.*`: the same four entries (two files, a folder, a symbolic link) as zip, 7z, tar, tar.gz / .bz2 / .xz / .zst / .lz4, cpio, xar, ar and a stored cab; `climbing.*`: entries named `../climb.txt` and `/abs.txt`, a link `up -> ..` with a file written through it, a link to itself |
 | `corpus/decompress` | one short text per method and envelope: raw deflate, gzip, zlib, Zstandard, an LZ4 block, an LZ4 frame, each behind its method byte |
+
+A .docx is a zip and a .doc a compound file, and a mutation of either mostly
+damages the container, which then refuses the entry before the reader has seen
+any of it. So the two Word targets take the container's parts one after the
+other, each under a line with its name, and pack them themselves
+(`FuzzParts.h`); a file that is a container already is read as it is:
+
+```
+=== word/document.xml
+<w:document ...>...</w:document>
+=== word/styles.xml
+<w:styles ...>...</w:styles>
+```
 
 `corpus/dxf/damaged-numbers.dxf` and `corpus/ai/long-object-number.ai` hold
 what the first runs found (below), written out by hand. The other seeds
@@ -107,12 +124,15 @@ and its bridge from their sources and link the system's libarchive and zlib
 (left out without them), and Zstandard and LZ4 where they are installed -
 VirtualFS builds those two in only on request, the fuzzer always. libarchive
 itself is not instrumented: those targets are about what VirtualFS does with
-what it reports. So `Tests/Fuzz` is also a project of its own (clang for
+what it reports. The Word targets compile the readers of
+`Plugins/Documents/Word` and what those use of the core
+(`WORD_READER_FUZZ_SOURCES`), and link the system's tinyxml2, which is not
+instrumented either (left out without it). So `Tests/Fuzz` is also a project of its own (clang for
 C as well as C++: miniz is C, and instrumented like the rest):
 
 ```sh
 # Ubuntu: apt install clang libclang-rt-dev   (drawing readers: libcairo2-dev zlib1g-dev;
-#         archives: libarchive-dev libzstd-dev liblz4-dev)
+#         archives: libarchive-dev libzstd-dev liblz4-dev; Word: libtinyxml2-dev)
 cmake -S Tests/Fuzz -B build-fuzz -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
       -DCMAKE_BUILD_TYPE=RelWithDebInfo -DULTRACANVAS_BUILD_FUZZERS=ON
 cmake --build build-fuzz
@@ -125,7 +145,8 @@ build-fuzz/bin/DwgReaderFuzzer work-dwg -dict=Tests/Fuzz/dwg.dict -max_len=10485
 ```
 
 A reader that starts to need another source file fails to link here first:
-add the file to `VECTOR_READER_FUZZ_SOURCES`, and to the workflow's `paths`.
+add the file to `VECTOR_READER_FUZZ_SOURCES` (or `WORD_READER_FUZZ_SOURCES`),
+and to the workflow's `paths`.
 
 The readers in the plug-ins and the core library (CorelDRAW, Xara, ODG, EPS,
 icons) need the library, so their fuzzers are targets of the main
@@ -331,3 +352,44 @@ What the first runs of the file readers found:
 - Icons: a 47-byte .icns whose PNG rendition claims a huge size made the
   image pipeline allocate 150 GB. A frame larger than 4096 px a side is
   refused before it is decoded (`huge-frame.icns`).
+
+The Word readers. Fuzzing found the first two of these in the .doc reader
+within half a minute each; the others, in both readers, came from reading them
+for more of the same, and each is a seed here or a case of
+`Tests/WordFormatsTest.cpp`:
+
+- **DOC: a page of formatting was read past its end**, and past the end of the
+  file when it was the last (a heap overflow). The number of its runs is the
+  page's last byte, up to 255, and a page has room for 101 at most
+  (`runs-past-the-page.streams`). Every read of a stream now checks where it
+  reads (`ReadU8`, `ReadU16`, `ReadU32`).
+- **DOC: room was made for as many characters as the header says**, up to
+  four thousand million (`characters-past-the-file.streams`, 1 KB). No more
+  than the stream's bytes could be.
+- **DOC: the same bytes used again and again.** Groups that are members of
+  groups many times over were built every time, 8^14 shapes out of 10 KB
+  (`groups-in-groups.streams`); every note, section and text box may name the
+  whole of its story (`notes-share-a-story.streams`); a picture that is none
+  was looked for at every character that names it. Each has a budget now, 16
+  times what the file holds.
+- **DOC: styles based on one another by the thousand** overflowed a stack of
+  1 MB, which is what a Windows program has
+  (`styles-based-on-each-other.streams`), fields inside fields took time by
+  their square (`fields-in-fields.streams`), and the sides of a shape were
+  subtracted as `int`s (`corners-far-apart.streams`).
+- **DOCX: a list level of 2147483647** is an indent of four thousand million
+  spaces in Markdown (`list-level-out-of-range.parts`, 889 bytes). A level is
+  one of Word's nine.
+- **DOCX: a cell that spans 2147483647 columns** made a grid of that many
+  (`column-span-of-millions.parts`). A span is at most 1024 columns, and
+  `BuildTableGrid` keeps the grid in proportion to the cells there are.
+- **DOCX: what the file says once and every part has a copy of**: a link's
+  target in each run of the link, a header in each section after it, a list
+  level's text in each item, the open comments in each run. All are limited
+  (`kMaxSharedText`, `kMaxFurnitureBytes`).
+- **DOCX: tables in tables and text boxes in text boxes**, as deep as XML is
+  read (500 elements; 100 with a tinyxml2 before version 10), took up to
+  700 KB of stack, and a thread may have 512 KB (`tables-in-tables.parts`).
+  Forty levels are read.
+- **DOCX: a text of nothing but spaces** took time by its square: three
+  million of them more than fifteen seconds, 0.2 now.

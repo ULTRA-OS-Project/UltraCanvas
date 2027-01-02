@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 
+- **0.16.1** (2027-01-02) a network failure is said with UltraNet_FailureText, in the person's language
 - **0.16.0** Asia and Australia as a map, put together from the tiles of JMA's (JmaMap); the disc of the same satellite is "asia-globe"
 - **0.15.0** one moment's picture of the Earth in large (FetchLargeEarthPicture)
 - **0.14.1** a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse half a browser's; one that refuses it is not a wrong key

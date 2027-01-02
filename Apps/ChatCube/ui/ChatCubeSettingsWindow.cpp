@@ -206,7 +206,7 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     // Messages > Formatting
     std::shared_ptr<UltraCanvasSwitch> markdownSwitch;
     // Handling > Copy messages
-    std::shared_ptr<UltraCanvasSwitch> copyBarSwitch, copyMenuSwitch;
+    std::shared_ptr<UltraCanvasSwitch> copyMenuSwitch;
     // Handling > Translation: a row a language, brought up to date in place
     // (FillLanguages) - a download reports four times a second, and a button
     // built anew under the pointer would lose its click.
@@ -931,19 +931,13 @@ std::shared_ptr<UltraCanvasContainer> BuildTypingPage(State* d) {
 }
 
 // ===== HANDLING > COPY MESSAGES =====
-// Copy on a message either copies that one message at once, or chooses it
-// and waits for more to be ticked - as Forward does - and copies them
-// together. Which, for each of the two places Copy is in.
+// Copy text in a message's menu either chooses that message and waits for
+// more to be ticked - as Forward does - and copies them together, or copies
+// the one at once, as the Copy in the bar over a message always does.
 
 std::shared_ptr<UltraCanvasContainer> BuildCopyMessagesPage(State* d) {
     PageParts parts = MakePage("cc-set-page-copy-messages", Tr("Copy messages"),
                                Tr("Copy with the option to select several messages - where Copy offers it:"));
-    d->copyBarSwitch = MakeSwitch("cc-set-copy-bar", Tr("The Copy icon in the bar over a message"),
-                                  d->settings->copyChoosesFromBar, [d](bool on) {
-        d->settings->copyChoosesFromBar = on;
-        ApplyAndSave(d);
-    });
-    parts.body->AddChild(d->copyBarSwitch);
     d->copyMenuSwitch = MakeSwitch("cc-set-copy-menu", Tr("\"Copy text\" in a message's menu"),
                                    d->settings->copyChoosesFromMenu, [d](bool on) {
         d->settings->copyChoosesFromMenu = on;
@@ -951,9 +945,7 @@ std::shared_ptr<UltraCanvasContainer> BuildCopyMessagesPage(State* d) {
     });
     parts.body->AddChild(d->copyMenuSwitch);
     d->resets[kPageCopyMessages] = [d]() {
-        d->settings->copyChoosesFromBar = true;
         d->settings->copyChoosesFromMenu = true;
-        d->copyBarSwitch->SetChecked(true);
         d->copyMenuSwitch->SetChecked(true);
     };
 
@@ -965,6 +957,8 @@ std::shared_ptr<UltraCanvasContainer> BuildCopyMessagesPage(State* d) {
             Tr("One message is copied as its words. Several are copied in the chat's order, each with its time "
                "and who wrote it."));
     AddNote(parts, "cc-set-copy-note3",
+            Tr("The Copy icon in the bar over a message always copies that message at once."));
+    AddNote(parts, "cc-set-copy-note4",
             Tr("Off, Copy copies that one message at once. Part of a message's words selected with the mouse is "
                "always copied at once, and a picture's Copy copies the picture."));
     return parts.page;

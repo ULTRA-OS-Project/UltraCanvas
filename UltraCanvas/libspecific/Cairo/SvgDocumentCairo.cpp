@@ -6,6 +6,7 @@
 #ifdef HAS_LIBRSVG
 
 #include "SvgDocumentCairo.h"
+#include "TextEngineLock.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
 
@@ -15,6 +16,8 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <optional>
+#include <string_view>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
 
@@ -32,6 +35,17 @@ namespace UltraCanvas {
     // parse tree itself is not queryable), so the budget is generous relative
     // to typical SVG sources — a diagram is a few KB to a few hundred KB.
     static UCCache<UCSvgDocument, UCSvgDocumentCacheEntry> g_SvgDocsCache(16 * 1024 * 1024);
+
+    // Whether rendering these bytes can lay out text: a <text> element, with or
+    // without a namespace prefix, or an <image>, which may be an SVG of its
+    // own inside a data: address. Bytes no search can read (UTF-16) may.
+    static bool SvgMayDrawText(std::string_view svg) {
+        if (svg.find('\0') != std::string_view::npos) return true;
+        for (const char* element : {"<text", ":text", "<image", ":image"}) {
+            if (svg.find(element) != std::string_view::npos) return true;
+        }
+        return false;
+    }
 
     bool UCSvgDocument::IsSvgPath(const std::string& path) {
         const size_t dot = path.find_last_of('.');
@@ -120,6 +134,7 @@ namespace UltraCanvas {
         doc->handle = hnd;
         doc->intrinsicWidth = w;
         doc->intrinsicHeight = h;
+        doc->mayDrawText = SvgMayDrawText(std::string_view(bytes.data(), bytes.size()));
         // The parse tree's real footprint isn't exposed; estimate it as a
         // multiple of the source size for the cache accounting.
         doc->memoryBytes = static_cast<size_t>(size) * 4 + sizeof(UCSvgDocument) + 1024;
@@ -198,6 +213,8 @@ namespace UltraCanvas {
 
         gboolean ok;
         {
+            std::optional<TextEngineLock> textEngine;   // before renderMutex
+            if (mayDrawText) textEngine.emplace().KeepThreadFontMap();
             std::lock_guard<std::mutex> lock(renderMutex);
             GError* error = nullptr;
 #if LIBRSVG_CHECK_VERSION(2, 46, 0)

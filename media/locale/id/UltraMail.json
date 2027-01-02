@@ -447,6 +447,7 @@
   "Its copy in {0} is deleted too.": "Salinannya di {0} juga dihapus.",
   "Its drafts kept on this computer are deleted as well.": "Drafnya yang disimpan di komputer ini juga dihapus.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Daftarnya hanya menampilkan pesan yang diloloskan filter. Pertahankan filter, atau tampilkan semuanya lagi?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Pesannya yang menunggu di kotak keluar juga dihapus dan tidak akan dikirim.",
   "its terms (\"{0}\")": "syarat-syaratnya (\"{0}\")",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Email sampah dan mencurigakan tidak pernah memuat gambar dengan sendirinya; \"Tampilkan gambar\" di atasnya tetap bisa, untuk satu pesan itu.",
   "Keep filter": "Pertahankan filter",

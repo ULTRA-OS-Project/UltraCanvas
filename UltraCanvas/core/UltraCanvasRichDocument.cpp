@@ -16,6 +16,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <tuple>
 
@@ -577,11 +578,22 @@ RichTableGrid BuildTableGrid(const RichDocBlock& table) {
 
     // The grid is as wide as the widest row counting column spans, not as the
     // row with the most cells: one cell spanning three columns is three wide.
+    size_t cellCount = 0, widest = 0;
     for (const RichTableRow& row : table.tableRows) {
-        int width = 0;
-        for (const RichTableCell& cell : row.cells) width += std::max(1, cell.columnSpan);
-        grid.columnCount = std::max(grid.columnCount, width);
+        size_t width = 0;
+        for (const RichTableCell& cell : row.cells) width += static_cast<size_t>(std::max(1, cell.columnSpan));
+        widest = std::max(widest, width);
+        cellCount += row.cells.size();
     }
+    // Room for a grid in keeping with the cells that are there: a few rows
+    // that claim to be millions of columns wide, or one wide row above
+    // thousands of narrow ones, would otherwise need more memory than any
+    // computer has. Four million slots is a full Word table (32767 rows of 63
+    // columns) twice over.
+    constexpr size_t kFewestSlots = size_t{1} << 22, kSlotsPerCell = 64;
+    const size_t slotLimit = std::max(kFewestSlots, cellCount * kSlotsPerCell);
+    grid.columnCount = static_cast<int>(std::min({widest, std::max<size_t>(1, slotLimit / table.tableRows.size()),
+                                                  static_cast<size_t>(std::numeric_limits<int>::max())}));
     if (grid.columnCount == 0) {
         grid.rowCount = 0;
         return grid;

@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasMenu.cpp
 
+- **1.23.2** (2027-01-01) corners and row height from the theme (ThemeCorners, MenuStyle::RowHeight)
 - **1.23.1** (2026-12-30) Super+Space, Ctrl+Space and Alt+Space do not run the entry
 - **1.23.0** the room beside the scrollbar is ScrollbarStyle::Gutter()
 - **1.22.2** a click on a row with a submenu and an action of its own runs the action: hovering it opens the submenu, which as the topmost popup got the click and dropped it

@@ -168,7 +168,7 @@ std::string AccountTrouble(const Result& r) {
         default:
             break;
     }
-    return TrF("The ULTRA OS Cloud said no: {0}", r.message);
+    return TrF("The ULTRA OS Cloud said no: {0}", r.ShownMessage());
 }
 
 // Why a file somebody sent did not come.
@@ -185,7 +185,7 @@ std::string FetchTrouble(const Result& r) {
         default:
             break;
     }
-    return TrF("The ULTRA OS Cloud said no: {0}", r.message);
+    return TrF("The ULTRA OS Cloud said no: {0}", r.ShownMessage());
 }
 
 // An encrypted file is a little larger than the file: what the store allows

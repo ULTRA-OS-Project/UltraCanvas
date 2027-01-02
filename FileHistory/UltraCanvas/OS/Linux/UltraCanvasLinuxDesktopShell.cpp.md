@@ -1,5 +1,6 @@
 # UltraCanvas/OS/Linux/UltraCanvasLinuxDesktopShell.cpp
 
+- **1.10.1** (2027-01-02) CaptureScreenArea with the mouse pointer (XFixesGetCursorImage), where the build and the server have XFixes
 - **1.10.0** (2026-12-29) a tap of the Super key under a window manager that holds the Super key itself (GNOME, Cinnamon, Xfce): XInput 2.2 is asked for, whose raw events come during another client's grab. With 2.0 Super+Space counted as the tap and the tap did not; Super+click is no tap either. Keys by the names KeyShortcut writes ("Space", "PageUp", ";")
 - **1.9.0** ListScreens says how large a monitor is: its EDID, else RandR's millimetres
 - **1.8.0** ListScreens says what a monitor is called (its EDID, a property of the RandR output) and whether it is the computer's own panel

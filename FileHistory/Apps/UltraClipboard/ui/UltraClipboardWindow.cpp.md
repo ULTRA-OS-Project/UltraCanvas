@@ -1,5 +1,6 @@
 # Apps/UltraClipboard/ui/UltraClipboardWindow.cpp
 
+- **0.2.11** (2027-01-01) the corners are the theme's
 - **0.2.10** Save image as: its Settings show a preview of the file
 - **0.2.9** after a Copy from the list the window stays, minimizes or closes (Settings, "After copying an entry"; CopyFromList)
 - **0.2.8** a copied PowerPoint deck previews its slides, drawn on a worker (UltraCanvasPptxSlideRender); PageUp / PageDown turn them

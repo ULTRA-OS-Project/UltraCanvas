@@ -8,6 +8,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <condition_variable>
 #include <filesystem>
@@ -115,7 +116,7 @@ Result<std::string> Downloader::Fetch(const Package& package, const DownloadProg
 
     if (cancelled_) return R::Failure(ErrorCode::NetworkError, Tr("The download was cancelled"), package.url);
     if (!response.transferError.empty()) {
-        return R::Failure(ErrorCode::NetworkError, Tr("The download did not finish"), response.transferError + " (" + package.url + ")");
+        return R::Failure(ErrorCode::NetworkError, Tr("The download did not finish"), UltraNet_FailureText(response) + " (" + package.url + ")");
     }
     // 200 the whole file, 206 the rest of it, 416 the partial file was already complete.
     if (!(response.statusCode == 200 || response.statusCode == 206 || response.statusCode == 416)) {

@@ -43,7 +43,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <functional>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -297,6 +299,40 @@ void TestBuiltinData() {
         EXPECT_TRUE(ComputeFit(*glimmer, computer) == ModelFit::TooLarge);
     }
 
+    // FLUX.2 klein: the picture model and the two parts it works with, the
+    // text one the very file of the chat model Qwen3 4B.
+    const EngineInfo* pictures = gallery.Find("sd-server");
+    EXPECT_TRUE(pictures != nullptr);
+    if (pictures) {
+        // A build for every platform, so that the model is offered on each.
+        for (const char* platform : {"linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "win-x64", "win-arm64"}) {
+            const bool always = std::any_of(pictures->bundles.begin(), pictures->bundles.end(), [&](const EngineBundleInfo& b) {
+                return b.platform == platform && !b.optional && (b.accelerator == "cpu" || b.accelerator == "metal");
+            });
+            EXPECT_TRUE(always);
+        }
+        for (const auto& b : pictures->bundles) {
+            EXPECT_TRUE(b.url.find("/sd-server-" + pictures->version + "-r") != std::string::npos);
+        }
+    }
+    const LocalModelInfo* klein = catalogue.Find("flux2-klein-4b-q4");
+    EXPECT_TRUE(klein != nullptr);
+    if (klein) {
+        EXPECT_EQ(klein->capability, std::string("imagegen"));
+        EXPECT_EQ(klein->engineId, std::string("sd-server"));
+        EXPECT_EQ(klein->files.size(), size_t(3));
+        EXPECT_TRUE(!IsPartFile(klein->files[0]));
+        EXPECT_EQ(klein->files[1].role, std::string("textencoder"));
+        EXPECT_EQ(klein->files[2].role, std::string("vae"));
+        for (const auto& f : klein->files) EXPECT_TRUE(f.sha256.size() == 64 && f.sizeBytes > 1000000);
+        const LocalModelInfo* chatModel = catalogue.Find("qwen3-4b-q4");
+        EXPECT_TRUE(chatModel && chatModel->files[0].sha256 == klein->files[1].sha256);
+        EXPECT_TRUE(SafeEngineArgs(klein->engineArgs) == klein->engineArgs);
+        EXPECT_TRUE(std::find(klein->tags.begin(), klein->tags.end(), "editing") != klein->tags.end());
+    }
+    EXPECT_TRUE(SafeEngineArgs({"--steps", "4;rm"}).empty());
+    EXPECT_TRUE(SafeEngineArgs({"--cfg-scale", "1.0.0"}).empty());
+
     // A bad document says what is wrong.
     EXPECT_TRUE(!ParseGallery("{\"formatVersion\": 2}", gallery, error));
     EXPECT_TRUE(error.find("formatVersion") != std::string::npos);
@@ -485,6 +521,47 @@ void TestFitAndBundles() {
         EXPECT_TRUE(std::find(whisperArgs.begin(), whisperArgs.end(), llamaOnly) == whisperArgs.end());
     }
 
+    // sd-server: options of its own, the model's parts by their roles; no
+    // note about the prompt and this computer's paths in the pictures.
+    EngineInfo sd;
+    sd.id = "sd-server";
+    sd.defaultArgs = {"--weight-residency-ttl", "120"};
+    LocalModelInfo picture;
+    picture.id = "klein";
+    picture.capability = "imagegen";
+    picture.installedPath = "/models/klein";
+    picture.primaryFile = "/models/klein/klein.gguf";
+    picture.engineArgs = {"--steps", "4"};
+    picture.files.resize(3);
+    picture.files[0].name = "klein.gguf";
+    picture.files[1].name = "text.gguf";
+    picture.files[1].role = "textencoder";
+    picture.files[2].name = "decoder.safetensors";
+    picture.files[2].role = "vae";
+    std::vector<std::string> sdArgs = BuildEngineArgs(sd, picture, "vulkan", 4323, "/root/runtime.key", linuxGpu);
+    EXPECT_TRUE(hasIn(sdArgs, "--listen-ip", "127.0.0.1"));
+    EXPECT_TRUE(hasIn(sdArgs, "--listen-port", "4323"));
+    EXPECT_TRUE(hasIn(sdArgs, "--api-key-file", "/root/runtime.key"));
+    EXPECT_TRUE(hasIn(sdArgs, "--diffusion-model", "/models/klein/klein.gguf"));
+    EXPECT_TRUE(hasIn(sdArgs, "--llm", "/models/klein/text.gguf"));
+    EXPECT_TRUE(hasIn(sdArgs, "--vae", "/models/klein/decoder.safetensors"));
+    EXPECT_TRUE(hasIn(sdArgs, "--threads", "6"));
+    EXPECT_TRUE(hasIn(sdArgs, "--weight-residency-ttl", "120"));
+    EXPECT_TRUE(hasIn(sdArgs, "--steps", "4"));
+    EXPECT_TRUE(std::find(sdArgs.begin(), sdArgs.end(), "--disable-image-metadata") != sdArgs.end());
+    EXPECT_TRUE(std::find(sdArgs.begin(), sdArgs.end(), "--conv-direct") == sdArgs.end());
+    for (const char* llamaOnly : {"--host", "--port", "--alias", "--n-gpu-layers", "--model"}) {
+        EXPECT_TRUE(std::find(sdArgs.begin(), sdArgs.end(), llamaOnly) == sdArgs.end());
+    }
+    // A checkpoint that holds everything.
+    picture.files.resize(1);
+    sdArgs = BuildEngineArgs(sd, picture, "cpu", 4323, "/root/runtime.key", linuxGpu);
+    EXPECT_TRUE(hasIn(sdArgs, "--model", "/models/klein/klein.gguf"));
+    EXPECT_TRUE(!hasIn(sdArgs, "--diffusion-model", "/models/klein/klein.gguf"));
+    EXPECT_TRUE(hasIn(sdArgs, "--conv-direct", "auto,vae=on"));
+    EXPECT_EQ(EngineHealthPath("sd-server"), std::string("/v1/models"));
+    EXPECT_EQ(EngineHealthPath("llama-server"), std::string("/health"));
+
     EXPECT_EQ(ModelFolderName("hf:org/repo:file.gguf"), std::string("hf_org_repo_file.gguf"));
     EXPECT_EQ(ModelFolderName("qwen3-4b-q4"), std::string("qwen3-4b-q4"));
 }
@@ -637,17 +714,45 @@ void TestInstall() {
     EXPECT_TRUE(rt.FindModel("wrong-hash", wrong));
     EXPECT_TRUE(!wrong.installed);
 
-    // A failed transfer reports the network error; the next try resumes.
-    fx.fetcher.failNext = 1;
+    // The same file in another model is not downloaded again.
+    fx.fetcher.calls.clear();
+    LocalModelInfo embed;
+    EXPECT_TRUE(rt.ListModels("embeddings").front().sharedBytes == fx.modelSize);
+    rt.InstallModel("tiny-embed", nullptr);
+    rt.WaitForJobs();
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(0));
+    EXPECT_TRUE(rt.FindModel("tiny-embed", embed) && embed.installed);
+    EXPECT_TRUE(rt.RemoveModel("tiny-embed").IsOk());
+    EXPECT_TRUE(rt.FindModel("tiny", tiny) && tiny.installed);
+    EXPECT_EQ(Sha(PathFromUtf8(tiny.primaryFile)), fx.modelSha);
+    EXPECT_TRUE(rt.RemoveModel("tiny").IsOk());
+
+    // A transfer that breaks is taken up again by itself; only when it breaks
+    // every time does the install fail, with the network's error. An address
+    // that is refused is not asked twice.
+    fx.fetcher.failNext = 3;
+    failure.clear();
     fx.fetcher.calls.clear();
     rt.InstallModel("tiny-embed", [&](const InstallProgress& p) {
         if (p.state == InstallProgress::State::Failed) failure = p.error;
     });
     rt.WaitForJobs();
     EXPECT_TRUE(failure.find("simulated") != std::string::npos);
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(3));
+
+    const auto sources = fx.fetcher.sources;
+    fx.fetcher.sources.clear();
+    fx.fetcher.calls.clear();
     rt.InstallModel("tiny-embed", nullptr);
     rt.WaitForJobs();
-    LocalModelInfo embed;
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(1));
+    fx.fetcher.sources = sources;
+
+    fx.fetcher.failNext = 1;
+    fx.fetcher.calls.clear();
+    rt.InstallModel("tiny-embed", nullptr);
+    rt.WaitForJobs();
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(2));
     EXPECT_TRUE(rt.FindModel("tiny-embed", embed));
     EXPECT_TRUE(embed.installed);
 
@@ -1024,6 +1129,177 @@ void TestLocalSpeech() {
         sawError = ev.kind == StreamingTranscriptKind::Error;
     }) == nullptr);
     EXPECT_TRUE(sawError);
+    rt.StopAll();
+#endif
+}
+
+// Pictures on the local runtime: a model in three files on an sd-server (the
+// fake engine), the text one of them also a chat model's.
+void TestLocalPictures() {
+    Fixture fx("pictures");
+    const fs::path painter = fx.root / "src" / "painter.gguf", decoder = fx.root / "src" / "decoder.safetensors";
+    WriteFile(painter, "the picture model's weights, longer than the others");
+    WriteFile(decoder, "the decoder's weights");
+    // The shared file by far the largest, as in life: what it takes shows.
+    WriteFile(fx.modelSource, std::string(1 << 20, 'g'));
+    fx.modelSha  = Sha(fx.modelSource);
+    fx.modelSize = fs::file_size(fx.modelSource);
+    fx.fetcher.sources["test://painter"] = painter;
+    fx.fetcher.sources["test://decoder"] = decoder;
+    auto file = [](const std::string& name, const std::string& url, const fs::path& source, const std::string& role) {
+        return R"({"name": ")" + name + R"(", "url": ")" + url + R"(", "sha256": ")" + Sha(source) + R"(", "size": )" +
+               std::to_string(fs::file_size(source)) + (role.empty() ? "" : R"(, "role": ")" + role + "\"") + "}";
+    };
+    const std::string zeros(64, '0');
+    auto engine = [&](const std::string& id, const std::string& serves) {
+        return R"({"id": ")" + id + R"(", "version": "test", "license": "MIT", "executable": ")" + id +
+               R"(", "serves": [")" + serves + R"("], "bundles": [{"platform": ")" + HardwareProfile::CurrentPlatform() +
+               R"(", "accel": "cpu", "url": "test://engine.zip", "sha256": ")" + zeros + R"(", "size": 1}]})";
+    };
+    LocalRuntimeOptions options = fx.Options(true);
+    options.galleryJson = R"({"formatVersion": 1, "published": "2027-01-01", "engines": [)" +
+                          engine("llama-server", "textllm") + ", " + engine("sd-server", "imagegen") + "]}";
+    options.catalogueJson = R"({"formatVersion": 1, "published": "2027-01-01", "models": [
+      {"id": "painter", "displayName": "Painter", "capability": "imagegen", "engine": "sd-server", "license": "MIT",
+       "files": [)" + file("painter.gguf", "test://painter", painter, "") + ", " +
+                      file("text.gguf", "test://model", fx.modelSource, "textencoder") + ", " +
+                      file("decoder.safetensors", "test://decoder", decoder, "vae") + R"(],
+       "requires": {"memoryBytes": 1000000}, "tags": ["recommended", "editing"]},
+      {"id": "chat", "displayName": "Chat", "capability": "textllm", "engine": "llama-server", "license": "MIT",
+       "files": [)" + file("chat.gguf", "test://model", fx.modelSource, "") + R"(], "requires": {"memoryBytes": 1000000}}
+    ]})";
+    options.engineOverrides["sd-server"] = g_fakeEngine;
+    LocalRuntime rt(options);
+    const uint64_t painterSize = fs::file_size(painter), decoderSize = fs::file_size(decoder);
+    auto install = [&](const std::string& id) {
+        std::string failure;
+        fx.fetcher.calls.clear();
+        rt.InstallModel(id, [&](const InstallProgress& p) {
+            if (p.state == InstallProgress::State::Failed) failure = p.error;
+        });
+        rt.WaitForJobs();
+        return failure;
+    };
+    auto picture = [&] { return rt.ListModels("imagegen").front(); };
+
+    EXPECT_EQ(picture().sharedBytes, uint64_t(0));
+    EXPECT_EQ(install("chat"), std::string());
+    EXPECT_EQ(picture().sharedBytes, fx.modelSize);
+
+    // With room for what has to come, but not for all of it: the chat
+    // model's file is taken from there, and takes its room once.
+    LocalRuntimeSettings s = rt.GetSettings();
+    s.diskCapBytes = rt.DiskUsedBytes() + painterSize + decoderSize + fx.modelSize / 2;
+    rt.SetSettings(s);
+    EXPECT_EQ(install("painter"), std::string());
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(2));
+    LocalModelInfo model;
+    EXPECT_TRUE(rt.FindModel("painter", model) && model.installed);
+    EXPECT_EQ(PathToUtf8(PathFromUtf8(model.primaryFile).filename()), std::string("painter.gguf"));
+    const fs::path text = PathFromUtf8(model.installedPath) / "text.gguf";
+    EXPECT_EQ(Sha(text), fx.modelSha);
+    std::error_code ec;
+    if (fs::hard_link_count(text, ec) == 2 && !ec) {
+        EXPECT_TRUE(rt.DiskUsedBytes() < s.diskCapBytes);
+    }
+    s.diskCapBytes = LocalRuntimeSettings{}.diskCapBytes;
+    rt.SetSettings(s);
+
+    // Either may go without the other noticing, and come back for nothing.
+    EXPECT_TRUE(rt.RemoveModel("chat").IsOk());
+    EXPECT_EQ(Sha(text), fx.modelSha);
+    EXPECT_EQ(install("chat"), std::string());
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(0));
+
+    // A copy that is damaged is not taken: that file is downloaded.
+    EXPECT_TRUE(rt.RemoveModel("painter").IsOk());
+    LocalModelInfo chat;
+    EXPECT_TRUE(rt.FindModel("chat", chat));
+    fs::remove(PathFromUtf8(chat.primaryFile));
+    WriteFile(PathFromUtf8(chat.primaryFile), std::string(static_cast<size_t>(fx.modelSize), 'x'));
+    EXPECT_EQ(install("painter"), std::string());
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(3));
+    EXPECT_EQ(Sha(text), fx.modelSha);
+
+#ifdef ULTRAAI_HAS_ULTRANET
+    ImageGenConfig cfg;
+    cfg.providerId = "local";
+    cfg.providerOptions["poll_interval_ms"] = int64_t(5);
+    Error error;
+    auto images = CreateLocalImageGen(cfg, &error, &rt, std::make_shared<UltraNetTransport>());
+    EXPECT_TRUE(images != nullptr);
+    const ImageGenProviderCapabilities caps = images->GetCapabilities();
+    EXPECT_EQ(caps.models.size(), size_t(1));
+    EXPECT_TRUE(caps.models.front().runsLocally);
+    EXPECT_TRUE(std::find(caps.models.front().supportedModes.begin(), caps.models.front().supportedModes.end(),
+                          ImageGenMode::ImageToImage) != caps.models.front().supportedModes.end());
+
+    // The engine starts on the first request; its key is the runtime's.
+    ImageGenRequest request;
+    request.prompt = "a lighthouse";
+    request.count  = 2;
+    request.seed   = 40;
+    const ImageGenResponse made = images->Generate(request);
+    EXPECT_TRUE(made.error.IsOk());
+    EXPECT_EQ(made.model, std::string("painter"));
+    EXPECT_EQ(made.images.size(), size_t(2));
+    EXPECT_EQ(made.images[1].seed, uint64_t(41));
+    const std::string bytes(made.images[0].image.bytes.begin(), made.images[0].image.bytes.end());
+    EXPECT_TRUE(bytes.find("digitalsourcetype/trainedAlgorithmicMedia") != std::string::npos);
+    EXPECT_TRUE(bytes.find("UltraAI, Painter") != std::string::npos);
+    EXPECT_EQ(rt.ListRunning().size(), size_t(1));
+    EXPECT_EQ(rt.ListRunning().front().engineId, std::string("sd-server"));
+
+    // A job tells how far it is, and ends in the engine when it is cancelled.
+    struct Seen {
+        std::mutex mutex;
+        std::vector<ImageJobEvent> events;
+        bool Ended() {
+            std::lock_guard<std::mutex> lock(mutex);
+            return !events.empty() && (events.back().kind == ImageJobEventKind::Completed ||
+                                       events.back().kind == ImageJobEventKind::Error);
+        }
+    };
+    auto watch = [](const std::shared_ptr<Seen>& seen) {
+        return [seen](const ImageJobEvent& event) {
+            std::lock_guard<std::mutex> lock(seen->mutex);
+            seen->events.push_back(event);
+        };
+    };
+    auto waitFor = [](const std::function<bool()>& done) {
+        for (int i = 0; i < 1000 && !done(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        EXPECT_TRUE(done());
+    };
+    request.count = 1;
+    auto seen = std::make_shared<Seen>();
+    images->GenerateJob(request, watch(seen));
+    waitFor([&] { return seen->Ended(); });
+    EXPECT_TRUE(seen->events.front().kind == ImageJobEventKind::Queued);
+    EXPECT_TRUE(seen->events.back().kind == ImageJobEventKind::Completed);
+    EXPECT_TRUE(seen->events.back().result && seen->events.back().result->images.size() == 1);
+    double last = 0.0;
+    int previews = 0, lastStep = 0;
+    for (const ImageJobEvent& event : seen->events) {
+        EXPECT_TRUE(event.progress >= last);
+        last = event.progress;
+        if (event.kind == ImageJobEventKind::PreviewImage) ++previews;
+        if (event.totalSteps) { EXPECT_EQ(event.totalSteps, 4); lastStep = event.step; }
+    }
+    EXPECT_EQ(previews, 3);
+    EXPECT_EQ(lastStep, 3);
+
+    request.prompt = "forever";
+    seen = std::make_shared<Seen>();
+    StreamHandle job = images->GenerateJob(request, watch(seen));
+    waitFor([&] { std::lock_guard<std::mutex> lock(seen->mutex); return seen->events.size() > 3; });
+    job->Cancel();
+    waitFor([&] { return seen->Ended(); });
+    EXPECT_TRUE(seen->events.back().error.code == ErrorCode::Cancelled);
+    waitFor([&] { return job->IsDone(); });
+
+    // What the engine says is wrong arrives.
+    request.prompt = "fail";
+    EXPECT_EQ(images->Generate(request).error.message, std::string("not enough memory"));
     rt.StopAll();
 #endif
 }
@@ -1598,12 +1874,25 @@ void TestSourceDocuments() {
        "files": [{"name": "x.gguf", "url": "http://files.example/x.gguf"}]},
       {"id": "other-engine", "capability": "textllm", "engine": "sh",
        "files": [{"name": "x.gguf", "url": "https://files.example/x.gguf"}]},
-      {"id": "no-files", "capability": "textllm", "engine": "llama-server", "files": []}
+      {"id": "no-files", "capability": "textllm", "engine": "llama-server", "files": []},
+      {"id": "painter", "capability": "imagegen", "engine": "sd-server",
+       "files": [{"name": "p.gguf", "url": "https://files.example/p.gguf"},
+                 {"name": "t.gguf", "url": "https://files.example/t.gguf", "role": "textencoder"},
+                 {"name": "v.safetensors", "url": "https://files.example/v.safetensors", "role": "vae"}],
+       "engineArgs": ["--steps", "8", "--cfg-scale", "1.5", "--lora-model-dir", "/home/user"]},
+      {"id": "odd-role", "capability": "imagegen", "engine": "sd-server",
+       "files": [{"name": "p.gguf", "url": "https://files.example/p.gguf"},
+                 {"name": "l.safetensors", "url": "https://files.example/l.safetensors", "role": "lora"}]},
+      {"id": "painter-on-llama", "capability": "imagegen", "engine": "llama-server",
+       "files": [{"name": "p.gguf", "url": "https://files.example/p.gguf"}]}
     ]})json";
     source.id = "third";
     EXPECT_TRUE(ParseCatalogueSourceDocument(third, source, models, skipped, error));
-    EXPECT_EQ(models.size(), size_t(1));
-    EXPECT_EQ(skipped, 4);
+    EXPECT_EQ(models.size(), size_t(2));
+    EXPECT_EQ(skipped, 6);
+    EXPECT_EQ(models[1].id, std::string("third:painter"));
+    EXPECT_TRUE(models[1].files[1].role == "textencoder" && models[1].files[2].role == "vae");
+    EXPECT_TRUE(models[1].engineArgs == (std::vector<std::string>{"--steps", "8", "--cfg-scale", "1.5"}));
     EXPECT_EQ(models[0].id, std::string("third:good"));
     EXPECT_TRUE(models[0].source == LocalModelSource::Gallery);
     EXPECT_TRUE(models[0].engineArgs == (std::vector<std::string>{"--ctx-size", "4096", "--jinja"}));
@@ -2000,6 +2289,7 @@ int main(int argc, char** argv) {
     TestLending();
     TestLocalProvider();
     TestLocalSpeech();
+    TestLocalPictures();
     TestLiveEngineInstall();
 
     std::error_code ec;

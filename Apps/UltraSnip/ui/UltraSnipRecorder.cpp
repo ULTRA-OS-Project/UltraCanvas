@@ -4,6 +4,9 @@
 
 #include "UltraSnipRecorder.h"
 
+#include "UltraSnipCapture.h"   // FormatElapsed
+#include "UltraSnipSound.h"
+
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -35,7 +38,7 @@ std::string UltraSnipRecorder::UnavailableReason() {
     return "";
 }
 
-bool UltraSnipRecorder::Start(const Rect2Di& area, const std::string& path, int frameRate, std::string* error) {
+bool UltraSnipRecorder::Start(const Rect2Di& area, const std::string& path, const Options& options, std::string* error) {
     if (running_.load()) {
         if (error) *error = Tr("A recording is already running.");
         return false;
@@ -58,19 +61,48 @@ bool UltraSnipRecorder::Start(const Rect2Di& area, const std::string& path, int 
         return false;
     }
 
+    // The sound first: a microphone that is not there is said before a file
+    // is made. Nothing is recorded until the clock runs (SoundClock).
+    soundNote_.clear();
+    sound_.reset();
+    if (options.computerSound || options.microphone) {
+        sound_ = std::make_unique<UltraSnipSound>();
+        if (!sound_->Open(options.computerSound, options.microphone, [this]() { return SoundClock(); }, error)) {
+            sound_.reset();
+            return false;
+        }
+        if (sound_->ComputerMissing()) soundNote_ = Tr("the computer's sound could not be recorded");
+        if (!sound_->HasSound()) sound_.reset();
+    }
+
     recorder_ = std::make_unique<VideoFXFrameRecorder>();
     VideoFXRecorderSettings settings;
     settings.width = area.width;
     settings.height = area.height;
-    settings.frameRate = std::clamp(frameRate, 5, 60);
-    if (recorder_->Open(path, settings) != VideoFXResult::Ok) {
+    settings.frameRate = std::clamp(options.frameRate, 5, 60);
+    if (sound_) {
+        settings.audioSampleRate = SoundMixer::kSampleRate;
+        settings.audioChannels = SoundMixer::kChannels;
+    }
+    VideoFXResult opened = recorder_->Open(path, settings);
+    if (opened == VideoFXResult::EncoderNotAvailable && sound_ && !options.microphone) {
+        // An engine without a sound encoder for this file type still records
+        // the picture, as long as no voice is lost by it
+        settings.audioSampleRate = 0;
+        opened = recorder_->Open(path, settings);
+        sound_.reset();
+        soundNote_ = Tr("the computer's sound could not be recorded");
+    }
+    if (opened != VideoFXResult::Ok) {
         if (error) *error = TrF("The recording could not be started: {0}", VideoFX_GetLastError());
         recorder_.reset();
+        sound_.reset();
         return false;
     }
     area_ = area;
     path_ = path;
-    frameRate_ = std::clamp(frameRate, 5, 60);
+    frameRate_ = std::clamp(options.frameRate, 5, 60);
+    pointer_ = options.pointer && UltraCanvasDesktopShell::CanCapturePointer();
     frames_.store(0);
     failure_.clear();
     stopRequested_.store(false);
@@ -92,6 +124,13 @@ double UltraSnipRecorder::ElapsedSeconds() const {
     if (clockRunning_)
         seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - activeSince_).count();
     return seconds;
+}
+
+double UltraSnipRecorder::SoundClock() const {
+    std::lock_guard<std::mutex> lock(clockMutex_);
+    if (!clockRunning_) return -1.0;
+    return recordedBeforePause_ +
+           std::chrono::duration<double>(std::chrono::steady_clock::now() - activeSince_).count();
 }
 
 void UltraSnipRecorder::Pause() {
@@ -126,6 +165,11 @@ bool UltraSnipRecorder::Stop(std::string* error) {
     }
     running_.store(false);
     paused_.store(false);
+    if (sound_) {
+        const double stopped = sound_->MicrophoneStoppedAt(recordedBeforePause_);
+        if (stopped >= 0.0) soundNote_ = TrF("the microphone stopped at {0}", FormatElapsed(stopped));
+        sound_.reset();
+    }
     const VideoFXResult closed = recorder_->Close();
     recorder_.reset();
     if (!failure_.empty()) {
@@ -137,6 +181,12 @@ bool UltraSnipRecorder::Stop(std::string* error) {
         return false;
     }
     return true;
+}
+
+bool UltraSnipRecorder::PushSound(double until) {
+    double at = 0.0;
+    if (!sound_ || !sound_->Take(until, soundChunk_, at)) return true;
+    return recorder_->PushAudio(soundChunk_.data(), soundChunk_.size() / SoundMixer::kChannels, at) == VideoFXResult::Ok;
 }
 
 void UltraSnipRecorder::Run() {
@@ -152,12 +202,14 @@ void UltraSnipRecorder::Run() {
         }
         const double at = ElapsedSeconds();
         std::string error;
-        if (!UltraCanvasDesktopShell::CaptureScreenArea(area_.x, area_.y, area_.width, area_.height, frame, &error)) {
+        if (!UltraCanvasDesktopShell::CaptureScreenArea(area_.x, area_.y, area_.width, area_.height, frame, &error,
+                                                         pointer_)) {
             failure_ = TrF("The screen could not be captured: {0}", error);
             break;
         }
         if (recorder_->PushFrame(frame.pixels.data(), frame.width, frame.height, frame.stride, at,
-                                 VideoFXPixelLayout::BGRA) != VideoFXResult::Ok) {
+                                 VideoFXPixelLayout::BGRA) != VideoFXResult::Ok ||
+            !PushSound(at - UltraSnipSound::kReserveSeconds)) {
             failure_ = TrF("The recording failed: {0}", VideoFX_GetLastError());
             break;
         }
@@ -166,6 +218,12 @@ void UltraSnipRecorder::Run() {
         const auto now = clock::now();
         if (next > now) std::this_thread::sleep_until(next);
         else next = now;        // the capture is slower than the rate: no catching up, the clock places the frames
+    }
+    if (failure_.empty() && sound_) {
+        // The sound up to this moment is still on its way from the devices
+        const double end = ElapsedSeconds();
+        if (!paused_.load()) std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        if (!PushSound(end)) failure_ = TrF("The recording failed: {0}", VideoFX_GetLastError());
     }
     if (!failure_.empty()) {
         running_.store(false);

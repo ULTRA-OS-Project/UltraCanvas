@@ -151,6 +151,7 @@
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
+#include "ChatCubeSpelling.h"
 #include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
@@ -673,7 +674,8 @@ private:
     void OpenQuoted(const UltraIMMessage& original);
 
     // ---- choosing messages: to forward them, or to copy them ------------------------
-    // Forward and Copy (the message menu, the hover bar) start choosing:
+    // Forward (the message menu, the hover bar) and Copy text (the menu
+    // alone: the hover bar's Copy copies its message at once) start choosing:
     // each message has a box beside it, the one it was asked on ticked, and
     // in the field's place a bar - x, "2 selected", and Forward or Copy. A
     // click on a message ticks it or takes the tick away; x, Escape or
@@ -1601,7 +1603,9 @@ private:
     std::string                                        callNotice_;      // the call's notification, "" none shown
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> statusRow_;       // the line at the bottom: status_, then the spelling
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
+    std::unique_ptr<ComposerSpelling>                  spelling_;        // the message field's; null on a phone
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state
 

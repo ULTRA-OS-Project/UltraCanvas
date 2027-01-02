@@ -102,6 +102,10 @@ void Settings::Load() {
     sendTyping = file.GetBool("messages.send-typing", defaults.sendTyping);
     showTyping = file.GetBool("messages.show-typing", defaults.showTyping);
     showMarkdown = file.GetBool("messages.markdown", defaults.showMarkdown);
+    spelling.check = file.GetBool("messages.spelling.check", defaults.spelling.check);
+    spelling.autoCorrect = file.GetBool("messages.spelling.auto-correct", defaults.spelling.autoCorrect);
+    spelling.autoLanguage = file.GetBool("messages.spelling.auto-language", defaults.spelling.autoLanguage);
+    spelling.language = file.GetString("messages.spelling.language", defaults.spelling.language);
     devices.microphone = LoadDevice(file, "microphone");
     devices.speaker = LoadDevice(file, "speaker");
     devices.ringer = LoadDevice(file, "ringer");
@@ -120,7 +124,6 @@ void Settings::Load() {
         file.GetString("handling.transfer-images", PictureTransferKey(defaults.pictureTransfer)));
     videoPreviews = VideoPreviewsFromKey(
         file.GetString("handling.video-previews", VideoPreviewsKey(defaults.videoPreviews)));
-    copyChoosesFromBar = file.GetBool("handling.copy-messages.bar", defaults.copyChoosesFromBar);
     copyChoosesFromMenu = file.GetBool("handling.copy-messages.menu", defaults.copyChoosesFromMenu);
     translateMessages = file.GetBool("handling.translate.offered", defaults.translateMessages);
     translateInto = file.GetString("handling.translate.into", defaults.translateInto);
@@ -153,6 +156,10 @@ bool Settings::Save() const {
     file.Set("messages.send-typing", sendTyping);
     file.Set("messages.show-typing", showTyping);
     file.Set("messages.markdown", showMarkdown);
+    file.Set("messages.spelling.check", spelling.check);
+    file.Set("messages.spelling.auto-correct", spelling.autoCorrect);
+    file.Set("messages.spelling.auto-language", spelling.autoLanguage);
+    file.Set("messages.spelling.language", spelling.language);
     SaveDevice(file, "microphone", devices.microphone);
     SaveDevice(file, "speaker", devices.speaker);
     SaveDevice(file, "ringer", devices.ringer);
@@ -166,7 +173,6 @@ bool Settings::Save() const {
     file.Set("alerts.taskbar", alertTaskbar);
     file.Set("handling.transfer-images", PictureTransferKey(pictureTransfer));
     file.Set("handling.video-previews", VideoPreviewsKey(videoPreviews));
-    file.Set("handling.copy-messages.bar", copyChoosesFromBar);
     file.Set("handling.copy-messages.menu", copyChoosesFromMenu);
     file.Set("handling.translate.offered", translateMessages);
     file.Set("handling.translate.into", translateInto);

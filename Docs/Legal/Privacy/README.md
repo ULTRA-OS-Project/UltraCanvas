@@ -29,8 +29,8 @@ every statement in it is true of both.
 
 | File | Product | Status |
 |---|---|---|
-| `UltraMail.md` | UltraMail, English | draft 1.4, needs the bracketed items and legal review |
-| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.4, same |
+| `UltraMail.md` | UltraMail, English | draft 1.5, no open items; needs legal review (what to confirm is in its review note) |
+| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.5, same |
 | `ChatCube.md` | ChatCube and its relay, English | draft 0.2, needs the bracketed items and legal review; the open questions are in [`../Terms/README.md`](../Terms/README.md) |
 | `ChatCube.de.md` | ChatCube and its relay, German | draft 0.2, same |
 | `UltraPress.md` | UltraPress, English - the program of 0.8, which contacts the web host the user configures and nothing else | draft 0.5, needs the bracketed items and legal review; the German version and the server-tier sections follow with the features |
@@ -70,7 +70,8 @@ checks both.
 The website shows the current text; the repository keeps the history. Convert
 with `pandoc Docs/Legal/Privacy/UltraMail.md -o UltraMail.html` or paste the
 Markdown into the site's editor. Fill the bracketed items first; a published
-declaration with `[…]` in it is worse than none.
+declaration with `[…]` in it is worse than none. The *Review status* note at
+the top is for us and stays out of the published page.
 
 Store listings (Microsoft Store, Mac App Store, Google Play, Flathub) and the
 Google OAuth consent screen each ask for a privacy-policy URL: give them the

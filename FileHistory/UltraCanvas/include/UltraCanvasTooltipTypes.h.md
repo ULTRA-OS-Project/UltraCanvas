@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasTooltipTypes.h
 
+- **1.4.1** (2027-01-01) cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 - **1.4.0** (2026-11-10) FromTheme sets the interface font at the caption size, the title at the body size
 - **1.3.1** TooltipContent builds its blocks through Block(): no missing-field- initializers warning in every file that includes this header
 - **1.3.0** TooltipStyle::FromTheme

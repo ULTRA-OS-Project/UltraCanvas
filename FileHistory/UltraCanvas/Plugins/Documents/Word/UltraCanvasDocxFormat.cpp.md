@@ -1,5 +1,7 @@
 # UltraCanvas/Plugins/Documents/Word/UltraCanvasDocxFormat.cpp
 
+- **1.23.2** (2027-01-02) list levels, column spans, link targets, open comments and the headers of sections have a limit; texts of spaces are read in one pass
+- **1.23.1** (2027-01-01) an arc's angle (a:arcTo) has a limit: of more than two turns, one whole turn and what is left over are drawn
 - **1.23.0** (2026-11-15) an SVG picture: written with a PNG copy the blip names, which Word draws where it draws no SVG, and the SVG in the blip's extension (asvg:svgBlip); read back as its SVG
 - **1.22.0** a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
 - **1.21.0** a regular word in a heading (notBold) is written as w:b w:val="0" and read back so

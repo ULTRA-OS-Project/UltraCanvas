@@ -2681,7 +2681,7 @@ private:
                     auto format = cellStyles_.find(cellStyle);
                     if (format != cellStyles_.end()) cell.CopyCellFormat(format->second);
                 }
-                cell.columnSpan = cellElem->IntAttribute("table:number-columns-spanned", 1);
+                cell.columnSpan = std::clamp(cellElem->IntAttribute("table:number-columns-spanned", 1), 1, kRichTableMaxColumnSpan);
                 cell.rowSpan = cellElem->IntAttribute("table:number-rows-spanned", 1);
                 // Alignment is a paragraph property in ODF; the cell takes its
                 // first paragraph's (a right-aligned amount, a centred date).

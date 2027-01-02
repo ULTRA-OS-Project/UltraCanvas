@@ -388,6 +388,7 @@ camera_usage() {
 microphone_usage() {
     case "$1" in
         UltraCanvasDemo) echo "The UltraCanvas Demo records from the microphone and shows its level in its audio and video examples." ;;
+        UltraSnip)       echo "UltraSnip records the microphone with a video of the screen when you switch it on in its settings." ;;
         ChatCube)        echo "ChatCube uses the microphone for calls and for the voice and video messages you record. Nothing is sent unless you send it." ;;
     esac
 }

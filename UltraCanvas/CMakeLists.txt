@@ -1413,6 +1413,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPresentationPpt.cpp
         # ... and a slide drawn as a picture from what it reads (previews)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPptxSlideRender.cpp
+        # DrawingML's 187 preset shapes (ECMA-376's definitions): outlines and
+        # text rectangles for a shape's size and adjust values
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDrawingMLPresets.cpp
         # ... and the slides as a document's pages, for the page views (UltraViewer)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPresentationPages.cpp
         # UCRichDocument: the block/run document model + its Markdown/HTML/plain
@@ -2169,14 +2172,19 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux" AND ULTRACANVAS_WAYLAND)
     # desktops), which it carries only from 1.39, and the window capture
     # (ext-foreign-toplevel-list, ext-image-capture-source,
     # ext-image-copy-capture: a taskbar's window pictures), from 1.37, and
-    # ext-idle-notify (UltraCanvasSystemPower's idle time), from 1.27.
+    # ext-idle-notify (UltraCanvasSystemPower's idle time), from 1.27, and
+    # wlr-screencopy (the screen's picture with the mouse pointer, for a
+    # recording), which it does not carry. xdg-output says where a monitor
+    # lies, which wlroots leaves out of wl_output.
     set(_ultracanvas_wayland_protocols
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml
+        ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/staging/xdg-activation/xdg-activation-v1.xml
         ${ULTRACANVAS_WAYLAND_PROTOCOLS_DIR}/staging/ext-session-lock/ext-session-lock-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/wlr-layer-shell-unstable-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/wlr-foreign-toplevel-management-unstable-v1.xml
+        ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/wlr-screencopy-unstable-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-workspace-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-foreign-toplevel-list-v1.xml
         ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/Wayland/protocols/ext-image-capture-source-v1.xml
@@ -2202,6 +2210,7 @@ set(ULTRACANVAS_LIBSPECIFIC_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/StbRasterDecode.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/RenderContextCairo.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/UCTextLayout.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/TextEngineLock.cpp
         # UltraCanvasPdfSurface: PDF output through the render context.
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Cairo/UltraCanvasPdfSurfaceCairo.cpp
         # Standalone QOI codec — dependency free, always compiled so qoi_encode/
@@ -3055,11 +3064,13 @@ if(ULTRACANVAS_PLATFORM STREQUAL "Linux")
     if(XFIXES_FOUND)
         target_include_directories(${ULTRACANVAS_LIB_NAME} PRIVATE ${XFIXES_INCLUDE_DIRS})
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC ${XFIXES_LIBRARIES})
-        set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraCanvasLinuxClipboard.cpp
+        set_property(SOURCE
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraCanvasLinuxClipboard.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/OS/Linux/UltraCanvasLinuxDesktopShell.cpp
             APPEND PROPERTY COMPILE_DEFINITIONS ULTRACANVAS_HAS_XFIXES=1)
-        message(STATUS "  XFixes: ${XFIXES_VERSION} (clipboard change notification)")
+        message(STATUS "  XFixes: ${XFIXES_VERSION} (clipboard change notification, the pointer in a recording)")
     else()
-        message(STATUS "  XFixes: not found - clipboard changes are noticed by comparing the text")
+        message(STATUS "  XFixes: not found - clipboard changes are noticed by comparing the text, a recording has no mouse pointer on X11")
     endif()
     target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC
             ${X11_LIBRARIES}

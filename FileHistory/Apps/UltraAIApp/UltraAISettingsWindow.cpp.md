@@ -1,5 +1,6 @@
 # Apps/UltraAIApp/UltraAISettingsWindow.cpp
 
+- **0.8.1** (2027-01-02) picture models in a model's line
 - **0.8.0** (2026-12-31) the endpoint editor sets how far an Ollama server drafts ahead (Endpoint::draftTokens)
 - **0.7.2** the services' names (Default providers, the endpoint editor's modes) are translated: CapabilityTitle
 - **0.7.1** the dark look: the window, the tree, the page area and every page take the theme's roles and follow a theme change, where they kept a light look's fixed colours (white pages, a light tree under light text)

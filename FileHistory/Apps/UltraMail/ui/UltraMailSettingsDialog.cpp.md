@@ -1,5 +1,6 @@
 # Apps/UltraMail/ui/UltraMailSettingsDialog.cpp
 
+- **1.24.1** (2027-01-01) the corners are the theme's
 - **1.24.0** (2026-12-28) every text goes through Tr
 - **1.23.0** Spam/scam warnings: "Re:" or "Fw:" from a sender never written to (strangerReplies)
 - **1.23.0** Display > Theme: System, Light or Dark for UltraMail alone (MakeAppLookPage)

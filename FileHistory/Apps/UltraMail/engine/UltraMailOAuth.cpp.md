@@ -1,5 +1,6 @@
 # Apps/UltraMail/engine/UltraMailOAuth.cpp
 
+- **0.7.1** (2027-01-02) a failed sign-in in the browser is said with UltraNet_SignInText
 - **0.7.0** every text goes through Tr
 - **0.6.2** OAuthSignInFailureText words an unreachable service as FriendlyMessage does
 - **0.6.1** OAuthSignInFailureText; the trace says which way a sign-in goes

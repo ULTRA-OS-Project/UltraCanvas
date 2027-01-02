@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasRichTextEdit.cpp
 
+- **1.34.2** (2027-01-01) a to-do's box has the theme's corners for a mark
 - **1.34.1** (2026-12-31) a key with Super held types nothing (Super+Space typed a space)
 - **1.34.0** the scrollbars are UltraCanvasScrollbarPainter's
 - **1.33.0** a double-click on a chart selects it and calls onChartActivated; it no longer opens the chart's frame for words

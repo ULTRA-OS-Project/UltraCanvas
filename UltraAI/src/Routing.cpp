@@ -38,7 +38,7 @@ std::vector<std::string> KnownLocalProviders(const std::string& capability) {
     if (capability == "translator")   return {"local", "llama-cpp", "colibri", "qwen"};   // text-LLM translator
     if (capability == "speechtotext") return {"local", "whisper-cpp"};
     if (capability == "texttospeech") return {"piper"};
-    if (capability == "imagegen")     return {"comfyui", "stable-diffusion-cpp"};
+    if (capability == "imagegen")     return {"local", "comfyui", "stable-diffusion-cpp"};
     if (capability == "videogen")     return {"comfyui"};
     return {};
 }

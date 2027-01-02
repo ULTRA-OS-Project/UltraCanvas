@@ -11,9 +11,11 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
-#include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
 using namespace UltraCanvas;
 
@@ -29,95 +31,113 @@ namespace {
 // input that does nothing is a question the user has to answer ("do I fill
 // this in?") where there should be no question at all.
 struct NetworkForm {
-    SocialNetwork network;
-    const char* dropdownText;
-    const char* hint;
-    const char* serverLabel;
-    const char* serverPlaceholder;
-    const char* identifierLabel;
-    const char* identifierPlaceholder;
-    const char* secretLabel;
-    const char* secretPlaceholder;
-    const char* clientIdLabel;
-    const char* clientIdPlaceholder;
+    SocialNetwork network = SocialNetwork::Mastodon;
+    std::string dropdownText;
+    std::string hint;
     // The hint once Settings hold this network's app registration: the
     // client-id fields are gone then, so the hint no longer talks of them.
-    // Null for networks that need no registration.
-    const char* configuredHint;
+    // Empty for networks that need no registration.
+    std::string configuredHint;
+    // [caption, placeholder] of each field.
+    struct Field {
+        std::string label;
+        std::string placeholder;
+    };
+    Field server, identifier, secret, clientId;
 };
 
-constexpr std::array<NetworkForm, 8> kForms{{
-    { SocialNetwork::Mastodon, "Mastodon / Fediverse",
-      "Enter your instance — UltraSocial registers itself there and signs "
-      "you in through your browser; no keys needed. Advanced: paste an "
-      "access token instead to skip the browser.",
-      "Instance", "mastodon.social",
-      "", "",
-      "Access token", "optional — empty opens the browser",
-      "", "", nullptr },
-    { SocialNetwork::Bluesky, "Bluesky",
-      "Create an app password under Settings → App Passwords on "
-      "Bluesky, then sign in with it here — never your main password.",
-      "Server (PDS)", "bsky.social (default)",
-      "Handle / e-mail", "erika.bsky.social",
-      "App password", "xxxx-xxxx-xxxx-xxxx",
-      "", "", nullptr },
-    { SocialNetwork::Telegram, "Telegram channel",
-      "Create a bot with @BotFather, add it to your channel as an "
-      "administrator, and paste its token here.",
-      "Server", "(default)",
-      "Channel", "@mychannel",
-      "Bot token", "123456:ABC-DEF…",
-      "", "", nullptr },
-    { SocialNetwork::Reddit, "Reddit",
-      "Register an 'installed app' at reddit.com/prefs/apps with redirect "
-      "http://127.0.0.1:17995/callback, paste its client id, then sign in "
-      "through your browser. Text posts go to the subreddit below (empty = "
-      "your profile).",
-      "Server", "(default)",
-      "Subreddit", "optional, e.g. r/test",
-      "", "",
-      "Client ID", "from reddit.com/prefs/apps",
-      "Sign in through your browser. Text posts go to the subreddit below "
-      "(empty = your profile)." },
-    { SocialNetwork::X, "X (Twitter)",
-      "Register an app in the X developer portal (OAuth 2.0 public client, "
-      "redirect http://127.0.0.1:17996/callback), paste its client id, then "
-      "sign in through your browser. Mind the free tier's monthly write cap.",
-      "Server", "(default)",
-      "", "",
-      "", "",
-      "Client ID", "from the X developer portal",
-      "Sign in through your browser. Mind the free tier's monthly write "
-      "cap." },
-    { SocialNetwork::LinkedIn, "LinkedIn",
-      "Register an app at linkedin.com/developers with the 'Sign In with "
-      "LinkedIn' and 'Share on LinkedIn' products and redirect "
-      "http://127.0.0.1:17997/callback, paste its client id and secret, "
-      "then sign in through your browser.",
-      "Server", "(default)",
-      "", "",
-      "Client secret", "from your LinkedIn app",
-      "Client ID", "from your LinkedIn app",
-      "Sign in through your browser." },
-    { SocialNetwork::Facebook, "Facebook Page",
-      "Posting goes to a Page you manage (personal profiles have no "
-      "posting API). Create a Meta app, grant it pages_manage_posts for "
-      "your Page, and paste the Page id and a long-lived Page access "
-      "token.",
-      "Server", "(default)",
-      "Page ID", "e.g. 103245...",
-      "Page access token", "EAAB…",
-      "", "", nullptr },
-    { SocialNetwork::Discord, "Discord channel",
-      "In Discord, open the channel's settings > Integrations > Webhooks, "
-      "create a webhook (its name and avatar are what posts show), copy "
-      "its URL and paste it here. Discord allows no posting as yourself.",
-      "", "",
-      "", "",
-      "Webhook URL", "https://discord.com/api/webhooks/…",
-      "", "", nullptr },
-}};
+// The forms in the person's language, in the order the dropdown lists them.
+std::vector<NetworkForm> NetworkForms() {
+    const std::string serverCaption = Tr("Server");
+    const std::string byDefault     = Tr("(default)");
+
+    NetworkForm mastodon;
+    mastodon.network      = SocialNetwork::Mastodon;
+    mastodon.dropdownText = "Mastodon / Fediverse";
+    mastodon.hint = Tr("Enter your instance - UltraSocial registers itself there and "
+                       "signs you in through your browser. No keys are needed. To do "
+                       "without the browser, paste an access token instead.");
+    mastodon.server = {Tr("Instance"), "mastodon.social"};
+    mastodon.secret = {Tr("Access token"), Tr("optional - empty opens the browser")};
+
+    NetworkForm bluesky;
+    bluesky.network      = SocialNetwork::Bluesky;
+    bluesky.dropdownText = "Bluesky";
+    bluesky.hint = Tr("Create an app password on Bluesky, under Settings > App "
+                      "Passwords, and sign in with it here - never with your main "
+                      "password.");
+    bluesky.server     = {serverCaption + " (PDS)", "bsky.social"};
+    bluesky.identifier = {Tr("Handle or e-mail"), "erika.bsky.social"};
+    bluesky.secret     = {Tr("App password"), "xxxx-xxxx-xxxx-xxxx"};
+
+    NetworkForm telegram;
+    telegram.network      = SocialNetwork::Telegram;
+    telegram.dropdownText = Tr("Telegram channel");
+    telegram.hint = TrF("Create a bot with {0}, add it to your channel as an "
+                        "administrator and paste its token here.", "@BotFather");
+    telegram.server     = {serverCaption, byDefault};
+    telegram.identifier = {Tr("Channel"), "@mychannel"};
+    telegram.secret     = {Tr("Bot token"), "123456:ABC-DEF…"};
+
+    NetworkForm reddit;
+    reddit.network      = SocialNetwork::Reddit;
+    reddit.dropdownText = "Reddit";
+    reddit.configuredHint = Tr("Sign in through your browser. Posts go to the subreddit "
+                               "entered here, or to your profile when it is empty.");
+    reddit.hint = TrF("Register an app of the type \"installed app\" at {0} with the "
+                      "redirect {1} and paste its client ID.",
+                      "reddit.com/prefs/apps", "http://127.0.0.1:17995/callback") +
+                  " " + reddit.configuredHint;
+    reddit.server     = {serverCaption, byDefault};
+    reddit.identifier = {"Subreddit", TrF("optional, e.g. {0}", "r/test")};
+    reddit.clientId   = {Tr("Client ID"), TrF("from {0}", "reddit.com/prefs/apps")};
+
+    NetworkForm x;
+    x.network      = SocialNetwork::X;
+    x.dropdownText = "X (Twitter)";
+    x.configuredHint = Tr("Sign in through your browser. A free X account may post only a "
+                          "limited number of times a month.");
+    x.hint = TrF("Register an app in the X developer portal (OAuth 2.0, public client) "
+                 "with the redirect {0} and paste its client ID.",
+                 "http://127.0.0.1:17996/callback") +
+             " " + x.configuredHint;
+    x.server   = {serverCaption, byDefault};
+    x.clientId = {Tr("Client ID"), Tr("from the X developer portal")};
+
+    NetworkForm linkedIn;
+    linkedIn.network      = SocialNetwork::LinkedIn;
+    linkedIn.dropdownText = "LinkedIn";
+    linkedIn.configuredHint = Tr("Sign in through your browser.");
+    linkedIn.hint = TrF("Register an app at {0} with the products {1} and {2} and the "
+                        "redirect {3}, and paste its client ID and client secret.",
+                        "linkedin.com/developers", "\"Sign In with LinkedIn\"",
+                        "\"Share on LinkedIn\"", "http://127.0.0.1:17997/callback") +
+                    " " + linkedIn.configuredHint;
+    linkedIn.server   = {serverCaption, byDefault};
+    linkedIn.secret   = {Tr("Client secret"), Tr("from your LinkedIn app")};
+    linkedIn.clientId = {Tr("Client ID"), Tr("from your LinkedIn app")};
+
+    NetworkForm facebook;
+    facebook.network      = SocialNetwork::Facebook;
+    facebook.dropdownText = NetworkDisplayName(SocialNetwork::Facebook);
+    facebook.hint = TrF("Posts go to a Page you manage: Facebook lets no program post to a "
+                        "personal profile. Create a Meta app, grant it {0} for your Page, "
+                        "and paste the Page ID and a long-lived Page access token.",
+                        "pages_manage_posts");
+    facebook.server     = {serverCaption, byDefault};
+    facebook.identifier = {Tr("Page ID"), TrF("e.g. {0}", "103245…")};
+    facebook.secret     = {Tr("Page access token"), "EAAB…"};
+
+    NetworkForm discord;
+    discord.network      = SocialNetwork::Discord;
+    discord.dropdownText = Tr("Discord channel");
+    discord.hint = Tr("In Discord, open the channel's settings > Integrations > Webhooks, "
+                      "create a webhook - its name and picture are what posts show - and "
+                      "paste its URL here. Discord lets no program post as yourself.");
+    discord.secret = {Tr("Webhook URL"), "https://discord.com/api/webhooks/…"};
+
+    return {mastodon, bluesky, telegram, reddit, x, linkedIn, facebook, discord};
+}
 
 } // namespace
 
@@ -125,7 +145,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
                          const SignInSettings& settings,
                          std::function<void(const WizardInput&)> onSubmit) {
     DialogConfig config;
-    config.title      = "Add social account";
+    config.title      = Tr("Add social account");
     config.width      = 500;
     config.height     = 390;
     config.dialogType = DialogType::Custom;
@@ -141,12 +161,14 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(16);
 
+    const auto forms = std::make_shared<const std::vector<NetworkForm>>(NetworkForms());
+
     // One two-column grid rather than a flex container per field. The
     // captions here are rewritten every time the network changes - "Access
-    // token" becomes "Page access token" becomes "(not used)" - so a caption
-    // column that measures its own text is not a nicety: a fixed 120 px would
-    // have to be wide enough for the longest wording of all seven networks,
-    // and would cut off the first one that grows past it. The grid is also
+    // token" becomes "Page access token" - and are in the person's language,
+    // so a caption column that measures its own text is not a nicety: a fixed
+    // 120 px would have to be wide enough for the longest wording of all the
+    // networks, and would cut off the first one that grows past it. The grid is also
     // flex-shrink: 0 and never scrolls, so a field can no longer be squeezed
     // below the input inside it and raise a scrollbar across its own caption.
     auto content = CreateFormGrid("swForm", 8.0f, 8.0f);
@@ -170,8 +192,8 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     // Network picker row.
     auto network = CreateDropdown("swNetwork", 0, 0, 0, 28);
     Theme::StyleDropdown(network);
-    for (const auto& form : kForms) network->AddItem(form.dropdownText);
-    auto networkLabel = CreateFormCaption("swNetworkLabel", "Network");
+    for (const auto& form : *forms) network->AddItem(form.dropdownText);
+    auto networkLabel = CreateFormCaption("swNetworkLabel", Tr("Network"));
     networkLabel->SetFontSize(Theme::kSizeBody);
     Theme::Ink(networkLabel, Theme::TextSecondary);
     AddFormRow(content, networkLabel, network);
@@ -180,7 +202,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     // under the fields. It lives outside the grid: a wrapped label in a flex
     // column is measured at the column's width and gets the height of its
     // lines, where the grid row cut the hint to its middle line.
-    auto hint = Theme::MakeWrapped("swHint", kForms[0].hint, Theme::kSizeBody,
+    auto hint = Theme::MakeWrapped("swHint", forms->front().hint, Theme::kSizeBody,
                                    Theme::TextSecondary);
     auto hintBox = CreateContainer("swHintBox", 0, 0, 0, 0);
     Theme::Fill(hintBox, Theme::AccentSoft);
@@ -193,16 +215,16 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     hintBox->AddChild(hint);
 
     auto server = CreateTextInput("swServer", 0, 0, 0, 28);
-    Row serverRow = addRow("swServer", kForms[0].serverLabel, server);
+    Row serverRow = addRow("swServer", forms->front().server.label, server);
 
     auto identifier = CreateTextInput("swIdentifier", 0, 0, 0, 28);
-    Row identifierRow = addRow("swIdentifier", kForms[0].identifierLabel, identifier);
+    Row identifierRow = addRow("swIdentifier", forms->front().identifier.label, identifier);
 
     auto secret = CreatePasswordInput("swSecret", 0, 0, 0, 28);
-    Row secretRow = addRow("swSecret", kForms[0].secretLabel, secret);
+    Row secretRow = addRow("swSecret", forms->front().secret.label, secret);
 
     auto clientId = CreateTextInput("swClientId", 0, 0, 0, 28);
-    Row clientIdRow = addRow("swClientId", kForms[0].clientIdLabel, clientId);
+    Row clientIdRow = addRow("swClientId", forms->front().clientId.label, clientId);
 
     // A row this network does not use (empty caption) leaves the grid
     // entirely - hiding both cells is display:none, so no gap is left behind -
@@ -210,8 +232,8 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     // a Bluesky app password typed before switching to Reddit would otherwise
     // still be in the box at submit time, now invisible, and would be sent as
     // Reddit's secret.
-    auto applyRow = [](const Row& row, const char* caption, const char* placeholder) {
-        const bool used = caption && *caption;
+    auto applyRow = [](const Row& row, const std::string& caption, const std::string& placeholder) {
+        const bool used = !caption.empty();
         row.label->SetVisible(used);
         row.input->SetVisible(used);
         if (!used) {
@@ -227,30 +249,30 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     // registration too), and a server field shows the default it falls back
     // to when left empty.
     auto applyForm = [hint, applyRow, serverRow, identifierRow, secretRow,
-                      clientIdRow, settings](int index) {
-        const auto& form = kForms[static_cast<std::size_t>(index)];
-        const bool registered = form.configuredHint &&
+                      clientIdRow, settings, forms](int index) {
+        const auto& form = (*forms)[static_cast<std::size_t>(index)];
+        const bool registered = !form.configuredHint.empty() &&
                                 !NeedsClientId(form.network, settings);
         hint->SetText(registered ? form.configuredHint : form.hint);
 
-        std::string serverPlaceholder = form.serverPlaceholder;
+        std::string serverPlaceholder = form.server.placeholder;
         if (form.network == SocialNetwork::Mastodon)
-            serverPlaceholder = settings.mastodonInstance + " (default)";
+            serverPlaceholder = TrF("{0} (default)", settings.mastodonInstance);
         else if (form.network == SocialNetwork::Bluesky)
-            serverPlaceholder = settings.blueskyServer + " (default)";
+            serverPlaceholder = TrF("{0} (default)", settings.blueskyServer);
 
-        applyRow(serverRow,     form.serverLabel,     serverPlaceholder.c_str());
-        applyRow(identifierRow, form.identifierLabel, form.identifierPlaceholder);
+        applyRow(serverRow,     form.server.label,     serverPlaceholder);
+        applyRow(identifierRow, form.identifier.label, form.identifier.placeholder);
         const bool secretIsRegistration = form.network == SocialNetwork::LinkedIn;
-        applyRow(secretRow, registered && secretIsRegistration ? "" : form.secretLabel,
-                 form.secretPlaceholder);
-        applyRow(clientIdRow, registered ? "" : form.clientIdLabel,
-                 form.clientIdPlaceholder);
+        applyRow(secretRow, registered && secretIsRegistration ? std::string() : form.secret.label,
+                 form.secret.placeholder);
+        applyRow(clientIdRow, registered ? std::string() : form.clientId.label,
+                 form.clientId.placeholder);
     };
     applyForm(0);
     network->SetSelectedIndex(0, /*runNotifications=*/false);
-    network->onSelectionChanged = [applyForm](int index, const DropdownItem&) {
-        if (index >= 0 && index < static_cast<int>(kForms.size())) applyForm(index);
+    network->onSelectionChanged = [applyForm, forms](int index, const DropdownItem&) {
+        if (index >= 0 && index < static_cast<int>(forms->size())) applyForm(index);
     };
 
     dialog->AddChild(content);
@@ -266,12 +288,12 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     buttonRow->AddStretchSpacer(1);
 
-    auto connectBtn = Theme::MakeButton("swConnect", "Connect", true, "user-plus.svg",
+    auto connectBtn = Theme::MakeButton("swConnect", Tr("Connect"), true, "user-plus.svg",
                                         100.0f, 28.0f);
     connectBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::OK); };
     buttonRow->AddChild(connectBtn);
 
-    auto cancelBtn = Theme::MakeButton("swCancel", "Cancel", false, "", 80.0f, 28.0f);
+    auto cancelBtn = Theme::MakeButton("swCancel", Tr("Cancel"), false, "", 80.0f, 28.0f);
     cancelBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttonRow->AddChild(cancelBtn);
 
@@ -279,13 +301,13 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
 
     UltraCanvasDialogManager::ShowDialog(
         dialog,
-        [network, server, identifier, secret, clientId,
+        [network, server, identifier, secret, clientId, forms,
          onSubmit](DialogResult result) {
             if (result != DialogResult::OK || !onSubmit) return;
             int index = network->GetSelectedIndex();
-            if (index < 0 || index >= static_cast<int>(kForms.size())) index = 0;
+            if (index < 0 || index >= static_cast<int>(forms->size())) index = 0;
             WizardInput input;
-            input.network    = kForms[static_cast<std::size_t>(index)].network;
+            input.network    = (*forms)[static_cast<std::size_t>(index)].network;
             input.server     = server->GetText();
             input.identifier = identifier->GetText();
             input.secret     = secret->GetText();

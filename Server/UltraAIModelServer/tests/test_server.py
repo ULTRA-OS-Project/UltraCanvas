@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from ultraai_models.app import SEED_DIR, create_app
 from ultraai_models.config import Settings
+from ultraai_models.store import Store
 
 SUPER = "super-secret-token"
 REPO = Path(__file__).resolve().parents[3]
@@ -191,7 +193,7 @@ def test_engines_and_import(tmp_path):
     assert c.get("/gallery/index.json").json()["engines"] == []
     docs = {n: json.loads((SEED_DIR / f"{n}.json").read_text()) for n in ("index", "catalogue", "topics")}
     r = c.post("/v1/admin/import", headers=auth(), json={**docs, "publish": False})
-    assert r.json() == {"engines": 2, "models": 21, "topics": 7}   # llama-server and whisper-server
+    assert r.json() == {"engines": 3, "models": 22, "topics": 8}   # llama-server, whisper-server, sd-server
     # Imported as drafts: nothing offered yet, and the topics list none.
     assert c.get("/gallery/catalogue.json").json()["models"] == []
     assert all(t["models"] == [] for t in c.get("/gallery/topics.json").json()["topics"])
@@ -201,6 +203,39 @@ def test_engines_and_import(tmp_path):
     bad = c.put("/v1/admin/engines/llama-server", headers=auth(), json={"version": "b1", "serves": ["textllm"],
                                                                        "bundles": [{"platform": "amiga", "url": "https://x/y"}]})
     assert bad.status_code == 400
+
+
+def test_file_roles(tmp_path):
+    c = make(tmp_path)
+    parts = {m["id"]: m for m in c.get("/gallery/catalogue.json").json()["models"]}["flux2-klein-4b-q4"]["files"]
+    assert [f.get("role", "") for f in parts] == ["", "textencoder", "vae"]
+    draft(c)
+    url = "https://example.com/vae.safetensors"
+    c.put("/v1/admin/models/tiny-q4/files/vae.safetensors", headers=auth(), json={"url": url, "role": "vae"})
+    files = {f["name"]: f for f in c.get("/v1/admin/models/tiny-q4", headers=auth()).json()["files"]}
+    assert files["vae.safetensors"]["role"] == "vae"
+    # Changing the address alone leaves the role; an unknown one is refused.
+    c.put("/v1/admin/models/tiny-q4/files/vae.safetensors", headers=auth(), json={"url": url + "?v=2"})
+    files = {f["name"]: f for f in c.get("/v1/admin/models/tiny-q4", headers=auth()).json()["files"]}
+    assert files["vae.safetensors"]["role"] == "vae" and files["vae.safetensors"]["url"].endswith("?v=2")
+    bad = c.put("/v1/admin/models/tiny-q4/files/vae.safetensors", headers=auth(), json={"url": url, "role": "lora"})
+    assert bad.status_code == 400
+
+
+def test_a_database_without_roles_is_opened(tmp_path):
+    path = str(tmp_path / "old.db")
+    store = Store(path)
+    store.put_model("old-q4", {"displayName": "Old", "capability": "textllm", "engine": "llama-server",
+                                  "files": [{"name": "o.gguf", "url": "https://example.com/o.gguf", "size": 3}]}, "alice")
+    store.close()
+    db = sqlite3.connect(path)
+    db.execute("ALTER TABLE model_files DROP COLUMN role")
+    db.commit()
+    db.close()
+    store = Store(path)
+    store.put_file("old-q4", "v.safetensors", "alice", url="https://example.com/v", role="vae")
+    assert [f.get("role", "") for f in store.get_model("old-q4", "")["files"]] == ["", "vae"]
+    store.close()
 
 
 def test_prune_deletes_unused_uploads(tmp_path):

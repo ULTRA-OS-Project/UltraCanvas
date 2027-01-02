@@ -17,6 +17,30 @@
 
 namespace UltraCanvas {
 
+size_t WordFormatInternal::ApproximateSize(const RichPageFurniture& furniture) {
+    size_t size = 0;
+    auto addRuns = [&size](const std::vector<RichTextRun>& runs) {
+        for (const RichTextRun& run : runs) {
+            size += sizeof(RichTextRun) + run.text.size() + run.linkTarget.size() + run.fontFamily.size()
+                  + run.fieldArgument.size() + run.commentIds.size() * sizeof(int);
+        }
+    };
+    for (const std::vector<RichDocBlock>* part : {&furniture.header, &furniture.footer}) {
+        for (const RichDocBlock& block : *part) {
+            size += sizeof(RichDocBlock) + block.numberTemplate.size() + block.bulletText.size();
+            addRuns(block.runs);
+            for (const RichTableRow& row : block.tableRows) {
+                size += sizeof(RichTableRow);
+                for (const RichTableCell& cell : row.cells) {
+                    size += sizeof(RichTableCell);
+                    addRuns(cell.runs);
+                }
+            }
+        }
+    }
+    return size;
+}
+
 WordDocumentFormat WordDocumentFormatFromExtension(const std::string& extension) {
     std::string ext = WordFormatInternal::ToLower(extension);
     if (!ext.empty() && ext[0] == '.') ext = ext.substr(1);

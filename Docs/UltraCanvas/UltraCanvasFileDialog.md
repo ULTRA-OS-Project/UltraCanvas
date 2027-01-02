@@ -107,7 +107,7 @@ A config starts without filters: the dialog then lists every file under an
 | `initialDirectory` | Where it opens. Empty means the last used folder (below), else the user's home folder. A relative folder, or one that is gone, is read against the working directory - but the home folder when the working directory is the root of the drive (where Finder starts a macOS application) or the Windows folder (where a packaged Windows application starts: System32) |
 | `defaultFileName` | Put into the name field (Save) |
 | `defaultExtension` | Save: added to a name that still has no extension after the chosen type's - under All files, or with no filters (undotted, e.g. `"png"`) |
-| `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice |
+| `filters`, `selectedFilterIndex` | `FileFilter{description, extensions}`; the index is the dropdown's first choice. The dialog writes the patterns behind the description ("Text files (*.txt, *.log)"), so leave them out of it; a description that names its own ("All files (*.*)") is shown as it is |
 | `allowMultipleSelection` | Set by `OpenMultiple`: the listing takes a multi-selection |
 | `showHiddenFiles` | List dot-files / hidden files |
 | `filterToggles` | Toggle buttons instead of the dropdown |

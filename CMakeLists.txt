@@ -3016,6 +3016,7 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
         Apps/UltraAIApp/UltraAIHuggingFaceDialog.cpp
         Apps/UltraAIApp/UltraAICatalogueSourcesDialog.cpp
         Apps/UltraAIApp/UltraAIChatDialog.cpp
+        Apps/UltraAIApp/UltraAIImageDialog.cpp
         Apps/UltraAIApp/UltraAITranslatorDialog.cpp
         Apps/UltraAIApp/UltraAIAgentDialog.cpp
         Apps/UltraAIApp/UltraAIAgentTools.cpp

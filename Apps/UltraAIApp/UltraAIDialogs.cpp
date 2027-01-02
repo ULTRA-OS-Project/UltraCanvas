@@ -1,5 +1,5 @@
 // Apps/UltraAIApp/UltraAIDialogs.cpp
-// Implementation of the ten per-capability service dialogs. Each one
+// Implementation of the per-capability service dialogs. Each one
 // builds its own input form (headed by the shared provider picker) and
 // runs the selected — or default-routed — UltraAI provider on "Run".
 
@@ -70,18 +70,6 @@ std::string ErrorLine(const Error& e) {
 // ===================================================================
 
 namespace {
-// Read a whole text file. Used for the ComfyUI workflow field, which takes
-// a path rather than pasted JSON — an API-format workflow is thousands of
-// characters.
-bool ReadTextFile(const std::string& path, std::string& outText) {
-    std::ifstream in(UltraCanvas::PathFromUtf8(path), std::ios::binary);
-    if (!in) return false;
-    std::ostringstream buffer;
-    buffer << in.rdbuf();
-    outText = buffer.str();
-    return in.good() || in.eof();
-}
-
 bool ProviderNeedsApiKey(const std::string& provider) {
     // Local providers run the model on this machine — llama-cpp in-process,
     // qwen against Ollama/vLLM, comfyui against a ComfyUI the user started —
@@ -90,10 +78,8 @@ bool ProviderNeedsApiKey(const std::string& provider) {
     return !IsLocalProvider(provider);
 }
 
-// Route a typed key into UltraVault (or, in a build without it, straight
-// into the config) and point `config` at the stored reference. Shared by
-// every dialog whose providers include cloud services. Returns false with
-// *outStatus set when the key could not be stored.
+} // namespace
+
 bool ApplyCredential(const std::string& provider,
                      const std::shared_ptr<UltraCanvasTextInput>& keyInput,
                      ProviderConfig& config, std::string* outStatus) {
@@ -108,8 +94,7 @@ bool ApplyCredential(const std::string& provider,
             vaultRef, UltraVault::SecretValue::FromString(typed));
         keyInput->SetText("");   // the key lives in the vault now
         if (!stored.IsOk()) {
-            if (outStatus) *outStatus = "Could not store the key: " +
-                                        stored.message;
+            if (outStatus) *outStatus = UltraCanvas::TrF("Could not store the key: {0}", stored.message);
             return false;
         }
     }
@@ -120,8 +105,6 @@ bool ApplyCredential(const std::string& provider,
 #endif
     return true;
 }
-
-} // namespace
 
 // ===================================================================
 // EmbeddingsDialog (IEmbeddings)
@@ -337,112 +320,6 @@ void TextToSpeechDialog::RunCapability() {
         for (const auto& v : tts->ListVoices()) {
             os << "\n  " << v.id << "  (" << v.displayName
                << ", " << v.language << ")";
-        }
-        outcome.result = os.str();
-        return outcome;
-    });
-}
-
-// ===================================================================
-// ImageGenDialog (IImageGen)
-// ===================================================================
-
-ImageGenDialog::ImageGenDialog()
-    : UltraAIServiceDialog(UltraCanvas::Tr("Image Generation"),
-        "Model is a cloud model id or a local ComfyUI checkpoint. "
-        "Runs happen off the UI thread, so the window stays usable.") {}
-
-long ImageGenDialog::BuildForm(long y) {
-    AddProviderAndModelRow(y, "ig", ListImageGenProviders(),
-                           "Model / checkpoint (optional)",
-                           "e.g. sd_xl_base_1.0.safetensors", modelInput_);
-    AddLabelledInput(y, "ig-key",
-                     "API key — cloud providers only, stored in UltraVault",
-                     "leave empty to use the stored key", keyInput_);
-    AddLabelledInput(y, "ig-workflow",
-                     "ComfyUI workflow file (API format; optional)",
-                     "path to a workflow exported with Save (API format)",
-                     workflowInput_);
-
-    AddDialogElement(MakeLabel("ig-prompt-lbl", kMargin, y,
-                               kFormWidth, kLabelHeight, "Prompt"));
-    y += kLabelHeight + 2;
-    input1_ = MakeTextArea("ig-prompt", kMargin, y, kFormWidth, 60,
-                        "a serene mountain lake at sunset");
-    AddDialogElement(input1_);
-    y += 60 + kRowGap;
-
-    AddDialogElement(MakeLabel("ig-size-lbl", kMargin, y,
-                               kFormWidth, kLabelHeight,
-                               "Size (WxH) and count, e.g. 1024x1024"));
-    y += kLabelHeight + 2;
-    input2_ = MakeInput("ig-size", kMargin, y, 200, kRowHeight, "512x512");
-    AddDialogElement(input2_);
-    input3_ = MakeInput("ig-count", kMargin + 220, y, 80, kRowHeight, "1");
-    AddDialogElement(input3_);
-    y += kRowHeight + kRowGap;
-    return y;
-}
-
-void ImageGenDialog::RunCapability() {
-    const std::string provider = SelectedProviderId();
-
-    ImageGenConfig cfg;
-    cfg.providerId = provider;
-    if (modelInput_ && !modelInput_->GetText().empty()) {
-        cfg.defaultModel = modelInput_->GetText();
-    }
-    std::string credentialStatus;
-    if (!ApplyCredential(provider, keyInput_, cfg, &credentialStatus)) {
-        SetStatus(credentialStatus);
-        return;
-    }
-
-    ImageGenRequest req;
-    req.prompt = input1_ ? input1_->GetText() : "";
-    if (workflowInput_ && !workflowInput_->GetText().empty()) {
-        std::string workflow;
-        if (!ReadTextFile(workflowInput_->GetText(), workflow)) {
-            SetStatus("Cannot read the workflow file: " +
-                      workflowInput_->GetText());
-            return;
-        }
-        req.options["workflow"] = workflow;
-    }
-    if (input2_) {
-        const auto s = input2_->GetText();
-        auto x = s.find('x');
-        if (x != std::string::npos) {
-            try {
-                req.width  = std::stoi(s.substr(0, x));
-                req.height = std::stoi(s.substr(x + 1));
-            } catch (...) {}
-        }
-    }
-    if (input3_ && !input3_->GetText().empty()) {
-        try { req.count = std::stoi(input3_->GetText()); } catch (...) {}
-    }
-
-    RunOffThread([cfg, req]() -> RunOutcome {
-        RunOutcome outcome;
-        Error createError;
-        auto ig = CreateImageGen(cfg, &createError);
-        if (!ig) {
-            outcome.status = "Failed to create ImageGen";
-            outcome.result = createError.message;
-            return outcome;
-        }
-
-        auto resp = ig->Generate(req);
-        std::ostringstream os;
-        os << ErrorLine(resp.error)
-           << "model    : " << resp.model << "\n"
-           << "images   : " << resp.images.size() << "\n";
-        for (size_t i = 0; i < resp.images.size(); ++i) {
-            const auto& g = resp.images[i];
-            os << "  [" << i << "] " << FormatBytes(g.image.bytes.size())
-               << "  mime=" << g.image.mimeType
-               << "  seed=" << g.seed << "\n";
         }
         outcome.result = os.str();
         return outcome;

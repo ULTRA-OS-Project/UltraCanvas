@@ -132,6 +132,14 @@ int main() {
     UltraCanvasFileLoader::AddLoadTypes(none, "Models", {MediaFormatCategory::Model3D});
     Check(none.filters.empty(), "... and no filter at all when the build reads none of them");
 
+    // ----- A type's line in the dialog -----
+    Check(FileFilter("Text files", std::vector<std::string>{"txt", "log"}).ToDisplayString() == "Text files (*.txt, *.log)",
+          "a type's line names its patterns");
+    Check(FileFilter("MP4 video (*.mp4)", "mp4").ToDisplayString() == "MP4 video (*.mp4)" &&
+          FileFilter("All files (*.*)", "*").ToDisplayString() == "All files (*.*)" &&
+          FileFilter("All files (*)", "*").ToDisplayString() == "All files (*)",
+          "... once, when the description names them already");
+
     // ----- AddSaveTypes -----
     FileDialogOptions sheetSave;
     UltraCanvasFileLoader::AddSaveTypes(sheetSave, MediaFormatCategory::Spreadsheet);

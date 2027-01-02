@@ -1,8 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeSettings.h
 // ChatCube's own preferences: what the Settings window sets, kept in
 // <settings folder>/ChatCube/settings.json (UltraCanvasAppSettings) - the
-// look, how times and dates are written, which key sends, whether typing is
-// shown either way, whether the people on the local network are listed, and
+// look, how times and dates are written, which key sends, how the message
+// field is spell checked (set at the status line), whether typing is shown
+// either way, whether the people on the local network are listed, and
 // the magnification glass of the screenshot's selection.
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
@@ -13,6 +14,7 @@
 #include "ChatCubeCallDevices.h"
 #include "ChatCubeFeatures.h"
 #include "ChatCubeSounds.h"
+#include "ChatCubeSpelling.h"
 
 #include <set>
 #include <string>
@@ -69,6 +71,7 @@ struct Settings {
     bool      sendTyping = true;                    // tell the other side while I type
     bool      showTyping = true;                    // show "typing…" when they do
     bool      showMarkdown = true;                  // words written in Markdown shown formatted
+    SpellingChoices spelling;                       // the message field's: set at the status line's right end
     // A message that comes while ChatCube is not in front, or in another chat
     // (the sound: sounds, below - AlertSound() says whether there is one)
     bool      alertDesktop = true;                  // a notification on the desktop (not in front only)
@@ -90,11 +93,9 @@ struct Settings {
     // Handling
     PictureTransfer pictureTransfer = PictureTransfer::Optimize;   // a picture on its way out
     VideoPreviews   videoPreviews = VideoPreviews::UpTo10MB;       // a video in, without a preview picture
-    // Copy on a message: it chooses that message and waits for more to be
-    // ticked, then copies them together - or, off, copies the one at once.
-    // One switch for the Copy in the bar over a message, one for Copy text
-    // in its menu.
-    bool      copyChoosesFromBar = true;
+    // Copy text in a message's menu: it chooses that message and waits for
+    // more to be ticked, then copies them together - or, off, copies the one
+    // at once. (The Copy in the bar over a message always copies at once.)
     bool      copyChoosesFromMenu = true;
     // Translate in a message's menu translates: off until the owner turns it
     // on, and Translate opens Handling > Translation until then. And the

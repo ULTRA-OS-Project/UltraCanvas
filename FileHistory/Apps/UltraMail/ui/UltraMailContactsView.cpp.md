@@ -1,5 +1,6 @@
 # Apps/UltraMail/ui/UltraMailContactsView.cpp
 
+- **0.9.2** (2027-01-01) the corners are the theme's
 - **0.9.1** (2026-12-28) the filter ignores capitals in every script; an accent may be left out
 - **0.9.0** every text goes through Tr; captions as wide as their widest word
 - **0.8.0** the list, the sidebar's rows and the avatars follow a change of the look

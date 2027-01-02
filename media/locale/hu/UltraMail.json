@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "Az itt lévő másolata is törlődik: {0}.",
   "Its drafts kept on this computer are deleted as well.": "Az ezen a számítógépen tárolt piszkozatai is törlődnek.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "A listája csak azokat az üzeneteket mutatja, amelyeket a szűrő átenged. Megtartja a szűrőt, vagy újra mindet megjeleníti?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "A Postázandó üzenetek között várakozó üzenetei is törlődnek, és nem lesznek elküldve.",
   "its terms (\"{0}\")": "a feltételei („{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "A levélszemét és a gyanús levelek képei soha nem töltődnek be maguktól; a fölötte lévő „Képek megjelenítése” az adott üzenethez továbbra is betölti őket.",
   "Keep filter": "Szűrő megtartása",

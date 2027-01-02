@@ -1,5 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeSettings.h
 
+- **0.15.2** (2027-01-02) no setting any more for the hover bar's Copy (handling.copy-messages.bar)
+- **0.15.1** (2027-01-02) keeps the spelling choices under messages.spelling.*
 - **0.15.0** (2026-12-27) devices, sounds, callToFront, callNotify: the microphone, speaker and camera of a call, the sound of each event, and what an incoming call does (Calls and sounds); the chime's switch is AlertSound() / SetAlertSound()
 - **0.14.0** cloudFiles, cloudDeleteAfterDays, cloudTold: files over 64 MB through the ULTRA OS Cloud (Networks > Cloud storage)
 - **0.13.0** translateMessages, translateInto: Translate in a message's menu (Handling > Translation)

@@ -9,6 +9,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <atomic>
 #include <cctype>
@@ -86,9 +87,9 @@ public:
         handle = UltraNet_HttpRequestAsync(request, [self](const UltraNetResponse& response) {
             std::string error;
             if (self->cancelled) error = "cancelled";   // a word the list compares, never shown
-            else if (response.statusCode == 0) error = response.statusMessage.empty() ? Tr("no answer") : response.statusMessage;
+            else if (response.statusCode == 0) error = UltraNet_FailureText(response);
             else if (response.statusCode >= 400) error = TrF("the server answered {0}", response.statusCode);
-            else if (!response.IsComplete()) error = response.transferError;
+            else if (!response.IsComplete()) error = UltraNet_FailureText(response);
             if (!error.empty()) {
                 std::error_code ec;
                 std::filesystem::remove(PathFromUtf8(self->part), ec);

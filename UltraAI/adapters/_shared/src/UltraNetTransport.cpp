@@ -11,6 +11,9 @@
 
 #include <UltraNet/UltraNetCore.h>
 #include <UltraNet/UltraNetHttp.h>
+#ifdef ULTRAAI_HAS_LOCALISATION
+#include <UltraNet/UltraNetResultText.h>
+#endif
 #include <UltraNet/UltraNetSse.h>
 #include <UltraNet/UltraNetWebSocket.h>
 
@@ -137,7 +140,12 @@ Error MapNetError(const UltraNetResult& result) {
         default:
             e.code = ErrorCode::ProviderError; break;
     }
+#ifdef ULTRAAI_HAS_LOCALISATION
+    // The dialogs show it as it is: in the person's language.
+    e.message = UltraNet_FailureText(result);
+#else
     e.message = result.message;
+#endif
     return e;
 }
 
@@ -532,7 +540,11 @@ CancelFn UltraNetTransport::ByteStream(const TransportRequest& request,
             e.code    = resp.statusMessage == "Cancelled"
                             ? ErrorCode::Cancelled
                             : ErrorCode::NetworkError;
+#ifdef ULTRAAI_HAS_LOCALISATION
+            e.message = UltraNet_FailureText(resp);
+#else
             e.message = resp.statusMessage;
+#endif
             finish(e, 0);
         });
 

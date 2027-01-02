@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasTextInput.h
 
+- **1.20.1** (2027-01-01) TextInputStyle::borderRadius is drawn, the theme's while the style states none
 - **1.20.0** (2026-12-26) spell checking: SetSpellCheckEnabled marks misspelled words, the right-click menu and F7 offer what was meant, SetAutoCorrectEnabled corrects them as they are typed
 - **1.19.0** GetTextPositionBounds
 - **1.18.0** SetCompletionHint: text the field proposes after the user's own, in the placeholder colour (a formula's missing arguments); SetTextMarks: wavy marks under parts of the text (misspelled words); GetTextPositionAt, onRightClick
