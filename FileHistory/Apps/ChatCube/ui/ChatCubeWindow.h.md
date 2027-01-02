@@ -1,5 +1,6 @@
 # Apps/ChatCube/ui/ChatCubeWindow.h
 
+- **0.3.83** (2027-01-02) the hover bar's Copy copies its message at once; several are chosen from Copy text in the menu alone
 - **0.3.82** (2027-01-02) the status line has the message field's spelling at its right end: Auto-correct and the language (ChatCubeSpelling)
 - **0.3.81** (2026-12-30) ShowHistoryAsks, AskAboutHistory: a device that asks for the earlier chats later than at linking
 - **0.3.80** RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by phone number goes on with its window closed

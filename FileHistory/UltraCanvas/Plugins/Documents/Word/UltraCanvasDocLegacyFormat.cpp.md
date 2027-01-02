@@ -1,5 +1,6 @@
 # UltraCanvas/Plugins/Documents/Word/UltraCanvasDocLegacyFormat.cpp
 
+- **2.9.3** (2027-01-02) every read of a stream is checked; stories, shapes, pictures, fields and styles a damaged file uses over and over have a budget
 - **2.9.2** (2026-11-25) a freeform whose vertices make no outline drawn as its type (else a rectangle), not as nothing
 - **2.9.1** the OfficeArt records (properties, BStore, BLIPs, freeforms) read through UltraCanvasOfficeArt.h, shared with the .ppt reader
 - **2.9.0** footnotes and endnotes: their references (PlcffndRef / PlcfendRef) and words
