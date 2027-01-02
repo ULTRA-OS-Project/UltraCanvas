@@ -209,6 +209,7 @@ private:
     // ===== Colors =====
     WordCloudColorMode colorMode = WordCloudColorMode::Palette;
     Color defaultWordColor = Color(52, 58, 64, 255);
+    Color titleColor = Color(33, 37, 41, 255);
     Color gradientLowColor = Color(173, 181, 189, 255);   // lightest weight
     Color gradientHighColor = Color(13, 110, 253, 255);   // heaviest weight
     std::vector<Color> colorPalette = {
@@ -343,6 +344,8 @@ public:
     void SetColorMode(WordCloudColorMode mode);
     WordCloudColorMode GetColorMode() const { return colorMode; }
     void SetColorPalette(const std::vector<Color>& palette);
+    const std::vector<Color>& GetColorPalette() const { return colorPalette; }
+    void SetTitleColor(const Color& color);
     void SetWordColor(const Color& color);                 // SingleColor mode
     void SetColorGradient(const Color& low, const Color& high);
     // Image sampled for FromImage mode; when empty the mask image is used.

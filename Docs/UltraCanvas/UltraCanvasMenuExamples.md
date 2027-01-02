@@ -347,8 +347,13 @@ and a shadow of `Color(0, 0, 0, 64)` fading over 18 px, 6 px down.
 The shadow is not part of the menu: the window paints it beneath the popup,
 outside the menu's surface (`UltraCanvasUIElement::GetPopupShadow`, which the
 menu answers from its style), so the menu's bounds are its panel and the
-shadow takes no clicks. The window blends every popup over its content with
-its alpha, which is what lets the panel's corners show the window behind
+shadow takes no clicks. Everything else a control opens over the page - a
+dropdown's list, suggestions, a font list, a text area's completions, a
+calendar, a time panel - answers with the same shadow, `PopupShadow::Opened()`,
+which the menu's defaults are taken from: 64 of 255 black in a light look, 110
+in a dark one, where a faint shadow does not show. `MenuStyle::FromTheme`
+gives a menu the one of the theme's look unless its style states a colour of
+its own. The window blends every popup over its content with its alpha, which is what lets the panel's corners show the window behind
 them. A menubar has no panel: no padding, inset, radius or shadow - its
 items run edge to edge and only their highlight is rounded.
 

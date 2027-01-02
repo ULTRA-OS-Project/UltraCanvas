@@ -4,6 +4,7 @@
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasImportancePerformanceChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"
+#include "UltraCanvasTheme.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -517,7 +518,10 @@ void UltraCanvasImportancePerformanceChart::CollectChartLabels(IRenderContext* c
 
 void UltraCanvasImportancePerformanceChart::RenderPlannedLabels(IRenderContext* ctx) {
     if (factorLabelBackground.a > 0) {
-        ctx->SetFillPaint(factorLabelBackground);
+        // The names are written in the theme's ink: where that is light, a
+        // light box under it hides them, and a dark one takes its place.
+        const bool reads = UltraCanvasTheme::Contrast(axisLabelColor, factorLabelBackground.WithAlpha(255)) >= 3.0;
+        ctx->SetFillPaint(reads ? factorLabelBackground : Color(0, 0, 0, factorLabelBackground.a));
         for (const PlacedChartLabel& label : GetLabelPlan().labels) {
             if (label.suppressed || label.klass != ChartLabelClass::ValueLabel || label.rotationDegrees != 0.0) continue;
             const Rect2Dd box(label.bounds.x - 3.0, label.bounds.y - 1.0,

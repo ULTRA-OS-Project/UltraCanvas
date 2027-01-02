@@ -8,6 +8,7 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSmoothScroll.h"
+#include "UltraCanvasTextLayoutCache.h"
 #include <array>
 #include <string>
 #include <vector>
@@ -107,6 +108,16 @@ namespace UltraCanvas {
         // light page whatever the application's theme is
         ScrollbarStyle scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light());
 
+        // The theme's colours over a base's own fonts, sizes and distances:
+        // the page a spreadsheet's and a text document's have (white in the
+        // light theme) with ink on it, code blocks and quotes on the surface
+        // beside it, quote bars and rules in the control border's colour,
+        // links in the accent - darkened or lightened until they read on the
+        // page. A view that follows the theme takes it by itself.
+        static MarkdownStyle FromTheme(const UltraCanvasTheme& theme, const MarkdownStyle& base);
+        static MarkdownStyle FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, MarkdownStyle()); }
+        static MarkdownStyle FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
+
         static MarkdownStyle Default() {
             return MarkdownStyle();
         }
@@ -151,9 +162,18 @@ namespace UltraCanvas {
     };
 
 // ===== MARKDOWN ELEMENT STRUCTURE =====
+    // A link inside a text: the bytes [start, end) it has in the text as it is
+    // shown, without markup, and its address.
+    struct MarkdownLink {
+        int start = 0;
+        int end = 0;
+        std::string url;
+    };
+
     struct MarkdownElement {
         MarkdownElementType type;
-        std::string text;
+        std::string text;       // As it is written, **bold** and all: what stands
+                                // behind the heading, list or quote marker
         std::string url;        // For links and images
         std::string altText;    // For images
         std::string language;   // For code blocks
@@ -167,6 +187,8 @@ namespace UltraCanvas {
         // Layout information (calculated during rendering), in the display's
         // own coordinates while nothing is scrolled
         Rect2Di bounds;
+        UltraCanvasTextLayoutCache layout;   // the text formatted and wrapped, while it is in view
+        std::vector<MarkdownLink> links;     // the links in it
         bool visible = true;
         bool clickable = false;
 
@@ -183,28 +205,25 @@ namespace UltraCanvas {
     };
 
 // ===== INLINE STYLE CONVERSION FOR PANGO MARKUP =====
+    // One line's inline formats as Pango markup: bold, italic, strikethrough,
+    // super- and subscript as ReadMarkdownInlineSpan reads them for the text
+    // area too (UltraCanvasMarkdownInlineFormat.h), code spans and
+    // [links](address). A backslash in front of a punctuation character takes
+    // its meaning away; every other character, < and & included, is shown as
+    // it is written.
     class MarkdownInlineConverter {
     public:
-        // Convert markdown inline styles to Pango markup
+        // A link's colour, from its place among the line's links and its address
+        using LinkColor = std::function<Color(size_t index, const std::string& url)>;
+
+        // The formats alone: code in the monospace font, links underlined
         static std::string ConvertToPangoMarkup(const std::string& text);
 
-    private:
-        // Escape XML special characters
-        static std::string EscapeXml(const std::string& text);
-
-        static std::string ConvertBoldItalic(const std::string& text);
-
-        // Convert **text** or __text__ to <b>text</b>
-        static std::string ConvertBold(const std::string& text);
-
-        // Convert *text* or _text_ to <i>text</i>
-        static std::string ConvertItalic(const std::string& text);
-
-        // Convert `code` to <tt>code</tt>
-        static std::string ConvertInlineCode(const std::string& text);
-
-        // Convert ~~text~~ to <s>text</s>
-        static std::string ConvertStrikethrough(const std::string& text);
+        // In a style's colours, for a text of `fontSize`: code in the style's
+        // code font, colour and ground, links in `linkColor`'s colour - the
+        // style's without one. `links` gets the line's links.
+        static std::string ConvertToPangoMarkup(const std::string& text, const MarkdownStyle& style, float fontSize,
+                                                std::vector<MarkdownLink>& links, const LinkColor& linkColor = {});
     };
 
 // ===== MARKDOWN PARSER =====
@@ -252,8 +271,14 @@ namespace UltraCanvas {
         PaintedScrollbar scrollbar;
 
         // Interaction state
-        std::shared_ptr<MarkdownElement> hoveredElement;
-        std::shared_ptr<MarkdownElement> clickedElement;
+        // A link by its block and its place among that block's links
+        struct LinkPlace {
+            std::shared_ptr<MarkdownElement> element;
+            size_t index = 0;
+            bool operator==(const LinkPlace&) const = default;
+        };
+        LinkPlace hoveredLink;
+        LinkPlace pressedLink;
         std::vector<std::string> visitedLinks;
 
         // Event callbacks
@@ -267,6 +292,7 @@ namespace UltraCanvas {
                 : UltraCanvasUIElement(identifier, x, y, w, h) {
 
             style = MarkdownStyle::Default();
+            ApplyThemeIfFollowing();
         }
 
         virtual ~UltraCanvasMarkdownDisplay() = default;
@@ -279,7 +305,9 @@ namespace UltraCanvas {
         }
 
         // ===== STYLING =====
+        // A style set by hand stays: the view no longer follows the theme
         void SetStyle(const MarkdownStyle& newStyle);
+        void ApplyTheme(const UltraCanvasTheme& theme) override;
 
         const MarkdownStyle& GetStyle() const {
             return style;
@@ -301,6 +329,7 @@ namespace UltraCanvas {
         }
 
         // ===== CALLBACKS =====
+        // A click on a link's words, with its address; the view opens nothing itself
         void SetLinkClickCallback(std::function<void(const std::string&)> callback) {
             onLinkClicked = callback;
         }
@@ -318,20 +347,17 @@ namespace UltraCanvas {
 
     private:
         void PerformLayout(IRenderContext* ctx);
-        int CalculateElementHeight(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element, int maxWidth);
-        int CalculateWrappedTextHeight(IRenderContext* ctx, const std::string& text, int maxWidth);
+        FontStyle TextFont(const MarkdownElement& element) const;
+        Rect2Di TextBounds(const MarkdownElement& element) const;   // where a block's text stands in its bounds
+        ITextLayout* TextLayout(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
+        int CalculateElementHeight(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
         Rect2Di GetAdjustedBounds(const Rect2Di& bounds);
-        Point2Di GetAdjustedPosition(const Rect2Di& bounds);
-        void RenderElement(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderHeader(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderParagraph(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderCodeBlock(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderQuote(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderListItem(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderHorizontalRule(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderLink(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void RenderText(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
-        void DrawTextWrapped(IRenderContext* ctx, const std::string& text, const Rect2Di& bounds, float lineHeight);
+        void RenderElement(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
+        void RenderCodeBlock(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
+        void RenderQuote(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
+        void RenderListItem(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
+        void RenderHorizontalRule(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
+        void RenderText(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element);
         int TextWidth() const;        // the page less its margins and the scrollbar's room
 
 // ===== EVENT HANDLERS =====
@@ -343,6 +369,8 @@ namespace UltraCanvas {
         // ===== EVENT HANDLING =====
         bool OnEvent(const UCEvent& event) override;
         std::shared_ptr<MarkdownElement> FindElementAtPosition(int x, int y);
+        LinkPlace FindLinkAtPosition(int x, int y);
+        bool SetHoveredLink(LinkPlace link);      // true when it is another one
         bool IsLinkVisited(const std::string& url) const;
         void MarkLinkAsVisited(const std::string& url);
     };

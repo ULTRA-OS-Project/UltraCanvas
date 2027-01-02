@@ -4288,24 +4288,26 @@ namespace UltraCanvas {
             autoCompleteList = std::make_shared<UltraCanvasListView>(GetIdentifier() + "_completion", 0, 0, 240, 100);
             autoCompleteList->SetModel(autoCompleteModel);
             autoCompleteList->SetShowHeader(false);
-            auto delegate = std::make_shared<UltraCanvasDefaultListDelegate>();
-            delegate->SetTextPadding(8);
-            delegate->SetFontSize(style.fontStyle.fontSize);
-            delegate->SetTextColor(theme.roles.ink);
-            delegate->SetSelectedTextColor(theme.roles.ink);
-            autoCompleteList->SetDelegate(delegate);
             autoCompleteList->SetSelection(std::make_shared<UltraCanvasSingleSelection>());
-            ListViewStyle listStyle;
-            listStyle.backgroundColor = theme.roles.raised;
-            listStyle.rowHeight = static_cast<int>(std::ceil(style.fontStyle.fontSize * 1.9f));
-            listStyle.selectionBackgroundColor = theme.roles.accentSoft;
-            listStyle.hoverBackgroundColor = theme.roles.hover;
-            autoCompleteList->SetStyle(listStyle);
-            autoCompleteList->SetOpenedLook(1, theme.roles.lineStrong);
             autoCompleteList->onItemClicked = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onItemActivated = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onPopupClosed = [this](ClosePopupReason) { autoCompleteOpen = false; };
         }
+        // The look, each time it opens: the theme and the text's size can
+        // have changed since the last time, when the list was in no window.
+        auto delegate = std::make_shared<UltraCanvasDefaultListDelegate>();
+        delegate->SetTextPadding(8);
+        delegate->SetFontSize(style.fontStyle.fontSize);
+        delegate->SetTextColor(theme.roles.ink);
+        delegate->SetSelectedTextColor(theme.roles.ink);
+        autoCompleteList->SetDelegate(delegate);
+        ListViewStyle listStyle;
+        listStyle.backgroundColor = theme.roles.raised;
+        listStyle.rowHeight = static_cast<int>(std::ceil(style.fontStyle.fontSize * 1.9f));
+        listStyle.selectionBackgroundColor = theme.roles.accentSoft;
+        listStyle.hoverBackgroundColor = theme.roles.hover;
+        autoCompleteList->SetStyle(listStyle);
+        autoCompleteList->SetOpenedLook(1, theme.roles.lineStrong);
         autoCompleteList->SetWindow(GetWindow());
         autoCompleteItems = suggestions;
         std::vector<ListItem> rows;

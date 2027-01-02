@@ -297,9 +297,10 @@ namespace UltraCanvas {
         // a CSS box-shadow's blur) and is moved by shadowOffset - down, so
         // the panel reads as lifted towards the light. A menubar has none.
         bool showShadow = true;
-        Color shadowColor = Color(0, 0, 0, 64);
-        Point2Di shadowOffset = Point2Di(0, 6);
-        int shadowBlur = 18;
+        // (PopupShadow::Opened: the same under every panel a control opens)
+        Color shadowColor = PopupShadow::OpenedColor(false);
+        Point2Di shadowOffset = Point2Di(0, PopupShadow::kOpenedDrop);
+        int shadowBlur = PopupShadow::kOpenedBlur;
 
         // Scrollbar (for overflow menus)
         ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
@@ -794,9 +795,9 @@ namespace UltraCanvas {
         style.font.fontSize = 11.0f;
 
         style.showShadow = true;
-        style.shadowColor = Color(0, 0, 0, 64);
-        style.shadowOffset = Point2Di(0, 6);
-        style.shadowBlur = 18;
+        style.shadowColor = PopupShadow::OpenedColor(false);
+        style.shadowOffset = Point2Di(0, PopupShadow::kOpenedDrop);
+        style.shadowBlur = PopupShadow::kOpenedBlur;
         style.enableAnimations = false;
         style.animationDuration = 0.2f;
 
@@ -821,7 +822,7 @@ namespace UltraCanvas {
         style.separatorColor = Color(255, 255, 255, 26);
         style.headerTextColor = Color(190, 190, 190, 255);
         style.headerBackgroundColor = Color(0, 0, 0, 70);
-        style.shadowColor = Color(0, 0, 0, 110);
+        style.shadowColor = PopupShadow::OpenedColor(true);
         // A grey icon drawn for a light menu would vanish on this one: the
         // default iconTint (Symbolic) draws it in the light text colour,
         // and leaves a coloured icon - an application's - its colours.

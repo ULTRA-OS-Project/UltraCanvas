@@ -315,7 +315,8 @@ the colour picker's markers (`color-picker.marker`,
 `color-picker.marker-outline`, white and black), the rich text edit's
 paper and desk (`rich-text.page`, the lighter of the well and the panel;
 `rich-text.desk`, the panel a shade darker), the spreadsheet's sheet
-(`spreadsheet.page`, chosen as the rich text edit's paper is), the busy indicator's second arc
+(`spreadsheet.page`, chosen as the rich text edit's paper is), the Markdown
+display's page (`markdown.page`, the same), the busy indicator's second arc
 (`busy-indicator.second-arc`, its orange), the recorder's pulse
 (`audio-recorder.pulse`, its red), the video player's, recorder's and
 tile's dark stages and bars (`video-player.stage`,
@@ -533,7 +534,13 @@ shows none: it belongs to an element round it, which does.
 auto-complete and a font list: the body text's line with 5 px above and below,
 28 px at the bundled 12 pt, growing with the text. A style's `itemHeight` of 0
 means it. An opened list is a panel like a menu's, `ThemeRadius::Surface`
-round (`UltraCanvasListView::SetOpenedLook`).
+round (`UltraCanvasListView::SetOpenedLook`), and with the same drop shadow:
+`PopupShadow::Opened()` is the one under everything a control opens over the
+page, a menu, a list, a calendar or a time panel, stronger in a dark look. An
+element of your own that opens as a popup returns it from `GetPopupShadow`.
+`Tests/OpenedPanelShadowTest.cpp` opens each of them and compares.
+
+![A Markdown view, an opened list and a spreadsheet with two charts, in the light and the dark look](images/theme-views-light-dark.png)
 
 `Tests/ControlShapeTest.cpp` measures the corners and the focus line of a
 form's controls under each choice, and `scripts/check_ui_reuse.py` refuses a

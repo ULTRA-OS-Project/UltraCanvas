@@ -670,6 +670,9 @@ The dropdown uses the window's popup system for proper z-order:
   window covers it. It still belongs to the dropdown's window - clicks in it
   reach the list as there - and it closes, too, when the focus leaves the
   application
+- Composited onto its window instead - in the browser, on Android, with
+  `SetPopupsInOwnWindows(false)` - the list has the drop shadow a menu has
+  (`PopupShadow::Opened`), painted by the window outside the list's bounds
 
 `OpenDropdown()` does nothing until the dropdown is in a window and has items.
 
@@ -681,8 +684,7 @@ The dropdown tracks its parent window for:
 
 ## Known Limitations
 
-1. No drop shadow under the list
-2. Editable combobox functionality not implemented
+1. Editable combobox functionality not implemented
 
 ## Future Enhancements
 

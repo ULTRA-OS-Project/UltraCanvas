@@ -97,6 +97,9 @@ namespace UltraCanvas {
         // ===== CONFIGURATION =====
         void SetAlignment(SankeyAlignment align);
         void SetTheme(SankeyTheme t);
+        // The colours a theme gives, one by one: the ground (transparent: what
+        // lies under the diagram shows), the words and the nodes' outline.
+        void SetColors(const Color& background, const Color& text, const Color& nodeOutline);
         void SetNodeWidth(float width);
         void SetNodePadding(float padding);
         void SetLinkCurvature(float curvature);

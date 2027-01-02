@@ -55,6 +55,7 @@ class SpreadsheetSheet;
 class UCZipPackageReader;
 class UltraCanvasChartEngineElement;
 class UltraCanvasSpreadsheet;
+struct SpreadsheetStyle;
 class UltraCanvasUIElement;
 class UltraCanvasWindowBase;
 
@@ -160,11 +161,19 @@ bool RefreshSpreadsheetChart(SpreadsheetChart& chart, const SpreadsheetSheetLook
 Rect2Di SpreadsheetChartBox(const SpreadsheetSheet& sheet, const SpreadsheetChartAnchor& anchor);
 SpreadsheetChartAnchor SpreadsheetChartAnchorForBox(const SpreadsheetSheet& sheet, const Rect2Di& box);
 
-// Draws `chart` into `target` of `ctx` (the grid, a printed page): a white
-// chart area with a thin border, the chart engine's chart over it. `cache`
-// (optional) keeps the engine's element between calls.
+// Draws `chart` into `target` of `ctx` (the grid, a printed page): the chart
+// area with a thin border, the chart engine's chart over it. `cache`
+// (optional) keeps the engine's element between calls. The area is white, as
+// paper is; a sheet drawn on a dark `page` gives its own colour and, as `ink`,
+// what the chart's words, axes and lines are then drawn in (alpha 0: a light
+// page's own). Another `ink` needs a fresh `cache`.
 bool DrawSpreadsheetChart(IRenderContext* ctx, const SpreadsheetChart& chart, const Rect2Dd& target,
-                          std::shared_ptr<UltraCanvasUIElement>* cache = nullptr);
+                          std::shared_ptr<UltraCanvasUIElement>* cache = nullptr, const Color& page = Colors::White,
+                          const Color& ink = Color(0, 0, 0, 0));
+
+// The `ink` for the charts of a sheet of this style: its text colour where it
+// writes light on dark, none (alpha 0) on a light page.
+Color SpreadsheetChartInk(const SpreadsheetStyle& style);
 
 // A sheet was renamed: the ranges naming it by `oldName` name it `newName`.
 void RenameSpreadsheetChartSheet(std::vector<SpreadsheetChart>& charts, const std::string& oldName,

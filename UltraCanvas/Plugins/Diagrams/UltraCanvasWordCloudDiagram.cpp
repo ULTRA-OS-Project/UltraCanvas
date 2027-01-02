@@ -267,6 +267,10 @@ void UltraCanvasWordCloudElement::SetColorPalette(const std::vector<Color>& pale
     DropLayoutCache(); RequestRedraw();
 }
 
+void UltraCanvasWordCloudElement::SetTitleColor(const Color& color) {
+    titleColor = color; RequestRedraw();
+}
+
 void UltraCanvasWordCloudElement::SetWordColor(const Color& color) {
     defaultWordColor = color; DropLayoutCache(); RequestRedraw();
 }
@@ -1078,7 +1082,7 @@ void UltraCanvasWordCloudElement::RenderTitle(IRenderContext* ctx) {
     if (chartTitle.empty()) return;
     ctx->SetFontFace(fontFamily, FontWeight::Bold, FontSlant::Normal);
     ctx->SetFontSize(16.0);
-    ctx->SetTextPaint(Color(33, 37, 41, 255));
+    ctx->SetTextPaint(titleColor);
     int tw = ctx->GetTextLineWidth(chartTitle);
     ctx->DrawText(chartTitle, Point2Dd((GetWidth() - tw) * 0.5, 12.0));
 }

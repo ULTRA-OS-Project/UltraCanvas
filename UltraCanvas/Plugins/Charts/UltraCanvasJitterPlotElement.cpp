@@ -796,7 +796,7 @@ void UltraCanvasJitterPlotElement::RenderJitterAxes(IRenderContext* ctx) {
     UpdateRenderingCache();
     
     // Dibujar líneas de ejes principales
-    ctx->SetStrokePaint(Color(0, 0, 0, 255));
+    ctx->SetStrokePaint(axisColor);
     ctx->SetStrokeWidth(1.5f);
     
     // Eje X (horizontal en la parte inferior)
@@ -807,7 +807,7 @@ void UltraCanvasJitterPlotElement::RenderJitterAxes(IRenderContext* ctx) {
     ctx->DrawLine({cachedPlotArea.x, cachedPlotArea.y}, {cachedPlotArea.x, axisY});
     
     // Configurar texto
-    ctx->SetTextPaint(Color(0, 0, 0, 255));
+    ctx->SetTextPaint(axisColor);
     ctx->SetFontSize(10.0f);
     
     // ===== EJE Y: Valores numéricos =====
@@ -855,7 +855,7 @@ void UltraCanvasJitterPlotElement::RenderJitterAxes(IRenderContext* ctx) {
     // Título del eje Y - más separado del eje
     if (!chartTitle.empty()) {
         ctx->SetFontSize(12.0f);
-        ctx->SetTextPaint(Color(0, 0, 0, 255));
+        ctx->SetTextPaint(axisColor);
         
         // Título rotado verticalmente a la izquierda del eje Y
         ctx->PushState();
@@ -976,8 +976,9 @@ void UltraCanvasJitterPlotElement::RenderNationalAverageLine(IRenderContext* ctx
     double nationalAverage = sum / count;
     float avgY = GetValuePosition(nationalAverage);
     
-    // Línea punteada horizontal para el promedio
-    ctx->SetStrokePaint(Color(80, 80, 80, 200));
+    // Línea punteada horizontal para el promedio: the axes' colour thinned,
+    // which is a mid grey for black ones
+    ctx->SetStrokePaint(axisColor.WithAlpha(137));
     ctx->SetStrokeWidth(1.5f);
     
     // Dibujar línea punteada
@@ -992,7 +993,7 @@ void UltraCanvasJitterPlotElement::RenderNationalAverageLine(IRenderContext* ctx
     }
 
     // Label del promedio
-    ctx->SetTextPaint(Color(80, 80, 80, 255));
+    ctx->SetTextPaint(axisColor.WithAlpha(175));
     ctx->SetFontSize(9.0f);
     ctx->DrawText("Avg: " + ChartNumber(nationalAverage, 2), {static_cast<double>(cachedPlotArea.x + cachedPlotArea.width - 55), static_cast<double>(avgY - 15)});
 }
@@ -1466,7 +1467,7 @@ void UltraCanvasJitterPlotElement::RenderBoxPlotOverlay(IRenderContext* ctx) {
                 ctx->DrawRectangle(Rect2Dd(q1Pos, boxTop, q3Pos - q1Pos, boxBottom - boxTop));
 
                 ctx->SetStrokeWidth(3.0f);
-                ctx->SetStrokePaint(Color(0, 0, 0, 255));
+                ctx->SetStrokePaint(axisColor);
                 ctx->DrawLine({medianPos, boxTop}, {medianPos, boxBottom});
 
                 if (showBoxPlotWhiskers) {
@@ -1506,7 +1507,7 @@ void UltraCanvasJitterPlotElement::RenderBoxPlotOverlay(IRenderContext* ctx) {
                 ctx->DrawRectangle(Rect2Dd(boxLeft, q3Pos, boxRight - boxLeft, boxHeight));
 
                 ctx->SetStrokeWidth(3.0f);
-                ctx->SetStrokePaint(Color(0, 0, 0, 255));
+                ctx->SetStrokePaint(axisColor);
                 ctx->DrawLine({boxLeft, medianPos}, {boxRight, medianPos});
 
                 if (showBoxPlotWhiskers) {

@@ -109,6 +109,7 @@ bool SaveToSVG(const std::string& filePath);
 ```cpp
 void SetAlignment(SankeyAlignment align);
 void SetTheme(SankeyTheme t);
+void SetColors(const Color& background, const Color& text, const Color& nodeOutline);   // one by one; a transparent background shows what lies under the diagram
 void SetNodeWidth(float width);
 void SetNodePadding(float padding);
 void SetLinkCurvature(float curvature);

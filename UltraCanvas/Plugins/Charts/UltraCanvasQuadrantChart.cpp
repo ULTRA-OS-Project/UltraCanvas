@@ -227,6 +227,16 @@ namespace UltraCanvas {
         }
     }
 
+    void UltraCanvasQuadrantChart::SetPlotBorderColor(const Color& color) {
+        plotBorderColor = color;
+        RequestRedraw();
+    }
+
+    void UltraCanvasQuadrantChart::SetTextColor(const Color& color) {
+        textColor = color;
+        RequestRedraw();
+    }
+
     void UltraCanvasQuadrantChart::ApplyStyleDefaults() {
         switch (visualStyle) {
             case QuadrantStyle::Clean:
@@ -501,7 +511,7 @@ namespace UltraCanvas {
 
         // Title
         if (!chartTitle.empty()) {
-            ctx->SetTextPaint(Color(40, 40, 40, 255));
+            ctx->SetTextPaint(textColor.a > 0 ? textColor : Color(40, 40, 40, 255));
             ctx->SetFontSize(titleFontSize);
             Size2Di txtSize = ctx->GetTextLineDimensions(chartTitle);
             ctx->DrawText(chartTitle, Point2Dd(
@@ -573,7 +583,7 @@ namespace UltraCanvas {
 
     void UltraCanvasQuadrantChart::DrawQuadrantAxisLabels(IRenderContext* ctx) {
         ctx->SetFontSize(axisLabelFontSize);
-        ctx->SetTextPaint(Color(80, 80, 80, 255));
+        ctx->SetTextPaint(textColor.a > 0 ? textColor : Color(80, 80, 80, 255));
 
         double plotBottom = layout.plotArea.y + layout.plotArea.height;
 
@@ -612,7 +622,7 @@ namespace UltraCanvas {
         }
 
         if (axisConfig.showAxisLabels) {
-            ctx->SetTextPaint(Color(50, 50, 50, 255));
+            ctx->SetTextPaint(textColor.a > 0 ? textColor : Color(50, 50, 50, 255));
 
             if (!axisConfig.xAxisLabel.empty()) {
                 Size2Di s = ctx->GetTextLineDimensions(axisConfig.xAxisLabel);
@@ -657,7 +667,7 @@ namespace UltraCanvas {
 
     void UltraCanvasQuadrantChart::DrawQuadrantLabels(IRenderContext* ctx) {
         ctx->SetFontSize(quadrantLabelFontSize);
-        ctx->SetTextPaint(Color(70, 70, 70, 255));
+        ctx->SetTextPaint(textColor.a > 0 ? textColor : Color(70, 70, 70, 255));
 
         float lineHeight = quadrantLabelFontSize * 1.3f;
 
@@ -746,7 +756,7 @@ namespace UltraCanvas {
 
     void UltraCanvasQuadrantChart::DrawDataPointLabels(IRenderContext* ctx) {
         ctx->SetFontSize(dataPointLabelFontSize);
-        ctx->SetTextPaint(Color(40, 40, 40, 255));
+        ctx->SetTextPaint(textColor.a > 0 ? textColor : Color(40, 40, 40, 255));
 
         // Collision-free placement via the shared solver: every point is a
         // shape so labels do not cover neighbouring markers, the quadrant

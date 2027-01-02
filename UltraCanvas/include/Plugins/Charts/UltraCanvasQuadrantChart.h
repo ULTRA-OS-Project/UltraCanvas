@@ -141,6 +141,7 @@ namespace UltraCanvas {
         bool showDataPointLabels = false;
         Color plotBorderColor = Color(120, 120, 120, 255);
         float plotBorderWidth = 1.0f;
+        Color textColor = Colors::Transparent;   // Transparent = the chart's own greys
 
         // ===== FONT SETTINGS =====
         float titleFontSize = 16.0f;
@@ -200,6 +201,13 @@ namespace UltraCanvas {
 
         void SetShowDataPointLabels(bool show);
         bool GetShowDataPointLabels() const { return showDataPointLabels; }
+
+        // The frame of the plot (a quadrant style sets its own).
+        void SetPlotBorderColor(const Color& color);
+        // All the chart's words - title, captions, quadrants, points - for a
+        // ground its own dark greys do not read on. Transparent: the greys.
+        void SetTextColor(const Color& color);
+        const Color& GetTextColor() const { return textColor; }
 
         // ===== INTERACTION SETTINGS =====
         // Selection and tooltips are controlled by the base class:

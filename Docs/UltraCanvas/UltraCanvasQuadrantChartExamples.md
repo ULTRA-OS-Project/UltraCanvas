@@ -138,6 +138,8 @@ struct QuadrantDataPoint {
 ```cpp
 void SetShowQuadrantLabels(bool show);   // Labels inside each quadrant (default: on)
 void SetShowQuadrantColors(bool show);   // Quadrant background fills (default: on)
+void SetPlotBorderColor(const Color& color);   // The plot's frame (a quadrant style sets its own)
+void SetTextColor(const Color& color);   // Every word of the chart, for a ground its dark greys do not read on
 void SetShowDataPointLabels(bool show);  // Text above each point (default: off)
 ```
 

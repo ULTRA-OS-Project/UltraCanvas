@@ -113,6 +113,23 @@ namespace UltraCanvas {
         int MarginTop() const { return IsVisible() ? std::max(0, Reach() - offset.y) : 0; }
         int MarginRight() const { return IsVisible() ? std::max(0, Reach() + offset.x) : 0; }
         int MarginBottom() const { return IsVisible() ? std::max(0, Reach() + offset.y) : 0; }
+
+        // The shadow of what opens over the page from a control - a menu, a
+        // dropdown's list, suggestions, a calendar: one for all of them, so
+        // they lift off the page by the same amount. Its light comes from
+        // above, and a dark look needs more of it to show at all.
+        static Color OpenedColor(bool dark) { return Color(0, 0, 0, dark ? 110 : 64); }
+        static constexpr int kOpenedBlur = 18;
+        static constexpr int kOpenedDrop = 6;
+        // `corners`: the panel's own, a ThemeRadius or a number of pixels.
+        static PopupShadow Opened(float corners = ThemeRadius::Surface) {
+            PopupShadow shadow;
+            shadow.color = OpenedColor(UltraCanvasTheme::Current().dark);
+            shadow.blur = kOpenedBlur;
+            shadow.offset = Point2Di(0, kOpenedDrop);
+            shadow.cornerRadius = ThemeCorners(corners);
+            return shadow;
+        }
     };
 
     enum class ClosePopupReason {
@@ -277,7 +294,8 @@ namespace UltraCanvas {
         bool IsPopupElement() const { return isPopup; }
 
         // The drop shadow the window paints under this element while it is
-        // open as a popup. None by default; a menu returns its style's.
+        // open as a popup. None by default; a menu returns its style's, a
+        // list or a calendar a control opens PopupShadow::Opened().
         // Popups are composited over the window with their alpha, so a popup
         // that leaves its corners transparent shows them rounded.
         virtual PopupShadow GetPopupShadow() const { return PopupShadow(); }

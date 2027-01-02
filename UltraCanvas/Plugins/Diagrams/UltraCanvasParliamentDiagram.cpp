@@ -287,7 +287,8 @@ namespace UltraCanvas {
 // =============================================================================
 
     Color UltraCanvasParliamentDiagram::BackgroundFill() const {
-        return darkTheme ? Color(30, 33, 40, 255) : backgroundColor;
+        // A transparent ground stays so: what lies under the diagram shows
+        return darkTheme && backgroundColor.a > 0 ? Color(30, 33, 40, 255) : backgroundColor;
     }
 
     Color UltraCanvasParliamentDiagram::TextColor() const {

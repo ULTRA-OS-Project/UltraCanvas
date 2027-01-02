@@ -344,14 +344,6 @@ UltraCanvasTheme With(UltraCanvasTheme theme, ScrollbarWidth width, CornerStyle 
 
 int Pixels(ScrollbarWidth width) { return width == ScrollbarWidth::Slim ? 6 : width == ScrollbarWidth::Wide ? 12 : 8; }
 
-// The Markdown view keeps its light page whatever the theme is: its bar is
-// the light theme's.
-bool KeepsLightPage(const Kind& kind) { return std::string(kind.name) == "Markdown view"; }
-
-ScrollbarStyle BarOf(const Kind& kind) {
-    return ScrollbarStyle::FromTheme(KeepsLightPage(kind) ? UltraCanvasTheme::Light() : UltraCanvasTheme::Current());
-}
-
 // ===== THE CHECKS =====
 
 void TestOneBarEverywhere() {
@@ -366,7 +358,7 @@ void TestOneBarEverywhere() {
             for (ScrollbarWidth width : {ScrollbarWidth::Normal, ScrollbarWidth::Slim, ScrollbarWidth::Wide}) {
                 UltraCanvasTheme::SetCurrent(With(look.theme, width));
                 const auto canvas = scene.Draw();
-                const ScrollbarStyle style = BarOf(kind);
+                const ScrollbarStyle style = ScrollbarStyle::FromTheme();
                 const Seen seen = Measure(*canvas, style.thumbColor, style.trackColor);
                 canvas->Save(std::string(look.name) + "-" + kind.name + "-" + NameOf(width));
                 // Two pixels to the edge, and the element's own border
@@ -388,7 +380,7 @@ void TestEnds() {
     for (const Kind& kind : Kinds()) {
         UltraCanvasTheme::SetCurrent(With(UltraCanvasTheme::Light(), ScrollbarWidth::Wide, CornerStyle::Soft));
         const Scene scene = Make(kind);
-        const ScrollbarStyle style = BarOf(kind);
+        const ScrollbarStyle style = ScrollbarStyle::FromTheme();
         const Seen round = Measure(*scene.Draw(), style.thumbColor, style.trackColor);
         UltraCanvasTheme::SetCurrent(With(UltraCanvasTheme::Light(), ScrollbarWidth::Wide, CornerStyle::Square));
         const Seen square = Measure(*scene.Draw(), style.thumbColor, style.trackColor);
@@ -401,7 +393,7 @@ void TestPressAndDrag() {
     for (const Kind& kind : Kinds()) {
         const UltraCanvasTheme theme = With(UltraCanvasTheme::Light(), ScrollbarWidth::Normal);
         UltraCanvasTheme::SetCurrent(theme);
-        const ScrollbarStyle style = BarOf(kind);
+        const ScrollbarStyle style = ScrollbarStyle::FromTheme();
 
         Scene scene = Make(kind);
         const Seen start = Measure(*scene.Draw(), style.thumbColor, style.trackColor);
@@ -460,12 +452,12 @@ void TestWhilePointing() {
     const UltraCanvasTheme always = With(UltraCanvasTheme::Light(), ScrollbarWidth::Normal);
     const UltraCanvasTheme pointing = With(UltraCanvasTheme::Light(), ScrollbarWidth::Normal, CornerStyle::Soft, ScrollbarShow::WhilePointing);
     std::vector<Scene> scenes;
-    const auto shows = [&](const Scene& scene, const Kind& kind) {
-        const ScrollbarStyle style = BarOf(kind);
+    const auto shows = [&](const Scene& scene) {
+        const ScrollbarStyle style = ScrollbarStyle::FromTheme();
         return Measure(*scene.Draw(), style.thumbColor, style.trackColor).width == 8;
     };
     for (const Kind& kind : Kinds()) {
-        const ScrollbarStyle style = BarOf(kind);
+        const ScrollbarStyle style = ScrollbarStyle::FromTheme();
         UltraCanvasTheme::SetCurrent(always);
         scenes.push_back(Make(kind));
         const Scene& scene = scenes.back();
@@ -482,16 +474,16 @@ void TestWhilePointing() {
             for (int x = 0; x < kWidth - room; ++x) moved += !Near(with->At(x, y), without->At(x, y), 0);
         }
         app.PointAt(scene.element.get());
-        const bool pointed = shows(scene, kind);
+        const bool pointed = shows(scene);
         app.PointAt(nullptr);
-        const bool left = !shows(scene, kind);
+        const bool left = !shows(scene);
         UCEvent wheel;
         wheel.type = UCEventType::MouseWheel;
         wheel.wheelDelta = -1;
         wheel.pointer = Point2Df(100, 100);
         wheel.pointerWindow = wheel.pointerGlobal = wheel.pointer;
         scene.element->OnEvent(wheel);
-        const bool scrolled = shows(scene, kind);
+        const bool scrolled = shows(scene);
         Check(gone && moved == 0 && pointed && left && scrolled,
               std::string(kind.name) + ": away " + (gone ? "gone" : "still there") + ", " + std::to_string(moved) +
                       " px of the content moved; pointed at " + (pointed ? "there" : "missing") + "; left " +
@@ -501,7 +493,7 @@ void TestWhilePointing() {
     app.RunDueTimers();
     std::string still;
     for (size_t i = 0; i < scenes.size(); ++i) {
-        if (shows(scenes[i], Kinds()[i])) still += std::string(still.empty() ? "" : ", ") + Kinds()[i].name;
+        if (shows(scenes[i])) still += std::string(still.empty() ? "" : ", ") + Kinds()[i].name;
     }
     Check(still.empty(), "a second after the last movement every bar is gone" + (still.empty() ? "" : " but: " + still));
     scenes.clear();

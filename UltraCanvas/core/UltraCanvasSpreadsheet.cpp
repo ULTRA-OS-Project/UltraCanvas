@@ -99,6 +99,7 @@ SpreadsheetStyle SpreadsheetStyle::FromTheme(const UltraCanvasTheme& theme) {
 void UltraCanvasSpreadsheet::SetStyle(const SpreadsheetStyle& style) {
     StyleSetByHand();
     style_ = style;
+    chartCache_.clear();   // the charts are laid out with the page's colours
     if (cellEditor) StyleCellEditor();
     Invalidate();
 }

@@ -6,6 +6,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasRichDocumentChart.h"
 #include "UltraCanvasGalleryPicker.h"
@@ -48,6 +49,9 @@ RichChart SampleOfType(const SpreadsheetChartType& type) {
 void ShowSpreadsheetChartGallery(const SpreadsheetSheet& sheet, const CellRange& data, int current,
                                  std::function<void(size_t type)> onChosen, UltraCanvasWindowBase* parent) {
     const auto& types = SpreadsheetChartTypes();
+    // The pictures look as the charts will on a sheet of the dialog's theme.
+    const SpreadsheetStyle sheetLook = SpreadsheetStyle::FromTheme();
+    const Color ink = SpreadsheetChartInk(sheetLook);
     std::vector<GalleryPickerItem> items;
     std::vector<std::string> descriptions;
     std::vector<std::string> sections;
@@ -60,11 +64,11 @@ void ShowSpreadsheetChartGallery(const SpreadsheetSheet& sheet, const CellRange&
         GalleryPickerItem item;
         item.title = SpreadsheetChartTypeName(i);
         item.section = SpreadsheetChartCategoryName(types[i].category);
-        item.picture = CreateRichChartElement(picture, (kTileWidth - 12) * kPictureScale, kPictureHeight * kPictureScale);
+        item.picture = CreateRichChartElement(picture, (kTileWidth - 12) * kPictureScale, kPictureHeight * kPictureScale, ink);
         if (!item.picture && problem.empty()) {
             // The selection draws nothing for this kind: its sample does.
             item.picture = CreateRichChartElement(SampleOfType(types[i]), (kTileWidth - 12) * kPictureScale,
-                                                  kPictureHeight * kPictureScale);
+                                                  kPictureHeight * kPictureScale, ink);
             item.faded = true;
         }
         item.faded = item.faded || !problem.empty();
@@ -110,6 +114,7 @@ void ShowSpreadsheetChartGallery(const SpreadsheetSheet& sheet, const CellRange&
     auto gallery = std::make_shared<UltraCanvasGalleryPicker>("ChartGallery", 0.f, 0.f, static_cast<float>(galleryWidth),
                                                                static_cast<float>(viewHeight));
     gallery->SetTileSize(kTileWidth, kTileHeight, kPictureHeight);
+    gallery->SetPictureBackground(sheetLook.pageColor);
     gallery->SetItems(items);
     const float galleryHeight = static_cast<float>(gallery->ContentHeightFor(galleryWidth));
     gallery->SetBounds(Rect2Df(0.f, 0.f, static_cast<float>(galleryWidth), galleryHeight));

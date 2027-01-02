@@ -1289,7 +1289,13 @@ sheet it is fitted to it as the rich text edit fits a document
 (`AdaptDocumentColorToPage`): black text reads in the ink, a white fill is the
 sheet, dark blue text a light blue, pale fills dark ones with their text still
 readable. The file is not touched, and printing and PDF export stay on white
-paper in the document's own colours. A chart keeps the colours it states.
+paper in the document's own colours.
+
+A chart on the sheet stands on the sheet's colour, and on a dark one its words,
+axes and lines are drawn in the sheet's text colour (`SpreadsheetChartInk`);
+the series, slices and parties keep the colours they state or take from the
+palette. The chart gallery shows its pictures the same way. On paper, in a PDF
+and in the file a chart is the one on white it always was.
 
 ```cpp
 auto grid = std::make_shared<UltraCanvasSpreadsheet>("grid", 0, 0, 800, 600);

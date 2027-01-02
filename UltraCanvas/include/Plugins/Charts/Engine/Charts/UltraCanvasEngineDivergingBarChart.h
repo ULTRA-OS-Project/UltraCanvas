@@ -166,6 +166,7 @@ private:
     // Display order of the rows (sorting); index into rows.
     std::vector<size_t> RowOrder() const;
     Color CategoryColor(size_t category) const;
+    Color AverageLineColor(size_t category) const;
     bool CategoryActive(size_t category) const;
     bool IsPopulationPair() const;
     void RefreshLegend();
