@@ -74,3 +74,6 @@ The style from the theme and a view that follows it
 
 ## Tests/SpreadsheetChartDrawTest.cpp
 Every chart type on a dark page, a grid's chart while the theme changes, a gauge on paper
+
+## Tests/ScrollbarShapeTest.cpp
+The Markdown view's bar is the theme's like the others'

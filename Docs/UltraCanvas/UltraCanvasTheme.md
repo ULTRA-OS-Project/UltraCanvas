@@ -540,6 +540,8 @@ page, a menu, a list, a calendar or a time panel, stronger in a dark look. An
 element of your own that opens as a popup returns it from `GetPopupShadow`.
 `Tests/OpenedPanelShadowTest.cpp` opens each of them and compares.
 
+![A Markdown view, an opened list and a spreadsheet with two charts, in the light and the dark look](images/theme-views-light-dark.png)
+
 `Tests/ControlShapeTest.cpp` measures the corners and the focus line of a
 form's controls under each choice, and `scripts/check_ui_reuse.py` refuses a
 framework style whose corners start at a number and a focus line stroked by
