@@ -22,7 +22,7 @@ from .api import promote as ads
 from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
-from .api import storage_admin, support
+from .api import desk, storage_admin, support
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
@@ -434,6 +434,14 @@ support_patterns = ([
     path("shared/<slug:action>", support.route(POST=support.shared_action), name="shared_action"),
 ], "support")
 
+# What the team decides beside that (api/desk.py): the kinds are desk/'s, and tests/test_desk.py walks over every one.
+desk_patterns = ([
+    path("kinds", desk.route(GET=desk.kinds), name="kinds"),
+    path("<str:kind>", desk.route(GET=desk.listing, POST=desk.do_listed), name="list"),
+    path("<str:kind>/<str:pk>", desk.route(GET=desk.sheet, POST=desk.do), name="sheet"),
+    path("<str:kind>/<str:pk>/files/<str:name>", desk.route(GET=desk.file, POST=desk.file), name="file"),
+], "desk")
+
 operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
     path("signout", operators.route(POST=operators.signout), name="signout"),
@@ -481,6 +489,7 @@ urlpatterns = [
     path("v1/", include(api_patterns)),
     path("v1/operators/", include(operators_patterns)),
     path("v1/support/", include(support_patterns)),
+    path("v1/desk/", include(desk_patterns)),
     path("feedback/", include(feedback_patterns)),
     path("news/", include(news_patterns)),
     path("healthz", api.healthz, name="healthz"),

@@ -147,6 +147,7 @@ class Question:
     answered: bool
     how: str = ""
     missing: str = ""
+    lacks: tuple[str, ...] = ()     # where `missing` is more than one sentence: each
 
 
 def identity_of(account: int | None) -> Proof | None:
@@ -264,7 +265,7 @@ def questions(case: Case) -> list[Question]:
     missing = [] if representative else [kind.acts]
     if not identity:
         missing.append("The video call.")
-    out.append(Question("acts", "May this person act for it?", bool(representative and identity), ", ".join(how), " ".join(missing)))
+    out.append(Question("acts", "May this person act for it?", bool(representative and identity), ", ".join(how), " ".join(missing), tuple(missing)))
     return out
 
 

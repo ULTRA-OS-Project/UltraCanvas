@@ -17,20 +17,16 @@ from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .. import qr
-from ..identity import hosts
-from ..verify import constants, services
+from ..verify import constants, letter_text, services
 from ..verify.methods import domain as domains
 from ..verify.methods import vies
 from ..verify.models import Call, Case, Organisation, Proof, Representative
 from . import verify_forms as forms
 from .utils import operator_required
-
-GERMAN = {"DE", "AT", "CH", "LI", "LU"}
 
 
 def verify_operator(view):
@@ -206,11 +202,8 @@ def letter(request, public_id: str):
     except services.Refused as refused:
         messages.error(request, str(refused))
         return redirect("operator:verify_case", case.public_id)
-    url = hosts.verify_url("case", case.public_id)
-    return render(request, "operator/verify_letter.html", {
-        "case": case, "name": case.organisation.record.facts["name"], "letter": row, "code": code, "url": url, "qr": qr.svg(qr.encode(url), size=120), "german": case.organisation.country in GERMAN,
-        "sender": settings.SELLER_NAME, "sender_address": settings.SELLER_ADDRESS, "today": timezone.localdate(), "days": constants.LETTER_DAYS,
-        "tries": constants.LETTER_TRIES, "support": settings.SUPPORT_EMAIL})
+    text = letter_text.compose(case, row, code)
+    return render(request, "operator/verify_letter.html", {"case": case, "letter": text, "qr": qr.svg(text.modules, size=120)})
 
 
 @verify_operator
