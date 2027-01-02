@@ -1,4 +1,0 @@
-- **An application no longer crashes when it draws text on two threads at once.** ChatCube ended in an access violation in `libfreetype-6.dll` while its file dialog was being resized: the dialog's thumbnail workers drew document pages while the window measured its labels. Cairo keeps ten font files open for the whole process, and to open another it can close one that a second thread is about to read.
-  - Text is now laid out, drawn and freed by one thread at a time (`TextEngineLock`), and the UI thread goes before the workers. This covers every application with a file dialog, a file list with thumbnails, or any other worker that draws text.
-  - `FillText` and `StrokeText` leave the context's font as it was.
-  - `TextRenderThreadsTest` draws with more font files than cairo keeps open, on threads that come and go, and through SVG drawings with text.

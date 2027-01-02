@@ -1,3 +1,13 @@
+#### 2027-01-02 *0.9.837*
+- **Windows: a crash report says which thread crashed and what the others were doing.** A crash in code that is right is often another thread's doing - it closed or freed what this one was reading - and the report showed the crashed thread alone. It now names it (the interface's, or a background one, with its name) and says where every other thread was: at work, waiting, or crashed in the same moment.
+  - The whole report is also written as text, `<app>-<date>-<time>-<pid>.txt` beside the crash dump, with up to 48 callers of every thread. The message box keeps to what fits on a screen.
+  - The call stack in the box reaches the program's own functions: past ten callers it goes on with the program's own ones. A crash in FreeType ended inside Pango before, sixteen callers down, without the function that drew the text.
+  - Threads that crash in the same moment make one report. Their reports went through the same buffers to the same file before, and the program could hang.
+- **An application no longer crashes when it draws text on two threads at once.** ChatCube ended in an access violation in `libfreetype-6.dll` while its file dialog was being resized: the dialog's thumbnail workers drew document pages while the window measured its labels. Cairo keeps ten font files open for the whole process, and to open another it can close one that a second thread is about to read.
+  - Text is now laid out, drawn and freed by one thread at a time (`TextEngineLock`), and the UI thread goes before the workers. This covers every application with a file dialog, a file list with thumbnails, or any other worker that draws text.
+  - `FillText` and `StrokeText` leave the context's font as it was.
+  - `TextRenderThreadsTest` draws with more font files than cairo keeps open, on threads that come and go, and through SVG drawings with text.
+
 #### 2027-01-02 *0.9.836*
 - **Slides: every preset shape as the standard draws it, with its own adjust values.**
   New `UltraCanvasDrawingMLPresets.h`: DrawingML's 187 preset shapes worked
