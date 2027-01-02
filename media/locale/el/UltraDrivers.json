@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Οι εκτυπωτές και οι σαρωτές που είναι συνδεδεμένοι σε αυτόν τον υπολογιστή:",
   "The test page is on its way to the printer.": "Η δοκιμαστική σελίδα είναι καθ' οδόν προς τον εκτυπωτή.",
   "This did not work. The system says:": "Δεν πέτυχε. Το σύστημα αναφέρει:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Αυτό ισχύει για κάθε πρόγραμμα που αναπαράγει ήχο με το GStreamer. Τα προγράμματα του ULTRA OS ανοίγουν αρχεία MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media και Matroska.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Ό,τι εγκαθίσταται εδώ εξυπηρετεί κάθε πρόγραμμα που αναπαράγει ήχο με το GStreamer, όχι μόνο του ULTRA OS. Ένα αρχείο που είναι ανοιχτό τώρα πρέπει να ανοιχτεί ξανά.",
   "This package may have its driver: {0}": "Αυτό το πακέτο ίσως έχει το πρόγραμμα οδήγησης: {0}",
   "This system does not say what it plays.": "Αυτό το σύστημα δεν αναφέρει τι αναπαράγει.",
   "Type more of the name to see them.": "Πληκτρολογήστε περισσότερο από το όνομα για να τους δείτε.",

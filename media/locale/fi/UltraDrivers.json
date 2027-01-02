@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Tähän tietokoneeseen liitetyt tulostimet ja skannerit:",
   "The test page is on its way to the printer.": "Testisivu on matkalla tulostimeen.",
   "This did not work. The system says:": "Tämä ei onnistunut. Järjestelmä ilmoittaa:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Tämä koskee kaikkia ohjelmia, jotka toistavat ääntä GStreamerilla. ULTRA OS:n ohjelmat avaavat MP3-, AAC-, WAV-, FLAC-, Ogg Vorbis-, Opus-, AIFF-, Windows Media- ja Matroska-tiedostoja.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Täällä asennettu hyödyttää kaikkia ohjelmia, jotka toistavat ääntä GStreamerilla, ei vain ULTRA OS:n ohjelmia. Parhaillaan avoinna oleva tiedosto on avattava uudelleen.",
   "This package may have its driver: {0}": "Tässä paketissa voi olla sen ajuri: {0}",
   "This system does not say what it plays.": "Tämä järjestelmä ei kerro, mitä se toistaa.",
   "Type more of the name to see them.": "Kirjoita nimestä enemmän, niin näet ne.",

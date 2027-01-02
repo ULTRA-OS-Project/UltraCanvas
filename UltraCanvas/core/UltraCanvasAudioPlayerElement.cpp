@@ -45,7 +45,8 @@ UltraCanvasAudioPlayerElement::UltraCanvasAudioPlayerElement(
     // makes the time label and controls line up without hand-tuned offsets.
     SetPadding(static_cast<float>(kPadding));
     layout.SetFlexRow().SetFlexGap(static_cast<float>(kGap))
-          .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+          .SetFlexAlignItems(CSSLayout::AlignItems::Center)
+          .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
 
     BuildChildren();
     HookPlayerCallbacks();
@@ -165,12 +166,12 @@ void UltraCanvasAudioPlayerElement::BuildChildren() {
 
     // ----- Why the file does not open, and what installs the decoder -----
     failureLabel = std::make_shared<UltraCanvasLabel>(GetIdentifier() + ".Failure", 0, 0, 0, kCtrlHeight);
-    failureLabel->SetFontSize(12);
+    failureLabel->SetFontSize(11);
     failureLabel->SetWrap(TextWrap::WrapWordChar);
     failureLabel->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
-    failureLabel->size.height = CSSLayout::Dimension::Auto();
-    failureLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                            .SetFlexBasis(CSSLayout::Dimension::Px(0))
+    // As wide as the text, so that the button stands beside it in a wide view
+    failureLabel->size.width = failureLabel->size.height = CSSLayout::Dimension::Auto();
+    failureLabel->layoutItem.SetFlexGrow(0).SetFlexShrink(1)
                             .SetAlignSelf(CSSLayout::AlignSelf::Center);
     AddChild(failureLabel);
 
@@ -361,7 +362,10 @@ bool UltraCanvasAudioPlayerElement::OffersInstall() const {
 void UltraCanvasAudioPlayerElement::ShowLoadResult(bool ok) {
     const bool before = loadFailed;
     loadFailed = !ok;
-    if (failureLabel) failureLabel->SetText(ok ? std::string() : player->GetLastError());
+    if (failureLabel) {
+        failureLabel->SetText(ok ? std::string() : player->GetLastError());
+        failureLabel->SetTooltip(failureLabel->GetText());      // a narrow bar has no room for all of it
+    }
     if (before || loadFailed) ApplyStyleToChildren();
 }
 

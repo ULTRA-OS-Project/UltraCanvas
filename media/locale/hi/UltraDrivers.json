@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "इस कंप्यूटर से जुड़े प्रिंटर और स्कैनर:",
   "The test page is on its way to the printer.": "परीक्षण पृष्ठ प्रिंटर को भेज दिया गया है।",
   "This did not work. The system says:": "यह काम नहीं हुआ। सिस्टम का संदेश:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "यह GStreamer से ध्वनि चलाने वाले हर प्रोग्राम के लिए है। ULTRA OS के प्रोग्राम MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media और Matroska फ़ाइलें खोलते हैं।",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "यहाँ जो इंस्टॉल होता है वह GStreamer से ध्वनि चलाने वाले हर प्रोग्राम के काम आता है, केवल ULTRA OS के नहीं। अभी खुली फ़ाइल को फिर से खोलना होगा।",
   "This package may have its driver: {0}": "इस पैकेज में इसका ड्राइवर हो सकता है: {0}",
   "This system does not say what it plays.": "यह सिस्टम नहीं बताता कि वह क्या चलाता है।",
   "Type more of the name to see them.": "उन्हें देखने के लिए नाम का और हिस्सा लिखें।",

@@ -89,8 +89,8 @@ bool UltraDriversWindow::Create(const std::string& startPage, const std::string&
                "A video that is playing now has to be opened again."));
     audio_ = MakePage("ud-audio", Tr("Audio"), Tr("Which kinds of audio file this computer plays:"), true);
     AddNote(audio_, "ud-audio-note",
-            Tr("This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, "
-               "FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files."));
+            Tr("What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. "
+               "A file that is open now has to be opened again."));
     devices_ = MakePage("ud-devices", Tr("Printers and scanners"),
                         Tr("The printers and scanners connected to this computer:"), true);
     AddNote(devices_, "ud-devices-note",

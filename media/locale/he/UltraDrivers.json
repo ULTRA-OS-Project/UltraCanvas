@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "המדפסות והסורקים המחוברים למחשב זה:",
   "The test page is on its way to the printer.": "דף הניסיון בדרכו אל המדפסת.",
   "This did not work. The system says:": "זה לא הצליח. המערכת אומרת:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "זה נוגע לכל תוכנית שמנגנת שמע בעזרת GStreamer. התוכניות של ULTRA OS פותחות קובצי MP3, ‏AAC, ‏WAV, ‏FLAC, ‏Ogg Vorbis, ‏Opus, ‏AIFF, ‏Windows Media ו-Matroska.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "מה שמותקן כאן משרת כל תוכנית שמנגנת שמע בעזרת GStreamer, לא רק את אלה של ULTRA OS. קובץ שפתוח כעת יש לפתוח מחדש.",
   "This package may have its driver: {0}": "ייתכן שמנהל ההתקן שלה נמצא בחבילה זו: {0}",
   "This system does not say what it plays.": "מערכת זו אינה מציינת מה היא מנגנת.",
   "Type more of the name to see them.": "הקלד עוד מהשם כדי לראות אותן.",

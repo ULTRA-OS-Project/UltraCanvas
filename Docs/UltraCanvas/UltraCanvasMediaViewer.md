@@ -101,7 +101,7 @@ tool and a missing plugin should stop it running.
 | `Font` | TTF, TTC, OTF, OTC, WOFF, WOFF2, PFA/PFB (Type 1), BDF, PCF, FON/FNT | `UltraCanvasFontViewer` (scrolling glyph grid, range picker) |
 | `UCDoc` | UCD v2 containers (`*.ucd`) | Image surface (a layered image at full size, else the embedded preview thumbnail) or the note view (header summary) |
 | `Video` | MP4/M4V, MKV, WebM, MOV, AVI, WMV/ASF, FLV, MPG, OGV, 3GP, M2TS | `UltraCanvasVideoPlayerElement` (`ULTRACANVAS_ENABLE_VIDEO`) |
-| `Audio` | MP3, WAV, FLAC, OGG, Opus, M4A/M4B, AAC, WMA, AIFF | `UltraCanvasAudioPlayerElement` (`ULTRACANVAS_ENABLE_AUDIO`) |
+| `Audio` | MP3, WAV, FLAC, OGG, Opus, M4A/M4B, AAC, WMA, AIFF, MKA; AC3, EAC3, DTS, AMR/AWB, SPX, WV, APE, MPC, TTA, RA, AU/SND, MOD, XM, S3M, IT where the system decodes them (Linux) | `UltraCanvasAudioPlayerElement` (`ULTRACANVAS_ENABLE_AUDIO`) |
 
 Those two rows are not a list in this file: `IsAudioFile` and `IsVideoFile` ask
 the codec registry
@@ -110,9 +110,10 @@ build was compiled with, so a format an application registers is classified too,
 and a format the build cannot decode still gets a player-shaped error naming
 what is missing rather than a broken image. `UltraCanvasSupportedFormats` — also
 built from the registry — is the authoritative answer to what actually decodes.
-`.ts` is the one extension settled by content instead of by name: it is
+Three extensions are settled by content instead of by name. `.ts` is
 TypeScript far more often than an MPEG transport stream, so its registration
-carries a probe for the 188-byte packet sync bytes.
+carries a probe for the 188-byte packet sync bytes; `.dts` is a device tree's
+source as well as DTS audio, and `.mod` Go's `go.mod` as well as tracker music.
 
 The audio / video player elements carry their own transport controls —
 play / pause, a scrubbing seek bar, the time readout and a volume slider —

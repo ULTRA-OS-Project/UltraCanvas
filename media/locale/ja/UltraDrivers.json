@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "このコンピューターに接続されているプリンターとスキャナー:",
   "The test page is on its way to the printer.": "テストページをプリンターに送りました。",
   "This did not work. The system says:": "うまくいきませんでした。システムのメッセージ:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "GStreamer で音声を再生するすべてのプログラムが対象です。ULTRA OS のプログラムは MP3、AAC、WAV、FLAC、Ogg Vorbis、Opus、AIFF、Windows Media、Matroska のファイルを開けます。",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "ここでインストールしたものは、ULTRA OS のプログラムだけでなく、GStreamer で音声を再生するすべてのプログラムで使えます。開いているファイルは開き直す必要があります。",
   "This package may have its driver: {0}": "このパッケージにドライバーがあるかもしれません: {0}",
   "This system does not say what it plays.": "このシステムは何を再生できるかを示しません。",
   "Type more of the name to see them.": "名前をさらに入力すると表示されます。",

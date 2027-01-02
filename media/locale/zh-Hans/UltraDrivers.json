@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "连接到这台计算机的打印机和扫描仪：",
   "The test page is on its way to the printer.": "测试页正在发送到打印机。",
   "This did not work. The system says:": "操作未成功。系统提示：",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "这适用于所有通过 GStreamer 播放声音的程序。ULTRA OS 的程序可以打开 MP3、AAC、WAV、FLAC、Ogg Vorbis、Opus、AIFF、Windows Media 和 Matroska 文件。",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "在这里安装的内容适用于所有通过 GStreamer 播放声音的程序，不仅限于 ULTRA OS 的程序。当前打开的文件需要重新打开。",
   "This package may have its driver: {0}": "此软件包可能包含其驱动程序：{0}",
   "This system does not say what it plays.": "此系统没有说明它能播放什么。",
   "Type more of the name to see them.": "输入更多名称即可看到它们。",

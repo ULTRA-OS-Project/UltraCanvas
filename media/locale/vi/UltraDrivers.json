@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Máy in và máy quét kết nối với máy tính này:",
   "The test page is on its way to the printer.": "Trang in thử đang được gửi đến máy in.",
   "This did not work. The system says:": "Không thành công. Hệ thống báo:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Điều này áp dụng cho mọi chương trình phát âm thanh bằng GStreamer. Các chương trình của ULTRA OS mở tệp MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media và Matroska.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Những gì được cài đặt ở đây dùng được cho mọi chương trình phát âm thanh bằng GStreamer, không chỉ của ULTRA OS. Tệp đang mở phải được mở lại.",
   "This package may have its driver: {0}": "Gói này có thể có trình điều khiển của máy: {0}",
   "This system does not say what it plays.": "Hệ thống này không cho biết nó phát được gì.",
   "Type more of the name to see them.": "Nhập thêm tên để xem chúng.",

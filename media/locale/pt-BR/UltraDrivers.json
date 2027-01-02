@@ -40,7 +40,7 @@
   "Some 6000 printers, also old ones: what each understands, which driver it needs and how well it works. Without the list, only printers whose driver is here are found.": "Cerca de 6000 impressoras, também antigas: o que cada uma entende, de qual driver precisa e como funciona. Sem a lista, só são encontradas as impressoras cujo driver já está aqui.",
   "Something is being installed. The window can be closed when that is done.": "Algo está sendo instalado. A janela pode ser fechada quando terminar.",
   "The printers and scanners connected to this computer:": "As impressoras e scanners conectados a este computador:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Isto serve para todos os programas que reproduzem som com o GStreamer. Os programas do ULTRA OS abrem arquivos MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media e Matroska.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "O que é instalado aqui serve a todos os programas que reproduzem som com o GStreamer, não só aos do ULTRA OS. Um arquivo já aberto precisa ser aberto de novo.",
   "This package may have its driver: {0}": "Este pacote talvez tenha o driver: {0}",
   "This system does not say what it plays.": "Este sistema não informa o que reproduz.",
   "Type more of the name to see them.": "Digite mais do nome para vê-las.",

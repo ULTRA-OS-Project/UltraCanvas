@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Bu bilgisayara bağlı yazıcılar ve tarayıcılar:",
   "The test page is on its way to the printer.": "Deneme sayfası yazıcıya gidiyor.",
   "This did not work. The system says:": "Bu işe yaramadı. Sistemin iletisi:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Bu, GStreamer ile ses çalan her program için geçerlidir. ULTRA OS programları MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media ve Matroska dosyalarını açar.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Burada yüklenenler, yalnızca ULTRA OS programlarına değil, GStreamer ile ses çalan her programa yarar. Şu anda açık olan dosyanın yeniden açılması gerekir.",
   "This package may have its driver: {0}": "Sürücüsü bu pakette olabilir: {0}",
   "This system does not say what it plays.": "Bu sistem neleri oynattığını bildirmiyor.",
   "Type more of the name to see them.": "Görmek için adın daha fazlasını yazın.",

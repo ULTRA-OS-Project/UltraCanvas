@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "A számítógéphez csatlakoztatott nyomtatók és lapolvasók:",
   "The test page is on its way to the printer.": "A tesztoldal úton van a nyomtatóhoz.",
   "This did not work. The system says:": "Nem sikerült. A rendszer üzenete:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Ez minden olyan programra érvényes, amely GStreamerrel játszik le hangot. Az ULTRA OS programjai MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media és Matroska fájlokat nyitnak meg.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Az itt telepített összetevőket minden olyan program használja, amely GStreamerrel játszik le hangot, nem csak az ULTRA OS programjai. Az éppen megnyitott fájlt újra meg kell nyitni.",
   "This package may have its driver: {0}": "Ebben a csomagban lehet az illesztőprogramja: {0}",
   "This system does not say what it plays.": "Ez a rendszer nem közli, mit játszik le.",
   "Type more of the name to see them.": "A megjelenítésükhöz írjon be többet a névből.",

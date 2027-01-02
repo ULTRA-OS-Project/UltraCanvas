@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Les impressores i els escàners connectats a aquest ordinador:",
   "The test page is on its way to the printer.": "La pàgina de prova va de camí a la impressora.",
   "This did not work. The system says:": "No ha funcionat. El sistema diu:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Això serveix per a tots els programes que reprodueixen so amb GStreamer. Els programes d'ULTRA OS obren fitxers MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media i Matroska.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "El que s'instal·la aquí serveix per a tots els programes que reprodueixen so amb GStreamer, no només per als d'ULTRA OS. Un fitxer que ja estigui obert s'ha de tornar a obrir.",
   "This package may have its driver: {0}": "Aquest paquet potser té el controlador: {0}",
   "This system does not say what it plays.": "Aquest sistema no indica què reprodueix.",
   "Type more of the name to see them.": "Escriviu més part del nom per veure-les.",

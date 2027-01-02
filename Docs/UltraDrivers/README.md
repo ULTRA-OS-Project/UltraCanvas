@@ -25,8 +25,9 @@ serves every program that plays videos with GStreamer, not only those of ULTRA
 OS. A video that is open has to be opened again. The Install button in the
 [video player](../UltraCanvas/UltraCanvasVideo.md) opens this page.
 
-**Audio.** The same for 21 kinds of audio file. The programs of ULTRA OS open the
-common ones of them; the page names those.
+**Audio.** The same for 21 kinds of audio file. UltraViewer and the other
+programs of ULTRA OS open all of them once they say *plays*. The Install button in
+the [audio player](../UltraCanvas/UltraCanvasAudio.md) opens this page.
 
 **Printers and scanners.** What is connected by USB, and the printers that are
 set up already:

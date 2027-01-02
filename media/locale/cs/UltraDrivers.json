@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Tiskárny a skenery připojené k tomuto počítači:",
   "The test page is on its way to the printer.": "Zkušební stránka je na cestě do tiskárny.",
   "This did not work. The system says:": "Nepodařilo se. Systém hlásí:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Platí to pro každý program, který přehrává zvuk pomocí GStreameru. Programy ULTRA OS otevírají soubory MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media a Matroska.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Co se zde nainstaluje, slouží každému programu, který přehrává zvuk pomocí GStreameru, nejen programům ULTRA OS. Právě otevřený soubor je nutné otevřít znovu.",
   "This package may have its driver: {0}": "Tento balíček možná obsahuje ovladač: {0}",
   "This system does not say what it plays.": "Tento systém neuvádí, co přehraje.",
   "Type more of the name to see them.": "Pro jejich zobrazení napište větší část názvu.",

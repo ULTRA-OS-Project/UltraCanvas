@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "Die an diesen Computer angeschlossenen Drucker und Scanner:",
   "The test page is on its way to the printer.": "Die Testseite ist unterwegs zum Drucker.",
   "This did not work. The system says:": "Das hat nicht funktioniert. Das System meldet:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "Das gilt für jedes Programm, das Ton mit GStreamer abspielt. Die Programme von ULTRA OS öffnen MP3-, AAC-, WAV-, FLAC-, Ogg-Vorbis-, Opus-, AIFF-, Windows-Media- und Matroska-Dateien.",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "Was hier installiert wird, nützt jedem Programm, das Ton mit GStreamer abspielt, nicht nur denen von ULTRA OS. Eine Datei, die gerade offen ist, muss neu geöffnet werden.",
   "This package may have its driver: {0}": "Dieses Paket hat vielleicht den Treiber: {0}",
   "This system does not say what it plays.": "Dieses System gibt nicht an, was es abspielt.",
   "Type more of the name to see them.": "Geben Sie mehr vom Namen ein, um sie zu sehen.",

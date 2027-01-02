@@ -67,7 +67,7 @@
   "The printers and scanners connected to this computer:": "เครื่องพิมพ์และสแกนเนอร์ที่ต่อกับคอมพิวเตอร์นี้:",
   "The test page is on its way to the printer.": "กำลังส่งหน้าทดสอบไปยังเครื่องพิมพ์",
   "This did not work. The system says:": "ไม่สำเร็จ ระบบแจ้งว่า:",
-  "This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files.": "ส่วนนี้ใช้กับทุกโปรแกรมที่เล่นเสียงด้วย GStreamer โปรแกรมของ ULTRA OS เปิดไฟล์ MP3, AAC, WAV, FLAC, Ogg Vorbis, Opus, AIFF, Windows Media และ Matroska ได้",
+  "What is installed here serves every program that plays audio with GStreamer, not only those of ULTRA OS. A file that is open now has to be opened again.": "สิ่งที่ติดตั้งที่นี่ใช้ได้กับทุกโปรแกรมที่เล่นเสียงด้วย GStreamer ไม่ใช่เฉพาะของ ULTRA OS ไฟล์ที่เปิดอยู่ตอนนี้ต้องเปิดใหม่",
   "This package may have its driver: {0}": "แพ็กเกจนี้อาจมีไดรเวอร์ของเครื่อง: {0}",
   "This system does not say what it plays.": "ระบบนี้ไม่ได้บอกว่าเล่นอะไรได้บ้าง",
   "Type more of the name to see them.": "พิมพ์ชื่อเพิ่มเพื่อดูรายการเหล่านั้น",

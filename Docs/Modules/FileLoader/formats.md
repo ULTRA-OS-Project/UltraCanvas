@@ -180,6 +180,14 @@ engines linked into the binary are reported. RTF is **not** supported.
 | AAC, Apple Lossless | `.m4a`, `.m4b`, `.aac` | ✅ ** | — |
 | Windows Media Audio | `.wma` | ✅ ** (Windows, Linux) | — |
 | Matroska audio | `.mka` | ✅ ** (Windows, Linux, Android) | — |
+| Dolby Digital, Dolby Digital Plus | `.ac3`, `.eac3`, `.ec3` | ✅ ** (Linux) | — |
+| DTS | `.dts` *** | ✅ ** (Linux) | — |
+| AMR, AMR wideband | `.amr`, `.awb` | ✅ ** (Linux) | — |
+| Speex | `.spx` | ✅ ** (Linux) | — |
+| WavPack, Monkey's Audio, Musepack, True Audio | `.wv`, `.ape`, `.mpc`, `.tta` | ✅ ** (Linux) | — |
+| RealAudio | `.ra` | ✅ ** (Linux) | — |
+| Sun audio | `.au`, `.snd` | ✅ ** (Linux) | — |
+| Tracker music | `.mod` ***, `.xm`, `.s3m`, `.it` | ✅ ** (Linux) | — |
 
 The bundled miniaudio backend decodes WAV/MP3/FLAC/AIFF and encodes WAV. The
 cells marked * come from the optional system codec libraries detected at
@@ -188,7 +196,15 @@ load + save), opusfile + libopusenc (Opus load + save). The cells marked **
 are the operating system's own decoder - Media Foundation, AudioToolbox,
 MediaCodec (Android), or GStreamer with its `gst-libav` plugins, which the
 UltraCanvas package for Linux brings - and are in the inventory only where that
-decoder is on the computer.
+decoder is on the computer. Those with (Linux) alone are tried on the other
+systems too, but not listed there. The names marked *** belong to text files as
+well (a device tree's source, Go's `go.mod`): such a file is a sound when its
+content is one, and the name alone is not in the inventory.
+
+On Linux the rarer ones need more of GStreamer's plugin sets: *good* for Speex,
+WavPack and Sun audio, *bad* for tracker music, *good* and *libav* for `.eac3` and
+AMR, and *libav* for the others. Where one is missing, the audio player names the
+package that brings it.
 
 ### Video — platform backend §
 

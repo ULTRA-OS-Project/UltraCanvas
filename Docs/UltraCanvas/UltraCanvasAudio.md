@@ -1,6 +1,6 @@
 # UltraCanvas Audio
 
-<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeApe(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; size_t NextBytes(uint8_t* out, size_t wanted); void PushAll(const float* samples, size_t frames); -->
+<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeDsf(const std::string& path); } std::shared_ptr<UCAudio> audio; std::string path; size_t NextBytes(uint8_t* out, size_t wanted); void PushAll(const float* samples, size_t frames); -->
 
 Cross-platform audio **playback** and **recording** for UltraCanvas.
 
@@ -9,6 +9,7 @@ Cross-platform audio **playback** and **recording** for UltraCanvas.
 - [Status](#status)
 - [Format support](#format-support)
   - [AAC and M4A](#aac-and-m4a)
+  - [The rarer formats (Linux)](#the-rarer-formats-linux)
   - [GStreamer in the Linux packages](#gstreamer-in-the-linux-packages)
 - [Public API surface](#public-api-surface)
   - [Resource](#resource)
@@ -134,6 +135,34 @@ what is on it opens, what does not open is not on it.
 > a dependency of the video backend) change nothing about the framework's
 > licensing.
 
+### The rarer formats (Linux)
+
+`.ac3`, `.eac3`, `.dts`, `.amr`, `.awb`, `.spx`, `.wv`, `.ape`, `.mpc`, `.tta`,
+`.ra`, `.au` and tracker music (`.mod`, `.xm`, `.s3m`, `.it`) go to the system's
+decoder first. `AudioCodecs::PlatformFormats()` is the one list of them; the codec
+registry, and with it the viewer and the dialogs, are built from it. Each is in
+the inventory where the installed GStreamer plugins decode it, which
+`UltraCanvasMediaCodecRegistry` asks.
+
+Where they do not, `LoadFromFile` fails and the player says what is missing:
+
+```cpp
+#include "UltraCanvasAudioPlayer.h"
+using namespace UltraCanvas;
+
+UltraCanvasAudioPlayer player;
+if (!player.LoadFromFile("song.ape")) {
+    // "No sound: this computer has no decoder for its format (Monkey's Audio).
+    //  Installing gstreamer1.0-libav usually adds it."
+    const std::string& why = player.GetLastError();
+    // "gstreamer1.0-libav"; empty when no package is known to help
+    const std::string& package = player.GetMissingPackage();
+    (void)why; (void)package;
+}
+```
+
+A decoder installed while the program runs is found when a file is opened next.
+
 ### GStreamer in the Linux packages
 
 A GStreamer plugin loads only into a GStreamer of its own version or a newer one.
@@ -235,12 +264,12 @@ open/save dialogs:
 
 ```cpp
 MediaCodecRegistration codec;
-codec.extension   = "ape";
-codec.description = "Monkey's Audio";
+codec.extension   = "dsf";
+codec.description = "DSD audio";
 codec.kind        = MediaCodecKind::Audio;
 codec.canDecode   = true;
-codec.provider    = "MyApp (libMAC)";
-codec.decodeAudio = [](const std::string& p) { return MyApp::DecodeApe(p); };
+codec.provider    = "MyApp (libdsd)";
+codec.decodeAudio = [](const std::string& p) { return MyApp::DecodeDsf(p); };
 RegisterMediaCodec(codec);
 ```
 
@@ -482,6 +511,12 @@ Composite based on existing primitives (`UltraCanvasButton`, `UltraCanvasSlider`
 
 Style flags via `AudioPlayerStyle`: `showVolumeSlider`, `showTimeLabels`,
 `showLoopButton`, `showWaveform`, `compact`.
+
+When a file does not open, the reason (`GetLastError()`) stands in place of the
+controls until the next load or `Unload()` - except in the `compact` style, which
+has no room for it. If a package brings the missing decoder and UltraDrivers is
+installed (Linux), an *Install* button beside it opens that program's Audio page;
+`OffersInstall()` says whether it is there.
 
 The row adapts to the width it is given (e.g. the UltraFiler preview pane can
 go down to ~260px): when the fixed-size controls would overflow, the volume
