@@ -46,19 +46,19 @@ bool ScanSourceIsFeeder(ScanSource source) {
 
 const char* ScanProblemToString(ScanProblem problem) {
     switch (problem) {
-        case ScanProblem::None:          return "None";
+        case ScanProblem::NoProblem:     return "NoProblem";
         case ScanProblem::FeederEmpty:   return "FeederEmpty";
         case ScanProblem::PaperJam:      return "PaperJam";
         case ScanProblem::CoverOpen:     return "CoverOpen";
         case ScanProblem::MultiplePages: return "MultiplePages";
         case ScanProblem::Busy:          return "Busy";
     }
-    return "None";
+    return "NoProblem";
 }
 
 std::string ScanProblemMessage(ScanProblem problem) {
     switch (problem) {
-        case ScanProblem::None:          break;
+        case ScanProblem::NoProblem:          break;
         case ScanProblem::FeederEmpty:   return "The document feeder is empty";
         case ScanProblem::PaperJam:      return "Paper is jammed in the scanner";
         case ScanProblem::CoverOpen:     return "The scanner's cover is open";
@@ -75,7 +75,7 @@ IODeviceResultCode ScanProblemResultCode(ScanProblem problem) {
         case ScanProblem::CoverOpen:
         case ScanProblem::MultiplePages: return IODeviceResultCode::HardwareError;
         case ScanProblem::Busy:          return IODeviceResultCode::DeviceBusy;
-        case ScanProblem::None:          break;
+        case ScanProblem::NoProblem:          break;
     }
     return IODeviceResultCode::BackendError;
 }

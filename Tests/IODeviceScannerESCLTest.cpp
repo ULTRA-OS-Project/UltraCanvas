@@ -440,7 +440,7 @@ void TestTheStatus() {
     };
     using State = EsclScannerStatus::State;
     Check(read("Idle", "ScannerAdfLoaded").state == State::Idle &&
-              read("Idle", "ScannerAdfLoaded").feeder == ScanProblem::None,
+              read("Idle", "ScannerAdfLoaded").feeder == ScanProblem::NoProblem,
           "idle with paper loaded is nothing wrong");
     Check(read("Processing", "ScannerAdfProcessing").state == State::Busy &&
               read("Testing", "").state == State::Busy,

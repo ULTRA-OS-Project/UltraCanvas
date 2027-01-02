@@ -58,7 +58,7 @@ bool ScanSourceIsFeeder(ScanSource source);
 // kind of failure it was and its message says it in English; this is for a
 // program that shows its own, translated text or a picture of what to do.
 enum class ScanProblem {
-    None,           // nothing wrong, or the scanner did not say
+    NoProblem,      // nothing wrong, or the scanner did not say
     FeederEmpty,
     PaperJam,
     CoverOpen,
@@ -69,7 +69,7 @@ enum class ScanProblem {
 const char* ScanProblemToString(ScanProblem problem);
 
 // The sentence a result carries for it: "The document feeder is empty". Empty
-// for None.
+// for NoProblem.
 std::string ScanProblemMessage(ScanProblem problem);
 
 // The result code every backend answers with for it. FeederEmpty is

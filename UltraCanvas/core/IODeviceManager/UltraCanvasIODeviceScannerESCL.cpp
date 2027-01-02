@@ -336,7 +336,7 @@ private:
         }
         // The glass does not care what the feeder is doing.
         if (!ScanSourceIsFeeder(configuration.source)) {
-            status.feeder = ScanProblem::None;
+            status.feeder = ScanProblem::NoProblem;
         }
         return status;
     }

@@ -50,7 +50,7 @@ public:
     int sheetsLoaded = 0;
     int pagesScanned = 0;
     bool failNextPage = false;
-    ScanProblem nextProblem = ScanProblem::None;
+    ScanProblem nextProblem = ScanProblem::NoProblem;
     int runsEnded = 0;
     int pagesWhenEnded = 0;
     ScanConfiguration lastApplied;
@@ -76,7 +76,7 @@ protected:
                                          "the fake scanner jammed");
         }
 
-        if (nextProblem != ScanProblem::None) {
+        if (nextProblem != ScanProblem::NoProblem) {
             return ScanStoppedBy(nextProblem, 6);
         }
 
@@ -422,7 +422,7 @@ void TestWhatStoppedTheScan() {
 
     scanner->sheetsLoaded = 2;
     result = scanner->ScanPages(counting);
-    Check(result.success && count == 2 && scanner->GetLastScanProblem() == ScanProblem::None,
+    Check(result.success && count == 2 && scanner->GetLastScanProblem() == ScanProblem::NoProblem,
           "running out after two pages is a finished run with nothing wrong");
 
     scanner->nextProblem = ScanProblem::PaperJam;
@@ -431,11 +431,11 @@ void TestWhatStoppedTheScan() {
               scanner->GetLastScanProblem() == ScanProblem::PaperJam,
           "a jam is a hardware error");
 
-    scanner->nextProblem = ScanProblem::None;
+    scanner->nextProblem = ScanProblem::NoProblem;
     scanner->sheetsLoaded = 1;
     ScannedImage image;
     Check(static_cast<bool>(scanner->Scan(image)) &&
-              scanner->GetLastScanProblem() == ScanProblem::None,
+              scanner->GetLastScanProblem() == ScanProblem::NoProblem,
           "and is forgotten by the next scan");
 }
 

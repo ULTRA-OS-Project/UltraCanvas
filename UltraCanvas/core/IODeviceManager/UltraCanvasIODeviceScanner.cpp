@@ -241,7 +241,7 @@ IODeviceResult ScannerDevice::Scan(ScannedImage& image) {
 
     scanning = true;
     cancelRequested = false;
-    lastProblem = ScanProblem::None;
+    lastProblem = ScanProblem::NoProblem;
     SetState(IODeviceState::Busy);
 
     IODeviceResult result = ScanOnePageLocked(image, 1);
@@ -252,7 +252,7 @@ IODeviceResult ScannerDevice::Scan(ScannedImage& image) {
 
     if (!result.success) {
         if (cancelRequested) {
-            lastProblem = ScanProblem::None;
+            lastProblem = ScanProblem::NoProblem;
             result = IODeviceResult::Error(IODeviceResultCode::Cancelled,
                                            "The scan was cancelled", GetDeviceId());
         } else {
@@ -281,7 +281,7 @@ IODeviceResult ScannerDevice::ScanPages(ScanPageCallback onPage) {
 
     scanning = true;
     cancelRequested = false;
-    lastProblem = ScanProblem::None;
+    lastProblem = ScanProblem::NoProblem;
     SetState(IODeviceState::Busy);
 
     const bool feeder = ScanSourceIsFeeder(configuration.source);
@@ -298,7 +298,7 @@ IODeviceResult ScannerDevice::ScanPages(ScanPageCallback onPage) {
             // An empty feeder ends the run normally: the pages already
             // scanned are the result, not a failure.
             if (scanned.code == IODeviceResultCode::DeviceNotFound && pages > 0) {
-                lastProblem = ScanProblem::None;
+                lastProblem = ScanProblem::NoProblem;
                 break;
             }
             result = scanned;
@@ -323,7 +323,7 @@ IODeviceResult ScannerDevice::ScanPages(ScanPageCallback onPage) {
     scanning = false;
 
     if (cancelRequested) {
-        lastProblem = ScanProblem::None;
+        lastProblem = ScanProblem::NoProblem;
     }
     if (cancelRequested && result.success) {
         result = IODeviceResult::Error(IODeviceResultCode::Cancelled,

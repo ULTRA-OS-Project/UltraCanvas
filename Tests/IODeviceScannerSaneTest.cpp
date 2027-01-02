@@ -24,6 +24,7 @@
 #include <sane/saneopts.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -345,6 +346,27 @@ void TestTheAreaOfEachSource() {
               caps.maxArea.bottomHundredthsMM == 35560,
           "the glass and the feeder each have their own");
     Check(driver.source == kSources[0], "asking put the source back");
+
+    // Corners: top, left, right, bottom.
+    const auto corner = [](int which) { return SANE_UNFIX(driver.corners[which]); };
+    ScanConfiguration wanted;
+    wanted.source = ScanSource::Flatbed;
+    wanted.area.leftHundredthsMM = 1000;
+    wanted.area.topHundredthsMM = 2000;
+    wanted.area.rightHundredthsMM = 9000;
+    wanted.area.bottomHundredthsMM = 7000;
+    scanner->SetConfiguration(wanted);
+    Check(std::abs(corner(1) - 10.0) < 0.01 && std::abs(corner(0) - 20.0) < 0.01 &&
+              std::abs(corner(2) - 90.0) < 0.01 && std::abs(corner(3) - 70.0) < 0.01,
+          "a part of the glass is set");
+    wanted.area = ScanArea();
+    scanner->SetConfiguration(wanted);
+    Check(corner(0) == 0.0 && corner(1) == 0.0 && std::abs(corner(2) - 215.9) < 0.01 &&
+              std::abs(corner(3) - 297.0) < 0.01,
+          "and none asked for afterwards is all of it, not that part again");
+    wanted.source = ScanSource::ADF;
+    scanner->SetConfiguration(wanted);
+    Check(std::abs(corner(3) - 355.6) < 0.01, "all of it in the feeder is longer");
 }
 
 void TestWhatTheDriverDecided() {

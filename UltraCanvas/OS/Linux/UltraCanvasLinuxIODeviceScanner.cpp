@@ -102,7 +102,7 @@ ScanProblem ProblemFromSaneStatus(SANE_Status status) {
         case SANE_STATUS_JAMMED:      return ScanProblem::PaperJam;
         case SANE_STATUS_COVER_OPEN:  return ScanProblem::CoverOpen;
         case SANE_STATUS_DEVICE_BUSY: return ScanProblem::Busy;
-        default:                      return ScanProblem::None;
+        default:                      return ScanProblem::NoProblem;
     }
 }
 
@@ -277,12 +277,15 @@ protected:
             if (!set.success) return set;
         }
 
-        if (config.area.IsValid()) {
+        // No area asked for is all of it. Left alone, the scanner would use the
+        // driver's own default, or what the scan before this one had set.
+        const ScanArea area = config.area.IsValid() ? config.area : ReadMaxArea();
+        if (area.IsValid()) {
             const std::pair<const char*, int> edges[] = {
-                {SANE_NAME_SCAN_TL_X, config.area.leftHundredthsMM},
-                {SANE_NAME_SCAN_TL_Y, config.area.topHundredthsMM},
-                {SANE_NAME_SCAN_BR_X, config.area.rightHundredthsMM},
-                {SANE_NAME_SCAN_BR_Y, config.area.bottomHundredthsMM}};
+                {SANE_NAME_SCAN_TL_X, area.leftHundredthsMM},
+                {SANE_NAME_SCAN_TL_Y, area.topHundredthsMM},
+                {SANE_NAME_SCAN_BR_X, area.rightHundredthsMM},
+                {SANE_NAME_SCAN_BR_Y, area.bottomHundredthsMM}};
             for (const auto& [edge, hundredthsMM] : edges) {
                 IODeviceResult set = SetNumber(edge, "the scan area", hundredthsMM / 100.0, false);
                 if (!set.success) return set;
@@ -359,7 +362,7 @@ private:
     // where it gave one, else what was being done and SANE's words for it.
     IODeviceResult Stopped(const std::string& doing, SANE_Status status) {
         const ScanProblem problem = ProblemFromSaneStatus(status);
-        if (problem != ScanProblem::None) {
+        if (problem != ScanProblem::NoProblem) {
             return ScanStoppedBy(problem, static_cast<int>(status));
         }
         return IODeviceResult::BackendError(CodeFromSaneStatus(status),

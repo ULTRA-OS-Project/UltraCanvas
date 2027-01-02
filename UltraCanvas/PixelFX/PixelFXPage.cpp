@@ -82,13 +82,13 @@ namespace PixelFX {
                 SmallCopy copy;
                 copy.scale = std::min(1.0, static_cast<double>(side) /
                                                std::max(image.width(), image.height()));
-                vips::VImage small = copy.scale < 1.0 ? image.resize(copy.scale) : image;
-                small = AsScreenColours(small, grey);
-                copy.width = small.width();
-                copy.height = small.height();
-                copy.bands = small.bands();
+                vips::VImage reduced = copy.scale < 1.0 ? image.resize(copy.scale) : image;
+                reduced = AsScreenColours(reduced, grey);
+                copy.width = reduced.width();
+                copy.height = reduced.height();
+                copy.bands = reduced.bands();
                 size_t size = 0;
-                void* memory = small.write_to_memory(&size);
+                void* memory = reduced.write_to_memory(&size);
                 if (memory) {
                     copy.pixels.assign(static_cast<uint8_t*>(memory),
                                        static_cast<uint8_t*>(memory) + size);
@@ -407,7 +407,7 @@ namespace PixelFX {
                     size_t seed;
                 };
                 std::vector<Point> outline;
-                std::vector<Piece> small;
+                std::vector<Piece> little;
                 std::vector<size_t> queue;
                 size_t sheet = 0;
                 for (size_t start = 0; start < count; ++start) {
@@ -429,7 +429,7 @@ namespace PixelFX {
                         if (y + 1 < h) visit(i + w);
                     }
                     if (queue.size() * 200 < count) {
-                        if (queue.size() >= 3) small.push_back({queue.size(), start});
+                        if (queue.size() >= 3) little.push_back({queue.size(), start});
                         continue;
                     }
                     sheet += queue.size();
@@ -459,7 +459,7 @@ namespace PixelFX {
                 // on a page, with its caption.
                 const double area = bounds.width * bounds.height;
                 size_t beside = 0;
-                for (const Piece& piece : small) {
+                for (const Piece& piece : little) {
                     beside += !Inside(bounds, static_cast<double>(piece.seed % w),
                                       static_cast<double>(piece.seed / w), 2.0);
                 }

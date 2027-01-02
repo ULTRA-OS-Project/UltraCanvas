@@ -64,7 +64,7 @@ int Requests(const std::string& scanner, const std::string& request) {
 struct Run {
     IODeviceResult result;
     std::vector<ScannedImage> pages;
-    ScanProblem problem = ScanProblem::None;
+    ScanProblem problem = ScanProblem::NoProblem;
     double seconds = 0.0;
 };
 
@@ -165,7 +165,7 @@ int main(int argc, char** argv) {
 
     std::cout << "\nA feeder that runs out without a 404\n";
     run = drained.get();
-    Check(run.result.success && run.pages.size() == 1 && run.problem == ScanProblem::None,
+    Check(run.result.success && run.pages.size() == 1 && run.problem == ScanProblem::NoProblem,
           "ends the run after the page it had");
     Check(Requests("drained", release) == 1, "the job is closed");
 

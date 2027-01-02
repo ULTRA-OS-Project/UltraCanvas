@@ -176,8 +176,8 @@ void TestNoSkewToFind() {
 
     const PixelFX::PFXImage beyond = Page::Straighten(Letter(dice).Picture(), -25.0);
     Check(!Page::FindSkew(beyond, 15.0).found, "a page turned further than was asked about");
-    const Page::Skew far = Page::FindSkew(beyond, 30.0);
-    Check(far.found && std::abs(far.angle - 25.0) < 0.2, "and found when it is: " + Number(far.angle));
+    const Page::Skew steep = Page::FindSkew(beyond, 30.0);
+    Check(steep.found && std::abs(steep.angle - 25.0) < 0.2, "and found when it is: " + Number(steep.angle));
 }
 
 void TestStraightening() {

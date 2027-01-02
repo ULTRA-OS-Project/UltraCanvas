@@ -127,9 +127,9 @@ struct EsclScannerStatus {
     State state = State::Unknown;
 
     // FeederEmpty, PaperJam, CoverOpen or MultiplePages from the feeder's own
-    // state; None when it is loaded, working, or said nothing. It is about
+    // state; NoProblem when it is loaded, working, or said nothing. It is about
     // the feeder alone: on a flatbed job it means nothing.
-    ScanProblem feeder = ScanProblem::None;
+    ScanProblem feeder = ScanProblem::NoProblem;
 };
 
 // False when the text is not a ScannerStatus document.

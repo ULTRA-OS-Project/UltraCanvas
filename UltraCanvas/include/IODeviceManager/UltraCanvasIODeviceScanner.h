@@ -70,7 +70,7 @@ public:
     bool IsScanning() const;
 
     // What the scanner said stood in the way when the last Scan() or
-    // ScanPages() stopped; None when it finished, or gave no reason. A feeder
+    // ScanPages() stopped; NoProblem when it finished, or gave no reason. A feeder
     // that ran empty after at least one page finished.
     ScanProblem GetLastScanProblem() const { return lastProblem; }
 
@@ -127,7 +127,7 @@ private:
     // deviceMutex.
     IODeviceResult ScanOnePageLocked(ScannedImage& image, int pageNumber);
 
-    std::atomic<ScanProblem> lastProblem{ScanProblem::None};
+    std::atomic<ScanProblem> lastProblem{ScanProblem::NoProblem};
     ScanProgressCallback progressCallback;
     std::atomic<bool> scanning{false};
     std::atomic<bool> cancelRequested{false};
