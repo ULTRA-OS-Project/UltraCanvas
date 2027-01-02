@@ -1,0 +1,9 @@
+=== content.xml
+<office:document-content><office:automatic-styles>
+</office:automatic-styles><office:body><office:text>
+<text:p>f: <draw:frame><draw:object xlink:href="./Object 1"/></draw:frame> g: <draw:frame><draw:object xlink:href="Object 2"/></draw:frame></text:p>
+</office:text></office:body></office:document-content>
+=== Object 1/content.xml
+<math><semantics><mrow><mfrac><mi>a</mi><mn>2</mn></mfrac><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mroot><mi>y</mi><mn>3</mn></mroot><msqrt><mi>z</mi></msqrt><munderover><mo>&#x2211;</mo><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow><mo>&#x221E;</mo></munderover><mover accent="true"><mi>v</mi><mo>&#x2192;</mo></mover><mtext>if {x}</mtext></mrow><annotation encoding="StarMath 5.0">a over 2</annotation></semantics></math>
+=== Object 2/content.xml
+<math:math><math:mfenced open="[" close=")" separators=";,"><math:mi>p</math:mi><math:mi>sin</math:mi><math:mo>&#xB1;</math:mo></math:mfenced><math:mtable><math:mtr><math:mtd><math:mn>1</math:mn></math:mtd><math:mtd><math:mn>2</math:mn></math:mtd></math:mtr></math:mtable><math:munder><math:mi>lim</math:mi><math:mo>_</math:mo></math:munder><math:mphantom><math:mspace/></math:mphantom></math:math>

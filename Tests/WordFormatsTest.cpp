@@ -31,6 +31,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -4563,22 +4564,21 @@ int main(int argc, char** argv) {
     }
 
     // ===== Damaged files: a few bytes that ask for more than there is =====
-    // The inputs are seeds of the fuzz targets (Tests/Fuzz/corpus/docx and
-    // doc, README.md there says what each one did), which run them under the
-    // sanitizers; here it is what the document still says that counts.
+    // The inputs are seeds of the fuzz targets (Tests/Fuzz/corpus/docx, doc
+    // and odt, README.md there says what each one did), which run them under
+    // the sanitizers; here it is what the document still says that counts.
 #ifdef WORDTEST_FIXTURE_DIR
     {
-        auto seed = [&](const std::string& name) {
-            const bool isDocx = name.find(".parts") != std::string::npos;
-            std::ifstream in(PathFromUtf8(std::string(WORDTEST_FIXTURE_DIR) + "/../Fuzz/corpus/" + (isDocx ? "docx/" : "doc/") + name),
+        auto seed = [&](const std::string& name, const std::string& format) {
+            std::ifstream in(PathFromUtf8(std::string(WORDTEST_FIXTURE_DIR) + "/../Fuzz/corpus/" + format + "/" + name),
                              std::ios::binary);
             const std::string input((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             CHECK_MSG(!input.empty(), "cannot read the seed " + name);
-            const std::string path = TmpPath("damaged" + std::string(isDocx ? ".docx" : ".doc"));
-            if (isDocx) {
+            const std::string path = TmpPath("damaged." + format);
+            if (format != "doc") {
                 UCZipPackageWriter zip;
                 CHECK(zip.Open(path));
-                for (const auto& part : UltraCanvasFuzz::SplitFuzzParts(input, "word/document.xml")) {
+                for (const auto& part : UltraCanvasFuzz::SplitFuzzParts(input, format == "odt" ? "content.xml" : "word/document.xml")) {
                     zip.AddEntry(part.name, std::string(part.content));
                 }
                 CHECK(zip.Finalize());
@@ -4597,7 +4597,7 @@ int main(int argc, char** argv) {
         };
 
         // A list level is one of Word's nine: the exporters indent by it.
-        UCRichDocument list = seed("list-level-out-of-range.parts");
+        UCRichDocument list = seed("list-level-out-of-range.parts", "docx");
         CHECK(list.blocks.size() == 3);
         if (list.blocks.size() == 3) {
             CHECK(list.blocks[0].listLevel == 8 && list.blocks[1].listLevel == 0 && list.blocks[2].listLevel == 1);
@@ -4605,7 +4605,7 @@ int main(int argc, char** argv) {
         CHECK(list.ToMarkdown().find("one in") != std::string::npos);
 
         // Spans of 2147483647 columns, two in a row.
-        UCRichDocument table = seed("column-span-of-millions.parts");
+        UCRichDocument table = seed("column-span-of-millions.parts", "docx");
         CHECK(table.blocks.size() == 1 && table.blocks[0].type == RichBlockType::Table);
         if (table.blocks.size() == 1) {
             const RichTableGrid grid = BuildTableGrid(table.blocks[0]);
@@ -4618,24 +4618,59 @@ int main(int argc, char** argv) {
         for (const char* name : {"characters-past-the-file.streams", "runs-past-the-page.streams",
                                  "styles-based-on-each-other.streams", "groups-in-groups.streams",
                                  "corners-far-apart.streams"}) {
-            const std::string text = seed(name).ToPlainText();
+            const std::string text = seed(name, "doc").ToPlainText();
             CHECK_MSG(text.find("Hello") != std::string::npos && text.find("World") != std::string::npos,
                       std::string(name) + " reads \"" + text.substr(0, 60) + "\"");
         }
         // 12000 fields inside one another, none of them ended: what they show is text.
-        CHECK(seed("fields-in-fields.streams").ToPlainText().find("Hello " + std::string(12000, 'x')) != std::string::npos);
+        CHECK(seed("fields-in-fields.streams", "doc").ToPlainText().find("Hello " + std::string(12000, 'x')) != std::string::npos);
         // A group of groups: as many shapes as the file could draw, not 8^14.
-        const UCRichDocument groups = seed("groups-in-groups.streams");
+        const UCRichDocument groups = seed("groups-in-groups.streams", "doc");
         CHECK(groups.frames.size() == 1 && !groups.frames[0].shapes.empty());
         // 1500 notes, and the text of every other one is the whole story: the
         // first have it.
-        const UCRichDocument notes = seed("notes-share-a-story.streams");
+        const UCRichDocument notes = seed("notes-share-a-story.streams", "doc");
         CHECK(notes.notes.size() == 1500);
         size_t noteText = 0;
         for (const RichNote& note : notes.notes) {
             for (const RichDocBlock& block : note.blocks) noteText += UCRichDocument::ConcatenateRunText(block.runs).size();
         }
         CHECK_MSG(noteText >= 15000 && noteText <= 16 * (15000 + 2000), "the notes hold " + std::to_string(noteText) + " characters");
+
+        // OpenDocument: as many spaces as Writer makes of one element.
+        CHECK(UCRichDocument::ConcatenateRunText(seed("spaces-by-the-billion.parts", "odt").blocks.at(0).runs)
+              == "a" + std::string(65535, ' ') + "b");
+        // Levels of a list style that no list has; and a list that starts at
+        // the last number there is, where its other items stay.
+        const UCRichDocument levels = seed("list-level-out-of-range.parts", "odt");
+        CHECK(levels.blocks.size() == 2 && RichDocOrderedItemNumber(levels.blocks, 1) == 2);
+        const UCRichDocument last = seed("list-past-the-last-number.parts", "odt");
+        CHECK(last.blocks.size() == 3);
+        for (size_t i = 0; i < last.blocks.size(); ++i) {
+            CHECK(RichDocOrderedItemNumber(last.blocks, i) == std::numeric_limits<int>::max());
+        }
+        // A series of cells that no table has is left out, and the chart has
+        // the other one.
+        for (const char* name : {"chart-cell-in-row-zero.parts", "chart-cell-past-any-sheet.parts", "chart-range-of-millions.parts"}) {
+            const UCRichDocument charted = seed(name, "odt");
+            const RichTextFrame* chart = nullptr;
+            for (const RichTextFrame& frame : charted.frames) {
+                if (frame.chart.kind != RichChart::Kind::NoChart) chart = &frame;
+            }
+            CHECK_MSG(chart && !chart->chart.series.empty() && chart->chart.series[0].values == (std::vector<double>{1, 3, 5}),
+                      std::string(name) + " has no chart of its first series");
+            CHECK(charted.ToPlainText().find("Before") != std::string::npos);
+        }
+        // An axis whose step is lost in the size of its numbers, and a pile of
+        // columns higher than a number can be: each a chart of a few shapes.
+        for (const char* name : {"chart-axis-past-counting.parts", "chart-sum-past-a-double.parts"}) {
+            const UCRichDocument charted = seed(name, "odt");
+            const auto drawn = std::find_if(charted.frames.begin(), charted.frames.end(), [](const RichTextFrame& frame) {
+                return frame.chart.kind != RichChart::Kind::NoChart;
+            });
+            CHECK_MSG(drawn != charted.frames.end() && drawn->shapes.size() == 1 && !drawn->shapes[0].children.empty()
+                      && charted.frames.size() < 100, std::string(name) + " has " + std::to_string(charted.frames.size()) + " frames");
+        }
     }
 #endif
 
@@ -4724,6 +4759,152 @@ int main(int argc, char** argv) {
             CHECK_MSG(paragraphs == 2 ? own == static_cast<size_t>(sections) - 1 : own > 10,
                       "docx: " + std::to_string(own) + " sections of " + std::to_string(sections) + " have their header");
         }
+    }
+
+    // What an .odt says once and many parts of the document have a copy of,
+    // and what it holds inside one another.
+    {
+        auto read = [&](const std::string& body, const std::string& styles = "", const std::string& object = "",
+                        bool opens = true) {
+            UCZipPackageWriter zip;
+            CHECK(zip.Open(TmpPath("repeated.odt")));
+            zip.AddEntry("content.xml", "<office:document-content><office:automatic-styles>" + styles
+                         + "</office:automatic-styles><office:body><office:text>" + body + "</office:text></office:body></office:document-content>");
+            if (!object.empty()) zip.AddEntry("Object 1/content.xml", object);
+            CHECK(zip.Finalize());
+            UCRichDocument document;
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::LoadOdt(TmpPath("repeated.odt"), document, err) == opens, err);
+            CHECK(opens || !err.empty());
+            return document;
+        };
+        auto repeated = [](const std::string& text, int count) {
+            std::string out;
+            for (int i = 0; i < count; ++i) out += text;
+            return out;
+        };
+
+        // A link's target is in every run of the link, a style's font and
+        // colour in every run of the style: a usual one, a long one, and one
+        // of a length that is none.
+        for (const size_t length : {size_t{40}, size_t{900}, size_t{100000}}) {
+            const std::string name(length, 'a');
+            const UCRichDocument styled = read("<text:p><text:a xlink:href=\"https://example.org/" + name + "\"><text:span text:style-name=\"T\">x</text:span></text:a></text:p>",
+                "<style:style style:name=\"T\" style:family=\"text\"><style:text-properties fo:font-family=\"" + name + "\"/></style:style>");
+            CHECK(styled.blocks.size() == 1 && styled.blocks[0].runs.size() == 1);
+            if (styled.blocks.size() != 1 || styled.blocks[0].runs.size() != 1) continue;
+            const RichTextRun& run = styled.blocks[0].runs[0];
+            CHECK(run.text == "x");
+            CHECK_MSG(run.linkTarget == (length < 10000 ? "https://example.org/" + name : std::string()),
+                      "odt: a link of " + std::to_string(length) + " characters has a target of " + std::to_string(run.linkTarget.size()));
+            CHECK_MSG(run.fontFamily == (length < 10000 ? name : std::string()),
+                      "odt: a font's name of " + std::to_string(length) + " characters is one of " + std::to_string(run.fontFamily.size()));
+        }
+
+        // Every paragraph has its style's tab stops: Word's 64 of them.
+        std::string stops, tabs;
+        for (int i = 1; i <= 200; ++i) {
+            stops += "<style:tab-stop style:position=\"" + std::to_string(i) + "cm\"/>";
+            tabs += "<w:tab w:val=\"left\" w:pos=\"" + std::to_string(i * 100) + "\"/>";
+        }
+        const UCRichDocument tabbed = read("<text:p text:style-name=\"P\">x</text:p>",
+            "<style:style style:name=\"P\" style:family=\"paragraph\"><style:paragraph-properties><style:tab-stops>" + stops + "</style:tab-stops></style:paragraph-properties></style:style>");
+        CHECK(tabbed.blocks.size() == 1 && tabbed.blocks[0].tabStops.size() == 64);
+        {
+            UCZipPackageWriter zip;
+            CHECK(zip.Open(TmpPath("tabs.docx")));
+            zip.AddEntry("word/document.xml", "<w:document><w:body><w:p><w:pPr><w:tabs>" + tabs + "</w:tabs></w:pPr><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>");
+            CHECK(zip.Finalize());
+            UCRichDocument document;
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::LoadDocx(TmpPath("tabs.docx"), document, err), err);
+            CHECK(document.blocks.size() == 1 && document.blocks[0].tabStops.size() == 64);
+        }
+
+        // Comments that are never closed: a run lists the first of them.
+        std::string comments;
+        for (int i = 0; i < 300; ++i) {
+            comments += "<office:annotation office:name=\"c" + std::to_string(i) + "\"><text:p>note</text:p></office:annotation>x";
+        }
+        const UCRichDocument commented = read("<text:p>" + comments + "</text:p>");
+        CHECK(commented.comments.size() == 300 && commented.blocks.size() == 1);
+        size_t most = 0;
+        for (const RichTextRun& run : commented.blocks.at(0).runs) most = std::max(most, run.commentIds.size());
+        CHECK_MSG(most == 256, "odt: a run is in " + std::to_string(most) + " comments");
+
+        // Containers inside one another: 15 are read whole, and of hundreds
+        // the outer ones, for the stack is a thread's. (Before version 10
+        // tinyxml2 reads 100 elements deep: a document deeper than that is
+        // refused with a message.)
+        const struct { const char* open; const char* close; int elements; bool wordsStay; } kinds[] = {
+            {"<text:section>", "</text:section>", 1, false},
+            {"<text:list><text:list-item>", "</text:list-item></text:list>", 2, false},
+            {"<table:table><table:table-row><table:table-cell>", "</table:table-cell></table:table-row></table:table>", 3, false},
+            {"<text:p><draw:frame><draw:text-box>", "</draw:text-box></draw:frame></text:p>", 3, false},
+            {"<text:p><text:note><text:note-body>", "</text:note-body></text:note></text:p>", 3, false},
+            {"<text:p><text:span>", "</text:span></text:p>", 0, true},
+        };
+        for (const auto& kind : kinds) {
+            const bool spans = kind.elements == 0;
+            for (const int elements : {45, 450}) {
+                const int depth = spans ? elements : elements / kind.elements;
+                const bool opens = elements + 10 < TINYXML2_MAX_ELEMENT_DEPTH;
+                CHECK(opens || elements == 450);
+                const UCRichDocument nested = read(spans ? "<text:p>" + repeated("<text:span>", depth) + "innermost" + repeated("</text:span>", depth) + "</text:p>"
+                                                         : repeated(kind.open, depth) + "<text:p>innermost</text:p>" + repeated(kind.close, depth), "", "", opens);
+                if (!opens) continue;
+                bool found = nested.ToPlainText().find("innermost") != std::string::npos;
+                auto search = [&](const std::vector<RichDocBlock>& blocks) {
+                    for (const RichDocBlock& block : blocks) {
+                        if (UCRichDocument::ConcatenateRunText(block.runs).find("innermost") != std::string::npos) found = true;
+                    }
+                };
+                for (const RichTextFrame& frame : nested.frames) search(frame.blocks);
+                for (const RichNote& note : nested.notes) search(note.blocks);
+                CHECK_MSG(found || (elements == 450 && !kind.wordsStay),
+                          "odt: the text in " + std::to_string(depth) + " of " + kind.open + " is not read");
+            }
+        }
+
+        // A field in hidden text shows nothing, and the text before it stays
+        // text (it was taken for the field).
+        const UCRichDocument hidden = read("<text:p>shown<text:span text:style-name=\"H\"><text:page-number>7</text:page-number></text:span></text:p>",
+            "<style:style style:name=\"H\" style:family=\"text\"><style:text-properties text:display=\"none\"/></style:style>");
+        CHECK(hidden.blocks.size() == 1 && hidden.blocks[0].runs.size() == 1);
+        if (hidden.blocks.size() == 1 && hidden.blocks[0].runs.size() == 1) {
+            CHECK(hidden.blocks[0].runs[0].text == "shown" && hidden.blocks[0].runs[0].field == RichTextRun::Field::Plain);
+        }
+
+        // One formula and one chart, shown twice.
+        const std::string frame = "<draw:frame svg:width=\"8cm\" svg:height=\"5cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>";
+        const UCRichDocument formulas = read("<text:p>" + frame + " and " + frame + "</text:p>", "", "<math><mi>x</mi></math>");
+        CHECK(formulas.ToPlainText().find("x") != formulas.ToPlainText().rfind("x"));
+        const UCRichDocument charts = read("<text:p>" + frame + " and " + frame + "</text:p>", "",
+            "<office:document-content><office:body><office:chart><chart:chart chart:class=\"chart:bar\"><chart:plot-area>"
+            "<chart:series chart:values-cell-range-address=\"t.$A$1:.$A$2\"/></chart:plot-area><table:table>"
+            "<table:table-row><table:table-cell office:value=\"4\"/></table:table-row><table:table-row><table:table-cell office:value=\"2\"/></table:table-row>"
+            "</table:table></chart:chart></office:chart></office:body></office:document-content>");
+        int shown = 0;
+        for (const RichTextFrame& one : charts.frames) {
+            if (one.chart.kind == RichChart::Kind::NoChart) continue;
+            ++shown;
+            CHECK(one.chart.series.size() == 1 && one.chart.series[0].values == (std::vector<double>{4, 2}) && one.shapes.size() == 1);
+        }
+        CHECK_MSG(shown == 2, "odt: one chart in two frames is shown " + std::to_string(shown) + " times");
+
+        // A list of 2500 items is numbered to its end, and so that no item's
+        // number has to be counted back to the first.
+        const std::string listStyle = "<text:list-style style:name=\"L\"><text:list-level-style-number text:level=\"1\" style:num-format=\"1\"/></text:list-style>";
+        const UCRichDocument list = read("<text:list text:style-name=\"L\">" + repeated("<text:list-item><text:p>x</text:p></text:list-item>", 2500) + "</text:list>", listStyle);
+        CHECK(list.blocks.size() == 2500);
+        int stated = 0;
+        for (size_t i = 0; i < list.blocks.size(); ++i) {
+            stated += list.blocks[i].listStartNumber > 0 ? 1 : 0;
+            if (RichDocOrderedItemNumber(list.blocks, i) == static_cast<int>(i) + 1) continue;
+            CHECK_MSG(false, "odt: item " + std::to_string(i + 1) + " has the number " + std::to_string(RichDocOrderedItemNumber(list.blocks, i)));
+            break;
+        }
+        CHECK_MSG(stated == 2, "odt: " + std::to_string(stated) + " of 2500 items state their number");
     }
 
     // A table of few cells that claims a vast grid: 30000 rows of one cell

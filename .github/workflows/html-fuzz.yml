@@ -8,8 +8,8 @@ name: Fuzz
 #     viewer render goes through this code;
 #   - the Vector plug-in's Adobe Illustrator, DXF, DWG, EMF and WMF readers:
 #     a drawing somebody sent;
-#   - the Word readers, .docx and the .doc of Word 97-2003: a letter in the
-#     mail;
+#   - the Word readers, .docx, the .doc of Word 97-2003 and OpenDocument
+#     text (.odt): a letter in the mail;
 #   - the QOI image decoder and the zip package reader every packaged
 #     document (.odg, .docx, .xlsx, .epub) is opened with;
 #   - VirtualFS's archive reader (over libarchive) and the stream
@@ -71,8 +71,7 @@ on:
       - 'UltraCanvas/include/UltraCanvasZipPackage.h'
       - 'UltraCanvas/third_party/miniz/**'
       # The Word readers and what they are compiled with
-      # (WORD_READER_FUZZ_SOURCES); the OpenDocument, LaTeX and encryption
-      # code is only linked.
+      # (WORD_READER_FUZZ_SOURCES); the LaTeX code is only linked.
       - 'UltraCanvas/Plugins/Documents/Word/**'
       - 'UltraCanvas/include/Plugins/Documents/Word/**'
       - 'UltraCanvas/core/UltraCanvasRichDocument.cpp'
@@ -82,6 +81,10 @@ on:
       - 'UltraCanvas/core/UltraCanvasCompoundFile.cpp'
       - 'UltraCanvas/include/UltraCanvasCompoundFile.h'
       - 'UltraCanvas/core/UltraCanvasOfficeEncryption.cpp'
+      - 'UltraCanvas/core/UltraCanvasOdfChart.cpp'
+      - 'UltraCanvas/include/UltraCanvasOdfChart.h'
+      - 'UltraCanvas/core/UltraCanvasOdfEncryption.cpp'
+      - 'UltraCanvas/include/UltraCanvasOdfEncryption.h'
       - 'Tests/OfficeSvgPngCopyStandIn.cpp'
       # VirtualFS and its bridge (FUZZ_VFS_SOURCES).
       - 'VirtualFS/**'
@@ -163,6 +166,9 @@ jobs:
             max_len: 65536
           - target: DocReader
             corpus: doc
+            max_len: 65536
+          - target: OdtReader
+            corpus: odt
             max_len: 65536
           - target: ArchiveReader
             corpus: archive

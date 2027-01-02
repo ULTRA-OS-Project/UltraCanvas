@@ -13,6 +13,7 @@
 #include <functional>
 #include <optional>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -596,12 +597,13 @@ public:
     // Makes the next item of that list and level take `number`.
     void Restart(const std::string& listKey, int level, int number);
     // Stores `number` on the ordered item at `index` when the renderer's own
-    // count (RichDocOrderedItemNumber) would show something else.
+    // count (RichDocOrderedItemNumber) would show something else, and at
+    // least once in a thousand items, so that count never goes back far.
     static void Apply(std::vector<RichDocBlock>& blocks, size_t index, int number);
 
 private:
     struct Counter { int value = 0; bool started = false; int restartAt = 0; };
-    std::vector<std::pair<std::string, std::vector<Counter>>> lists_;
+    std::map<std::string, std::vector<Counter>> lists_;
     std::vector<Counter>& LevelsOf(const std::string& listKey);
 };
 
@@ -1171,7 +1173,7 @@ public:
     // what a frame holds beside the chart's data (RichTextFrame::shapes), for
     // a consumer without the chart engine. The words are text frames added to
     // `frames` (pass the document's). False, and no shapes, for a chart with
-    // nothing to show or a box under 40 points.
+    // nothing to show or a box under 40 points. No more than 20,000 shapes.
     static bool ChartAsShapes(const RichChart& chart, float width, float height,
                               std::vector<RichTextFrame>& frames, RichShape& group);
     // The runs' text as one string: each run's text, preceded by a '\n' for

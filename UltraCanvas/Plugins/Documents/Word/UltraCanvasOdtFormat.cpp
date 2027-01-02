@@ -35,7 +35,10 @@ namespace UltraCanvas {
 
 using WordFormatInternal::EscapeXml;
 using WordFormatInternal::MathBlockAsParagraph;
+using WordFormatInternal::kMaxSharedName;
+using WordFormatInternal::NestingLevel;
 using WordFormatInternal::ParseLengthPt;
+using WordFormatInternal::SharedText;
 using WordFormatInternal::ToLower;
 
 namespace {
@@ -157,15 +160,24 @@ std::string StyleIdToOdfName(const std::string& id) {
     return out;
 }
 
+// `text` with every `from` in it replaced by `to`, in one pass.
+std::string ReplaceAll(const std::string& text, const std::string& from, const std::string& to) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t at = 0;;) {
+        const size_t next = text.find(from, at);
+        out.append(text, at, next == std::string::npos ? next : next - at);
+        if (next == std::string::npos) return out;
+        out += to;
+        at = next + from.size();
+    }
+}
+
 // Matches "Heading_20_3" / "Heading 3" / "heading3" style names (ODF encodes
 // a space in style names as "_20_"). Returns 1..6 or 0.
 int HeadingLevelFromStyleName(const std::string& styleName) {
-    std::string name = WordFormatInternal::ToLower(styleName);
     // Decode the ODF space escape first — its digit would fool the scan below.
-    size_t esc;
-    while ((esc = name.find("_20_")) != std::string::npos) {
-        name.replace(esc, 4, " ");
-    }
+    const std::string name = ReplaceAll(WordFormatInternal::ToLower(styleName), "_20_", " ");
     size_t pos = name.find("heading");
     if (pos == std::string::npos) return 0;
     size_t digit = name.find_first_of("123456789", pos);
@@ -341,6 +353,39 @@ public:
 private:
     UCZipPackageReader zip_;
     UCRichDocument* doc_ = nullptr;
+
+    // ===== LIMITS =====
+    // What a damaged or a hostile file can ask for, far past what a document
+    // has: the file is then read without the rest of it.
+
+    // Spaces one text:s stands for (Writer's own limit).
+    static constexpr int kMaxSpaces = 65535;
+    // List levels (ODF's own, and Writer's).
+    static constexpr int kMaxListLevels = 10;
+    // Comments whose ranges one text is in.
+    static constexpr size_t kMaxOpenComments = 256;
+    // What all runs together copy from elsewhere in the file - the spaces of
+    // text:s, a link's target, a deleted text, a formula - and how much XML
+    // all embedded objects together are.
+    static constexpr size_t kMaxCopied = 64u * 1024u * 1024u;
+    static constexpr size_t kMaxObjectXml = 256u * 1024u * 1024u;
+    size_t copiesLeft_ = kMaxCopied;
+    size_t objectXmlLeft_ = kMaxObjectXml;
+    // Containers in containers: sections, lists, tables, boxes, notes, spans.
+    // tinyxml2 reads 500 elements deep, and a thread may have 512 KB of stack.
+    // A paragraph takes more of it than the others: text boxes and notes are
+    // read some 16 deep.
+    static constexpr int kMaxNesting = 80;
+    static constexpr int kParagraphLevels = 3;
+    int nesting_ = 0;
+
+    // Whether `bytes` more may be copied; takes them when they may.
+    bool TakeCopies(size_t bytes) {
+        if (bytes > copiesLeft_) return false;
+        copiesLeft_ -= bytes;
+        return true;
+    }
+
     // Page breaks (fo:break-before/after="page") only take effect for
     // paragraphs in the main text flow. A paragraph carrying that property
     // inside a positioned frame, text box, table cell or header/footer does
@@ -369,15 +414,17 @@ private:
         struct PageStyle { int furniture = -1; float top = -1.0f, bottom = -1.0f, headerTop = -1.0f, footerBottom = -1.0f; };
         std::map<std::string, PageStyle> known;
         known[firstMasterName_] = PageStyle{};
+        std::map<std::string, tinyxml2::XMLElement*> masterByName;
+        for (auto* page = masters->FirstChildElement("style:master-page"); page;
+             page = page->NextSiblingElement("style:master-page")) {
+            masterByName.emplace(Attr(page, "style:name"), page);          // the first of a name
+        }
         auto styleFor = [&](const std::string& name) -> const PageStyle* {
             auto found = known.find(name);
             if (found != known.end()) return &found->second;
-            tinyxml2::XMLElement* master = nullptr;
-            for (auto* page = masters->FirstChildElement("style:master-page"); page;
-                 page = page->NextSiblingElement("style:master-page")) {
-                if (name == Attr(page, "style:name")) { master = page; break; }
-            }
-            if (!master) return nullptr;
+            auto named = masterByName.find(name);
+            if (named == masterByName.end()) return nullptr;
+            tinyxml2::XMLElement* master = named->second;
             PageStyle style;
             RichSectionFurniture own;
             ParseMasterPage(master, own.pages);
@@ -459,7 +506,7 @@ private:
             const size_t digit = candidate.find_last_of("123456789");
             if (digit != std::string::npos) { level = candidate[digit] - '0'; break; }
         }
-        if (level <= 0) level = 1 + static_cast<int>(std::lround(std::max(0.0f, block.leftIndentPt) / 12.0f));
+        if (level <= 0) level = 1 + static_cast<int>(std::lround(std::clamp(block.leftIndentPt, 0.0f, 120.0f) / 12.0f));
         block.tocLevel = std::clamp(level, 1, 9);
         std::string target;
         for (const RichTextRun& run : block.runs) {
@@ -506,6 +553,7 @@ private:
     // Page styles: the styles part's root, the master page the document
     // starts on and the one in force, and the blocks at which another starts.
     tinyxml2::XMLElement* stylesRoot_ = nullptr;
+    std::map<std::string, tinyxml2::XMLElement*> pageLayouts_;   // style:page-layout, by name
     std::string firstMasterName_, currentMasterName_;
     std::vector<std::pair<size_t, std::string>> masterStarts_;
     std::map<std::string, float> columnWidths_;
@@ -553,7 +601,7 @@ private:
         float spaceBeforePt = -1.0f, spaceAfterPt = -1.0f;     // fo:margin-top / -bottom; < 0 = not stated
     };
     std::map<std::string, TablePlacement> tablePlacements_;    // table style -> width, position
-    std::vector<std::string> columnDefaultCellStyles_;         // of the table being read
+    std::vector<const char*> columnDefaultCellStyles_;         // of the table being read; names in its XML
     bool cellLineMultiples_ = false;                           // a cell's proportional line height is every line's
     std::map<std::string, std::string> fontFamilies_;          // font-face name -> family
     bool tabsRelativeToIndent_ = true;                         // Writer's default
@@ -571,6 +619,12 @@ private:
         return v ? v : "";
     }
 
+    // A style's name, font or colour, of which everything in that style has a
+    // copy (WordFormatInternal::SharedText).
+    static std::string NameAttr(const tinyxml2::XMLElement* e, const char* name) {
+        return SharedText(Attr(e, name), kMaxSharedName);
+    }
+
     // style:font-name refers to a font-face declaration, whose name is only a
     // key ("Liberation Sans1", "StarSymbol1"); the family is its
     // svg:font-family, possibly quoted and with fallbacks after a comma.
@@ -581,12 +635,9 @@ private:
             std::string family = Attr(face, "svg:font-family");
             size_t comma = family.find(',');
             if (comma != std::string::npos) family.resize(comma);
-            while (!family.empty() && (family.front() == '\'' || family.front() == '"' || family.front() == ' ')) {
-                family.erase(family.begin());
-            }
-            while (!family.empty() && (family.back() == '\'' || family.back() == '"' || family.back() == ' ')) {
-                family.pop_back();
-            }
+            const size_t first = family.find_first_not_of("'\" ");
+            if (first == std::string::npos) continue;
+            family = SharedText(family.substr(first, family.find_last_not_of("'\" ") - first + 1), kMaxSharedName);
             std::string name = Attr(face, "style:name");
             if (!name.empty() && !family.empty()) fontFamilies_[name] = family;
         }
@@ -602,7 +653,7 @@ private:
         while (tokens >> token) {
             const std::string lower = WordFormatInternal::ToLower(token);
             if (lower == "none" || lower == "hidden") none = true;
-            else if (!lower.empty() && lower[0] == '#') border.color = token;
+            else if (!lower.empty() && lower[0] == '#') border.color = SharedText(token, kMaxSharedName);
             else if (lower == "thin") width = 0.75f;
             else if (lower == "medium") width = 1.5f;
             else if (lower == "thick") width = 3.0f;
@@ -630,7 +681,7 @@ private:
         format.borderBottom = side("fo:border-bottom");
         format.borderLeft = side("fo:border-left");
         format.borderRight = side("fo:border-right");
-        std::string background = Attr(props, "fo:background-color");
+        std::string background = NameAttr(props, "fo:background-color");
         if (!background.empty() && background != "transparent") format.backgroundColor = background;
         const std::string vertical = Attr(props, "style:vertical-align");
         format.verticalAlign = vertical == "middle" ? RichVerticalAlign::Middle
@@ -674,7 +725,7 @@ private:
         // Frame and fill. Any of them stated replaces the inherited set.
         const std::string all = Attr(pp, "fo:border");
         const char* sides[4] = {"fo:border-top", "fo:border-bottom", "fo:border-left", "fo:border-right"};
-        const std::string background = Attr(pp, "fo:background-color");
+        const std::string background = NameAttr(pp, "fo:background-color");
         bool anyBorder = !all.empty();
         for (const char* side : sides) anyBorder = anyBorder || pp->Attribute(side);
         if (anyBorder || !background.empty()) {
@@ -687,7 +738,7 @@ private:
         }
         if (!lineHeight.empty() && lineHeight.back() == '%') {
             float percent = 0.0f;
-            if (TryParseFloat(lineHeight.substr(0, lineHeight.size() - 1), percent) && percent > 0) {
+            if (TryParseFloat(lineHeight.substr(0, lineHeight.size() - 1), percent) && percent > 0 && std::isfinite(percent)) {
                 props.lineSpacing = percent / 100.0f;
             }
         } else if (lineHeight == "normal") {
@@ -696,7 +747,7 @@ private:
         if (auto* stops = pp->FirstChildElement("style:tab-stops")) {
             props.hasTabStops = true;
             props.tabStops.clear();
-            for (auto* stop = stops->FirstChildElement("style:tab-stop"); stop;
+            for (auto* stop = stops->FirstChildElement("style:tab-stop"); stop && props.tabStops.size() < WordFormatInternal::kMaxTabStops;
                  stop = stop->NextSiblingElement("style:tab-stop")) {
                 RichTabStop tab;
                 tab.positionPt = ParseLengthPt(Attr(stop, "style:position"));
@@ -773,7 +824,7 @@ private:
             double rotation = 0.0;
             const size_t ends = WordFormatInternal::ReadNumberAt(rotationText, 0, rotation);
             if (rotationText.substr(ends).find("deg") == std::string::npos) rotation /= 10.0;
-            rotation = std::fmod(rotation, 180.0);
+            rotation = std::isfinite(rotation) ? std::fmod(rotation, 180.0) : 0.0;
             if (rotation < 0.0) rotation += 180.0;
             const int nearest = static_cast<int>(std::lround(rotation / 45.0)) % 4;   // 0, 45, 90, 135
             const std::string style = Attr(element, "draw:style");
@@ -805,7 +856,7 @@ private:
             const std::string unit = angleText.substr(ends);
             if (unit.find("grad") != std::string::npos) angle *= 0.9;
             else if (unit.find("rad") != std::string::npos) angle *= 180.0 / 3.14159265358979323846;
-            double turn = std::fmod(90.0 - angle, 360.0);
+            double turn = std::isfinite(angle) ? std::fmod(90.0 - angle, 360.0) : 90.0;
             if (turn < 0.0) turn += 360.0;
             gradient.angleDeg = static_cast<float>(turn);
             if (kind == "linear" || kind.empty()) {
@@ -836,14 +887,14 @@ private:
                 // What a drawn shape states nothing about falls back to.
                 if (auto* graphic = style->FirstChildElement("style:graphic-properties")) {
                     GraphicPlacement& fallback = defaultGraphic_;
-                    fallback.fill = Attr(graphic, "draw:fill");
-                    fallback.fillColor = Attr(graphic, "draw:fill-color");
-                    fallback.stroke = Attr(graphic, "draw:stroke");
-                    fallback.strokeColor = Attr(graphic, "svg:stroke-color");
-                    fallback.strokeWidth = Attr(graphic, "svg:stroke-width");
-                    fallback.shadowOffsetX = Attr(graphic, "draw:shadow-offset-x");
-                    fallback.shadowOffsetY = Attr(graphic, "draw:shadow-offset-y");
-                    fallback.shadowColor = Attr(graphic, "draw:shadow-color");
+                    fallback.fill = NameAttr(graphic, "draw:fill");
+                    fallback.fillColor = NameAttr(graphic, "draw:fill-color");
+                    fallback.stroke = NameAttr(graphic, "draw:stroke");
+                    fallback.strokeColor = NameAttr(graphic, "svg:stroke-color");
+                    fallback.strokeWidth = NameAttr(graphic, "svg:stroke-width");
+                    fallback.shadowOffsetX = NameAttr(graphic, "draw:shadow-offset-x");
+                    fallback.shadowOffsetY = NameAttr(graphic, "draw:shadow-offset-y");
+                    fallback.shadowColor = NameAttr(graphic, "draw:shadow-color");
                 }
                 continue;
             }
@@ -963,16 +1014,16 @@ private:
             }
             std::string display = Attr(tp, "text:display");
             if (!display.empty()) props.hidden = (display == "none") ? 1 : 0;
-            props.color = Attr(tp, "fo:color");
-            props.fontFamily = FamilyForFontName(Attr(tp, "style:font-name"));
-            if (props.fontFamily.empty()) props.fontFamily = Attr(tp, "fo:font-family");
+            props.color = NameAttr(tp, "fo:color");
+            props.fontFamily = FamilyForFontName(NameAttr(tp, "style:font-name"));
+            if (props.fontFamily.empty()) props.fontFamily = NameAttr(tp, "fo:font-family");
             props.fontSizePt = ParseLengthPt(Attr(tp, "fo:font-size"));
             const std::string tracking = Attr(tp, "fo:letter-spacing");
             if (tracking == "normal") props.letterSpacingPt = 0.0f;
             else if (!tracking.empty()) props.letterSpacingPt = ParseLengthPt(tracking);
             // A character background is a highlight; "transparent" says
             // explicitly that there is none.
-            props.highlight = Attr(tp, "fo:background-color");
+            props.highlight = NameAttr(tp, "fo:background-color");
         }
         if (auto* pp = style->FirstChildElement("style:paragraph-properties")) {
             std::string align = Attr(pp, "fo:text-align");
@@ -1009,8 +1060,8 @@ private:
                 continue;
             }
             OdtTextProps props;
-            props.parentStyleName = Attr(style, "style:parent-style-name");
-            props.masterPageName = Attr(style, "style:master-page-name");
+            props.parentStyleName = NameAttr(style, "style:parent-style-name");
+            props.masterPageName = NameAttr(style, "style:master-page-name");
             ReadTextAndParagraphProps(style, props);
             props.paragraphFamily = std::string(Attr(style, "style:family")) == "paragraph";
             std::string name = Attr(style, "style:name");
@@ -1043,39 +1094,39 @@ private:
             }
             if (auto* graphic = style->FirstChildElement("style:graphic-properties")) {
                 GraphicPlacement placement;
-                placement.parent = Attr(style, "style:parent-style-name");
-                placement.wrap = Attr(graphic, "style:wrap");
-                placement.runThrough = Attr(graphic, "style:run-through");
-                placement.horizontalPos = Attr(graphic, "style:horizontal-pos");
-                placement.horizontalRel = Attr(graphic, "style:horizontal-rel");
-                placement.verticalPos = Attr(graphic, "style:vertical-pos");
-                placement.verticalRel = Attr(graphic, "style:vertical-rel");
-                placement.fill = Attr(graphic, "draw:fill");
-                placement.fillColor = Attr(graphic, "draw:fill-color");
-                placement.backgroundColor = Attr(graphic, "fo:background-color");
-                placement.border = Attr(graphic, "fo:border");
-                placement.stroke = Attr(graphic, "draw:stroke");
-                placement.strokeColor = Attr(graphic, "svg:stroke-color");
-                placement.strokeWidth = Attr(graphic, "svg:stroke-width");
-                placement.padding = Attr(graphic, "fo:padding");
-                placement.minHeight = Attr(graphic, "fo:min-height");
-                placement.strokeDash = Attr(graphic, "draw:stroke-dash");
-                placement.shadow = Attr(graphic, "draw:shadow");
-                placement.shadowOffsetX = Attr(graphic, "draw:shadow-offset-x");
-                placement.shadowOffsetY = Attr(graphic, "draw:shadow-offset-y");
-                placement.shadowColor = Attr(graphic, "draw:shadow-color");
-                placement.shadowOpacity = Attr(graphic, "draw:shadow-opacity");
-                placement.shadowBlur = Attr(graphic, "draw:shadow-blur");
-                if (placement.shadowBlur.empty()) placement.shadowBlur = Attr(graphic, "loext:shadow-blur");
-                placement.markerStart = Attr(graphic, "draw:marker-start");
-                placement.markerEnd = Attr(graphic, "draw:marker-end");
-                placement.textAreaVertical = Attr(graphic, "draw:textarea-vertical-align");
-                placement.paddingLeft = Attr(graphic, "fo:padding-left");
-                placement.fillGradientName = Attr(graphic, "draw:fill-gradient-name");
-                placement.fillHatchName = Attr(graphic, "draw:fill-hatch-name");
-                placement.fillHatchSolid = Attr(graphic, "draw:fill-hatch-solid");
-                placement.fillImageName = Attr(graphic, "draw:fill-image-name");
-                placement.repeat = Attr(graphic, "style:repeat");
+                placement.parent = NameAttr(style, "style:parent-style-name");
+                placement.wrap = NameAttr(graphic, "style:wrap");
+                placement.runThrough = NameAttr(graphic, "style:run-through");
+                placement.horizontalPos = NameAttr(graphic, "style:horizontal-pos");
+                placement.horizontalRel = NameAttr(graphic, "style:horizontal-rel");
+                placement.verticalPos = NameAttr(graphic, "style:vertical-pos");
+                placement.verticalRel = NameAttr(graphic, "style:vertical-rel");
+                placement.fill = NameAttr(graphic, "draw:fill");
+                placement.fillColor = NameAttr(graphic, "draw:fill-color");
+                placement.backgroundColor = NameAttr(graphic, "fo:background-color");
+                placement.border = NameAttr(graphic, "fo:border");
+                placement.stroke = NameAttr(graphic, "draw:stroke");
+                placement.strokeColor = NameAttr(graphic, "svg:stroke-color");
+                placement.strokeWidth = NameAttr(graphic, "svg:stroke-width");
+                placement.padding = NameAttr(graphic, "fo:padding");
+                placement.minHeight = NameAttr(graphic, "fo:min-height");
+                placement.strokeDash = NameAttr(graphic, "draw:stroke-dash");
+                placement.shadow = NameAttr(graphic, "draw:shadow");
+                placement.shadowOffsetX = NameAttr(graphic, "draw:shadow-offset-x");
+                placement.shadowOffsetY = NameAttr(graphic, "draw:shadow-offset-y");
+                placement.shadowColor = NameAttr(graphic, "draw:shadow-color");
+                placement.shadowOpacity = NameAttr(graphic, "draw:shadow-opacity");
+                placement.shadowBlur = NameAttr(graphic, "draw:shadow-blur");
+                if (placement.shadowBlur.empty()) placement.shadowBlur = NameAttr(graphic, "loext:shadow-blur");
+                placement.markerStart = NameAttr(graphic, "draw:marker-start");
+                placement.markerEnd = NameAttr(graphic, "draw:marker-end");
+                placement.textAreaVertical = NameAttr(graphic, "draw:textarea-vertical-align");
+                placement.paddingLeft = NameAttr(graphic, "fo:padding-left");
+                placement.fillGradientName = NameAttr(graphic, "draw:fill-gradient-name");
+                placement.fillHatchName = NameAttr(graphic, "draw:fill-hatch-name");
+                placement.fillHatchSolid = NameAttr(graphic, "draw:fill-hatch-solid");
+                placement.fillImageName = NameAttr(graphic, "draw:fill-image-name");
+                placement.repeat = NameAttr(graphic, "style:repeat");
                 if (!name.empty()) graphicStyles_[name] = placement;
             }
             if (auto* rp = style->FirstChildElement("style:table-row-properties")) {
@@ -1109,7 +1160,7 @@ private:
              style = style->NextSiblingElement("style:style")) {
             const std::string family = Attr(style, "style:family");
             if (family != "paragraph" && family != "text") continue;
-            const std::string name = Attr(style, "style:name");
+            const std::string name = NameAttr(style, "style:name");   // every paragraph of it names it
             auto found = styles_.find(name);
             if (name.empty() || found == styles_.end()) continue;
             const OdtTextProps& own = found->second;
@@ -1177,7 +1228,8 @@ private:
             for (auto* level = ls->FirstChildElement(); level;
                  level = level->NextSiblingElement()) {
                 std::string tag = level->Name() ? level->Name() : "";
-                int levelNum = level->IntAttribute("text:level", 1);
+                const int levelNum = level->IntAttribute("text:level", 1);
+                if (levelNum < 1 || levelNum > kMaxListLevels) continue;
                 ListLevelLabel& label = listLabels_[name][levelNum];
                 if (tag == "text:list-level-style-number") {
                     listStyles_[name][levelNum] = true;
@@ -1193,11 +1245,11 @@ private:
                         if (k < levelNum) templ += ".";
                     }
                     templ += Attr(level, "style:num-suffix");
-                    label.numberTemplate = templ;
+                    label.numberTemplate = SharedText(std::move(templ));
                 } else if (tag == "text:list-level-style-bullet"
                            || tag == "text:list-level-style-image") {
                     listStyles_[name][levelNum] = false;
-                    label.bulletText = Attr(level, "text:bullet-char");
+                    label.bulletText = SharedText(Attr(level, "text:bullet-char"));
                     // A bullet from a symbol font (Wingdings "§", Symbol "·")
                     // is the character that font draws there.
                     auto* textProps = level->FirstChildElement("style:text-properties");
@@ -1256,19 +1308,26 @@ private:
         if (!props.highlight.empty() && props.highlight != "transparent") run.highlightColor = props.highlight;
     }
 
+    std::map<std::string, int> mediaByPath_;      // a picture used again is loaded once
+
     int LoadPicture(const std::string& href) {
         // Producers write both "Pictures/x.png" and "./Pictures/x.png";
         // external (linked, not embedded) pictures cannot be loaded.
         std::string path = href;
         if (path.rfind("./", 0) == 0) path = path.substr(2);
         if (path.empty() || path.find("://") != std::string::npos) return -1;
+        auto loaded = mediaByPath_.find(path);
+        if (loaded != mediaByPath_.end()) return loaded->second;
+        int& index = mediaByPath_[path];
+        index = -1;
         std::vector<uint8_t> bytes;
         if (!zip_.ReadEntry(path, bytes)) return -1;
         std::string name = path;
         size_t slash = name.find_last_of('/');
         if (slash != std::string::npos) name = name.substr(slash + 1);
-        return doc_->AddMedia(name, UCRichDocument::MimeTypeForImageName(name),
-                              std::move(bytes));
+        index = doc_->AddMedia(name, UCRichDocument::MimeTypeForImageName(name),
+                               std::move(bytes));
+        return index;
     }
 
     // State for one paragraph while its inline content is being collected.
@@ -1326,18 +1385,19 @@ private:
             }
         }
         if (text.empty()) return;
-        AppendRun(ctx, text, props, linkTarget);
+        (void)AppendRun(ctx, text, props, linkTarget);
         ctx.endsInCollapsibleSpace = text.back() == ' ';
     }
 
-    void AppendRun(InlineContext& ctx, const std::string& text, const OdtTextProps& props,
+    // False when there is nothing to show.
+    bool AppendRun(InlineContext& ctx, const std::string& text, const OdtTextProps& props,
                    const std::string& linkTarget) {
-        if (text.empty()) return;
-        if (props.hidden == 1) return;   // hidden text must not render
+        if (text.empty()) return false;
+        if (props.hidden == 1) return false;   // hidden text must not render
         ctx.endsInCollapsibleSpace = false;
         RichTextRun run;
         run.text = text;
-        run.linkTarget = linkTarget;
+        if (TakeCopies(linkTarget.size())) run.linkTarget = linkTarget;
         ApplyPropsToRun(run, props);
         if (ctx.boldParagraph && props.bold == 0) run.notBold = true;
         run.lineBreakBefore = ctx.pendingLineBreak;
@@ -1348,6 +1408,7 @@ private:
             run.revision = activeInsertion_;
         }
         ctx.runs.push_back(std::move(run));
+        return true;
     }
 
     // Tracked changes: text:tracked-changes lists each changed region -
@@ -1364,6 +1425,10 @@ private:
 
     void LoadTrackedChanges(tinyxml2::XMLElement* changes) {
         if (!changes) return;
+        std::map<std::pair<std::string, std::string>, int> known;      // who and when -> revision
+        for (size_t i = 0; i < doc_->revisions.size(); i++) {
+            known[{doc_->revisions[i].author, doc_->revisions[i].date}] = static_cast<int>(i);
+        }
         for (auto* region = changes->FirstChildElement("text:changed-region"); region;
              region = region->NextSiblingElement("text:changed-region")) {
             std::string id = Attr(region, "text:id");
@@ -1381,23 +1446,16 @@ private:
                 if (auto* creator = info->FirstChildElement("dc:creator")) author = ElementText(creator);
                 if (auto* when = info->FirstChildElement("dc:date")) date = ElementText(when);
             }
-            out.revision = -1;
-            for (size_t i = 0; i < doc_->revisions.size(); i++) {
-                if (doc_->revisions[i].author == author && doc_->revisions[i].date == date) out.revision = static_cast<int>(i);
-            }
-            if (out.revision < 0) {
-                doc_->revisions.push_back({author, date});
-                out.revision = static_cast<int>(doc_->revisions.size()) - 1;
-            }
+            const auto [revision, isNew] = known.try_emplace({author, date}, static_cast<int>(doc_->revisions.size()));
+            if (isNew) doc_->revisions.push_back({author, date});
+            out.revision = revision->second;
             if (out.deletion) {
                 bool first = true;
                 for (auto* p = change->FirstChildElement(); p; p = p->NextSiblingElement()) {
                     const std::string tag = p->Name() ? p->Name() : "";
                     if (tag != "text:p" && tag != "text:h") continue;
                     if (!first) out.deletedText += " ";
-                    std::string line = ElementText(p);
-                    for (size_t at; (at = line.find(kKeptWhitespace)) != std::string::npos;) line.replace(at, 3, " ");
-                    out.deletedText += line;
+                    out.deletedText += ReplaceAll(ElementText(p), kKeptWhitespace, " ");
                     first = false;
                 }
             }
@@ -1431,64 +1489,77 @@ private:
             const std::string tag = p->Name() ? p->Name() : "";
             if (tag != "text:p" && tag != "text:h") continue;
             if (!first) comment.text += "\n";
-            std::string line = ElementText(p);
-            for (size_t at; (at = line.find(kKeptWhitespace)) != std::string::npos;) line.replace(at, 3, " ");
-            comment.text += line;
+            comment.text += ReplaceAll(ElementText(p), kKeptWhitespace, " ");
             first = false;
         }
         doc_->comments.push_back(std::move(comment));
         const int index = static_cast<int>(doc_->comments.size()) - 1;
         const std::string name = Attr(annotation, "office:name");
         if (name.empty()) pointAnnotation_ = index;
-        else activeAnnotations_.emplace_back(name, index);
+        else if (activeAnnotations_.size() < kMaxOpenComments) activeAnnotations_.emplace_back(name, index);
     }
 
-    // Embedded formula objects live as sub-documents inside the package
-    // (e.g. "Object 1/content.xml" holding MathML). Converted formulas are
-    // appended as $latex$ text so the markdown pipeline can render them.
-    bool ParseFormulaObject(tinyxml2::XMLElement* frame, const OdtTextProps& props,
-                            const std::string& linkTarget, InlineContext& ctx) {
+    // An embedded object ("Object 1/content.xml" in the package): a formula's
+    // MathML or a chart, read once for all the frames that show it.
+    struct EmbeddedObject {
+        std::string latex;                     // a formula, "" for anything else
+        RichChart chart;
+        bool isChart = false;
+    };
+    std::map<std::string, EmbeddedObject> objects_;       // by path
+    WordFormatInternal::ChartShapes charts_;
+
+    // The object a frame shows, or null for none that can be read.
+    const EmbeddedObject* LoadObject(tinyxml2::XMLElement* frame) {
         auto* object = frame->FirstChildElement("draw:object");
-        if (!object) return false;
+        if (!object) return nullptr;
         std::string href = Attr(object, "xlink:href");
         if (href.rfind("./", 0) == 0) href = href.substr(2);
-        if (href.empty()) return false;
+        if (href.empty()) return nullptr;
+        auto loaded = objects_.find(href);
+        if (loaded != objects_.end()) return &loaded->second;
+        EmbeddedObject& out = objects_[href];
         std::string contentXml;
-        if (!zip_.ReadEntry(href + "/content.xml", contentXml)
-            && !zip_.ReadEntry(href, contentXml)) {
-            return false;
-        }
+        const bool folder = zip_.ReadEntry(href + "/content.xml", contentXml);
+        if (!folder && !zip_.ReadEntry(href, contentXml)) return &out;
+        if (contentXml.size() > objectXmlLeft_) return &out;
+        objectXmlLeft_ -= contentXml.size();
+        out.latex = FormulaOf(contentXml);
+        if (!out.latex.empty() || !folder) return &out;
+        out.isChart = ReadOdfChartObject(contentXml, out.chart);   // UltraCanvasOdfChart
+        return &out;
+    }
+
+    // MathML as LaTeX; "" for XML that is no formula.
+    static std::string FormulaOf(const std::string& contentXml) {
         tinyxml2::XMLDocument mathDoc;
-        if (mathDoc.Parse(contentXml.c_str()) != tinyxml2::XML_SUCCESS) return false;
+        if (mathDoc.Parse(contentXml.c_str()) != tinyxml2::XML_SUCCESS) return "";
         auto* root = mathDoc.RootElement();
-        if (!root) return false;
-        std::string rootName = root->Name() ? root->Name() : "";
+        if (!root) return "";
+        const std::string rootName = root->Name() ? root->Name() : "";
         if (rootName != "math" && rootName != "math:math"
             && rootName.rfind(":math") == std::string::npos) {
-            return false;
+            return "";
         }
-        std::string latex = WordMath::MathMLToLatex(root);
-        if (latex.empty()) return false;
-        AppendRun(ctx, "$" + latex + "$", props, linkTarget);
+        return WordMath::MathMLToLatex(root);
+    }
+
+    // Converted formulas are appended as $latex$ text so the markdown
+    // pipeline can render them.
+    bool ParseFormulaObject(const EmbeddedObject& object, const OdtTextProps& props,
+                            const std::string& linkTarget, InlineContext& ctx) {
+        if (object.latex.empty()) return false;
+        if (TakeCopies(object.latex.size())) AppendRun(ctx, "$" + object.latex + "$", props, linkTarget);
         return true;
     }
 
-    // An embedded chart object ("Object 1/content.xml" holding a
-    // chart:chart): its class, its series' ranges in the chart's own table
-    // and their styles become the frame's chart (RichTextFrame::chart), with
-    // the same chart as drawn shapes beside it. A class this model has no
-    // kind for is left to the object's replacement picture.
-    bool ParseChartObject(tinyxml2::XMLElement* frame, InlineContext& ctx) {
-        auto* object = frame->FirstChildElement("draw:object");
-        if (!object) return false;
-        std::string href = Attr(object, "xlink:href");
-        if (href.rfind("./", 0) == 0) href = href.substr(2);
-        if (href.empty()) return false;
-        std::string contentXml;
-        if (!zip_.ReadEntry(href + "/content.xml", contentXml)) return false;
-        RichChart data;
-        if (!ReadOdfChartObject(contentXml, data)) return false;   // UltraCanvasOdfChart
-
+    // An embedded chart object (a chart:chart): its class, its series'
+    // ranges in the chart's own table and their styles become the frame's
+    // chart (RichTextFrame::chart), with the same chart as drawn shapes
+    // beside it. A class this model has no kind for is left to the object's
+    // replacement picture.
+    bool ParseChartObject(const EmbeddedObject& object, tinyxml2::XMLElement* frame, InlineContext& ctx) {
+        if (!object.isChart) return false;
         RichTextRun run;
         run.text = RichTextRun::kObjectReplacement;
         run.imageWidthPt = ParseLengthPt(Attr(frame, "svg:width"));
@@ -1497,11 +1568,11 @@ private:
         content.name = Attr(frame, "draw:name");
         if (content.name.empty()) content.name = "Chart";
         RichShape group;
-        if (!UCRichDocument::ChartAsShapes(data, run.imageWidthPt, run.imageHeightPt, doc_->frames, group)) return false;
+        if (!charts_.Draw(object.chart, run.imageWidthPt, run.imageHeightPt, doc_->frames, group)) return false;
         content.shapes.push_back(std::move(group));
         content.drawingWidthPt = run.imageWidthPt;
         content.drawingHeightPt = run.imageHeightPt;
-        content.chart = std::move(data);
+        content.chart = object.chart;
         run.imageAltText = content.name;
         if (std::string(Attr(frame, "text:anchor-type")) == "as-char") run.imageWrap = RichTextRun::ImageWrap::Inline;
         else ApplyFloatPlacement(frame, run);
@@ -1582,8 +1653,10 @@ private:
     // emitted after the anchoring paragraph.
     void ParseFrame(tinyxml2::XMLElement* frame, const OdtTextProps& props,
                     const std::string& linkTarget, InlineContext& ctx) {
-        if (ParseFormulaObject(frame, props, linkTarget, ctx)) return;
-        if (ParseChartObject(frame, ctx)) return;
+        if (const EmbeddedObject* object = LoadObject(frame)) {
+            if (ParseFormulaObject(*object, props, linkTarget, ctx)) return;
+            if (ParseChartObject(*object, frame, ctx)) return;
+        }
         const size_t runsBefore = ctx.runs.size();
         if (ParseImageFrame(frame, ctx)) {
             // A picture in the line stands in a line of the font around it.
@@ -2163,6 +2236,12 @@ private:
 
     void ParseInlineNodes(tinyxml2::XMLNode* parent, const OdtTextProps& props,
                           const std::string& linkTarget, InlineContext& ctx) {
+        if (nesting_ >= kMaxNesting) {
+            // The words all the same, as the text around them is set.
+            if (auto* elem = parent->ToElement()) AppendXmlText(ctx, ElementText(elem), props, linkTarget);
+            return;
+        }
+        const NestingLevel level(nesting_);
         for (auto* node = parent->FirstChild(); node; node = node->NextSibling()) {
             if (auto* textNode = node->ToText()) {
                 AppendXmlText(ctx, textNode->Value() ? textNode->Value() : "", props, linkTarget);
@@ -2178,12 +2257,11 @@ private:
                 spanProps.MergeParent(props);
                 ParseInlineNodes(elem, spanProps, linkTarget, ctx);
             } else if (tag == "text:a") {
-                std::string href = Attr(elem, "xlink:href");
+                const std::string href = SharedText(Attr(elem, "xlink:href"));
                 ParseInlineNodes(elem, props, href.empty() ? linkTarget : href, ctx);
             } else if (tag == "text:s") {
-                int count = elem->IntAttribute("text:c", 1);
-                AppendRun(ctx, std::string(static_cast<size_t>(std::max(1, count)), ' '),
-                          props, linkTarget);
+                const size_t count = static_cast<size_t>(std::clamp(elem->IntAttribute("text:c", 1), 1, kMaxSpaces));
+                if (TakeCopies(count)) AppendRun(ctx, std::string(count, ' '), props, linkTarget);
             } else if (tag == "text:tab") {
                 AppendRun(ctx, "\t", props, linkTarget);
             } else if (tag == "text:page-number" || tag == "text:page-count") {
@@ -2193,8 +2271,7 @@ private:
                 const bool count = tag == "text:page-count";
                 std::string shown = elem->GetText() ? elem->GetText() : "";
                 if (shown.empty() || !count) shown = "1";
-                AppendRun(ctx, shown, props, linkTarget);
-                if (!ctx.runs.empty()) {
+                if (AppendRun(ctx, shown, props, linkTarget)) {
                     ctx.runs.back().field = count ? RichTextRun::Field::PageCount : RichTextRun::Field::PageNumber;
                 }
             } else if (tag == "text:line-break") {
@@ -2213,8 +2290,7 @@ private:
                 // or page.
                 std::string shown = ElementText(elem);
                 if (shown.empty()) shown = "1";
-                AppendRun(ctx, shown, props, linkTarget);
-                if (!ctx.runs.empty()) {
+                if (AppendRun(ctx, shown, props, linkTarget)) {
                     RichTextRun& run = ctx.runs.back();
                     if (tag == "text:sequence") {
                         run.field = RichTextRun::Field::Sequence;
@@ -2266,9 +2342,10 @@ private:
                         // The deleted text, back where it was, marked deleted.
                         const int saved = activeInsertion_;
                         activeInsertion_ = -1;
-                        AppendRun(ctx, region->second.deletedText, props, linkTarget);
+                        const bool shown = TakeCopies(region->second.deletedText.size())
+                                        && AppendRun(ctx, region->second.deletedText, props, linkTarget);
                         activeInsertion_ = saved;
-                        if (!ctx.runs.empty()) {
+                        if (shown) {
                             ctx.runs.back().change = RichTextRun::Change::Deleted;
                             ctx.runs.back().revision = region->second.revision;
                         }
@@ -2304,6 +2381,7 @@ private:
     }
 
     void EmitParagraphBlock(tinyxml2::XMLElement* elem, RichDocBlock block) {
+        const NestingLevel level(nesting_, kParagraphLevels);
         std::string styleName = Attr(elem, "text:style-name");
         OdtTextProps paraProps = ResolveStyle(styleName);
         block.styleId = NamedStyleFor(styleName);
@@ -2418,6 +2496,9 @@ private:
     }
 
     void ParseList(tinyxml2::XMLElement* list, int level, std::string listStyleName) {
+        if (nesting_ >= kMaxNesting) return;
+        const NestingLevel nestingLevel(nesting_);
+        level = std::min(level, kMaxListLevels - 1);      // a list deeper than that: items of the last level
         std::string ownStyle = Attr(list, "text:style-name");
         if (!ownStyle.empty()) listStyleName = ownStyle;
         bool ordered = false;
@@ -2494,6 +2575,8 @@ private:
     // Flattens every block inside a table cell (paragraphs, headings, list
     // items, nested table cells) into ctx.runs, one logical line per block.
     void CollectCellRuns(tinyxml2::XMLElement* container, InlineContext& ctx) {
+        if (nesting_ >= kMaxNesting) return;
+        const NestingLevel nestingLevel(nesting_);
         for (auto* elem = container->FirstChildElement(); elem;
              elem = elem->NextSiblingElement()) {
             std::string tag = elem->Name() ? elem->Name() : "";
@@ -2640,7 +2723,8 @@ private:
     // Appends one table:table-column's width (repeated as often as the column
     // says). False when its style carries no width.
     bool AppendColumnWidths(tinyxml2::XMLElement* column, std::vector<float>& widths) {
-        int repeat = std::clamp(column->IntAttribute("table:number-columns-repeated", 1), 1, 1024);
+        const int room = kRichTableMaxColumnSpan - static_cast<int>(std::min(widths.size(), static_cast<size_t>(kRichTableMaxColumnSpan)));
+        const int repeat = std::min(std::max(column->IntAttribute("table:number-columns-repeated", 1), 1), room);
         // A column may name the cell style its cells use when they name none.
         for (int i = 0; i < repeat; ++i) {
             columnDefaultCellStyles_.push_back(Attr(column, "table:default-cell-style-name"));
@@ -2752,7 +2836,7 @@ private:
             block.spaceBeforePt = placement->second.spaceBeforePt;
             block.spaceAfterPt = placement->second.spaceAfterPt;
         }
-        const std::vector<std::string> savedDefaults = std::move(columnDefaultCellStyles_);
+        const std::vector<const char*> savedDefaults = std::move(columnDefaultCellStyles_);
         columnDefaultCellStyles_.clear();
 
         // Column proportions from the column styles; any column without a
@@ -2802,6 +2886,8 @@ private:
 
     void ParseBlockContainer(tinyxml2::XMLElement* container, int listLevel,
                              const std::string& listStyleName) {
+        if (nesting_ >= kMaxNesting) return;
+        const NestingLevel nestingLevel(nesting_);
         for (auto* elem = container->FirstChildElement(); elem;
              elem = elem->NextSiblingElement()) {
             std::string tag = elem->Name() ? elem->Name() : "";
@@ -2903,8 +2989,7 @@ private:
     bool NodeHasVisibleContent(tinyxml2::XMLNode* node) const {
         for (auto* child = node->FirstChild(); child; child = child->NextSibling()) {
             if (auto* textNode = child->ToText()) {
-                std::string v = textNode->Value() ? textNode->Value() : "";
-                for (size_t at; (at = v.find(kKeptWhitespace)) != std::string::npos;) v.erase(at, 3);
+                const std::string v = ReplaceAll(textNode->Value() ? textNode->Value() : "", kKeptWhitespace, "");
                 if (v.find_first_not_of(" \t\r\n") != std::string::npos) return true;
                 continue;
             }
@@ -3040,13 +3125,15 @@ private:
     // them inside the page margins and moves the body away from them).
     void LoadPageSetup(tinyxml2::XMLElement* stylesRoot, tinyxml2::XMLElement* master, RichPageSetup& page) {
         if (!stylesRoot || !master) return;
-        const std::string layoutName = Attr(master, "style:page-layout-name");
-        auto* automatic = stylesRoot->FirstChildElement("office:automatic-styles");
-        tinyxml2::XMLElement* layout = nullptr;
-        for (auto* l = automatic ? automatic->FirstChildElement("style:page-layout") : nullptr; l;
-             l = l->NextSiblingElement("style:page-layout")) {
-            if (layoutName == Attr(l, "style:name")) { layout = l; break; }
+        if (pageLayouts_.empty()) {
+            auto* automatic = stylesRoot->FirstChildElement("office:automatic-styles");
+            for (auto* l = automatic ? automatic->FirstChildElement("style:page-layout") : nullptr; l;
+                 l = l->NextSiblingElement("style:page-layout")) {
+                pageLayouts_.emplace(Attr(l, "style:name"), l);            // the first of a name
+            }
         }
+        auto found = pageLayouts_.find(Attr(master, "style:page-layout-name"));
+        tinyxml2::XMLElement* layout = found != pageLayouts_.end() ? found->second : nullptr;
         auto* props = layout ? layout->FirstChildElement("style:page-layout-properties") : nullptr;
         if (!props) return;
         page.widthPt = ParseLengthPt(Attr(props, "fo:page-width"));

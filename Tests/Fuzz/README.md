@@ -23,6 +23,7 @@ sanitizer reports and memory blow-ups.
 | `DecompressFuzz.cpp` | one byte choosing the method, then a compressed stream | `UltraCanvasVirtualFSBridge::Decompress` / `DecompressAuto` and `VirtualFS_DecompressBuffer`: deflate, gzip, Zstandard, LZ4 blocks and frames | `DecompressFuzzer` | `DecompressFuzzSmoke` |
 | `DocxReaderFuzz.cpp` | the parts of a .docx, one after the other (below), or a whole .docx | the .docx reader (`UltraCanvasDocxFormat.cpp`) and what it reads with: styles, numbering, tables, sections, headers and footers, notes, comments, revisions, fields, drawings (DrawingML and VML), charts, formulas - then the document as plain text, Markdown and HTML | `DocxReaderFuzzer` | `DocxReaderFuzzSmoke` |
 | `DocReaderFuzz.cpp` | the streams of a .doc, one after the other (below), or a whole compound file | the Word 97-2003 reader (`UltraCanvasDocLegacyFormat.cpp`, `UltraCanvasOfficeArt.cpp`): the header, the piece table, pages of formatting, styles, lists, tables, sections, notes, text boxes, shapes, pictures - then the same three texts | `DocReaderFuzzer` | `DocReaderFuzzSmoke` |
+| `OdtReaderFuzz.cpp` | the parts of an .odt, one after the other (below), or a whole .odt | the OpenDocument text reader (`UltraCanvasOdtFormat.cpp`) and what it reads with: styles, lists, tables, sections, page styles, notes, comments, tracked changes, frames and drawn shapes, chart objects (`UltraCanvasOdfChart.cpp`), MathML formulas, the description of an encrypted package (`UltraCanvasOdfEncryption.cpp`) - then the same three texts | `OdtReaderFuzzer` | `OdtReaderFuzzSmoke` |
 | `CDRReaderFuzz.cpp` | a .cdr | the patched libcdr in `third_party/libcdr` and the CDR plug-in's painter (`UltraCanvasCDRPlugin::ParseCDRMemory`) | `CDRReaderFuzzer` | `CDRReaderFuzzSmoke` |
 | `XARReaderFuzz.cpp` | a .xar / .web | the Xara reader (`XARDocument`: records, compressed sections, bitmaps, text) and the conversion into the vector model (`XARConverter`) | `XARReaderFuzzer` | `XARReaderFuzzSmoke` |
 | `ODGReaderFuzz.cpp` | a .odg package or a .fodg | `ReadODGDocument` and the ZIP package reader under it (`UCZipPackageReader`) | `ODGReaderFuzzer` | `ODGReaderFuzzSmoke` |
@@ -64,15 +65,17 @@ it can write the format:
 | `corpus/zip` | `package.zip`: a stored entry, a directory, a deflated entry |
 | `corpus/docx` | `text.parts` (styles, lists, tables, fields, notes, comments, revisions, sections), `shapes.parts`, `header-shapes.parts`, `gradients.parts`, `vml.parts`, `charts.parts` (five kinds), `formulas.parts`, and `package.docx`, a whole file with a metafile picture: cut down from the .docx files in `Tests/fixtures` or written by hand |
 | `corpus/doc` | `*.streams`: the streams of the .doc files in `Tests/fixtures` - character and paragraph formatting, lists and tables, sections, notes, shapes, shapes in headers, gradients |
+| `corpus/odt` | `text.parts` (styles, lists, tables, fields, notes, comments, changes, sections, page styles), `frames.parts`, `header-frames.parts`, `shapes.parts`, `gradients.parts`, `patterns.parts`, `drawing.parts` (paths, polygons, custom shapes, groups, turned), `charts.parts` (seven kinds), `formulas.parts`, `encrypted.parts`, and `package.ott`, a copy of `media/templates/office/memo.ott`: cut down from the .odt files in `Tests/fixtures` or written by hand |
 | `corpus/emfplus` | written by hand, record by record: `shapes.bin` (rectangles, polygons, ellipses, pies, arcs, curves, Beziers), `objects.bin` (every brush, pen and path encoding, then the records that draw with them and the ones that fall back), `text.bin`, `containers.bin` (save / restore, containers, the world transforms), `continued.bin` (a path sent in two parts). `corpus/emf/emfplus-dual.emf` is `shapes.bin` inside an .emf comment, followed by its GDI copy |
 | `corpus/archive` | `plain.*`: the same four entries (two files, a folder, a symbolic link) as zip, 7z, tar, tar.gz / .bz2 / .xz / .zst / .lz4, cpio, xar, ar and a stored cab; `climbing.*`: entries named `../climb.txt` and `/abs.txt`, a link `up -> ..` with a file written through it, a link to itself |
 | `corpus/decompress` | one short text per method and envelope: raw deflate, gzip, zlib, Zstandard, an LZ4 block, an LZ4 frame, each behind its method byte |
 
-A .docx is a zip and a .doc a compound file, and a mutation of either mostly
-damages the container, which then refuses the entry before the reader has seen
-any of it. So the two Word targets take the container's parts one after the
+A .docx or an .odt is a zip and a .doc a compound file, and a mutation of one
+mostly damages the container, which then refuses the entry before the reader
+has seen any of it. So the three Word targets take the container's parts one after the
 other, each under a line with its name, and pack them themselves
-(`FuzzParts.h`); a file that is a container already is read as it is:
+(`FuzzParts.h`, and `WordPackageFuzz.h` for the two zips); a file that is a
+container already is read as it is:
 
 ```
 === word/document.xml
@@ -393,3 +396,41 @@ for more of the same, and each is a seed here or a case of
   Forty levels are read.
 - **DOCX: a text of nothing but spaces** took time by its square: three
   million of them more than fifteen seconds, 0.2 now.
+
+The OpenDocument text reader. Fuzzing found the first two of these in the
+first minute, both in the chart objects that spreadsheets and presentations
+(.ods, .odp) read with the same code; the others came from reading on. Each is
+a seed here or a case of `Tests/WordFormatsTest.cpp`:
+
+- **ODT: a chart's cell in row 0** ("`$B$0`") was read from in front of the
+  table (`chart-cell-in-row-zero.parts`): a wrong address, and a crash or
+  whatever lay there. The first row is 1.
+- **ODT: a cell's address of many digits or letters** overflowed an `int`
+  (`chart-cell-past-any-sheet.parts`).
+- **ODT: a range of 268 million cells** in twenty bytes
+  (`chart-range-of-millions.parts`), and a table cell repeated a thousand
+  times in every row. A chart's ranges name four million cells together, and
+  its table has a million; what is past them is left out.
+- **Charts: an axis that begins at 1e17 and goes on by 1** never ended, for
+  the step is lost in a number of that size (`chart-axis-past-counting.parts`;
+  a .docx did the same). The marks are counted now. Columns on one another
+  higher than a `double` became an `int` (`chart-sum-past-a-double.parts`).
+- **ODT: two thousand million spaces** from one `text:s`
+  (`spaces-by-the-billion.parts`, 180 bytes). Writer's 65535 is the most.
+- **ODT: a list style's level 2147483647** made a number text of that many
+  parts (`list-level-out-of-range.parts`). A level is one of ten.
+- **Lists: the item after number 2147483647** was one more than an `int` has
+  (`list-past-the-last-number.parts`).
+- **ODT: text boxes, notes and sections inside one another**, as deep as XML
+  is read, overflowed a stack of 1 MB (`boxes-in-boxes.parts`). Eighty levels
+  are read, of text boxes and notes sixteen (a paragraph counts for three),
+  and of spans deeper than that the words.
+- **ODT: what the file says once and many parts have a copy of**: link
+  targets, style names, fonts, colours, tab stops, the text of one tracked
+  deletion, the comments that are open, a formula or a chart in any number of
+  frames (the .docx reader, too, drew one chart for every drawing of it: 200 KB
+  of XML took over 5 GB). All are limited, and an object is read once.
+- **Time by the square of the size**: a list of 60,000 items, 60,000 tracked
+  changes, comments and changes full of blanks, a page style looked for at
+  every page, a formula of 300,000 letters (the last in .docx as well).
+  Each took more than five seconds, and takes less than half a second now.

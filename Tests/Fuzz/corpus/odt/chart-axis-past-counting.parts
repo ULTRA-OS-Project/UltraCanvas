@@ -1,0 +1,12 @@
+=== content.xml
+<office:document-content><office:body><office:text>
+<text:p>Before<draw:frame svg:width="8cm" svg:height="5cm"><draw:object xlink:href="Object 1"/></draw:frame></text:p>
+</office:text></office:body></office:document-content>
+=== Object 1/content.xml
+<office:document-content><office:automatic-styles><style:style style:name="y" style:family="chart"><style:chart-properties chart:minimum="1e17" chart:maximum="1e17"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart chart:class="chart:scatter"><chart:plot-area><chart:axis chart:dimension="x" chart:style-name="y"/><chart:axis chart:dimension="y" chart:style-name="y"/>
+<chart:series chart:values-cell-range-address="t.$A$1:.$A$3"><chart:domain table:cell-range-address="t.$B$1:.$B$3"/></chart:series>
+</chart:plot-area><table:table>
+<table:table-row><table:table-cell office:value="1"><text:p>1</text:p></table:table-cell><table:table-cell office:value="2"><text:p>2</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell office:value="3"><text:p>3</text:p></table:table-cell><table:table-cell office:value="4"><text:p>4</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell office:value="5"><text:p>5</text:p></table:table-cell><table:table-cell office:value="6"><text:p>6</text:p></table:table-cell></table:table-row>
+</table:table></chart:chart></office:chart></office:body></office:document-content>
