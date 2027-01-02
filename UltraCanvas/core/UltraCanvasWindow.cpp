@@ -522,11 +522,9 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasWindowBase::InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents) {
+        const auto filter = std::make_shared<const FilterFunction>(FilterFunction{.id=uniqueFilterId, .func=filterFunc});
         for(auto et : interestedEvents) {
-            if (eventFilters.find(et) == eventFilters.end()) {
-                eventFilters[et] = {};
-            }
-            eventFilters[et].emplace_back(FilterFunction{.id=uniqueFilterId, .func=filterFunc});
+            eventFilters[et].push_back(filter);
         }
     }
 
@@ -534,7 +532,7 @@ namespace UltraCanvas {
         for(auto &ef : eventFilters) {
             auto &funcs = ef.second;
             for(auto it = funcs.begin(); it != funcs.end(); ++it) {
-                if (it->id == uniqueFilterId) {
+                if ((*it)->id == uniqueFilterId) {
                     funcs.erase(it);
                     break;
                 }
@@ -546,16 +544,16 @@ namespace UltraCanvas {
     bool UltraCanvasWindowBase::HandleEventFilters(const UCEvent &event) {
         auto found = eventFilters.find(event.type);
         if (found != eventFilters.end()) {
-            // A filter may take itself off while it runs (what installed it
-            // goes with the key that closes it): called as a copy, and the
-            // list read again after each.
-            const auto &filters = found->second;
-            for(size_t i = 0; i < filters.size();) {
-                const FilterFunction filter = filters[i];
-                if (filter.func(event)) {
+            // A filter may take itself or another one off, or add one, while it
+            // runs: go through the filters as they are now, and skip those that
+            // are gone by their turn.
+            const auto &installed = found->second;
+            const auto filters = installed;
+            for(auto const &filter : filters) {
+                if (std::find(installed.begin(), installed.end(), filter) == installed.end()) continue;
+                if (filter->func(event)) {
                     return true;
                 }
-                if (i < filters.size() && filters[i].id == filter.id) ++i;
             }
         }
         return false;

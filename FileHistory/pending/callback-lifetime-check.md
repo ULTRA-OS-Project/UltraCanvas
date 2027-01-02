@@ -110,3 +110,6 @@ Chart properties: the gallery's choice asks whether the dialog is still open
 
 ## Tests/OwnerGoesBeforeAnswerTest.cpp
 new: owners destroyed before their timer, posted task or window filter runs
+
+## UltraCanvas/include/UltraCanvasWindow.h
+the event filters are shared, so that one taken off while it runs lives to its end
