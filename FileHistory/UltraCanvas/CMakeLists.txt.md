@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 
+- **1.5.10** (2027-01-02) Wayland: wlr-screencopy and xdg-output; XFixes for the pointer in a recording
 - **1.5.9** (2026-12-28) uc-localisation: UltraLocalisationOrder.cpp
 - **1.5.8** the system's audio decoder on Windows, macOS, iOS and Android; libopusenc without a pkg-config file
 - **1.5.7** uc-audiofx: the time stretch
