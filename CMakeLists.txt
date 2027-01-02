@@ -1971,6 +1971,15 @@ if(ULTRACANVAS_BUILD_EMOJI_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/EmojiTests.cmake)
 endif()
 
+# ===== OPEN-FILES TESTS WITHOUT THE FULL SUITE =====
+# OpenFilesTest and, on macOS, MacOpenFilesTest alone, for builds that leave
+# BUILD_TESTS off (the macOS CI rows): files from Finder and the Dock.
+option(ULTRACANVAS_BUILD_OPEN_FILES_TESTS "Build the open-files tests without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_OPEN_FILES_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/OpenFilesTests.cmake)
+endif()
+
 # ===== VIDEOFX TESTS WITHOUT THE FULL SUITE =====
 # VideoFXTest and UltraVideoDocumentTest alone, for builds that leave
 # BUILD_TESTS off (the Windows CI rows): the engine on the FFmpeg the Windows

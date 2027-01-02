@@ -22,7 +22,7 @@ signs, arrows, mathematical signs, the symbols of a dingbat font, emoji.
 | Part | What it does |
 |---|---|
 | Font list (top left) | every installed family, each drawn in itself; a family with several styles (Light, Bold Italic, Condensed ...) opens them beside it |
-| *Open font file* | shows a font file from disk without installing it |
+| *Open font file* | shows a font file from disk without installing it. On a Mac also a font opened with UltraCharMap in Finder, or dropped on its icon in the Dock |
 | *Find* (top right) | jumps to a character: the character itself, or its code |
 | The grid | every glyph of the font, with its code under it; a range list over it jumps to a Unicode block, a slider sets the size |
 | The panel on the right | the selected character drawn large, and its codes |

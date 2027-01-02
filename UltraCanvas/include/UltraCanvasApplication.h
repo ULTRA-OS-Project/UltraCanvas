@@ -454,10 +454,17 @@ namespace UltraCanvas {
         // storage, which it may read at any time. Files that arrive before
         // there is a handler wait for it. Which kinds of file an application
         // is offered for is in its package - the intent filters of its
-        // AndroidManifest.xml, CFBundleDocumentTypes in its Info.plist. On a
-        // desktop the files are on the command line, and nothing calls this.
+        // AndroidManifest.xml, CFBundleDocumentTypes in its Info.plist.
+        // On macOS a file comes this way too, as the file itself and not a
+        // copy: double-clicked in Finder, "Open With", dropped on the
+        // application's icon in the Dock. On Windows and Linux the files are
+        // on the command line, and nothing calls this.
+        // An application that listens for later starts
+        // (UltraCanvasSingleInstance) needs no handler: without one the files
+        // arrive as a later start's do.
         using OpenFilesHandler = std::function<void(const std::vector<std::string>& paths)>;
         void SetOpenFilesHandler(OpenFilesHandler handler);
+        bool HasOpenFilesHandler() const { return static_cast<bool>(openFilesHandler_); }
         // For the platform's half: the files that have arrived. Any thread,
         // also before the application is there.
         static void DeliverOpenFiles(std::vector<std::string> paths);

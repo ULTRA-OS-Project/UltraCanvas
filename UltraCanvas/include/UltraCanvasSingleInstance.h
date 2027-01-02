@@ -130,6 +130,12 @@ namespace UltraCanvas {
         // First copy - and before anything at start-up that can block (opening
         // the command line's files can show a native error dialog), so a
         // start made meanwhile is answered.
+        // The files the system hands this copy itself arrive there too, as
+        // the same request (MakeOpenRequest): on macOS a file opened from
+        // Finder or dropped on the icon in the Dock is an event for the
+        // running application and starts nothing. Only where the application
+        // has no handler of its own for them
+        // (UltraCanvasApplicationBase::SetOpenFilesHandler).
         void Listen(Handler handler);
         // Listen() with the usual handler: BringToFront().
         void ListenRaise();
@@ -211,6 +217,10 @@ namespace UltraCanvas {
         // tries again. One that loses the bus later is brought back by its
         // endpoint (UltraMsgConnectOptions::autoReconnect).
         void WatchBus();
+        // The system's files for this copy go to `handler` from here on, and
+        // no longer (Close).
+        void TakeOpenFiles(const std::shared_ptr<Handler>& handler);
+        void LeaveOpenFiles();
 
         std::string appId_;
         std::string displayName_;
@@ -241,6 +251,7 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasScriptBridge> scripts_;
         std::shared_ptr<OpenHandler> open_;
         bool scriptable_ = true;
+        bool takesOpenFiles_ = false;         // the application's open-files handler is ours
         std::mutex busMutex_;                 // endpoint_, subscription_ once listening
         std::thread watch_;
         std::mutex watchMutex_;

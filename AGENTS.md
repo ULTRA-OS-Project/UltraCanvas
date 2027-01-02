@@ -172,7 +172,10 @@ before adding cross-module code. A one-page summary of the modules is
   (see `Apps/Texter/main.cpp` and `Apps/DemoApp/` for canonical structure).
   A phone starts an application with no command line: files another app
   opens with it or shares with it come through `SetOpenFilesHandler`
-  (`Apps/QRreader`).
+  (`Apps/QRreader`). So do files from Finder and the Dock on macOS; an
+  application on `UltraCanvasSingleInstance` gets them in its `ListenOpen`
+  handler. macOS offers only the kinds of file the application's
+  `CFBundleDocumentTypes` in `package-macos.sh` name.
 - **Platform separation:** platform-specific code goes only under
   `UltraCanvas/OS/<Platform>/`; shared logic in `UltraCanvas/core/`;
   library-specific rendering backends in `UltraCanvas/libspecific/`.

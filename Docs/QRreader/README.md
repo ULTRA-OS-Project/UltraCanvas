@@ -20,12 +20,13 @@ goes first.
 ## Using it
 
 The start page is the place to drop a picture, with a QR code in a scanner's
-frame on it. There are three ways to give it one:
+frame on it. There are several ways to give it one:
 
 | Way | How |
 |---|---|
 | Drag | drop a picture file anywhere on the window - on the start page or while another picture is shown |
 | *Open picture* | choose a file; every picture type this build reads is offered |
+| On a Mac | open the picture with QRreader in Finder, or drop it on its icon in the Dock |
 | *Paste* | a picture you copied - *Copy image* in a browser, a screenshot - or a picture file you copied in the file manager |
 
 The picture is then shown with an outline around each code found in it, and

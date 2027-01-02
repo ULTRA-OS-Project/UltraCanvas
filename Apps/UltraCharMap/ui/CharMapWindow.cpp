@@ -177,6 +177,7 @@ CharMapWindow::CharMapWindow(UltraCanvasApplication& app) : app_(app) {
 }
 
 CharMapWindow::~CharMapWindow() {
+    app_.SetOpenFilesHandler(nullptr);
     if (themeHandler_) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
     // Also when the program ends without the window being closed (a signal,
     // the session ending): closing saves too, and saving twice is harmless.
@@ -233,6 +234,10 @@ bool CharMapWindow::Create() {
         app_.RequestExit();
         return true;
     };
+
+    // macOS: a font opened with this application in Finder, or dropped on
+    // its icon in the Dock. One font is shown at a time: the first.
+    app_.SetOpenFilesHandler([this](const std::vector<std::string>& paths) { OpenFontFile(paths.front()); });
 
     // The font: one from the command line, else the last one, else the
     // interface's own.
@@ -427,8 +432,12 @@ void CharMapWindow::ChooseFontFile() {
     UltraCanvasFileLoader::AddLoadTypes(options, Tr("Fonts"), {MediaFormatCategory::Font});
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
-        if (!ShowFontFile(path)) SetStatus(TrF("{0} is not a font this computer can read.", PathToUtf8(PathFromUtf8(path).filename())));
+        OpenFontFile(path);
     });
+}
+
+void CharMapWindow::OpenFontFile(const std::string& path) {
+    if (!ShowFontFile(path)) SetStatus(TrF("{0} is not a font this computer can read.", PathToUtf8(PathFromUtf8(path).filename())));
 }
 
 bool CharMapWindow::ShowFontFile(const std::string& path) {

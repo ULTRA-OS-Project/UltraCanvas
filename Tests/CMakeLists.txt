@@ -12298,6 +12298,11 @@ else()
     message(STATUS "  SingleInstanceTakeOverTest skipped (UltraCanvas target not present)")
 endif()
 
+# OpenFilesTest (and MacOpenFilesTest on macOS): in their own file, so the
+# macOS CI rows build them without the full suite
+# (ULTRACANVAS_BUILD_OPEN_FILES_TESTS in the top-level CMakeLists.txt).
+include(${CMAKE_CURRENT_SOURCE_DIR}/OpenFilesTests.cmake)
+
 # StartPageTest and AppSettingsTest: defined in StartPageTests.cmake, which
 # the top level also includes on its own under
 # ULTRACANVAS_BUILD_STARTPAGE_TESTS (the macOS and Windows CI rows).

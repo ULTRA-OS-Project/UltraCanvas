@@ -100,6 +100,25 @@ being built when `Listen` is called.
 | `First` after a take-over | With `TakeOverOlderCopies`: the running copy was an older build and gave way (or was ended); `TookOver()` is true. |
 | `AlreadyRunning` | Another copy held the lock for the whole fifteen seconds without answering (busy, or a build without UltraMessage): say so with `RunAlreadyRunningAlert`, then quit. |
 
+## Files from the system: Finder and the Dock
+
+On macOS a file double-clicked in Finder, opened with *Open With* or dropped on
+the application's icon in the Dock starts nothing and is on no command line: the
+running application gets an event, and one that was not running gets it right
+after its start. Such files arrive in the same handler as a later start's -
+`ListenOpen`'s paths, `Listen`'s request - so an application does nothing for
+them. Files that come before it listens wait, and `Close()` ends it. An
+application with a handler of its own
+(`UltraCanvasApplicationBase::SetOpenFilesHandler`) keeps getting them itself;
+one that does not use this class needs that handler. The same goes for the files
+another app opens with a phone's application.
+
+macOS offers an application only the kinds of file its bundle names: the
+`CFBundleDocumentTypes` in `package-macos.sh`, which a new application that opens
+files adds to. `LSHandlerRank` is `Owner` for a program's own files, `Alternate`
+for files it opens beside others, and `None` for what it takes only when it is
+dropped on the icon.
+
 ## A newer build takes over
 
 An application that runs for a long time in the background - started with the
@@ -144,7 +163,7 @@ not saved, so the flag is for an application that holds nothing of its own.
 |---|---|
 | `UltraCanvasSingleInstance(appId, displayName)` | `appId` is reverse-DNS (`"org.ultraos.deviceexplorer"`); the lock file and the bus topic are named after it. `displayName` is what the alert says. |
 | `Claim(request = {}, lockDirectory = "")` | Takes the lock; when another copy holds it, offers it `request` (a JSON object). Call **after** the command line is read — a mode that prints and exits (`--help`, `--list`) must not claim — and **before** `Initialize`, so a second start costs no window system. |
-| `Listen(handler)` | A later start's request arrives in `handler(const JSONValue&)` on the UI thread. UltraClipboard reads `search` and `editId` from it. |
+| `Listen(handler)` | A later start's request arrives in `handler(const JSONValue&)` on the UI thread. UltraClipboard reads `search` and `editId` from it. Files the system hands over itself come as a request too (`MakeOpenRequest`; see *Files from the system*). |
 | `ListenRaise()` | `Listen` with `BringToFront()` as the handler — what a single-window application needs. |
 | `ListenOpen(openPaths)` | For an application that opens files: a later start's files arrive in `openPaths(const std::vector<std::string>&)` — absolute, UTF-8 — and the application opens them the way it opens a file while running (a new window, a tab, an import), then raises what shows them. A later start without files gets `BringToFront()`. |
 | `MakeOpenRequest(paths)` | The `Claim()` request carrying this start's files, `{"paths": [...]}`. Each path is made absolute against this process's working folder — the running copy was started somewhere else — and an argument containing `://` (a URL) passes through unchanged. |

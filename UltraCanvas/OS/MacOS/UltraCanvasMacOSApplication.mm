@@ -25,6 +25,22 @@
 @end
 
 @implementation UltraCanvasAppDelegate
+// Files for this application from Finder or the Dock: dropped on its icon,
+// double-clicked, "Open With". They come as an event, never on the command
+// line, at the start as well as while the application runs, and for the kinds
+// of file the bundle's Info.plist names (CFBundleDocumentTypes). They wait
+// for the application's handler (SetOpenFilesHandler).
+- (void)application:(NSApplication *)app openURLs:(NSArray<NSURL *> *)urls {
+    std::vector<std::string> paths;
+    for (NSURL* url in urls) {
+        if (!url.isFileURL) continue;
+        // A drop may name the file by its number ("file:///.file/id=...").
+        NSURL* file = url.filePathURL ?: url;
+        if (const char* path = file.path.UTF8String) paths.emplace_back(path);
+    }
+    UltraCanvas::UltraCanvasApplicationBase::DeliverOpenFiles(std::move(paths));
+}
+
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)app {
     return YES;
 }
@@ -139,6 +155,12 @@ static constexpr CGFloat kTrackpadPointsPerNotch = 40.0;
             // input method composition cannot do. Only a default - a user
             // who set ApplePressAndHoldEnabled keeps their setting.
             [[NSUserDefaults standardUserDefaults] registerDefaults:@{ @"ApplePressAndHoldEnabled": @NO }];
+            // The command line is the application's to read. AppKit would
+            // take what it does not know there for files to open and hand
+            // them to application:openURLs: as well: each opened twice, an
+            // option's value opened as a file. Set as a string and not as a
+            // registered default, the way wxWidgets and Firefox do it.
+            [[NSUserDefaults standardUserDefaults] setObject:@"NO" forKey:@"NSTreatUnknownArgumentsAsOpen"];
 
             // Get main run loop
             mainRunLoop = [NSRunLoop mainRunLoop];

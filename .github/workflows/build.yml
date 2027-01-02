@@ -1858,6 +1858,7 @@ jobs:
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
+            -DULTRACANVAS_BUILD_OPEN_FILES_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
             ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
@@ -2668,6 +2669,16 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: build
         run: ctest --output-on-failure --no-tests=error -R "^EmojiSettingsTest$"
+
+      # Files from Finder and the Dock reach an application, and what is on
+      # the command line is not handed over a second time (MacOpenFilesTest);
+      # they arrive where a later start's files do (OpenFilesTest).
+      # ULTRACANVAS_BUILD_OPEN_FILES_TESTS builds both without BUILD_TESTS;
+      # Linux runs the second in the full pass.
+      - name: Run open-files tests (macOS)
+        if: runner.os == 'macOS'
+        working-directory: build
+        run: ctest --output-on-failure --no-tests=error -R "^(OpenFilesTest|MacOpenFilesTest)$"
 
       # The UltraMessage suite on Windows, which ULTRACANVAS_BUILD_ULTRAMESSAGE_TESTS
       # builds there but nothing ran: the channel through Windows' named

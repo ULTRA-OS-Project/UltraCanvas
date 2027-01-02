@@ -75,6 +75,8 @@ private:
     void ShowInstalledFont(const std::string& family, const std::string& style);
     void OnFontChosen(const UltraCanvas::FontPickerChoice& choice);
     void ChooseFontFile();
+    // A font file the person chose: shown, or the status says it cannot be.
+    void OpenFontFile(const std::string& path);
     // A font file from disk: registered for this run, then shown.
     bool ShowFontFile(const std::string& path);
     // Shows `path`'s face `faceIndex` in the grid and sets the text in
