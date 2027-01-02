@@ -1,5 +1,7 @@
 # UltraCanvas/OS/MacOS/UltraCanvasMacOSApplication.mm
 
+- **2.12.2** (2027-01-02) Quit in the application menu and the Dock asks (RequestQuit); the end of a session is told apart by its event's reason
+- **2.12.1** (2027-01-02) applicationShouldTerminate: a logout and Quit ask onApplicationExitRequest before AppKit ends the process
 - **2.12.0** (2026-12-12) a trackpad's wheel event carries the travel it measured (UCEvent::wheelNotches: its points over kTrackpadPointsPerNotch)
 - **2.11.0** the destructor destroys the windows first, while the native application still stands
 - **2.10.1** pointerGlobal flipped about the primary screen, as the windows' top-left positions are

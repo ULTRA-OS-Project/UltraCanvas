@@ -1,5 +1,7 @@
 # Server/UltraStorePortal/ultrastore_portal/billing/services.py
 
+- **0.13.2** (2027-01-02) A refund asked for twice with the same key is made once; one's own purchase is always decided by a colleague
+- **0.13.1** (2027-01-02) The day a subscription is cancelled and why, and downloads by the day
 - **0.13.0** any provider (providers/) in Skrill's place; a refund of everything ends the subscription's recurring payment, a provider's own refund and a dispute are taken in, and money paid twice goes back
 - **0.12.0** an order at a price the caller names (open_order): the store's own cloud storage (storage/)
 - **0.11.0** an order knows its buyer's account, and the last affiliate's link the buyer followed (`via`)

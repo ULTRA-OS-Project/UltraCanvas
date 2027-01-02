@@ -1,5 +1,6 @@
 # Tests/RasterEditingTest.cpp
 
+- **1.14.1** (2027-01-02) TestTakeUCDCopy: an image taken for another thread to write
 - **1.14.0** (2026-12-29) TestTint: PixelFX's Tint keeps the lightness and the alpha of every pixel
 - **1.13.0** TestLoupeCrosshair: the loupe's diagonals meet the corners of the pixel at its centre and leave that pixel as it is
 - **1.12.0** TestFlipSelection: the selected pixels mirrored in place, the selection with them
