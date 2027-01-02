@@ -7096,6 +7096,20 @@ add_test(NAME DropdownFitWidthTest COMMAND DropdownFitWidthTest
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 message(STATUS "    Test registered: DropdownFitWidthTest")
 
+message(STATUS "  Building FieldNaturalHeightTest...")
+add_executable(FieldNaturalHeightTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/FieldNaturalHeightTest.cpp
+)
+target_include_directories(FieldNaturalHeightTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(FieldNaturalHeightTest PRIVATE cxx_std_20)
+target_link_libraries(FieldNaturalHeightTest PRIVATE UltraCanvas)
+set_target_properties(FieldNaturalHeightTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME FieldNaturalHeightTest COMMAND FieldNaturalHeightTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: FieldNaturalHeightTest")
+
 message(STATUS "  Building SpreadsheetSortMenuTest...")
 add_executable(SpreadsheetSortMenuTest
     ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetSortMenuTest.cpp

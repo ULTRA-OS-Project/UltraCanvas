@@ -43,7 +43,10 @@ message(STATUS "Configuring ${ULTRACANVAS_LIB_NAME} v${ULTRACANVAS_VERSION}")
 message(STATUS "========================================")
 
 # ===== OPTIONS =====
-if (BUILD_DEMO_APP)
+# Whether this is the framework's own build (the repository's root project), as
+# against an application that add_subdirectory()s this directory.
+get_filename_component(_uc_repository_root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+if (BUILD_DEMO_APP OR CMAKE_SOURCE_DIR STREQUAL _uc_repository_root)
     # The shipping and CI configuration is a SHARED core on every desktop
     # platform: one libUltraCanvas.so / .dylib / .dll that every application in
     # the suite loads, with the UI-free modules (UltraNet, UltraWin, UltraCrypt,
@@ -60,7 +63,11 @@ if (BUILD_DEMO_APP)
     # standard lcms2 and the PDF viewer SIGSEGVs.
     # Default ON here so a plain `cmake ..` matches CI (which passes
     # -DULTRACANVAS_BUILD_SHARED=ON on every row); an explicit -D...=OFF still
-    # wins. Android keeps a static core (no suite there), and so does
+    # wins. Without DemoApp too: that is the build of somebody who installs the
+    # framework for find_package(UltraCanvas), and a static core that links the
+    # vendored libcurl or libdatachannel has no package to install (see
+    # "INSTALLATION AND THE CMAKE PACKAGE").
+    # Android keeps a static core (no suite there), and so does
     # WebAssembly: a wasm "shared library" is a dynamic-linking side module,
     # and the page is one statically linked program (the WASM block below
     # forces it, whatever the cache holds). Windows forces it ON
@@ -73,6 +80,7 @@ if (BUILD_DEMO_APP)
         option(ULTRACANVAS_BUILD_SHARED "Build shared library instead of static" ON)
     endif()
 else()
+    # Part of another project's build: one program, linked with the archive.
     option(ULTRACANVAS_BUILD_SHARED "Build shared library instead of static" OFF)
 endif ()
 option(ULTRACANVAS_PLUGIN_CDR "Build CorelDRAW CDR plugin" ON)
@@ -6178,6 +6186,16 @@ if(TARGET UltraNet)
         install(TARGETS libcurl_shared
             LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
             RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+        # The installed core looks for it there, in its own directory. CMake
+        # strips the build tree's run path at install time and leaves none, so
+        # the loader only searched the system's directories: a debug build's
+        # libcurl-d.so.4 was not found at all, and for a release build's
+        # libcurl.so.4 it took the system's, the one this build rejected for
+        # having no WebSockets. (macOS links the system libcurl; Windows
+        # finds a DLL beside the program.)
+        if(UNIX AND NOT APPLE)
+            set_property(TARGET ${ULTRACANVAS_LIB_NAME} APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+        endif()
     else()
         set(_uc_package_blocked
             "a static libUltraCanvas names UltraNet in its link interface, and this UltraNet links the vendored libcurl, which has no installable package - build with ULTRACANVAS_BUILD_SHARED=ON, or against a system libcurl with WebSocket support")
@@ -6199,6 +6217,8 @@ if(_uc_package_blocked)
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     message(STATUS "  [−] CMake package (find_package(UltraCanvas)) - NOT INSTALLED: ${_uc_package_blocked}")
+    # Said again by `cmake --install`, where the package is missed.
+    install(CODE "message(WARNING \"This install has no CMake package, so find_package(UltraCanvas) will not find it: ${_uc_package_blocked}\")")
 else()
     install(TARGETS ${_uc_export_targets}
         EXPORT UltraCanvasTargets

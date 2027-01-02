@@ -750,6 +750,16 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    Size2Df UltraCanvasTextInput::MeasureOwnContent(std::optional<float> /*definiteContentWidth*/,
+                                                    const CSSLayout::LayoutContext& /*ctx*/) {
+        const double points = style.fontStyle.fontSize;
+        const double padded = std::ceil(ThemeLineHeight(points)) + style.paddingTop + style.paddingBottom
+                              + 2 * style.borderWidth;
+        const float height = static_cast<float>(std::max<double>(ThemeRowHeight(points), padded));
+        const float frame = GetTotalPaddingVertical() + GetTotalBorderVertical();
+        return Size2Df(0.f, std::max(0.f, height - frame));
+    }
+
     void UltraCanvasTextInput::UpdateScrollOffset() {
         // Every caret move and selection change comes through here, laid out
         // or not.
