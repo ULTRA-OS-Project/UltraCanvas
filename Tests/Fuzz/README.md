@@ -399,8 +399,9 @@ for more of the same, and each is a seed here or a case of
 
 The OpenDocument text reader. Fuzzing found the first two of these in the
 first minute, both in the chart objects that spreadsheets and presentations
-(.ods, .odp) read with the same code; the others came from reading on. Each is
-a seed here or a case of `Tests/WordFormatsTest.cpp`:
+(.ods, .odp) read with the same code; the others came from reading on. Each
+but the last has a seed here or a case in `Tests/WordFormatsTest.cpp`; the
+last was measured on files too large to keep here:
 
 - **ODT: a chart's cell in row 0** ("`$B$0`") was read from in front of the
   table (`chart-cell-in-row-zero.parts`): a wrong address, and a crash or
