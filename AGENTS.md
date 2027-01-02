@@ -222,7 +222,13 @@ before adding cross-module code. A one-page summary of the modules is
   a plugin registered once is offered everywhere - and the conversions
   between them: a drawing saved as a bitmap is
   `SaveVectorDocument(document, path, size, ...)` with the types from
-  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give. A
+  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give; a place
+  that shows one picture (a desktop's background, a card) takes bitmaps,
+  drawings and 3D models alike - `AddPictureLoadTypes(opts)` in its dialog,
+  `LoadPicture(path, request, error)` for the pixels in its exact size - not
+  the Bitmap category alone - and a picture sent out as a file (a mail, a
+  website, a post) takes them, too: `LoadPictureAs(path, formats, picture,
+  error)` converts to a type the receiver shows. A
   dialog's file types are `AddLoadTypes(opts, label, {categories})` and
   `AddSaveTypes(opts, category)` (`AddImageSaveTypes`,
   `AddTextDocumentLoadTypes` / `AddTextDocumentSaveTypes`); a codec the
@@ -663,9 +669,9 @@ request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 `ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. An entry can be a group: `admin` is the
-team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
+team's back-office tools (UltraStoreAdmin, UltraAI
 ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25;
-UltraCloud Admin, since 2026-12-29), label
+UltraCloud Admin, since 2026-12-29; UltraAdminSupport, since 2027-01-01), label
 `ci:admin`, and is marked
 `"packaged": false` - it never ships: main leaves it off, the gate refuses a
 release dispatch that names it, and `package-win.sh` skips its programs by
@@ -1038,8 +1044,9 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraAuthenticator/CHANGELOG.md` | UltraAuthenticator |
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
 | `Docs/UltraAffiliates/CHANGELOG.md` | UltraAffiliates — the store's affiliate programme: links and QR codes, the numbers, the payouts |
+| `Docs/UltraVerify/CHANGELOG.md` | UltraVerify — who somebody is, how old they are and whom they act for, proven once; and the check of a code somebody shows |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
-| `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
+| `Docs/UltraAdminSupport/CHANGELOG.md` | UltraAdminSupport — where the team helps people: what waits, conversations and the feedback, accounts, orders and refunds, reports |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
 | `Docs/UltraCloudAdmin/CHANGELOG.md` | UltraCloud Admin — the team sees what ULTRA OS Cloud earns and costs, and keeps its plans and the storage hosters' prices |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |
@@ -1070,12 +1077,16 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraPress/CHANGELOG.md` | UltraPress — the website and shop builder that publishes WebAssembly |
 | `Docs/UltraOSDistro/CHANGELOG.md` | ULTRA OS, the Linux distribution (`Distro/`): packages, session, installer image |
 
-A framework header carries its own history in its head - `// Version: x.y.z -
-what changed` lines, newest first - so a reader sees what moved without the
-changelog; `scripts/check_version_history.py` lists the headers under
-`UltraCanvas/include` that have none. Two branches that each add a line there
-conflict when the second one merges - `scripts/merge_main.py` keeps both and
-renumbers the later one (rule 4 of *Branch and pull-request rules*).
+**The history of a single source file** is in [`FileHistory/`](FileHistory/README.md),
+one page per file: `python3 scripts/file_history.py show <file>` prints what
+moved in it without the changelog. A change adds a note with
+`python3 scripts/file_history.py note <file>... -m "what changed"`, which writes
+`FileHistory/pending/<branch>.md` - no number, no date: `changelog-fold.yml`
+adds both on `main`, as for the changelogs. **Never write a `// Version:` or
+`// Last Modified:` line into a file's head**, its comment or the string a
+Python file starts with (CI refuses it, `file_history.py check`; `file_history.py take` moves one that is there): until
+the end of 2026 the histories were such lines, and every two branches that
+touched one file conflicted there.
 
 Format: `#### YYYY-MM-DD *x.y.z*`. **You do not write that line at all, for
 the framework or for an application**: drop your bullets in a new file in the
@@ -1403,6 +1414,16 @@ and never introduce a new literal copy of one:
    README, its mirror (`python3 scripts/generate_llms_txt.py`). Do **not**
    commit `llms.txt` / `llms-full.txt`: `main` regenerates them after the
    merge, and CI refuses a pull request that changes them.
+7. **A script under `scripts/` runs on Python 3.10**, the `python3` of the
+   `ubuntu-22.04` runners that the workflows run it on, even when your own
+   Python is newer. Use no syntax from 3.11 or later, such as a backslash or
+   the f-string's own quote inside an f-string's `{...}`, or `except*`.
+   Use no library added since 3.10, such as `tomllib` or `typing.Self`. On
+   2026-12-03 one such f-string in `generate_wiki.py` stopped
+   `llms-regenerate.yml` before it reached `llms.txt`. The source checks run
+   `scripts/tests/test_scripts_compile.py` on 3.10, which catches the syntax
+   but not a library call. Run a script you changed on 3.10 if you can
+   (`uv run --no-project --python 3.10 python scripts/<script>.py`).
 
 ## Reporting back (AI sessions)
 
@@ -1658,13 +1679,13 @@ For assistants:
 
    Most of what conflicts when a pull request is overtaken is two changes
    written into the same place, not two changes that disagree: both branches
-   put a `// Version:` line on top of one file's history, both added keys
-   that sort side by side in a translated catalogue. The script starts the
-   merge (or goes on with one in progress) and resolves those by rule -
-   both sides' Version entries are kept, this branch's on top and renumbered
-   where main's history went past them (each renumbering is printed: a doc
-   or a test naming the old number has to follow), the later `Last Modified`
-   date; the English catalogues rebuilt by `extract_ui_strings.py`, each
+   added keys that sort side by side in a translated catalogue. The script
+   starts the merge (or goes on with one in progress) and resolves those by
+   rule - a branch from before the file histories moved to `FileHistory/`: the
+   `// Version:` lines it wrote become a pending note there, main's head is
+   kept (its first run still uses the branch's own older copy of the script
+   and lists those files as conflicts: run it a second time); the English
+   catalogues rebuilt by `extract_ui_strings.py`, each
    translated one merged key by key in their order; main's copy of a
    generated file; the version in a `pyproject.toml` when the branch's is above
    main's. **Django migrations that both sides added to one application** (the

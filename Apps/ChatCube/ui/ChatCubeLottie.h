@@ -4,8 +4,6 @@
 // played in their bubble through rlottie. A ChatCube built without rlottie
 // (CHATCUBE_HAS_RLOTTIE unset) plays none: LottieAvailable() is false and
 // such a sticker shows its preview picture, or its emoji, instead.
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

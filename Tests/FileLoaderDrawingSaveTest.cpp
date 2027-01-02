@@ -14,8 +14,6 @@
 //
 // Headless. The vector writers come from the Vector plugin, which this test
 // does not register: only the bitmap half is checked.
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

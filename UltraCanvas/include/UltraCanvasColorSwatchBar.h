@@ -23,18 +23,6 @@
 // 256-colour GIF palette is a block rather than a hairline. The host sizes
 // such a bar with HeightForWidth().
 //
-// Version: 1.5.0 - ColorSwatchBarStyle::FromTheme, ApplyTheme: the bar follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.4.0 - SetShowAutoEntry / SelectAuto / onAutoSelected: a leading
-//                  "automatic" swatch, before the checkered one
-// Version: 1.3.0 - onColorHovered: the entry under the pointer, for a host
-//                  that previews it; a wrapping bar picks a line length that
-//                  leaves no short last line when one fits (256 = 8 x 32)
-// Version: 1.2.0 - SetWrap / HeightForWidth: a palette on several lines;
-//                  SetColorAt; onColorContextClicked: a right click with the
-//                  entry's index and where it happened (to edit the entry)
-// Version: 1.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -72,7 +60,7 @@ struct ColorSwatchBarStyle {
     float padding        = 4.0f;    // gap to the element's edges
     float borderWidth    = 1.0f;
     float selectedBorderWidth = 2.0f;
-    float cornerRadius   = 2.0f;
+    float cornerRadius   = ThemeRadius::Mark;   // or a number of pixels
     float checkerCell    = 4.0f;    // checkerboard square size
 
     // The theme's roles over a base's own metrics: a filled bar takes the

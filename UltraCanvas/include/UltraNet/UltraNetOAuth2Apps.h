@@ -57,8 +57,6 @@
 // Thread-safe; nothing throws. A desktop OAuth client's id and secret are not
 // confidential (the flow's safety is PKCE + loopback + the user's consent), so
 // this is configuration, not a secret store: tokens go to UltraVault.
-// Version: 0.2.0 - the sign-in service is a setting of the registry
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -11,7 +11,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

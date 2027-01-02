@@ -68,6 +68,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # the QR decoder (zbar).
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
 # UltraAffiliates is the store's affiliate programme: links, numbers, payouts.
+# UltraVerify proves who somebody is, how old and for whom they act, and checks
+# a code somebody shows; built only with UltraCrypt (libsodium).
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
 # scripts/package-ultracanvasstart.sh cuts it out of the bundle on its own.
@@ -77,7 +79,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # to bin/.
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
-      UltraAuthenticator UltraAccount UltraAffiliates UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
+      UltraAuthenticator UltraAccount UltraAffiliates UltraVerify UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
       SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,

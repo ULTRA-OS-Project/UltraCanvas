@@ -1,9 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSounds.cpp
 // The sounds ChatCube makes (ChatCubeSounds.h): what each is made of, and
 // the thread that plays them.
-// Version: 0.2.0 - a device whose id changed since it was chosen is found by its name, before the default
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSounds.h"

@@ -13,9 +13,6 @@
 // card's fill, a status line's muted ink - is kept with
 // UltraCanvasThemeFollow and set again when the look changes, so an open
 // window turns dark or light at once.
-// Version: 0.2.0 - a dark look; every colour set here follows the look (UltraCanvasThemeFollow);
-//                  the styling helpers take the element's shared_ptr; MessageInk, AccentInk
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -64,6 +61,15 @@ std::shared_ptr<UltraCanvas::UltraCanvasButton> MakeDialogButton(const std::stri
 // The theme's look on a button made elsewhere, keeping its icon; styled
 // again when the look changes.
 void StyleButton(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button, ButtonRole role);
+
+// A text that wraps - a note, a checkbox's label (SetLabelWrap) - as tall as
+// its lines, which another language has more of, and no lower than `height`.
+inline void GrowWithText(const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& element, float height) {
+    element->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
+    auto limits = element->boxConstraints.value_or(UltraCanvas::CSSLayout::BoxConstraints{});
+    limits.minHeight = UltraCanvas::CSSLayout::Dimension::Px(height);
+    element->boxConstraints = limits;
+}
 
 // A card on the ground: the panel colour, a hairline border, round corners.
 void MakeCard(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& container);

@@ -1,6 +1,5 @@
 // Apps/AnchorPoint/net/Protocol.cpp
 // AnchorPoint - file-transfer wire protocol implementation.
-// Version: 0.1.0
 // Author: AnchorPoint
 #include "Protocol.h"
 

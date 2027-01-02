@@ -1,7 +1,5 @@
 // include/UltraCanvasAudioRecorder.h
 // Non-visual cross-platform audio capture (microphone recording) engine
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASAUDIORECORDER_H
@@ -38,8 +36,20 @@ enum class AudioCaptureMode {
                 // long the session runs.
 };
 
+// ===== WHAT IS CAPTURED =====
+enum class AudioCaptureSource {
+    Microphone,     // an input device (the default)
+    SystemOutput    // what the computer plays through its default output, every
+                    // program together, as it is heard: a screen recording's
+                    // sound. Only where UltraCanvasAudioDevices::
+                    // CanCaptureSystemOutput() says so; deviceId is not read.
+                    // Nothing may arrive while nothing plays (Windows), so a
+                    // caller that needs a continuous track fills in silence.
+};
+
 // ===== CAPTURE CONFIG =====
 struct AudioCaptureConfig {
+    AudioCaptureSource source = AudioCaptureSource::Microphone;
     int sampleRate = 44100;                 // 8000 / 16000 / 22050 / 44100 / 48000
     int channels = 1;                       // 1 = mono, 2 = stereo
     AudioSampleType sampleType = AudioSampleType::PCM_S16;

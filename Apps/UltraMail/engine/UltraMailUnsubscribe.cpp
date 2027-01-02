@@ -1,7 +1,4 @@
 // Apps/UltraMail/engine/UltraMailUnsubscribe.cpp
-// Version: 0.3.0 - ParseMailto: to / cc / bcc lists (each comma-separated, repeatable)
-// Version: 0.2.0 - ParseMailto, shared with mailto: links in a message
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailUnsubscribe.h"

@@ -11,7 +11,6 @@
 //   AffiliateNumbers.cpp  the overview, the payouts, the affiliates brought in
 //   AffiliateLinks.cpp    the links and QR codes, the products, saving a file
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAAFFILIATES_AFFILIATEWINDOW_H
@@ -109,6 +108,7 @@ private:
     void AddTerms(UltraCanvas::UltraCanvasContainer& pane);
     void SendApplication();
     void AddReview(UltraCanvas::UltraCanvasContainer& pane);   // what an applicant still has to do
+    void AddIdentity(UltraCanvas::UltraCanvasContainer& pane);
     void AddSanction(UltraCanvas::UltraCanvasContainer& pane, const Sanction& sanction, bool mayAnswer);
     void BuildDetails();
     void SaveDetails();

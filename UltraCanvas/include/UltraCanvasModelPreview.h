@@ -25,10 +25,6 @@
 // hierarchy both formats can hold; without it, or for STL, the flat mesh is
 // what is written.
 //
-// Version: 1.1.0 - ConvertModelFile, WritableModelExtensions; ModelPreviewProvider::SaveExtensions
-//                  and Convert
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

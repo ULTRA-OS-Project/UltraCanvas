@@ -4,11 +4,6 @@
 // an outlined hierarchy with icon cards, two flat presentation layouts, an
 // alternating infographic with ghost numerals, an area-proportional data pyramid
 // with a reference shape, and a playground exposing every mode live.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the area, each tab a flex layout that scrolls when taller,
-//                  notes and controls beside the chart, every label sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

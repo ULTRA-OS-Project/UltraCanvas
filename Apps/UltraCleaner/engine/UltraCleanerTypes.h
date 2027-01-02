@@ -4,7 +4,6 @@
 // the UI shows. Everything here is headless — no UltraCanvas dependency —
 // so the engine can be driven from the GUI, from the command line or from a
 // test binary.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

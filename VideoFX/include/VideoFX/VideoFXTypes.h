@@ -2,18 +2,6 @@
 // Types for the VideoFX module: results, media information, frames, effects,
 // timeline segments and export settings. No FFmpeg type appears here - the
 // engine behind them is private to the module and can be swapped.
-// Version: 0.18.0 - VideoFXOverlay's formatted text (richText, fontFamily, textAlign, lineSpacing,
-//                  letterSpacing), drawn by the host's text renderer
-// Version: 0.17.0 - VideoFXRecorderSettings / VideoFXPixelLayout: frames a program pushes
-//                  one by one (a screen recording) encoded to a file as they come
-// Version: 0.16.1 - keepFacesInView on a video segment reads three frames of the clip
-// Version: 0.16.0 - VideoFXOverlay::effects: an image or video overlay's own look
-// Version: 0.15.0 - keepInView / keepFacesInView on a video segment: the Fill crop
-//                  stays around the regions (faces found in a sampled frame)
-// Version: 0.14.0 - VideoFXFileFormat / VideoFXFileKind (VideoFX_GetFileFormats),
-//                  VideoFXPictureReader (VideoFX_SetPictureReader)
-// Version: 0.13.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -687,8 +675,9 @@ enum class VideoFXPixelLayout { RGBA, BGRA };
 
 // How a recording is encoded: a live source (a screen, a window, a camera)
 // pushes frames with their wall-clock time, and the recorder writes them as
-// they come - no timeline, no audio, the fastest encoder preset by default,
-// so a capture keeps up with the screen rather than falling behind it.
+// they come - no timeline, the fastest encoder preset by default, so a capture
+// keeps up with the screen rather than falling behind it. With audioSampleRate
+// set the file has a sound track as well, from the samples PushAudio hands over.
 struct VideoFXRecorderSettings {
     // The recording's pixel size; 0 = the first frame's. Made even (H.264's
     // 4:2:0 needs it): a 321 x 241 source records as 320 x 240, the frames
@@ -705,6 +694,11 @@ struct VideoFXRecorderSettings {
     double keyframeInterval = 2.0;  // seconds; a recording is scrubbed, so keep them close
     VideoFXAcceleration acceleration = VideoFXAcceleration::Auto;
     int threads = 0;                // 0 = automatic
+    // ---- sound ----
+    int audioSampleRate = 0;        // of the samples pushed; 0 = a recording without sound. 48000 suits every container
+    int audioChannels = 2;          // 1 or 2, interleaved
+    VideoFXAudioCodec audioCodec = VideoFXAudioCodec::Auto;     // the container's usual one
+    int64_t audioBitRate = 0;       // bits per second; 0 = the codec's usual (AAC 192 kbit/s for stereo)
 };
 
 // ============================================================================

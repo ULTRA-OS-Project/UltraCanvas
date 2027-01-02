@@ -582,6 +582,9 @@ and the slots it covers hold nothing — so **a cell's index within its row is
 not its column**. `BuildTableGrid()` (in `UltraCanvasRichDocument.h`) resolves
 which cell occupies each slot, and is what both the layout and these operations
 use; positions keep addressing cells as `{row, index-within-row}`.
+A damaged file may claim a grid no computer has room for (a few rows, each
+millions of columns wide): it gets one of fewer columns, and `OriginOf()` is
+false for a cell past them.
 
 #### A table's properties
 
@@ -1159,9 +1162,14 @@ editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 The two `...FromFile` calls read the file through `LoadOfficePicture`
 (`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
 and WMF are stored as they are; any other picture this build reads (HEIC,
-AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
-pixels on its longer side; a file that is no picture is refused (`false`),
-whatever its name says.
+AVIF, TGA, QOI, a camera's raw ...), a drawing (DXF, CorelDRAW ...), a PDF's
+first page or a 3D model is stored as PNG, or as JPEG where the PNG would be
+large, no larger than 4096 pixels on its longer side; a file that is no picture
+is refused (`false`), whatever its name says. A large model takes seconds: an
+*Insert picture* reads it with `LoadOfficePictureInBackground` and passes the
+bytes to `InsertImageFromMemory`. Saved as `.docx`, an SVG picture gets a PNG copy
+beside it, which Word before 2016 and other programs draw
+([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC

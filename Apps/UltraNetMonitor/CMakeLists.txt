@@ -5,7 +5,6 @@
 # (UltraCanvas/CMakeLists.txt); the module is what --list / --by-app use, so
 # the headless modes need nothing this file adds.
 #
-# Version: 0.3.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # Needs the UltraCanvas UI library, built by add_subdirectory(UltraCanvas)

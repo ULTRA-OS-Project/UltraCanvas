@@ -1,12 +1,6 @@
 // UltraCanvasLabeledToggleBase.h
 // Abstract base for labeled toggle controls (checkbox, radio, switch).
 // Owns label/layout/event/state plumbing; subclasses provide indicator drawing.
-// Version: 1.4.0 - SetLabelWrap: a label longer than the toggle is wide wraps onto more lines
-// Version: 1.3.0 - LabeledToggleVisualStyle::FromTheme: the label, the focus ring and the body font from the theme
-// Version: 1.2.0 - toggles take the keyboard focus (Tab reaches them, Space activates
-//                 them, a click focuses them); SetAcceptsFocus(false) opts one out
-// Version: 1.1.0 - a checkbox to screen readers: name, toggle state and action
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -43,8 +37,12 @@ namespace UltraCanvas {
 
         // Focus ring
         bool hasFocusRing = true;
-        Color focusRingColor = Color(0, 120, 215, 128);
-        float focusRingWidth = 2.0f;
+        Color focusRingColor = Colors::Selection;
+        // 0: the focus line's width in the theme (ThemeShape::focusWidth)
+        float focusRingWidth = 0.0f;
+        float FocusRingWidth() const {
+            return focusRingWidth > 0.0f ? focusRingWidth : UltraCanvasTheme::Current().shape.focusWidth;
+        }
 
         // The theme's roles for the label and the focus ring - ink, faint
         // ink disabled, the focus colour at half alpha - and its interface
@@ -59,7 +57,7 @@ namespace UltraCanvas {
             s.textColor = r.ink;
             s.textHoverColor = r.ink;
             s.textDisabledColor = r.inkFaint;
-            s.focusRingColor = r.focus.WithAlpha(128);
+            s.focusRingColor = r.focus;
             return s;
         }
     };
@@ -95,6 +93,7 @@ namespace UltraCanvas {
         virtual void OnActivate() = 0;
         virtual const LabeledToggleVisualStyle& GetBaseVisualStyle() const = 0;
         virtual void DrawFocusRingShape(IRenderContext* ctx);  // Default: rectangle around indicator.
+        virtual float GetIndicatorCornerRadius() const { return 0.0f; }   // ... along these corners of it
 
     public:
         UltraCanvasLabeledToggleBase(const std::string& identifier,

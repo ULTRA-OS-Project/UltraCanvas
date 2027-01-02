@@ -1,8 +1,6 @@
 // Tests/UltraStore/test_framework.h
 // Tiny zero-dependency test framework for the UltraStore core suite,
 // matching the one the UltraCleaner suite uses.
-// Version: 0.2.0 - SKIP
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -3,8 +3,6 @@
 // with every length checked; a nested attribute is one whose type carries
 // the NLA_F_NESTED bit, and the types are masked before comparison.
 //
-// Version: 0.5.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorConntrack.h"
 #include "NetworkMonitor/NetworkMonitorAddress.h"

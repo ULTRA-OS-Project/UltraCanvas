@@ -219,7 +219,7 @@ struct SegmentedControlStyle {
     double separatorWidth   = 1.0f;
 
     // Layout
-    double cornerRadius       = 5.0f;
+    double cornerRadius       = ThemeRadius::Control;   // the theme's, or a number of pixels
     int    paddingHorizontal  = 10;
     int    paddingVertical    = 6;
     int    iconSpacing        = 6;

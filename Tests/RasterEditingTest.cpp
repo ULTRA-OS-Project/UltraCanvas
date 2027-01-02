@@ -6,27 +6,6 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
-// Version: 1.14.0 - TestTint: PixelFX's Tint keeps the lightness and the alpha of every pixel
-// Version: 1.13.0 - TestLoupeCrosshair: the loupe's diagonals meet the corners of the pixel at its
-//                   centre and leave that pixel as it is
-// Version: 1.12.0 - TestFlipSelection: the selected pixels mirrored in place, the selection with them
-// Version: 1.11.0 - TestExportIsACopy: ExportToFile leaves the document its file and its unsaved changes
-// Version: 1.10.0 - TestTextLineEndingInSpace: a line of a set spacing that ends in a space is drawn
-//                   as without it, and the editor with the caret at its end draws the layer's pixels
-// Version: 1.9.0 - TestFontListFollowsTheFonts: the text bar's Font list takes a font that
-//                  arrives while it exists
-// Version: 1.8.0 - TestRunLetterSpacing: a word's own letter spacing is drawn on it alone,
-//                  kept by *.ucd, and converted by the text bar
-// Version: 1.7.0 - TestTextLetterSpacing: a text layer's letter spacing is drawn and kept by *.ucd
-// Version: 1.6.0 - TestProtectedUCD: a password-protected *.ucd, saved, refused, opened, kept
-// Version: 1.5.0 - TestLayeredUCD: *.ucd keeps layers, blend modes and text layers as text
-// Version: 1.4.1 - TestSurfaceFollowsResize: a document change after a resize reports the move
-// Version: 1.4.0 - TestSurfaceFollowsResize: the view re-centres when the element is resized
-// Version: 1.3.0 - TestTextLayers, TestTextLayerProject: text layers stay
-//                  text until their pixels change, and survive a project
-// Version: 1.2.0 - TestLinesCurvesArrows: polylines in one pass, curves, arrows
-// Version: 1.1.0 - TestListeners: several observers of one document
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"
@@ -60,6 +39,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
 
@@ -1755,6 +1735,42 @@ static void TestLayeredUCD() {
 // A password-protected UCD layered image: saved with the document's
 // password, refused without it or with a wrong one (the open document left
 // as it was), opened with it - and saved again still protected, still private.
+// A copy taken for another thread to write: the image as it was then, whatever
+// becomes of the document meanwhile.
+static void TestTakeUCDCopy() {
+    std::printf("--- a copy of an image, written by another thread ---\n");
+    UCRasterDocument doc(60, 40, RasterPixel(10, 20, 30, 255));
+    doc.AddLayer("Ink");
+    doc.SetFilePath("/somewhere/picture.png");
+    doc.SetModified(true);
+    std::string err;
+    const auto copy = doc.TakeUCDCopy(err);
+    CHECK(copy != nullptr);
+    if (!copy) return;
+    doc.GetLayer(1)->SetPixel(5, 6, RasterPixel(200, 0, 0, 255));   // painted on
+    doc.RemoveLayer(0);
+
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ultracanvas-raster-copy";
+    std::filesystem::create_directories(dir);
+    const std::string path = (dir / "taken.ucd").string();
+    bool written = false;
+    std::thread([&]() { written = copy->WriteToFile(path, err); }).join();
+    CHECK(written);
+    CHECK(doc.IsModified() && doc.GetFilePath() == "/somewhere/picture.png" && doc.GetLayerCount() == 1);
+    UCRasterDocument back;
+    CHECK(back.LoadUCD(path, err) && back.GetLayerCount() == 2);
+    CHECK(back.GetLayer(0)->GetPixel(3, 3) == RasterPixel(10, 20, 30, 255));
+    CHECK(back.GetLayer(1)->name == "Ink" && back.GetLayer(1)->GetPixel(5, 6) == RasterPixel(0, 0, 0, 0));
+
+    // Other layers in place of the document's.
+    const auto shown = std::make_shared<UCRasterLayer>(60, 40, RasterPixel(1, 2, 3, 255), "Shown");
+    const auto other = doc.TakeUCDCopy(err, { doc.GetLayer(0), shown });
+    CHECK(other && other->WriteToFile(path, err) && back.LoadUCD(path, err));
+    CHECK(back.GetLayerCount() == 2 && back.GetLayer(1)->name == "Shown" && doc.GetLayerCount() == 1);
+    CHECK(back.GetLayer(1)->GetPixel(59, 39) == RasterPixel(1, 2, 3, 255));
+    std::filesystem::remove_all(dir);
+}
+
 static void TestProtectedUCD() {
     if (!UCD::EncryptionAvailable()) {
         std::printf("TestProtectedUCD: libsodium not available - skipped\n");
@@ -1962,6 +1978,7 @@ int main() {
     TestRunLetterSpacing();
     TestTextLineEndingInSpace();
     TestFontListFollowsTheFonts();
+    TestTakeUCDCopy();
     TestProtectedUCD();
 #ifdef HAS_LIBVIPS
     TestTextLayerProject();

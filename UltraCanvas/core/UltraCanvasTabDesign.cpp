@@ -1,7 +1,5 @@
 // core/UltraCanvasTabDesign.cpp
 // The looks a tab strip can have and the control to pick one - see the header.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTabDesign.h"

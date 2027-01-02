@@ -17,8 +17,6 @@
 # Never fails the build: a missing size tool or an unreadable archive gives
 # a row with the file size only.
 #
-# Version: 1.0.0
-# Last Modified: 2026-10-12
 # Author: UltraCanvas Framework
 
 import argparse

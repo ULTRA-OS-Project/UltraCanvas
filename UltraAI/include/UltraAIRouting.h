@@ -28,10 +28,6 @@
 // Capability names: "textllm", "embeddings", "speechtotext",
 // "texttospeech", "imagegen", "visionanalyzer", "translator", "videogen",
 // "musicgen", "codeassist".
-// Version: 0.4.0 - "colibri" is a local provider
-// Version: 0.3.0 - "local" ranks first among the local providers
-// Version: 0.2.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 

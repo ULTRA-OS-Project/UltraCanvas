@@ -11,8 +11,6 @@
 // not answer; the row's tooltip says which and why. The list view paints the
 // selection and hover; the delegate paints the row's content only.
 //
-// Version: 0.1.0
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

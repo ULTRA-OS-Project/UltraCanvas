@@ -1,7 +1,6 @@
 // Apps/UltraFIBU/engine/UltraFIBUDatev.cpp
 // The EXTF writer and the definition check. See the header for the three
 // format rules this file exists to honour.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUDatev.h"
 

@@ -11,8 +11,6 @@
 //
 // Fake devices registered with the manager stand in for hardware, so it runs
 // the same everywhere - no display, no printer, no camera.
-// Version: 1.0.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "DeviceExplorerModel.h"

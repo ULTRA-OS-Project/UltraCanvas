@@ -5,8 +5,6 @@
 //
 // POSIX-only: it starts real programs (/bin/sh). Without a display: where the
 // window then opens is the windowing backends'.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLaunchScreen.h"

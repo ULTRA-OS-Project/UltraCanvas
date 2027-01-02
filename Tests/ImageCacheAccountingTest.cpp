@@ -23,8 +23,6 @@
 //      result. Each insert used to add its bytes while only one entry existed
 //      to give them back.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUtils.h"

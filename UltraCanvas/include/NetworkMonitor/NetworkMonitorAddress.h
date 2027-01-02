@@ -6,8 +6,6 @@
 //
 // Not public surface: applications use NetworkMonitor.h.
 //
-// Version: 0.2.0
-// Last Modified: 2026-09-19
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

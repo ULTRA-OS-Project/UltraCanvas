@@ -1,7 +1,5 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasVectorFillRule.cpp
 // A non-zero fill for a format that only fills even-odd - see the header.
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFillRule.h"

@@ -7,7 +7,6 @@
 //
 // Same construction as the other dialogs (CreateVaultWizard, UltraMail's
 // wizard): labelled rows in a flex column, Cancel / Save at the bottom right.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

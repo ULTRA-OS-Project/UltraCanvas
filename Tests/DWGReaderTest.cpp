@@ -13,12 +13,6 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
-// Version: 1.4.0 - a block measured once and placed (TestBlocksMeasuredOnce), an INSERT
-//                  array past 4096 cells is reported (TestArrayPastItsLimit)
-// Version: 1.3.0 - the block reference budget is the caller's (TestBlockReferenceBudget)
-// Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
-// Version: 1.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -1024,6 +1018,133 @@ void TestArrayPastItsLimit() {
           "and reported (" + warnings + ")");
 }
 
+// A rectangle from (x0, y0) to (x1, y1) in a drawing that declares its page
+// as $EXTMIN / $EXTMAX (no $EXTMIN / $EXTMAX when `declare` is false).
+std::string DeclaredRectangle(double x0, double y0, double x1, double y1, double minX, double minY, double maxX,
+                              double maxY, bool declare = true) {
+    auto n = [](double v) { return std::to_string(v); };
+    auto line = [&](double ax, double ay, double bx, double by) {
+        return "  0\nLINE\n  8\n0\n 10\n" + n(ax) + "\n 20\n" + n(ay) + "\n 11\n" + n(bx) + "\n 21\n" + n(by) + "\n";
+    };
+    std::string header;
+    if (declare)
+        header = "  0\nSECTION\n  2\nHEADER\n  9\n$EXTMIN\n 10\n" + n(minX) + "\n 20\n" + n(minY) + "\n 30\n0\n"
+                 "  9\n$EXTMAX\n 10\n" + n(maxX) + "\n 20\n" + n(maxY) + "\n 30\n0\n  0\nENDSEC\n";
+    return header + "  0\nSECTION\n  2\nENTITIES\n" + line(x0, y0, x1, y0) + line(x1, y0, x1, y1) + line(x1, y1, x0, y1) +
+           line(x0, y1, x0, y0) + "  0\nENDSEC\n  0\nEOF\n";
+}
+
+// The least x and y the imported lines reach on the page.
+bool LinesCorner(const VectorDocument& doc, double& x, double& y) {
+    bool any = false;
+    x = y = 0;
+    for (const VectorElement* e : Drawables(doc)) {
+        const auto* l = dynamic_cast<const VectorLine*>(e);
+        if (!l) continue;
+        const double lx = std::min(l->Start.x, l->End.x), ly = std::min(l->Start.y, l->End.y);
+        x = any ? std::min(x, lx) : lx;
+        y = any ? std::min(y, ly) : ly;
+        any = true;
+    }
+    return any;
+}
+
+// The page a file declares ($EXTMIN / $EXTMAX) is its own when it holds the
+// drawing, wherever it starts: off the origin, or below it.
+void TestDeclaredPageOffOrigin() {
+    std::printf("== DXF declared page off the origin\n");
+    struct Case {
+        const char* what;
+        double x0, y0, x1, y1, minX, minY, maxX, maxY;
+    };
+    const Case cases[] = {
+        // Both within four times the drawing's size of the origin: a page
+        // from the origin would have been taken, the drawing off its corner.
+        {"a page from (100, 100)", 100, 100, 500, 400, 90, 90, 510, 410},
+        // Far enough that a page from the origin would have been refused,
+        // and the drawing's own outline used instead.
+        {"a page from (1000, 2000)", 1000, 2000, 1400, 2300, 990, 1990, 1410, 2310},
+        // Below the origin.
+        {"a page from (-500, -300)", -490, -290, -90, 10, -500, -300, -80, 20},
+    };
+    for (const Case& c : cases) {
+        auto doc = VectorConverter::DXFConverter().ImportFromString(
+                DeclaredRectangle(c.x0, c.y0, c.x1, c.y1, c.minX, c.minY, c.maxX, c.maxY),
+                VectorConverter::ConversionOptions());
+        Check(doc != nullptr, std::string(c.what) + ": imports");
+        if (!doc) continue;
+        // 420 x 320 units: a usable page as it is, so one unit is one point.
+        const double w = c.maxX - c.minX, h = c.maxY - c.minY;
+        Check(std::fabs(doc->Size.width - w) < 1e-6 && std::fabs(doc->Size.height - h) < 1e-6,
+              std::string(c.what) + ": the page is the declared " + std::to_string(w) + " x " + std::to_string(h) +
+                  " (got " + std::to_string(doc->Size.width) + " x " + std::to_string(doc->Size.height) + ")");
+        double x = 0, y = 0;
+        // The rectangle's left edge 10 units in; its top (the file's y up)
+        // 10 units below the page's top.
+        Check(LinesCorner(*doc, x, y) && std::fabs(x - (c.x0 - c.minX)) < 1e-6 && std::fabs(y - (c.maxY - c.y1)) < 1e-6,
+              std::string(c.what) + ": the drawing stands where the page puts it (" + std::to_string(x) + ", " +
+                  std::to_string(y) + ")");
+    }
+    // A declared page that does not hold the drawing is not taken: the
+    // drawing's own outline and a margin are.
+    auto doc = VectorConverter::DXFConverter().ImportFromString(
+            DeclaredRectangle(1000, 2000, 1400, 2300, 1100, 2100, 1300, 2200), VectorConverter::ConversionOptions());
+    auto measured = VectorConverter::DXFConverter().ImportFromString(
+            DeclaredRectangle(1000, 2000, 1400, 2300, 0, 0, 0, 0, false), VectorConverter::ConversionOptions());
+    Check(doc && measured && std::fabs(doc->Size.width - measured->Size.width) < 1e-6 &&
+              std::fabs(doc->Size.height - measured->Size.height) < 1e-6,
+          "a declared page inside the drawing is left for the drawing's outline (" +
+              (doc ? std::to_string(doc->Size.width) + " x " + std::to_string(doc->Size.height) : std::string("none")) + ")");
+}
+
+// What a limit cut short is reported apart from the entity types the reader
+// does not read.
+void TestLimitsReportedApart() {
+    std::printf("== DXF limits reported apart from unsupported types\n");
+    std::vector<std::string> warnings;
+    VectorConverter::ConversionOptions options;
+    options.WarningCallback = [&](const std::string& w) { warnings.push_back(w); };
+    // A 65 x 65 array (past its cap) and an entity the reader does not read.
+    std::string drawing = ArrayOfBlocks(65);
+    const size_t end = drawing.rfind("  0\nENDSEC\n  0\nEOF\n");
+    if (end != std::string::npos) drawing.insert(end, "  0\nWIPEOUT\n  8\n0\n 10\n0\n 20\n0\n");
+    auto doc = VectorConverter::DXFConverter().ImportFromString(drawing, options);
+    Check(doc != nullptr, "the drawing imports");
+    std::string limits, unsupported;
+    for (const std::string& w : warnings) {
+        if (w.rfind("DXF import: limits reached:", 0) == 0) limits = w;
+        if (w.rfind("DXF import: unsupported entity types skipped:", 0) == 0) unsupported = w;
+    }
+    Check(limits.find("INSERT(array of more than 4096 cells, drawn once) (x1)") != std::string::npos,
+          "the array's cap is a limit reached (" + limits + ")");
+    Check(unsupported.find("WIPEOUT (x1)") != std::string::npos && unsupported.find("INSERT(") == std::string::npos,
+          "the unsupported line names WIPEOUT and no limit (" + unsupported + ")");
+    // A block that holds itself, and a budget of nothing: limits too.
+    warnings.clear();
+    const std::string selfInsert =
+        "  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  2\nLOOP\n 10\n0\n 20\n0\n"
+        "  0\nLINE\n  8\n0\n 10\n0\n 20\n0\n 11\n10\n 21\n0\n"
+        "  0\nINSERT\n  8\n0\n  2\nLOOP\n 10\n5\n 20\n5\n  0\nENDBLK\n  0\nENDSEC\n"
+        "  0\nSECTION\n  2\nENTITIES\n  0\nINSERT\n  8\n0\n  2\nLOOP\n 10\n0\n 20\n0\n  0\nENDSEC\n  0\nEOF\n";
+    VectorConverter::DXFConverter().ImportFromString(selfInsert, options);
+    bool recursionIsLimit = false, recursionIsUnsupported = false;
+    for (const std::string& w : warnings) {
+        if (w.find("INSERT(recursive)") == std::string::npos) continue;
+        recursionIsLimit = recursionIsLimit || w.rfind("DXF import: limits reached:", 0) == 0;
+        recursionIsUnsupported = recursionIsUnsupported || w.rfind("DXF import: unsupported", 0) == 0;
+    }
+    Check(recursionIsLimit && !recursionIsUnsupported, "a block inside itself is a limit reached");
+    warnings.clear();
+    VectorConverter::ConversionOptions none = options;
+    none.MaxBlockReferenceElements = 0;
+    VectorConverter::DXFConverter().ImportFromString(ArrayOfBlocks(2), none);
+    bool budgetIsLimit = false;
+    for (const std::string& w : warnings)
+        budgetIsLimit = budgetIsLimit || (w.rfind("DXF import: limits reached:", 0) == 0 &&
+                                          w.find("INSERT(drawing too large)") != std::string::npos);
+    Check(budgetIsLimit, "the block reference budget is a limit reached");
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--write-dxf") {
         auto doc = BuildTestDocument();
@@ -1040,6 +1161,8 @@ int main(int argc, char** argv) {
     TestBlockReferenceBudget();
     TestBlocksMeasuredOnce();
     TestArrayPastItsLimit();
+    TestDeclaredPageOffOrigin();
+    TestLimitsReportedApart();
     TestFixture();
     TestBicycleSample();
     TestDrawingFamily();

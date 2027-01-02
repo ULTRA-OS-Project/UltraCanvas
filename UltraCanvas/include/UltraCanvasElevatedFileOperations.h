@@ -40,14 +40,6 @@
 // a flag of its own (RegisterHelperTask) is run by RunElevatedTask in the
 // elevated copy, with a report file to write its answer into -
 // UltraCanvasRemovableDrives looks for the programs holding a drive that way.
-// Version: 1.3.0 - RegisterHelperTask / RunElevatedTask: another module's task
-//                  run as administrator by the same helper
-// Version: 1.2.0 - the helper removes through UltraCanvasFileRemoval (read-only
-//                  folders, delete-pending entries) and names the file inside
-//                  that refused; IsPermissionFailure says what it cannot tell
-// Version: 1.1.0 - IsAvailable() false from an MSIX package without allowElevation
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 

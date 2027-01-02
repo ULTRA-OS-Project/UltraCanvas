@@ -3,7 +3,6 @@
 // Each launch is a fork/exec of `wine <exe> [args...]` in its own process
 // group; state is refreshed with non-blocking waitpid so no SIGCHLD
 // handler is installed (the host application owns its signal setup).
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinInternal.h"

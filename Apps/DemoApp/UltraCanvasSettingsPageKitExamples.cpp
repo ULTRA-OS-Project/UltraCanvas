@@ -6,8 +6,6 @@
 // pages that use every control the kit makes: radios, a checkbox, a slider
 // with its value, a colour box, a button row, and a scrolling list of
 // checkboxes. The page beside it says what the kit is and where it is used.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"

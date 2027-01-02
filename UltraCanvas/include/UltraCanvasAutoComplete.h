@@ -1,14 +1,5 @@
 // include/UltraCanvasAutoComplete.h
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
-// Version: 4.5.0 - completing part of the text: onApplyItem puts a picked suggestion into the text
-//                  itself, SetTabCompletes (Tab picks, Enter only a highlighted row),
-//                  AutoCompleteStyle::minPopupWidth for a list wider than a narrow field
-// Version: 4.4.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
-// Version: 4.3.0 - AutoCompleteStyle::FromTheme, ApplyTheme: the list follows the theme with the field; a
-//                  SetAutocompleteStyle by hand stops the following
-// Version: 4.2.0 - onItemContextMenu: a right press on a suggestion, for a menu that acts on it
-// Version: 4.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -48,7 +39,13 @@ namespace UltraCanvas {
 
         // Dimensions
         float borderWidth = 1.0f;
-        float itemHeight = 24.0f;
+        // A row of the open list. 0: UltraCanvasTheme::RowHeight, one height
+        // for every list and menu, growing with the text; RowHeight() is
+        // the height either way.
+        float itemHeight = 0.0f;
+        float RowHeight() const {
+            return itemHeight > 0.0f ? itemHeight : static_cast<float>(UltraCanvasTheme::Current().RowHeight());
+        }
         int maxVisibleItems = 8;
         int maxPopupWidth = 400;
         int minPopupWidth = 100;        // however narrow the field is

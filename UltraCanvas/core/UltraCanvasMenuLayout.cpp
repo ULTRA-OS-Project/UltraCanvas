@@ -1,8 +1,5 @@
 // core/UltraCanvasMenuLayout.cpp
 // Implementation of the serializable, id-based menu layout.
-// Version: 1.1.0 - the commands the program's menus held, saved with a layout ([KNOWN]),
-//                  and MergeMenuLayoutSet
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMenuLayout.h"

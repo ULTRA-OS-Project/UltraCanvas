@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "Die Kopie in {0} wird ebenfalls gelöscht.",
   "Its drafts kept on this computer are deleted as well.": "Seine auf diesem Computer gespeicherten Entwürfe werden ebenfalls gelöscht.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Seine Liste zeigt nur die Nachrichten, die der Filter durchlässt. Filter behalten oder wieder alle anzeigen?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Seine im Postausgang wartenden Nachrichten werden ebenfalls gelöscht und nicht gesendet.",
   "its terms (\"{0}\")": "ihre Bedingungen („{0}“)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Spam und verdächtige Mail laden Bilder nie von selbst; „Bilder anzeigen“ darüber kann es trotzdem, für diese eine Nachricht.",
   "Keep filter": "Filter behalten",

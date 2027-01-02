@@ -2,13 +2,6 @@
 // The Markdown the pages show: one action per numbered step, links that
 // open, the SDK named for real, and the plain-text reduction the report uses;
 // and the words of the Tools step's rows and of what Install will do.
-// Version: 0.2.4 - the SDK linked to its address on start.ultraos.eu, fetched by Download
-// Version: 0.2.3 - InstallPreview with switches off
-// Version: 0.2.2 - the SDK named with the download page, not a release asset link
-// Version: 0.2.1 - no AI assistant: its guide and --assistant none
-// Version: 0.2.0 - CheckDetail and InstallPreview instead of ChecksMarkdown
-// Version: 0.1.1 - the assistant choice
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

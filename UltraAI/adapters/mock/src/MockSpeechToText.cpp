@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/src/MockSpeechToText.cpp
-// Version: 0.1.0
 
 #include "UltraAIMockSpeechToText.h"
 

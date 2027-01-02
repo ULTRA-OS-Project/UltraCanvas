@@ -1,14 +1,13 @@
 // Apps/UltraAuthenticator/SettingsDialog.cpp
-// Version: 0.2.0 - Display has a Theme row: System, Light or Dark for UltraAuthenticator alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "SettingsDialog.h"
 #include "Theme.h"
 
 #include "UltraCanvasAppLookChoice.h"
-#include "UltraCanvasButton.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
+#include <iterator>
 #include <string>
 
 namespace UltraCanvas {
@@ -16,146 +15,100 @@ namespace Authenticator {
 
 namespace {
 
-// The idle choices offered. A dropdown rather than a free number: "lock after
-// 7 minutes" is not a decision anyone needs to make, and a typed value would
-// need validation and a way to say "never".
-struct IdleChoice {
-    const char* label;
-    uint32_t    seconds;
-};
-const IdleChoice kIdleChoices[] = {
-    {"1 minute",   60},
-    {"2 minutes",  120},
-    {"5 minutes",  300},
-    {"10 minutes", 600},
-    {"30 minutes", 1800},
-    {"Never",      0},
-};
+// The idle choices offered, in seconds; 0 is never. A dropdown rather than a
+// free number: "lock after 7 minutes" is not a decision anyone needs to make,
+// and a typed value would need validation and a way to say "never".
+constexpr uint32_t kIdleChoices[] = {60, 120, 300, 600, 1800, 0};
+
+std::string IdleChoiceLabel(uint32_t seconds) {
+    return seconds == 0 ? Tr("Never") : TrN("{n} minute", "{n} minutes", seconds / 60);
+}
 
 // The entry whose value matches, or the nearest one above it when a hand-
 // edited file holds a value not on the list — a shorter timeout is the safe
 // direction to round.
 int IdleChoiceIndexFor(uint32_t seconds) {
-    if (seconds == 0) return static_cast<int>(sizeof(kIdleChoices) / sizeof(kIdleChoices[0])) - 1;
-    for (size_t i = 0; i + 1 < sizeof(kIdleChoices) / sizeof(kIdleChoices[0]); ++i) {
-        if (seconds <= kIdleChoices[i].seconds) return static_cast<int>(i);
+    constexpr int count = static_cast<int>(std::size(kIdleChoices));
+    if (seconds == 0) return count - 1;
+    for (int i = 0; i + 1 < count; ++i) {
+        if (seconds <= kIdleChoices[i]) return i;
     }
-    return static_cast<int>(sizeof(kIdleChoices) / sizeof(kIdleChoices[0])) - 2;  // 30 minutes
+    return count - 2;  // 30 minutes
+}
+
+// A switch whose text goes on in a second line where it is longer than the
+// dialog is wide.
+std::shared_ptr<UltraCanvasSwitch> MakeSwitch(const std::string& id, const std::string& text, bool on) {
+    auto sw = std::make_shared<UltraCanvasSwitch>(id, 0, 0, 0, 0, text);
+    sw->SetLabelWrap(true);
+    sw->SetChecked(on);
+    sw->layoutItem.SetFlexShrink(0);
+    CSSLayout::BoxConstraints limits;
+    limits.minHeight = CSSLayout::Dimension::Px(26);
+    sw->boxConstraints = limits;
+    Theme::StyleSwitch(sw);
+    return sw;
 }
 
 } // namespace
 
 void SettingsDialog::CreateSettingsDialog(const Preferences& current) {
     original_ = current;
+    CreateForm(Tr("Settings"), kDialogWidth);
 
-    DialogConfig cfg;
-    cfg.title      = "Settings";
-    cfg.width      = kDialogWidth;
-    cfg.height     = kDialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;   // see AddAccountDialog for why
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    constexpr float kControlWidth = 206;
 
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = margin;
+    AddChild(Form::Heading("set-lock-hd", Tr("Locking")));
 
-    auto heading = std::make_shared<UltraCanvasLabel>(
-        "set-lock-hd", margin, y, fieldWidth, 20, "Locking");
-    heading->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    heading->SetTextColor(Theme::kTextPrimary);
-    AddChild(heading);
-    y += 26;
-
-    auto idleCaption = std::make_shared<UltraCanvasLabel>(
-        "set-idle-lbl", margin, y + 6, 200, 18, "Lock after no input for");
-    idleCaption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    idleCaption->SetTextColor(Theme::kTextSecondary);
-    AddChild(idleCaption);
-
-    idleDropdown_ = std::make_shared<UltraCanvasDropdown>(
-        "set-idle", margin + 210, y, fieldWidth - 210, 30);
-    for (const IdleChoice& choice : kIdleChoices) {
-        idleDropdown_->AddItem(choice.label, std::to_string(choice.seconds));
+    idleDropdown_ = std::make_shared<UltraCanvasDropdown>("set-idle", 0, 0, kControlWidth, 30);
+    for (uint32_t seconds : kIdleChoices) {
+        idleDropdown_->AddItem(IdleChoiceLabel(seconds), std::to_string(seconds));
     }
     idleDropdown_->SetSelectedIndex(IdleChoiceIndexFor(current.idleLockSeconds),
                                     /*runNotifications=*/false);
     Theme::StyleDropdown(idleDropdown_);
-    AddChild(idleDropdown_);
-    y += 42;
+    AddChild(Form::Setting("set-idle", Tr("Lock after no input for"), idleDropdown_));
 
-    minimizeSwitch_ = std::make_shared<UltraCanvasSwitch>(
-        "set-minimize", margin, y, fieldWidth, 26, "Lock when the window is minimised");
-    minimizeSwitch_->SetChecked(current.lockOnMinimize);
-    Theme::StyleSwitch(minimizeSwitch_);
+    minimizeSwitch_ = MakeSwitch("set-minimize", Tr("Lock when the window is minimised"), current.lockOnMinimize);
     AddChild(minimizeSwitch_);
-    y += 36;
 
-    // Two lines at this width; the box must cover both, because a label
-    // paints all of its text whatever height it is given.
-    auto note = std::make_shared<UltraCanvasLabel>(
-        "set-lock-note", margin, y, fieldWidth, 32,
-        "Locking drops the decrypted accounts from memory; the master "
-        "password is needed to show codes again.");
-    note->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    note->SetTextColor(Theme::kTextMuted);
-    note->SetWrap(TextWrap::WrapWord);
-    AddChild(note);
-    y += 44;
+    AddChild(Form::Text("set-lock-note",
+                        Tr("Locking drops the decrypted accounts from memory; the master "
+                           "password is needed to show codes again."),
+                        Theme::kSizeSmall, Theme::TextMuted));
 
-    auto heading2 = std::make_shared<UltraCanvasLabel>(
-        "set-disp-hd", margin, y, fieldWidth, 20, "Display");
-    heading2->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    heading2->SetTextColor(Theme::kTextPrimary);
-    AddChild(heading2);
-    y += 26;
+    auto display = Form::Heading("set-disp-hd", Tr("Display"));
+    display->SetMargin(6, 0, 0, 0);
+    AddChild(display);
 
-    hideSwitch_ = std::make_shared<UltraCanvasSwitch>(
-        "set-hide", margin, y, fieldWidth, 26, "Hide codes until a card is clicked");
-    hideSwitch_->SetChecked(current.hideCodes);
-    Theme::StyleSwitch(hideSwitch_);
+    hideSwitch_ = MakeSwitch("set-hide", Tr("Hide codes until a card is clicked"), current.hideCodes);
     AddChild(hideSwitch_);
-    y += 36;
 
     // The application's own look, whatever the desktop shows. It is not one
     // of the preferences this dialog saves: a choice applies at once.
-    auto lookCaption = std::make_shared<UltraCanvasLabel>(
-        "set-theme-lbl", margin, y + 6, 200, 18, AppLookCaption());
-    lookCaption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    lookCaption->SetTextColor(Theme::kTextSecondary);
-    AddChild(lookCaption);
-    auto lookDropdown = CreateAppLookDropdown("set-theme", static_cast<float>(fieldWidth - 210), 30);
-    lookDropdown->SetPosition(margin + 210, y);
+    auto lookDropdown = CreateAppLookDropdown("set-theme", kControlWidth, 30);
     Theme::StyleDropdown(lookDropdown);
-    AddChild(lookDropdown);
-    y += 42;
+    AddChild(Form::Setting("set-theme", AppLookCaption(), lookDropdown));
 
-    auto saveBtn = std::make_shared<UltraCanvasButton>(
-        "set-save", kDialogWidth - margin - 210, kDialogHeight - 54, 100, 32);
-    saveBtn->SetText("Save");
+    auto buttons = Form::Buttons("set-buttons");
+    buttons->SetMargin(10, 0, 0, 0);
+    auto saveBtn = Form::Button("set-save", Tr("Save"));
     Theme::StylePrimary(saveBtn);
     saveBtn->onClick = [this]() { Save(); };
-    AddChild(saveBtn);
-
-    auto cancelBtn = std::make_shared<UltraCanvasButton>(
-        "set-cancel", kDialogWidth - margin - 100, kDialogHeight - 54, 100, 32);
-    cancelBtn->SetText("Cancel");
+    buttons->AddChild(saveBtn);
+    auto cancelBtn = Form::Button("set-cancel", Tr("Cancel"));
     Theme::StyleSecondary(cancelBtn);
     cancelBtn->onClick = [this]() { CloseDialog(DialogResult::Cancel); };
-    AddChild(cancelBtn);
+    buttons->AddChild(cancelBtn);
+    AddChild(buttons);
 }
 
 Preferences SettingsDialog::Collect() const {
     Preferences edited = original_;
     if (idleDropdown_) {
         const int index = idleDropdown_->GetSelectedIndex();
-        const int count = static_cast<int>(sizeof(kIdleChoices) / sizeof(kIdleChoices[0]));
-        if (index >= 0 && index < count) {
-            edited.idleLockSeconds = kIdleChoices[index].seconds;
+        if (index >= 0 && index < static_cast<int>(std::size(kIdleChoices))) {
+            edited.idleLockSeconds = kIdleChoices[index];
         }
     }
     if (minimizeSwitch_) edited.lockOnMinimize = minimizeSwitch_->IsChecked();

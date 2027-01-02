@@ -138,174 +138,6 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
-// Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
-// Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
-// Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
-//                  the reader's place
-// Version: 0.3.73 - sounds_ (ChatCubeSounds): the ring, the calling tone, a call ended, a message in and out;
-//                   AnnounceCall: someone calls - the ring, the window to the front, a notification with
-//                   Accept and Decline (QuietCall takes them away); ApplyCallSettings: the devices and sounds
-//                   of Settings > Calls and sounds
-// Version: 0.3.72 - EditLastMessage: Up in the empty message field changes our last message
-// Version: 0.3.71 - BringIdHere: an ID on a device that is none of its devices, linked or recovered there
-// Version: 0.3.70 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h),
-//                   or a question says what it needs (LargeFilesMayGo, AskAboutCloud)
-// Version: 0.3.69 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
-// Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the chats and the other
-//                   messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
-// Version: 0.3.63 - earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
-// Version: 0.3.62 - the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add
-//                   members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
-// Version: 0.3.61 - copying several messages: Copy chooses messages as Forward does (StartCopying), and the
-//                   bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one
-//                   mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
-// Version: 0.3.60 - a device taken out, and the spare key: Settings > Networks > Devices gets its hooks; the ID
-//                   gone from this device (OnAccountGone)
-// Version: 0.3.59 - linking this device to an ID on another one (ToggleLinkForm, LinkThisDevice, OnDeviceLink)
-// Version: 0.3.58 - callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
-// Version: 0.3.57 - SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare
-//                   with the window picked, which the share follows
-// Version: 0.3.56 - sharing the screen in a call: Share screen (a monitor, a window or an area), the
-//                   other side's screen shown large (ChatCubeScreenShare)
-// Version: 0.3.54 - ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its
-//                   own (messageWindow_); words written in Markdown saved as a .md file
-// Version: 0.3.53 - PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
-// Version: 0.3.52 - AlertNewMessage: called once the message is drawn
-// Version: 0.3.51 - Report: a chat or a message reported to the network's moderators, in the network's steps
-//                   (reportMenu_ for the reason it asks for)
-// Version: 0.3.50 - BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
-// Version: 0.3.49 - a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of
-//                   the field; Block in a chat's menu
-// Version: 0.3.48 - ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
-// Version: 0.3.47 - a video in the chat in a pane of its own under the messages, two thirds of the height, with a
-//                   bar to drag, and over the whole screen (SetVideoFullScreen)
-// Version: 0.3.46 - reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
-// Version: 0.3.45 - a reply's quote leads to the message it answers: JumpToMessage (older history fetched
-//                   for it when it is not shown, LookForMessage), RevealMessage / HoldReveal, and its
-//                   picture opens (OpenQuoted; of a message older than those loaded: FindQuoted); the picture in the bar over the field; OpenAttachment
-//                   and PlayVideoInChat take the message, not its row
-// Version: 0.3.44 - FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched
-//                   in the background for one, as Handling > Video previews allows; IsVideoClip: a
-//                   preview that is a clip itself is made a picture of
-// Version: 0.3.43 - forwarding: the message menu's and the hover bar's Forward chooses messages (a box
-//                   beside each, the one it was asked on ticked; a bar with the count in the field's
-//                   place), the bar's Forward opens ChatCubeForwardWindow (the network, then the chats),
-//                   and ForwardMessages sends them there, with the words typed to go with them
-// Version: 0.3.42 - ShowSendFailureSoon: a click on a message that was not sent shows the report once it
-//                   cannot be a double-click's first any more
-// Version: 0.3.41 - a double-click on words we cannot change selects the word under it (SelectMessageWord;
-//                   a finger's in Select text); OpenLink writes "ChatCube: link opened" to the debug log
-// Version: 0.3.40 - links in messages open (OpenLink); part of a message's words selected and copied
-//                   (PressMessageText, SetMessageSelection, a phone's StartSelectText and selectBar_)
-// Version: 0.3.39 - the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
-// Version: 0.3.38 - a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and
-//                   how this device signs in, with Back; signUpStepLabel_ and signUpBack_
-// Version: 0.3.37 - Android: LogTestPlaces, where the controls the emulator test taps are (debug log on)
-// Version: 0.3.36 - NetworkRow without the count of chats: the pill says the new messages alone;
-//                   the drafts on disk with the kept chats (encrypted), back after a restart; DraftLine
-// Version: 0.3.35 - drafts_: what a chat had in its composer (words, a reply, files waiting) kept while
-//                   another is open, and back when it is opened again; textBeforeEdit_; the chat's
-//                   network beside its name (headerNetwork_)
-// Version: 0.3.34 - signInWidths_: the sign-in page's widths as built, for fitting it to a phone
-// Version: 0.3.33 - the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the
-//                   banner, a search of the chats, the conversation's search behind a button, the
-//                   composer's microphone turning into Send, the menus as sheets (MenuSheet)
-// Version: 0.3.32 - the new group's members ticked from the chat list's people (FillGroupContacts),
-//                   those of one network at a time; the ID field for anyone else
-// Version: 0.3.31 - the new group's form closes: Cancel, Escape, or the Group button again (it reads
-//                   "Chats" while the form is open) - ShowGroupForm
-// Version: 0.3.31 - Handling > Transfer images: a picture goes as an optimized copy, after asking, or as
-//                   the original file (SendAttachment's `original`, AskPictureTransfer)
-// Version: 0.3.30 - Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces
-//                   nothing
-// Version: 0.3.29 - a new message while ChatCube is not in front, or in another chat: the chime, the
-//                   desktop notification, the taskbar button (AlertNewMessage, alerts_); the number
-//                   of new messages on the taskbar button and in the title (UpdateUnreadSignals)
-// Version: 0.3.28 - a paused sound goes on where it stopped: pausedVoice_, PauseVoicePlayback
-// Version: 0.3.27 - the hover action bar's Download on a message with a file (MessageHasFile)
-// Version: 0.3.26 - my own profile picture in place of the logo beside my ID (myPicture_,
-//                   RefreshMyPicture); a click on it, or on the logo, opens Edit profile
-// Version: 0.3.25 - a message that was not sent says why: sendFailures_ (the network's words), its
-//                   report (ShowSendFailure) on a click on its bubble or from its right-click menu
-// Version: 0.3.24 - the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a
-//                   restart too; none on disk while ChatCube signs in with a password or a code
-// Version: 0.3.23 - a chat opens at once: the messages of the chats opened lately and of the newest
-//                   few are kept (keptChats_, PrefetchChats), a chat not kept shows its newest page
-//                   first; what is new is fetched behind them (ShowFetchedMessages)
-// Version: 0.3.22 - the hover action bar over a message (MessageActionAllowed, OnMessageAction)
-// Version: 0.3.21 - the rows of the connected messengers are switches: on, the chat list shows that
-//                  messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an
-//                  arrow at the end of a row for its menu
-// Version: 0.3.20 - one "Add messenger" button, its menu the networks not connected yet; a network signs
-//                  in in a window of its own (ShowAccountForm), which closes once it is signed in - also
-//                  after Telegram's QR code was scanned; a connected messenger's row above the chat list
-//                  with its new messages (UpdateNetworkRows), blinking while one is under 30 minutes old
-// Version: 0.3.19 - a chat scrolled up stays where it is when a message comes or is sent; a round
-//                  Down button over the messages' corner goes back to the newest, and blinks while
-//                  messages arrived below (followEnd_, unseenBelow_, jumpDown_); those stay unread
-//                  until scrolled down to
-// Version: 0.3.18 - the search's kinds a segmented control in the search row (filterControl_); no filter row
-// Version: 0.3.17 - a location shows as a map card (its click opens openstreetmap.org); My position
-//                   in the location window
-// Version: 0.3.16 - the feature icons: a + button with a menu of the features put behind it, the
-//                   smileys & stickers (a grid, and an arrow listing the sets by an example of
-//                   each), a location from OpenStreetMap; Settings > Display > Feature icons
-//                   says which are in the field, behind the +, or not shown
-// Version: 0.3.15 - a screenshot into the composer: the button beside the paperclip hides the
-//                   window, an area of the screen is chosen (UltraCanvasScreenAreaPicker) and
-//                   the picture waits in the strip like a pasted one; the field grows with its text
-// Version: 0.3.14 - the compact layout: on a window narrower than kCompactWidth (a phone) the list and the
-//                  open conversation take turns, with a back arrow; the buttons of networks this build
-//                  cannot reach are hidden (Telegram and Signal on Android); the microphone and the camera
-//                  asked for on Android before a recording or a call
-// Version: 0.3.13 - who is typing, per conversation: in its row of the list and, named in a group, in the header
-// Version: 0.3.12 - a network's module loaded when its button is pressed (LoadNetwork); NetworkName
-// Version: 0.3.11 - an IRC account (server, nickname, the password of a registered nick); #channel goes to IRC
-// Version: 0.3.10 - an XMPP account (the address and password; the server found from its domain)
-// Version: 0.3.9 - Signal: linked to the phone by a QR code (signal-cli); +phone asks Telegram or Signal
-// Version: 0.3.8 - Mattermost and Zulip accounts (AccountForm); an address more than one signed-in
-//                  network takes asks which (ProvidersOfAddress)
-// Version: 0.3.7 - the group editor (Group settings): a description, members removed, blocked, messaged
-// Version: 0.3.6 - public groups: the "Public groups" list with Join, Make public / Make private
-// Version: 0.3.5 - a Mastodon account: ToggleMastodonForm, SignInToMastodon, mastodonProviderId_
-// Version: 0.3.4 - sending in the background (SendQueue: the field is free at once, the window never
-//                  waits on a big file), a file's progress in its bubble, a video's preview picture and
-//                  length shown as it goes, songs played in their bubble, videos played in the chat (a
-//                  player over the field), the filter chips over the chat (pictures, videos, audio,
-//                  files, links)
-// Version: 0.3.3 - a reply (the message menu's Reply: a bar over the field, the quote in the bubble), an
-//                  edit (double click on one's own message, or Edit in its menu), the search field over
-//                  the chat, voice messages (the microphone: recorded, then sent, played in their bubble)
-//                  and video messages (the camera button: recorded over the field, then sent)
-// Version: 0.3.2 - the look follows a change while ChatCube runs: the desktop turning dark or light
-//                  under System, or the Settings window's Look page, re-colours every window at once
-// Version: 0.3.1 - a right-click on a conversation in the list opens its menu: open it, mark it read or
-//                  unread, pin it to the top, call, copy the ID, delete the chat; for a group its
-//                  members (each with their own menu), add members, rename and leave it
-// Version: 0.3.0 - the relay from the settings, not the sign-in page; a Connecting page of its own
-// Version: 0.2.9 - a message's right-click menu: its file opened or saved, the message deleted for oneself or
-//                  for everyone, as its messenger allows
-// Version: 0.2.8 - recovery by the link e-mailed to the ID's address: ChatCube waits for it to be opened
-//                  and signs in by itself
-// Version: 0.2.7 - "Recover my ChatCube ID" on the sign-in page: the codes sent to the e-mail and phone
-//                  bring an ID back on a computer without one
-// Version: 0.2.6 - an e-mail address and a phone number for every ID; a password and/or an
-//                  UltraAuthenticator code to sign in, chosen at the start or in Edit profile
-// Version: 0.2.5 - a gear beside the copy button opens the Settings window (ChatCubeSettingsWindow);
-//                  the send key, typing either way, the nearby list and the clock follow its choices
-// Version: 0.2.4 - Minimize() (ChatCube --minimized)
-// Version: 0.2.3 - a picture or a file waits in the composer, with a x to drop it, until sent; a
-//                  picture on the clipboard pastes into it; an SVG drawing shows as a picture
-// Version: 0.2.2 - pictures: avatars from the person's photo, photos and videos in the bubbles and a
-//                  viewer for them, a paperclip that sends a picture, a video or a file
-// Version: 0.2.1 - Telegram signs in by a QR code too, scanned from the phone's Telegram app
-// Version: 0.2.0 - the look from ChatCubeTheme: avatars, icon buttons, a rounded composer, --dark
-// Version: 0.1.3 - the Telegram form says where the code went and asks for it another way
-// Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
-// Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -319,6 +151,7 @@
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
+#include "ChatCubeSpelling.h"
 #include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
@@ -358,6 +191,7 @@ class UltraCanvasImageElement;
 class UltraCanvasLabel;
 class UltraCanvasListView;
 class UltraCanvasMenu;
+class UltraCanvasModalDialog;
 class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
 class UltraCanvasSplitPane;
@@ -398,6 +232,25 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSidebar();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildConversationPane();
     void ShowSignInPage();
+    void FitSignInPage(int windowWidth);
+    // Bringing an ID here (recovering it, linking this device) while the
+    // chats are open: the sign-in form in a window of its own, over them and
+    // not modal, so every other messenger stays in use. False on a phone, or
+    // when no window could be opened: the page is shown instead.
+    bool OpenIdWindow();
+    bool IdWindowOpen() const;
+    void CloseIdWindow();               // and the form back in the main window
+    void TakeSignInPageHome();
+    // Cancel / Back to the chats, the window's x, Escape: what the form
+    // started ends, and the chats are there.
+    void LeaveSignInForm();
+    void ForgetSignInForm();
+    // No ChatCube ID on this device, and other messengers signed in on it:
+    // their chats, under a notice with the ways to have an ID here again.
+    void ShowChatsWithoutId();
+    bool WithoutId() const { return withoutId_ && !hasIdentity_; }
+    // Another messenger than ChatCube's own is connected, or has a kept sign-in.
+    bool HasOtherMessengers() const;
     // The Connecting page; `failed`: with the error and Try again / Settings.
     void ShowConnectingPage(bool failed = false);
     void ShowChatView();
@@ -522,12 +375,25 @@ private:
     // chat: it got earlier messages).
     void AskForHistory();
     void OnHistoryChanged(const std::string& conversationId);
+    // Another of the owner's devices asks this one for the chats from before
+    // it was linked, later than at linking: the owner is asked here - once
+    // for each time it asks - and a question nobody waits for any more goes.
+    void ShowHistoryAsks(const UltraIMHistoryState& state);
+    void AskAboutHistory(const UltraIMHistoryAsk& ask, const std::string& deviceName);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
     // The relay says something new of the profile: whether the e-mail with the
     // address's link, or the SMS with the phone number's code, could not be
     // sent, which the status line then says.
     void OnProfileChanged();
+    // An ID does not chat before its e-mail address is confirmed (the
+    // profile's waitsForEmail): the notice over the chats asks for it, with
+    // Send again and Edit profile, and nothing is written, called, added or
+    // joined on ChatCube's own network - the other messengers go on.
+    void NoteProfile(const UltraIMAccountProfile& profile);
+    void SendConfirmationAgain();
+    std::string WhyNoChat(const std::string& providerId) const;    // "" when it may
+    bool MayChat(const std::string& providerId);                   // and says why not
     void ShowSignUpStep(int step);     // a new ID's step on the form: 0 the name, 1 the rest
     // Between the two, and once for an ID that is here already: the terms and
     // the house rules (ChatCubeTermsPage), in the place of what is shown.
@@ -537,6 +403,19 @@ private:
     void AskForTerms();                 // connected: an ID that did not accept the terms in force
     void Recover();
     void PollRecovery();
+    // A recovery by the phone number waits a day for the ID: asked for again
+    // after ChatCube was closed (the network kept it), every few seconds
+    // while the link is still to be confirmed and once a minute after.
+    // It is the network's, not the form's: the form closed, the notice over
+    // the chats says when the ID comes (WaitingRecoveryText) and the asking
+    // goes on (WatchRecovery); CancelRecovery alone gives it up.
+    void ResumeRecovery();
+    bool RecoveryWaits(UltraIMPendingRecovery& pending) const;
+    std::string WaitingRecoveryText(const UltraIMPendingRecovery& pending) const;
+    void ShowWaitingRecovery(const UltraIMPendingRecovery& pending);
+    void WatchRecovery();
+    void CancelRecovery();
+    void PollRecoveryEvery(int milliseconds);
     void StopRecoveryPolling();
     void AddContact();
     void AddContactById(const std::string& id);
@@ -795,7 +674,8 @@ private:
     void OpenQuoted(const UltraIMMessage& original);
 
     // ---- choosing messages: to forward them, or to copy them ------------------------
-    // Forward and Copy (the message menu, the hover bar) start choosing:
+    // Forward (the message menu, the hover bar) and Copy text (the menu
+    // alone: the hover bar's Copy copies its message at once) start choosing:
     // each message has a box beside it, the one it was asked on ticked, and
     // in the field's place a bar - x, "2 selected", and Forward or Copy. A
     // click on a message ticks it or takes the tick away; x, Escape or
@@ -1254,6 +1134,10 @@ private:
     void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
+    // The call bar's buttons with their words while there is room beside the
+    // name; narrower, as icons that say the words in their tooltips - Hang up
+    // (Accept, Decline) last.
+    void FitCallBar();
     // Someone calls: the ring, and - as Settings > Calls and sounds >
     // Incoming calls says - the window to the front and a notification with
     // Accept and Decline while ChatCube is not in front.
@@ -1284,6 +1168,13 @@ private:
     std::unique_ptr<ChatCubeSettingsWindow> settingsWindow_;   // made when the gear is first pressed
 
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInPage_;
+    std::vector<std::shared_ptr<UltraCanvas::UltraCanvasUIElement>> signInFrame_;   // around its card: not in idWindow_
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signInHeading_;     // in idWindow_: what it is for
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signInCancel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow>    idWindow_;          // signInPage_ is in it while it is open
+    bool        idClosed_ = true;
+    bool        withoutId_ = false;     // the chats are shown without an ID here (WithoutId)
+    uint64_t    signInTry_ = 0;         // counts the cancelled: a late answer to one is nobody's
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> name_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> email_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> phone_;
@@ -1297,6 +1188,7 @@ private:
     UltraIMAuthStep unlockStep_ = UltraIMAuthStep::Idle;
     // Recovering an ID instead of making one (a computer without one).
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverStop_;       // gives up the one by the phone number
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
     // Linking this device to an ID that is on another one, instead of
@@ -1312,6 +1204,10 @@ private:
     std::string        historyStatus_;              // what the status line said of them last
     bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
     bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
+    // The devices that ask this one for the earlier chats: since when each
+    // asks (the question was put for that), and its question while it is open.
+    std::map<std::string, int64_t> historyAsksPut_;
+    std::map<std::string, std::weak_ptr<UltraCanvas::UltraCanvasModalDialog>> historyAskDialogs_;
     UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); then the terms and the house rules,
     // pages of their own (termsPage_); 1 - recovery, network and protection
@@ -1324,6 +1220,8 @@ private:
     bool deletingId_ = false;          // Settings > Extras > Delete my ID, waiting for the relay
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
+    int         recoveryEveryMs_ = 0;  // how often it asks
+    int64_t     recoveryWarned_ = 0;   // the recovery of this ID the owner was asked about (when it is handed over)
     bool        recoveryAsking_ = false;
     // ChatCube's own network, and the start of the others.
     bool        signingIn_ = false;    // a SignIn not answered yet
@@ -1332,6 +1230,10 @@ private:
     std::string ownProblem_;           // why it could not connect ("" nothing to say)
     bool        ownNotListed_ = false; // ... because this device is none of the ID's (BringIdHere)
     bool        ownDeleted_ = false;   // ... because the ID was deleted at the relay, on its web page
+    bool        emailWaits_ = false;   // connected, and no chat before the e-mail address is confirmed
+    bool        emailLinkFailed_ = false;      // ... and the last link could not be sent
+    std::string emailToConfirm_;       // the address ("" none yet)
+    bool        bannerAsksEmail_ = false;      // what the notice says now
     bool        othersStarted_ = false;
     int         ownRetryMs_ = 0;       // the wait before the last retry (0 none yet)
     uint64_t    ownRetryTimer_ = 0;
@@ -1368,6 +1270,9 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRetry_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerLink_;       // these two instead: ownNotListed_
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRecover_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerNew_;        // WithoutId
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerSend_;       // the address's link once more
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerProfile_;    // the address, to give or to correct
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerDelete_;      // the ID is gone at the relay: here too
     // Compact, over Me, New chat and Messengers: the way back and the page's name.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
@@ -1698,7 +1603,9 @@ private:
     std::string                                        callNotice_;      // the call's notification, "" none shown
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> statusRow_;       // the line at the bottom: status_, then the spelling
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
+    std::unique_ptr<ComposerSpelling>                  spelling_;        // the message field's; null on a phone
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state
 
@@ -1726,6 +1633,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> selfVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callEnd_;
+    // The bar's buttons, what each says now and its width with it (FitCallBar).
+    struct CallButton {
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
+        std::string words;
+        int width = 0;
+    };
+    std::vector<CallButton> callWords_;
+    bool callMuteIcon_ = false;         // what the two icons show now: muted ...
+    bool callCameraIcon_ = true;        // ... and the camera on
+    int  layoutWidth_ = 0;              // the window's width, as UpdateLayoutMode was told last
     std::string      callId_;               // empty: no call
     std::string      callContact_;
     bool             callIncoming_ = false;

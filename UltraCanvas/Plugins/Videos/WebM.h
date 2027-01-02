@@ -1,7 +1,5 @@
 // WebM.h
 // WebM video format support with playback controls and rendering
-// Version: 1.0.0
-// Last Modified: 2025-07-15
 // Author: UltraCanvas Framework
 #pragma once
 

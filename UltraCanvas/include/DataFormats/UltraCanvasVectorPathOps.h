@@ -4,8 +4,6 @@
 // variants, SVG arcs) and the basic shapes to absolute move/line/cubic
 // segments, the common denominator every vector file format stores.
 // Used by UltraCanvasXARConverter.cpp and UltraCanvasEPSConverter.cpp.
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 #pragma once
 

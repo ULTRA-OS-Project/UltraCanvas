@@ -16,10 +16,6 @@
 // together - CBC decryption and CTR use all four, CBC encryption (a serial
 // chain) only the first.
 //
-// Version: 0.5.0 - UltraCrypt_AesGcmDecrypt: AES-GCM (SP 800-38D) on this AES and a masked
-//                  GHASH, every CPU, decryption only (interop)
-// Version: 0.4.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/UltraCryptCore.h"
 

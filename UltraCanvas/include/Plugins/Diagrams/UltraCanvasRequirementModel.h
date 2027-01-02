@@ -1,8 +1,6 @@
 // include/Plugins/Diagrams/UltraCanvasRequirementModel.h
 // SysML requirement model — the data, semantics, traceability analysis and
 // text interchange behind UltraCanvasRequirementDiagram
-// Version: 1.2.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 //
 // Phase 2 of Docs/UltraCanvas/UltraCanvasRequirementDiagramProposal.md split

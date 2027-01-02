@@ -4,12 +4,12 @@
 // unread on them, the items they follow, an item with its thread, and the
 // form (NewItemDialog.h).
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACK_FEEDBACKWINDOW_H
 #define ULTRAFEEDBACK_FEEDBACKWINDOW_H
 
+#include "DesktopNotices.h"
 #include "FeedbackUi.h"
 #include "NewItemDialog.h"
 
@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -70,6 +69,10 @@ private:
     // ----- acting -----
     bool SignedIn() const { return session_.SignedIn(); }
     void AskToSignIn();
+    // A question without a session: sign in, or ask on the page in the
+    // browser, which needs an address only.
+    void AskHowToGetHelp(const std::string& about);
+    void OpenAccount();
     void FollowSession();               // the shared session, read again
     void RenewSession();                // the next access token, when this one ran out
     void RefreshUnread();
@@ -80,7 +83,7 @@ private:
     void SetMail(bool on);              // the team's answers by email too, or in the app alone
     // An answer that came while the window was not looked at, told on the desktop.
     void NotifyAnswers(const std::vector<Item>& mine);
-    bool PostDesktopNotification(const Item& item);
+    void PostDesktopNotification(const Item& item);
     void PresentItem(int64_t id);
     void AttachFiles();                 // to one's own item, after it was sent
     void Tick();
@@ -107,10 +110,7 @@ private:
     bool mailWanted_ = true;            // as the service last said
     bool renewing_ = false;             // RenewSession is asking
     bool toldKnown_ = false;            // false until the first list: what was unread at the start is not news
-    uint64_t endpoint_ = 0;             // the UltraMessage bus, connected with the first notification
-    bool busFailed_ = false;
-    std::mutex postedMutex_;
-    std::map<std::string, int64_t> posted_;   // the notifications posted, by message id: the item each is about
+    DesktopNotices notices_;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
@@ -120,6 +120,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> roadmapColumns_[3];
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> kindFilter_, productFilter_, statusFilter_, sortFilter_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> comment_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> commentSend_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> mail_;
 
     // Last: its destructor waits for the calls still under way, and their

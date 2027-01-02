@@ -1,0 +1,122 @@
+{% extends "verify/base_verify.html" %}{% load static %}
+{% block title %}{% if organisation %}{{ organisation.name }}{% else %}Your identity{% endif %} - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+<p class="mb-1"><a href="{% url 'verify:home' %}">My proofs</a></p>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="me-auto mb-0">{% if case.about_a_person %}Your identity{% else %}{{ organisation.name }}{% endif %}</h1>
+  {% include "verify/_case_state.html" %}
+</div>
+{% if case.about_a_person and organisation %}<p class="text-secondary">So that you can act for {{ organisation.name }}.</p>{% endif %}
+{% if case.purpose == "renewal" and case.is_open %}<div class="alert alert-primary">We look at the confirmation of {{ organisation.name }} again. It holds meanwhile{% if case.state == "applicant" %}, and ends when nobody answers for {{ lapse_days }} days{% endif %}.</div>{% endif %}
+{% if case.state == "confirmed" and not case.about_a_person %}<div class="alert alert-success">{{ organisation.name }} is confirmed. <a href="{% url 'verify:organisation' organisation.public_id %}">Its public page</a> - <a href="{% url 'verify:manage' organisation.public_id %}">manage it</a></div>{% endif %}
+{% if case.state == "confirmed" and case.about_a_person %}<div class="alert alert-success">Your identity is checked, and your age with it.{% if service %} {{ service.name }} wanted to know: go back {% if service.website %}<a href="{{ service.website }}">there</a>{% else %}there{% endif %} and try again. You are asked before it is told.{% endif %}</div>
+{% elif service and case.is_open %}<div class="alert alert-primary">When this is done, go back {% if service.website %}to <a href="{{ service.website }}">{{ service.name }}</a>{% else %}to {{ service.name }}{% endif %} and try again. It is not told that you are here.</div>{% endif %}
+{% if case.state == "lapsed" %}<div class="alert alert-secondary">This check is over: it was taken back, or it waited too long. <a href="{% if case.about_a_person %}{% url 'verify:home' %}{% else %}{% url 'verify:new' %}{% endif %}">Start again</a> at any time.</div>{% endif %}
+
+<section class="card mb-4"><div class="card-body">{% include "verify/_questions.html" %}</div></section>
+
+{% if "answer" in todo.applicant %}
+<section class="card mb-4 border-warning-subtle" id="answer"><div class="card-body">
+  <h2 class="h5">We have a question</h2>
+  {% with last=talk|last %}<p class="text-prewrap">{{ last.text }}</p>{% endwith %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer">{% include "_form.html" with form=forms.answer %}<button class="btn btn-primary">Send the answer</button></form>
+</div></section>
+{% endif %}
+
+{% if "identity" in todo.applicant %}
+<section class="card mb-4" id="identity"><div class="card-body">
+  <h2 class="h5">An identity check that holds</h2>
+  <p>Nobody whose authority we checked has one any more: the documents have run out. Ask for a new check on your own page, with your new document.</p>
+  <a class="btn btn-primary" href="{% url 'verify:home' %}">Your identity</a>
+</div></section>
+{% endif %}
+
+{% if "code" in todo.applicant %}
+<section class="card mb-4" id="code"><div class="card-body">
+  <h2 class="h5">The code from the letter</h2>
+  <p>We sent a letter on {{ letter.created|date:"j F Y" }}, to the address of {{ organisation.name }} in its register. The code in it is good until {{ letter.expires|date:"j F Y" }}.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="code">{% include "_form.html" with form=forms.code %}<button class="btn btn-primary">Enter the code</button></form>
+  <details class="mt-3"><summary class="small">The letter did not come</summary>
+    <p class="small mt-2">{{ letter_again_days }} days after it went out you can ask for another one. It goes to the same address: the one in the register. If you have moved, have the register corrected first, and tell us.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="letter"><button class="btn btn-outline-secondary btn-sm">Send another letter</button></form>
+  </details>
+</div></section>
+{% elif "letter" in todo.applicant %}
+<section class="card mb-4" id="letter"><div class="card-body">
+  <h2 class="h5">Another letter</h2>
+  <p>The code of the last letter is not good any more: it ran out, or it was entered wrongly too often.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="letter"><button class="btn btn-primary">Send another letter</button></form>
+</div></section>
+{% elif "letter" in todo.operator %}
+<section class="card mb-4"><div class="card-body"><h2 class="h5">The letter</h2><p class="mb-0 text-secondary">It goes out next, to the address in the register.</p></div></section>
+{% endif %}
+
+{% if case.is_open and not case.about_a_person and case.purpose == "organisation" and case.said.how == "authority" and not case.replied %}
+{% if "paper" in todo.applicant or papers %}
+<section class="card mb-4" id="paper"><div class="card-body">
+  <h2 class="h5">The written authority</h2>
+  <p>On the organisation's paper: that you may act for it at ULTRA OS, signed by somebody its register names, with their name and the date. We encrypt it, look at it and delete it - after {{ evidence_days }} days at the latest.</p>
+  {% if papers %}<ul class="list-group mb-3">{% for paper in papers %}<li class="list-group-item d-flex align-items-center gap-2"><span class="me-auto">{{ paper.kind_name }}, {{ paper.size|filesizeformat }}, sent {{ paper.created|date:"j F Y" }}</span>
+    <form method="post" action="{% url 'verify:paper_remove' case.public_id paper.pk %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete</button></form></li>{% endfor %}</ul>{% endif %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="paper">{% include "_form.html" with form=forms.paper %}<button class="btn {% if papers %}btn-outline-secondary{% else %}btn-primary{% endif %}">Send the paper</button></form>
+</div></section>
+{% endif %}{% endif %}
+
+{% if "picture" in todo.applicant or case.way == "picture" and case.is_open %}
+<section class="card mb-4" id="picture"><div class="card-body">
+  <h2 class="h5">{% if papers %}Your picture is here{% else %}The picture of your document{% endif %}</h2>
+  {% if papers %}<p>One of us looks at it, and it is deleted with the decision.{% for paper in papers %} Sent on {{ paper.created|date:"j F Y" }}; gone on its own after {{ evidence_days }} days.</p>
+  <form method="post" action="{% url 'verify:paper_remove' case.public_id paper.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete it</button></form>{% endfor %}
+  <details><summary>Send another one</summary>{% endif %}
+  <p>Your passport, identity card or residence permit: the side with your picture, your name and your birthday. Choose the picture, and cover the document's number on it before it is sent - we do not want it, and nothing else that is not your name, your birthday, the country and the day the document ends.</p>
+  <noscript><div class="alert alert-warning">This browser runs no scripts, so nothing can be covered here. Put a strip of paper over the number before you take the picture.</div></noscript>
+  <form method="post" enctype="multipart/form-data" data-prepare-picture data-stamp="{{ copy_for }}, {{ today|date:'Y-m-d' }}">{% csrf_token %}<input type="hidden" name="action" value="picture">{% include "_form.html" with form=forms.picture %}
+    <div class="verify-picture" data-prepare hidden>
+      <p class="small mb-2" id="picture-how">Draw over the number with your finger or the mouse: what you cover is black, and it is covered before the picture leaves your device. With the keyboard: Enter puts a black box in the middle, the arrow keys move it, with Shift they change its size, Delete takes it away.</p>
+      <canvas tabindex="0" role="application" aria-label="Your picture. Enter adds a black box." aria-describedby="picture-how"></canvas>
+      <div class="d-flex flex-wrap align-items-center gap-3 my-2"><button type="button" class="btn btn-outline-secondary btn-sm" data-undo>Take the last box away</button>
+        <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="picture-bare" data-bare><label class="form-check-label small" for="picture-bare">No number is to be seen on it</label></div></div>
+      <p class="small text-danger mb-2" data-problem role="alert"></p>
+    </div>
+    <button class="btn btn-primary">Send the picture</button></form>
+  {% if papers %}</details>{% endif %}
+</div></section>
+{% endif %}
+
+{% if "call" in todo.applicant %}
+<section class="card mb-4" id="call"><div class="card-body">
+  <h2 class="h5">The video call</h2>
+  <p>One of us meets you, with your passport, identity card or residence permit. We compare the picture with you, and write down your name, your birthday and until when the document is good - sealed. The number of the document is not written down, and nothing is recorded.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="call">{% include "_form.html" with form=forms.call %}<button class="btn btn-primary">Ask for the call</button></form>
+</div></section>
+{% elif call %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">The video call</h2>
+  {% if call_set %}<p>On <b>{{ call.at|date:"l, j F Y, H:i" }} UTC</b>: <a href="{{ call.link }}" rel="noreferrer noopener" target="_blank">{{ call.link }}</a></p><p class="mb-0 text-secondary">Have your passport, identity card or residence permit with you.</p>
+  {% else %}<p class="mb-0 text-secondary">You said: {{ call.wish }}. We write to you with the time.</p>{% endif %}
+  {% if case.is_open %}<details class="mt-3"><summary class="small">Name another time</summary>
+    <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="call">{% include "_form.html" with form=forms.call %}<button class="btn btn-outline-secondary btn-sm">Ask for another time</button></form></details>{% endif %}
+</div></section>
+{% endif %}
+
+{% if case.may_reply %}
+<section class="card mb-4 border-danger-subtle" id="reply"><div class="card-body">
+  <h2 class="h5">This check was refused</h2>
+  {% with last=talk|last %}<p class="text-prewrap">{{ last.text }}</p>{% endwith %}
+  <p class="text-secondary">You may reply once. Somebody who did not decide before looks at it, and decides for good.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reply">{% include "_form.html" with form=forms.reply %}<button class="btn btn-primary">Send the reply</button></form>
+</div></section>
+{% elif case.replied %}<div class="alert alert-primary">Your reply is here. Somebody who did not decide before looks at it.</div>
+{% elif case.state == "refused" %}<div class="alert alert-secondary">This check was refused, and your reply was decided on by a second person. You can ask for a new check when something has changed.</div>
+{% endif %}
+
+{% include "verify/_talk.html" %}
+
+{% if case.is_open and organisation and case.purpose == "organisation" %}<p class="small"><a href="{% url 'verify:manage' organisation.public_id %}">Prove the website meanwhile</a></p>{% endif %}
+{% if case.is_open and case.purpose != "renewal" %}
+<details class="small"><summary>Take the check back</summary><form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="take_back"><button class="btn btn-outline-danger btn-sm">Take it back</button></form></details>
+{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'portal/picture.js' %}" defer></script>{% endblock %}

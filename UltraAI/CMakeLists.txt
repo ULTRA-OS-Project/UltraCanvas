@@ -2,8 +2,6 @@
 # UltraAI module — a sibling of UltraCanvas providing AI capabilities
 # (LLM, embeddings, speech-to-text, text-to-speech, image generation,
 # vision analysis) behind provider-agnostic interfaces.
-# Version: 0.1.0
-# Last Modified: 2026-05-08
 # Author: UltraAI Module
 
 cmake_minimum_required(VERSION 3.16)
@@ -23,8 +21,10 @@ option(ULTRAAI_ADAPTER_LLAMACPP  "Build local llama.cpp adapter"          OFF)
 option(ULTRAAI_ADAPTER_MINIMAX   "Build MiniMax (Hailuo) adapter"         ON)
 option(ULTRAAI_ADAPTER_ELEVENLABS "Build ElevenLabs speech adapter"      ON)
 option(ULTRAAI_ADAPTER_QWEN      "Build local Qwen adapter"               ON)
+option(ULTRAAI_ADAPTER_QWENCLOUD "Build the hosted Qwen adapter (Alibaba Cloud, DashScope)" ON)
 option(ULTRAAI_ADAPTER_COLIBRI   "Build the colibri adapter (a local colibri server)" ON)
 option(ULTRAAI_ADAPTER_COMFYUI   "Build local ComfyUI adapter"            ON)
+option(ULTRAAI_ADAPTER_SDCPP     "Build the stable-diffusion.cpp adapter (pictures from sd-server; the local provider's too)" ON)
 option(ULTRAAI_LOCAL_RUNTIME     "Build the local runtime and the local provider (in-tree: needs UltraNet, UltraCrypt, VirtualFS)" ON)
 option(ULTRAAI_ADAPTER_WHISPER   "Build local whisper.cpp STT adapter"    OFF)
 option(ULTRAAI_ADAPTER_PIPER     "Build local Piper TTS adapter"          OFF)
@@ -167,6 +167,10 @@ if(ULTRAAI_BUILD_ADAPTERS)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterQwen)
         target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_QWEN_ADAPTER=1)
     endif()
+    if(TARGET UltraAI_AdapterQwenCloud)
+        target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterQwenCloud)
+        target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_QWENCLOUD_ADAPTER=1)
+    endif()
     if(TARGET UltraAI_AdapterColibri)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterColibri)
         # PUBLIC: an application offers colibri's start, stop and status
@@ -176,6 +180,10 @@ if(ULTRAAI_BUILD_ADAPTERS)
     if(TARGET UltraAI_AdapterComfyUI)
         target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterComfyUI)
         target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_COMFYUI_ADAPTER=1)
+    endif()
+    if(TARGET UltraAI_AdapterStableDiffusionCpp)
+        target_link_libraries(UltraAI_Core PUBLIC UltraAI_AdapterStableDiffusionCpp)
+        target_compile_definitions(UltraAI_Core PRIVATE ULTRAAI_HAS_SDCPP_ADAPTER=1)
     endif()
     # The runtime travels with the core so applications reach
     # UltraAILocalRuntime.h (the inventory, the install jobs) through it.

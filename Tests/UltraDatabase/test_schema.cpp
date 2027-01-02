@@ -4,7 +4,6 @@
 // metadata - against SQLite always, and against a live PostgreSQL server
 // where one is configured (see test_pg.h; CI configures one). Also that a
 // PostgreSQL numeric comes back exact.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_pg.h"

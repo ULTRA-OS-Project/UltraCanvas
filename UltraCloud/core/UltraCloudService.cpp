@@ -1,18 +1,4 @@
 // UltraCloud/core/UltraCloudService.cpp
-// Version: 0.10.3 - an R2 account without a name is called by its bucket
-// Version: 0.10.2 - a failure's reason in the person's language too (Result::localMessage)
-// Version: 0.10.1 - a token renewed by one thread at a time, and during an upload that
-//                  outlasts it (SetThreadCredentialRenewal)
-// Version: 0.10.0 - HandOver, TakeBack, FetchHandedOver
-// Version: 0.9.1 - UploadAndShare to a service without share links is refused before the upload
-// Version: 0.9.0 - GetUsage
-// Version: 0.8.0 - an upload complete under its part name when the connection
-//                  went is given its name by the next call, not removed
-// Version: 0.7.0 - uploads to FTP / SFTP by way of a part name; what an
-//                  unfinished one left is removed by the next call
-// Version: 0.6.0 - TransfersInProgress: uploads and downloads count while
-//                  they run
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudService.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -257,6 +243,16 @@ Result CloudService::GetUsage(const std::string& accountId, StorageUsage& out) {
                                  LocalisedText(p.DisplayName() + " cannot say how much storage is used",
                                                TrF("{0} does not say how much is used", p.DisplayName())));
         return usage->GetUsage(a, c, out);
+    });
+}
+
+Result CloudService::GetPlanPass(const std::string& accountId, const std::string& subject, std::string& pass) {
+    pass.clear();
+    return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
+        auto* passes = dynamic_cast<IPlanPassProvider*>(&p);
+        if (!passes)
+            return Result::Error(ResultCode::Unsupported, p.DisplayName() + " gives no pass for a paid plan");
+        return passes->GetPlanPass(a, c, subject, pass);
     });
 }
 

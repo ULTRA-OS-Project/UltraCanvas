@@ -1,9 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsApplication.h
 // Windows platform implementation for UltraCanvas Framework
-// Version: 1.5.0 - DetectHostAppearanceNative (UltraCanvasWindowsHostAppearance.cpp)
-// Version: 1.4.0 - RunAfterMainLoop arms the exit watchdog
-// Version: 1.3.0
-// Last Modified: 2026-10-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -107,6 +103,10 @@ namespace UltraCanvas {
         // Wakeup mechanism for cross-thread signaling
         HANDLE wakeupEvent = nullptr;
 
+        // ===== END OF THE SESSION =====
+        // Every window is told of it; the application answers once.
+        bool sessionEndAnswered = false;
+
         // ===== DOUBLE-CLICK TRACKING =====
         MouseClickInfo mouseClickInfo;
 
@@ -200,6 +200,11 @@ namespace UltraCanvas {
 
         // ===== WNDPROC =====
         static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+        // WM_ENDSESSION: runs onApplicationExitRequest before Windows ends the
+        // process. `closeOnly`: an installer wants the program closed, the
+        // session goes on (ENDSESSION_CLOSEAPP).
+        void AnswerSessionEnd(bool closeOnly);
 
         // ===== EVENT CONVERSION =====
         UCKeys ConvertVKToUCKey(WPARAM vk);

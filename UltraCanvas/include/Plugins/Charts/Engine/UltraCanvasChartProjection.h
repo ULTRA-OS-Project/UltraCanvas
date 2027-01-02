@@ -10,10 +10,6 @@
 // Free of UI dependencies; the 3-D projection arrives with the camera work in a
 // later phase.
 //
-// Version: 1.1.0 - Ternary: (u, v) as the shares of the second and third part
-//   of a three-part composition, drawn in an equilateral triangle
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

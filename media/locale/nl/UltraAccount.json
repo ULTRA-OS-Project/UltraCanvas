@@ -7,6 +7,7 @@
   "Continue in your browser": "Ga verder in uw browser",
   "Create an account": "Een account aanmaken",
   "Created the account, but this window did not go on? Choose Sign in with the browser.": "Account aangemaakt, maar dit venster ging niet verder? Kies Aanmelden met de browser.",
+  "Get help": "Hulp krijgen",
   "No account service is set": "Er is geen accountservice ingesteld",
   "No account yet?": "Nog geen account?",
   "No application has left a recovery key with this account.": "Geen enkele toepassing heeft een herstelsleutel bij dit account achtergelaten.",
@@ -41,9 +42,11 @@
   "The sign-in was declined in the browser": "Het aanmelden is geweigerd in de browser",
   "The sign-in was not finished in the browser in time": "Het aanmelden is niet op tijd afgerond in de browser",
   "This machine": "Dit apparaat",
+  "UltraFeedback could not be started.": "UltraFeedback kon niet worden gestart.",
   "verified": "geverifieerd",
   "Waiting for the sign-in in your browser…": "Wachten op het aanmelden in uw browser…",
   "You are signed out of your UltraAccount: sign in again": "U bent afgemeld bij uw UltraAccount: meld u opnieuw aan",
+  "You cannot sign in?": "Kunt u zich niet aanmelden?",
   "You sign in on the account's own page, in your browser. The password is typed there, never into an application.": "U meldt zich aan op de eigen pagina van het account, in uw browser. Het wachtwoord typt u daar, nooit in een toepassing.",
   "Your UltraAccount": "Uw UltraAccount"
 }

@@ -57,15 +57,6 @@
 ;   UC_REMOVE       the generated list of what to remove (Delete / RMDir lines)
 ;   UC_LICENSE      the licence text shown before installing
 ;   UC_ICON         optional: the installer's icon (.ico)
-; Version: 0.3.0 - the wrong processor is refused (UltraCanvasCheckMachine.nsh,
-;                  shared with the suite's)
-; Version: 0.2.0 - every program running from the folder is closed before
-;                  the files are replaced or removed - those with a window
-;                  named first (OK / Cancel), the background ones ended -
-;                  instead of only Retry / Cancel until it was closed by hand
-;                  (UltraCanvasClosePrograms.nsh, shared with the suite's)
-; Version: 0.1.0
-; Last Modified: 2026-12-30
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true

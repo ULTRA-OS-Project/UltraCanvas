@@ -64,8 +64,6 @@
 // embedded media are recognised and reported rather than read; the capability
 // report says so rather than implying otherwise.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,8 +1,6 @@
 // Plugins/UltraIM/direct/DirectSpareKey.cpp
 // ChatCube Direct - the spare key: six random words, and the ID's key
 // encrypted under them (DirectSpareKey.h says what and why)
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectSpareKey.h"

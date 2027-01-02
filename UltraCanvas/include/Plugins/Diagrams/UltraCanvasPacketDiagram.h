@@ -10,8 +10,6 @@
 // protocol semantics; it consumes a field table and optionally a byte buffer.
 // There is no dependency on Plugins/UltraNet in either direction.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 #pragma once
 

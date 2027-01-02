@@ -29,7 +29,6 @@
 // UltraDatabase opens no socket of its own: an application supplies the
 // opener once (UltraDb_SetTunnelOpener). UltraDatabaseSshTunnel.h has one over
 // UltraNet's SSH plug-in, in a line.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

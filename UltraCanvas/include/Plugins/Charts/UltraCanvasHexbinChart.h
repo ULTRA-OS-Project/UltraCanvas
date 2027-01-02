@@ -4,8 +4,6 @@
 // range and colour bar; only the cell geometry differs. Also supports binning a
 // set of 2D points into hex counts (hexbin density plot).
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

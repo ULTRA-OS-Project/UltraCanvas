@@ -7,8 +7,9 @@
   <dl class="facts">
     <dt>Account</dt><dd>{{ profile.user.email }}{% if profile.user.name %} - {{ profile.user.name }}{% endif %}</dd>
     <dt>Applied</dt><dd>{{ profile.created|date:"j F Y" }}{% if profile.activated_at %}, active since {{ profile.activated_at|date:"j F Y" }}{% endif %}</dd>
-    <dt>Phone</dt><dd>{{ profile.phone }} - {% if profile.phone_verified_at %}proven {{ profile.phone_verified_at|date:"j F Y" }}{% else %}<span class="text-danger">not proven</span>{% endif %}</dd>
-    <dt>Identity</dt><dd>{% if profile.id_checked_at %}{{ profile.id_name }}, born {{ profile.id_birth_date|date:"j F Y" }}; {{ profile.get_id_document_display }} of {{ profile.id_country }}{% if profile.id_expires %}, valid until {{ profile.id_expires|date:"j F Y" }}{% endif %}; checked {{ profile.id_checked_at|date:"j F Y" }}{% if profile.id_checked_by %} by {{ profile.id_checked_by.display_name }}{% endif %}{% else %}<span class="text-danger">not checked</span>{% endif %}</dd>
+    <dt>Phone</dt><dd>{{ profile.phone }} - {% if profile.phone_verified_at %}proven {{ profile.phone_verified_at|date:"j F Y" }}{% elif verify.phone %}proven{% else %}<span class="text-danger">not proven</span>{% endif %}</dd>
+    <dt>Identity</dt><dd>{% if verify %}{% if verify.proof %}{{ verify.how }} on {{ verify.proof.at|date:"j F Y" }}{% else %}<span class="text-danger">not checked</span>{% endif %}{% if verify.by %}; asked to be met in a video call by {{ verify.by|date:"j F Y" }}{% endif %}<br><span class="small text-secondary">{% if verify.payee %}The name the money goes to is the one that was checked.{% elif verify.payee is None %}Nobody can say yet whether the name the money goes to is theirs.{% else %}<b class="text-danger">The name the money goes to is not the one that was checked</b>: a company's may be right.{% endif %}</span>
+      {% elif profile.id_checked_at %}{{ profile.id_name }}, born {{ profile.id_birth_date|date:"j F Y" }}; {{ profile.get_id_document_display }} of {{ profile.id_country }}{% if profile.id_expires %}, valid until {{ profile.id_expires|date:"j F Y" }}{% endif %}; checked {{ profile.id_checked_at|date:"j F Y" }}{% if profile.id_checked_by %} by {{ profile.id_checked_by.display_name }}{% endif %}{% else %}<span class="text-danger">not checked</span>{% endif %}</dd>
     <dt>Where they advertise</dt><dd>{% if profile.website %}{{ profile.website }}<br>{% endif %}{{ profile.channels|linebreaksbr|default:"-" }}</dd>
     <dt>Paid to</dt><dd>{{ profile.legal_name|default:"-" }}{% if profile.vat_id %}, VAT id {{ profile.vat_id }}{% endif %}<br>{{ profile.payout_details|linebreaksbr|default:"no payout details" }}{% if profile.payouts_from %}<br><b class="text-danger">Changed on {{ profile.paid_to_changed|date:"j F Y" }}: pay nothing there before {{ profile.payouts_from|date:"j F Y" }}.</b>{% endif %}</dd>
     <dt>Brought in by</dt><dd>{% if profile.superaffiliate %}<a href="{% url 'operator:affiliate' profile.superaffiliate.pk %}" class="font-monospace">{{ profile.superaffiliate.handle }}</a>, who earns {% if profile.super_percent is not None %}{{ profile.super_percent.normalize }}{% else %}{{ default_super }}{% endif %} % of this affiliate's commissions on top{% else %}nobody{% endif %}</dd>
@@ -20,8 +21,15 @@
 {% if profile.state == "applied" %}
 <div class="card form-wide"><div class="card-body">
   <h2>The review</h2>
+  {% if verify %}
+  <p class="text-secondary">UltraVerify says who they are; what is left is to look at where and how they advertise. {% if verify.missing %}{{ verify.missing }} They see on their page how.{% endif %}</p>
+  {% if may.programmes_manage %}{% if not verify.missing %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="activate">
+    {% if not verify.phone %}<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="phone_confirmed" id="phone-confirmed"><label class="form-check-label" for="phone-confirmed">I confirmed the phone number myself (where no code was entered)</label></div>{% endif %}
+    <button class="btn btn-primary">Activate</button></form>{% endif %}{% else %}{% include "operator/_read_only.html" %}{% endif %}
+  {% else %}
   <p class="text-secondary">Look at an identity document - in a video call, or a copy the applicant sends you and you delete afterwards - and write down what it says. No picture of it is kept here. One person has one profile; an affiliate is eighteen or older.</p>
   {% if may.programmes_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="activate">{% include "_form.html" with form=review %}<button class="btn btn-primary">Identity checked: activate</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+  {% endif %}
 </div></div>
 {% endif %}
 {% if sums %}

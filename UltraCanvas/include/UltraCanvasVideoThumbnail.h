@@ -1,7 +1,5 @@
 // include/UltraCanvasVideoThumbnail.h
 // High-level, cross-platform video thumbnail (poster frame) extraction.
-// Version: 0.1.0
-// Last Modified: 2026-06-21
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEOTHUMBNAIL_H

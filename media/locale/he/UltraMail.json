@@ -477,6 +477,7 @@
   "Its copy in {0} is deleted too.": "גם העותק שלה בתיקייה {0} נמחק.",
   "Its drafts kept on this computer are deleted as well.": "גם הטיוטות שלו השמורות במחשב הזה נמחקות.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "הרשימה שלו מציגה רק את ההודעות שהמסנן מעביר. לשמור את המסנן או להציג שוב את כולן?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "גם ההודעות שלו הממתינות בדואר היוצא נמחקות ולא יישלחו.",
   "its terms (\"{0}\")": "את התנאים שלה (\"{0}\")",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "דואר זבל ודואר חשוד אינם טוענים תמונות מעצמם; \"הצגת תמונות\" מעליו עדיין יכול לעשות זאת, עבור אותה הודעה.",
   "Keep filter": "שמירת המסנן",

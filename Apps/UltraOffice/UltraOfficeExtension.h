@@ -1,8 +1,6 @@
 // Apps/UltraOffice/UltraOfficeExtension.h
 // Where another edition of UltraOffice joins in with features of its own
 // (UltraCanvasAppExtension.h). UltraOffice itself registers none.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

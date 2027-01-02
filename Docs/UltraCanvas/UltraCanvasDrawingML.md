@@ -1,4 +1,4 @@
-# UltraCanvasDrawingML — charts and colours from Office files
+# UltraCanvasDrawingML — charts, colours and SVG pictures in Office files
 
 Word, PowerPoint and Excel keep a chart the same way: a DrawingML chart part
 (`c:chartSpace` - `word/charts/chart1.xml`, `ppt/charts/chart1.xml`,
@@ -105,6 +105,34 @@ light, converted), `a:prstClr` (the common names) and `a:schemeClr` through
 `a:shade`, `a:tint`, `a:lumMod` and `a:lumOff` applied. Empty when it names
 none of these. `DrawingMLDefaultThemeColors()` is Office's own scheme, for a
 package without a theme.
+
+## An SVG picture
+
+Office keeps an SVG picture as two parts. The picture's `a:blip` names a PNG
+copy (`r:embed`), which every program draws; the blip's extension names the
+SVG itself (`asvg:svgBlip` in an `a:ext` of
+`{96DAC541-7B7A-43D3-8B79-37D633B846F1}`, `kDrawingMLSvgBlipUri`), which
+Office 2016 and later draw instead. The `.docx`, `.xlsx` and `.pptx` writers
+keep an SVG picture that way, the copy drawn by `OfficeSvgPngCopy`
+(`UltraCanvasOfficeClipboard.h`); their readers take the SVG where a blip
+names one, and the PNG where the SVG's part is missing.
+
+<!-- doc-check: const tinyxml2::XMLElement* blip; -->
+```cpp
+#include "UltraCanvasDrawingML.h"
+
+using namespace UltraCanvas;
+
+// Writing: rId2 is the PNG copy's relationship, rId1 the SVG's.
+std::string written = "<a:blip r:embed=\"rId2\">" + DrawingMLSvgBlipExtension("rId1") + "</a:blip>";
+// Reading: the SVG's relationship, empty when the blip names none.
+std::string svgRel = DrawingMLSvgBlipRelId(blip);
+```
+
+`DrawingMLSvgBlipExtension(svgRelId)` is the blip's `a:extLst` naming the
+SVG, declaring the `asvg` namespace; the part declares `r:`, as for the
+blip's own `r:embed`. `DrawingMLSvgBlipRelId(blip)` reads it back, whatever
+prefixes the file chose.
 
 ## Test
 

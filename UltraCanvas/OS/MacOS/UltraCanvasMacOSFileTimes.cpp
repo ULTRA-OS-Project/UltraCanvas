@@ -4,9 +4,6 @@
 // utimensat, then the creation date through setattrlist (ATTR_CMN_CRTIME). The
 // creation date goes last: APFS and HFS+ pull it back to a modification date
 // set earlier than it, so setting it first could be undone by the second call.
-// Version: 1.1.0 - NativeGetFileTimes / NativeSetFileTimes
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileTimes.h"

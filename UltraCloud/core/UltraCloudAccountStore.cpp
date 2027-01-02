@@ -1,9 +1,4 @@
 // UltraCloud/core/UltraCloudAccountStore.cpp
-// Version: 0.4.0 - MakeAccountId: an R2 account's id names its bucket
-// Version: 0.3.1 - a failure's reason in the person's language too (Result::localMessage)
-// Version: 0.3.0 - a pending upload's completedAt (migration 4)
-// Version: 0.2.0 - pending uploads; accounts that upload straight to the name
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudAccounts.h>
 #include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed

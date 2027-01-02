@@ -1,13 +1,4 @@
 // UltraCloud/providers/UltraCloudDropbox.cpp
-// Version: 0.8.0 - a link ends when Dropbox says (a team's default, a link made earlier)
-// Version: 0.7.1 - a failure's reason in the person's language too (Result::localMessage)
-// Version: 0.7.0 - GetUsage
-// Version: 0.6.0 - a transfer keeps the file's date: client_modified on an upload,
-//                  Dropbox-API-Result's on a download
-// Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
-//                  an upload sent from the file as it goes (bodyFilePath)
-// Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudDropbox.h>
 #include <UltraCloud/UltraCloudLog.h>

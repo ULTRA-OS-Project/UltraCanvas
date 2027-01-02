@@ -1,9 +1,5 @@
 // driver/smarthome/protocols/ISmartHomeProtocol.h
 // Smart Home Protocol Interface - Abstract Base for All Protocol Implementations
-// Version: 1.2.0 - GetRadioLinks / RefreshRadioLinks
-// Version: 1.1.0 - device parameters, failed devices and their replacement
-// Version: 1.0.0
-// Last Modified: 2025-12-08
 // Author: UltraCanvas Framework
 #pragma once
 

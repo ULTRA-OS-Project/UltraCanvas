@@ -1,6 +1,5 @@
 // Apps/Texter/UltraCanvasEncoding.h
 // Text encoding detection and conversion utilities using POSIX iconv
-// Version: 1.0.0
 
 #pragma once
 

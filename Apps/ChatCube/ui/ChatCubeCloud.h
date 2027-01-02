@@ -22,8 +22,6 @@
 // Put, Fetch and Remove wait for the network; everything else answers at once,
 // or with an Answer on the UI thread.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -95,6 +93,15 @@ public:
     bool IsSigningIn() const { return signingIn_; }
     // What is stored stays, and is fetched by whoever has the word.
     void SignOut(Answer done);
+
+    // The pass that says this account pays for a plan and vouches for the
+    // ChatCube ID `chatCubeId`: what ChatCube's relay takes before it texts
+    // the code that confirms a phone number (an SMS costs its operator money).
+    // Asked of the account each time - a pass is good for minutes. `pass` is
+    // "" unless it is Given.
+    enum class PlanPass { Given, NotSignedIn, NotPaid, NotAnswered };
+    using PlanPassAnswer = std::function<void(PlanPass state, const std::string& pass)>;
+    void AskPlanPass(const std::string& chatCubeId, PlanPassAnswer done);
 
     // ---- IUltraIMFileStore -------------------------------------------------
     UltraIMFileStoreState State() override;

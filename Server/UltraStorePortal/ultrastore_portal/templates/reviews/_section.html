@@ -1,4 +1,4 @@
-{# The reviews on an app's page: the design's MarketProduct page, or an invitation while there is none. #}
+{% load portal_verify %}{# The reviews on an app's page: the design's MarketProduct page, or an invitation while there is none. #}
 <section id="reviews" aria-labelledby="reviews-title">
   <h2 class="mb-3" id="reviews-title">Ratings and reviews</h2>
   {% if app.rating_count %}
@@ -6,7 +6,7 @@
     <div>{% include "reviews/_summary.html" %}</div>
     <div class="min-w-0">
       {% if app.rating_count > 1 %}{% include "reviews/_sorts.html" with sort="helpful" %}{% endif %}
-      {% for review in reviews %}{% include "reviews/_review.html" %}{% endfor %}
+      {% for review in reviews|checked_people %}{% include "reviews/_review.html" %}{% endfor %}
       {% if app.rating_count > reviews|length %}<a class="btn btn-outline-secondary mt-3" href="{% url 'store:app_reviews' app.app_id %}">See all {{ app.rating_count }} reviews</a>{% endif %}
     </div>
   </div>

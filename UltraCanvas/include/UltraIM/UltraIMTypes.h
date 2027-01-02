@@ -1,60 +1,5 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.31 - UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion;
-//                   UltraIMDeviceSafety::isDeletedAtService
-// Version: 0.1.30 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
-// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
-//                   UltraIMRecoveryChallenge::linkSent
-// Version: 0.1.28 - UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the
-//                   code for the phone number, could not be sent; the ProfileChange event
-// Version: 0.1.27 - IUltraIMFileStore, UltraIMFileStoreState, UltraIMStoredFile, UltraIMTransferWatch: a storage
-//                   the application has for files too large for a network's own way
-// Version: 0.1.13 - the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the
-//                   HistoryChange event
-// Version: 0.1.12 - UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
-// Version: 0.1.26 - a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut,
-//                   loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone
-//                   event
-// Version: 0.1.25 - an account on several devices: UltraIMDevice, UltraIMDeviceLink, UltraIMDeviceLinkRequest,
-//                   the DeviceLinkChange and DevicesChange events, the notices about a contact's devices,
-//                   UltraIMProviderInfo::deviceLinking
-// Version: 0.1.24 - UltraIMSecurityCode; UltraIMConversation::isVerified
-// Version: 0.1.23 - UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
-// Version: 0.1.22 - reporting a chat or its messages to the network's moderators: UltraIMReportOption,
-//                   UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
-// Version: 0.1.21 - contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests;
-//                   UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
-// Version: 0.1.20 - lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last
-//                   online; UltraIMAccountProfile::lastSeenSupported, lastSeenShared: whether others see the owner's
-// Version: 0.1.19 - UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is
-//                   giving them (UltraIM_SetReaction, UltraIM_FetchReactionChoices)
-// Version: 0.1.18 - UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider
-//                   sees fit, as the application prepared it, or as the original file
-// Version: 0.1.17 - MessageDelivered: errorText, when Failed, says why (documented; the field was there)
-// Version: 0.1.16 - UltraIMAccountProfile::picturePath, pictureSupported, pictureChanged: the owner's profile picture
-// Version: 0.1.15 - UltraIMConversation::description, UltraIMPublicGroup::description
-// Version: 0.1.14 - UltraIMConversation::isPublic, UltraIMPublicGroup: public groups found and joined
-// Version: 0.1.13 - UltraIMAuthStep::Browser: a sign-in page to open in the browser (Mastodon)
-// Version: 0.1.12 - UltraIMEventType::TransferProgress; UltraIMSearchKind::Audio: a file's bytes on their way, up or down
-// Version: 0.1.11 - UltraIMSendOptions::durationSeconds: a voice note's or a video's length, sent along
-// Version: 0.1.10 - UltraIMConversation::memberCount: everyone in a group whose memberIds are a first page
-// Version: 0.1.9 - groups managed after they are made: UltraIMCapabilityFlags ManageGroups and
-//                  LeaveConversation; UltraIMConversation::ownerId and memberNames
-// Version: 0.1.8 - deleting a message for oneself or for everyone: UltraIMDeleteScope, UltraIMDeleteChoices
-// Version: 0.1.7 - searching messages: UltraIMSearchKind, UltraIMMessageSearch, UltraIMSearchPage,
-//                  UltraIMSearchCallback, the SearchMessages capability
-// Version: 0.1.6 - account recovery by a link e-mailed to the confirmed address (UltraIMRecoveryAnswer
-//                  without codes); the e-mail address confirmed by a link, the phone by a code
-// Version: 0.1.5 - UltraIMPreviewMaker: the application's way of making a preview picture of a file to send
-// Version: 0.1.4 - UltraIMAttachment::thumbnailPath (a video's or a file's preview picture); UltraIMAttachmentCallback
-// Version: 0.1.3 - UltraIMAuthStep::OtherDevice: a sign-in confirmed on another device (a QR code scanned there)
-// Version: 0.1.2 - UltraIMProviderInfo::authResendHint: a sign-in code can be asked for another way
-// Version: 0.1.3 - the profile's verified flags and recovery state; UltraIMContactChannel, UltraIMRecoveryChallenge,
-//                  UltraIMRecoveryAnswer: account recovery by codes to the e-mail and the phone
-// Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
-// Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -443,6 +388,31 @@ struct UltraIMAccountProfile {
     bool emailLinkFailed = false;
     bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
+    // What an SMS costs the service: it texts the phone's code only for an
+    // account whose owner pays for a plan (ChatCube Direct, relay 1.19: the
+    // plan of the owner's ULTRA OS account, which the application shows the
+    // service a pass for - UltraIM_ShowPlanPass). paidPlan: the service knows
+    // one that is paid for now, until paidUntil (seconds since 1970; 0 for
+    // none). Without one a number is kept and not confirmed, and
+    // UltraIM_ResendContactCode is refused (PermissionDenied).
+    bool    paidPlan = false;
+    int64_t paidUntil = 0;
+    // The service brings the account back by a link texted to the confirmed
+    // number too (UltraIM_StartRecovery with the number).
+    bool    phoneRecoveryAvailable = false;
+    // Such a recovery was confirmed by the texted link, and the account is
+    // handed to the computer that asked at this time (seconds since 1970; 0:
+    // none under way) - unless its owner stops it before, from any device
+    // signed in to it (UltraIM_StopRecovery). A ProfileChange event says when
+    // this changes.
+    int64_t recoveryWaitingUntil = 0;
+    // The account cannot chat yet: the service takes no message, call,
+    // contact or group from it before its e-mail address is confirmed
+    // (ChatCube Direct, relay 1.20). What was written meanwhile is refused
+    // (PermissionDenied); what others send arrives. True as well when there
+    // is no address to confirm. A ProfileChange event says when it changes -
+    // at once when the e-mailed link is opened.
+    bool waitsForEmail = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
     // PNG or WebP) that the contacts see beside the name, "" for none.
     // FetchAccountProfile fills it and says whether the service takes one at
@@ -477,9 +447,18 @@ enum class UltraIMContactChannel { Email, Phone };
 // recovery is on). The asking computer finds out by asking again
 // (FinishRecovery) until then; only it can - the provider keeps what proves
 // it asked.
+// An owner who cannot read the address any more asks with the account's
+// confirmed phone number instead, and the link is texted (ChatCube Direct,
+// relay 1.19). A number can come into other hands, so the account is handed
+// over only waitSeconds after the link was confirmed, and until then every
+// device signed in to it can stop it. FinishRecovery says NeedsInput all that
+// time; the provider keeps such a recovery across restarts, and
+// UltraIM_GetPendingRecovery says where it stands.
 struct UltraIMRecoveryChallenge {
     std::string recoveryId;         // what FinishRecovery names
     int         expiresInSeconds = 0;
+    bool        byPhone = false;    // the link goes by SMS to the number asked with
+    int         waitSeconds = 0;    // byPhone: between the link's confirmation and the account
     // The service knows that this device has the account (the device showed
     // it: UltraIMDeviceSafety::isNotListedHere), and the link is on its way -
     // also with recovery off. False: a service that does not say whether the
@@ -489,6 +468,16 @@ struct UltraIMRecoveryChallenge {
 struct UltraIMRecoveryAnswer {
     std::string server;             // the same service StartRecovery asked
     std::string recoveryId;
+};
+// A recovery by the phone number this computer asked for and still waits
+// for: what the provider kept of it (UltraIM_GetPendingRecovery).
+struct UltraIMPendingRecovery {
+    std::string server;
+    std::string recoveryId;
+    std::string address;            // the number it was asked with
+    // The link was confirmed, and the account is handed over then (seconds
+    // since 1970); 0 while the link has not been confirmed.
+    int64_t     releaseAt = 0;
 };
 
 // ---- The account's devices ---------------------------------------------------
@@ -567,6 +556,17 @@ struct UltraIMDeviceSafety {
 //   Nothing     none (UltraIM_RequestHistory: called off)
 enum class UltraIMHistoryScope { Nothing, Recent, Everything };
 
+// A device of the account that asks this one for the messages from before it
+// was linked, and is not given them unasked - that happens only on the main
+// device, for a device it linked a moment ago. The owner answers here
+// (UltraIM_AnswerHistoryAsk): a linked device that came into the wrong hands
+// cannot fetch what was written before it had a part in it.
+struct UltraIMHistoryAsk {
+    std::string deviceId;
+    int64_t     sinceMs = 0;    // how far back it asks (0: everything)
+    int64_t     askedMs = 0;    // since when it asks here
+};
+
 // Where that stands (UltraIM_GetHistoryState; a HistoryChange event says
 // that it changed).
 struct UltraIMHistoryState {
@@ -585,6 +585,16 @@ struct UltraIMHistoryState {
     int                 chatsTotal = 0;     // 0 until the other device has said which chats it has
     int                 chatsDone = 0;
     int                 messages = 0;       // messages brought so far
+    // The device that was asked (`approvalDeviceId`) gives nothing until
+    // the owner allows it there - it asks, on its screen; this device asks
+    // it again now and then. `refused`: the owner said no there, and
+    // nothing more is asked for until UltraIM_RequestHistory is called again.
+    bool                awaitsApproval = false;
+    bool                refused = false;
+    std::string         approvalDeviceId;
+    // On a device that has the messages: who asks for them and waits for
+    // the owner's word here (UltraIM_AnswerHistoryAsk).
+    std::vector<UltraIMHistoryAsk> asks;
 };
 
 // Linking a device to the account: begun on the new device

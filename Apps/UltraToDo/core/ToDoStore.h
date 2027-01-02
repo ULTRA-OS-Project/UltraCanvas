@@ -13,9 +13,6 @@
 //
 // The task file is written beside itself and renamed into place, so a write
 // that fails leaves the list as it was.
-// Version: 0.3.0 - a task's reminders and alarms as a list; a file with one of each is read as such a list
-// Version: 0.2.0 - LastCheck: when the daily check was last made; the folder pasted pictures wait in
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

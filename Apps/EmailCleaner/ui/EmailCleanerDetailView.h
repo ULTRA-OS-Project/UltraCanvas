@@ -5,7 +5,6 @@
 //
 // It answers the question the map raises — "why is this block so big, and is
 // it something I want?" — without leaving the app.
-// Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

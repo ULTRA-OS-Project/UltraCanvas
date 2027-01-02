@@ -61,9 +61,6 @@
 //     those pages (UltraIM_SearchByFetching);
 //   - no edits, deletes, files, read receipts or calls (CapabilityMissing).
 //
-// Version: 0.1.1 - reactions: +draft/react and +draft/unreact on a TAGMSG (reactors_)
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 

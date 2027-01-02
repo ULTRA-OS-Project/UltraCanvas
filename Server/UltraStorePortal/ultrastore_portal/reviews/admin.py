@@ -1,8 +1,6 @@
 """The reviews in the admin site (/admin/), as they are: read only. One is
 taken off the page, with the reason its writer reads, on the operator's page
 (/operator/reviews/<n>/), and nobody writes a rating by hand.
-
-Version: 0.1.0
 """
 
 from django.contrib import admin

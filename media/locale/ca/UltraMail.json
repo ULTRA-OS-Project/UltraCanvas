@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "També se'n suprimeix la còpia a {0}.",
   "Its drafts kept on this computer are deleted as well.": "També se suprimeixen els seus esborranys conservats en aquest ordinador.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "La seva llista només mostra els missatges que deixa passar el filtre. Voleu mantenir el filtre o tornar a mostrar-los tots?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "També se suprimeixen els seus missatges pendents a la safata de sortida i no s'enviaran.",
   "its terms (\"{0}\")": "les condicions («{0}»)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "El correu brossa i sospitós mai no carrega imatges per si sol; «Mostra les imatges» a sobre encara ho pot fer, per a aquest missatge.",
   "Keep filter": "Mantén el filtre",

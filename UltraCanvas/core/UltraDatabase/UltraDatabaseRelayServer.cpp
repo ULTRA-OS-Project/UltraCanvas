@@ -44,9 +44,6 @@
 // exec, batch, cursor, fetch and the document verbs run under the statement
 // time-out (UltraDbRelayLimits): a watchdog thread cancels the session's
 // connection when one outlives it.
-// Version: 0.3.0 - a document store's verbs (MongoDB), its cursors; its schemas its own database only
-// Version: 0.2.0 - the statement time-out; methods, and a sign-in of the program's own
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabase/UltraDatabaseRelay.h"
 

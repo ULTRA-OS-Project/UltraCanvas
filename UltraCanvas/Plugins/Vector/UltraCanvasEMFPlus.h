@@ -19,8 +19,6 @@
 // fall back on, so whatever was played is kept.
 //
 // Clipping is not applied (the GDI side of the reader keeps none either).
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #pragma once

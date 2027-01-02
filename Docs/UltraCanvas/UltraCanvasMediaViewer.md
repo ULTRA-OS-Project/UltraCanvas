@@ -145,8 +145,10 @@ files:
   (`OpenURL`) - the viewer fetches nothing from the network;
 - forms are drawn but send nothing, and `<video>` / `<audio>` show their
   fallback content; no script runs (the web view never runs JavaScript);
-- Up / Down / Page Up / Page Down / Space scroll it, and Left / Right keep
-  browsing the folder, as with a text file.
+- Up / Down / Page Up / Page Down / Space scroll it (Shift+Space back), and
+  Left / Right keep browsing the folder, as with a text file. Space starts no
+  slideshow here, so its button and its menu entry name no key; a slideshow
+  that is playing is still paused by it.
 
 Moving to another file lets the page go (`UltraCanvasWebView::Clear`).
 
@@ -891,6 +893,39 @@ on the display, and the next one is a swipe away. An answer that comes after
 another list was set is dropped. `SetFilesOnRequestWhenShown` is the form for a
 window shown first.
 
+### Files iCloud has not put on the device (iOS)
+
+On iOS a folder in iCloud Drive keeps a file it has not downloaded as a hidden
+stand-in, `.Name.jpg.icloud`. A folder the viewer opens lists such a file
+under its own name, in its place among the others, so the arrow keys, a swipe
+and the slideshow reach it as they reach any file. The one reached is
+downloaded first (`FolderAccess::Download`, see
+[UltraCanvasFolderAccess](UltraCanvasFolderAccess.md)) under the loading ring,
+with `name · loading` in the info bar and `IsLoading()` true, and opened when it
+is here - if it is still the one on show. Browsing on meanwhile leaves it to
+come, for the next time it is reached. One that cannot come says why on the
+display. Nothing is fetched ahead: the neighbours a swipe slides in are
+decoded only once they are on the device, and the slideshow waits for a file
+on its way rather than passing it unseen. `GetLoadingPath()` names the file
+while it downloads.
+
+`onFileDownloaded` hears each file that came, whether or not it is still on
+show - for a host that lists the folder too, which can list it again as the
+file it now is:
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 1200, 800);
+viewer->onFileDownloaded = [](const std::string& path) {
+    // `path` is on the device now: refresh what lists its folder.
+};
+```
+
+Elsewhere no file needs downloading, the stand-ins are not listed and the
+callback never fires.
+
 ### Auto-replay
 
 `SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
@@ -935,7 +970,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+(a finger's tap does not) browse, Space toggles the slideshow (on an HTML page it scrolls; not with Ctrl, Alt or
+Super held: Super+Space is the next keyboard layout), F11 full screen,
 Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
@@ -1078,7 +1114,10 @@ const std::string shown = preview->IsLoading() ? preview->GetLoadingPath()
 if (shown != path) preview->OpenFileWhenShown(path);
 ```
 
-UltraFiler's preview pane works this way (`PreviewPanePath`).
+UltraFiler's preview pane works this way (`PreviewPanePath`). A file iCloud
+has not put on the device is downloaded by the viewer before it is shown, and
+the loading path names it meanwhile (see *Files iCloud has not put on the
+device*).
 
 ### Taking the 3D view out of it
 

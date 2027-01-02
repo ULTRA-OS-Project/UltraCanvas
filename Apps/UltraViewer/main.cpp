@@ -11,14 +11,6 @@
 // Every format plugin this build produced registers itself before main(),
 // because the executable links UltraCanvasAllFormats (as UltraFiler does) -
 // see UltraCanvas/Plugins/UltraCanvasAllFormats.h.
-// Version: 1.2.0 - a video's Save as: VideoFX's converter is registered with FileLoader
-//                  (VideoFX_RegisterWithFileLoader) where VideoFX is built
-// Version: 1.1.1 - the drawing and 3D format plugins are linked and registered:
-//                  a CDR, XAR, DXF or DWG shows the drawing, not its stored preview
-// Version: 1.1.0 - one UltraViewer per user: a second start's files are shown
-//                  in the running viewer, a start without files brings it forward
-// Version: 1.0.1
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include <cstdlib>
@@ -50,8 +42,6 @@
 
 using namespace UltraCanvas;
 
-static UltraCanvasApplication* g_app = nullptr;
-
 // ===== ERROR HANDLING =====
 static void HandleFatalError(const std::string& error) {
     debugOutput << "FATAL ERROR: " << error << std::endl;
@@ -63,10 +53,8 @@ static void HandleFatalError(const std::string& error) {
 
 // ===== SIGNAL HANDLERS =====
 #ifdef __linux__
-static void SignalHandler(int signal) {
-    debugOutput << "\nReceived signal " << signal << " - shutting down gracefully..." << std::endl;
-    if (g_app) g_app->RequestExit();
-    std::exit(EXIT_SUCCESS);
+static void SignalHandler(int) {
+    UltraCanvasApplicationBase::RequestExitFromSignal();
 }
 #endif
 
@@ -118,7 +106,6 @@ int main(int argc, char* argv[]) {
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;   // the running copy shows them
 
     UltraCanvasApplication app;
-    g_app = &app;
 
 #ifdef __linux__
     signal(SIGINT, SignalHandler);

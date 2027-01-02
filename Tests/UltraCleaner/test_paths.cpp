@@ -1,6 +1,5 @@
 // Tests/UltraCleaner/test_paths.cpp
 // Token expansion, glob matching and the path comparisons the guard relies on.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_support.h"

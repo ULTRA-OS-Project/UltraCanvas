@@ -3,37 +3,6 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
-// Version: 1.24.0 - the coloured button presets' disabled state under Light and Dark
-// Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
-// Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
-// Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
-// Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
-// Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
-// Version: 1.18.0 - DeriveAccent: white text on Windows blue and the mid-tone accents
-// Version: 1.17.0 - ForDarkLook / ForThisLook; the gauge's dark look
-// Version: 1.16.0 - the dialog's destructive outline answer and the Filer's operation list under a
-//                  dark theme; a dialog given type sizes keeps following the theme and its sizes
-// Version: 1.15.0 - the dark split pane handle, section card, clipboard rows and scrollbar thumb; the button's
-//                   derived states for the look; a size set by hand through ApplyTheme; a late delegate
-// Version: 1.14.0 - TakeHostFonts: the host's fonts onto an own theme
-// Version: 1.13.0 - the media elements and the viewers: the players and recorders, the video tile, the slideshow,
-//                   the font viewer and the curve editor
-// Version: 1.12.0 - the badge, card, chip and tag input, collapsible panel, sidebar, busy indicator, auto-complete,
-//                   new-document dialog and reference point picker; the spell-check style
-// Version: 1.11.0 - the containers and pickers: container, group box, breadcrumb, pagination, the colour picker, swatch bar
-//                   and palette manager, the rich text edit
-// Version: 1.10.0 - the list elements: the scrollbar, list view, tree view, columns tree view and filer widget
-// Version: 1.9.0 - the input elements: checkbox, radio, segmented control, spinner, stepper, rating, the date and time pickers
-// Version: 1.8.0 - following by default (SetFollowThemeByDefault), the SetStyle rule, fonts by role in the readers
-// Version: 1.7.0 - fonts and text roles, the high-contrast presets, DeriveAccent and FromHost
-// Version: 1.6.0 - the contrast the presets keep
-// Version: 1.5.0 - the modal dialog style
-// Version: 1.4.0 - the label variants
-// Version: 1.3.0 - the button variants
-// Version: 1.2.0 - the slider's and the switch's element roles
-// Version: 1.1.0 - every FromTheme, the change handlers, elements that
-//                  follow the theme through a container
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasHostAppearance.h"
@@ -63,6 +32,8 @@
 #include "UltraCanvasColorSwatchBar.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasPagination.h"
+#include "UltraCanvasPasswordRuleLegend.h"
+#include "UltraCanvasPasswordStrengthMeter.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasColumnsTreeView.h"
@@ -315,7 +286,7 @@ int main() {
         CHECK(Same(cb.boxColor, r.well) && Same(cb.boxBorderColor, r.lineStrong) && Same(cb.boxHoverColor, r.hover) && Same(cb.boxPressedColor, r.pressed)
               && Same(cb.boxDisabledColor, r.panel) && Same(cb.boxBorderDisabledColor, r.line), "checkbox: the well with the control border, hover, pressed, the panel disabled");
         CHECK(Same(cb.checkmarkColor, r.accent) && Same(cb.checkmarkHoverColor, r.accent) && Same(cb.checkmarkDisabledColor, r.inkFaint)
-              && Same(cb.base.textColor, r.ink) && Same(cb.base.textDisabledColor, r.inkFaint) && Same(cb.base.focusRingColor, r.focus.WithAlpha(128)),
+              && Same(cb.base.textColor, r.ink) && Same(cb.base.textDisabledColor, r.inkFaint) && Same(cb.base.focusRingColor, r.focus),
               "checkbox: the mark in the accent, the label in ink, the focus ring");
         CHECK(cb.base.fontFamily == own.fonts.ui.fontFamily && Near(cb.base.fontSize, bodySize, 1e-6) && cb.boxSize == 20 && cb.base.textSpacing == 9,
               "checkbox: the body font; the base's box size and spacing stay");
@@ -355,6 +326,35 @@ int main() {
         UltraCanvasTheme starred = own;
         starred.SetRole("rating.on", Color(7, 8, 9));
         CHECK(Same(RatingStyle::FromTheme(starred).onColor, Color(7, 8, 9)), "the element role rating.on is honoured");
+        PasswordRuleLegendConfig ruleBase;
+        ruleBase.style = LegendStyle::Detailed;
+        ruleBase.itemSpacing = 3;
+        const PasswordRuleLegendConfig rules = PasswordRuleLegendConfig::FromTheme(own, ruleBase);
+        CHECK(Same(rules.textColor, r.ink) && Same(rules.unmetColor, r.danger) && Same(rules.metColor, PasswordRuleLegendConfig().metColor)
+              && rules.style == LegendStyle::Detailed && rules.itemSpacing == 3,
+              "password checklist: ink for the rules, danger for an unmet one, the green of a met one and the base's shape kept");
+        StrengthMeterConfig meterBase;
+        meterBase.height = 11;
+        meterBase.goodColor = Color(1, 2, 3);
+        const StrengthMeterConfig meter = StrengthMeterConfig::FromTheme(own, meterBase);
+        CHECK(Same(meter.textColor, r.ink) && Same(meter.goodColor, Color(1, 2, 3)) && Same(meter.weakColor, StrengthMeterConfig().weakColor) && meter.height == 11,
+              "password strength meter: ink for the text, the level colours and the base's sizes kept");
+        CHECK(Same(StrengthMeterConfig::FromTheme(own, meter).backgroundColor, meter.backgroundColor)
+              && Same(StrengthMeterConfig::FromTheme(light, meter).backgroundColor, StrengthMeterConfig().backgroundColor),
+              "its track taken twice stays, and back under a light theme it is the pale grey again");
+        UltraCanvasTheme guarded = own;
+        guarded.SetRole("password-rule.met", Color(11, 12, 13));
+        guarded.SetRole("password-rule.unmet", Color(14, 15, 16));
+        guarded.SetRole("password-strength.track", Color(17, 18, 19));
+        CHECK(Same(PasswordRuleLegendConfig::FromTheme(guarded).metColor, Color(11, 12, 13)) && Same(PasswordRuleLegendConfig::FromTheme(guarded).unmetColor, Color(14, 15, 16))
+              && Same(StrengthMeterConfig::FromTheme(guarded).backgroundColor, Color(17, 18, 19)), "the password elements' own roles are honoured");
+        for (const UltraCanvasTheme& t : {light, dark, UltraCanvasTheme::LightHighContrast(), UltraCanvasTheme::DarkHighContrast()}) {
+            const PasswordRuleLegendConfig list = PasswordRuleLegendConfig::FromTheme(t);
+            const StrengthMeterConfig bar = StrengthMeterConfig::FromTheme(t);
+            CHECK(Contrast(list.textColor, t.roles.panel) >= 7.0 && Contrast(list.metColor, t.roles.panel) >= 3.0 && Contrast(list.unmetColor, t.roles.panel) >= 4.5
+                  && Contrast(bar.textColor, t.roles.panel) >= 7.0, (t.name + ": the password checklist and the strength in words read on the panel").c_str());
+            CHECK(Contrast(bar.backgroundColor, t.roles.panel) < 1.6, (t.name + ": the meter's empty track stays quiet on the panel").c_str());
+        }
         const CalendarStyle cal = CalendarStyle::FromTheme(own);
         CHECK(Same(cal.backgroundColor, r.raised) && Same(cal.borderColor, r.line) && Same(cal.headerTextColor, r.ink) && Same(cal.navArrowColor, r.inkMuted)
               && Same(cal.weekdayTextColor, r.inkMuted) && Same(cal.cellTextColor, r.ink) && Same(cal.adjacentMonthColor, r.inkFaint) && Same(cal.hoverColor, r.hover),
@@ -607,6 +607,8 @@ int main() {
           Same(menu.shortcutColor, r.inkMuted) && Same(menu.disabledTextColor, r.inkFaint) && Same(menu.selectedColor, r.accentSoft),
           "menu: the raised panel, hairlines, hover, ink, shortcuts, disabled, selected");
     CHECK(menu.itemHeight == MenuStyle::Default().itemHeight && menu.borderRadius == MenuStyle::Default().borderRadius, "menu: Default's shape");
+    CHECK(menu.itemHeight == 0 && menu.borderRadius == static_cast<int>(ThemeRadius::Surface) &&
+          menu.itemCornerRadius == static_cast<int>(ThemeRadius::Mark), "menu: rows and corners the theme's");
     const TooltipStyle tip = TooltipStyle::FromTheme(own);
     CHECK(tip.backgroundColor.r == r.raised.r && tip.backgroundColor.a == TooltipStyle::Dark().backgroundColor.a && Same(tip.textColor, r.ink) &&
           Same(tip.secondaryTextColor, r.inkMuted) && Same(tip.borderColor, r.line), "tooltip: the raised panel at Dark's translucency, ink, muted ink");
@@ -803,6 +805,67 @@ int main() {
               "a new columns tree view: its columns and its tree part");
         freshBar->SetStyle(ScrollbarStyle::Modern());
         freshList->SetStyle(ListViewStyle());
+        // the password elements: a config that only shapes them keeps the
+        // theme's colours, one with a colour of its own stops the following
+        auto freshRules = CreateChecklistLegend("fresh-rules", 0, 0, 300, 140);
+        auto freshMeter = CreateBarStrengthMeter("fresh-meter", 0, 0, 300, 20);
+        CHECK(freshRules->GetFollowTheme() && Same(freshRules->GetConfig().textColor, dark.roles.ink) && freshMeter->GetFollowTheme()
+              && Same(freshMeter->GetConfig().textColor, dark.roles.ink) && Same(freshMeter->GetConfig().backgroundColor, StrengthMeterConfig::FromTheme(dark).backgroundColor),
+              "a new password checklist and strength meter are styled from the theme");
+        PasswordRuleLegendConfig shaped;
+        shaped.style = LegendStyle::Detailed;
+        freshRules->SetConfig(shaped);
+        StrengthMeterConfig round;
+        round.style = StrengthMeterStyle::Circular;
+        round.showPercentage = true;
+        round.strongColor = Color(0, 200, 90);
+        freshMeter->SetConfig(round);
+        CHECK(freshRules->GetFollowTheme() && freshRules->GetConfig().style == LegendStyle::Detailed && Same(freshRules->GetConfig().textColor, dark.roles.ink)
+              && freshMeter->GetFollowTheme() && freshMeter->GetConfig().showPercentage && Same(freshMeter->GetConfig().textColor, dark.roles.ink)
+              && Same(freshMeter->GetConfig().strongColor, Color(0, 200, 90)), "a config that sets only their style keeps them following, in the theme's colours");
+        PasswordRuleLegendConfig again = freshRules->GetConfig();
+        again.itemSpacing = 2;
+        freshRules->SetConfig(again);
+        freshRules->OnThemeChanged(light);
+        freshMeter->OnThemeChanged(light);
+        CHECK(freshRules->GetFollowTheme() && freshRules->GetConfig().itemSpacing == 2 && Same(freshRules->GetConfig().textColor, light.roles.ink)
+              && Same(freshMeter->GetConfig().textColor, light.roles.ink) && Same(freshMeter->GetConfig().backgroundColor, StrengthMeterConfig().backgroundColor)
+              && freshMeter->GetConfig().style == StrengthMeterStyle::Circular, "and a change reaches them, their style kept");
+        PasswordRuleLegendConfig ruled;
+        ruled.textColor = Color(9, 9, 90);
+        freshRules->SetConfig(ruled);
+        StrengthMeterConfig tracked;
+        tracked.backgroundColor = Color(9, 90, 9);
+        freshMeter->SetConfig(tracked);
+        freshRules->OnThemeChanged(dark);
+        freshMeter->OnThemeChanged(dark);
+        CHECK(!freshRules->GetFollowTheme() && Same(freshRules->GetConfig().textColor, Color(9, 9, 90)) && Same(freshRules->GetConfig().unmetColor, PasswordRuleLegendConfig().unmetColor)
+              && !freshMeter->GetFollowTheme() && Same(freshMeter->GetConfig().backgroundColor, Color(9, 90, 9)), "a config with a colour of its own stops the following");
+        // where the bar's text goes: it was drawn below the edge of every
+        // meter lower than bar and text together, so it never showed
+        const Size2Di word(74, 15);
+        const StrengthMeterBarLayout tall = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(350, 40), 8, word);
+        CHECK(!tall.labelBeside && tall.bar.width == 350 && tall.label.y >= tall.bar.y + tall.bar.height && tall.label.y + tall.label.height <= 40
+              && std::abs(tall.bar.y - (40 - (tall.label.y + tall.label.height))) <= 1, "a tall meter: the text under the bar, the two in the middle of the element");
+        for (int height : {14, 16, 18, 20}) {
+            const StrengthMeterBarLayout low = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(350, height), 8, word);
+            CHECK(low.labelBeside && low.label.width == word.width && low.label.x + low.label.width == 350 && low.bar.width > 200
+                  && low.bar.x + low.bar.width < low.label.x && low.bar.y == (height - 8) / 2 && low.label.y == 0 && low.label.height == height,
+                  ("a meter " + std::to_string(height) + " high: the text beside a shorter bar").c_str());
+        }
+        const StrengthMeterBarLayout narrow = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(100, 16), 8, word);
+        const StrengthMeterBarLayout silent = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(350, 40), 8, Size2Di(0, 0));
+        CHECK(narrow.label.width == 0 && narrow.bar.width == 100 && silent.label.width == 0 && silent.bar.y == 16, "no room or no text: the bar alone, centred");
+        auto shown = CreateBarStrengthMeter("shown-meter", 0, 0, 300, 20);
+        const float withText = shown->GetContentHeight();
+        CHECK(!UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(300, static_cast<int>(withText)), 8, word).labelBeside, "its content height has the text under the bar");
+        shown->SetShowLabel(false);
+        CHECK(withText >= 26.0f && shown->GetContentHeight() == 8.0f, "without a text the bar's height is enough");
+        std::string told;
+        shown->onStrengthLevelChanged = [&told](const std::string& level) { told = level; };
+        shown->SetStrength(45.0f);
+        CHECK(shown->GetStrengthLabel() == "Fair" && told == "Fair" && Same(shown->GetStrengthColor(), StrengthMeterConfig().fairColor),
+              "a strength set by hand brings its word and its colour");
         freshCols->SetColumnStyle(TreeColumnStyle());
         CHECK(!freshBar->GetFollowTheme() && !freshList->GetFollowTheme() && !freshCols->GetFollowTheme(), "a hand-set style stops their following");
         freshTree->SetTextColor(Colors::Red);

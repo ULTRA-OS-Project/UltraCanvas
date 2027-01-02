@@ -12,8 +12,6 @@
 // it was constructed, which is why the graphics registry's storage is
 // function-local now.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAllFormats.h"

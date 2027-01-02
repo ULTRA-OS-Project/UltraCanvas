@@ -2,9 +2,6 @@
 // Entry point for UltraWin Manager — the graphical front-end for Windows
 // applications on ULTRA OS (environments, installed programs, and the
 // Windows VM). Bootstrap follows the UltraAI dashboard app.
-// Version: 0.1.1 - one UltraWin Manager per user: a second start brings the
-//                  running window forward instead of opening another copy
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinManagerWindow.h"
@@ -27,12 +24,9 @@ using namespace UltraCanvas;
 
 namespace {
 
-UltraCanvasApplication* g_app = nullptr;
-
 #ifdef __linux__
-void OnSignal(int sig) {
-    if (g_app) g_app->RequestExit();
-    std::exit(sig == SIGTERM ? EXIT_SUCCESS : EXIT_FAILURE);
+void OnSignal(int) {
+    UltraCanvasApplicationBase::RequestExitFromSignal();
 }
 #endif
 
@@ -66,7 +60,6 @@ int main(int argc, char* argv[]) {
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;
 
     UltraCanvasApplication app;
-    g_app = &app;
     try {
         if (!app.Initialize("UltraWinManager")) {
             std::cerr << "Failed to initialize UltraCanvas application\n";
@@ -90,6 +83,5 @@ int main(int argc, char* argv[]) {
         std::cerr << "Fatal: " << e.what() << "\n";
         return EXIT_FAILURE;
     }
-    g_app = nullptr;
     return EXIT_SUCCESS;
 }

@@ -8,11 +8,6 @@
 // keep the order they were pinned in. Persisted next to the settings
 // (UltraFilerSettings::GetConfigDirectory()) as a tab separated text file,
 // so paths keep their '=' and spaces.
-// Version: 1.3.0 - a pin whose drive is not connected is no longer forgotten: Forget() replaces
-//                  the dropping Paths() did, on the word of UltraFilerPathReading.h
-// Version: 1.2.0 - Reclassify: moves pins that were filed under the wrong kind
-// Version: 1.1.1 - a name outside the Windows code page is no longer forgotten
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

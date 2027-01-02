@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasGourceTree.h
 // Gource-style radial tree diagram for storage/filesystem visualization
-// Version: 1.0.1
-// Last Modified: 2026-05-09
 // Author: UltraCanvas Framework
 #pragma once
 

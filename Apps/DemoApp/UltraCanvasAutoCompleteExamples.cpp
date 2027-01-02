@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasAutoCompleteExamples.cpp
 // Auto-complete input field examples
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, status texts beside the fields sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

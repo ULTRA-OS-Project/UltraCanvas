@@ -22,12 +22,6 @@
 // already), reads, closes it again, and parks the report the same way. One
 // query runs at a time; a selection made meanwhile waits in one slot, so
 // clicking through ten printers asks the last one, not all ten.
-// Version: 0.4.0 - AddToolbarElement: the host puts a control of its own into the toolbar
-//                  (DeviceExplorer's window: the Theme button)
-// Version: 0.3.0 - the window's contents are a container of their own
-//                  (DeviceExplorerWindow hosts it); the toolbar wraps and
-//                  every label sizes to its text
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

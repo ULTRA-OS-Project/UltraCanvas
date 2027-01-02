@@ -14,8 +14,6 @@
 //     FileLoader's save list.
 //
 // Headless; needs libvips (reports SKIP without it).
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

@@ -7,7 +7,6 @@
 // should say so rather than inviting a hunt. Each drive is an
 // UltraCanvasCircularProgressChart, which is also what makes the number
 // readable at a glance instead of as a percentage buried in a table.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

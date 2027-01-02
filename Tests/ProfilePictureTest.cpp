@@ -29,11 +29,6 @@
 //    and Remove, RemovePicture reports "" and goes back to "Choose a picture".
 //  - The element registry: "profile-picture" and "profile-picture-editor".
 //
-// Version: 1.3.0 - turned a quarter clockwise: the frame, the crop, the cropper and a preview
-// Version: 1.2.0 - a photo turned by its EXIF tag: reported, cropped and placed upright
-// Version: 1.1.0 - drawn at 120%: the cropper and the previews show the picture
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProfilePicture.h"

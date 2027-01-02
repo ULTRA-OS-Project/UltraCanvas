@@ -2,61 +2,6 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
-// Version: 1.21.0 - the scrollbar is the theme's (AlbumConfig::scrollbarStyle) and no tile lies under it
-// Version: 1.20.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
-// Version: 1.19.0 - AlbumConfig::decodeInBackground: a scroll that never waits for a picture
-// Version: 1.18.0 - one item per row can show each picture whole (AlbumConfig::wholeAtOnePerRow); a
-//                  thumbnail drawn larger than it is asks for a sharper one (AlbumItem::thumbnailSide,
-//                  onSharperThumbnailNeeded); the grid's columns fill the width to the last pixel
-// Version: 1.17.0 - for libraries whose thumbnails are made on demand: onThumbnailNeeded asks for the ones
-//                  coming into view, SetItemThumbnail brings one; a video's length and a heart on a tile
-//                  (AlbumItem::badgeText, favourite)
-// Version: 1.16.0 - for phones: items grouped under section headers, the current one pinned at the top
-//                  (AlbumItem::section, SetItemSections); a finger-sized scroll handle naming where it
-//                  is (fastScrollHandle, fastScrollLabel); hold a tile, then drag, to select
-//                  (holdToSelect, BeginSelecting / EndSelecting / SelectAll, onSelectingChanged)
-// Version: 1.15.0 - a two-finger pinch changes the items per row (AlbumConfig::pinchItemsPerRow, off by
-//                  default; onItemsPerRowPinched), the photo between the fingers staying there; a
-//                  second finger landing ends the first one's press without a click
-// Version: 1.14.0 - a finger's drag scrolls the album and flings it on (CanScrollByTouch / ScrollByTouch);
-//                  a drag that starts on its scrollbar, or on a tile in an edit mode, keeps its own meaning
-//                  (ClaimsTouchDrag); GetScrollPosition
-// Version: 1.13.0 - FromTheme sets the interface font's family; the SetConfig rule and the constructor tail
-// Version: 1.12.0 - Make/Register descriptor: "album" in the element registry, bundled or as a runtime module
-// Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
-// Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
-// Version: 1.9.0
-// Last Modified: 2026-12-30
-// V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
-//   default) — a Video item with no thumbnailPath now has its cover extracted
-//   from the clip itself on a background thread and cached in memory, so video
-//   tiles show a real frame without the app pre-generating poster files (which
-//   is impossible where the media sits in a read-only, code-signed bundle such
-//   as a macOS .app, and where video tiles therefore only ever showed the
-//   placeholder).
-// V1.6.1: Hover previews stop when a tile is activated (click / double-click /
-//   action) and only run while the album's window is the focused window, so
-//   they never play alongside a full player opened in another window.
-// V1.6.0: Hover animation preview (AlbumConfig::animationHoverPreview) —
-//   resting the cursor on a tile whose bitmap is an animated image (GIF,
-//   animated WebP) plays the animation in place of its static first frame,
-//   sharing the video preview's dwell delay / duration / loop knobs (backed
-//   by UCImageAnimationController).
-// V1.5.0: Hover video preview (AlbumConfig::videoHoverPreview) — resting the
-//   cursor on a Video tile plays a short muted preview of the clip in place of
-//   its static thumbnail (dwell delay, duration, loop, start offset and mute
-//   are configurable; backed by UltraCanvasVideoHoverPreview).
-// V1.4.0: The self-rendered scrollbar is now interactive — its thumb can be
-//   dragged and a click on the track jumps the thumb to the cursor (previously
-//   only the mouse wheel scrolled the album).
-// V1.3.0: AlbumItem::linkIconPath draws an icon (e.g. a YouTube badge) before
-//   the subtitle link text.
-// V1.2.0: AlbumActionIconBackground (round / square / rounded-square) plus
-//   actionIconBgColor for the action-icon backing.
-// V1.1.0: AlbumActionAnchor (8 image / text-block corners) for action-icon
-//   placement; AlbumConfig::imageCornerRadius for square / rounded image
-//   corners independent of the tile frame; AlbumItem::link + onLinkClicked for
-//   a clickable subtitle (link-styled) row.
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -323,7 +268,7 @@ namespace UltraCanvas {
         bool  showBorder   = true;
         Color borderColor  = Color(208, 208, 214, 255);
         float borderWidth  = 1.0f;
-        float cornerRadius = 6.0f;        // tile (frame / background) corner radius
+        float cornerRadius = 6.0f;        // of a tile (own corners: a picture's frame)
         // Image corner rounding, independent of the tile frame:
         //   < 0  -> follow cornerRadius (the image inherits the tile rounding)
         //   == 0 -> square image corners

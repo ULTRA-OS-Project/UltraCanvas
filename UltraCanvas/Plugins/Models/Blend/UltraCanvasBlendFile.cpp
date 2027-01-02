@@ -20,8 +20,6 @@
 // in *this* file gives it, so a build that inserted a field in the middle of a
 // struct reads correctly rather than plausibly.
 //
-// Version: 2.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/Blend/UltraCanvasBlendFile.h"

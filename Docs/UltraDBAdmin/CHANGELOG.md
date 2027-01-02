@@ -1,3 +1,22 @@
+#### 2027-01-02 *0.25*
+- **A sign-in in the browser that fails says why in the system's language**
+  (called off, declined, no answer in time, no connection).
+
+#### 2027-01-01 *0.24*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.23*
+- **The notes and the checkboxes in the dialogs are readable to the end in every
+  language.** What a relay is, in *Connect to a DB relay*, was cut off in Greek,
+  Hungarian, Russian and Japanese, and so was the note under a column's or an
+  index's form and beside a script import in most languages: each was as tall as
+  its English text. They take the lines they need now. The checkboxes of a
+  column, an index, a connection, a row import and a new table - *Numbered* was
+  cut off in English too - show their whole text.
+
 #### 2026-12-31 *0.22*
 - **A SQL Server sequence opens.** A click on one in the tree said "Invalid
   object name", as SQL Server refuses `SELECT * FROM` a sequence. Browse now

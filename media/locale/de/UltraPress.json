@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "Block als formatierter Text beibehalten: {0}",
   "BLOCKS OF {0}": "BLÖCKE VON {0}",
   "Blocks side by side; each child is one column.": "Blöcke nebeneinander; jeder enthaltene Block ist eine Spalte.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Browser zeigen {0} nicht auf einer Seite an. Für die Seiten ein Bild daraus machen? Mit Nein wird die Datei unverändert hinzugefügt, zum Herunterladen.",
   "Buttons": "Schaltflächen",
   "Buttons: title, url or page, primary": "Schaltflächen: title, url oder page, primary",
   "cannot copy media: {0}": "Medien können nicht kopiert werden: {0}",

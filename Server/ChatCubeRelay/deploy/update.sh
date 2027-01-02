@@ -8,17 +8,19 @@
 #
 #   sudo deploy/update.sh [SOURCE_DIR]        # SOURCE_DIR: a copy of Server/ChatCubeRelay
 #
-# For the layout of deploy/chatcube-relay.service: the code in
-# /opt/chatcube-relay with its virtual environment in .venv, run as the user
-# chatcube-relay, its settings in /etc/chatcube-relay.env (the database's
-# path in CHATCUBE_RELAY_DB, the address it listens on in
-# CHATCUBE_RELAY_HOST / _PORT). Another layout sets these variables:
+# For the layout of the live server: everything under the home folder of the
+# user chatcube-relay, who runs it - the code in ChatCubeRelay with its
+# virtual environment in .venv, the settings in conf/.env (the database's path
+# in CHATCUBE_RELAY_DB, or the postgresql:// address of its database;
+# data/relay.sqlite3 when it names none; the address it
+# listens on in CHATCUBE_RELAY_HOST / _PORT), the backups in backups. Another
+# layout sets these variables, the first three together:
 #
-#   CHATCUBE_RELAY_HOME      /opt/chatcube-relay           the installed code
+#   CHATCUBE_RELAY_HOME      /home/chatcube-relay/ChatCubeRelay  the installed code
+#   CHATCUBE_RELAY_ENV_FILE  /home/chatcube-relay/conf/.env      the settings it runs with
+#   CHATCUBE_RELAY_BACKUPS   /home/chatcube-relay/backups        (the last CHATCUBE_KEEP_BACKUPS kept)
 #   CHATCUBE_RELAY_USER      chatcube-relay                who runs it (and owns the code)
 #   CHATCUBE_RELAY_SERVICE   chatcube-relay                the systemd unit
-#   CHATCUBE_RELAY_ENV_FILE  /etc/chatcube-relay.env
-#   CHATCUBE_RELAY_BACKUPS   /var/lib/chatcube-relay/backups  (the last CHATCUBE_KEEP_BACKUPS kept)
 #   CHATCUBE_KEEP_BACKUPS    5
 #   CHATCUBE_SYSTEMCTL       systemctl                     (tests put a stand-in here)
 #   CHATCUBE_RUN_AS          "sudo -u $CHATCUBE_RELAY_USER"  how a command runs as that user
@@ -27,17 +29,16 @@
 # Before 0.2.0 these had no CHATCUBE_ prefix (RELAY_HOME, KEEP_BACKUPS, ...);
 # an old name is still read when the new one is unset, with a warning.
 # Through sudo, which clears the environment, set them on its command line:
-# sudo CHATCUBE_RELAY_HOME=/srv/relay deploy/update.sh ...
+# sudo CHATCUBE_RELAY_HOME=... CHATCUBE_RELAY_ENV_FILE=... deploy/update.sh ...
+# (README.md, "Updating a running relay", has the line for the layout of
+# deploy/chatcube-relay.service: /opt, /etc and /var/lib.)
 #
 # The CI deploy job (.github/workflows/chatcube-relay.yml) only copies the
 # new code to the server, to ~/chatcube-relay-src of its deploy user; the
-# operator logs in and runs this with that folder as SOURCE_DIR. Exit 0: the relay runs the new version. Exit 1: it was rolled back
-# (or nothing was changed) and runs what it ran before.
+# operator logs in and runs this with that folder as SOURCE_DIR. Exit 0: the
+# relay runs the new version. Exit 1: it was rolled back (or nothing was
+# changed) and runs what it ran before.
 #
-# Version: 0.2.0 - its settings are named CHATCUBE_* (CHATCUBE_RELAY_HOME, ...);
-#                 the 0.1 names (RELAY_HOME, ...) are still read, with a warning
-# Version: 0.1.0
-# Last Modified: 2026-11-17
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 
@@ -91,11 +92,18 @@ health="http://$host:$port/healthz"
 running_version() {
     curl -fsS --max-time 3 "$health" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p'
 }
-wait_for_version() {        # the version the relay answers with, within 30 s ("" if none)
-    local v=""
-    for _ in $(seq 1 60); do
+# The version the relay answers with ("" if none). It answers in a second or
+# two, but later when it first brings a database of millions of rows along: as
+# long as it runs it is waited for, up to half an hour - and one that does not
+# run is given up after 10 s of that.
+wait_for_version() {
+    local v="" i down=0
+    for i in $(seq 1 3600); do
         v=$(running_version || true)
         [ -n "$v" ] && break
+        "$CHATCUBE_SYSTEMCTL" is-active --quiet "$CHATCUBE_RELAY_SERVICE" || down=$((down + 1))
+        [ "$down" -lt 20 ] || break
+        [ $((i % 120)) != 60 ] || say "the relay is still starting" >&2
         sleep 0.5
     done
     echo "$v"
@@ -108,30 +116,73 @@ if [ "$old_version" = "$new_version" ] && [ "$CHATCUBE_FORCE" != 1 ]; then
     exit 0
 fi
 
+# Without the database there is nothing to go back to: the new version
+# changes it, and the old one then refuses it.
+case "$db" in
+    postgresql://*|postgres://*)
+        on_server=1
+        command -v pg_dump >/dev/null && command -v psql >/dev/null ||
+            die "pg_dump and psql are missing (the package postgresql-client) - nothing was changed"
+        schema=$(cd / && $CHATCUBE_RUN_AS psql -qAtc "SELECT current_schema()" "$db") && [ -n "$schema" ] ||
+            die "PostgreSQL does not open the relay's database - nothing was changed. Its address is read from\
+ CHATCUBE_RELAY_DB in $CHATCUBE_RELAY_ENV_FILE" ;;
+    *)
+        on_server=0
+        [ -f "$db" ] || die "no database at $db - nothing was changed. The relay's settings are read from\
+ $CHATCUBE_RELAY_ENV_FILE; when they are in another file, name it with CHATCUBE_RELAY_ENV_FILE" ;;
+esac
+
 # ---- back up, install, restart ----------------------------------------------------
 stamp=$(date -u +%Y%m%d-%H%M%S)
 backup="$CHATCUBE_RELAY_BACKUPS/$stamp-from-${old_version:-unknown}"
 mkdir -p "$backup"
 "$CHATCUBE_SYSTEMCTL" stop "$CHATCUBE_RELAY_SERVICE"
-# Stopped, the database is whole on disk; its -wal / -shm, when there are
-# any, go with it.
-for f in "$db" "$db-wal" "$db-shm"; do
-    [ -f "$f" ] && cp -p "$f" "$backup/"
-done
+if [ "$on_server" = 1 ]; then
+    # (Only its owner reads it: it holds what the relay knows.)
+    (umask 077; cd / && $CHATCUBE_RUN_AS pg_dump -Fc -Z1 -n "$schema" "$db" > "$backup/relay.dump") || {
+        "$CHATCUBE_SYSTEMCTL" start "$CHATCUBE_RELAY_SERVICE"
+        die "the database could not be backed up - nothing was changed, and the relay was started again"
+    }
+else
+    # Stopped, the database is whole on disk; its -wal / -shm, when there are
+    # any, go with it.
+    for f in "$db" "$db-wal" "$db-shm"; do
+        [ -f "$f" ] && cp -p "$f" "$backup/"
+    done
+fi
 # The code as it was, for a roll-back (not the virtual environment: pip
 # puts the old package back into it).
 tar -C "$CHATCUBE_RELAY_HOME" --exclude=.venv -czf "$backup/code.tar.gz" .
 say "backed up the database and the code to $backup"
+
+# The database as it was backed up, in one transaction: what the new version
+# made there goes, and what was there comes back - or nothing changes.
+restore_server() {
+    {
+        cat <<'SQL'
+DO $$ DECLARE t text; BEGIN
+    FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = current_schema() LOOP
+        EXECUTE 'DROP TABLE IF EXISTS ' || t || ' CASCADE';
+    END LOOP;
+END $$;
+SQL
+        pg_restore --no-owner -n "$schema" -f - "$backup/relay.dump"
+    } | (cd / && $CHATCUBE_RUN_AS psql -qX -o /dev/null -v ON_ERROR_STOP=1 --single-transaction "$db")
+}
 
 rollback() {
     say "rolling back to ${old_version:-the previous code}"
     "$CHATCUBE_SYSTEMCTL" stop "$CHATCUBE_RELAY_SERVICE" || true
     find "$CHATCUBE_RELAY_HOME" -mindepth 1 -maxdepth 1 ! -name .venv ! -name .env -exec rm -rf {} +
     tar -C "$CHATCUBE_RELAY_HOME" -xzf "$backup/code.tar.gz"
-    for f in "$db" "$db-wal" "$db-shm"; do
-        rm -f "$f"
-        [ -f "$backup/$(basename "$f")" ] && cp -p "$backup/$(basename "$f")" "$f"
-    done
+    if [ "$on_server" = 1 ]; then
+        restore_server || say "the database could not be put back - its backup is $backup/relay.dump"
+    else
+        for f in "$db" "$db-wal" "$db-shm"; do
+            rm -f "$f"
+            [ -f "$backup/$(basename "$f")" ] && cp -p "$backup/$(basename "$f")" "$f"
+        done
+    fi
     $CHATCUBE_RUN_AS "$CHATCUBE_RELAY_HOME/.venv/bin/pip" install -q -e "$CHATCUBE_RELAY_HOME" || true
     "$CHATCUBE_SYSTEMCTL" start "$CHATCUBE_RELAY_SERVICE"
     local back

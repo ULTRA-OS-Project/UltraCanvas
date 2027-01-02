@@ -4,10 +4,6 @@
 // per-point styles and notes, bands, limiters, point clicks) by
 // ShowControlChart, with the limits and run-rule signals computed by
 // UltraCanvasControlLimits.
-// Version: 1.1.0 - p and c charts, the Nelson rules, the change as a stage,
-//   specification limits and capability, a click excludes a point
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

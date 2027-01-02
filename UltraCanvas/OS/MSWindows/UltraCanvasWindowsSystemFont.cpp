@@ -12,8 +12,6 @@
 // which every Windows since Vista ships, at the same size. The bundled
 // Ubuntu / Ubuntu Mono at 12 pt stay the answer when the metrics cannot
 // be read.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindowsApplication.h"

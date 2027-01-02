@@ -1,22 +1,5 @@
 // core/UltraCanvasPresentationOdp.cpp
 // OpenDocument presentation (.odp / .otp / .fodp) reader - see UltraCanvasPresentationOdp.h.
-// Version: 1.5.0 - draw:g kept as a group (PptxShape::groupPath, PptxSlide::groupNames); a picture's
-//                  crop from its style's fo:clip
-// Version: 1.4.0 - the master pages (name, background, placeholder frames) into
-//                  PptxPresentation::masters, the presentation page layouts (each with the master
-//                  its slides use; one per master page when the deck has none) into layouts, each
-//                  slide's layoutIndex; transitions from the drawing-page style and its
-//                  anim:transitionFilter into PptxSlide::transition; an empty title, subtitle or
-//                  outline placeholder kept (one empty paragraph in its look)
-// Version: 1.3.0 - the look as drawn: styles resolved through their parents and defaults (fills, gradients,
-//                  outlines, dashes, arrowheads, text areas, fonts, sizes, colours, spacing, bullets and
-//                  numbering), outlines (ODF and Office shape types, enhanced paths, rectangles, ellipses,
-//                  polygons, paths, lines, connectors), turns and mirroring, table cells' looks, slide
-//                  backgrounds, the theme's colours, and (withPictures) the pictures' bytes
-// Version: 1.2.0 - charts (chart objects, UltraCanvasOdfChart): a package's "Object N" and a flat file's inline one
-// Version: 1.1.0 - a password-protected deck opened with its password (UltraCanvasOdfEncryption.h)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasOdfChart.h"
@@ -418,7 +401,7 @@ std::string PresetOfOdfType(const std::string& type) {
 
 bool IsKnownPreset(const std::string& preset) {
     RichShape probe;
-    return probe.ApplyPreset(preset);
+    return IsDrawingMLPreset(preset) || probe.ApplyPreset(preset);
 }
 
 // Splits a path or point list into its commands (letters) and numbers.
@@ -500,6 +483,7 @@ bool ParseEnhancedPath(const std::string& d, RawPath& out) {
                 case 'N': continue;
                 case 'F': out.noFill = true; continue;
                 case 'S': continue;
+                case 'H': case 'I': case 'J': case 'K': continue;   // darker or lighter: drawn as the fill
                 case 'M': case 'L': case 'C': case 'Q': continue;
                 default: return false;   // arcs, angle ellipses, quadrant lines
             }
@@ -1342,6 +1326,17 @@ private:
             if (preset == "non-primitive") preset.clear();
             if (!preset.empty() && IsKnownPreset(preset)) {
                 shape.geometry = preset == "rect" ? std::string() : preset;
+                // LibreOffice's Office preset keeps its adjust values as
+                // draw:modifiers, in the preset's order and units.
+                if (type.rfind("ooxml-", 0) == 0 && !shape.geometry.empty()) {
+                    std::vector<DrawingMLAdjustValue> adjust = DrawingMLPresetAdjustDefaults(preset);
+                    const std::vector<std::string> modifiers = PathTokens(Attr(geometry, "modifiers", "draw"));
+                    size_t stated = 0;
+                    for (; stated < modifiers.size() && stated < adjust.size(); ++stated)
+                        if (!TryParseFloat(modifiers[stated], adjust[stated].value)) break;
+                    adjust.resize(stated);
+                    shape.adjustValues = std::move(adjust);
+                }
             } else {
                 RawPath path;
                 double box[4] = {0, 0, 0, 0};

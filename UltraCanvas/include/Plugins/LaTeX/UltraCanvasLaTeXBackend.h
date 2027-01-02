@@ -16,8 +16,6 @@
 // only the .cpp files under Plugins/LaTeX include it. The public widget
 // (UltraCanvasLaTeXView.h) is free of any MicroTeX dependency.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -14,8 +14,6 @@
 // Who holds it is asked separately, through the Restart Manager (the same
 // service the Windows installer uses to say "close Firefox first"). It costs
 // a session per file, so it is only done when a caller asks for holders.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLock.h"

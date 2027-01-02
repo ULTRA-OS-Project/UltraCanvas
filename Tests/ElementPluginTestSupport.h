@@ -7,8 +7,6 @@
 // ONLY because the test binaries never link the real UltraCanvas library -
 // do not include this header anywhere that does.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -9,8 +9,6 @@
 // runs on android_native_app_glue's own thread, so the Java main thread stays
 // free to run the dialog and deliver the result.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-23
 // Author: UltraCanvas Framework
 
 #pragma once

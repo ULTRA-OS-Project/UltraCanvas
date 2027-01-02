@@ -7,7 +7,6 @@
 // encrypted like the others - UltraMailStorage.h), and never uploaded: the
 // sync does not know about them, so it can neither delete nor overwrite one.
 // They are not in the outbox either, whose rows are messages to be sent.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -18,6 +17,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -52,6 +52,8 @@ public:
     UltraDbResult Remove(int64_t id);
     // Every draft of an account that is removed from UltraMail.
     UltraDbResult RemoveAccount(const std::string& accountId);
+    // Adds every account id a draft is filed under.
+    UltraDbResult AddOwners(std::set<std::string>& accountIds) const;
 
 private:
     std::string connection_;

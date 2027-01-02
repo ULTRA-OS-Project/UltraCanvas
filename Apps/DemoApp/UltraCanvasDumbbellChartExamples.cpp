@@ -3,11 +3,6 @@
 // Onward / JL Partners social media usage chart, a before/after study with live
 // styling controls, a min/max temperature range chart with per-row colours, and
 // a gap analysis tab driven by the chart's sorting and click callbacks.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a
-//                  card, each tab a flex column whose notes and controls sit in
-//                  a card beside the chart and wrap instead of fixed line breaks
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

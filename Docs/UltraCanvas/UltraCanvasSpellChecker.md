@@ -314,7 +314,11 @@ stays marked, for the user to choose. The correction must be
 The capitals of the word are kept: `Teh` becomes `The`. Words the options skip
 (`shouldSkipRange` included), added or ignored words are never corrected, nor is
 any while most of the text is flagged: it is in another language than the
-dictionary. `GetAutoCorrection(word)` tells what a word would become.
+dictionary. With automatic language detection on, a word that another installed
+dictionary knows is not corrected either while the text has no more than
+`minimumWords` words: *danke* is not made *dance* at the start of a German text
+that is still checked against English. `GetAutoCorrection(word)` tells what a
+word would become.
 
 ```cpp
 SpellAutoCorrectOptions correcting = spell.GetAutoCorrectOptions();
@@ -682,7 +686,9 @@ textArea->onSpellLanguageSuggested = [](const std::string& languageCode) {
 ```
 
 A detection is not repeated at every keystroke: per element, its finding is
-remembered until the text has grown by half or the language changes. Switch
+remembered until the text has grown by half or the language changes. One that
+found no language while the last word was still being typed is repeated as soon
+as that word is whole, because half a word is in no dictionary. Switch
 only for the element the user is working in - two open documents in two
 languages would otherwise take turns switching the shared dictionary back and
 forth. UltraTexter acts only on the active tab.

@@ -5,8 +5,6 @@
 // rounding noise behind the 15 digits a spreadsheet shows (0.1 + 0.2 is 0.3).
 // Operators, functions and criteria all use these, so "5" + 1, SUM("5", 1)
 // and COUNTIF(range, "5") read a text the same way.
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

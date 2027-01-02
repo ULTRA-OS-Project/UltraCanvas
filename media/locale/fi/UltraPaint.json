@@ -40,6 +40,7 @@
   "Amount": "Määrä",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Epäterävä maski skaalauksen jälkeen palauttamaan osan suurennuksessa menetetystä terävyydestä",
   "Anchor:": "Ankkuri:",
+  "and {0} more": "ja {0} lisää",
   "Anti-aliased": "Reunanpehmennys",
   "Anti-aliased edge": "Pehmennetty reuna",
   "Apply or reset the adjustments first": "Käytä tai palauta säädöt ensin",
@@ -221,6 +222,7 @@
     "one": "Mikään {n} aiemmin annetusta salasanasta ei avaa tätä tiedostoa.",
     "other": "Mikään {n} aiemmin annetusta salasanasta ei avaa tätä tiedostoa."
   },
+  "Not now": "Ei nyt",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Mitään ei täytetty: väri on täysin läpinäkyvä. Aseta tilaksi Korvaa, jos haluat alueen läpinäkyväksi",
   "Nothing is selected": "Mitään ei ole valittu",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Mitään ei ole valittu: vedä ensin alue valintatyökalulla tai rajaustyökalulla",
@@ -236,6 +238,10 @@
   "Open in new tab": "Avaa uudessa välilehdessä",
   "Open or Merge": "Avaa tai yhdistä",
   "Open {0}": "Avaa {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Avataanko {n} tallentamaton kuva uudelleen?",
+    "other": "Avataanko {n} tallentamatonta kuvaa uudelleen?"
+  },
   "Opened {0}": "Avattu: {0}",
   "Opened {0} (password-protected)": "Avattu: {0} (salasanasuojattu)",
   "Outline (foreground)": "Ääriviiva (edusta)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - vakava virhe",
   "UltraPaint - Settings": "UltraPaint - Asetukset",
   "UltraPaint cannot open {0}": "UltraPaint ei voi avata kohdetta {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint suljettiin ennen kuin nämä muutokset tallennettiin:",
   "Undo (Ctrl+Z)": "Kumoa (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Kumoa: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Käsittelemätön poikkeus: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} ja {n} muuta tiedostoa"
   },
   "{0} could not be applied": "Käyttö epäonnistui: {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} on muuttunut sen jälkeen, joten sen tallentamaton versio avataan uutena kuvana",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

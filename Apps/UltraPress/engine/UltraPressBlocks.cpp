@@ -1,10 +1,5 @@
 // Apps/UltraPress/engine/UltraPressBlocks.cpp
 // The built-in block types and the site validator.
-// Version: 0.9.1 - the block types' titles and descriptions, and what ValidateSite reports, through Tr
-// Version: 0.9.0 - ValidateSite: the site's output, and a block that output cannot show
-// Version: 0.8.0 - ValidateSite: the site's url has to be an address (IsSiteAddress)
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 

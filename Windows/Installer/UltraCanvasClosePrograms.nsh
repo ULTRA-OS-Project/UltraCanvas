@@ -38,10 +38,6 @@
 ;
 ; Uses $R0-$R2, $R8 and $R9.
 ;
-; Version: 0.1.0 - out of UltraCanvasSetup.nsi, for the single-application
-;                  installer as well; setup and an uninstaller run in place
-;                  are never among the programs closed
-; Last Modified: 2026-12-19
 ; Author: UltraCanvas Framework / ULTRA OS
 
 !ifndef UC_CLOSE_PROGRAMS_NSH

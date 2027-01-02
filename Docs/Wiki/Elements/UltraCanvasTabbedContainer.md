@@ -313,7 +313,7 @@ Fields set directly (often the element's style or state struct).
 | `tabbarLayoutDirty` | `bool tabbarLayoutDirty = true` |  |
 | `contentTopPadding` | `int contentTopPadding = 0` |  |
 | `contentLeftPadding` | `int contentLeftPadding = 0` |  |
-| `tabCornerRadius` | `float tabCornerRadius = 8.0f` |  |
+| `tabCornerRadius` | `float tabCornerRadius = ThemeRadius::Surface` | or a number of pixels |
 | `tabElevation` | `float tabElevation = 1.0f` |  |
 | `fontSize` | `int fontSize = 11` |  |
 | `iconSize` | `int iconSize = 16` |  |
@@ -377,7 +377,7 @@ Fields set directly (often the element's style or state struct).
 | `newTabButtonGap` | `int newTabButtonGap = 4` | Space kept clear between the tab list and the "+" slot. A rounded tab strokes its outline half a pixel outside its bounds, so a slot that starts exactly where the last tab ends paints over that edge. |
 | `newTabButtonShape` | `NewTabButtonShape newTabButtonShape = NewTabButtonShape::RoundedSquare` |  |
 | `newTabButtonSize` | `int newTabButtonSize = 24` | Side of the shape, centred in the slot (clamped to fit) |
-| `newTabButtonCornerRadius` | `float newTabButtonCornerRadius = 6.0f` | RoundedSquare only |
+| `newTabButtonCornerRadius` | `float newTabButtonCornerRadius = ThemeRadius::Control` | RoundedSquare only |
 | `hoveredNewTabButton` | `bool hoveredNewTabButton = false` |  |
 | `newTabButtonColor` | `Color newTabButtonColor = Color(240, 240, 240)` |  |
 | `newTabButtonHoverColor` | `Color newTabButtonHoverColor = Color(220, 220, 255)` |  |

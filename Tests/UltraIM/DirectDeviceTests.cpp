@@ -5,58 +5,6 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
-// Version: 0.17.1 - a device that was shut down, came back and is shut down again is signed out (part "out")
-// Version: 0.17.0 - the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the
-//                   relay's web page - and one its operator blocked (part "end", a go of its own)
-// Version: 0.16.1 - whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words
-//                   of the list too, and one run in 430 that drew one failed
-// Version: 0.16.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
-//                   (part "twin", a go of its own): its chats, its password and what was written on it stay,
-//                   and the ID comes back there with recovery off
-// Version: 0.15.3 - a logout, and the way back, whose link the relay cannot e-mail: an error, and nothing changes
-//                   (part "logout")
-// Version: 0.15.2 - a large file of an earlier message is fetched from its storage (part "largefiles")
-// Version: 0.15.1 - part "links": he who comes back may begin the link himself
-// Version: 0.15.0 - a message written by a list of devices that has moved on (part "late", and the notes about it
-//                  in the store); one for a main device that was replaced (part "spare")
-// Version: 0.14.0 - a message written before it was known that a logged-out device is back (part "back"); part
-//                  "links" waits for the word that somebody is back before it writes to them
-// Version: 0.13.0 - a file too large for the relay, on all the owner's devices, and of an earlier message (part
-//                   "largefiles")
-// Version: 0.12.3 - two steps that depended on who was quicker: a file to somebody whose acceptance had not been
-//                   heard of yet, and a link with somebody who is back - which either of the two may begin
-// Version: 0.12.2 - the e-mailed logout's steps wait for the other person's ChatCube to have heard of the change
-//                   (SkipsDevice), not for a moment to pass
-// Version: 0.12.1 - the parts in four goes ("go:devices", "go:links", "go:history", "go:files"): one run of all of
-//                   them takes longer than a test may on a build machine; a name that is no part is refused; steps
-//                   that asked too soon for a slow machine wait for what they need
-// Version: 0.12.0 - a file of an earlier message fetched from another device (parts "files", "nofiles"), a device
-//                   that answers wrongly ("oddhistory"), catching up after a long absence ("catchup")
-// Version: 0.11.0 - two own devices linked through the relay (part "ownlink"); the history from another device
-//                   (parts "history", "nohistory")
-// Version: 0.10.0 - a message's place in its conversation, the history from another device in pages, and a
-//                   message written for the way (units)
-// Version: 0.9.1 - the steps of a logout wait for the other person's ChatCube to have heard of the change
-//                  (SkipsDevice), not for a moment to pass; and a link with somebody who is back may be
-//                  begun by either of the two (MayLinkTo)
-// Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
-// Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
-//                  changes who is in it (part "groups")
-// Version: 0.7.0 - a call rings on every device (part "calls"): the first to answer has it, a linked device
-//                  calls, declined and missed on every device, no other device heard in a call
-// Version: 0.6.0 - the local network between devices (part "home"): the owner's own devices linked at home, two
-//                  linked devices of two people, handshakes made by hand, a device the list took out
-// Version: 0.5.0 - a direct link is between two devices, set up by signalling of the devices' own (part
-//                  "links"): a linked device's links, signals forged five ways, the retry back-off
-// Version: 0.4.0 - what the owner does to a chat holds on their other devices: read, deleted for oneself, the
-//                  chat deleted, somebody blocked (part "state"); the read mark in the store
-// Version: 0.3.0 - linking a device: the pairing with somebody in between, a grant that does not hold; two
-//                  and three devices of one ID end to end, what the owner writes on all of them, a request
-//                  passed on, and what a linked device in the wrong hands can make the others believe
-// Version: 0.2.0 - everything is a device's: the ID's key alone signs nobody in; a device the relay made up -
-//                  in a list, or shown to a stranger as the main device - gets no copy
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -1746,6 +1694,63 @@ void TestAPageOfTheHistory() {
           HistoryLimit(kHistoryPageLimit) == kHistoryPageLimit && HistoryLimit(1000000) == kHistoryPageLimit);
 }
 
+// Who is given how much of the history (DirectHistory.h: HistoryGivingFor):
+// what was written since a device was linked is its own; what was written
+// before, only by the owner's word - which the main device takes as given
+// for a device it linked itself a moment ago.
+void TestWhoIsGivenTheHistory() {
+    std::printf("  who is given the history: since a device was linked, all of it - from before, by the owner's word\n");
+    const int64_t linked = 5000000, window = 900000;
+    HistoryAsker phone;
+    phone.linkedMs = linked;
+    phone.added = true;
+    // Since it was linked: whoever is asked, whenever.
+    phone.since = linked;
+    CHECK(HistoryGivingFor(phone, false, linked + 99 * window, window) == HistoryGiving::Give);
+    phone.since = linked + 1;
+    CHECK(HistoryGivingFor(phone, true, linked + 99 * window, window) == HistoryGiving::Give);
+    // From before - all of it, or a moment before it was linked: the main device gives it to a device it linked
+    // just now, and takes that as the owner's word ...
+    for (int64_t since : {int64_t{0}, linked - 1}) {
+        phone.since = since;
+        CHECK(HistoryGivingFor(phone, true, linked, window) == HistoryGiving::GiveAndAllow);
+        CHECK(HistoryGivingFor(phone, true, linked + window, window) == HistoryGiving::GiveAndAllow);
+        // ... not later, not a device that is not the main one, and not by a clock that is before the linking.
+        CHECK(HistoryGivingFor(phone, true, linked + window + 1, window) == HistoryGiving::Ask);
+        CHECK(HistoryGivingFor(phone, false, linked + 1, window) == HistoryGiving::Ask);
+        CHECK(HistoryGivingFor(phone, true, linked - 1, window) == HistoryGiving::Ask);
+    }
+    // A device that did not come by being linked - one that became the main device by recovery - is given
+    // nothing of before unasked, however new it is.
+    HistoryAsker recovered = phone;
+    recovered.added = false;
+    recovered.since = 0;
+    CHECK(HistoryGivingFor(recovered, true, linked + 1, window) == HistoryGiving::Ask);
+    CHECK(HistoryGivingFor(recovered, false, linked + 1, window) == HistoryGiving::Ask);
+    recovered.since = linked;
+    CHECK(HistoryGivingFor(recovered, false, linked + 1, window) == HistoryGiving::Give);
+    // What the owner allowed, as far back as that - whenever, and on a device that is not the main one too.
+    phone.allowed = 0;
+    phone.since = 0;
+    CHECK(HistoryGivingFor(phone, false, linked + 99 * window, window) == HistoryGiving::Give);
+    phone.allowed = 3000000;
+    phone.since = 3000000;
+    CHECK(HistoryGivingFor(phone, false, linked + 99 * window, window) == HistoryGiving::Give);
+    phone.since = 2999999;
+    CHECK(HistoryGivingFor(phone, false, linked + 99 * window, window) == HistoryGiving::Ask);
+    CHECK(HistoryGivingFor(phone, true, linked + 1, window) == HistoryGiving::GiveAndAllow);
+    // A device of which this one does not know since when it is linked: asked first, whatever it asks for.
+    HistoryAsker unknown;
+    unknown.added = true;
+    for (int64_t since : {int64_t{0}, int64_t{1}, linked}) {
+        unknown.since = since;
+        CHECK(HistoryGivingFor(unknown, true, 1, window) == HistoryGiving::Ask);
+        CHECK(HistoryGivingFor(unknown, false, linked, window) == HistoryGiving::Ask);
+    }
+    unknown.allowed = 0;
+    CHECK(HistoryGivingFor(unknown, false, linked, window) == HistoryGiving::Give);
+}
+
 // A chat read on another of the owner's devices: read here too, up to the
 // message the mark names - what is still on its way to this device included,
 // and nothing written after it.
@@ -3214,7 +3219,9 @@ bool JoinWithEmail(Person& p, const std::string& name, const std::string& email,
     p.login.server.clear();
     p.login.email.clear();
     const std::string link = OutboxLink(base / "outbox.jsonl", email, 1);
-    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200;
+    // (The relay tells ChatCube a moment later that it may chat now.)
+    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200 &&
+           WaitUntil([&]() { return !FetchProfile(*p.provider).waitsForEmail; });
 }
 
 // ============================================================================
@@ -3408,7 +3415,7 @@ void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs:
 
     // Another ID's address is not this one's: it is said, and nothing is e-mailed there.
     const UltraIMResult another = StartRecovering(twin, relayUrl, "emil@example.org", answer);
-    CHECK(!another && another.message.find("not the confirmed e-mail address") != std::string::npos);
+    CHECK(!another && another.message.find("not the e-mail address of this device's ChatCube ID") != std::string::npos);
     CHECK(twin.provider->GetLocalUserId() == dora.id && twin.provider->GetDeviceSafety().isNotListedHere);
     CHECK(Has(twin, bob.id, "on both computers"));
 
@@ -4329,6 +4336,7 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     laptop.provider->Shutdown();
     CHECK(WaitUntil([&]() { return !carol.provider->IsLinkOpenTo(toLaptop); }, 30));
     Nap(8000);      // whatever was tried at the laptop has been given up, and its time of rest is over
+    CHECK(WaitUntil([&]() { return carol.provider->MayLinkTo(toLaptop); }));    // (on a slow computer a little later)
     const int tried = carol.provider->CountLinkAttemptsTo(toLaptop);
     CHECK(Say(carol, bob.id, "one try"));
     CHECK(WaitUntil([&]() { return carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1; }));
@@ -5517,18 +5525,53 @@ bool HistoryIsHere(Person& p, int seconds = 90) {
     return WaitUntil([&]() { return p.provider->GetHistoryState().finished; }, seconds);
 }
 
-// One more device of the owner's, which asks for the history in small pages
-// and gives a link up, and tries it again, soon.
-bool LinkedInSmallPages(Person& main, Person& fresh, const std::string& name, const fs::path& base,
-                        const std::string& relayUrl, int page, int64_t recentMs = 0, int64_t pauseMs = 0) {
-    if (!LinkByCode(main, fresh, name, base, relayUrl)) return false;
+// Whether that device asks `giver` for the history and waits for the owner's word there.
+bool Asks(Person& giver, const std::string& device) {
+    for (const UltraIMHistoryAsk& ask : giver.provider->GetHistoryState().asks) {
+        if (ask.deviceId == device) return true;
+    }
+    return false;
+}
+
+// The owner's word on `giver`, as soon as that device asks there.
+bool AnswerHistory(Person& giver, const std::string& device, bool allow, int seconds = 60) {
+    if (!WaitUntil([&]() { return Asks(giver, device); }, seconds)) return false;
+    UltraIMResult r;
+    return WaitResult([&](UltraIMResultCallback cb) { giver.provider->AnswerHistoryAsk(device, allow, cb); }, r) && r;
+}
+
+// All that `asker` asked for is there - allowed by the owner on whichever of `givers` asks first.
+bool HistoryIsHereAllowedOn(Person& asker, const std::vector<Person*>& givers, int seconds = 120) {
+    const std::string device = asker.provider->GetDeviceId();
+    return WaitUntil([&]() {
+        if (asker.provider->GetHistoryState().finished) return true;
+        for (Person* giver : givers) {
+            if (Asks(*giver, device)) giver->provider->AnswerHistoryAsk(device, true, [](const UltraIMResult&) {});
+        }
+        return false;
+    }, seconds);
+}
+
+// A device that asks for the history in small pages, and gives a link up, and
+// tries it again, soon. `recentFrom`: when its "last days" begin.
+ProviderTimings SmallPages(int page, int64_t pauseMs = 0, int64_t recentFrom = 0) {
     ProviderTimings t = LinkTimings();
     t.historyPage = page;
     t.historyAskMs = 3000;
     t.linkRetryMs = 2500;
     t.historyPauseMs = pauseMs;     // slow enough to be stopped in between
-    if (recentMs > 0) t.historyRecentMs = recentMs;
-    fresh.provider->SetTimings(t);
+    // As on a slow disk: the next page is not asked for before this one is written down. (Asked for then, the same
+    // page came twice, and the chat ended there: the device had its last messages, and said that was all.)
+    t.historyTakeMs = 40;
+    if (recentFrom > 0) t.historyRecentMs = NowMs() - recentFrom;
+    return t;
+}
+
+// One more device of the owner's, which does.
+bool LinkedInSmallPages(Person& main, Person& fresh, const std::string& name, const fs::path& base,
+                        const std::string& relayUrl, int page, int64_t pauseMs = 0) {
+    if (!LinkByCode(main, fresh, name, base, relayUrl)) return false;
+    fresh.provider->SetTimings(SmallPages(page, pauseMs));
     return true;
 }
 
@@ -5581,7 +5624,6 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { eve.provider->AddContact(alice.id, cb); }, asking));
     CHECK(Say(eve, alice.id, "may I write to you?"));
     CHECK(WaitUntil([&]() { return Has(alice, eve.id, "may I write to you?") && ChatOf(alice, eve.id).isRequest; }));
-    const int64_t oldUntil = NowMs();
     const int inBobs = HowMany(alice, bob.id);
     CHECK(inBobs == 13);
 
@@ -5644,13 +5686,15 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     CHECK(Whole(phone, bob.id).back().text == "after the history" && Said(phone, bob.id) == Said(alice, bob.id));
 
     // ---- the last days, and then the rest -------------------------------------------
-    // (Here "the last days" are the last eight seconds: what was written above is older.)
-    while (NowMs() - oldUntil < 8500) Nap(200);
+    // (Here "the last days" begin now, however long the linking takes: what was written above is older.)
+    Nap(50);
+    const int64_t recentFrom = NowMs();
     CHECK(Say(alice, bob.id, "recent 1") && Say(alice, carol.id, "recent 2"));
     CHECK(WaitUntil([&]() { return Has(phone, bob.id, "recent 1") && Has(phone, carol.id, "recent 2"); }));
     Person tablet;
-    CHECK(LinkedInSmallPages(alice, tablet, "HistTablet", base, relayUrl, 4, 8000));
+    CHECK(LinkedInSmallPages(alice, tablet, "HistTablet", base, relayUrl, 4));
     CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id) && IsContactAt(tablet, carol.id); }));
+    tablet.provider->SetTimings(SmallPages(4, 0, recentFrom));
     CHECK(AskHistory(tablet, UltraIMHistoryScope::Recent));
     CHECK(HistoryIsHere(tablet));
     CHECK(tablet.provider->GetHistoryState().scope == UltraIMHistoryScope::Recent);
@@ -5669,7 +5713,7 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
 
     // ---- it stops, and goes on - from another device when the first is gone -----------
     Person laptop;
-    CHECK(LinkedInSmallPages(alice, laptop, "HistLaptop", base, relayUrl, 2, 0, 600));
+    CHECK(LinkedInSmallPages(alice, laptop, "HistLaptop", base, relayUrl, 2, 600));
     CHECK(WaitUntil([&]() { return IsContactAt(laptop, bob.id) && DevicesOfOwner(laptop).size() == 4; }));
     laptop.events.Clear();
     CHECK(AskHistory(laptop, UltraIMHistoryScope::Everything));
@@ -5702,8 +5746,8 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     phone.provider->SetHistoryAnswerFilter(noteFirst);
     tablet.provider->SetHistoryAnswerFilter(noteFirst);
     alice.provider->SignOut();
-    // The others have it too: it goes on from one of them.
-    CHECK(HistoryIsHere(laptop, 120));
+    // The others have it too: it goes on from one of them - which did not link the laptop, and asks her first.
+    CHECK(HistoryIsHereAllowedOn(laptop, {&phone, &tablet}, 120));
     CHECK(laptop.provider->GetHistoryState().deviceId != desk && !laptop.provider->GetHistoryState().deviceId.empty());
     phone.provider->SetHistoryAnswerFilter(nullptr);
     tablet.provider->SetHistoryAnswerFilter(nullptr);
@@ -5752,8 +5796,11 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     // should a try not get through on a slow machine - as the owner would.)
     int asked = 1;
     const auto since = std::chrono::steady_clock::now();
+    const std::string onWrist = watch.provider->GetDeviceId();
     CHECK(WaitUntil([&]() {
         if (watch.provider->GetHistoryState().finished) return true;
+        // (The phone did not link the watch: it asks her first, and she allows it.)
+        if (Asks(phone, onWrist)) phone.provider->AnswerHistoryAsk(onWrist, true, [](const UltraIMResult&) {});
         if (std::chrono::steady_clock::now() - since > std::chrono::seconds(15 * asked)) {
             ++asked;
             AskHistory(watch, UltraIMHistoryScope::Everything);
@@ -5765,7 +5812,7 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
 
     // ---- a device the owner had logged out is given nothing -------------------------------
     Person stolen;
-    CHECK(LinkedInSmallPages(alice, stolen, "HistStolen", base, relayUrl, 1, 0, 1000));
+    CHECK(LinkedInSmallPages(alice, stolen, "HistStolen", base, relayUrl, 1, 1000));
     const std::string taken = stolen.provider->GetDeviceId();
     CHECK(WaitUntil([&]() { return IsContactAt(stolen, bob.id) && DevicesOfOwner(stolen).size() == 6; }));
     UltraIMResult r;
@@ -5788,12 +5835,297 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     // It goes on asking, whichever of them it has a link with - and is given nothing by any.
     CHECK(stolen.provider->GetHistoryState().messages == had && !stolen.provider->GetHistoryState().finished);
     CHECK(had < HowMany(alice, bob.id) + HowMany(alice, carol.id) + HowMany(alice, group));
-    // It was a mistake: let back in, it is asked again what was not answered, and gets the rest.
+    // It was a mistake: let back in, it is asked again what was not answered, and gets the rest - by her word,
+    // given anew: what it was allowed went with the logout (and "just linked" is over, here: at once).
+    ProviderTimings later = LinkTimings();
+    later.historyAllowMs = -1;
+    alice.provider->SetTimings(later);
     CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->LetDeviceBackIn(taken, cb); }, r) && r);
-    CHECK(HistoryIsHere(stolen, 120));
+    CHECK(AnswerHistory(alice, taken, true, 90));
+    CHECK(HistoryIsHereAllowedOn(stolen, {&alice, &phone, &tablet, &laptop, &watch}, 120));
     CHECK(Said(stolen, bob.id) == Said(alice, bob.id) && Said(stolen, group) == Said(alice, group));
 
     for (Person* p : {&alice, &bob, &carol, &eve, &phone, &tablet, &laptop, &watch, &stolen}) p->provider->Shutdown();
+}
+
+// The last days asked for, and everything right after, while the answer to the first is on its way: that there is no
+// more of the last days in a chat does not say that there is no more of it. (Taken for that, the device said that
+// all was there, and a chat stood empty.)
+void TestEverythingAskedForRightAfterTheLastDays(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the history: everything, asked for while the last days are on their way\n");
+    Person alice, bob, tablet;
+    CHECK(JoinWithEmail(alice, "WiderAlice", "wider-alice@example.org", relayUrl, base));
+    CHECK(bob.Join("WiderBob", relayUrl, base, Quick()) && Befriend(alice, bob) && ListSettled(alice, 1));
+    for (const char* text : {"one", "two", "three"}) {
+        CHECK(Say(alice, bob.id, text) && WaitUntil([&]() { return Has(bob, alice.id, text); }));
+    }
+    Nap(50);
+    const int64_t written = NowMs();
+    CHECK(LinkedInSmallPages(alice, tablet, "WiderTablet", base, relayUrl, 2));
+    CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id); }));
+    // ("The last days" begin after all that was written, and before the tablet was linked.)
+    tablet.provider->SetTimings(SmallPages(2, 0, written));
+    std::atomic<bool> answering{false};
+    alice.provider->SetHistoryAnswerFilter([&](UltraCanvas::JSONValue& answer) {
+        if (answer["what"].GetString() != "messages" || answering.exchange(true)) return;
+        CHECK(answer["messages"].GetElements().empty());        // (nothing in the last days)
+        Nap(700);
+    });
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Recent));
+    CHECK(WaitUntil([&]() { return answering.load(); }));
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(tablet));
+    CHECK(Said(tablet, bob.id) == ">one >two >three " && Said(tablet, bob.id) == Said(alice, bob.id));
+    CHECK(tablet.provider->GetHistoryState().scope == UltraIMHistoryScope::Everything &&
+          tablet.provider->GetHistoryState().messages == 3);
+    alice.provider->SetHistoryAnswerFilter(nullptr);
+    for (Person* p : {&alice, &bob, &tablet}) p->provider->Shutdown();
+}
+
+// ============================================================================
+// THE HISTORY IS THE OWNER'S TO GIVE
+// What was written since a device was linked was sent to it, too, and it is
+// given it again whenever it asks. What was written before is given unasked
+// by the main device alone, to a device it linked a moment ago; later, and
+// on every other device, the owner is asked first - so that a linked device
+// in the wrong hands cannot fetch the chats from before it had a part.
+// ============================================================================
+
+bool RelayForgets(const fs::path& base, const std::string& user, const std::string& device);
+
+void TestTheHistoryIsTheOwnersToGive(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the history is the owner's to give: from before a device was linked, by their word alone\n");
+    Person alice, bob, carol, phone, tablet, laptop, watch;
+    CHECK(alice.Join("AskAlice", relayUrl, base, LinkTimings()) && bob.Join("AskBob", relayUrl, base, Quick()) &&
+          carol.Join("AskCarol", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && Befriend(alice, carol) && ListSettled(alice, 1));
+    for (int i = 1; i <= 6; ++i) {
+        const std::string text = "early " + std::to_string(i);
+        CHECK(i % 2 == 0 ? Say(alice, bob.id, text) : Say(bob, alice.id, text));
+        CHECK(WaitUntil([&]() { return Has(alice, bob.id, text) && Has(bob, alice.id, text); }));
+    }
+    CHECK(Say(carol, alice.id, "from Carol, early") && WaitUntil([&]() { return Has(alice, carol.id, "from Carol, early"); }));
+    const std::string desk = alice.provider->GetDeviceId();
+    const int early = HowMany(alice, bob.id);
+    CHECK(early == 6);
+    // A device that asks soon, and soon again while it waits.
+    const auto asking = []() {
+        ProviderTimings t = LinkTimings();
+        t.historyAskMs = 2000;
+        t.linkRetryMs = 2500;
+        t.historyApprovalAskMs = 700;
+        return t;
+    };
+    const auto told = [](const UltraIMEvent& e) { return e.type == UltraIMEventType::HistoryChange && e.conversationId.empty(); };
+    // "Just linked" is over at once, on her desk: whoever asks, asks later.
+    ProviderTimings later = LinkTimings();
+    later.historyAllowMs = -1;
+    alice.provider->SetTimings(later);
+
+    // ---- later than at linking: she is asked, and allows it ----------------------------------------
+    CHECK(LinkByCode(alice, phone, "AskPhone", base, relayUrl));
+    phone.provider->SetTimings(asking());
+    const std::string hers = phone.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(phone, bob.id) && DevicesOfOwner(phone).size() == 2; }));
+    alice.events.Clear();
+    phone.events.Clear();
+    CHECK(AskHistory(phone, UltraIMHistoryScope::Everything));
+    CHECK(WaitUntil([&]() { return Asks(alice, hers); }, 60));
+    {
+        const UltraIMHistoryState at = alice.provider->GetHistoryState();
+        CHECK(at.asks.size() == 1 && at.asks[0].deviceId == hers && at.asks[0].sinceMs == 0 && at.asks[0].askedMs > 0);
+    }
+    // The phone knows whom it waits for; both applications were told.
+    CHECK(WaitUntil([&]() {
+        const UltraIMHistoryState at = phone.provider->GetHistoryState();
+        return at.awaitsApproval && at.approvalDeviceId == desk;
+    }, 30));
+    CHECK(!phone.provider->GetHistoryState().waiting && !phone.provider->GetHistoryState().refused &&
+          !phone.provider->GetHistoryState().finished);
+    CHECK(alice.events.WaitFor(told) && phone.events.WaitFor(told));
+    // It asks again and again meanwhile: it is given nothing, and she is asked once.
+    Nap(2500);
+    CHECK(alice.provider->GetHistoryState().asks.size() == 1 && phone.provider->GetHistoryState().messages == 0);
+    CHECK(HowMany(phone, bob.id) == 0 && !Has(phone, carol.id, "from Carol, early"));
+    // She allows it: it comes.
+    CHECK(AnswerHistory(alice, hers, true));
+    CHECK(HistoryIsHere(phone, 60));
+    CHECK(HowMany(phone, bob.id) == early && Has(phone, carol.id, "from Carol, early"));
+    CHECK(alice.provider->GetHistoryState().asks.empty() && !phone.provider->GetHistoryState().awaitsApproval);
+    // Her word is kept: asked for from the start once more, the phone is given it without a question.
+    CHECK(AskHistory(phone, UltraIMHistoryScope::Nothing) && AskHistory(phone, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(phone, 60) && alice.provider->GetHistoryState().asks.empty());
+    // Nobody asks: nothing to answer.
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->AnswerHistoryAsk(hers, true, cb); }, r) &&
+          r.code == UltraIMResultCode::NotFound);
+
+    // ---- she says no: it is told, and asks no more - until she asks for it again there ---------------
+    CHECK(LinkByCode(alice, tablet, "AskTablet", base, relayUrl));
+    tablet.provider->SetTimings(asking());
+    const std::string second = tablet.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id) && DevicesOfOwner(tablet).size() == 3; }));
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything));
+    // Every device that has the chats asks her: the tablet does not wait on one while another might give.
+    CHECK(WaitUntil([&]() { return Asks(alice, second) && Asks(phone, second); }, 60));
+    // She says no while the tablet is off: it is told when it is back and asks again.
+    const std::string toTablet = DeviceAddress(alice.id, second);
+    tablet.provider->SignOut();
+    CHECK(WaitUntil([&]() { return !alice.provider->IsLinkOpenTo(toTablet); }, 30));
+    CHECK(AnswerHistory(alice, second, false));
+    CHECK(!Asks(alice, second));
+    CHECK(tablet.Back());
+    CHECK(WaitUntil([&]() {
+        const UltraIMHistoryState at = tablet.provider->GetHistoryState();
+        return at.refused && at.approvalDeviceId == desk;
+    }, 60));
+    CHECK(!Asks(alice, second));
+    CHECK(tablet.provider->GetHistoryState().scope == UltraIMHistoryScope::Nothing &&
+          !tablet.provider->GetHistoryState().awaitsApproval && HowMany(tablet, bob.id) == 0);
+    Nap(2500);
+    CHECK(!Asks(alice, second) && HowMany(tablet, bob.id) == 0);
+    // The question on the phone, which nobody asks any more, goes by itself.
+    CHECK(WaitUntil([&]() { return !Asks(phone, second); }, 40));
+    // Asked for again by her, on the tablet: her desk asks her again - and now she allows it.
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything) && !tablet.provider->GetHistoryState().refused);
+    CHECK(AnswerHistory(alice, second, true));
+    CHECK(HistoryIsHere(tablet, 60) && HowMany(tablet, bob.id) == early);
+
+    // ---- what was written since a device was linked is its own: no question - and no more than that ---
+    CHECK(LinkByCode(alice, laptop, "AskLaptop", base, relayUrl));
+    const std::string third = laptop.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(laptop, bob.id) && DevicesOfOwner(laptop).size() == 4; }));
+    Nap(20);
+    const int64_t linkedBy = NowMs();           // (it is on her list by now - and nothing was written since)
+    Nap(20);
+    CHECK(Say(bob, alice.id, "since the laptop"));
+    CHECK(WaitUntil([&]() { return Has(laptop, bob.id, "since the laptop") && Has(alice, bob.id, "since the laptop"); }));
+    // "The last days" are, here, the time since the laptop was linked.
+    ProviderTimings sinceLinked = asking();
+    sinceLinked.historyRecentMs = NowMs() - linkedBy;
+    laptop.provider->SetTimings(sinceLinked);
+    // (Which chats her desk tells of.)
+    std::mutex listMutex;
+    std::vector<std::string> listed;
+    alice.provider->SetHistoryAnswerFilter([&](UltraCanvas::JSONValue& answer) {
+        if (answer["what"].GetString() != "chats") return;
+        std::lock_guard<std::mutex> lock(listMutex);
+        for (const auto& chat : answer["chats"].GetElements()) listed.push_back(chat["id"].GetString());
+    });
+    CHECK(AskHistory(laptop, UltraIMHistoryScope::Recent));
+    CHECK(HistoryIsHere(laptop, 60));
+    CHECK(!Asks(alice, third) && !Asks(phone, third) && !Asks(tablet, third));
+    {
+        // The chat with Bob, in which something was written since - not the one with Carol, of before.
+        std::lock_guard<std::mutex> lock(listMutex);
+        CHECK(listed == std::vector<std::string>{bob.id});
+        listed.clear();
+    }
+    CHECK(HowMany(laptop, bob.id) == 1 && !Has(laptop, carol.id, "from Carol, early"));
+    // Everything is more than that: she is asked - and then it is shown every chat, Carol's too.
+    CHECK(AskHistory(laptop, UltraIMHistoryScope::Everything));
+    CHECK(AnswerHistory(alice, third, true));
+    CHECK(HistoryIsHereAllowedOn(laptop, {&alice}, 60));
+    CHECK(HowMany(laptop, bob.id) == early + 1 && Has(laptop, carol.id, "from Carol, early"));
+    {
+        std::lock_guard<std::mutex> lock(listMutex);
+        CHECK(std::find(listed.begin(), listed.end(), carol.id) != listed.end());
+    }
+    alice.provider->SetHistoryAnswerFilter(nullptr);
+
+    // ---- a ChatCube from before this: it does not say how far back it asks, nor understand "not now" ---
+    // (Her desk alone is there to be asked - where a no to a ChatCube that cannot be told of it holds for five
+    // seconds, here.)
+    for (Person* p : {&phone, &tablet, &laptop}) p->provider->SignOut();
+    ProviderTimings forAWhile = later;
+    forAWhile.historyRefusedMs = 5000;
+    alice.provider->SetTimings(forAWhile);
+    Person old;
+    CHECK(LinkByCode(alice, old, "AskOld", base, relayUrl));
+    old.provider->SetTimings(asking());
+    old.provider->SetHistoryRequestFilter([](UltraCanvas::JSONValue& request) {
+        request.Remove("waits");
+        request.Remove("ask");
+        if (request["what"].GetString() == "chats") request.Remove("since");
+    });
+    const std::string fifth = old.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(old, bob.id) && DevicesOfOwner(old).size() == 5; }));
+    CHECK(AskHistory(old, UltraIMHistoryScope::Everything));
+    // She is asked - and it is told nothing, which it takes for an answer that got lost: it asks again.
+    CHECK(WaitUntil([&]() { return Asks(alice, fifth); }, 60));
+    Nap(3000);
+    {
+        const UltraIMHistoryState at = old.provider->GetHistoryState();
+        CHECK(Asks(alice, fifth) && !at.awaitsApproval && !at.refused && !at.finished && at.messages == 0);
+    }
+    // No - for a while, since it cannot be told and goes on asking: neither is it given, nor she asked again ...
+    CHECK(AnswerHistory(alice, fifth, false));
+    Nap(2500);
+    CHECK(!Asks(alice, fifth) && old.provider->GetHistoryState().messages == 0);
+    // ... until that while is over (here: five seconds). Then she is, and allows it: given at its next ask.
+    CHECK(AnswerHistory(alice, fifth, true, 30));
+    CHECK(HistoryIsHere(old, 60) && HowMany(old, bob.id) == early + 1);
+    old.provider->SetHistoryRequestFilter(nullptr);
+    alice.provider->SetTimings(later);
+    CHECK(phone.Back() && tablet.Back() && laptop.Back());
+
+    // ---- just linked: her main device gives it unasked - any other device asks her all the same -------
+    alice.provider->SetTimings(LinkTimings());          // (a quarter of an hour, as it is)
+    CHECK(LinkByCode(alice, watch, "AskWatch", base, relayUrl));
+    watch.provider->SetTimings(asking());
+    const std::string fourth = watch.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(watch, bob.id) && DevicesOfOwner(watch).size() == 6; }));
+    // The watch has a link with her phone, and none with her desk. It turns to the desk first all the same,
+    // which linked it a moment ago and gives it unasked: the phone, which would ask her, is not asked at all.
+    CHECK(watch.provider->AskLinkWithOwnDevice(hers));
+    CHECK(WaitUntil([&]() { return watch.provider->IsLinkOpenTo(DeviceAddress(alice.id, hers)); }, 30));
+    CHECK(!watch.provider->IsLinkOpenTo(DeviceAddress(alice.id, desk)));
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(watch, 90) && HowMany(watch, bob.id) == early + 1);
+    CHECK(!Asks(alice, fourth) && !Asks(phone, fourth) && !Asks(tablet, fourth) && !Asks(laptop, fourth) &&
+          !Asks(old, fourth));
+    // That is kept as her word: asked later, the watch is given it again without a question.
+    alice.provider->SetTimings(later);
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Nothing) && AskHistory(watch, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(watch, 60) && !Asks(alice, fourth));
+    // Her desk is off: the others have the chats too - they did not link the watch, and ask her.
+    alice.provider->SignOut();
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Nothing) && AskHistory(watch, UltraIMHistoryScope::Everything));
+    CHECK(WaitUntil([&]() {
+        return Asks(phone, fourth) || Asks(tablet, fourth) || Asks(laptop, fourth) || Asks(old, fourth);
+    }, 60));
+    CHECK(WaitUntil([&]() { return watch.provider->GetHistoryState().awaitsApproval; }, 30));
+    Nap(1500);
+    CHECK(!watch.provider->GetHistoryState().finished);
+    // Her desk is back, where the watch is allowed: it gives - while the others still ask.
+    CHECK(alice.Back());
+    CHECK(HistoryIsHere(watch, 90));
+    CHECK(!Asks(alice, fourth) && !watch.provider->GetHistoryState().awaitsApproval);
+    // And the questions on the other devices are gone, unanswered.
+    CHECK(WaitUntil([&]() {
+        return !Asks(phone, fourth) && !Asks(tablet, fourth) && !Asks(laptop, fourth) && !Asks(old, fourth);
+    }, 40));
+
+    // ---- a device that was away for long asks for what it missed - and for nothing of before it was linked ----
+    // (An hour before it went away, as a device does: here, that is before the tablet was linked at all. Her
+    // desk, which she allowed it on, is off: the others have no word of hers for the tablet.)
+    ProviderTimings away = asking();
+    away.catchUpAfterMs = 1500;
+    tablet.provider->SetTimings(away);
+    tablet.provider->SignOut();
+    CHECK(Say(bob, alice.id, "missed by the tablet") && WaitUntil([&]() { return Has(phone, bob.id, "missed by the tablet"); }));
+    Nap(2000);
+    CHECK(RelayForgets(base, alice.id, second));
+    alice.provider->SignOut();
+    CHECK(tablet.Back());
+    // One of them gives it that, without a question: it is what was sent to the tablet, too.
+    CHECK(WaitUntil([&]() { return Has(tablet, bob.id, "missed by the tablet"); }, 90));
+    CHECK(WaitUntil([&]() { return !tablet.provider->GetHistoryState().catchingUp; }, 60));
+    CHECK(!Asks(phone, second) && !Asks(laptop, second) && !Asks(old, second) && !Asks(watch, second) &&
+          !tablet.provider->GetHistoryState().awaitsApproval);
+    CHECK(alice.Back());
+
+    for (Person* p : {&alice, &bob, &carol, &phone, &tablet, &laptop, &old, &watch}) p->provider->Shutdown();
 }
 
 // What comes is the word of one of the owner's own devices - but a device
@@ -6231,7 +6563,8 @@ void TestALargeFileOfAnEarlierMessage(const std::string& relayUrl, const fs::pat
     CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id) && DevicesOfOwner(tablet).size() == 3 &&
                                    DevicesOfOwner(phone).size() == 3; }));
     alice.provider->SignOut();      // (the phone is left, which fetched what it has)
-    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything) && HistoryIsHere(tablet));
+    // (The phone did not link the tablet: it asks her first, and she allows it.)
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything) && HistoryIsHereAllowedOn(tablet, {&phone}));
     for (const std::string& id : {hers, unseen}) CHECK(Fetch(tablet, bob.id, id, r, a) && r && ReadBytes(a.localPath) == film);
     CHECK(alice.Back());
 
@@ -6652,6 +6985,167 @@ void TestAnIdWithoutARelayIsDeletedHere(const fs::path& base) {
     alice.provider->Shutdown();
 }
 
+// ============================================================================
+// NO CHAT BEFORE THE E-MAIL ADDRESS IS CONFIRMED
+// ============================================================================
+
+// The address of `p`'s ID, changed on this device.
+UltraIMResult ChangeEmail(Person& p, const std::string& email) {
+    UltraIMAccountProfile profile = FetchProfile(*p.provider);
+    profile.email = email;
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { p.provider->UpdateAccountProfile(profile, cb); }, r));
+    return r;
+}
+
+// What the ID's profile says of it, once it does.
+bool MayChatIs(Person& p, bool may) {
+    return WaitUntil([&]() { return FetchProfile(*p.provider).waitsForEmail != may; });
+}
+
+// Started again where the relay cannot be reached: not signed in, and it has
+// what it had.
+void StartAway(Person& p, const std::string& name, const fs::path& base) {
+    std::string why;
+    CHECK(!Start(p, name, base, "http://127.0.0.1:9", false, &why) && p.id.size() == 32);
+}
+
+bool ConfirmsAddress(const fs::path& base, const std::string& email, int mail) {
+    const std::string link = OutboxLink(base / "outbox.jsonl", email, mail);
+    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200;
+}
+
+void TestNobodyChatsBeforeTheAddressIsConfirmed(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID chats once its e-mail address is confirmed, and not before\n");
+    Person bob, erin;
+    CHECK(JoinWithEmail(bob, "MailBob", "mail-bob@example.org", relayUrl, base) && MayChatIs(bob, true));
+    // Without an address at all, then with one nobody has confirmed.
+    CHECK(erin.Join("MailErin", relayUrl, base, Quick()) && MayChatIs(erin, false));
+    CHECK(ChangeEmail(erin, "mail-erin@example.org") && MayChatIs(erin, false));
+    UltraIMConversation chat;
+    UltraIMResult r;
+    const auto refused = [](const UltraIMResult& result) {
+        return result.code == UltraIMResultCode::PermissionDenied &&
+               result.message.find("Confirm your e-mail address") != std::string::npos;
+    };
+    std::mutex mutex;
+    std::vector<UltraIMResult> answers;
+    const UltraIMConversationCallback answer = [&](const UltraIMResult& result, const UltraIMConversation&) {
+        std::lock_guard<std::mutex> lock(mutex);
+        answers.push_back(result);
+    };
+    erin.provider->AddContact(bob.id, answer);
+    erin.provider->CreateGroup("Nobody yet", {bob.id}, answer);
+    CHECK(WaitUntil([&]() { std::lock_guard<std::mutex> lock(mutex); return answers.size() == 2; }));
+    CHECK(answers.size() == 2 && refused(answers[0]) && refused(answers[1]));
+    // Who is let in or written to is told nothing of it: Bob does not know her yet.
+    CHECK(ChatOf(bob, erin.id).conversationId.empty());
+
+    // What others send arrives. It is read, and not answered.
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { bob.provider->AddContact(erin.id, cb); }, chat));
+    CHECK(Say(bob, erin.id, "are you there?"));
+    CHECK(WaitUntil([&]() { return Has(erin, bob.id, "are you there?"); }));
+    CHECK(refused(Say(erin, bob.id, "yes")) && !Has(erin, bob.id, "yes"));
+    std::string call;
+    CHECK(!erin.provider->CanCall(bob.id, false) && refused(erin.provider->StartCall(bob.id, false, call)));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { erin.provider->AcceptRequest(bob.id, cb); }, r) && refused(r));
+
+    // The link is opened in a browser: ChatCube goes on by itself.
+    erin.events.Clear();
+    CHECK(ConfirmsAddress(base, "mail-erin@example.org", 1));
+    CHECK(erin.events.WaitFor([](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; }));
+    CHECK(MayChatIs(erin, true) && FetchProfile(*erin.provider).emailVerified);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { erin.provider->AcceptRequest(bob.id, cb); }, r) && r);
+    CHECK(Say(erin, bob.id, "yes, now"));
+    CHECK(WaitUntil([&]() { return Has(bob, erin.id, "yes, now"); }));
+
+    // Started again without the relay's answer yet, a ChatCube remembers it.
+    CHECK(ChangeEmail(erin, "mail-erin-2@example.org") && MayChatIs(erin, false));
+    CHECK(refused(Say(erin, bob.id, "from an address nobody confirmed")));
+    StartAway(erin, "MailErin", base);
+    CHECK(refused(Say(erin, bob.id, "offline")));
+    CHECK(Start(erin, "MailErin", base, relayUrl) && MayChatIs(erin, false));
+    // A link sent again confirms the new address; the first one is spent.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) {
+        erin.provider->ResendContactCode(UltraIMContactChannel::Email, cb);
+    }, r) && r);
+    CHECK(ConfirmsAddress(base, "mail-erin-2@example.org", 2) && MayChatIs(erin, true));
+    for (Person* p : {&bob, &erin}) p->provider->Shutdown();
+}
+
+void TestWhatWaitsGoesOnceTheAddressIsConfirmed(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  what was written before the address changed goes once the new one is confirmed\n");
+    Person bob, frank;
+    CHECK(JoinWithEmail(bob, "WaitBob", "wait-bob@example.org", relayUrl, base));
+    CHECK(JoinWithEmail(frank, "WaitFrank", "wait-frank@example.org", relayUrl, base) && Befriend(bob, frank));
+    CHECK(Say(frank, bob.id, "first") && WaitUntil([&]() { return Has(bob, frank.id, "first"); }));
+    // Away from the relay: a message waits, and the address is changed.
+    StartAway(frank, "WaitFrank", base);
+    CHECK(Say(frank, bob.id, "written on the train"));
+    ChangeEmail(frank, "wait-frank-2@example.org");
+    CHECK(Start(frank, "WaitFrank", base, relayUrl) && MayChatIs(frank, false));
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    CHECK(!Has(bob, frank.id, "written on the train"));
+    UltraIMMessage waiting;
+    CHECK(Find(frank, bob.id, "written on the train", waiting) && waiting.deliveryStatus != UltraIMDeliveryStatus::Failed);
+    CHECK(ConfirmsAddress(base, "wait-frank-2@example.org", 1) && MayChatIs(frank, true));
+    CHECK(WaitUntil([&]() { return Has(bob, frank.id, "written on the train"); }));
+    for (Person* p : {&bob, &frank}) p->provider->Shutdown();
+}
+
+void TestALinkedDeviceKeepsTheIdsAddress(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the ID's address is the same on all its devices, and each may change it\n");
+    Person gina, phone, bob;
+    CHECK(JoinWithEmail(bob, "KeepBob", "keep-bob@example.org", relayUrl, base));
+    CHECK(JoinWithEmail(gina, "KeepGina", "keep-gina@example.org", relayUrl, base) && Befriend(gina, bob));
+    CHECK(LinkByCode(gina, phone, "KeepPhone", base, relayUrl) && MayChatIs(phone, true));
+    CHECK(WaitUntil([&]() { return FetchProfile(*phone.provider).email == "keep-gina@example.org"; }));
+    // Something else saved on the phone, from a form that shows no address yet.
+    UltraIMAccountProfile profile = FetchProfile(*phone.provider);
+    profile.lastSeenShared = !profile.lastSeenShared;
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->UpdateAccountProfile(profile, cb); }, r) && r);
+    CHECK(FetchProfile(*gina.provider).email == "keep-gina@example.org" && FetchProfile(*gina.provider).emailVerified);
+    CHECK(MayChatIs(gina, true) && MayChatIs(phone, true));
+
+    // The address changed on the phone while the main device is off.
+    gina.provider->Shutdown();
+    CHECK(ChangeEmail(phone, "keep-gina-2@example.org") && MayChatIs(phone, false));
+    CHECK(ConfirmsAddress(base, "keep-gina-2@example.org", 1) && MayChatIs(phone, true));
+    // The main device is back, and does not put its old one there again.
+    CHECK(Start(gina, "KeepGina", base, relayUrl) && MayChatIs(gina, true));
+    CHECK(WaitUntil([&]() { return FetchProfile(*gina.provider).email == "keep-gina-2@example.org"; }));
+    CHECK(MayChatIs(phone, true) && Say(gina, bob.id, "from the main device") && Say(phone, bob.id, "from the phone"));
+    CHECK(WaitUntil([&]() { return Has(bob, gina.id, "from the main device") && Has(bob, gina.id, "from the phone"); }));
+
+    // Changed on one device, the other one waits too - and both go on together.
+    CHECK(ChangeEmail(gina, "keep-gina-3@example.org") && MayChatIs(gina, false) && MayChatIs(phone, false));
+    CHECK(ConfirmsAddress(base, "keep-gina-3@example.org", 1) && MayChatIs(gina, true) && MayChatIs(phone, true));
+    for (Person* p : {&gina, &phone, &bob}) p->provider->Shutdown();
+}
+
+void TestAnUnconfirmedAddressRecoversItsId(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID is recovered by an address that was never confirmed, which confirms it\n");
+    const std::string name = "LostHana";
+    const fs::path other = base / "lost-recover", outbox = base / "outbox.jsonl";
+    Person hana, twin;
+    CHECK(hana.Join(name, relayUrl, base, Quick()) && ListSettled(hana, 1));
+    CHECK(ChangeEmail(hana, "lost-hana@example.org") && MayChatIs(hana, false));
+    CHECK(OutboxLink(outbox, "lost-hana@example.org", 1).find("/confirm-email") != std::string::npos);   // never opened
+    hana.provider->Shutdown();
+    CopyFromBeforeDevices(HomeOf(base, name), HomeOf(other, name), name);
+    CHECK(StartsNotListed(twin, name, other, relayUrl));
+    UltraIMRecoveryAnswer answer;
+    bool linkSent = false;
+    CHECK(StartRecovering(twin, relayUrl, "lost-hana@example.org", answer, &linkSent) && linkSent);
+    const std::string link = OutboxLinkTo(outbox, "lost-hana@example.org", "/recover", 1);
+    CHECK(!link.empty() && SendLinkForm(relayUrl + "/recover", link) == 200);
+    CHECK(Recovered(twin, answer) && twin.Back() && twin.id == hana.id);
+    CHECK(MayChatIs(twin, true) && FetchProfile(*twin.provider).emailVerified);
+    CHECK(twin.provider->GetDeviceSafety().isMainDevice);
+    twin.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -6665,10 +7159,11 @@ int main(int argc, char** argv) {
     static const std::vector<std::pair<std::string, std::vector<std::string>>> goes = {
         {"go:devices", {"units", "relay", "link", "own", "ask", "three", "rogue", "out", "logout", "spare", "state"}},
         {"go:links", {"links", "home", "calls", "groups", "code", "largefiles", "ownlink"}},
-        {"go:history", {"history", "nohistory", "oddhistory", "back", "late"}},
+        {"go:history", {"history", "widerhistory", "nohistory", "oddhistory", "approval", "back", "late"}},
         {"go:files", {"files", "nofiles", "catchup"}},
         {"go:twin", {"twin"}},
         {"go:end", {"end"}},
+        {"go:email", {"email"}},
     };
     const auto goOf = [&](const std::string& part) {
         for (const auto& go : goes) {
@@ -6727,6 +7222,7 @@ int main(int argc, char** argv) {
         TestTheHistoryFromAnotherDevice();
         TestAMessageForTheWay();
         TestAPageOfTheHistory();
+        TestWhoIsGivenTheHistory();
     }
 #if defined(_WIN32)
     std::printf("DirectDeviceTests: end-to-end part skipped on Windows\n");
@@ -6734,7 +7230,8 @@ int main(int argc, char** argv) {
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
                                                 "out", "logout", "back", "late", "spare", "state", "links", "home", "calls",
-                                                "groups", "code", "largefiles", "ownlink", "history", "nohistory", "oddhistory",
+                                                "groups", "code", "largefiles", "ownlink", "history", "widerhistory", "nohistory", "oddhistory",
+                                                "approval",
                                                 "files", "nofiles", "catchup", "end"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
@@ -6786,8 +7283,10 @@ int main(int argc, char** argv) {
             }
             if (wanted("ownlink")) TestOwnDevicesLinkThroughTheRelay(relay.url, base);
             if (wanted("history")) TestTheHistoryComesAlong(relay.url, base);
+            if (wanted("widerhistory")) TestEverythingAskedForRightAfterTheLastDays(relay.url, base);
             if (wanted("nohistory")) TestNoHistoryFromADeviceLoggedOut(relay.url, base);
             if (wanted("oddhistory")) TestADeviceThatAnswersWrongly(relay.url, base);
+            if (wanted("approval")) TestTheHistoryIsTheOwnersToGive(relay.url, base);
             if (wanted("files")) TestAFileFromAnotherDevice(relay.url, base);
             if (wanted("nofiles")) TestNoFileFromADeviceLoggedOut(relay.url, base);
             if (wanted("catchup")) TestCatchingUpAfterALongAbsence(relay.url, base);
@@ -6805,6 +7304,27 @@ int main(int argc, char** argv) {
             // CI sets the variable: there a skip would read as a pass.
             const bool required = !UltraCanvas::GetEnvUtf8("ULTRAIM_TEST_RELAY_REQUIRED").empty();
             std::printf("DirectDeviceTests: %s end to end (%s)\n", required ? "FAIL" : "SKIP", relay.problem.c_str());
+            CHECK(!required);
+        }
+        std::error_code ec;
+        fs::remove_all(base, ec);
+    }
+    if (wanted("email")) {      // its own relay: one that wants every address confirmed, as a real one does
+        const fs::path base = TempDir("email");
+        UltraNet_Initialize();
+        Relay relay;
+        relay.requireEmail = true;
+        if (relay.Start(base)) {
+            CHECK(UltraRtc_Initialize());
+            TestNobodyChatsBeforeTheAddressIsConfirmed(relay.url, base);
+            TestWhatWaitsGoesOnceTheAddressIsConfirmed(relay.url, base);
+            TestALinkedDeviceKeepsTheIdsAddress(relay.url, base);
+            TestAnUnconfirmedAddressRecoversItsId(relay.url, base);
+            UltraRtc_Shutdown();
+            relay.Stop();
+        } else {
+            const bool required = !UltraCanvas::GetEnvUtf8("ULTRAIM_TEST_RELAY_REQUIRED").empty();
+            std::printf("DirectDeviceTests: %s e-mail (%s)\n", required ? "FAIL" : "SKIP", relay.problem.c_str());
             CHECK(!required);
         }
         std::error_code ec;

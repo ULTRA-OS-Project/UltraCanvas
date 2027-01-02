@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_actions.cpp
 // The blocklist, the action planner (what *would* happen), and the executor
 // driven against a recording backend — no server, no network.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

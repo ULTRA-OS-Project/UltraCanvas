@@ -1,14 +1,6 @@
 // core/UltraCanvasSlideDeckEditor.cpp
 // The editing core of a presentation (include/UltraCanvasSlideDeckEditor.h).
 //
-// Version: 1.5.0 - InsertPictureAt
-// Version: 1.4.0 - groups (whole groups selected, grouped and ungrouped, entered, turned as one, kept
-//                  together by the z-order commands, copied with fresh ids); align and distribute;
-//                  picture crops; a chart's data; notes as paragraphs; several slides at once
-// Version: 1.3.0 - InsertTable with the cells' text, InsertFormattedTextBox, InsertChart
-// Version: 1.2.0 - tables: InsertTable, TableCellBox, TableCellAt, rows and columns inserted and deleted
-// Version: 1.1.0 - FormatSelectedText, AllSelectedText
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasSlideDeckEditor.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat, FormatFloatClassic

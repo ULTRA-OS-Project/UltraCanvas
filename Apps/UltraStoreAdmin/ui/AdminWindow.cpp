@@ -1,22 +1,6 @@
 // Apps/UltraStoreAdmin/ui/AdminWindow.cpp
 // The shell, the store's pages (Overview, Settings, Keys, Publish) and the
 // worker thread; the component form is in AdminComponentPage.cpp.
-// Version: 0.11.0 - Waiting: what waits for the operator at the portal (AdminWaitingPage.cpp)
-// Version: 0.10.0 - the design's unit (AdminTheme.h 0.5.0): every length through Theme::Px or a helper that takes the
-//                   design's pixels; RebuildShell builds the window again when the unit changes while it is open,
-//                   an open form kept through its draft; the first and least window sizes at the unit
-// Version: 0.9.1 - the theme's type (AdminTheme.h 0.4.0)
-// Version: 0.9.0 - a dark look: the shell, the charts, the rows and the status line take the look in force and follow a change
-// Version: 0.8.0 - Settings > Display > Theme: System, Light or Dark for UltraStoreAdmin alone
-// Version: 0.7.0 - the Apps and components page
-// Version: 0.6.0 - the Overview as the dashboard
-// Version: 0.6.0 - the Marketplace page, the notices banner and Sync sales removed with the services they spoke to (2026-12-04)
-// Version: 0.5.0 - the Finance page; Sync sales pulls the reversals too
-// Version: 0.5.0 - the Marketplace page and the notices banner
-// Version: 0.4.0 - the payment settings and Sync sales
-// Version: 0.3.0 - the Affiliates and codes page
-// Version: 0.2.0 - the upload to the host on the Publish page
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 

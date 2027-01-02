@@ -4,8 +4,6 @@
 // boundary, another button and a release elsewhere do not, the selection
 // stays; the triangle of SetSortIndicator is beside its title, inside the
 // column, and points the way it says. No window; no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasColumnsTreeView.h"
 #include "UltraCanvasRenderContext.h"

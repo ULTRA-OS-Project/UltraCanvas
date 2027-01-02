@@ -1,30 +1,5 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
-
-Version: 0.30.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
-                  the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
-Version: 0.29.0 - text messages through BudgetSMS (BUDGETSMS_...), in place of TEXT_GATEWAY_...
-Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
-                  STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
-Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
-Version: 0.22.0 - the app storage (cloud storage; its settings are the operator's, in the database)
-Version: 0.20.0 - the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
-Version: 0.19.0 - the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
-Version: 0.18.0 - the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS,
-                  FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR)
-Version: 0.16.0 - recovery keys (ESCROW_KEY, RECOVERY_CODE_MINUTES, RECOVERY_CODES_PER_DAY)
-Version: 0.12.0 - the affiliates' holdback and payout minimum (AFFILIATE_HOLDBACK_..., _PAYOUT_MINIMUM)
-Version: 0.11.0 - the binding's win-back (AFFILIATE_WINBACK_MONTHS, _WINBACK_DAYS)
-Version: 0.10.0 - affiliates (AFFILIATES, AFFILIATE_..., TEXT_GATEWAY_...)
-Version: 0.9.0 - tax and payouts (SELLER_..., INVOICE_PREFIX, PAYOUT_HOLD_DAYS, PAYOUT_MINIMUM)
-Version: 0.8.0 - leaving an account (ACCOUNT_CLOSED_DAYS, ACCOUNT_DELETION_GRACE_DAYS)
-Version: 0.7.0 - the store's fee (STORE_FEE_PERCENT)
-Version: 0.5.0 - advertising (PROMOTE, PROMOTE_TOPUPS, PROMOTE_CURRENCY)
-Version: 0.4.0 - the account's own address (ACCOUNT_URL) and the OpenID
-                 Connect provider's settings (OIDC_...)
-Version: 0.3.0 - the portal_ui template library, messages as Bootstrap alerts;
-                 a password is 8 to 64 characters
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -111,13 +86,31 @@ if ACCOUNT_URL:
         raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_ACCOUNT_URL is a host's root (https://account.ultraos.eu): {ACCOUNT_URL}")
     if _account.scheme != _base.scheme:
         raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_URL and ULTRASTORE_PORTAL_BASE_URL are both https, or both http on a developer's machine")
-TWO_HOSTS = _account.netloc.lower() != _base.netloc.lower()
-ALLOWED_HOSTS = env_list("ALLOWED_HOSTS") or sorted({_base.hostname or "localhost", _account.hostname})
+# UltraVerify (verify/): checking who a person is and who acts for an
+# organisation. Off unless switched on: with it off there is no page of it,
+# no mark, and publishers are decided on as before. Its own root is a third
+# host of this service (https://verify.ultraos.eu); unset, it lives under the
+# store's root (<root>/verify/). The address is written into every mark and
+# into every letter: choose it before the first organisation is confirmed.
+VERIFY = env("VERIFY", "0") == "1"
+VERIFY_URL = env("VERIFY_URL").rstrip("/")
+_verify = urlsplit(VERIFY_URL if VERIFY and VERIFY_URL else BASE_URL)
+if VERIFY_URL:
+    _own = urlsplit(VERIFY_URL)
+    if _own.scheme not in ("http", "https") or not _own.hostname or _own.path.strip("/"):
+        raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_VERIFY_URL is a host's root (https://verify.ultraos.eu): {VERIFY_URL}")
+    if _own.scheme != _base.scheme:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_VERIFY_URL and ULTRASTORE_PORTAL_BASE_URL are both https, or both http on a developer's machine")
+    if ACCOUNT_URL and _own.netloc.lower() == _account.netloc.lower():
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_VERIFY_URL is a host of its own, not the account's")
+# Whether the service answers more than one host.
+TWO_HOSTS = len({_base.netloc.lower(), _account.netloc.lower(), _verify.netloc.lower()}) > 1
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS") or sorted({_base.hostname or "localhost", _account.hostname, _verify.hostname})
 if DEBUG or RUNNING_TESTS:
     ALLOWED_HOSTS += ["localhost", "127.0.0.1", "testserver"]
 HTTPS = _base.scheme == "https"
 if HTTPS:
-    # With two hosts neither is told to trust the other: no form is posted
+    # With more than one host none is told to trust another: no form is posted
     # from one to the other, and each host's own origin needs no listing
     # (the web server passes Host and X-Forwarded-Proto on, deploy/nginx.conf).
     # Their cookies are __Host- cookies then: bound to the one host that set
@@ -138,7 +131,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "ultrastore_portal.accounts.apps.PortalAdminConfig",   # django.contrib.admin, with the operators' second factor
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -155,6 +148,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.news",
     "ultrastore_portal.storage",
     "ultrastore_portal.reviews",
+    "ultrastore_portal.verify",
 ]
 
 MIDDLEWARE = [
@@ -189,7 +183,9 @@ TEMPLATES = [
                           # {% load portal_take_part %}: the invitations to publish and to advertise (web/take_part.py).
                           "portal_take_part": "ultrastore_portal.web.take_part",
                           # {% load portal_seo %}: a page's one address, and what stays out of an index (web/seo.py).
-                          "portal_seo": "ultrastore_portal.web.seo"},
+                          "portal_seo": "ultrastore_portal.web.seo",
+                          # {% load portal_verify %}: the mark of a seller UltraVerify confirmed (web/verify_mark.py).
+                          "portal_verify": "ultrastore_portal.web.verify_mark"},
         },
     },
 ]
@@ -199,6 +195,14 @@ TEMPLATES = [
 DATABASES = {"default": database_from_url(env("DB", str(BASE_DIR / "var" / "portal.sqlite3")))}
 if DATABASES["default"]["ENGINE"].endswith("sqlite3") and DATABASES["default"]["NAME"] != ":memory:":
     Path(DATABASES["default"]["NAME"]).parent.mkdir(parents=True, exist_ok=True)
+# UltraVerify's tables name an account by its number, without a foreign key,
+# so they can live in a database of their own (verify/db.py): a break-in at
+# the shop's then reaches none of them. Unset, they are in the one above.
+# Choose before the first check is made; moving them later is a dump and a load.
+VERIFY_DB = env("VERIFY_DB")
+if VERIFY_DB:
+    DATABASES["verify"] = database_from_url(VERIFY_DB)
+    DATABASE_ROUTERS = ["ultrastore_portal.verify.db.Router"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
@@ -259,6 +263,63 @@ RECOVERY_CODE_MINUTES = int(env("RECOVERY_CODE_MINUTES", "10"))
 RECOVERY_CODES_PER_DAY = int(env("RECOVERY_CODES_PER_DAY", "5"))
 if RECOVERY_CODE_MINUTES < 1 or RECOVERY_CODES_PER_DAY < 1:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_RECOVERY_CODE_MINUTES and ULTRASTORE_PORTAL_RECOVERY_CODES_PER_DAY are at least 1")
+# UltraShield at the account's doors (accounts/shield.py): making an account,
+# the confirmation link again, a new password. So many mails to one address in
+# a day; so many requests free for one network in an hour, then a puzzle
+# ("auto"; "always": every request; "off": none) that starts at
+# ACCOUNT_PUZZLE_BITS and gets a bit harder each time the network's requests
+# double; and no more than ACCOUNT_REQUESTS_MOST_PER_HOUR for one network.
+ACCOUNT_PUZZLE = env("ACCOUNT_PUZZLE", "auto").strip().lower()
+ACCOUNT_MAILS_PER_ADDRESS_PER_DAY = int(env("ACCOUNT_MAILS_PER_ADDRESS_PER_DAY", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL", "300"))
+ACCOUNT_REQUESTS_MOST_PER_HOUR = int(env("ACCOUNT_REQUESTS_MOST_PER_HOUR", "60"))
+ACCOUNT_PUZZLE_BITS = int(env("ACCOUNT_PUZZLE_BITS", "18"))
+ACCOUNT_PUZZLE_MAX_BITS = int(env("ACCOUNT_PUZZLE_MAX_BITS", "24"))
+# Signing in (accounts/shield.py): tries in a quarter of an hour for one network
+# at one account; wrong passwords an account may have had in an hour, from
+# anywhere, before every further try costs the puzzle; the same for one
+# network, whichever accounts; and where that network is refused for the hour.
+SIGNIN_TRIES = int(env("SIGNIN_TRIES", "10"))
+SIGNIN_FREE_FAILURES = int(env("SIGNIN_FREE_FAILURES", "5"))
+SIGNIN_NETWORK_FREE_FAILURES = int(env("SIGNIN_NETWORK_FREE_FAILURES", "20"))
+SIGNIN_NETWORK_MOST_FAILURES = int(env("SIGNIN_NETWORK_MOST_FAILURES", "200"))
+if SIGNIN_TRIES < 1 or SIGNIN_FREE_FAILURES < 1 or SIGNIN_NETWORK_FREE_FAILURES < 1 or SIGNIN_NETWORK_MOST_FAILURES < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SIGNIN_TRIES, _SIGNIN_FREE_FAILURES, _SIGNIN_NETWORK_FREE_FAILURES and "
+                               "_SIGNIN_NETWORK_MOST_FAILURES are at least 1")
+if ACCOUNT_PUZZLE not in ("auto", "always", "off"):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_PUZZLE is auto, always or off")
+if (ACCOUNT_MAILS_PER_ADDRESS_PER_DAY < 1 or ACCOUNT_REQUESTS_MOST_PER_HOUR < 1 or ACCOUNT_REQUESTS_FREE_PER_HOUR < 0
+        or not 1 <= ACCOUNT_PUZZLE_BITS <= ACCOUNT_PUZZLE_MAX_BITS <= 32):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_MAILS_PER_ADDRESS_PER_DAY and _ACCOUNT_REQUESTS_MOST_PER_HOUR are at least 1, "
+                               "_ACCOUNT_PUZZLE_BITS from 1 to _ACCOUNT_PUZZLE_MAX_BITS, which is 32 at most")
+
+# UltraVerify's key (verify/seal.py): 32 bytes as 64 hex digits, its own and
+# not the escrow key. The name and the birthday of a checked person are
+# sealed with it, and so is every paper sent in for a decision. It is in no
+# database and belongs in no backup of one; lost, no sealed field opens again
+# and the persons are checked anew. Unset, no person can be checked and no
+# paper sent; everything else works.
+VERIFY_KEY = env("VERIFY_KEY").lower()
+if VERIFY_KEY:
+    try:
+        if len(bytes.fromhex(VERIFY_KEY)) != 32:
+            raise ValueError
+    except ValueError:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_VERIFY_KEY is 32 bytes as 64 hex digits") from None
+    if VERIFY_KEY == ESCROW_KEY:
+        raise ImproperlyConfigured("ULTRASTORE_PORTAL_VERIFY_KEY is a key of its own, not ULTRASTORE_PORTAL_ESCROW_KEY")
+# The EU's service that says whether a VAT id is valid (verify/methods/vies.py).
+# With SELLER_VAT_ID set it is asked in that name and answers with a number
+# that proves the question.
+VERIFY_VIES_URL = env("VERIFY_VIES_URL", "https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number")
+if not VERIFY_VIES_URL.startswith("https://"):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_VERIFY_VIES_URL begins with https://")
+# The months a publisher that was there before UltraVerify was switched on has
+# to get verified in; new ones are before they are approved.
+VERIFY_PUBLISHER_MONTHS = int(env("VERIFY_PUBLISHER_MONTHS", "6"))
+if VERIFY_PUBLISHER_MONTHS < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_VERIFY_PUBLISHER_MONTHS is at least 1")
 
 LANGUAGE_CODE = "en"
 TIME_ZONE = "UTC"
@@ -274,6 +335,8 @@ USE_TZ = True
 #   static/    collectstatic's output (/static/)
 #   feedback/  the attachments of feedback items under their hash - never
 #              served directly
+#   verify/    the papers sent to UltraVerify, encrypted, each with a key of
+#              its own, until they are decided on - never served directly
 DATA_DIR = Path(env("DATA_DIR", str(BASE_DIR / "var")))
 MEDIA_ROOT = DATA_DIR / "media"
 MEDIA_URL = "/media/"
@@ -283,6 +346,7 @@ STATIC_ROOT = DATA_DIR / "static"
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [PACKAGE_DIR_ / "static"]
 FEEDBACK_DIR = DATA_DIR / "feedback"
+VERIFY_DIR = DATA_DIR / "verify"
 
 MAX_PACKAGE_MB = int(env("MAX_PACKAGE_MB", "512"))
 MAX_IMAGE_MB = int(env("MAX_IMAGE_MB", "8"))
@@ -483,7 +547,7 @@ LOGGING = {
 # the superaffiliate's share of an affiliate's commission; the days a link
 # counts; the days a commission waits before it is approved. A text message
 # (the code that proves an affiliate's phone number) goes through BudgetSMS
-# (affiliates/texts.py); without its account the operator confirms the
+# (texts.py); without its account the operator confirms the
 # number at the review.
 AFFILIATES = env("AFFILIATES", "0") == "1"
 try:
@@ -532,6 +596,17 @@ BUDGETSMS_USERNAME = env("BUDGETSMS_USERNAME")
 BUDGETSMS_USERID = env("BUDGETSMS_USERID")
 BUDGETSMS_HANDLE = env("BUDGETSMS_HANDLE")
 BUDGETSMS_FROM = env("BUDGETSMS_FROM") or "UltraStore"
+# Every text is the operator's money (affiliates/services.py, _count_text):
+# so many to one number in a day whoever asks, so many for one affiliate in
+# thirty days, and all of 24 hours together - past which the store sends none
+# and tells TEXTS_ALERT_EMAIL, once a day. TEXTS_PER_DAY is the bill's upper
+# bound; 0 sends none.
+AFFILIATE_TEXTS_PER_NUMBER_PER_DAY = int(env("AFFILIATE_TEXTS_PER_NUMBER_PER_DAY", "3"))
+AFFILIATE_TEXTS_PER_MONTH = int(env("AFFILIATE_TEXTS_PER_MONTH", "10"))
+TEXTS_PER_DAY = int(env("TEXTS_PER_DAY", "100"))
+TEXTS_ALERT_EMAIL = env("TEXTS_ALERT_EMAIL")
+if AFFILIATE_TEXTS_PER_NUMBER_PER_DAY < 1 or AFFILIATE_TEXTS_PER_MONTH < 1 or TEXTS_PER_DAY < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_TEXTS_PER_NUMBER_PER_DAY and _AFFILIATE_TEXTS_PER_MONTH are at least 1, _TEXTS_PER_DAY zero or more")
 if any((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)) and not all((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_USERNAME, _USERID and _HANDLE belong together: set all three, or none")
 if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):
@@ -542,6 +617,24 @@ if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):
 OPERATOR_SESSION_HOURS = int(env("OPERATOR_SESSION_HOURS", "12"))
 if OPERATOR_SESSION_HOURS < 1:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_SESSION_HOURS is at least 1")
+# Every operator needs two-factor sign-in: so many days after they became one
+# (and after the day this was installed, for those who were). Then the
+# operator's pages and the team's applications open nothing until it is on.
+OPERATOR_TWO_FACTOR_DAYS = int(env("OPERATOR_TWO_FACTOR_DAYS", "14"))
+if OPERATOR_TWO_FACTOR_DAYS < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_TWO_FACTOR_DAYS is 0 or more")
+
+# How much an operator who helps people gives back on one order alone, in
+# euros; above it somebody who manages the money decides (billing/refunds.py).
+SUPPORT_REFUND_LIMIT = Decimal(env("SUPPORT_REFUND_LIMIT", "50"))
+if not SUPPORT_REFUND_LIMIT.is_finite() or SUPPORT_REFUND_LIMIT < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SUPPORT_REFUND_LIMIT is an amount in euros, 0 or more")
+
+# How long a conversation of Help is kept after it was solved
+# (feedback/conversations.py): then its words, its files and the address go.
+HELP_KEEP_DAYS = int(env("HELP_KEEP_DAYS", "730"))
+if HELP_KEEP_DAYS < 31:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_HELP_KEEP_DAYS is at least 31: a solved one can be opened again for 30")
 
 # The feedback board (feedback/, UltraFeedback), under <root>/feedback/. The
 # team is the portal's operators, signed in (accounts/operators.py); the

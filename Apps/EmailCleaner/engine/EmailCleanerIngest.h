@@ -13,8 +13,6 @@
 //   Analyze()            - pure: raw message -> AnalyzedMessage, no I/O
 //   IngestRaw() / File() - analyse and store one message
 //   IngestMailCache()    - analyse and store everything UltraMail has cached
-// Version: 0.2.0 - outgoing mail: recipients recorded, not analysed
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

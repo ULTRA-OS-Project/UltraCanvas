@@ -1,22 +1,9 @@
 // core/UltraCanvasPptxSlideRender.cpp
 // A PowerPoint slide drawn as a picture - see UltraCanvasPptxSlideRender.h.
-// Version: 1.7.0 - a preset shape's text in the preset's text rectangle (an ellipse's, a hexagon's,
-//                  an arrow's shaft ...), not the whole box
-// Version: 1.6.0 - a Windows metafile picture (EMF, WMF: a .ppt's OLE objects, charts among them) drawn
-//                  through the vector readers, as vectors
-// Version: 1.5.0 - PptxSlideDrawOptions::background (false: the shapes alone)
-// Version: 1.4.0 - PptxBulletText
-// Version: 1.3.0 - a picture is decoded once, not on every paint
-// Version: 1.2.0 - DrawPptxSlide: on any context, into a rectangle; prompt text, a shape's text left out
-// Version: 1.1.0 - preset and custom outlines turned and mirrored, gradients, dashes, arrowheads,
-//                  connectors, cropped pictures, charts (the chart engine), styled and merged table
-//                  cells; text in its fonts with its spacing, indents, insets, bullet characters,
-//                  numbering schemes, strike, super- and subscript, caps, highlight and links
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPptxSlideRender.h"
+#include "UltraCanvasDrawingMLPresets.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasRichDocumentChart.h"
 #include "UltraCanvasVectorPreview.h"                       // a metafile picture read by the vector readers
@@ -147,17 +134,50 @@ std::string AsciiUpper(std::string text) {
     return text;
 }
 
-// The outline a shape is drawn in: its custom path, else its preset.
-RichShape OutlineOf(const PptxShape& shape) {
-    RichShape outline;
+// The outline a shape is drawn in: its custom path, else its preset as the
+// standard defines it for the box's proportion and the shape's adjust values
+// (UltraCanvasDrawingMLPresets), else the rough one RichShape knows. What is
+// filled and what is stroked can differ (a callout's line is not filled, an
+// arc is only stroked); `shades` are the parts filled darker or lighter (a
+// can's top, a cube's sides).
+struct ShapeOutline {
+    RichShape fill, stroke;
+    std::vector<std::pair<RichShape, DrawingMLPathFill>> shades;
+    bool HasFill() const { return fill.kind != RichShape::Kind::Path || !fill.path.empty(); }
+};
+
+ShapeOutline OutlineOf(const PptxShape& shape, double width, double height) {
+    ShapeOutline out;
+    const std::string preset = shape.geometry.empty() ? std::string("rect") : shape.geometry;
+    DrawingMLPresetGeometry geometry;
     if (!shape.customPath.empty()) {
-        outline.kind = RichShape::Kind::Path;
-        outline.path = shape.customPath;
-    } else if (!outline.ApplyPreset(shape.geometry.empty() ? "rect" : shape.geometry)) {
-        outline.kind = RichShape::Kind::Rectangle;
+        out.fill.kind = RichShape::Kind::Path;
+        out.fill.path = shape.customPath;
+    } else if (shape.kind == PptxShapeKind::Connector && preset == "rect") {
+        out.fill.kind = RichShape::Kind::Line;
+    } else if (preset == "rect") {
+        out.fill.kind = RichShape::Kind::Rectangle;
+    } else if (EvaluateDrawingMLPreset(preset, width, height, shape.adjustValues, geometry)) {
+        out.fill.kind = out.stroke.kind = RichShape::Kind::Path;
+        for (const DrawingMLPresetPath& path : geometry.paths) {
+            if (path.fill != DrawingMLPathFill::NoFill)
+                out.fill.path.insert(out.fill.path.end(), path.points.begin(), path.points.end());
+            if (path.stroked) out.stroke.path.insert(out.stroke.path.end(), path.points.begin(), path.points.end());
+            if (path.fill != DrawingMLPathFill::NoFill && path.fill != DrawingMLPathFill::Normal) {
+                RichShape shade;
+                shade.kind = RichShape::Kind::Path;
+                shade.path = path.points;
+                out.shades.emplace_back(std::move(shade), path.fill);
+            }
+        }
+        return out;
+    } else if (!out.fill.ApplyPreset(preset)) {
+        out.fill.kind = RichShape::Kind::Rectangle;
     }
-    if (shape.kind == PptxShapeKind::Connector && outline.kind != RichShape::Kind::Path) outline.kind = RichShape::Kind::Line;
-    return outline;
+    if (shape.kind == PptxShapeKind::Connector && out.fill.kind != RichShape::Kind::Path) out.fill.kind = RichShape::Kind::Line;
+    out.stroke = out.fill;
+    if (out.fill.kind == RichShape::Kind::Line) out.fill = RichShape{}, out.fill.kind = RichShape::Kind::Path;
+    return out;
 }
 
 void Trace(IRenderContext* ctx, const RichShape& shape, const Rect2Dd& box) {
@@ -216,52 +236,14 @@ void Arrowhead(IRenderContext* ctx, double fromX, double fromY, double tipX, dou
     ctx->Fill();
 }
 
-// Where a preset shape's text goes: the preset's text rectangle (ECMA-376
-// presetShapeDefinitions.xml, a:rect) worked out for a `w` x `h` box with the
-// preset's default adjust values (as the outline is drawn), in the box's
-// coordinates; the whole box for a preset not listed here.
-Rect2Dd PresetTextBox(const std::string& preset, double w, double h) {
-    const double ss = std::min(w, h), hc = w / 2, vc = h / 2;
-    auto box = [](double l, double t, double r, double b) { return Rect2Dd(l, t, std::max(0.0, r - l), std::max(0.0, b - t)); };
-    if (preset == "roundRect") {                              // adj 16667
-        const double i = ss * 16667.0 / 100000.0 * 29289.0 / 100000.0;
-        return box(i, i, w - i, h - i);
-    }
-    if (preset == "ellipse" || preset == "flowChartConnector") {
-        const double dx = w / 2 * std::cos(45 * kDegrees), dy = h / 2 * std::sin(45 * kDegrees);
-        return box(hc - dx, vc - dy, hc + dx, vc + dy);
-    }
-    if (preset == "diamond" || preset == "flowChartDecision") return box(w / 4, h / 4, w * 3 / 4, h * 3 / 4);
-    if (preset == "triangle") return box(w / 4, vc, w * 3 / 4, h);                 // adj 50000
-    if (preset == "rtTriangle") return box(0, h * 7 / 12, w * 5 / 12, h);
-    if (preset == "octagon") {                                // adj 29289
-        const double i = ss * 29289.0 / 100000.0 / 2;
-        return box(i, i, w - i, h - i);
-    }
-    if (preset == "hexagon") {                                // adj 25000, vf 115470
-        const double maxAdj = 50000.0 * w / ss, a = std::clamp(25000.0, 0.0, maxAdj);
-        const double q1 = -maxAdj / 2, q2 = a + q1;
-        const double q3 = q2 > 0 ? 4 : 2, q4 = q2 > 0 ? 3 : 2, q5 = q2 > 0 ? q1 : 0;
-        const double q8 = q3 - (a + q5) / q1 * q4;
-        return box(w * q8 / 24, h * q8 / 24, w - w * q8 / 24, h - h * q8 / 24);
-    }
-    // Block arrows (adj1 50000: the shaft half the width across; adj2 50000):
-    // the shaft and as far into the head as the shaft's edge reaches.
-    if (preset == "rightArrow" || preset == "leftArrow") {
-        const double a2 = std::clamp(50000.0, 0.0, 100000.0 * w / ss);
-        const double dx1 = ss * a2 / 100000, dy1 = h * 50000.0 / 200000, y1 = vc - dy1, y2 = vc + dy1;
-        const double dx2 = vc > 0 ? y1 * dx1 / vc : 0;
-        if (preset == "rightArrow") return box(0, y1, w - dx1 + dx2, y2);
-        return box(dx1 - dx2, y1, w, y2);
-    }
-    if (preset == "downArrow" || preset == "upArrow") {
-        const double a2 = std::clamp(50000.0, 0.0, 100000.0 * h / ss);
-        const double dy1 = ss * a2 / 100000, dx1 = w * 50000.0 / 200000, x1 = hc - dx1, x2 = hc + dx1;
-        const double dy2 = hc > 0 ? x1 * dy1 / hc : 0;
-        if (preset == "downArrow") return box(x1, 0, x2, h - dy1 + dy2);
-        return box(x1, dy1 - dy2, x2, h);
-    }
-    return Rect2Dd(0, 0, w, h);
+// Where a preset shape's text goes: the preset's text rectangle (a:rect),
+// as the standard defines it for a `w` x `h` box and the shape's adjust
+// values, in the box's coordinates; the whole box for a name it does not know.
+Rect2Dd PresetTextBox(const PptxShape& shape, double w, double h) {
+    DrawingMLPresetGeometry geometry;
+    if (!EvaluateDrawingMLPreset(shape.geometry, w, h, shape.adjustValues, geometry)) return Rect2Dd(0, 0, w, h);
+    const double l = geometry.textLeft * w, t = geometry.textTop * h;
+    return Rect2Dd(l, t, std::max(0.0, geometry.textRight * w - l), std::max(0.0, geometry.textBottom * h - t));
 }
 
 // "emf" or "wmf" when the bytes are a Windows metafile, else "": an EMF's
@@ -475,10 +457,10 @@ private:
 
     void PaintGeometry(const PptxShape& shape, const Rect2Dd& box) {
         if (shape.fill.empty() && shape.line.empty()) return;
-        const RichShape outline = OutlineOf(shape);
+        const ShapeOutline outline = OutlineOf(shape, box.width, box.height);
         PushTransform(shape, box);
-        Trace(ctx_, outline, box);
-        if (!shape.fill.empty() && outline.IsClosed()) {
+        Trace(ctx_, outline.fill, box);
+        if (!shape.fill.empty() && outline.HasFill()) {
             if (shape.gradientStops.size() >= 2) {
                 std::vector<GradientStop> stops;
                 for (const RichShape::GradientStop& stop : shape.gradientStops)
@@ -502,8 +484,18 @@ private:
                 ctx_->SetFillPaint(FromHex(shape.fill, Colors::Transparent));
             }
             ctx_->FillPathPreserve();
+            // The parts its preset fills darker or lighter, over the fill.
+            for (const auto& [part, tone] : outline.shades) {
+                const bool darker = tone == DrawingMLPathFill::Darken || tone == DrawingMLPathFill::DarkenLess;
+                const bool less = tone == DrawingMLPathFill::DarkenLess || tone == DrawingMLPathFill::LightenLess;
+                const uint8_t alpha = static_cast<uint8_t>(less ? 51 : 102);   // 20% / 40%
+                Trace(ctx_, part, box);
+                ctx_->SetFillPaint(darker ? Color(0, 0, 0, alpha) : Color(255, 255, 255, alpha));
+                ctx_->FillPathPreserve();
+            }
         }
         if (!shape.line.empty()) {
+            Trace(ctx_, outline.stroke, box);
             const double lineWidth = std::max(1.0, PxOfPoints(shape.lineWidthPt));
             const Color colour = FromHex(shape.line, Colors::Black);
             ctx_->SetStrokePaint(colour);
@@ -512,7 +504,7 @@ private:
             else if (shape.dash == RichShape::Dash::Dotted) ctx_->SetLineDash(UCDashPattern({lineWidth, lineWidth * 2.0}));
             ctx_->StrokePathPreserve();
             ctx_->SetLineDash(UCDashPattern());
-            PaintArrowheads(shape, outline, box, lineWidth, colour);
+            PaintArrowheads(shape, outline.stroke, box, lineWidth, colour);
         }
         ctx_->ClearPath();
         ctx_->PopState();
@@ -543,7 +535,7 @@ private:
     }
 
     void PaintPicture(const PptxShape& shape, const Rect2Dd& box) {
-        const RichShape outline = OutlineOf(shape);
+        const ShapeOutline outline = OutlineOf(shape, box.width, box.height);
         PushTransform(shape, box);
         const auto bytes = deck_.pictures.find(shape.pictureTarget);
         bool drawn = false;
@@ -556,7 +548,7 @@ private:
                 const double fullW = box.width / keepW, fullH = box.height / keepH;
                 const Rect2Dd whole(box.x - shape.cropLeft * fullW, box.y - shape.cropTop * fullH, fullW, fullH);
                 ctx_->PushState();
-                Trace(ctx_, outline.kind == RichShape::Kind::Line ? RichShape{} : outline, box);
+                Trace(ctx_, outline.HasFill() ? outline.fill : RichShape{}, box);
                 ctx_->ClipPath();
                 if (picture.image) {
                     ctx_->DrawImage(*picture.image, whole, ImageFitMode::Fill);
@@ -579,7 +571,7 @@ private:
             }
         }
         if (!shape.line.empty()) {
-            Trace(ctx_, outline, box);
+            Trace(ctx_, outline.stroke, box);
             ctx_->SetStrokePaint(FromHex(shape.line, Colors::Black));
             ctx_->SetStrokeWidth(std::max(1.0, PxOfPoints(shape.lineWidthPt)));
             ctx_->Stroke();
@@ -724,7 +716,7 @@ private:
         // whole box.
         if (shape.customPath.empty() && !shape.geometry.empty() && shape.placeholder.empty() &&
             shape.textRotation == 0) {
-            Rect2Dd area = PresetTextBox(shape.geometry, box.width, box.height);
+            Rect2Dd area = PresetTextBox(shape, box.width, box.height);
             if (shape.flipH != shape.flipV) area.x = box.width - area.x - area.width;
             frame = Rect2Dd(box.x + area.x, box.y + area.y, area.width, area.height);
         }

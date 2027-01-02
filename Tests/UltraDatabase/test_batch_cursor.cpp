@@ -5,7 +5,6 @@
 // thread - against SQLite always and a live PostgreSQL server where one is
 // configured (test_pg.h). Also the PostgreSQL statement splitter, which needs
 // no server.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_pg.h"

@@ -3,18 +3,6 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
-// Version: 0.8.0 - the report in the interface's language, sizes and numbers as it writes them; ids for its
-//                  rows; a kind of core and a USB controller is a group of its own
-// Version: 0.7.0 - the memory installed and what of it is reserved for hardware, in the report and the
-//                  JSON; ListProcessMemory, GroupProcessMemory; ParseSmbiosTable
-// Version: 0.6.0 - GetComputerForm
-// Version: 0.5.0 - GetComputerModelName; the product family in the JSON
-// Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic
-// Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
-// Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
-//                  the report's Utilisation row
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"

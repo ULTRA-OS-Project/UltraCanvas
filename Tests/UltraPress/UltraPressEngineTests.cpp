@@ -7,16 +7,6 @@
 // is loaded as a real site. The deploy sends a published folder through a
 // recording uploader and, where UltraCloud is built, through the hosts onto
 // the in-memory provider.
-// Version: 0.10.0 - an existing website: the folder's pages, where its links lead, a line of text changed in the
-//                   file's source and nowhere else, the charsets, undo, a file changed underneath
-// Version: 0.9.0 - the two outputs: HTML + JavaScript through UltraSite, WebAssembly's shadow; output and dark in the files
-// Version: 0.8.2 - a '\' in a file name off Windows: deployed, listed and named as itself
-// Version: 0.7.2 - the shadow's picture sizes
-// Version: 0.7.0 - text in a block: paragraphs, locations, block paths
-// Version: 0.6.0 - the media library
-// Version: 0.5.0 - the deploy and the hosts
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 #include "UltraPressDeploy.h"
@@ -33,7 +23,9 @@
 
 #include "HTMLReader/HTMLDocument.h"
 #include "HTMLReader/HTMLParser.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasRasterDocument.h"
 
 #include <algorithm>
 #include <chrono>
@@ -834,6 +826,28 @@ static void TestMedia() {
     Check(!ImportMedia(UltraCanvas::PathToUtf8(dir), UltraCanvas::PathToUtf8(elsewhere / "missing.png"), path, error) && Contains(error, "not a file"),
           "a missing source is an error");
 
+    // A picture of a page: what browsers show as it is, any other made one.
+    {
+        const fs::path pictures = TempDir("media-pictures");
+        const auto at = [&pictures](const char* name) { return UltraCanvas::PathToUtf8(pictures / name); };
+        const std::string siteOfPictures = UltraCanvas::PathToUtf8(pictures / "site");
+        WriteTextFile(at("Logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>");
+        UltraCanvas::UCRasterDocument layered(20, 10);
+        layered.AddLayer(std::make_shared<UltraCanvas::UCRasterLayer>(20, 10, UltraCanvas::RasterPixel(255, 0, 0, 255)));
+        Check(layered.SaveToFile(at("Team Photo.ucd"), error), "a layered picture is written " + error);
+        std::string made;
+        Check(ShownByBrowsers("a.PNG") && ShownByBrowsers("b.webp") && !ShownByBrowsers("c.tif") && !ShownByBrowsers("d.dxf"),
+              "which pictures browsers show");
+        Check(ImportPicture(siteOfPictures, at("Logo.svg"), made, error) && made == "media/logo.svg",
+              "an SVG stays one: " + made + " " + error);
+        int w = 0, h = 0;
+        Check(ImportPicture(siteOfPictures, at("Team Photo.ucd"), made, error) && made == "media/team-photo.png" &&
+                  ImageDimensions(siteOfPictures + "/" + made, w, h) && w == 20 && h == 10,
+              "a type browsers do not show becomes a PNG of its size: " + made + " " + error);
+        Check(!ImportPicture(siteOfPictures, UltraCanvas::PathToUtf8(elsewhere / "My Launch Photo.PNG"), made, error) && !error.empty(),
+              "a file that is no picture is refused: " + error);
+    }
+
     std::vector<MediaFile> files = ListMedia(UltraCanvas::PathToUtf8(dir));
     Check(files.size() == 3 && files[0].path == "media/my-launch-photo-2.png" && files[1].name == "my-launch-photo.png" &&
               files[1].kind == "image" && files[1].size == 16 && files[2].kind == "document",
@@ -1466,6 +1480,7 @@ static void TestExistingWebsite() {
 }
 
 int main() {
+    UltraCanvas::UCImage::InitializeImageSubsysterm("UltraPressEngineTests");
     TestStarterRoundTrip();
     TestValidation();
     TestShadowPage();

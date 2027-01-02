@@ -26,8 +26,6 @@
 // only, never sample data except the ADTS frame headers it counts - and a
 // damaged or truncated file yields whatever was readable.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 

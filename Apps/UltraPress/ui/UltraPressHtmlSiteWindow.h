@@ -13,8 +13,6 @@
 // then a changed page is marked in the list and can be undone step by step.
 // With "a click on a link edits its text" the menu's words can be changed
 // too.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

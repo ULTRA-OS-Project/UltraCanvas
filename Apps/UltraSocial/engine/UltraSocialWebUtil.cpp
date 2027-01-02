@@ -1,10 +1,12 @@
 // Apps/UltraSocial/engine/UltraSocialWebUtil.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialWebUtil.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
+#include "UltraLocalisation/UltraLocalisation.h"
+
 #include <UltraNet/UltraNetOAuth2.h>   // UltraNet_OAuth2GenerateState (boundary)
+#include <UltraNet/UltraNetResultText.h>   // UltraNet_FailureText / UltraNet_SignInText
 #include <UltraNet/UltraNetUrl.h>      // UltraNet_UrlEncode (form bodies)
 
 #include <algorithm>
@@ -14,6 +16,8 @@
 
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 using UltraCanvas::JSONValue;
 
@@ -76,6 +80,9 @@ UltraNetResult FinishJsonExchange(UltraNetResult transport,
                 return r;
             }
         }
+        // No word from the server: the transport's reason, in the person's
+        // language.
+        transport.message = UltraNet_FailureText(transport);
         return transport;
     }
     return transport;
@@ -220,13 +227,30 @@ UltraNetResult MultipartPost(const std::string& url,
     return RawPost(url, body, contentType, bearer, outDoc, outHttpStatus);
 }
 
+UltraNetResult NoStoredSignIn() {
+    return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
+                                 Tr("the sign-in for this account is not stored here - remove the "
+                                    "account and add it again"));
+}
+
+UltraNetResult UnexpectedAnswer(SocialNetwork network, const std::string& detail) {
+    return UltraNetResult::Error(UltraNetResultCode::HttpError,
+                                 TrF("{0} sent an unexpected answer ({1})",
+                                     NetworkDisplayName(network), detail));
+}
+
+UltraNetResult SignInFailed(UltraNetResult result) {
+    result.message = UltraNet_SignInText(result);
+    return result;
+}
+
 UltraNetResult LoadFileBytes(const std::string& path,
                              std::vector<uint8_t>& outBytes) {
     outBytes.clear();
     std::ifstream is(UltraCanvas::PathFromUtf8(path), std::ios::binary);
     if (!is) {
         return UltraNetResult::Error(UltraNetResultCode::NotFound,
-                                     "cannot read media file: " + path);
+                                     TrF("the file cannot be read: {0}", path));
     }
     outBytes.assign(std::istreambuf_iterator<char>(is),
                     std::istreambuf_iterator<char>());

@@ -1,6 +1,5 @@
 // core/UltraCanvasChipGroup.cpp
 // A row of chips with one selection rule (UltraCanvasChipGroup.h).
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasChipGroup.h"
 #include <algorithm>

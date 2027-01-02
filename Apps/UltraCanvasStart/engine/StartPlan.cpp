@@ -1,12 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartPlan.cpp
-// Version: 0.1.8 - the SDK step names the archive's address and the Download button
-// Version: 0.1.7 - an installed MSYS2 is updated before pacman installs
-// Version: 0.1.6 - Windows without MSYS2: winget sets it up before pacman installs
-// Version: 0.1.5 - a check switched off on the Tools step is not installed
-// Version: 0.1.4 - the SDK step names the download page and the Unpack button
-// Version: 0.1.3 - the steps, not the pages, in the plan's wording
-// Version: 0.1.2 - the plan and the report name the chosen assistant
-// Version: 0.1.1 - notes are one action each, in Markdown; the report prints them plain
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartPlan.h"
 
@@ -209,6 +201,10 @@ std::string RenderReport(const Plan& plan) {
     out += "\n";
     out += std::string("  Framework: ") + (plan.choices.useSdk ? "prebuilt SDK" : "built from source") +
            (plan.choices.cloneFramework ? ", repository cloned" : "") + "\n";
+    // Under the choice, so that --check says it too, which stops before the plan.
+    if (plan.choices.useSdk && target == p.platform && !SdkFitsSystem(p)) {
+        out += "  Warning: " + SdkSystemWarning(p) + "\n";
+    }
     out += std::string("  AI assistant: ") + (plan.choices.useAi
                ? AssistantName(plan.choices.assistant) + (plan.choices.cloudOnly ? " via GitHub, no local compiler" : " locally")
                : "no") + "\n";

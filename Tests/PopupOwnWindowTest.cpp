@@ -23,16 +23,6 @@
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
-// Version: 1.6.0 - a click on a row with a submenu open beside it runs the row's own action
-// Version: 1.5.0 - a long menu's scrollbar dragged, and the menu turned by the wheel, with a
-//                  submenu open beside it
-// Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
-// Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
-// Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
-//                  own), when its window is hidden, and when its window is moved
-// Version: 1.1.0 - Escape sent to the menu's own window closes it (the keyboard goes to the window it belongs to)
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -315,7 +305,7 @@ int main() {
     TEST("shown again, so is its window", MapState(display, menuX) == IsViewable);
 
     // A click in its own window is a click on the menu: the second item
-    const int secondRowY = style.paddingTop + style.itemHeight + style.itemHeight / 2;
+    const int secondRowY = style.paddingTop + style.RowHeight() + style.RowHeight() / 2;
     Click(app, menuWindowPtr, Point2Di(menuSize.width / 2, secondRowY));
     Frames(app);
     TEST("a click in the menu's window runs the item under it", secondRan && !firstRan);
@@ -641,7 +631,7 @@ int main() {
         file->OpenMenu(Point2Di(20, 0), *target, settings);
         Frames(app);
         auto fileWindow = Shared(app, target->GetPopupWindow(*file));
-        const Point2Di row(40, style.paddingTop + style.itemHeight / 2);
+        const Point2Di row(40, style.paddingTop + style.RowHeight() / 2);
         TEST("the menu with \"Open with\" has a window of its own", fileWindow != nullptr);
         if (fileWindow) {
             Pointer(app, fileWindow, UCEventType::MouseMove, row);

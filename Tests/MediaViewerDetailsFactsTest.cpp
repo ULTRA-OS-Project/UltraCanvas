@@ -16,9 +16,6 @@
 // section only when it has tags, and the info bar names who and what.
 //
 // Also the parser (UltraCanvasSvgFileInfo) on its own. Headless.
-// Version: 1.1.0 - a sound's facts and tags
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"

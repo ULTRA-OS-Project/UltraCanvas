@@ -5,8 +5,6 @@
 // fractional coordinates, so the camera glides. FFmpeg's zoompan rounds its
 // window to whole pixels each frame, which shows as the familiar Ken Burns
 // jitter - this is why the frames are made here and not in a filter.
-// Version: 0.5.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "VideoFXKenBurns.h"

@@ -3,12 +3,6 @@
 // the system rather than to one application - starting with where the
 // file dialogs of all applications open. One UOS-Settings per user: a second
 // start brings the running one forward and quits (UltraCanvasSingleInstance.h).
-// Version: 0.3.0 - --remove-notification-registrations: what the uninstaller
-//                  removes, for a folder unpacked from the ZIP package
-// Version: 0.2.0 - one UOS-Settings per user: a second start brings the first
-//                  one's window forward instead of opening another copy
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UOSSettingsWindow.h"
 

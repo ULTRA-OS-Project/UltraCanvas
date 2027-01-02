@@ -180,7 +180,7 @@
   "Screens": "Bildschirme",
   "Screens and layout": "Bildschirme und Layout",
   "Scrollbars": "Bildlaufleisten",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Bildlaufleisten, die nur beim Zeigen erscheinen, sind zu sehen, solange der Zeiger über einer Ansicht steht und während sie rollt; „System“ verhält sich wie dieser Computer. Die Ecken formen vorerst die Enden der Bildlaufleisten; Schaltflächen und Felder behalten ihre.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Bildlaufleisten, die nur beim Zeigen erscheinen, sind zu sehen, solange der Zeiger über einer Ansicht steht und während sie rollt; „System“ verhält sich wie dieser Computer. Die Ecken gelten für Schaltflächen, Felder, Listen und Menüs und für die Enden der Bildlaufleisten.",
   "Search first, then choose the place here": "Erst suchen, dann hier den Ort auswählen",
   "Searching...": "Suche läuft …",
   "Second battery warning": "Zweite Akkuwarnung",

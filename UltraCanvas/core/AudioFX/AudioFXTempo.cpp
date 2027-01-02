@@ -10,8 +10,6 @@
 // band follows the strongest one next to it, in time or in frequency, whose
 // phase is known. So a tone stays a tone and a click a click, without having to
 // find out which is which.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXWindows.h"

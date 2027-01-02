@@ -1,3 +1,36 @@
+#### 2027-01-01 *0.1.12*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.1.11*
+- **The fields are readable in a dark look.** The fields of *Create password
+  vault*, *New password*, the search and the master-password dialogs stayed
+  white, with white text in them. They are dark now, with a border that shows,
+  as are the notes; the buttons' and the badges' text reads on their colour,
+  and the key and the open folder in the group list are light.
+- **An open window follows the look.** After the *Theme* button, or a change of
+  the desktop's look, the window's texts kept the earlier colours, unreadable
+  on the new ground, until the next start.
+- The password's strength stands beside its bar in words ("Good", "Strong"),
+  and the introductions of *Create password vault* and *Export* are no longer
+  cut off.
+- ***Show* works in every language.** On a password's card, *Show* did nothing
+  unless UltraPassword ran in English: the password stayed masked. It shows the
+  password now, becomes *Hide*, and masks it again.
+- **UltraPassword speaks the language it is set to throughout.** Captions such
+  as "Vault name", "User name" and "Confirm", the ways to sign in with their
+  reasons, the ratings ("Weak" to "Very Strong"), the questions before
+  deleting, the messages in the status line and what went wrong with a vault or
+  a CSV file were always English. They are translated into all 29 languages.
+- Longer languages fit. The captions of a card and of the dialogs are as wide
+  as they need; the toolbar goes into a second line where one is too short (in
+  Greek *Lock*, and *Copy* and *Delete* on the cards, were outside the window,
+  and in German the search field was too narrow to type in); and in *Export*
+  each choice's explanation stands whole under its button - the warning that a
+  plain CSV is not encrypted lost its first words in some languages.
+
 #### 2026-12-29 *0.1.10*
 - **Groups and passwords with an accent are with their letter.** "Übersetzer" stood
   after "Zoom"; both lists are now in the order of the interface's language.

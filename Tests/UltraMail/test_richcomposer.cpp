@@ -3,7 +3,6 @@
 // rich body (quote, attribution, pictures), what is sent (HTML with cid:
 // pictures, a plain-text version) and the outbox keeping all of it until the
 // message is sent. Headless.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

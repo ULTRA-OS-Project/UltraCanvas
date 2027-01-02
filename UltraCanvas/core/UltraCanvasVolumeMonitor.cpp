@@ -11,12 +11,6 @@
 // /media, /mnt and /Volumes, and neither looked at /run/media, where udisks2
 // mounts on Fedora, RHEL, Arch and openSUSE. A stick was then missing from
 // one list, from both, or shown in one and not the other.
-// Version: 1.3.0 - VolumeIdOf: which volume a path is on
-// Version: 1.2.0 - ReadVolumeName: a drive letter's own volume name
-// Version: 1.1.0 - ListGvfsVolumes: the phones, cameras and shares GVFS
-//                  mounted below $XDG_RUNTIME_DIR/gvfs
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVolumeMonitor.h"

@@ -1,11 +1,10 @@
 // Apps/UltraAIApp/UltraAISettingsDialog.cpp
-// Version: 0.1.1 - the title and the capability checkboxes go through Tr
-// Version: 0.1.0
 
 #include "UltraAISettingsDialog.h"
 
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasApplication.h"   // UltraCanvasApplicationBase::GetCurrent
+#include "UltraCanvasThemeFollow.h"
 #include "UltraAI.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRAAI_HAS_ULTRAVAULT
@@ -23,7 +22,7 @@ using namespace UltraCanvas;
 using namespace UltraAI;
 
 namespace {
-constexpr const char* kNewEndpointLabel = "➕  New endpoint";
+std::string NewEndpointLabel() { return "➕  " + Tr("New endpoint"); }
 } // namespace
 
 UltraAISettingsDialog::UltraAISettingsDialog() = default;
@@ -57,12 +56,30 @@ namespace {
 using UltraCanvas::CSSLayout::Dimension;
 using UltraCanvas::CSSLayout::AlignItems;
 
+// As tall as its lines, and no lower than `h`: another language may need two.
 std::shared_ptr<UltraCanvasLabel> FlexLabel(const std::string& id,
                                             const std::string& text, float h) {
-    auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, h, text);
-    l->size.height = Dimension::Px(h);
+    auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 0, text);
+    l->SetWrap(TextWrap::WrapWord);
+    l->size.height = Dimension::Auto();
+    auto limits = l->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    limits.minHeight = Dimension::Px(h);
+    l->boxConstraints = limits;
     l->layoutItem.SetFlexShrink(0);
     return l;
+}
+
+// A button as wide as its text, and no narrower than `minWidth`.
+std::shared_ptr<UltraCanvasButton> FlexButton(const std::string& id, const std::string& text,
+                                              float minWidth, float h) {
+    auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, minWidth, h);
+    b->SetText(text);
+    b->size.width = Dimension::Auto();
+    auto limits = b->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    limits.minWidth = Dimension::Px(minWidth);
+    b->boxConstraints = limits;
+    b->layoutItem.SetFlexShrink(0);
+    return b;
 }
 
 // A "label above input" field group.
@@ -71,7 +88,7 @@ std::shared_ptr<UltraCanvasContainer> FieldColumn(
     std::shared_ptr<UltraCanvasTextInput>& out) {
     auto col = std::make_shared<UltraCanvasContainer>(id + "-grp");
     col->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    col->size.height = Dimension::Px(52);
+    col->size.height = Dimension::Auto();
     col->layoutItem.SetFlexShrink(0);
     col->AddChild(FlexLabel(id + "-lbl", label, 18));
     out = std::make_shared<UltraCanvasTextInput>(id, 0, 0, 0, 28);
@@ -106,9 +123,9 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
 
     // ===== Header =====
     AddChild(FlexLabel("set-title",
-        "Endpoints — one model can serve several modes", 24));
+        Tr("Endpoints — one model can serve several modes"), 24));
     AddChild(FlexLabel("set-hint",
-        "Configure an endpoint once, then tick the modes it can serve.", 18));
+        Tr("Configure an endpoint once, then tick the modes it can serve."), 18));
 
     // ===== Endpoint picker row: dropdown (grows) + Delete =====
     auto pickRow = std::make_shared<UltraCanvasContainer>("set-pickrow");
@@ -123,10 +140,7 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
         [this](int, const DropdownItem&) { OnPickerChanged(); };
     pickRow->AddChild(endpointPicker_);
 
-    auto deleteBtn = std::make_shared<UltraCanvasButton>("set-delete", 0, 0, 110, 28);
-    deleteBtn->SetText("Delete");
-    deleteBtn->size.width = Dimension::Px(110);
-    deleteBtn->layoutItem.SetFlexShrink(0);
+    auto deleteBtn = FlexButton("set-delete", Tr("Delete"), 110, 28);
     deleteBtn->onClick = [this]() { OnDelete(); };
     pickRow->AddChild(deleteBtn);
     AddChild(pickRow);
@@ -134,17 +148,26 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
     // ===== Scrollable editor form (grows to fill; footer stays pinned) =====
     auto form = std::make_shared<UltraCanvasContainer>("set-form");
     form->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    form->layoutItem.SetFlexGrow(1);
+    form->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    // The dialog grows to show all of it; where the screen is too low for that,
+    // and the texts of the language are long, the form scrolls.
+    UltraCanvasThemeFollow::Style(form, "scroll", [](UltraCanvasContainer& c, const UltraCanvasTheme& theme) {
+        ContainerStyle style = ContainerStyle::FromTheme(theme, c.GetContainerStyle());
+        style.autoShowScrollbars          = true;
+        style.autoShowVerticalScrollbar   = true;
+        style.autoShowHorizontalScrollbar = false;
+        c.SetContainerStyle(style);
+    });
 
-    form->AddChild(FieldColumn("set-name", "Name", "e.g. My OpenAI account",
+    form->AddChild(FieldColumn("set-name", Tr("Name"), Tr("e.g. My OpenAI account"),
                                nameInput_));
 
     // Provider row.
     auto provCol = std::make_shared<UltraCanvasContainer>("set-prov-grp");
     provCol->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    provCol->size.height = Dimension::Px(52);
+    provCol->size.height = Dimension::Auto();
     provCol->layoutItem.SetFlexShrink(0);
-    provCol->AddChild(FlexLabel("set-prov-lbl", "Provider", 18));
+    provCol->AddChild(FlexLabel("set-prov-lbl", Tr("Provider"), 18));
     providerDropdown_ = std::make_shared<UltraCanvasDropdown>("set-provider", 0, 0, 0, 28);
     providerDropdown_->size.height = Dimension::Px(28);
     for (const auto& p : AllKnownProviders()) providerDropdown_->AddItem(p);
@@ -154,18 +177,18 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
     form->AddChild(provCol);
 
     form->AddChild(FlexLabel("set-localhint",
-        "Local server? Pick \"openai\", set Base URL http://127.0.0.1:8080, "
-        "leave the key empty.", 16));
+        Tr("Local server? Pick \"openai\", set Base URL http://127.0.0.1:8080, "
+           "leave the key empty."), 16));
 
-    form->AddChild(FieldColumn("set-baseurl", "Base URL (optional, for self-hosted)",
-        "https://... — leave empty for the provider default", baseUrlInput_));
+    form->AddChild(FieldColumn("set-baseurl", Tr("Base URL (optional, for self-hosted)"),
+        Tr("https://... — leave empty for the provider default"), baseUrlInput_));
     // The key sits above the model/fetch row: fetching the server's model list
     // needs it, so it has to be filled in first.
     form->AddChild(FieldColumn("set-key",
-        "API key — cloud providers only; leave empty for local/self-hosted",
-        "leave empty to keep the stored key", keyInput_));
-    form->AddChild(FieldColumn("set-model", "Default model (id, GGUF path or checkpoint)",
-        "provider default", modelInput_));
+        Tr("API key — cloud providers only; leave empty for local/self-hosted"),
+        Tr("leave empty to keep the stored key"), keyInput_));
+    form->AddChild(FieldColumn("set-model", Tr("Default model (id, GGUF path or checkpoint)"),
+        Tr("provider default"), modelInput_));
 
     // Model discovery row: fetch the server's model list, then pick one (which
     // fills the model field above). Needs the Base URL and, usually, the key.
@@ -175,10 +198,7 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
         fetchRow->size.height = Dimension::Px(30);
         fetchRow->layoutItem.SetFlexShrink(0);
 
-        auto fetchBtn = std::make_shared<UltraCanvasButton>("set-fetch", 0, 0, 150, 28);
-        fetchBtn->SetText("Fetch models");
-        fetchBtn->size.width = Dimension::Px(150);
-        fetchBtn->layoutItem.SetFlexShrink(0);
+        auto fetchBtn = FlexButton("set-fetch", Tr("Fetch models"), 150, 28);
         fetchBtn->onClick = [this]() { OnFetchModels(); };
         fetchRow->AddChild(fetchBtn);
 
@@ -192,11 +212,15 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
         form->AddChild(fetchRow);
     }
 
+    form->AddChild(FieldColumn("set-draft",
+        Tr("Tokens drafted ahead — Ollama servers only (0 turns drafting off)"),
+        Tr("automatic: 0 for Qwen4, otherwise the model's own setting"), draftInput_));
+
     // Mode checkboxes in a fixed two-column grid so the second column lines up
     // regardless of how wide each checkbox's label is (a flex row sized each
     // cell to its content, leaving the right column ragged).
     using namespace CSSLayout;
-    form->AddChild(FlexLabel("set-modes-lbl", "Modes this endpoint can serve", 18));
+    form->AddChild(FlexLabel("set-modes-lbl", Tr("Modes this endpoint can serve"), 18));
     auto modesCol = std::make_shared<UltraCanvasContainer>("set-modes");
     const auto& caps = AllCapabilities();
     constexpr int kCols   = 2;
@@ -234,24 +258,25 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
     // ===== Pinned footer: Save + status + Close =====
     auto footer = std::make_shared<UltraCanvasContainer>("set-footer");
     footer->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(AlignItems::Center);
-    footer->size.height = Dimension::Px(34);
+    // As tall as the status beside the buttons, which may take two or three lines.
+    footer->size.height = Dimension::Auto();
+    auto footerLimits = footer->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    footerLimits.minHeight = Dimension::Px(34);
+    footer->boxConstraints = footerLimits;
     footer->layoutItem.SetFlexShrink(0);
 
-    auto saveBtn = std::make_shared<UltraCanvasButton>("set-save", 0, 0, 150, 30);
-    saveBtn->SetText("Save endpoint");
-    saveBtn->size.width = Dimension::Px(150);
-    saveBtn->layoutItem.SetFlexShrink(0);
+    auto saveBtn = FlexButton("set-save", Tr("Save endpoint"), 150, 30);
     saveBtn->onClick = [this]() { OnSave(); };
     footer->AddChild(saveBtn);
 
-    statusLabel_ = std::make_shared<UltraCanvasLabel>("set-status", 0, 0, 0, 20, "");
-    statusLabel_->layoutItem.SetFlexGrow(1);
+    statusLabel_ = std::make_shared<UltraCanvasLabel>("set-status", 0, 0, 0, 0, "");
+    statusLabel_->SetWrap(TextWrap::WrapWord);
+    statusLabel_->size.height = Dimension::Auto();
+    statusLabel_->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+    statusLabel_->layoutItem.SetFlexBasis(Dimension::Px(0)).SetFlexGrow(1).SetFlexShrink(1);
     footer->AddChild(statusLabel_);
 
-    auto closeBtn = std::make_shared<UltraCanvasButton>("set-close", 0, 0, 100, 30);
-    closeBtn->SetText("Close");
-    closeBtn->size.width = Dimension::Px(100);
-    closeBtn->layoutItem.SetFlexShrink(0);
+    auto closeBtn = FlexButton("set-close", Tr("Close"), 100, 30);
     closeBtn->onClick = [this]() { CloseDialog(DialogResult::Close); };
     footer->AddChild(closeBtn);
     AddChild(footer);
@@ -266,7 +291,7 @@ void UltraAISettingsDialog::RebuildEndpointPicker(const std::string& selectId) {
     endpointPicker_->ClearItems();
     pickerIds_.clear();
 
-    endpointPicker_->AddItem(kNewEndpointLabel);
+    endpointPicker_->AddItem(NewEndpointLabel());
     pickerIds_.push_back("");   // index 0 => new
 
     int selectIndex = 0;
@@ -298,6 +323,7 @@ void UltraAISettingsDialog::LoadIntoEditor(const Endpoint* e) {
     if (baseUrlInput_) baseUrlInput_->SetText(e ? e->baseUrl : "");
     if (modelInput_)   modelInput_->SetText(e ? e->defaultModel : "");
     if (keyInput_)     keyInput_->SetText("");   // never surface stored keys
+    if (draftInput_)   draftInput_->SetText(e ? DraftTokensText(e->draftTokens) : "");
 
     // Offer the endpoint's previously-fetched models without re-querying.
     fetchedModels_ = e ? e->models : std::vector<Endpoint::DiscoveredModel>{};
@@ -319,16 +345,16 @@ void UltraAISettingsDialog::LoadIntoEditor(const Endpoint* e) {
         cb->SetChecked(e ? e->Supports(cap) : false);
     }
 
-    SetStatus(e ? "" : "Editing a new endpoint — fill in the form and Save.");
+    SetStatus(e ? std::string() : Tr("Editing a new endpoint — fill in the form and Save."));
 }
 
 void UltraAISettingsDialog::OnDelete() {
-    if (editingId_.empty()) { SetStatus("Nothing to delete."); return; }
+    if (editingId_.empty()) { SetStatus(Tr("Nothing to delete.")); return; }
     EndpointStore::Instance().Remove(editingId_);
     EndpointStore::Instance().Save();
     editingId_.clear();
     RebuildEndpointPicker("");
-    SetStatus("Endpoint deleted.");
+    SetStatus(Tr("Endpoint deleted."));
 }
 
 void UltraAISettingsDialog::OnSave() {
@@ -338,12 +364,17 @@ void UltraAISettingsDialog::OnSave() {
         if (const auto* item = providerDropdown_->GetSelectedItem()) provider = item->text;
     }
 
-    if (provider.empty()) { SetStatus("Pick a provider first."); return; }
+    if (provider.empty()) { SetStatus(Tr("Pick a provider first.")); return; }
 
     Endpoint e;
     auto& store = EndpointStore::Instance();
     if (!editingId_.empty()) {
         if (const auto* existing = store.FindById(editingId_)) e = *existing;
+    }
+    // Checked before anything is stored: the key goes into the vault below.
+    if (draftInput_ && !ParseDraftTokens(draftInput_->GetText(), e.draftTokens)) {
+        SetStatus(TrF("Tokens drafted ahead: a whole number from 0 to {0}, or empty.", kMaxDraftTokens));
+        return;
     }
     if (e.id.empty()) e.id = store.MakeId(name.empty() ? provider : name);
 
@@ -364,7 +395,7 @@ void UltraAISettingsDialog::OnSave() {
         auto stored = UltraVault::Put(
             e.VaultRef(), UltraVault::SecretValue::FromString(keyInput_->GetText()));
         if (!stored.IsOk()) {
-            SetStatus("Could not store the key: " + stored.message);
+            SetStatus(TrF("Could not store the key: {0}", stored.message));
             return;
         }
 #endif
@@ -373,13 +404,12 @@ void UltraAISettingsDialog::OnSave() {
 
     store.Upsert(e);
     if (!store.Save()) {
-        SetStatus("Saved in memory, but writing " + EndpointStore::ConfigPath() +
-                  " failed.");
+        SetStatus(TrF("Saved in memory, but writing {0} failed.", EndpointStore::ConfigPath()));
         return;
     }
     editingId_ = e.id;
     RebuildEndpointPicker(e.id);
-    SetStatus("Saved \"" + e.name + "\".");
+    SetStatus(TrF("Saved \"{0}\".", e.name));
 }
 
 void UltraAISettingsDialog::OnFetchModels() {
@@ -387,7 +417,7 @@ void UltraAISettingsDialog::OnFetchModels() {
 
     const std::string baseUrl = baseUrlInput_ ? baseUrlInput_->GetText() : "";
     if (baseUrl.empty()) {
-        SetStatus("Set a Base URL first (e.g. https://ai.ultraos.eu).");
+        SetStatus(Tr("Set a Base URL first (e.g. https://ai.ultraos.eu)."));
         return;
     }
 
@@ -405,7 +435,7 @@ void UltraAISettingsDialog::OnFetchModels() {
 #endif
 
     fetching_ = true;
-    SetStatus("Fetching models from " + baseUrl + "...");
+    SetStatus(TrF("Fetching models from {0}…", baseUrl));
 
     // Off the UI thread: a reachable server answers in well under a second, an
     // unreachable one blocks to the timeout — either way the window stays live.
@@ -415,13 +445,14 @@ void UltraAISettingsDialog::OnFetchModels() {
             if (!alive->load()) return;    // the dialog is gone
             fetching_ = false;
             if (!res.ok) {
-                SetStatus(res.error.empty() ? "Fetch failed." : res.error);
+                SetStatus(res.error.empty() ? Tr("Fetch failed.") : res.error);
                 return;
             }
             fetchedModels_ = res.models;
             PopulateModelDropdown();
-            SetStatus("Found " + std::to_string(res.models.size()) +
-                      " model(s) — pick one to set the model field.");
+            SetStatus(TrN("Found {n} model — pick it to set the model field.",
+                          "Found {n} models — pick one to set the model field.",
+                          static_cast<long long>(res.models.size())));
         };
         auto* app = UltraCanvasApplicationBase::GetCurrent();
         if (app) app->PostToUIThread(std::move(deliver));
@@ -448,7 +479,9 @@ void UltraAISettingsDialog::PopulateModelDropdown() {
 }
 
 void UltraAISettingsDialog::SetStatus(const std::string& text) {
-    if (statusLabel_) statusLabel_->SetText(text);
+    if (!statusLabel_) return;
+    statusLabel_->SetText(text);
+    statusLabel_->SetTooltip(text);   // whole, where a low screen leaves the message too little room
 }
 
 } // namespace UltraAIApp

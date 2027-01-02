@@ -10,16 +10,6 @@
 // or --plan it runs headless, which is what CI uses to smoke-test it, and
 // --create writes the project skeleton headless, which CI builds against
 // the SDK it just installed, so the skeleton is known to compile.
-// Version: 0.3.1 - --update-check and --update-sdk take the newest version that has this
-//                  machine's archive while the newest of all lacks it
-// Version: 0.3.0 - --update-check, --update-sdk <folder>, --update-project <folder>:
-//                  the newest SDK on the server (pub/LATEST), headless
-// Version: 0.2.3 - --assistant none: no AI assistant, no instruction file
-// Version: 0.2.2 - --step reaches 6 (Build); --page build
-// Version: 0.2.1 - --create <folder> (--name, --sdk) writes the skeleton headless
-// Version: 0.2.0 - --step <n>; --page maps the old names to steps
-// Version: 0.1.2 - --assistant <ai> chooses the assistant
-// Version: 0.1.1 - --page <name> opens the window on a page
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraCanvasStartWindow.h"
 
@@ -166,6 +156,11 @@ void PrintUpdate(const UltraCanvasStart::SdkUpdateCheck& check,
         std::printf("Newer SDK: %s\n", SdkDownloadUrl(profile.platform, offered, profile.architecture).c_str());
         std::printf("Matching UltraCanvasStart: %s\n",
                     StartAppDownloadUrl(profile.platform, offered, profile.architecture).c_str());
+        const std::string warning = SdkSystemWarning(profile);
+        if (!warning.empty()) {
+            std::fflush(stdout);   // in its place when both go to one file
+            std::fprintf(stderr, "Warning: %s\n", warning.c_str());
+        }
     }
 }
 

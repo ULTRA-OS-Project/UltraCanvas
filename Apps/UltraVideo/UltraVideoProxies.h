@@ -8,8 +8,6 @@
 //
 //   bin import ─ Want(clip) ─ queue ─ worker: VideoFX_CreateProxy ─ Pump() on
 //   the UI timer: onDone(clip) ─ the window plans the preview again
-// Version: 0.2.1
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

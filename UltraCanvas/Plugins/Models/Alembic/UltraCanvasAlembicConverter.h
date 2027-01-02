@@ -36,8 +36,6 @@
 // DCC will accept means matching a schema far more strictly than reading it;
 // a document that needs to leave this framework has OBJ, STEP and the rest.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

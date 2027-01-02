@@ -1,10 +1,5 @@
 // Plugins/UltraIM/irc/IrcConnection.cpp
 // A TCP (and TLS) connection to an IRC server, read and written by lines.
-// Version: 0.1.2 - the proxy by UltraNet_ResolveTunnelProxy: the system's web proxy carries the
-//                  connection where there is no SOCKS proxy, as it does Telegram's
-// Version: 0.1.1 - goes by UltraNet's answer (Timeout: quiet, an error: gone); no
-//                  SIGPIPE handling of its own (UltraNet raises none)
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "IrcConnection.h"

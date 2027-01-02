@@ -40,18 +40,6 @@
 #     UOS-Settings shows for them (media/images/desktop/layout-*.svg), in the
 #     sizes the page has at 100, 150 and 200 %: with rsvg-convert where there
 #     is one, else ImageMagick alone. Without either the page has the names.
-# Version: 0.3.0 - the desktop layout page's pictures
-# Version: 0.2.0 - --app <App>: the installer of one application on its own,
-#                  from the folder scripts/package-store-app.sh cut for it
-# Version: 0.1.4 - the Start menu lists every program with a desktop entry,
-#                  under its name - UltraDesktop and the other console-built
-#                  applications included - and GUI programs without one
-# Version: 0.1.3 - the folder and the output as absolute paths: makensis reads
-#                  a relative one from the .nsi file's folder, not from here
-# Version: 0.1.2 - makensis also from Program Files (the CI runners' NSIS)
-# Version: 0.1.1 - no Start-menu entry for UltraCanvasShellGuard
-# Version: 0.1.0
-# Last Modified: 2026-12-30
 set -e
 
 APP=""

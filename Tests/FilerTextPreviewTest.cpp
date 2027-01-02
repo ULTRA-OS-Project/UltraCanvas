@@ -4,9 +4,6 @@
 // paragraph, list item and table row, the head, scripts and hidden text left
 // out, every entity decoded - and a plain text file line for line. Writes its
 // files into a temporary folder.
-// Version: 1.1.0 - a .csv's separator is detected (';' too), a quoted cell keeps its line break
-// Version: 1.0.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

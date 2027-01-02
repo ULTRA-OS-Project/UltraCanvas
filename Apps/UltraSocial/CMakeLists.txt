@@ -4,7 +4,6 @@
 # credential vault, compose-once/adapt-per-network composer, and the
 # Mastodon / Bluesky / Telegram connectors over UltraNet (+ UltraNetOAuth2).
 # The GUI application arrives in a later phase on top of this target.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # The engine needs UltraDatabase (store), UltraNet (HTTP/OAuth2), and the
@@ -26,6 +25,7 @@ set(ULTRASOCIAL_ENGINE_SOURCES
     engine/UltraSocialConnector.cpp
     engine/UltraSocialPublisher.cpp
     engine/UltraSocialPaths.cpp
+    engine/UltraSocialPictures.cpp
     engine/UltraSocialSettings.cpp
     engine/connectors/UltraSocialMastodonConnector.cpp
     engine/connectors/UltraSocialBlueskyConnector.cpp
@@ -109,6 +109,12 @@ target_include_directories(UltraSocial PRIVATE
 target_link_libraries(UltraSocial PRIVATE UltraSocialEngine ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UltraSocial PRIVATE fmt::fmt)
+endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the picture of a post may be a drawing or a 3D model
+# (UltraCanvasFileLoader::LoadPictureAs).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraSocial PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 target_compile_features(UltraSocial PRIVATE cxx_std_20)
 # The version shown in the window title: the first line of

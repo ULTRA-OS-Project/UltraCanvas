@@ -143,8 +143,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    is protected). Both devices then show a six-digit number: if it is the
    same on both, say so on both, and the new device signs in as you. If it
    is not the same, say no - somebody may be between the two.
-   The new device receives your messages from then on, not the earlier
-   ones, and what you write on one device is on the others as yours. What
+   The new device receives your messages from then on - the earlier ones
+   it copies from another of your devices when you say so (*Your earlier
+   chats on a new device*, below) - and what you write on one device is on
+   the others as yours. What
    you do to a chat is, too: read on one device, it is read on the others;
    a message you delete for yourself, a chat you delete and somebody you
    block are gone or blocked on all of them. Nobody else is told any of
@@ -165,6 +167,33 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    they never see. *Settings > Networks > Devices* lists your devices on
    each of them, and *Manage* beside a device is what you can do about it
    from the device you are at.
+
+   **Your earlier chats on a new device.** Right after linking, the new
+   device asks *Copy your chats to this device?* - *Everything*, *The last
+   30 days* or *Not now*; later the same is under *Manage* beside the device
+   you are at. The chats come from another of your devices, directly from
+   device to device and never through the relay, so ChatCube has to be
+   running on both; after a break it goes on by itself, and the status line
+   says when no other device is there to give them. A message from before
+   comes with its small preview; its file is fetched from another of your
+   devices when you open it. A device that was switched off for longer than
+   the relay keeps a message (30 days) fetches what it missed the same way,
+   without being asked.
+   What was written before a device was linked is yours to give. Your main
+   device gives it unasked only in the first quarter of an hour after it
+   linked that device - you stood at both. Later, or when another of your
+   devices is the one that is asked, that device asks you first: *Let
+   "Laptop" copy your earlier chats?*, with how far back it asks; the device
+   that asked says that it waits for your answer there. *Allow* lets it copy
+   them, from then on without another question; *Don't allow* tells it no,
+   and it asks no more until you start the copy there again. Allow it only
+   if you asked for it on that device a moment ago: a linked device in
+   someone else's hands can then not fetch the chats from before it was
+   linked - log such a device out (below). The same question is in *Manage*
+   beside the device that asks, should you have closed it. What was written
+   since a device was linked was sent to it anyway, and it is given that
+   again without a question; a file of a message it has is fetched without
+   one too.
 
    **Taking a device out.** On the main device, *Manage > Remove* takes a
    linked device off your ID: it receives nothing more, and is told so the
@@ -214,10 +243,31 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    which is why ChatCube draws the words and takes none of your own.
    Recovery by your relay (below) is the other way back; both can be on.
 
+   **Your e-mail address comes first.** A ChatCube ID chats once its e-mail
+   address is confirmed: open the link in the e-mail your relay sent you.
+   Until then ChatCube says so over the chats, with *Send again* for a new
+   link and *Edit profile* to correct the address - and nothing is written,
+   called, added or joined on ChatCube's own network. The other messengers
+   work, what others send you arrives, and what you typed stays in the field.
+   ChatCube goes on by itself the moment the link is opened, on this device
+   or any other. It is the same after you change the address: the new one is
+   to be confirmed too. (Relay 1.20.0, and only one that can send e-mail.)
+
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
-   phone number by a code it texts - type it under that field. An e-mail
+   phone number by a code it texts - type it under that field. **A phone
+   number is confirmed only with a paid ULTRA OS Cloud plan** (relay 1.19.0):
+   an SMS costs whoever runs the relay money, and a relay that texts a code
+   to anybody is paid for by its operator to whoever asks often enough. Sign
+   in to your ULTRA OS Cloud account in *Settings > Networks > Cloud storage*
+   (on a computer; a phone cannot yet) and ChatCube shows the relay, each
+   time Edit profile opens, a pass your account signs - that it pays for a
+   plan, for this ChatCube ID, and nothing else about it. Until then the row
+   under the number says what is missing, with *See the plans* when your
+   account has none. One account stands for one ChatCube ID at a time, a
+   plan that ends takes a confirmed number away from nobody, and the relay
+   texts ten codes a month for one account at most. An e-mail
    or an SMS the relay could not send is said there, and in the status line
    after signing in: check the address or the number, or *Send again* later.
    With the
@@ -238,6 +288,35 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    no password and no authenticator on the new computer: those are each
    computer's to choose.
 
+   **Making an ID may take a moment.** A relay that was asked for many IDs
+   from your network (a school, or somebody making them by the thousand)
+   makes one only for a computer that solves a puzzle first - a third of a
+   second of computing as a rule, more the more IDs the network asked for.
+   ChatCube does it by itself while the sign-in page says it is connecting
+   (relay 1.19.0, [*UltraShield*](../../Server/ChatCubeRelay/README.md)). It
+   is not a test of you: no pictures, nothing to type.
+
+   **Without the mailbox: your phone number.** If you cannot read the address
+   any more, type your ID's confirmed phone number into *Recover my ChatCube
+   ID* instead (with `+` and the country's code): the relay texts the link.
+   A phone number can come into other hands - a carrier gives it to whoever
+   asks convincingly, and to its next customer - so confirming that link
+   does not hand the ID over at once. The relay waits a day. Meanwhile every
+   device signed in to the ID asks *Stop the recovery?*, and the ID's e-mail
+   address gets a link that stops it; the computer that asked says when the
+   ID arrives and signs in by itself then, also when ChatCube was closed in
+   between. If you are asked and it was not you, stop it and take the number
+   out of your profile: somebody else reads its SMS (relay 1.19.0,
+   [*By the phone number*](../../Server/ChatCubeRelay/README.md)).
+
+   You need not keep the page open for that day. Where there are other
+   messengers, *Close and keep waiting*, Escape or the window's x takes you
+   back to them and the recovery goes on: the notice over the chats says when
+   the ID arrives, and *Recover my ChatCube ID* there opens the window again
+   where it stood. *Cancel the recovery* gives it up - the ID does not come to
+   this computer then, and asking again starts another day. Should you find
+   your main device meanwhile, *Link this device* takes its place.
+
    **Your ID on a computer that is none of its devices.** An ID that was on
    two computers before devices had keys of their own (a copied data folder,
    an earlier recovery) has one of them as its main device: the one that
@@ -252,8 +331,21 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    another main device before, that one has the key too, so this works once
    none of your devices was connected for seven days; and if you have a
    logout confirmed by an authenticator, the page asks for its code. The chats on this computer, its
-   password and authenticator, and the messages that waited to be sent stay;
-   *Back to the chats* leaves it as it was.
+   password and authenticator, and the messages that waited to be sent stay.
+
+   Both open in a window of their own, beside the chats: the other messengers
+   stay in use while you wait for the link or type the pairing code. *Cancel*,
+   Escape or the window's x ends it at any step and leaves everything as it
+   was - but for a recovery by the phone number, which goes on without the
+   window (above). (On a phone the page takes the screen, with *Back to the
+   chats*.)
+
+   **No ChatCube ID on this computer, and other messengers on it** - the ID
+   was removed on your main device, say. Your other messengers' chats stay,
+   and sign in at the next start as well. The notice over them has the ways
+   to have an ID here again: *Link this device*, *Recover my ChatCube ID*, or
+   *Make a new ChatCube ID instead*, which is made on the first page, with
+   *Back to the chats* on it.
 3. **Copy** your ID and send it to the people who should reach you; paste
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
@@ -423,7 +515,29 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    the card opens the place in the browser; other programs show the text.
    The map and the search need tile.openstreetmap.org and
    nominatim.openstreetmap.org.
-6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
+6. **Your spelling is checked while you write** (on a computer; a phone's
+   keyboard does that itself): a misspelled word is underlined, and a right
+   click on it - or F7 - offers what was meant, *Add to Dictionary* and
+   *Ignore*. Code, addresses, @names, #tags and a command like `/join` are
+   left alone. The two controls are at the right end of the status line:
+   - **Auto-correct** corrects a misspelled word as soon as you typed the
+     space, comma or other mark after it, where there is no doubt what was
+     meant. It is off until you tick it. Ctrl+Z takes a correction back, and
+     that word is then left as you write it. The last word of a message that
+     you send with Enter right behind it is not corrected.
+   - **The language** beside it. *Auto: Deutsch (Germany)* is the language ChatCube
+     found you writing in: after about four words in another one it changes
+     by itself. A click on it opens the list; choose a language there and it
+     stays, shown without the *Auto*, until you choose *Detect Language
+     Automatically* again. The list also has *Check spelling*, to switch all
+     of it off, and the *Replacement List* of your own abbreviations, which
+     Auto-correct applies.
+
+   The languages are the dictionaries your computer has: those of Windows and
+   macOS, and on Linux the installed hunspell ones (`hunspell-de-de`, ...).
+   The words you add and the replacement list are shared with the other
+   ULTRA OS applications.
+   Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
    *Settings* below). **Up** in the empty field goes to your last message to
    change it (*Edit*, below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
@@ -485,7 +599,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    and a video's caption can be changed too, and taken away - in XMPP only
    until it was sent, in Signal while the file is on this computer; IRC has no
    editing. A change the messenger refuses is taken back, and the status line
-   says why. **Copy text** copies its words. A
+   says why. **Copy text** copies its words, and those of other messages
+   with them (below). A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). A picture also has **Copy picture**, which puts
    the picture itself on the clipboard to paste into another program, and
@@ -519,12 +634,13 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
    on a picture, a video, a song or a file - Download, which is *Save as*.
-   On a picture, Copy copies the picture; its words are *Copy text* in the menu.
+   **Copy** there puts the message's words on the clipboard at once. On a
+   picture it copies the picture; its words are *Copy text* in the menu.
 
-   **Copy** on a message's words (among those icons, and *Copy text* in the
-   menu) chooses messages the way Forward does, so that several can be
-   copied at once: a box appears beside every message, the one you asked on
-   ticked, and a click on another message ticks it or takes the tick away.
+   **Copy text** in a message's menu chooses messages the way Forward does,
+   so that several can be copied at once: a box appears beside every
+   message, the one you asked on ticked, and a click on another message
+   ticks it or takes the tick away.
    In the field's place a bar says how many are chosen, with a **Copy**
    button: it - or Enter, or Ctrl+C - puts the words of the messages ticked
    on the clipboard, and **×** or Escape stops with nothing copied. One
@@ -534,8 +650,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    that a stretch of a chat pasted elsewhere still says who said what. A
    message without words (a picture with no caption) cannot be ticked. Part
    of a message's words selected with the mouse is copied at once, as
-   before. *Settings > Handling > Copy messages* has a switch for each of
-   the two places: off, that Copy copies the one message at once.
+   before. With the switch in *Settings > Handling > Copy messages* off,
+   *Copy text* copies the one message at once, too.
 
    **Translate** in a message's menu shows it in your language, under its own
    words. It is off until you turn on *Translate messages* in *Settings >
@@ -582,9 +698,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    Escape stops choosing. Its **Forward** button opens a window over
    ChatCube that asks where they go: first the network, when more than one
    is signed in with chats (with one, that step is skipped); then that
-   network's chats, each with a box and a search over their names. Under
-   the list it shows what is forwarded, and a field adds a message of your
-   own, which goes after them. **Send** sends the messages chosen, in the
+   network's chats, each with a box and its picture, and a search over
+   their names. Under the list it shows what is forwarded, a picture beside
+   its words, and a field adds a message of your own, which goes after
+   them. **Send** sends the messages chosen, in the
    chat's order, to every chat ticked, and then your words; a file not on
    this computer yet is fetched first. They go as new messages from you:
    the networks are not told they were forwarded.
@@ -689,7 +806,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
 7. **Call** rings the open contact, **Video** makes it a video call (1:1;
    the buttons are off for groups and while not connected). A bar across
    the top shows the call: *Accept* / *Decline* when it rings here, *Mute*,
-   *Camera off* (video) and *Hang up* during it, with its duration. It
+   *Camera off* (video) and *Hang up* during it, with its duration. In a
+   narrow window its buttons are icons alone, *Hang up* the last to give up
+   its word; the tooltip says it, and a crossed-out microphone or camera is
+   one that is off. It
    rings on both sides until it is answered or over: the one called hears
    the ring and sees ChatCube come to the front, the caller hears the
    calling tone (*Settings > Calls and sounds*, below: the devices, the
@@ -851,9 +971,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    that came without a preview picture are fetched in the background to
    show one - never, up to 10 MB (the default), up to 50 MB or every video
    (one whose size the network does not say counts as large). *Handling >
-   Copy messages*: whether Copy chooses several messages before it copies -
-   one switch for the Copy icon over a message, one for *Copy text* in its
-   menu (both on by default). *Handling > Translation*: whether messages are
+   Copy messages*: whether *Copy text* in a message's menu chooses several
+   messages before it copies (on by default). *Handling > Translation*: whether messages are
    translated (off by default; *Translate* in a message's menu opens this
    page until it is on, and downloading a language turns it on), the language to translate into, and the languages
    loaded on this device, each to download or remove - English is always
@@ -1013,6 +1132,11 @@ build/chatcube-peer --data /tmp/bob --add <your ChatCube ID> --echo 600
 build/chatcube-peer --data /tmp/bob --picture bob.jpg --echo 600
 ```
 
+A relay that can send e-mail lets Bob chat once his address is confirmed: give
+it with `--email bob@example.org` beside `--create` and open the link - with
+`CHATCUBE_RELAY_OUTBOX` it is in that file - or start the relay with
+`CHATCUBE_RELAY_REQUIRE_EMAIL=0`. The relay above sends none and asks for none.
+
 Then add Bob's ID in ChatCube and write to him. He accepts whoever asks;
 with `--no-accept` he leaves them waiting. Added by him first, he is the one
 who asks: *Accept* is where the message field would be.
@@ -1063,6 +1187,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeLocationWindow.*` | Insert a location: Nominatim search, the map with its pin (UltraCanvasMapView), My position (UltraCanvasGeolocation); the location text and its parsing for the map cards |
 | `ui/ChatCubeTheme.*` | the look: the light and the dark theme, avatars, icons, the colours the views paint with |
 | `ui/ChatCubeSounds.*` | the ring, the calling tone, a call ended, a message in and out: each event's own sound made as a WAV, the choice per event, the thread that plays them |
+| `ui/ChatCubeSpelling.*` | the message field's spelling: the marks, Auto-correct, the language found or chosen, and their two controls at the status line |
 | `ui/ChatCubeCallDevices.*` | the microphones, speakers and cameras there are, the ones chosen handed to the calls, the microphone's echo test and the camera's picture |
 | `linked/ChatCubeLinkedProviders.*` | Android and iOS: the providers linked into the app, registered with UltraIM at start |
 | `android/`, `ios/` | the Android library's packaging, and the iOS app's notes |

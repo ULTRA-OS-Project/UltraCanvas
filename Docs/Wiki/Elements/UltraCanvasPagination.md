@@ -124,7 +124,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `infoTextColor` | `Color infoTextColor = Color(80, 80, 85, 255)` |  |
 | `cellSize` | `float cellSize = 32.0f` | Metrics square nav/number cell |
 | `cellSpacing` | `float cellSpacing = 4.0f` |  |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
 | `glyphSize` | `float glyphSize = 8.0f` |  |
 | `textPaddingH` | `float textPaddingH = 10.0f` | horizontal padding inside info / text cells |

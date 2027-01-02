@@ -1,23 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
-// Version: 0.15.0 - calls.<device>.id / .name, calls.to-front, calls.notify, sounds.<event>; alerts.sound is
-//                   still written (no sound for a message that came) for an older ChatCube
-// Version: 0.14.0 - cloud.large-files, cloud.delete-after-days, cloud.told
-// Version: 0.13.0 - handling.translate.offered, handling.translate.into
-// Version: 0.12.0 - handling.copy-messages.bar, handling.copy-messages.menu
-// Version: 0.11.0 - messages.markdown (words written in Markdown shown formatted)
-// Version: 0.10.0 - display.video-share (25 to 90 percent)
-// Version: 0.9.0 - handling.video-previews (never, 10mb, 50mb, always)
-// Version: 0.8.0 - handling.transfer-images (optimize, ask, original)
-// Version: 0.7.0 - ChatMarks under "chats.muted" too
-// Version: 0.6.0 - alerts.sound, alerts.desktop, alerts.taskbar
-// Version: 0.5.0 - the magnification glass (display.magnifier.*)
-// Version: 0.4.0 - features.<key> (field, menu, off) and features.emoji-set
-// Version: 0.3.1 - ChatMarks under "chats.pinned" and "chats.unread"
-// Version: 0.3.0 - the relay server (networks.relay)
-// Version: 0.2.0 - the look is system, light or dark
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"
@@ -120,6 +102,10 @@ void Settings::Load() {
     sendTyping = file.GetBool("messages.send-typing", defaults.sendTyping);
     showTyping = file.GetBool("messages.show-typing", defaults.showTyping);
     showMarkdown = file.GetBool("messages.markdown", defaults.showMarkdown);
+    spelling.check = file.GetBool("messages.spelling.check", defaults.spelling.check);
+    spelling.autoCorrect = file.GetBool("messages.spelling.auto-correct", defaults.spelling.autoCorrect);
+    spelling.autoLanguage = file.GetBool("messages.spelling.auto-language", defaults.spelling.autoLanguage);
+    spelling.language = file.GetString("messages.spelling.language", defaults.spelling.language);
     devices.microphone = LoadDevice(file, "microphone");
     devices.speaker = LoadDevice(file, "speaker");
     devices.ringer = LoadDevice(file, "ringer");
@@ -138,7 +124,6 @@ void Settings::Load() {
         file.GetString("handling.transfer-images", PictureTransferKey(defaults.pictureTransfer)));
     videoPreviews = VideoPreviewsFromKey(
         file.GetString("handling.video-previews", VideoPreviewsKey(defaults.videoPreviews)));
-    copyChoosesFromBar = file.GetBool("handling.copy-messages.bar", defaults.copyChoosesFromBar);
     copyChoosesFromMenu = file.GetBool("handling.copy-messages.menu", defaults.copyChoosesFromMenu);
     translateMessages = file.GetBool("handling.translate.offered", defaults.translateMessages);
     translateInto = file.GetString("handling.translate.into", defaults.translateInto);
@@ -171,6 +156,10 @@ bool Settings::Save() const {
     file.Set("messages.send-typing", sendTyping);
     file.Set("messages.show-typing", showTyping);
     file.Set("messages.markdown", showMarkdown);
+    file.Set("messages.spelling.check", spelling.check);
+    file.Set("messages.spelling.auto-correct", spelling.autoCorrect);
+    file.Set("messages.spelling.auto-language", spelling.autoLanguage);
+    file.Set("messages.spelling.language", spelling.language);
     SaveDevice(file, "microphone", devices.microphone);
     SaveDevice(file, "speaker", devices.speaker);
     SaveDevice(file, "ringer", devices.ringer);
@@ -184,7 +173,6 @@ bool Settings::Save() const {
     file.Set("alerts.taskbar", alertTaskbar);
     file.Set("handling.transfer-images", PictureTransferKey(pictureTransfer));
     file.Set("handling.video-previews", VideoPreviewsKey(videoPreviews));
-    file.Set("handling.copy-messages.bar", copyChoosesFromBar);
     file.Set("handling.copy-messages.menu", copyChoosesFromMenu);
     file.Set("handling.translate.offered", translateMessages);
     file.Set("handling.translate.into", translateInto);

@@ -13,13 +13,6 @@
 // Elements are matched by their local name, whatever prefix a part binds the
 // namespace to (c:, a:, cdr:, ns0:...).
 //
-// Version: 1.3.0 - surface charts (c:surfaceChart, RichChart::Kind::Surface); a bubble series' size
-//                  formula (DrawingMLSeriesSource::sizes)
-// Version: 1.2.0 - a workbook's chart: its series' cell references (c:f) written with their cached values
-//                  and read back (DrawingMLSeriesSource, ReadDrawingMLChartSources)
-// Version: 1.1.0 - WriteDrawingMLChart: a RichChart as a chart part (moved from the .docx writer)
-// Version: 1.0.0 - ReadDrawingMLChart and DrawingMLColor, moved out of the .docx reader
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -89,5 +82,24 @@ std::string WriteDrawingMLChart(const RichChart& chart, const std::vector<Drawin
 // lists them (every c:ser, with values or not); empty when the XML does not
 // parse.
 std::vector<DrawingMLSeriesSource> ReadDrawingMLChartSources(const std::string& chartXml);
+
+// ===== AN SVG PICTURE =====
+// Office keeps an SVG picture as two parts: a PNG copy, which the a:blip
+// names (r:embed) and every program draws, and the SVG itself, which the
+// blip's extension names (asvg:svgBlip in an a:ext of kDrawingMLSvgBlipUri)
+// and Office 2016 and later draw instead. The .docx, .xlsx and .pptx writers
+// write both (the copy: OfficeSvgPngCopy, UltraCanvasOfficeClipboard.h);
+// their readers take the SVG where a blip names one.
+//
+// doc-check: example
+//   std::string blip = "<a:blip r:embed=\"rId1\">" + DrawingMLSvgBlipExtension("rId2") + "</a:blip>";
+extern const char* const kDrawingMLSvgBlipUri;   // "{96DAC541-7B7A-43D3-8B79-37D633B846F1}"
+// What goes inside an a:blip to name the SVG of relationship `svgRelId`: its
+// a:extLst, declaring the asvg namespace (the part declares r:, as for the
+// blip's own r:embed).
+std::string DrawingMLSvgBlipExtension(const std::string& svgRelId);
+// The relationship of the SVG a blip's extension names; empty when it names
+// none. Any prefixes the file chose are read.
+std::string DrawingMLSvgBlipRelId(const tinyxml2::XMLElement* blip);
 
 } // namespace UltraCanvas

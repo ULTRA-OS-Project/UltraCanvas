@@ -2,19 +2,6 @@
 // The UltraDatabase manager: driver registry, named-connection registry with
 // lazy opening, and the public UltraDb_* entrypoints for queries, prepared
 // statements, transactions and migrations.
-// Version: 0.9.0 - the DuckDB driver
-// Version: 0.8.2 - ultradb_internal::IsDocumentStore, for the relay's server
-// Version: 0.8.1 - NextHandle: the asynchronous queries number their handles with the rest
-// Version: 0.8.0 - UltraDb_DocInsertBatch, and IUltraDbDocumentStore::InsertBatch's default
-// Version: 0.7.0 - the SQL Server and MongoDB drivers; the document calls (UltraDatabaseDocument.h);
-//                  the migrations table in the engine's own DDL (CreateVersionTableSql)
-// Version: 0.6.0 - SSH tunnels (UltraDatabaseTunnel.h): opened with a connection, closed with it;
-//                  the server's status for a monitor (UltraDb_ServerStatus)
-// Version: 0.5.0 - the MySQL / MariaDB driver, server administration (UltraDatabaseServer.h)
-// Version: 0.4.0 - statement observers (UltraDb_AddStatementObserver)
-// Version: 0.3.3 - Retired() is never destroyed: a close from an atexit handler wrote into it after its teardown
-// Version: 0.3.2 - the SQLite driver reports a statement's own changes only
-// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

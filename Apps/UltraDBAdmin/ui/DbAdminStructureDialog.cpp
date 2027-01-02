@@ -1,10 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminStructureDialog.cpp
-// Version: 0.6.0 - DuckDB's types
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - SQL Server types
-// Version: 0.3.0 - how a form works under its buttons
-// Version: 0.2.0 - MySQL / MariaDB types
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminStructureDialog.h"
 
@@ -72,8 +66,9 @@ std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int
 
 // How a form works, put under its buttons: the fields come first.
 std::shared_ptr<UltraCanvasLabel> MakeIntro(const std::string& id, const std::string& text) {
-    auto intro = CreateLabel(id, 0, 0, 0, 36, text);
+    auto intro = CreateLabel(id, 0, 0, 0, 0, text);
     intro->SetWrap(TextWrap::WrapWord);
+    GrowWithText(intro, 36);
     MessageInk(intro);
     intro->layoutItem.SetFlexShrink(0);
     return intro;
@@ -237,13 +232,15 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     typeLine->AddChild(common);
     AddFormRow(grid, CreateFormCaption("dbcType-caption", Tr("Type")), typeLine);
 
-    auto notNull = UltraCanvasCheckbox::CreateCheckbox("dbcNotNull", 0, 0, 300, 24,
+    auto notNull = UltraCanvasCheckbox::CreateCheckbox("dbcNotNull", 0, 0, 0, 24,
                                                        Tr("NOT NULL - every row has a value"), current.notNull);
+    notNull->SetLabelWrap(true);
+    GrowWithText(notNull, 24);
     form->notNull = notNull.get();
     AddFormRow(grid, CreateFormCaption("dbcNotNull-caption", Tr("Null")), notNull);
 
     auto defaultLine = CreateFormCellRow("dbcDefault-line", 8.0f, static_cast<int>(kRowHeight));
-    auto hasDefault = UltraCanvasCheckbox::CreateCheckbox("dbcHasDefault", 0, 0, 86, 24, Tr("Default"),
+    auto hasDefault = UltraCanvasCheckbox::CreateCheckbox("dbcHasDefault", 0, 0, 0, 24, Tr("Default"),
                                                           current.hasDefault);
     hasDefault->layoutItem.SetFlexShrink(0);
     form->hasDefault = hasDefault.get();
@@ -300,8 +297,10 @@ void ShowIndexDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, c
     auto name = CreateTextInput("dbiName", 0, 0, 0, kRowHeight);
     form->name = name.get();
     AddFormRow(grid, CreateFormCaption("dbiName-caption", Tr("Name")), name);
-    auto unique = UltraCanvasCheckbox::CreateCheckbox("dbiUnique", 0, 0, 340, 24,
+    auto unique = UltraCanvasCheckbox::CreateCheckbox("dbiUnique", 0, 0, 0, 24,
                                                       Tr("UNIQUE - no two rows share a key"), false);
+    unique->SetLabelWrap(true);
+    GrowWithText(unique, 24);
     form->unique = unique.get();
     AddFormRow(grid, CreateFormCaption("dbiUnique-caption", Tr("Kind")), unique);
     dialog->AddChild(grid);

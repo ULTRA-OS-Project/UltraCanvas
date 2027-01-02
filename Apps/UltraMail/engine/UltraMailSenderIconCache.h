@@ -30,12 +30,6 @@
 //
 // No icon is a normal state, not an error: the badge falls back to the brand's
 // monogram in the brand's own colour, or to the sender's initial.
-// Version: 0.3.0 - finding a website's icon moved to UltraNet (UltraNetSiteIcon.h), which UltraDesktop uses too
-// Version: 0.2.0 - lazy, background fetching (Request, SetReadyHandler, a
-//                  loader thread), website icons (SiteIconKey,
-//                  SetSiteIconsEnabled, SetPageFetcher),
-//                  IconForKey / Store by key
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

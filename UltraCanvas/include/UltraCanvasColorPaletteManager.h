@@ -36,16 +36,6 @@
 // UltraCanvasTextInput, the pickers UltraCanvasColorPicker
 // (SetShowBackgroundColor(false)).
 //
-// Version: 1.3.0 - ColorPaletteManagerStyle::FromTheme, ApplyTheme: the manager follows the theme; a
-//                  SetManagerStyle by hand stops the following
-// Version: 1.2.0 - Make/Register descriptor: "color-palette-manager" in the element registry, bundled or as a runtime module
-// Version: 1.1.0 - the gallery is the "Palette manager" with a title bar to
-//                  drag it by; "Add palette" and the user's own palettes;
-//                  the hovered swatch floods the rows (onColorHovered); the
-//                  small presets have 16 colours, a full row; Game Boy,
-//                  PICO-8 and VGA 16 are gone
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -99,7 +89,7 @@ struct ColorPaletteManagerStyle {
     Color cardBorder       = Color(229, 231, 235, 255);
     Color titleText        = Color(17, 24, 39, 255);
     Color mutedText        = Color(107, 114, 128, 255);
-    float popupRadius      = 8.0f;
+    float popupRadius      = ThemeRadius::Surface;
     float fontSize         = 11.0f;
 
     // The entry editor's picker; the host's own picker style fits best.

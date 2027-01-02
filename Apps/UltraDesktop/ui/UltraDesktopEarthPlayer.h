@@ -16,8 +16,6 @@
 // A click on the picture opens it in large in UltraViewer (OpenLarge). The
 // player does not take the press: the board does, which moves the card with
 // it, and says so when the press moved nothing (IsOnPicture).
-// Version: 0.2.0 - the picture in large in UltraViewer (OpenLarge)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -4,9 +4,6 @@ decided, a release submitted and decided, an app suspended, a report
 handled. Every one of them is a row in the audit log, and every one that
 can change what is public asks for the catalog again (catalog.py, which
 publishes only when the content changed).
-
-Version: 0.3.0 - edit_package: a package corrected while its release is the publisher's
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -16,10 +13,11 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from . import catalog
-from .models import App, AuditEntry, Package, Publisher, PublisherMember, Release, Report, TermsVersion
+from .models import App, AuditEntry, DownloadDay, Package, Publisher, PublisherMember, Release, Report, TermsVersion
 from .packages import entry_in_archive, remove_if_unused, stored_names
 
 log = logging.getLogger(__name__)
@@ -27,6 +25,19 @@ log = logging.getLogger(__name__)
 
 class Refused(Exception):
     """A change the state does not allow; the message is for the person."""
+
+
+def downloaded(package: Package) -> None:
+    """One more download of a package: in its total, in its app's, and in
+    the count of the day (UTC). In one statement each, so that two at the
+    same moment are two."""
+    Package.objects.filter(pk=package.pk).update(downloads=F("downloads") + 1)
+    App.objects.filter(pk=package.release.app_id).update(downloads=F("downloads") + 1)
+    day = DownloadDay.objects.filter(app_id=package.release.app_id, day=timezone.now().date(), os=package.os)
+    if day.update(count=F("count") + 1):
+        return
+    DownloadDay.objects.bulk_create([DownloadDay(app_id=package.release.app_id, day=timezone.now().date(), os=package.os)], ignore_conflicts=True)   # the first of the day, or both firsts
+    day.update(count=F("count") + 1)
 
 
 def audit(actor, action: str, target_kind: str, target: str, **detail) -> AuditEntry:
@@ -60,6 +71,14 @@ def notify(publisher: Publisher, subject: str, text: str) -> None:
 
 
 # ---------------------------------------------------------------- publishers
+
+def _verification():
+    """Who a publisher is, as UltraVerify confirmed it (it asks this module
+    for the audit log)."""
+    from . import verification
+
+    return verification
+
 
 def membership_of(user) -> PublisherMember | None:
     if not getattr(user, "is_authenticated", False):
@@ -124,6 +143,8 @@ def decide_publisher(publisher: Publisher, actor, action: str, message: str = ""
         raise Refused(f"A publisher that is {publisher.get_state_display().lower()} cannot be decided this way.")
     if needs_message and not message.strip():
         raise Refused("Say why: the publisher reads it.")
+    if action == "approve" and (unverified := _verification().missing(publisher)):
+        raise Refused(unverified)
     before = publisher.state
     if publisher.advertiser_only:
         # An advertiser that applied to publish: accepted, it is a publisher
@@ -197,6 +218,8 @@ def submit_release(release: Release, user) -> Release:
         raise Refused("The publisher account is not approved.")
     if publisher.terms_due():
         raise Refused("Accept the publisher terms in force first.")
+    if release.app.first_published is None and _verification().overdue(publisher):
+        raise Refused("A new app waits until the publisher is verified: see Verification in the console. Updates of what is published go through.")
     if not release.editable:
         raise Refused(f"A release that is {release.get_state_display().lower()} cannot be sent for review.")
     problems = listing_problems(release.app) + release_problems(release)
@@ -335,6 +358,17 @@ def set_app_featured(app: App, actor, featured: bool) -> App:
     audit(actor, "app.feature" if featured else "app.unfeature", "app", app.app_id)
     republish(actor)
     return app
+
+
+def report_names(reports) -> dict[int, str]:
+    """What each report is about, by its name: a report's target is an
+    app's id, a review's "<app id>/<number>" or a publisher's address, which
+    says little to whoever reads the list. What is not there any more, and
+    an ad's target, stands as it was written."""
+    rows = list(reports)
+    apps = dict(App.objects.filter(app_id__in={r.target.partition("/")[0] for r in rows if r.target_kind in ("app", "release", "review")}).values_list("app_id", "name"))
+    publishers = dict(Publisher.objects.filter(slug__in={r.target for r in rows if r.target_kind == "merchant"}).values_list("slug", "name"))
+    return {r.pk: (publishers if r.target_kind == "merchant" else apps).get(r.target if r.target_kind == "merchant" else r.target.partition("/")[0]) or r.target for r in rows}
 
 
 @transaction.atomic

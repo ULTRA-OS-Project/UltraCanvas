@@ -5,7 +5,6 @@
 // answer comes back through the service verbatim, so the exchange and the
 // refresh parse it with UltraNet_OAuth2ParseTokenResponse as the direct
 // flow does.
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraNet/UltraNetOAuth2Service.h"
 #include "UltraNet/UltraNetHttp.h"

@@ -1,128 +1,4 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
-// Version: 0.17.0 - every text goes through Tr; a failed check says why in the reader's language
-//                  (ReasonOf), with the network's own words under the connection details
-// Version: 0.16.0 - an account just added asks, once it is connected, whether all its folders
-//                  are to be downloaded in the background (AskFolderDownload), and does so
-//                  one after the other behind the inbox (ContinueFolders); its threads
-//                  are counted, and end before the program does (StartWorker, StopDownloads)
-// Version: 0.15.0 - an account just added can be used while its mail comes in: the folder tree
-//                  shows its folders at once, a check brings the newest messages' text only
-//                  and the older mail follows in the background (ContinueHistory), and
-//                  clicking its tile or inbox does not start the download a second time;
-//                  the messages around the one being read are fetched ahead (PrefetchBodies)
-// Version: 0.14.1 - the sender icons are fetched by UltraNet (UltraNetSiteIcon.h)
-// Version: 0.14.0 - an unsent message is kept in the Drafts folder on this computer when its
-//                   window is closed with Yes (KeepDraft), and opened from there again; the
-//                   compose window's spelling settings are remembered; a new folder of a JMAP
-//                   account keeps its name as typed
-// Version: 0.13.1 - the compose, message source, Contacts and Outbox windows open over the window
-//                   they were opened from, on its monitor
-// Version: 0.13.0 - a message being deleted shows it in the list at once (red, MarkDeleting) and
-//                   leaves it as the server confirms it: RunMailboxAction's onStart / onFailure,
-//                   RunMessagesAction's eachDone
-// Version: 0.12.0 - several messages selected in the list deleted, moved, marked as spam or
-//                   as read together (RunMessagesAction): one connection, one refresh
-// Version: 0.11.2 - the quit-during-transfers dialog in whole translated sentences
-// Version: 0.11.1 - "Always from this sender" (pictures) keeps a no-reply address with a
-//                   code per message as one sender (SenderLists::Normalize)
-// Version: 0.11.0 - the look follows a change of the theme while UltraMail is open: a theme
-//                   change handler (ApplyLook) styles every open window again
-// Version: 0.10.1 - Settings > Display > Email warnings reach the reading pane's warning strip
-// Version: 0.10.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.9.44 - an earlier version's body directories moved to the case-safe layout at start
-// Version: 0.9.43 - a sent message is reported in a popup window or in the status
-//                  bar (Settings > Handling > Email send notification)
-// Version: 0.9.42 - Import: .eml, .emlx and Outlook .msg files into the folder on show
-//                  (uploaded to the server, synced back); an attachment that is a
-//                  program or script is never opened, only offered to be saved
-// Version: 0.9.41 - Mail security per account (the security dialog: Account Settings and
-//                  after adding an account); new messages start as it says
-// Version: 0.9.40 - the account bar's counters filter the list (New today, all
-//                  unread mail, Waiting for reply); a click on the rest of the
-//                  card, or "Show all emails" under it, shows all mail again
-// Version: 0.9.39 - the compose window opens wide enough for its toolbar in
-//                  one row; Settings > Reading > Attachments reaches the reading
-//                  pane and the compose windows
-// Version: 0.9.38 - a recipient suggestion's menu: Edit contact, Delete address,
-//                  Set as SPAM; blocked senders are not suggested; Edit contact
-//                  (here and for a message's sender) edits that address; a
-//                  deleted address is forgotten; a known service is collected
-//                  only with its domain proven; Contacts > Other > Remove
-//                  collected contacts; services collected also from bodies
-//                  downloaded later (CollectServices, CollectServiceOf)
-// Version: 0.9.37 - the new-mail notification carries where its click leads
-//                   (launch), and UltraMail is the activator of its Windows
-//                   toasts, so a click opens the mail after the broker host
-//                   quit or with UltraMail closed
-// Version: 0.9.36 - the quit question says that what an upload to an FTP or
-//                   SFTP account sent is removed the next time it is used
-// Version: 0.9.35 - the last-window test is the framework's
-//                   (UltraCanvasApplicationBase::ClosingEndsApplication)
-// Version: 0.9.34 - quitting while a cloud upload or download runs asks first
-//                   ("An upload is still running — quit anyway?")
-// Version: 0.9.33 - the cloud stores and service are shared, and the compose
-//                   window gets the shared service for the cloud link picker
-// Version: 0.9.32 - after the computer was switched on (the last connection to a
-//                   mail server more than ten minutes old), the alerts of failed
-//                   background checks wait for Settings > Mail > Connection's
-//                   period, and the accounts held back are checked again after it
-// Version: 0.9.31 - a password typed on the server settings page drops stored
-//                   OAuth tokens, so the account switches to it
-// Version: 0.9.30 - trusted and blocked senders: set at start, changed from the
-//                   sender menus or Settings, the changed senders' mail judged
-//                   again; a trusted sender's pictures load like a contact's
-// Version: 0.9.29 - Settings > Spam/scam warnings: the scan's options set at start
-//                   and on a change, which has the stored verdicts judged again
-// Version: 0.9.28 - the window first: only what the first frame shows is done
-//                   before it (the mail list and the selected message);
-//                   the mail plug-ins, the vault, the cloud accounts, the
-//                   cache pruning and the first check follow (FinishStartup)
-// Version: 0.9.27 - the timing trace: the stages of the start and of an account
-//                   switch, the mail checks, and the frames that follow, with
-//                   their times, on the console and in trace.log
-// Version: 0.9.26 - new mail puts a notification on screen through UltraMessage
-//                   (Settings > Display > Notifications); a click on it opens
-//                   the mail
-// Version: 0.9.25 - sender icons are fetched by the icon cache's loader when the list
-//                   paints a row that lacks one (no longer on the sync worker);
-//                   website icons (Settings > Privacy > Sender icons)
-// Version: 0.9.24 - how often new mail is checked comes from Settings > Mail > New
-//                   mail (20 seconds to 10 minutes); an account still syncing is
-//                   not synced a second time beside it
-// Version: 0.9.23 - the senders of a sync's new mail go into the address book in one
-//                   transaction (CollectSenders), not a search and a commit each
-// Version: 0.9.22 - recipient suggestions ranked by how often - and how lately - each
-//                   address is written to
-// Version: 0.9.21 - the compose window's To / Cc / Bcc complete from the address book
-// Version: 0.9.20 - a mailto: link's cc and bcc go into the new message
-// Version: 0.9.19 - a clicked mail address in a message opens a new message to it
-// Version: 0.9.18 - Settings > Display > Links: a link's address in the status line or
-//                   as a tooltip (ApplyLinkDisplay)
-// Version: 0.9.17 - the status line lists a message's links (summary, every link in
-//                   its tooltip) and shows where the link under the pointer goes
-// Version: 0.9.16 - Edit and Delete in the Outbox window wait for a running
-//                   send instead of refusing; a Drafts copy that cannot be
-//                   deleted now is deleted by a later pass
-// Version: 0.9.15 - the Outbox window: the waiting messages with Send now,
-//                   Edit and Delete (toolbar "Outbox (N)"); a sent message
-//                   is filed in the Sent folder; outbox work runs in one queue
-// Version: 0.9.14 - Send queues the message, closes the compose window and sends
-//                   in the background, keeping a copy in Drafts until it has
-//                   gone out; a message not sent is reported with Retry and
-//                   tried again by itself (OutboxRetryClock)
-// Version: 0.9.13 - a compose window per message: each has its own view, so a
-//                   second one no longer takes over the first one's buttons
-// Version: 0.9.12 - a signature per account (Account Settings > Signature): put
-//                   into new mail, replies and forwards
-// Version: 0.9.11 - and right after the computer wakes from sleep (WakeDetector)
-// Version: 0.9.10 - new mail is fetched right after start, not five minutes later
-// Version: 0.9.9 - a Settings window (gear at the right end of the toolbar, as in
-//                  UltraFiler): layout, HTML / plain text, text size, remote-image
-//                  policy with trusted websites, sender icons
-// Version: 0.9.8 - replies and forwards of HTML mail keep the formatting
-// Version: 0.9.7 - the vault auto-unlocks with a local device key (Thunderbird-
-//                  style, no master-password prompt); old vaults migrate once
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailApp.h"
 #include "UltraMailHeaderText.h"
@@ -537,7 +413,7 @@ void UltraMailApp::FinishStartup() {
     // device key for a caller that did not open it first. A vault with a
     // Primary Password nobody typed stays locked until an action asks.
     step.emplace("Unlock the credential vault with the device key", 0);
-    if (vault_.TryAutoUnlock()) MigrateCloudSecrets();
+    if (vault_.TryAutoUnlock()) VaultOpened();
     step.reset();
     Trace::Line("vault " + std::string(vault_.IsUnlocked() ? "unlocked" : "locked") +
                 "; IMAP plug-in " + (ImapPlugin() ? "loaded" : "missing") +
@@ -4522,6 +4398,27 @@ void UltraMailApp::EditFromOutbox(int64_t id) {
     RefreshOutbox();
 }
 
+AccountHoldings UltraMailApp::Holdings() { return { store_, drafts_, outbox_, vault_, mailDir_ }; }
+
+void UltraMailApp::VaultOpened() {
+    MigrateCloudSecrets();
+    // No mail check has run yet that could write something back: each needs
+    // the vault.
+    const bool firstSearch = store_.HasUnknownRemovals();
+    const int waiting = OutboxPending();
+    for (const std::string& left : FinishAccountRemovals(Holdings()))
+        Trace::Line("Of a removed account there is still: " + left);
+    if (OutboxPending() != waiting) RefreshOutbox();
+    // Earlier versions kept a removed account's place in the account bar too.
+    if (firstSearch && !store_.HasUnknownRemovals()) {
+        const auto gone = [this](const std::string& id) {
+            return std::none_of(accounts_.begin(), accounts_.end(),
+                                [&id](const Account& a) { return a.accountId == id; });
+        };
+        if (std::erase_if(prefs_.accountOrder, gone) > 0) prefs_.Save(prefsPath_);
+    }
+}
+
 // Earlier releases kept the cloud account secrets in obfuscated files under
 // <data dir>/cloud-vault (UltraCloud's old FileSecretStore). They belong in
 // the mail vault; carry them across once it is open and drop the files.
@@ -4960,7 +4857,7 @@ void UltraMailApp::EnsureVaultUnlocked(std::function<void()> onUnlocked,
     // also creates a fresh vault on first run. A vault with a Primary Password
     // (no device key) falls through to the dialog below.
     if (errorText.empty() && vault_.TryAutoUnlock()) {
-        MigrateCloudSecrets();
+        VaultOpened();
         if (onUnlocked) onUnlocked();
         return;
     }
@@ -4978,7 +4875,7 @@ void UltraMailApp::EnsureVaultUnlocked(std::function<void()> onUnlocked,
                     // still beside the vault is a stale one (a change that was
                     // interrupted), and goes.
                     if (!vault_.NeedsPassphrase()) vault_.ForgetDeviceKey();
-                    MigrateCloudSecrets();
+                    VaultOpened();
                     if (onUnlocked) onUnlocked();
                     return;
                 case VaultStatus::WrongPassphrase:
@@ -5177,14 +5074,17 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
     if (email.empty()) return;   // already gone / unknown id
 
     UltraCanvas::UltraCanvasWindowBase* parent = window_ ? window_.get() : nullptr;
-    int kept = 0;
+    int kept = 0, waiting = 0;
     drafts_.Count(accountId, kept);
+    outbox_.PendingCount(accountId, waiting);
     UltraCanvasAlert::Confirm(
         TrF("Remove {0}?", email) + "\n\n"
         + Tr("This deletes the mail downloaded to this "
              "computer for the account. Mail on the server is not affected.")
         // Nowhere else, unlike the mail: said before it is gone.
-        + (kept > 0 ? "\n\n" + Tr("Its drafts kept on this computer are deleted as well.") : std::string()),
+        + (kept > 0 ? "\n\n" + Tr("Its drafts kept on this computer are deleted as well.") : std::string())
+        + (waiting > 0 ? "\n\n" + Tr("Its messages waiting in the outbox are deleted as well and will not be sent.")
+                       : std::string()),
         Tr("Remove account"),
         [this, accountId, email, parent](bool confirmed) {
             if (!confirmed) return;
@@ -5192,35 +5092,35 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
             // Stop future background syncs for the account first. An in-flight
             // sync worker (syncsInFlight_) still holds valid workerStore_/mailDir_
             // references; at worst it re-inserts a few rows after this, which
-            // the next removal (or a restart) clears — acceptable here.
+            // the next start deletes (VaultOpened) — acceptable here.
             scheduler_.Remove(accountId);
             StopHistory(accountId);
             offline_.Reached(accountId);   // and its held-back network failure
             connection_.erase(accountId);
+            accountError_.erase(accountId);
 
-            // Forget the stored password / OAuth tokens. Best-effort: these are
-            // no-ops when the vault is locked, and the leftover encrypted
-            // entries are harmless (overwritten if the address is re-added).
-            vault_.Remove(accountId);
-            vault_.RemoveOAuthTokens(accountId);
-
-            // Delete the messages, folders and account row in one transaction.
-            if (UltraDbResult rm = store_.RemoveAccount(accountId); !rm) {
-                AlertError(parent, Tr("The account could not be removed."), DetailLine(rm));
+            // Its mail, drafts, outbox messages, message files and everything
+            // the vault holds for it. What cannot go now (a locked vault)
+            // goes the next time the vault opens.
+            const AccountRemoval removal = RemoveAccountData(Holdings(), accountId);
+            if (!removal.result) {
+                AlertError(parent, Tr("The account could not be removed."), DetailLine(removal.result));
                 return;
             }
+            for (const std::string& left : removal.left)
+                Trace::Line("Of the removed account " + accountId + " there is still: " + left);
 
-            // ... and its unsent drafts.
-            if (UltraDbResult rm = drafts_.RemoveAccount(accountId); !rm)
-                Trace::Line("The drafts of " + accountId + " could not be deleted: " + DetailLine(rm));
+            // Nothing waits any more: the automatic retries end.
+            if (OutboxPending() - outbox_.HeldCount() <= 0 && OutboxWithdrawn() == 0) outboxRetry_.Succeeded();
+            RefreshOutbox();
 
-            // Delete the downloaded mail bodies (mailDir_/<accountId>/…).
-            std::error_code ec;
-            std::filesystem::remove_all(PathFromUtf8(mailDir_) / PathFromUtf8(accountId), ec);
+            // Its place in the account bar: the id is made from the address.
+            if (std::erase(prefs_.accountOrder, accountId) > 0) prefs_.Save(prefsPath_);
 
             // Drop the selection; Refresh() re-selects the first account left.
             if (selectedAccount_ == accountId) selectedAccount_.clear();
             Refresh();
+            ShowAccountStatus();   // of the account on screen now, not of the removed one
 
             AlertSuccess(parent, TrF("{0} was removed.", email));
         },

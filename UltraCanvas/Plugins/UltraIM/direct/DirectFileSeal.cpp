@@ -1,7 +1,5 @@
 // Plugins/UltraIM/direct/DirectFileSeal.cpp
 // ChatCube Direct - a large file encrypted from the disk to the disk
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectFileSeal.h"

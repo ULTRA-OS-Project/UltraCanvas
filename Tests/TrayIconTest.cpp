@@ -12,8 +12,6 @@
 //   - a new tooltip and a new menu reach the host;
 //   - Hide takes the icon away, Show brings it back, and a notification area
 //     that starts again (a desktop restarting) gets the icon by itself.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrayIcon.h"

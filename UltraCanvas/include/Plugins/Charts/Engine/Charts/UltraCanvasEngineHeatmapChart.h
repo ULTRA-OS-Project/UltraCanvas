@@ -13,9 +13,6 @@
 // matches the cells. Hover outlines a cell and shows its row, column and
 // value through the engine's hit regions.
 //
-// Version: 1.1.0 - ChartHeatmapCellShape::Hexagon (hexagonal heatmap)
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -8,12 +8,6 @@
 // holds names a server chose - so a name with a tab or a newline in it must
 // come back as itself, and a damaged file must cost the listing it damaged,
 // never the start-up.
-// Version: 1.3.0 - the drives' thumbnails: which local file an upload came from
-//                  (UltraFilerRemoteThumbnails.h), kept between runs; a preview copy found
-// Version: 1.2.0 - when a listing is asked for again (RemoteListingOutdated)
-// Version: 1.1.0 - which partial preview copies the cache's sweep removes
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #include "UltraFilerRemoteCache.h"
 #include "UltraFilerRemoteThumbnails.h"

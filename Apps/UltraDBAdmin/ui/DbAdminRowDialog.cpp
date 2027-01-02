@@ -1,9 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminRowDialog.cpp
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - how the form works under its buttons
-// Version: 0.3.0 - a staged new row opened again with its values
-// Version: 0.2.0 - a field per type, NULL / Default / a value function per column, checked before staging
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminRowDialog.h"
 
@@ -267,11 +262,12 @@ void ShowRowDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema& tabl
     buttons->AddChild(save);
     dialog->AddChild(buttons);
     // How the form works, under the buttons: the fields come first.
-    auto intro = CreateLabel("dbrIntro", 0, 0, 0, 36,
+    auto intro = CreateLabel("dbrIntro", 0, 0, 0, 0,
                              adding ? Tr("Each column takes a value, NULL, its default or one of the database's "
                                          "functions. An empty field is empty text.")
                                     : Tr("The change is staged: Commit in Browse writes it, Revert drops it."));
     intro->SetWrap(TextWrap::WrapWord);
+    GrowWithText(intro, 36);
     MessageInk(intro);
     intro->layoutItem.SetFlexShrink(0);
     dialog->AddChild(intro);
@@ -295,8 +291,9 @@ void ShowSqlPreview(UltraCanvasWindowBase* parent, const std::string& title, con
     dialog->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(16);
 
-    auto label = CreateLabel("dbpIntro", 0, 0, 0, 40, intro);
+    auto label = CreateLabel("dbpIntro", 0, 0, 0, 0, intro);
     label->SetWrap(TextWrap::WrapWord);
+    GrowWithText(label, 40);
     label->layoutItem.SetFlexShrink(0);
     dialog->AddChild(label);
 

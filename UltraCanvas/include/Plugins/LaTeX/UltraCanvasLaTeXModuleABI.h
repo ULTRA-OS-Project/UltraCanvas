@@ -10,8 +10,6 @@
 // the factory signatures. The loader refuses a module whose reported version
 // differs.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

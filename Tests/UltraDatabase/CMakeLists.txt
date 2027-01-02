@@ -72,5 +72,7 @@ target_link_libraries(UltraDatabaseDuckdbExit PRIVATE UltraDatabase)
 add_test(NAME UltraDatabaseDuckdbExit COMMAND UltraDatabaseDuckdbExit)
 add_test(NAME UltraDatabaseDuckdbExitHandler COMMAND UltraDatabaseDuckdbExit handler)
 add_test(NAME UltraDatabaseDuckdbExitBeginning COMMAND UltraDatabaseDuckdbExit beginning)
-set_tests_properties(UltraDatabaseDuckdbExit UltraDatabaseDuckdbExitHandler UltraDatabaseDuckdbExitBeginning PROPERTIES
+add_test(NAME UltraDatabaseDuckdbExitWorking COMMAND UltraDatabaseDuckdbExit working)
+set_tests_properties(UltraDatabaseDuckdbExit UltraDatabaseDuckdbExitHandler UltraDatabaseDuckdbExitBeginning
+                     UltraDatabaseDuckdbExitWorking PROPERTIES
     SKIP_RETURN_CODE 77 TIMEOUT 120)

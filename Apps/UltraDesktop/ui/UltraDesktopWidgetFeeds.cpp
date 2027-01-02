@@ -1,29 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
-// Version: 0.16.0 - Asia and Australia as a map, put together from the tiles of JMA's (JmaMap); the disc of
-//                  the same satellite is "asia-globe"
-// Version: 0.15.0 - one moment's picture of the Earth in large (FetchLargeEarthPicture)
-// Version: 0.14.1 - a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse
-//                  half a browser's; one that refuses it is not a wrong key
-// Version: 0.14.0 - the daily rates of the European Central Bank and of other central banks; a
-//                  cryptocurrency's change over the last 24 hours
-// Version: 0.13.0 - a currency's day against the close in New York, and each past rate on the day it closed
-// Version: 0.12.0 - Europe and Africa as a globe, from straight above it; a news feed's logo, found by
-//                  UltraNet and kept in the cache folder
-// Version: 0.11.0 - Asia and Australia is a globe: shown whole as a background, asked for in its one size
-// Version: 0.10.0 - the Earth over Europe alone and over India and the Middle East, with coastlines;
-//                  pictures as large as a screen, which take the services longer
-// Version: 0.9.0 - the Earth's pictures over Europe and Africa (EUMETSAT) and Asia and Australia (JMA)
-// Version: 0.8.0 - the CO2 level of every year since 1880
-// Version: 0.7.0 - commodities, pictures of the Earth from NASA's GIBS, the CO2 level from NOAA
-// Version: 0.6.1 - the day's change over one day when Yahoo has no close for it yet; futures
-//                  against their settlement
-// Version: 0.6.0 - stock indexes: the list the board offers, the closes' days, the month's change
-// Version: 0.5.0 - ULTRA OS News: the pinned posts' covers fetched with the feed
-// Version: 0.4.0 - ULTRA OS News: the store server's JSON (ParseUltraNews, FetchUltraNews)
-// Version: 0.3.0 - air quality from Open-Meteo's air quality API
-// Version: 0.2.0 - Finnhub beside Yahoo, each the other's fallback; FetchBody takes headers
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetFeeds.h"
@@ -42,6 +18,7 @@
 #include "UltraNet/UltraNetCookieJar.h"   // SiteOf
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetSiteIcon.h"
+#include "UltraNet/UltraNetResultText.h"
 #endif
 
 #include <algorithm>
@@ -1488,11 +1465,11 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
     UltraNetResponse response;
     const UltraNetResult result = UltraNet_HttpRequest(request, response);
     if (!response.IsComplete()) {
-        error = response.transferError;
+        error = UltraNet_FailureText(response);
         return {};
     }
     if (!result && result.code != UltraNetResultCode::HttpError) {
-        error = result.message.empty() ? Tr("No answer from the server") : result.message;
+        error = result.message.empty() ? Tr("No answer from the server") : UltraNet_FailureText(result);
         return {};
     }
     // Only a request that carries a key can have a wrong one.
@@ -1675,7 +1652,7 @@ bool FetchTiles(const std::vector<std::string>& urls, std::vector<std::string>& 
                     answers->files[i] = response.GetBodyAsString();
                 } else {
                     answers->missing = true;
-                    if (!response.IsComplete()) answers->error = response.transferError;
+                    if (!response.IsComplete()) answers->error = UltraNet_FailureText(response);
                     else if (response.statusCode != 404 && !response.IsSuccess())
                         answers->error = TrF("The server answered {0}", response.statusCode);
                 }

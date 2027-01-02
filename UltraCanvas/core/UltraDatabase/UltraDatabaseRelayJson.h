@@ -6,7 +6,6 @@
 // A value keeps its type across the wire: an integer is a JSON integer, a
 // double always has a '.' or an exponent (NaN and the infinities as {"d":
 // "nan"}), a blob is {"b": base64}, NULL is null, a truth value true / false.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasGroupBoxExamples.cpp
 // Group Box (titled container) demonstration for the main demo app.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the boxes in
-//                  wrapping rows inside cards, each as tall as its wrapped text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

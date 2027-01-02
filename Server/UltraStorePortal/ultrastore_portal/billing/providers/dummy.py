@@ -1,8 +1,6 @@
 """The test provider: a page with a button where the payment provider's page
 is, on a developer's machine and in the tests. No money moves; what the
 button says comes to the store as a report like any other.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

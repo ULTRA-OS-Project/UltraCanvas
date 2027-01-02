@@ -8,7 +8,6 @@
 // any tunnel is asked for: no opener, an engine without a server, a socket,
 // MySQL asked to verify a certificate it cannot. A tunnel over real SSH to a
 // real server is UltraDBAdmin's test (it links UltraNet).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

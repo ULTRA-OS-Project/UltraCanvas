@@ -40,6 +40,7 @@
   "Amount": "Quantité",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Un masque flou après la mise à l'échelle, pour regagner une partie de la netteté qu'un agrandissement fait perdre",
   "Anchor:": "Ancrage :",
+  "and {0} more": "et {0} de plus",
   "Anti-aliased": "Lissé",
   "Anti-aliased edge": "Bord lissé",
   "Apply or reset the adjustments first": "Appliquez ou réinitialisez d'abord les réglages",
@@ -221,6 +222,7 @@
     "one": "Aucun des {n} mots de passe saisis précédemment n'ouvre celui-ci.",
     "other": "Aucun des {n} mots de passe saisis précédemment n'ouvre celui-ci."
   },
+  "Not now": "Pas maintenant",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Rien n'a été rempli : la couleur est entièrement transparente. Réglez Mode sur Remplacer pour rendre la zone transparente",
   "Nothing is selected": "Aucune sélection",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Aucune sélection : délimitez d'abord une zone avec un outil de sélection ou avec l'outil Recadrer",
@@ -236,6 +238,10 @@
   "Open in new tab": "Ouvrir dans un nouvel onglet",
   "Open or Merge": "Ouvrir ou fusionner",
   "Open {0}": "Ouvrir {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Rouvrir {n} image non enregistrée ?",
+    "other": "Rouvrir {n} images non enregistrées ?"
+  },
   "Opened {0}": "{0} ouvert",
   "Opened {0} (password-protected)": "{0} ouvert (protégé par mot de passe)",
   "Outline (foreground)": "Contour (premier plan)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Erreur fatale",
   "UltraPaint - Settings": "UltraPaint - Paramètres",
   "UltraPaint cannot open {0}": "UltraPaint ne peut pas ouvrir {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint a été fermé avant l'enregistrement de ces modifications :",
   "Undo (Ctrl+Z)": "Annuler (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Annuler {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Exception non gérée : {0}",
@@ -399,6 +406,7 @@
     "other": "{0} et {n} autres fichiers"
   },
   "{0} could not be applied": "{0} n'a pas pu être appliqué",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} a été modifié depuis : sa version non enregistrée s'ouvre comme nouvelle image",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

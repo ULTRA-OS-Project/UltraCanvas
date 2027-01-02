@@ -1,18 +1,5 @@
 // Plugins/Diagrams/UltraCanvasMatrixDiagram.cpp
 // Matrix diagram element: L, T, X, Y and House arrangements, ordinal cell marks, roll-ups
-// Version: 1.6.2 - a dim level colour (the Correlation scale's dark-green ++ in the dark theme) is lightened just enough to read, keeping its hue
-// Version: 1.6.1 - a level colour too dark for the dark theme (HighMediumLow's High) is drawn in the label colour, as competitors are
-// Version: 1.6.0 - the C shape: a cube drawn as stacked isometric slices, one per depth item
-// Version: 1.5.1 - the dark theme recolours the competitive block, direction arrows, ranks and roll-up bars; a competitor too dark to see is drawn in the label colour
-// Version: 1.5.0 - the attribute gutter: a set's attribute columns between its row labels and the grid (L and House)
-// Version: 1.4.0 - the House of Quality's competitive-assessment block
-// Version: 1.3.0 - Phase 4: pan and zoom through the shared diagram viewport, keyboard navigation, cycle-on-click editing
-// Version: 1.2.0 - Phase 3: the House of Quality (roof, importance column, direction and target rows), roll-up bar strip with ranks
-// Version: 1.1.1 - rotated column headers get room on the right instead of being clipped; SetDarkTheme(false) keeps non-colour settings
-// Version: 1.1.0 - Phase 2: X (blank or captioned hub) and Y shapes on one cell lattice, form header band, cell tint, hover bands across panels
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMatrixDiagram.h"
@@ -3106,6 +3093,9 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasMatrixDiagram::HandleKeyDown(const UCEvent& event) {
+        // Space with a modifier is somebody's shortcut (Super+Space is the next
+        // keyboard layout).
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
         if (panZoomEnabled && (event.ctrl || event.meta)) {
             switch (event.virtualKey) {
                 case UCKeys::Plus:

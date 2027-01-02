@@ -9,7 +9,6 @@
 //
 // Pure view: it holds no engine state beyond the summaries handed to it and
 // tells the window what changed through its callbacks.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

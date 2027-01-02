@@ -5,16 +5,10 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
-// Version: 0.2.1 - two people who add each other in the same moment
-// Version: 0.2.0 - the security code two people compare
-// Version: 0.2.0 - the stranger's client is a device too: its own key, signed in with it, its copies sealed in
-//                  sessions for the main device of whom it writes to
-// Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include "DirectPuzzle.h"
 
 #include "DirectDevices.h"
 #include "DirectLinks.h"
@@ -471,7 +465,21 @@ struct Stranger {
         reg.Set("public_key", JSONValue(key));
         reg.Set("display_name", JSONValue(name));
         reg.Set("signature", JSONValue(Sign(me, RegisterMessage(key, name))));
-        if (!Call(relay, "POST", "/v1/register", &reg).Ok()) return false;
+        RelayResponse made = Call(relay, "POST", "/v1/register", &reg);
+        if (made.status == 428) {
+            // The relay's puzzle before a new ID (UltraShield): solved, as
+            // anybody's computer can - it is a price, not a lock.
+            std::string nonce;
+            const std::string challenge = made.body["puzzle"]["challenge"].GetString();
+            if (!SolvePuzzle(challenge, static_cast<int>(made.body["puzzle"]["bits"].GetInteger(-1)), nullptr, nonce))
+                return false;
+            JSONValue answer = JSONValue::MakeObject();
+            answer.Set("challenge", JSONValue(challenge));
+            answer.Set("nonce", JSONValue(nonce));
+            reg.Set("puzzle", answer);
+            made = Call(relay, "POST", "/v1/register", &reg);
+        }
+        if (!made.Ok()) return false;
         // The ID's list of devices begins with this one; then the device signs in.
         DeviceEntry first;
         JSONValue begin = JSONValue::MakeObject();
@@ -743,6 +751,114 @@ void TestAddingEachOther(const std::string& url, const fs::path& base) {
     }
     std::printf("  two people who add each other in the same moment are both let in\n");
 }
+
+#if !defined(_WIN32)
+// Between a person and the relay: passes on what either says, and keeps the
+// relay's answer to "who are my contacts" back while the file "hold" is
+// there. "held" says that it has one, "released" that it let one go.
+struct HoldingProxy {
+    pid_t pid = -1;
+    int heldPort = -1;
+    std::string url;
+    fs::path hold, held, released;
+
+    bool Start(const std::string& relayUrl, const fs::path& base) {
+        hold = base / "hold";
+        held = base / "held";
+        released = base / "released";
+        const int port = FreePort(40000 + static_cast<int>(::getpid() % 20000), &heldPort);
+        url = "http://127.0.0.1:" + std::to_string(port);
+        const std::string relayPort = relayUrl.substr(relayUrl.rfind(':') + 1);
+        const std::string script =
+            "import asyncio, os, sys\n"
+            "hold, held, released = sys.argv[3:6]\n"
+            "async def carry(r, w, asked, up):\n"
+            "    try:\n"
+            "        while data := await r.read(65536):\n"
+            "            if up:\n"
+            "                asked[0] = data.startswith(b'GET /v1/contacts ')\n"
+            "            elif asked[0] and os.path.exists(hold):\n"
+            "                open(held, 'w').close()\n"
+            "                while os.path.exists(hold): await asyncio.sleep(0.02)\n"
+            "                w.write(data); await w.drain()\n"
+            "                open(released, 'w').close()\n"
+            "                continue\n"
+            "            w.write(data); await w.drain()\n"
+            "    except OSError: pass\n"
+            "    w.close()\n"
+            "async def one(r, w):\n"
+            "    rr, rw = await asyncio.open_connection('127.0.0.1', int(sys.argv[2]))\n"
+            "    asked = [False]\n"
+            "    await asyncio.gather(carry(r, rw, asked, True), carry(rr, w, asked, False))\n"
+            "async def main():\n"
+            "    async with await asyncio.start_server(one, '127.0.0.1', int(sys.argv[1])) as s: await s.serve_forever()\n"
+            "asyncio.run(main())\n";
+        pid = fork();
+        if (pid == 0) {
+            execlp("python3", "python3", "-c", script.c_str(), std::to_string(port).c_str(), relayPort.c_str(),
+                   UltraCanvas::PathToUtf8(hold).c_str(), UltraCanvas::PathToUtf8(held).c_str(),
+                   UltraCanvas::PathToUtf8(released).c_str(), static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        return WaitUntil([&]() {
+            UltraNetResponse response;
+            UltraNetHttpOptions options;
+            options.timeoutMs = 1000;
+            return UltraNet_HttpGet(url + "/healthz", response, options) && response.statusCode == 200;
+        });
+    }
+    void Stop() {
+        if (pid > 0) {
+            kill(pid, SIGTERM);
+            waitpid(pid, nullptr, 0);
+        }
+        pid = -1;
+        if (heldPort >= 0) ::close(heldPort);
+        heldPort = -1;
+    }
+};
+
+// Eva has added Fay, and comes back. While her ChatCube reads her contacts -
+// asked before Fay let her in: whether Fay is online is not said - Fay lets
+// her in, and that is there first, by the socket. The list undoes none of it:
+// Fay is online, and Eva's messages can go to her over a direct link.
+void TestNewsIsNotUndoneByAnOlderList(const std::string& url, const fs::path& base) {
+    HoldingProxy proxy;
+    CHECK(proxy.Start(url, base));
+    Person eva, fay;
+    CHECK(eva.Join("EvaReads", proxy.url, base, Quick()) && fay.Join("FayLetsIn", url, base, Quick()));
+    const auto adds = [](Person& who, const std::string& whom) {
+        UltraIMConversation chat;
+        return WaitConversation([&](UltraIMConversationCallback cb) { who.provider->AddContact(whom, cb); }, chat);
+    };
+    const auto online = [&]() {
+        bool is = false;
+        eva.provider->FetchContacts([&](const UltraIMResult&, const std::vector<UltraIMContact>& list) {
+            for (const UltraIMContact& c : list) is = is || (c.contactId == fay.id && c.presence == UltraIMPresence::Online);
+        });
+        return is;
+    };
+    CHECK(adds(eva, fay.id) && !online());
+    eva.provider->SignOut();
+    std::ofstream(proxy.hold).put('\n');
+    CHECK(eva.Back());
+    CHECK(WaitUntil([&]() { return fs::exists(proxy.held); }));       // the list is on its way: asked before Fay's answer
+    CHECK(!online());
+    CHECK(adds(fay, eva.id));
+    CHECK(WaitUntil(online));
+    CHECK(!fs::exists(proxy.released));
+    fs::remove(proxy.hold);
+    CHECK(WaitUntil([&]() { return fs::exists(proxy.released); }));
+    Nap(700);
+    CHECK(online());
+    // Gone, and that is news too.
+    fay.provider->Shutdown();
+    CHECK(WaitUntil([&]() { return !online(); }));
+    eva.provider->Shutdown();
+    proxy.Stop();
+    std::printf("  who let the owner in while the contacts were being read stays online\n");
+}
+#endif
 
 // Mal knows Bob's ID, and calls himself Alice, as Bob's contact is called.
 // The relay lets him through: its own list says Bob accepted him, which Bob
@@ -1095,7 +1211,10 @@ int main(int argc, char** argv) {
     Relay relay;
     if (relay.Start(base)) {
         CHECK(UltraRtc_Initialize());
-        if (wanted("adding")) TestAddingEachOther(relay.url, base);
+        if (wanted("adding")) {
+            TestAddingEachOther(relay.url, base);
+            TestNewsIsNotUndoneByAnOlderList(relay.url, base);
+        }
         if (wanted("strangers")) TestStrangers(relay.url, base);
         if (wanted("members")) TestHiddenMember(relay.url, base);
         if (wanted("replays")) TestReplayedAndForged(relay.url, base);

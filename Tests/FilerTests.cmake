@@ -3,7 +3,7 @@
 # FilerRetireTest,
 # FilerHostIconsTest, FilerShortcutEntryTest, FilerHistoryTest, FilerFavoriteHighlightTest,
 # FilerPaneDragTest, FilerDeleteDialogTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
-# FilerVanishedFolderTest, FilerFolderActivatedTest. Included by
+# FilerVanishedFolderTest, FilerFolderActivatedTest, FilerHostViewTest. Included by
 # Tests/CMakeLists.txt under BUILD_TESTS, and by the top-level CMakeLists.txt
 # on its own under ULTRACANVAS_BUILD_FILER_TESTS - so the Windows CI row,
 # which builds no full test suite, runs the file display against Thai, CJK and
@@ -489,6 +489,27 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FilerFolderActivatedTest")
 else()
     message(STATUS "  FilerFolderActivatedTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== FILER HOST VIEW TEST =====
+# A display type the host draws (UltraCanvasFilerWidget::SetHostView): shown
+# with its type, asked for the keys first, and given back. Opens no window.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FilerHostViewTest...")
+    add_executable(FilerHostViewTest
+        ${_FT_DIR}/FilerHostViewTest.cpp
+    )
+    target_include_directories(FilerHostViewTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(FilerHostViewTest PRIVATE cxx_std_20)
+    target_link_libraries(FilerHostViewTest PRIVATE UltraCanvas)
+    set_target_properties(FilerHostViewTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerHostViewTest COMMAND FilerHostViewTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerHostViewTest")
+else()
+    message(STATUS "  FilerHostViewTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== DRIVE HOLDERS TEST =====

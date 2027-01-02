@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Ask the team - Help - ULTRA OS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Ask the team</h1>
+  {% if email %}<p class="text-secondary">You read <b>{{ email }}</b>, so the answer goes there. You are not signed in: we can help you get back into an account, and with a purchase made with this address. For anything else about an account, sign in first.</p>
+  {% else %}<p class="text-secondary">Only you and the team read this. We answer here, and by mail to {{ user.email }}.</p>{% endif %}
+  <form method="post" class="mt-4">{% csrf_token %}{% include "_form.html" %}<button class="btn btn-primary btn-lg">Send</button></form>
+  {% if mine %}<h2 class="h4 mt-5">Your conversations</h2>
+  <ul class="list-unstyled">{% for row in mine %}<li class="mb-2"><a href="{{ row.url }}">{{ row.item.title }}</a> <span class="text-secondary small">{% include "help/_status.html" with status=row.item.status %}, {{ row.item.updated_at|date:"j M Y" }}</span>{% if row.unread %} <span class="badge bg-primary-subtle text-primary-emphasis">new</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endblock %}

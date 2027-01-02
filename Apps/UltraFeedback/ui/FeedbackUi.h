@@ -4,7 +4,6 @@
 // the service's kinds, statuses and field names, and the worker that keeps a
 // call to the service off the UI thread.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACK_FEEDBACKUI_H
@@ -16,6 +15,7 @@
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
+#include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTheme.h"
@@ -34,6 +34,10 @@ namespace UltraFeedback {
 std::string KindLabel(const std::string& kind);        // "Error report"
 std::string KindPlural(const std::string& kind);       // "Error reports"
 std::string StatusLabel(const std::string& status);    // "In progress"
+// The same of an item: a question to the team waits for somebody, and who
+// that is reads differently on the two sides.
+std::string StatusLabel(const Item& item, bool forTheTeam = false);
+std::string HelpStatusLabel(const std::string& status, bool forTheTeam);
 UltraCanvas::BadgeVariant StatusVariant(const std::string& status);
 std::string FieldLabel(const std::string& name);       // "Steps to reproduce"
 // A field answered from a short list: what is sent (`value`, the same in
@@ -42,6 +46,10 @@ struct Choice {
     std::string value, label;
 };
 std::vector<Choice> ChoicesOf(const std::string& field);   // empty: the field is typed
+// What a question to the team can be about, and what one is about: the
+// purchase by its name, else the choice's label.
+std::vector<Choice> AboutChoices();
+std::string AboutText(const Help& help);
 // A field's answer as a person reads it: a choice's label, anything else as it is.
 std::string FieldValueText(const std::string& field, const std::string& value);
 // "UltraMail", "UltraCanvas (framework) - Menus and dialogs", the name typed for Other, or "".
@@ -91,6 +99,19 @@ MakeWrapped(const std::string& id, const std::string& text, float size,
     label->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
     label->layoutItem.SetFlexShrink(0);
     return label;
+}
+
+// A tick with its text over as many lines as it needs. One line cut off at its
+// end says less than it should, or the opposite: "the sender does not see it".
+inline std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>
+MakeCheck(const std::string& id, const std::string& text, bool checked) {
+    auto check = UltraCanvas::UltraCanvasCheckbox::CreateCheckbox(id, 0, 0, 0, kControlHeight, text, checked);
+    check->SetLabelWrap(true);
+    check->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
+    UltraCanvas::CSSLayout::BoxConstraints limits = check->boxConstraints.value_or(UltraCanvas::CSSLayout::BoxConstraints{});
+    limits.minHeight = UltraCanvas::CSSLayout::Dimension::Px(kControlHeight);
+    check->boxConstraints = limits;
+    return check;
 }
 
 // A card of a list: its title at the body size in bold and the line under

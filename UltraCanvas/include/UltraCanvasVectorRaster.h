@@ -20,14 +20,6 @@
 //
 // Which one applies to a given file — and whether this build can rasterize it
 // at all — is what InspectVectorFile() reports; nothing here throws.
-// Version: 1.3.1 - RasterizeVectorElements keeps every line and effect: the area is
-//                  measured from PaintBounds plus the effects' reach
-// Version: 1.3.0 - password-protected PDFs: VectorRasterOptions::password,
-//                  InspectVectorFile(path, password), VectorSourceInfo::passwordRequired /
-//                  passwordWrong
-// Version: 1.2.0 - RasterizeVectorDocument: a whole page at any size
-// Version: 1.1.0 - RasterizeVectorElements
-// Last Modified: 2026-10-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -35,6 +27,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -75,6 +68,14 @@ struct VectorSourceInfo {
     bool passwordRequired = false;
     bool passwordWrong = false;
 };
+
+// ===== DRAWING OFF THE UI THREAD =====
+// Held around everything below that draws, by a caller on a worker thread:
+// drawing a document or a plugin's element goes through a render context, and
+// the text in it through the process-wide font machinery, so two workers do
+// not draw at once. UltraCanvasFilerWidget's thumbnails and
+// UltraCanvasFileLoader::LoadPicture take it.
+std::unique_lock<std::mutex> LockVectorDrawing();
 
 // ===== HOW TO RASTERIZE IT =====
 // `width` / `height` are the wanted pixel size; either or both may be 0, in

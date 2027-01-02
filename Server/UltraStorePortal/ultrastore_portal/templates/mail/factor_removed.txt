@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ user.display_name }},
+
+two-factor sign-in is off on your {{ brand }} account, as it was asked for
+{{ hours }} hours ago and nobody stopped it. The password alone signs it in:
+
+   {{ signin }}
+
+Set two-factor sign-in up again with your new telephone:
+
+   {{ two_factor }}
+
+If you did not ask for this, change your password at once and write to us.
+
+{{ brand }}{% endautoescape %}

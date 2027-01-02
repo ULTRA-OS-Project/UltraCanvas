@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasSTFT.cpp
 // Short-Time Fourier Transform engine (UI-free) backed by vendored KissFFT.
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasSTFT.h"
 #include "../../libspecific/FFT/kiss_fftr.h"

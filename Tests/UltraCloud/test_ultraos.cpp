@@ -5,9 +5,6 @@
 // Everything against a fake portal and storage in this file; the last test
 // runs against real ones when it is told where they are
 // (ULTRACLOUD_TEST_ULTRAOS_URL, _TOKEN).
-// Version: 0.3.0 - a sign-in that runs out during an upload
-// Version: 0.2.0 - a file handed over to somebody without an account
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

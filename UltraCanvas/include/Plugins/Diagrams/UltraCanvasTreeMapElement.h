@@ -1,8 +1,5 @@
 // include/Plugins/Charts/UltraCanvasTreeMapElement.h
 // Interactive treemap component with hierarchical data visualization and drill-down navigation
-// Version: 1.1.1 - made without an application (a chart drawn off screen) it keeps the default font
-// Version: 1.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

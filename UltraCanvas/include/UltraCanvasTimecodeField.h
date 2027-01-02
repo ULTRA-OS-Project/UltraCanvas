@@ -9,10 +9,6 @@
 // frame past the rate) shows a danger border until it is corrected. It is an
 // input element in its own right - four segments, no caret - so it owns its
 // entry buffer; it is not built over the text input.
-// Version: 1.2.0 - FromTheme takes the theme's monospace family; the SetStyle rule and the constructor tail
-// Version: 1.1.0 - ApplyTheme
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -40,7 +36,7 @@ struct TimecodeFieldStyle {
     std::string fontFamily = "Ubuntu Mono";        // tabular figures, so the digits never jitter
     float fontSize    = 12.0f;                     // pixels; the field
     float readoutSize = 18.0f;                     // pixels; the readout variant
-    float cornerRadius = 4.0f;
+    float cornerRadius = ThemeRadius::Control;   // or a number of pixels
     float paddingX    = 8.0f;
 
     static TimecodeFieldStyle LightPalette();

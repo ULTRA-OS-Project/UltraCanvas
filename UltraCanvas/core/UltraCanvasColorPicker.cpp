@@ -1,25 +1,9 @@
 // core/UltraCanvasColorPicker.cpp
 // Implementation of the comprehensive colour picker widget.
-// Version: 1.12.0 - while the alpha channel is hidden (SetShowAlpha(false)): no transparent tile, and
-//                  the hex code is #RRGGBB, shown and typed
-// Version: 1.11.0 - the design names, the Channels line and the tooltips in the person's language (Tr)
-// Version: 1.10.0 - SetSurfacePreview: a palette swatch hovered floods the surface
-// Version: 1.9.0 - SetShowBackgroundColor: a foreground-only picker
-// Version: 1.8.0 - the design selector offers the colour + brightness sliders too;
-//                  the HSV/HSL/RGB tabs collapse with the channel sliders;
-//                  SetAutoHeight: the widget's height follows its content;
-//                  onSlidersExpandedChanged reports the user opening or folding them
-// Version: 1.7.0 - ColorPickerStyle::Light()
-// Version: 1.6.1 - the HSV/HSL/RGB dropdown is a real UltraCanvasDropdown, not painted
-// Version: 1.6.0 - optional design selector: a dropdown in the top-right corner
-//                  (colour circle / colour slider + square / colour rectangle)
-// Version: 1.5.1 - the SV / hue x lightness marker is grabbed where it
-//                  overhangs the area; every drag captures the mouse
-// Version: 1.5.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorPicker.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
@@ -222,7 +206,7 @@ namespace UltraCanvas {
         ds.itemSelectedColor = style.accentColor.WithAlpha(110);
         ds.fontFamily = style.fontFamily;
         ds.fontSize = Scaled(style.fontSize);
-        ds.cornerRadius = Scaled(style.cornerRadius);
+        ds.cornerRadius = style.cornerRadius < 0.0f ? style.cornerRadius : CornerRadius();
         ds.paddingLeft = Scaled(8.0f);
         ds.paddingRight = Scaled(12.0f);
         ds.arrowSize = Scaled(7.0f);
@@ -1246,10 +1230,10 @@ namespace UltraCanvas {
         Rect2Dd r(screenPickRect.x, screenPickRect.y,
                   screenPickRect.width, screenPickRect.height);
         ctx->SetFillPaint(screenPickActive ? style.panelColor : style.fieldColor);
-        ctx->FillRoundedRectangle(r, Scaled(style.cornerRadius));
+        ctx->FillRoundedRectangle(r, CornerRadius());
         ctx->SetStrokePaint(screenPickActive ? style.accentColor : style.fieldBorderColor);
         ctx->SetStrokeWidth(screenPickActive ? 1.5 : 1.0);
-        ctx->DrawRoundedRectangle(r, Scaled(style.cornerRadius));
+        ctx->DrawRoundedRectangle(r, CornerRadius());
 
         // Eyedropper glyph: a diagonal barrel with a squeeze-bulb at the top-right
         // and a pointed tip at the bottom-left.
@@ -1276,15 +1260,13 @@ namespace UltraCanvas {
                                            hexLabelRect.width, hexLabelRect.height));
 
         bool editing = (editField == EditField::Hex);
-        ctx->SetFillPaint(style.fieldColor);
-        ctx->FillRoundedRectangle(Rect2Dd(hexFieldRect.x, hexFieldRect.y,
-                                          hexFieldRect.width, hexFieldRect.height),
-                                  Scaled(style.cornerRadius));
-        ctx->SetStrokePaint(editing ? style.accentColor : style.fieldBorderColor);
-        ctx->SetStrokeWidth(editing ? 1.5 : 1.0);
-        ctx->DrawRoundedRectangle(Rect2Dd(hexFieldRect.x, hexFieldRect.y,
-                                          hexFieldRect.width, hexFieldRect.height),
-                                  Scaled(style.cornerRadius));
+        ControlFrame frame;
+        frame.face = style.fieldColor;
+        frame.border = style.fieldBorderColor;
+        frame.radius = CornerRadius();
+        frame.focused = editing;
+        frame.focusColor = style.accentColor;
+        DrawControlFrame(ctx, Rect2Dd(hexFieldRect.x, hexFieldRect.y, hexFieldRect.width, hexFieldRect.height), frame);
 
         if (editing) {
             RenderFieldEditor(ctx);
@@ -1302,14 +1284,14 @@ namespace UltraCanvas {
         const char* names[3] = {"HSV", "HSL", "RGB"};
         ctx->SetFillPaint(style.fieldColor);
         ctx->FillRoundedRectangle(Rect2Dd(tabRect.x, tabRect.y, tabRect.width, tabRect.height),
-                                  Scaled(style.cornerRadius));
+                                  CornerRadius());
         for (int i = 0; i < 3; ++i) {
             bool active = ((int)model == i);
             const Rect2Df& tb = tabRects[i];
             if (active) {
                 ctx->SetFillPaint(style.panelColor);
                 ctx->FillRoundedRectangle(Rect2Dd(tb.x + 1, tb.y + 1, tb.width - 2, tb.height - 2),
-                                          Scaled(style.cornerRadius));
+                                          CornerRadius());
             }
             SetFont(ctx, !active);
             ctx->SetTextAlignment(TextAlignment::Center);
@@ -1320,7 +1302,7 @@ namespace UltraCanvas {
         ctx->SetStrokePaint(style.fieldBorderColor);
         ctx->SetStrokeWidth(1.0);
         ctx->DrawRoundedRectangle(Rect2Dd(tabRect.x, tabRect.y, tabRect.width, tabRect.height),
-                                  Scaled(style.cornerRadius));
+                                  CornerRadius());
     }
 
     void UltraCanvasColorPicker::RenderSlidersHeader(IRenderContext* ctx) {
@@ -1417,13 +1399,13 @@ namespace UltraCanvas {
     void UltraCanvasColorPicker::RenderValueBox(IRenderContext* ctx, int row,
                                                 bool editing, const std::string& text) {
         const Rect2Df& vb = rowValueRects[row];
-        ctx->SetFillPaint(style.fieldColor);
-        ctx->FillRoundedRectangle(Rect2Dd(vb.x, vb.y, vb.width, vb.height),
-                                  Scaled(style.cornerRadius));
-        ctx->SetStrokePaint(editing ? style.accentColor : style.fieldBorderColor);
-        ctx->SetStrokeWidth(editing ? 1.5 : 1.0);
-        ctx->DrawRoundedRectangle(Rect2Dd(vb.x, vb.y, vb.width, vb.height),
-                                  Scaled(style.cornerRadius));
+        ControlFrame frame;
+        frame.face = style.fieldColor;
+        frame.border = style.fieldBorderColor;
+        frame.radius = CornerRadius();
+        frame.focused = editing;
+        frame.focusColor = style.accentColor;
+        DrawControlFrame(ctx, Rect2Dd(vb.x, vb.y, vb.width, vb.height), frame);
 
         float aw = showValueSpinners ? Scaled(14.0f) : 0.0f;
         if (showValueSpinners) {

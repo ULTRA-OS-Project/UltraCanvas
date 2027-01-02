@@ -3,8 +3,6 @@
 // /remote.php/dav/files/<user>/ for files, the OCS Share API for public
 // links (password, expiry, label supported). Signs in with the account
 // password or, better, an app password.
-// Version: 0.1.0
-// Last Modified: 2026-09-03
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

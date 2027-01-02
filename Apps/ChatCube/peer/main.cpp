@@ -10,16 +10,6 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
-// Version: 0.1.6 - --code: the security code with somebody
-// Version: 0.1.5 - --call-back: calls whoever writes first (calls in the other direction, from a script);
-//                  --decline-calls
-// Version: 0.1.4 - --share: a test screen shared once a call is active; the pictures received and
-//                  the other side's screen sharing printed
-// Version: 0.1.3 - whoever asks is accepted; --no-accept leaves them asking
-// Version: 0.1.2 - --picture: the profile picture set (or removed) and sent to every contact
-// Version: 0.1.1 - --send-file: a video, a picture or a file
-// Version: 0.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DirectProvider.h"
@@ -57,6 +47,8 @@ void Usage() {
                 "  --connect <host:port> reach a ChatCube on the local network by address\n"
                 "  --data <dir>         where the identity and messages are kept (required)\n"
                 "  --name <name>        display name\n"
+                "  --email <address>    the ID's e-mail address: the relay sends a link there, and the ID\n"
+                "                       chats once it was opened (a relay that can send e-mail)\n"
                 "  --create             make a new identity if there is none\n"
                 "  --print-id           print this identity's ChatCube ID\n"
                 "  --add <id>           add a contact (may repeat)\n"
@@ -122,6 +114,7 @@ int main(int argc, char** argv) {
         if (arg == "--relay") credentials.server = next();
         else if (arg == "--data") dataDir = next();
         else if (arg == "--name") credentials.displayName = next();
+        else if (arg == "--email") credentials.email = next();
         else if (arg == "--create") credentials.createAccount = true;
         else if (arg == "--print-id") printId = true;
         else if (arg == "--add") adds.push_back(next());

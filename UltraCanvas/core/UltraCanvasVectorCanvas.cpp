@@ -2,14 +2,6 @@
 // Editable vector drawing view: pasteboard, page, grid, rulers, guides,
 // snapping, the selection's handles, and pointer events forwarded to the
 // active tool in document coordinates. See the header.
-// Version: 1.4.0 - the room beside a scrollbar is ScrollbarStyle::Gutter()
-// Version: 1.3.0 - scrollbars along the bottom and down the right while the page is not all in view
-// Version: 1.2.0 - Make/Register descriptor: "vector-canvas" in the element registry, bundled or as a runtime module
-// Version: 1.1.1 - the frame, the outlines of several objects and object snapping measure
-//                  the lines' width (VectorEdit::PaintBounds)
-// Version: 1.1.0 - the turned frame and the rotation handle of rotate mode
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorCanvas.h"
@@ -1358,7 +1350,9 @@ bool UltraCanvasVectorCanvas::OnEvent(const UCEvent& event) {
         }
 
         case UCEventType::KeyDown: {
-            if (event.virtualKey == UCKeys::Space && !event.ctrl) {
+            // With a modifier it is somebody's shortcut (Super+Space is the next
+            // keyboard layout), not the hand.
+            if (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta) {
                 if (!spaceDown) { spaceDown = true; if (!alwaysPan) SetMouseCursor(UCMouseCursor::Hand); }
                 return true;
             }

@@ -10,8 +10,6 @@
 // a worker thread: a network share that stopped answering makes
 // std::filesystem::space wait out a timeout, which must never happen on the
 // UI thread.
-// Version: 1.1.0 - the sums alone: the size and the lines of a card are worded by the window
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

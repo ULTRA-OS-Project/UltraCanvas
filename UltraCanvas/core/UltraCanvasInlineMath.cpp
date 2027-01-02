@@ -3,8 +3,6 @@
 // See UltraCanvasInlineMath.h. Compiled into the core whether or not the
 // LaTeX plugin is built; without it every call reports "unavailable".
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInlineMath.h"

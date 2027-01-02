@@ -11,8 +11,6 @@
 // Every read is bounds-checked; a malformed table is reported as "no MATH
 // table" with the reason in GetLastError(), never as a crash.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathFont.h"

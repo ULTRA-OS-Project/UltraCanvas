@@ -1,11 +1,5 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 2.3.1 - the S2 sequence number last sent to each secure node is saved
-//                 with the keys at shutdown, and the next start carries on past it
-// Version: 2.3.0 - GetDeviceParameters / SetDeviceParameter / RefreshDeviceParameters,
-//                 IsDeviceFailed / ReplaceFailedDevice for the facade; "settings" capability tag
-// Version: 2.2.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 //
 // 2.1.0: S0 and S2 security (security/). A node that asks for it is handed

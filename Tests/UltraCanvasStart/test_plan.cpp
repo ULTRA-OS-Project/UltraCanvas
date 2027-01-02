@@ -1,14 +1,5 @@
 // Tests/UltraCanvasStart/test_plan.cpp
 // The plan, the SDK names and the report.
-// Version: 0.1.7 - the update from a server: the newest version with this machine's archive
-// Version: 0.1.6 - pub/LATEST: ParseLatestVersion, CheckSdkUpdate's failures,
-//                  the matching UltraCanvasStart's name
-// Version: 0.1.5 - the SDK's address on start.ultraos.eu, ChecksumFor, DownloadSdk's failures
-// Version: 0.1.4 - an installed MSYS2 is updated first; RunStep streams its lines
-// Version: 0.1.3 - Windows without MSYS2: winget sets it up before pacman
-// Version: 0.1.2 - a check switched off is left out of the install
-// Version: 0.1.1 - the SDK download page and SdkUnpackedFolder
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 
@@ -254,6 +245,69 @@ TEST(RenderReport_and_DisplayCommand) {
     REQUIRE(report.find("sudo /usr/bin/apt-get install -y") != std::string::npos);
     REQUIRE_EQ(DisplayCommand({ "tar", "-xf", "my archive.tar.gz" }, false),
                std::string("tar -xf \"my archive.tar.gz\""));
+}
+
+// ===== THE SYSTEM THE SDK IS FOR =====
+TEST(SdkFitsSystem_is_ubuntu_22_04_and_what_is_built_on_it) {
+    SystemProfile p = UbuntuProfile();
+    p.ubuntuCodename = "jammy";
+    REQUIRE(SdkFitsSystem(p));
+    p.distributionId = "linuxmint";   // Mint 21 carries UBUNTU_CODENAME=jammy
+    REQUIRE(SdkFitsSystem(p));
+    p.ubuntuCodename = "noble";
+    REQUIRE(!SdkFitsSystem(p));
+    p.distributionId = "debian";      // no UBUNTU_CODENAME at all
+    p.ubuntuCodename.clear();
+    REQUIRE(!SdkFitsSystem(p));
+
+    // Not known: no warning on a guess.
+    p.distributionId.clear();
+    REQUIRE(SdkFitsSystem(p));
+    // The other platforms' SDKs carry their libraries.
+    for (Platform other : { Platform::Windows, Platform::MacOS }) {
+        SystemProfile q;
+        q.platform = other;
+        REQUIRE(SdkFitsSystem(q));
+        REQUIRE(SdkSystemWarning(q).empty());
+    }
+}
+
+TEST(SdkSystemWarning_names_both_systems_and_the_way_that_works) {
+    SystemProfile p = UbuntuProfile();
+    p.ubuntuCodename = "jammy";
+    REQUIRE(SdkSystemWarning(p).empty());
+    p.ubuntuCodename = "noble";
+    const std::string warning = SdkSystemWarning(p);
+    REQUIRE(warning.find("made for Ubuntu 22.04") != std::string::npos);
+    REQUIRE(warning.find("Ubuntu 24.04 LTS") != std::string::npos);
+    REQUIRE(warning.find("clone, built from source") != std::string::npos);
+    // Without a pretty name, the distribution's id.
+    p.osName.clear();
+    p.distributionId = "arch";
+    p.ubuntuCodename.clear();
+    REQUIRE(SdkSystemWarning(p).find("runs arch,") != std::string::npos);
+}
+
+TEST(RenderReport_warns_before_the_plan_where_the_sdk_does_not_fit) {
+    SystemProfile p = UbuntuProfile();
+    p.ubuntuCodename = "noble";
+    Choices choices;
+    choices.platform = Platform::Linux;
+    std::string report = RenderReport(BuildPlan(p, choices, {}));
+    const size_t at = report.find("  Warning: The prebuilt SDK is made for Ubuntu 22.04");
+    REQUIRE(at != std::string::npos);
+    REQUIRE(at < report.find("\nPlan\n"));   // --check stops there
+
+    // Built from source: nothing to warn about.
+    choices.useSdk = false;
+    REQUIRE(RenderReport(BuildPlan(p, choices, {})).find("Warning:") == std::string::npos);
+    // Nor for another platform's plan, or on the release the SDK is for.
+    choices.useSdk = true;
+    choices.platform = Platform::Windows;
+    REQUIRE(RenderReport(BuildPlan(p, choices, {})).find("Warning:") == std::string::npos);
+    choices.platform = Platform::Linux;
+    p.ubuntuCodename = "jammy";
+    REQUIRE(RenderReport(BuildPlan(p, choices, {})).find("Warning:") == std::string::npos);
 }
 
 TEST(ChecksumFor_reads_sha256sum_output) {

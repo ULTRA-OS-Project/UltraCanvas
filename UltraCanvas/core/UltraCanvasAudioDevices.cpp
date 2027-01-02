@@ -1,7 +1,5 @@
 // core/UltraCanvasAudioDevices.cpp
 // Thin wrappers that delegate to the active IAudioBackend.
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioDevices.h"
@@ -41,6 +39,11 @@ void UltraCanvasAudioDevices::RequestMicrophonePermission(std::function<void(boo
     } else if (cb) {
         cb(false);
     }
+}
+
+bool UltraCanvasAudioDevices::CanCaptureSystemOutput() {
+    auto* backend = GetAudioBackend();
+    return backend && backend->CanCaptureSystemOutput();
 }
 
 std::string UltraCanvasAudioDevices::GetBackendName() {

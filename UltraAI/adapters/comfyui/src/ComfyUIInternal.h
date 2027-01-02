@@ -1,8 +1,6 @@
 // UltraAI/adapters/comfyui/src/ComfyUIInternal.h
 // Shared pieces of the ComfyUI adapter: the run context, URL building,
 // option reading, and ComfyUI's node_errors validation format.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 
@@ -53,6 +51,12 @@ struct RunContext {
     bool useWebSocket   = true;
     bool returnAsUrl    = false;
 };
+
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+inline std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
+}
 
 inline json ParseJsonLenient(const std::string& text) {
     return json::parse(text, nullptr, /*allow_exceptions=*/false);

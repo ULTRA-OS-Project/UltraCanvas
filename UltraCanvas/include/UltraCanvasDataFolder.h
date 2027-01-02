@@ -46,9 +46,6 @@
 //   const std::string movedFrom = UltraCanvas::AdoptLegacyDataFolder(
 //       dataDir, {"/Users/erika/.local/share/UltraMail"}, {"mail.db"}, error);
 //
-// Version: 1.1.0 - the machine-local root (LocalDataFolderRootFor); USERPROFILE stands in for HOME on Windows
-// Version: 1.0.0 - the per-user data folder, and moving an old one into place
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

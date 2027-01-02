@@ -13,8 +13,9 @@
 //   - A value reads as the engine-neutral type that holds it, everything
 //     else as DuckDB's own text; a type it cannot read is an error naming
 //     the column, never an empty value.
+//   - A cursor whose query fails says why. DuckDB 1.5 sometimes answers only
+//     "Interrupted!", which is what a cancelled one says (DuckdbCursor).
 //   - What is open at exit is closed before the library goes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseDuckdbApi.h"
 #include "UltraDatabaseInternal.h"
@@ -592,6 +593,8 @@ private:
 
 // ---- Links -----------------------------------------------------------------
 
+using Clock = std::chrono::steady_clock;
+
 // What a prepared statement or a cursor keeps open on its link.
 struct Kept {
     PreparedStatement statement = nullptr;
@@ -599,6 +602,10 @@ struct Kept {
     bool              hasResult = false;
     DataChunk         chunk = nullptr;
     Columns           columns;
+    // A cursor's result that DuckDB computes as it is read, and the time the
+    // calls for it took so far.
+    bool              streams = false;
+    Clock::duration   took{};
 
     void Release(const Api& api) {
         columns.Clear();
@@ -679,6 +686,9 @@ public:
     Connection Handle() const { return connection_; }
     Database   OpenedFrom() const { return database_; }
     bool       Cancelled() const { return cancelled_.load(); }
+    // In this call or an earlier one: DuckDB tells of an interrupt that comes
+    // as a call ends in the next one.
+    bool       EverCancelled() const { return everCancelled_.load(); }
     std::shared_ptr<Kept> Keep(PreparedStatement statement) {
         auto kept = std::make_shared<Kept>();
         kept->statement = statement;
@@ -712,6 +722,7 @@ public:
         std::lock_guard<std::mutex> state(state_);
         if (!running_ || !connection_ || DuckdbExiting()) return;
         cancelled_.store(true);
+        everCancelled_.store(true);
         api_.Interrupt(connection_);
     }
 
@@ -740,20 +751,30 @@ public:
     }
 
     // At exit: every link still open, those in the middle of a call stopped.
+    // Then again, until none is: a cursor being opened meanwhile gets a link of
+    // its own, and its query ran on as DuckDB's statics went.
     static void CloseAll() {
-        std::vector<std::shared_ptr<Link>> links;
-        {
-            std::lock_guard<std::mutex> lock(Registry().mutex);
-            for (const auto& entry : Registry().links)
-                if (auto link = entry.lock()) links.push_back(std::move(link));
+        for (;;) {
+            std::vector<std::shared_ptr<Link>> links;
+            {
+                std::lock_guard<std::mutex> lock(Registry().mutex);
+                for (const auto& entry : Registry().links)
+                    if (auto link = entry.lock(); link && link->IsOpen()) links.push_back(std::move(link));
+            }
+            if (links.empty()) return;
+            for (const auto& link : links) link->Interrupt();
+            for (const auto& link : links) link->Close(true);
         }
-        for (const auto& link : links) link->Interrupt();
-        for (const auto& link : links) link->Close(true);
     }
 
 private:
     Link(const Api& api, Database database, Connection connection)
         : api_(api), database_(database), connection_(connection) {}
+
+    bool IsOpen() {
+        std::lock_guard<std::mutex> state(state_);
+        return connection_ != nullptr;
+    }
 
     // Under call_.
     void Sweep() {
@@ -786,6 +807,7 @@ private:
     Connection        connection_;
     bool              running_ = false;
     std::atomic<bool> cancelled_{false};
+    std::atomic<bool> everCancelled_{false};
 };
 
 std::shared_ptr<Link> Link::Make(const Api& api, Database database, Connection connection) {
@@ -1108,6 +1130,7 @@ public:
         const Link::Call call(*link_);
         exhausted = true;
         if (!call) return Ended();
+        const Clock::time_point began = Clock::now();
         UltraDbResult outcome = Guarded([&] {
             const Api& api = link_->Functions();
             kept_->columns.SetOn(out);
@@ -1118,8 +1141,7 @@ public:
                     if (!kept_->chunk) {
                         done_ = true;
                         // Computed as it is read, it can also fail as it is read.
-                        const char* said = api.ResultError(&kept_->result);
-                        if (said && *said) return ResultFailure(api, kept_->result);
+                        if (Failed()) return Failure(kept_->took + (Clock::now() - began));
                         break;
                     }
                 }
@@ -1132,12 +1154,52 @@ public:
             }
             return UltraDbResult::Ok();
         });
+        kept_->took += Clock::now() - began;
         if (!outcome) done_ = true;
         exhausted = done_;
         return outcome;
     }
 
 private:
+    bool Failed() const {
+        const char* said = link_->Functions().ResultError(&kept_->result);
+        return said && *said;
+    }
+
+    // Why the result ended early. A worker of DuckDB's that comes to a row it
+    // cannot compute keeps the error and raises the connection's interrupt, to
+    // stop the other workers; in 1.5 a reader that looks just then is told of
+    // the interrupt, and the error is gone with the query. So an interrupt not
+    // asked for here is a query that failed, never one that was cancelled: it
+    // runs again, its rows dropped, until DuckDB names the error. It is a
+    // SELECT, on a connection of its own. One that took longer than kLongest
+    // to fail is not run again: the answer says that the error is lost.
+    UltraDbResult Failure(Clock::duration took) {
+        constexpr std::chrono::seconds kLongest{5};
+        const Api& api = link_->Functions();
+        const auto unasked = [&] {
+            return api.ResultErrorType(&kept_->result) == ErrorType::Interrupt && !link_->EverCancelled();
+        };
+        if (!kept_->streams || !unasked()) return ResultFailure(api, kept_->result);
+
+        const Clock::time_point until = Clock::now() + kLongest;
+        const auto inTime = [&] { return Clock::now() < until; };
+        while (took < kLongest && inTime()) {
+            api.DestroyResult(&kept_->result);
+            if (api.ExecutePreparedStreaming(kept_->statement, &kept_->result) == State::Ok)
+                while (inTime() && !link_->EverCancelled()) {
+                    DataChunk dropped = api.FetchChunk(kept_->result);
+                    if (!dropped) break;
+                    api.DestroyDataChunk(&dropped);
+                }
+            if (link_->EverCancelled()) return Stopped();
+            if (!Failed()) break;   // no time left, or it does not fail every time
+            if (!unasked()) return ResultFailure(api, kept_->result);
+        }
+        return Fail(UltraDbResultCode::QueryFailed,
+                    "the query failed at one of its rows and DuckDB lost the reason; running it again usually shows it");
+    }
+
     std::shared_ptr<Link> link_;
     std::shared_ptr<Kept> kept_;
     Idx                   read_ = 0;   // rows of the chunk already handed out
@@ -1256,9 +1318,12 @@ public:
                 reads = api.PreparedStatementType(statement) == StatementType::Select;
                 if (!reads) return UltraDbResult::Ok();   // INSERT ... RETURNING and the like: below
                 if (UltraDbResult bound = Bind(api, statement, params); !bound) return bound;
+                kept->streams = true;
                 kept->hasResult = true;
-                if (api.ExecutePreparedStreaming(statement, &kept->result) != State::Ok)
-                    return ResultFailure(api, kept->result);
+                const Clock::time_point began = Clock::now();
+                const State ran = api.ExecutePreparedStreaming(statement, &kept->result);
+                kept->took = Clock::now() - began;
+                if (ran != State::Ok) return ResultFailure(api, kept->result);
                 return kept->columns.Describe(api, kept->result);
             });
             if (!error) return nullptr;

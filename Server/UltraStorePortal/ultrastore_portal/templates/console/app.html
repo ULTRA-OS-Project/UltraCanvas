@@ -14,7 +14,7 @@
   </div>
 </div>
 <div class="panels">
-{% if app.suspended %}<div class="alert alert-danger"><b>The operator suspended this app.</b> {{ app.suspend_reason }}</div>{% endif %}
+{% if app.suspended %}<div class="alert alert-danger"><b>The operator suspended this app.</b> {{ app.suspend_reason }} <a href="{% url 'store:help' %}?about=decision:app:{{ app.app_id }}">Write to us</a> if you think this is a mistake.</div>{% endif %}
 {% if problems %}
 <div class="alert alert-warning"><b>Before the first release, the store listing needs:</b>
   <ul>{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>

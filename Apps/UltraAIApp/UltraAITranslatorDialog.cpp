@@ -1,8 +1,4 @@
 // Apps/UltraAIApp/UltraAITranslatorDialog.cpp
-// Version: 0.1.3 - the languages in the order of the interface's language, accents with their letter
-// Version: 0.1.2 - its texts go through Tr; its frames follow the theme (FrameWithRule)
-// Version: 0.1.1 - says what a colibri endpoint waits for (WatchColibriWait)
-// Version: 0.1.0
 
 #include "UltraAITranslatorDialog.h"
 #include "UltraAIColibriPage.h"   // WatchColibriWait

@@ -41,8 +41,6 @@
 //   proxy.port = 10808;
 //   proxy.Save();   // every UltraCanvas application connects through it from now on
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

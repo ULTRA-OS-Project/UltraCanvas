@@ -7,8 +7,6 @@ One store, one catalog: there is no private or per-publisher catalog here.
 A publisher owns listings and releases; the operator's review decides what
 of it is public, and the one catalog.json is generated from that
 (catalog.py).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -102,6 +100,12 @@ class Publisher(PaidTo):
     # `approved`, so that none of a publisher's pages open. Applying to
     # publish leaves it set; being approved takes it off.
     advertiser_only = models.BooleanField(default=False, help_text="Advertises in the store and sells nothing in it.")
+    # Who it is, as UltraVerify confirmed it (store/verification.py): an
+    # organisation by its public id, or an owner by their account's number.
+    verified_organisation = models.CharField(max_length=16, blank=True, editable=False)
+    verified_account = models.BigIntegerField(null=True, blank=True, editable=False)
+    verified_shown = models.BooleanField(default=False, editable=False, help_text="A person: whether buyers see that they were identified.")
+    verify_told = models.DateField(null=True, blank=True, editable=False)
     decision_message = models.TextField(blank=True)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     decided_at = models.DateTimeField(null=True, blank=True)
@@ -505,6 +509,24 @@ def _report_id() -> str:
 
 def _report_secret() -> str:
     return secrets.token_urlsafe(24)
+
+
+class DownloadDay(models.Model):
+    """How often an app's packages were fetched on a day, by system: a count
+    and nothing of who fetched one. Written by store/services.py, downloaded;
+    App.downloads and Package.downloads are the totals, which are older."""
+
+    app = models.ForeignKey(App, on_delete=models.CASCADE, related_name="download_days")
+    day = models.DateField(db_index=True)
+    os = models.CharField("system", max_length=16, choices=constants.OPERATING_SYSTEMS)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-day", "app"]
+        constraints = [models.UniqueConstraint(fields=["app", "day", "os"], name="one_count_per_app_day_system")]
+
+    def __str__(self) -> str:
+        return f"{self.app.app_id} {self.day} {self.os}: {self.count}"
 
 
 class Report(models.Model):

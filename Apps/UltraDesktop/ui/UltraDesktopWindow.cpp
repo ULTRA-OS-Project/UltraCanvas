@@ -2,149 +2,6 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
-// Version: 0.30.0 - the loudspeaker's symbol is a headset while the sound goes to one, and blue over Bluetooth;
-//                  the output is read with every device poll
-// Version: 0.29.0 - the shortcuts are the settings' (ApplyShortcuts; DesktopSettings::shortcuts), taken over
-//                  as they change; tooltips and menus name the ones that work
-// Version: 0.28.0 - programs open on the monitor clicked on; what is open on another comes over
-// Version: 0.27.0 - a wallpaper that ships with ULTRA OS is found by its name (WallpaperPath); the menus open
-//                  the settings' pages by what they are about
-// Version: 0.26.0 - UltraToDo's button shows it as a board, between the bars (ToggleToDoBoard)
-// Version: 0.25.0 - the toolbar's clock is UltraDesktopToolbarClock in every place; a right click on it
-//                  opens its settings window (OpenClockSettings, SetClock)
-// Version: 0.24.0 - the first widget board laid out for the screen (ShowWidgetBoard); a place chosen on
-//                  a widget card is the desktop's (WidgetBoardHooks::setPlace)
-// Version: 0.23.2 - the network rates over the time that really passed between two device polls
-// Version: 0.23.1 - a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
-// Version: 0.23.0 - the Earth from space as the background (liveWallpaper_), kept up to date; the
-//                  background whole, filling the screen or stretched to it (wallpaperFit)
-// Version: 0.22.2 - the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards);
-//                  a press on the wallpaper between the desktop icons gives the icons the keys
-// Version: 0.22.1 - the paste key on the Sticker board's window is the board's (HandlePasteKey)
-// Version: 0.22.0 - no upload and download icons, panel-layout traffic row or traffic panel
-// Version: 0.21.0 - each taskbar with its own screen's applications (DesktopSettings::appsShown);
-//                  a window dragged to another screen takes its button along
-// Version: 0.20.0 - bars on every screen: each screen's own layout, its taskbar and toolbar shown or not
-//                  and on any edge (DesktopSettings::BarsOn); what the bars show is put on every
-//                  screen's, what a click opens opens on that screen; the running applications
-//                  ordered by last use (DesktopSettings::appOrder)
-// Version: 0.19.1 - ProgramNumber's matching in UltraDesktopProgramNumbers (tested); UltraNotifications'
-//                  notice is not a button's number - the bell has it
-// Version: 0.19.0 - a program's desktop notice counts as its number too (ChatCube, UltraMail: on every
-//                  system); a pinned button shows it while the program has no running button; the
-//                  info panel's Chat item, ChatCube's unread count
-// Version: 0.18.0 - a running button shows the number its program puts on its icon (ChatCube's unread
-//                  messages; the Unity launcher API on Linux) in red; the count of windows in grey
-// Version: 0.17.2 - the Task Manager and Applications open on the desktop's monitor
-// Version: 0.17.1 - the settings button's menu: where Windows cannot run a desktop instead of
-//                  Explorer (Windows 10), "Use instead of Explorer..." says why
-// Version: 0.17.0 - the organiser's tools ordered by how often they are used (NoteToolUsed,
-//                  ArrangeTools; DesktopSettings::toolOrder, toolUses), rearranged once the pointer
-//                  has left them; "Tools ordered by use" on the wallpaper's menu
-// Version: 0.16.0 - the organiser's tools (Sticker board, notes, widgets, UltraClipboard, Snip,
-//                  UltraToDo) and the pinned UltraFiler show the applications' own icons in their
-//                  colours (AppIconPath); UltraFiler's windows are off the running bar, its pinned
-//                  button stands for them (OnFilerToggled, ShowFilerMenu, UpdateFilerButton)
-// Version: 0.15.2 - the Apps window: applications dropped on it, removed from it, and how each
-//                  starts (hiddenApps, addedApps, appStartOptions); removed ones shown again
-//                  from UOS-Settings
-// Version: 0.15.1 - the Apps window: its settings button opens UOS-Settings on Launcher > Display;
-//                  the cards' style and heading size taken over from there
-// Version: 0.15.0 - a taskbar window button acts on the release (SetToggleOnRelease); Alt+Tab opens an overview of the open windows, the most recently used first
-//                  (SwitchWindows, UltraDesktopWindowSwitcher), where the desktop owns the session
-// Version: 0.14.1 - the other monitors get wallpaper windows only where the desktop shell has a
-//                  backend: macOS lists its displays now and has no desktop window to cover them
-//                  with; there a display whose size changes leaves the desktop's window as it is
-//                  (FollowPrimaryScreen made a new one)
-// Version: 0.14.0 - while nobody is at the computer the screen is dimmed and the computer suspended,
-//                  where no other power manager does it (StartIdleWatch, WatchIdle;
-//                  DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes /
-//                  idleSuspendMainsMinutes); the toasts in the bars' theme (ToastStyle); the battery
-//                  warnings both stay until closed, the first with an amber stripe, and say how
-//                  long the battery lasts, as does the battery panel
-// Version: 0.13.0 - the battery warnings: a toast when the battery, not charging, falls to the first
-//                  level (25 %) and again, until closed, at the second (5 %) - WatchBattery,
-//                  DesktopSettings::batteryLowPercent / batteryCriticalPercent; the battery's icon
-//                  red from the first level down; "Battery warnings..." on its menu
-// Version: 0.12.0 - the settings button shows the ULTRA OS logo with its lettering under the emblem
-//                  (ultraos-logo-text-dark.png / -light.png, 384 x 234) instead of the emblem
-//                  alone, as large as the bar lets it be (BuildSystemGroup)
-// Version: 0.11.0 - the other programs' tray icons wait behind an "Other" button of the info bar
-//                  (OpenTrayPanel) and only those switched on there have a place on the bar
-//                  (DesktopSettings::trayOnBar); they stand above the services also when the
-//                  Email icon is hidden; the organiser's icons 2 px apart, as the info bar's
-// Version: 0.10.5 - the Apps window's settings from UOS-Settings (Launcher > Display) taken over
-//                  live: its display, sub-categories, Recent count and the icons' plate
-// Version: 0.10.4 - the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
-// Version: 0.10.3 - an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch
-//                  in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
-// Version: 0.10.2 - the widgets' settings from UOS-Settings (Desktop > Widgets) taken over
-//                  live; "Widget settings..." on the weather's menu and the board's
-// Version: 0.10.1 - the virtual desktops' numbers shorter along the bar (40 x 26, smaller figures), leaving room for the tools
-// Version: 0.10.0 - the widgets: the weather beside the clock and its panel, the widget
-//                  board over the work area (the organiser's widgets button), widgetHub_
-// Version: 0.9.2 - ApplyTrafficIcons: the download and upload icons in colour while data moves; the panel layout's traffic row
-// Version: 0.9.1 - the download and upload icons open the traffic panel; a rate sample per device poll
-// Version: 0.9.0 - the "dock" (top strip and dock) and "panel" (one panel with labels) layouts beside the bars
-// Version: 0.8.5 - the Sticker board open on another virtual desktop comes to this one on a
-//                  click on its button (it was hidden there instead), and when files are dropped
-// Version: 0.8.4 - the wallpaper's JPEG beside an AVIF where the AVIF cannot be read (Android); builds without the message centre
-// Version: 0.8.3 - the settings button's menu has a title, "UltraDesktop"
-// Version: 0.8.2 - the tool group gains UltraToDo; the tool applications'
-//                  windows stay off the taskbar unless toolAppsOnTaskbar; the
-//                  organiser offers at least the desktops the settings ask
-//                  for (Windows' Task View may have fewer); a click on the
-//                  current desktop 1 shows the wallpaper
-// Version: 0.8.1 - the clipboard button opens UltraClipboard (a running one, even
-//                  in the background, comes forward); Super+V and the button's
-//                  right-click menu keep the quick panel; without UltraClipboard
-//                  beside the desktop the button opens the quick panel as before
-// Version: 0.8.0 - one look for everything: the bars follow the system look
-//                  (Appearance.conf, UltraCanvasTheme), the Theme menu sets it
-//                  for every application (Dark, Light, As the system), and the
-//                  desktop's earlier choice is handed to it once (FollowLook)
-// Version: 0.7.6 - each icon of the info panel can be switched off
-//                  (hiddenInfoItems): "Hide this icon" on its right-click
-//                  menu, "Info bar icons..." opening UOS-Settings' page for them
-// Version: 0.7.5 - the battery's percentage badge can be switched off: the
-//                  battery's right-click menu, UOS-Settings (batteryPercent)
-// Version: 0.7.4 - the battery's icon shows its level to the pixel, drawn
-//                  on the icon's own pixel grid; green inside a white outline
-//                  when full, green with a white bolt while charging,
-//                  red below 25 % (UpdateBatteryIcon); its badge and the
-//                  keyboard's grow inward, so "100" is not cut off
-// Version: 0.7.3 - running applications that do not fit the bar draw closer
-//                  together, then in a smaller highlight, before they scroll
-//                  (FitRunningButtons)
-// Version: 0.7.2 - the RAM disc button has UltraFiler show its RAM disc, or
-//                  open the New RAM disc dialog when there is none (--ram-disc)
-// Version: 0.7.1 - the panels get the desktop window as their parent (placed on Wayland)
-// Version: 0.7.0 - the running apps grouped: one button per application with
-//                  the count of its windows, their pictures on a short rest
-//                  of the pointer (ShowPreviews), the group's own menu
-// Version: 0.5.2 - the screenshot button opens UltraSnip: a click snips an area, the
-//                  right click offers a window, the screen and a recording;
-//                  Super+Shift+S from any window; TakeScreenshot stays the fallback
-// Version: 0.5.1 - the desktop on the primary monitor (area), the others
-//                  covered on X11 too; panels and toasts placed from it; a
-//                  primary that moves is followed (FollowPrimaryScreen)
-// Version: 0.5.0 - the clock (BuildClock, UpdateClock, the clock panel);
-//                  pinned applications (PinKey, ShowPinnedMenu); the volume
-//                  panel and the speaker's words (ReadSpeaker); the lock
-//                  (LockScreen); sign out, restart and shut down wherever
-//                  the platform can; the Super tap and Super+L on Linux
-//                  (StartDesktopShortcuts); tray icons' menus (ShowTrayMenu)
-// Version: 0.4.1 - from an MSIX package: the desktop switch says why it is not
-//                  there, and "Close UltraDesktop" stays
-// Version: 0.4.0 - Windows: instead of Explorer - the tray icons (StartTray,
-//                  RefreshTray), sign out / restart / shut down, the Win key
-//                  (appsShortcut_); the other screens' wallpaper
-//                  (CoverOtherScreens, a closed one opened again)
-// Version: 0.3.0 - Windows: in place of the Windows desktop and back (the
-//                  settings button's menu, --session), no RAM disc button
-//                  without a RAM disc
-// Version: 0.2.0 - the notification toasts (StartNotifications, PlaceNotifications)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWindow.h"
@@ -165,6 +22,7 @@
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
 #include "UltraDesktopLiveWallpaper.h"
+#include "UltraDesktopWallpaperPictures.h"
 #include "UltraDesktopWindowPreviews.h"
 #include "UltraDesktopWindowSwitcher.h"
 #include "UltraDesktopWeatherPanel.h"
@@ -560,6 +418,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     widgetBoard_.reset();
     widgetWindow_.reset();
     liveWallpaper_.reset();
+    wallpaperPictures_.reset();
     if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
     widgetHub_.reset();
     volumePanel_.reset();
@@ -692,6 +551,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
 
     // The Earth behind the icons, for the wallpapers the bars are built around.
     liveWallpaper_ = std::make_unique<UltraDesktopLiveWallpaper>(settings_, [this]() { ShowWallpaper(); });
+    wallpaperPictures_ = std::make_unique<UltraDesktopWallpaperPictures>([this]() { ShowWallpaper(); });
 
     // The widgets' data, before the bars that show the weather.
     widgetHub_ = std::make_unique<UltraDesktopWidgetHub>(settings_);
@@ -801,7 +661,18 @@ void UltraDesktopWindow::LoadWallpaper(UltraDesktopWallpaper& wallpaper) const {
     wallpaper.SetBackgroundColor(Colors::Transparent);
     wallpaper.SetCaption({});
     const std::string path = WallpaperPath();
-    if (wallpaper.LoadFromFile(path)) return;
+    if (wallpaperPictures_ && UltraDesktopWallpaperPictures::Makes(path)) {
+        // A drawing, a 3D model, a layered image: a picture of it in this
+        // screen's size. Until it is there, what is shown stays; until the
+        // screen's size is known, TickWallpaperPictures waits for it.
+        const Size2Di& size = at_->wallpaperSize;
+        const auto made = wallpaperPictures_->Picture(path, size.width, size.height, at_->window->GetDeviceScale(),
+                                                      wallpaper.GetFitMode());
+        if (made.picture && wallpaper.LoadFromPixmap(made.picture)) return;
+        if (made.making || size.width <= 0 || size.height <= 0) return;
+    } else if (wallpaper.LoadFromFile(path)) {
+        return;
+    }
     // An AVIF this build cannot read (no libheif): the same picture as JPEG.
     const std::string twin = JpegTwin(path);
     if (!twin.empty() && wallpaper.LoadFromFile(twin)) return;
@@ -2157,9 +2028,42 @@ DevicePanelContent ReadKeyboardPanel(const std::string& layout) {
     return content;
 }
 
-DevicePanelContent ReadWebcamPanel(bool inUse) {
+// The first row of the microphone's and the webcam's panel: the switch for
+// all of them together.
+DevicePanelEntry SwitchRow(const std::string& title, const std::string& detail, bool off,
+                           std::function<std::string()> flip) {
+    DevicePanelEntry entry;
+    entry.title = title;
+    entry.detail = JoinParts({off ? Tr("switched off") : Tr("switched on"), detail});
+    entry.actionLabel = off ? Tr("Switch on") : Tr("Switch off");
+    entry.busyText = Tr("Switching...");
+    entry.action = std::move(flip);
+    return entry;
+}
+
+// `switched` tells the window that the bar's symbol is to be read again.
+DevicePanelContent ReadWebcamPanel(bool inUse, const std::shared_ptr<std::atomic<bool>>& switched) {
     DevicePanelContent content;
-    content.summary = inUse ? Tr("A program is using a camera now.") : Tr("No program is using a camera.");
+    const DesktopCameras cameras = UltraCanvasDesktopShell::ReadCameras();
+    content.summary = inUse ? Tr("A program is using a camera now.")
+                      : cameras.off ? Tr("The cameras are switched off: no program can use one.")
+                                    : Tr("No program is using a camera.");
+    if (cameras.count > 0 && cameras.switchable) {
+        const bool off = cameras.off;
+        // A camera switched off is on no list below: its name here
+        content.entries.push_back(SwitchRow(Tr("All cameras"),
+                                            JoinParts({off ? cameras.device : std::string(),
+                                                       cameras.asksForPassword ? Tr("asks for the administrator's password")
+                                                                               : std::string()}),
+                                            off, [off, switched]() {
+                                                std::string error;
+                                                UltraCanvasDesktopShell::SetCamerasOff(!off, &error);
+                                                switched->store(true);
+                                                return error;
+                                            }));
+    } else if (cameras.count > 0 && !cameras.error.empty()) {
+        content.summary += " " + cameras.error;
+    }
     for (const VideoDeviceInfo& camera : UltraCanvasVideoDevices::ListCameras()) {
         DevicePanelEntry entry;
         entry.title = camera.name.empty() ? camera.id : camera.name;
@@ -2197,9 +2101,22 @@ DevicePanelContent ReadWebcamPanel(bool inUse) {
     return content;
 }
 
-DevicePanelContent ReadMicrophonePanel(bool inUse) {
+DevicePanelContent ReadMicrophonePanel(bool inUse, const std::shared_ptr<std::atomic<bool>>& switched) {
     DevicePanelContent content;
-    content.summary = inUse ? Tr("A program is recording from a microphone now.") : Tr("No program is recording.");
+    const DesktopAudioInput microphones = UltraCanvasDesktopShell::ReadAudioInput();
+    content.summary = microphones.available && microphones.muted
+                          ? Tr("The microphones are switched off: every program hears silence.")
+                      : inUse ? Tr("A program is recording from a microphone now.")
+                              : Tr("No program is recording.");
+    if (microphones.available) {
+        const bool off = microphones.muted;
+        content.entries.push_back(SwitchRow(Tr("All microphones"), std::string(), off, [off, switched]() {
+            std::string error;
+            UltraCanvasDesktopShell::SetAudioInputsMuted(!off, &error);
+            switched->store(true);
+            return error;
+        }));
+    }
     for (const AudioDeviceInfo& input : UltraCanvasAudioDevices::ListInputDevices()) {
         DevicePanelEntry entry;
         entry.title = input.name.empty() ? input.id : input.name;
@@ -2306,15 +2223,20 @@ void UltraDesktopWindow::OpenDevicePanel(const std::string& device) {
             std::vector<DevicePanelAction>{
                 {"Bluetooth", Tr("Pair a wireless keyboard"), [this]() { OpenBluetoothPanel(); }}, tasks});
     } else if (device == "webcam") {
-        const bool inUse = activity.webcamInUse;
         panel = std::make_shared<UltraDesktopDevicePanel>(
-            Tr("Webcam"), [inUse]() { return ReadWebcamPanel(inUse); }, std::vector<DevicePanelAction>{explorer, tasks});
+            Tr("Webcam"),
+            [use = deviceUse_, switched = deviceSwitched_]() { return ReadWebcamPanel(use->webcam.load(), switched); },
+            std::vector<DevicePanelAction>{explorer, tasks});
+        panel->SetLiveRefresh(3000, false);   // switched elsewhere, plugged in, in use meanwhile
     } else if (device == "mic") {
-        const bool inUse = activity.microphoneInUse;
         panel = std::make_shared<UltraDesktopDevicePanel>(
-            Tr("Microphone"), [inUse]() { return ReadMicrophonePanel(inUse); },
+            Tr("Microphone"),
+            [use = deviceUse_, switched = deviceSwitched_]() {
+                return ReadMicrophonePanel(use->microphone.load(), switched);
+            },
             std::vector<DevicePanelAction>{{Tr("Loudspeaker"), Tr("The output's volume"), [this]() { OpenVolumePanel(); }},
                                            tasks});
+        panel->SetLiveRefresh(3000, false);
     } else if (device == "battery") {
         panel = std::make_shared<UltraDesktopDevicePanel>(
             Tr("Battery"),
@@ -2466,7 +2388,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
         if (!desktopsApart) {
             ButtonStyle style = button->GetStyle();
             style.fontSize = kDesktopNumberSize;
-            style.cornerRadius = 6;
+            style.cornerRadius = ThemeRadius::Control;
             button->SetStyle(style);
             const float across = static_cast<float>(kBarButton);
             const float along = static_cast<float>(kDesktopButtonShort);
@@ -2595,6 +2517,8 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     add("mic", Tr("Microphone"), "mic.svg", [this]() { OpenDevicePanel("mic"); });
     add("speaker", Tr("Loudspeaker"), "speaker.svg", [this]() { OpenVolumePanel(); });
     at_->speakerSymbol = "speaker.svg";   // ApplySpeakerHere puts the headset there
+    at_->webcamSymbol = "webcam.svg";     // ... and ShowDeviceActivity the struck-through ones
+    at_->microphoneSymbol = "mic.svg";
     if (auto battery = add("battery", Tr("Battery"), "battery.svg", [this]() { OpenDevicePanel("battery"); })) {
         battery->onContextMenu = [this](int windowX, int windowY) { ShowBatteryMenu(windowX, windowY); };
     }
@@ -3019,7 +2943,7 @@ void UltraDesktopWindow::ChooseWallpaper() {
     options.parentWindow = at_->window.get();
     const std::string current = WallpaperPath();
     if (!current.empty()) options.initialDirectory = PathToUtf8(PathFromUtf8(current).parent_path());
-    UltraCanvasFileLoader::AddLoadTypes(options, Tr("Pictures"), {MediaFormatCategory::Bitmap});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
         SetWallpaper(path);
@@ -3037,6 +2961,22 @@ void UltraDesktopWindow::ShowWallpaper() {
     ForEachScreen([this]() {
         if (at_->wallpaper) LoadWallpaper(*at_->wallpaper);
         if (at_->window) at_->window->RequestRedraw();
+    });
+}
+
+void UltraDesktopWindow::TickWallpaperPictures() {
+    ForEachScreen([this]() {
+        if (!at_->wallpaper || !at_->window) return;
+        const Size2Di now(static_cast<int>(std::lround(at_->wallpaper->GetWidth())),
+                          static_cast<int>(std::lround(at_->wallpaper->GetHeight())));
+        const float scale = at_->window->GetDeviceScale();
+        if (now.width <= 0 || now.height <= 0 || (now == at_->wallpaperSize && scale == at_->wallpaperScale)) return;
+        at_->wallpaperSize = now;
+        at_->wallpaperScale = scale;
+        // Any other wallpaper fits itself to its new size.
+        if (!(liveWallpaper_ && liveWallpaper_->Image()) && UltraDesktopWallpaperPictures::Makes(WallpaperPath())) {
+            LoadWallpaper(*at_->wallpaper);
+        }
     });
 }
 
@@ -4049,6 +3989,7 @@ void UltraDesktopWindow::OnTimer() {
     PlaceToDoBoard();
     if (widgetHub_) widgetHub_->Tick();
     TickLiveWallpaper();
+    TickWallpaperPictures();
     if (desktopIcons_ && settings_.dropFilesOn == "desktop" && ++desktopIconTicks_ >= kDesktopIconTicks) {
         desktopIconTicks_ = 0;
         desktopIcons_->Refresh();
@@ -4064,8 +4005,14 @@ void UltraDesktopWindow::OnTimer() {
         if (devicePending_) {
             now = pending_;
             nowAt = pendingAt_;
+            microphonesOff_ = pendingMicrophonesOff_;
+            camerasOff_ = pendingCamerasOff_;
             devicePending_ = false;
             apply = true;
+        }
+        if (deviceSwitched_->exchange(false)) {
+            devicePollNow_ = true;
+            deviceWake_.notify_all();
         }
         if (speakerPending_) {
             speaker_ = pendingSpeaker_;
@@ -4075,6 +4022,8 @@ void UltraDesktopWindow::OnTimer() {
         }
     }
     if (apply) {
+        deviceUse_->webcam.store(now.webcamInUse);
+        deviceUse_->microphone.store(now.microphoneInUse);
         WatchBattery(now);   // also with no info bar to show it on
         // The time that really passed: a reading takes a while of its own
         // on top of the wait between two.
@@ -4975,11 +4924,26 @@ void UltraDesktopWindow::ShowDeviceActivity(const DesktopDeviceActivity& now) {
         }
     };
 
-    // Red: a device is on.
+    // Only on a change: this runs every two seconds, and it redraws.
+    const auto symbol = [this](const char* id, std::string& shown, const std::string& file) {
+        if (shown == file) return;
+        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget(id));
+        if (!button) return;
+        shown = file;
+        button->SetIcon(IconPath(file));
+    };
+
+    // Red: a device is on. Switched off it is struck through; a program that
+    // records a switched-off microphone hears silence, so no marker then - a
+    // camera that is filming all the same (Windows) keeps it.
+    symbol("webcam", at_->webcamSymbol, camerasOff_ ? "webcam-off.svg" : "webcam.svg");
     marker("webcam", now.webcamInUse, kMarkerOn);
-    tooltip("webcam", now.webcamInUse ? Tr("Webcam: in use") : Tr("Webcam"));
-    marker("mic", now.microphoneInUse, kMarkerOn);
-    tooltip("mic", now.microphoneInUse ? Tr("Microphone: recording") : Tr("Microphone"));
+    tooltip("webcam", now.webcamInUse ? Tr("Webcam: in use") : camerasOff_ ? Tr("Webcam: switched off") : Tr("Webcam"));
+    symbol("mic", at_->microphoneSymbol, microphonesOff_ ? "mic-off.svg" : "mic.svg");
+    marker("mic", now.microphoneInUse && !microphonesOff_, kMarkerOn);
+    tooltip("mic", microphonesOff_ ? Tr("Microphone: switched off")
+            : now.microphoneInUse ? Tr("Microphone: recording")
+                                  : Tr("Microphone"));
     marker("bluetooth", now.bluetoothPowered, kMarkerOn);
     tooltip("bluetooth", !now.bluetoothPresent ? Tr("Bluetooth: no adapter")
             : now.bluetoothPowered ? TrF("Bluetooth: on, {0} connected", now.bluetoothConnectedDevices)
@@ -5081,6 +5045,7 @@ void UltraDesktopWindow::StartDevicePoll() {
     devicePoll_ = std::thread([this]() {
         std::unique_lock<std::mutex> lock(deviceMutex_);
         while (devicePollRunning_) {
+            devicePollNow_ = false;
             lock.unlock();
             const auto readAt = std::chrono::steady_clock::now();   // the network's totals are read first
             DesktopDeviceActivity reading = UltraCanvasDesktopShell::ReadDeviceActivity();
@@ -5089,10 +5054,16 @@ void UltraDesktopWindow::StartDevicePoll() {
             const bool readSpeaker = pollsSinceSpeaker_ == 0;
             DesktopAudioOutput speaker;
             if (readSpeaker) speaker = UltraCanvasDesktopShell::ReadAudioOutput();
+            // Switched off here or anywhere else (a keyboard's microphone
+            // key, the system's settings)
+            const DesktopAudioInput microphones = UltraCanvasDesktopShell::ReadAudioInput();
+            const DesktopCameras cameras = UltraCanvasDesktopShell::ReadCameras();
             lock.lock();
             if (!devicePollRunning_) break;
             pending_ = std::move(reading);
             pendingAt_ = readAt;
+            pendingMicrophonesOff_ = microphones.available && microphones.muted;
+            pendingCamerasOff_ = cameras.count > 0 && cameras.off;
             devicePending_ = true;
             if (readSpeaker) {
                 pendingSpeaker_ = std::move(speaker);
@@ -5100,7 +5071,7 @@ void UltraDesktopWindow::StartDevicePoll() {
             }
             pollsSinceSpeaker_ = (pollsSinceSpeaker_ + 1) % kPollsPerSpeakerRead;
             deviceWake_.wait_for(lock, std::chrono::seconds(kDevicePollSeconds),
-                                 [this]() { return !devicePollRunning_; });
+                                 [this]() { return !devicePollRunning_ || devicePollNow_; });
         }
     });
 }

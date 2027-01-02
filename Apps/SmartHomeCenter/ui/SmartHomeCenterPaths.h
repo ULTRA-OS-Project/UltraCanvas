@@ -3,7 +3,6 @@
 // directory (%LOCALAPPDATA%, ~/Library/Application Support, or
 // $XDG_DATA_HOME / ~/.local/share), in ULTRA/SmartHome/. The demo home has
 // a file of its own, so simulated devices never mix with a real home.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

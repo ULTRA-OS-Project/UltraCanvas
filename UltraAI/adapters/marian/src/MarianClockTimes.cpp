@@ -1,8 +1,4 @@
 // UltraAI/adapters/marian/src/MarianClockTimes.cpp
-// Version: 0.3.0 - Japanese and Chinese; DropInventedDayHalf
-// Version: 0.2.0 - 21 more languages, from MarianClockPhrases; "at 8" is "at 8:00"
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianClockTimes.h"

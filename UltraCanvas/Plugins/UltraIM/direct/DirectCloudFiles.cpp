@@ -1,8 +1,5 @@
 // Plugins/UltraIM/direct/DirectCloudFiles.cpp
 // ChatCube Direct - files too large for the relay, by way of an online storage
-// Version: 0.2.0 - the key is kept with the message; WhereIs
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectCloudFiles.h"

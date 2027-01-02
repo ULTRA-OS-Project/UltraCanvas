@@ -1,10 +1,5 @@
 // core/UltraCanvasDrawingML.cpp
 // DrawingML charts and colours - see UltraCanvasDrawingML.h.
-// Version: 1.3.0 - surface charts (c:surface3DChart) and contour maps (c:surfaceChart); a bubble series' size references
-// Version: 1.2.0 - series as cell references with cached values (a workbook's chart), and read back
-// Version: 1.1.0 - WriteDrawingMLChart (moved from the .docx writer), with the axis ranges a chart states
-// Version: 1.0.0 - ReadDrawingMLChart and DrawingMLColor, moved out of the .docx reader
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDrawingML.h"
@@ -621,6 +616,39 @@ std::string WriteDrawingMLChart(const RichChart& chart, const std::vector<Drawin
     if (chart.legend) xml << "<c:legend><c:legendPos val=\"r\"/><c:overlay val=\"0\"/></c:legend>";
     xml << "<c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>";
     return xml.str();
+}
+
+// ===== AN SVG PICTURE =====
+
+const char* const kDrawingMLSvgBlipUri = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
+
+std::string DrawingMLSvgBlipExtension(const std::string& svgRelId) {
+    return std::string("<a:extLst><a:ext uri=\"") + kDrawingMLSvgBlipUri +
+           "\"><asvg:svgBlip xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\" r:embed=\"" +
+           svgRelId + "\"/></a:ext></a:extLst>";
+}
+
+std::string DrawingMLSvgBlipRelId(const tinyxml2::XMLElement* blip) {
+    if (!blip) return std::string();
+    auto local = [](const char* name) {
+        const char* colon = name ? std::strrchr(name, ':') : nullptr;
+        return std::string(colon ? colon + 1 : (name ? name : ""));
+    };
+    // a:blip > a:extLst > a:ext uri="{96DAC541...}" > asvg:svgBlip r:embed
+    for (const tinyxml2::XMLElement* list = blip->FirstChildElement(); list; list = list->NextSiblingElement()) {
+        if (local(list->Name()) != "extLst") continue;
+        for (const tinyxml2::XMLElement* ext = list->FirstChildElement(); ext; ext = ext->NextSiblingElement()) {
+            const char* uri = ext->Attribute("uri");
+            if (local(ext->Name()) != "ext" || !uri || std::strcmp(uri, kDrawingMLSvgBlipUri) != 0) continue;
+            for (const tinyxml2::XMLElement* svg = ext->FirstChildElement(); svg; svg = svg->NextSiblingElement()) {
+                if (local(svg->Name()) != "svgBlip") continue;
+                for (const tinyxml2::XMLAttribute* at = svg->FirstAttribute(); at; at = at->Next()) {
+                    if (local(at->Name()) == "embed" && at->Value() && *at->Value()) return at->Value();
+                }
+            }
+        }
+    }
+    return std::string();
 }
 
 } // namespace UltraCanvas

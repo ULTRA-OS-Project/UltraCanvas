@@ -13,10 +13,6 @@
 // declares tools as JSON. When the model calls a tool the call is shown
 // and the next message is sent back as its result. The status line reads
 // out the tokens of the last reply and of the whole chat.
-// Version: 0.3.0 - the playground: model, system prompt, sampling, tools, token usage
-// Version: 0.2.0 - a model the local runtime has not installed is offered for download
-// Version: 0.1.0
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 
@@ -68,6 +64,7 @@ private:
     // (UltraAILocalModelDialog) and resend when it is done.
     void OnNeedsLocalModel(const Endpoint& endpoint, const std::string& message);
     void OnAttach();
+    void AttachPicture(const std::string& path);
     void OnNewChat();
     void OnOpenSettings();
 

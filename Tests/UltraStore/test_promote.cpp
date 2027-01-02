@@ -3,7 +3,6 @@
 // from a map: what the question carries and what it does not, the app and the
 // direct kind read, the ones this client may not draw left out, the events,
 // the token on the checkout, and what is kept on the machine.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

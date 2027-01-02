@@ -14,9 +14,6 @@
 // The sharing itself is UltraAIPoolSharing.h's and goes on when this window
 // is closed. Every call to the pool is off the UI thread; a report that
 // comes after the window closed does nothing.
-// Version: 0.2.0 - sharing while UltraAI is closed; the user's own AI comes first
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

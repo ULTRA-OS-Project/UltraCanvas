@@ -17,8 +17,6 @@
 // ignored. The parser has no UI and no process in it, so the headless
 // --print mode and the window share it.
 //
-// Version: 0.1.0
-// Last Modified: 2026-10-02
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

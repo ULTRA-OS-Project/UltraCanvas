@@ -10,8 +10,6 @@
 // lower case, without a folder, ".desktop" or ".exe".
 // No window system here, so the test (Tests/UltraDesktopAppCategoriesTest)
 // runs it without a desktop.
-// Version: 0.2.0 - NoticeIsProgramNumber by the notice's kind, not by a list of names
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

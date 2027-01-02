@@ -1,7 +1,6 @@
 // Tests/UltraCleaner/test_remover.cpp
 // The remover: what it deletes, what it refuses, and that simulate mode
 // really is a simulation.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_support.h"

@@ -4,7 +4,6 @@
 // their connection - its size, resolution and DPI in words, and the picture:
 // the height it promises, what the screen shows given its room, a caption's
 // text safe in the SVG. No display.
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasScreenPicture.h"
 

@@ -1,10 +1,6 @@
 // Apps/DemoApp/UltraCanvasPaginationExamples.cpp
 // Demonstration of UltraCanvasPagination: numbered strip with ellipsis,
 // compact and simple modes, and item-count driven paging with a live readout.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, readouts and section titles sized to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

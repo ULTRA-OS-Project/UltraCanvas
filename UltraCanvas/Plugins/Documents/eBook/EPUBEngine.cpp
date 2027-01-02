@@ -3,8 +3,6 @@
 // XML documents are parsed with the tolerant HTMLReader parser (namespace
 // prefixes are stripped from tag names: dc:title → title, navPoint →
 // navpoint; attribute names keep their prefixes).
-// Version: 1.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "EPUBEngine.h"

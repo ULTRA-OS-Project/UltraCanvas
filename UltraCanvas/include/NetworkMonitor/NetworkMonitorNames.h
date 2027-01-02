@@ -22,8 +22,6 @@
 // NetworkMonitor_ListConnections fills each connection's remoteName from
 // the table; a caller that only wants names calls NetworkMonitor_LookupName.
 //
-// Version: 0.4.0
-// Last Modified: 2026-09-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

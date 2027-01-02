@@ -1,9 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminSearch.cpp
-// Version: 0.5.0 - DuckDB: ILIKE
-// Version: 0.4.0 - SQL Server: CAST AS NVARCHAR(MAX)
-// Version: 0.3.0 - MySQL: CAST AS CHAR, '!' as the escape, BINARY for "is exactly"
-// Version: 0.2.0 - LikeEscaped shared with the Server tab
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSearch.h"
 

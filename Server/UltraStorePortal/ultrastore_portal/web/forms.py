@@ -1,13 +1,5 @@
 """The portal's forms: what a person types, checked before it reaches the
 models.
-
-Version: 0.5.0 - a post of ULTRA OS News (NewsPostForm)
-Version: 0.4.0 - the second factor's code (CodeForm); the password given again (PasswordForm)
-Version: 0.3.0 - fields that show only while another field calls for them
-                 (DependentFieldsMixin); the icon is a form of its own,
-                 uploaded where it is chosen; a package's fields edited
-                 after the upload
-Version: 0.1.0
 """
 
 from __future__ import annotations

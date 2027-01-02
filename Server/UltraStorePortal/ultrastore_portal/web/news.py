@@ -3,9 +3,6 @@ operator's pages where the staff write, publish and withdraw the posts
 (news/). Writing is the role's `news.post` (accounts/roles.py); every
 operator reads the list. A post's pictures are added, made its cover and
 removed on its page (`operator_news_picture`).
-
-Version: 0.2.0 - a post's pictures: the cover on its page and in the list, the pictures in its text
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -19,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..news import services
+from ..accounts import operators
 from ..news.models import Post, PostImage
 from ..store.models import AuditEntry
 from .forms import NewsPostForm, check_image
@@ -40,8 +38,8 @@ def news_list(request):
 
 def news_post(request, slug: str):
     post = get_object_or_404(Post, slug=slug)
-    if not post.is_readable and not request.user.is_staff:
-        raise Http404   # a draft or a scheduled post: only the staff see it ahead
+    if not post.is_readable and not (request.user.is_authenticated and operators.opens(request.user, "news") and not operators.factor_missing(request.user)):
+        raise Http404   # a draft or a scheduled post: only who reads the news area sees it ahead
     return render(request, "news/post.html", {
         "post": post, "blocks": services.blocks(post),
         "cover_url": services.picture_card(post.cover)["url"] if post.cover else ""})
@@ -49,7 +47,7 @@ def news_post(request, slug: str):
 
 # ------------------------------------------------------------------ the operator's
 
-@operator_required
+@operator_required("news")
 def operator_news(request):
     return render(request, "operator/news.html", {
         "posts": Post.objects.all().order_by("-created"),
@@ -57,7 +55,7 @@ def operator_news(request):
     })
 
 
-@operator_required(to="news.post")
+@operator_required("news", to="news.post")
 def operator_news_edit(request, pk: int | None = None):
     post = get_object_or_404(Post, pk=pk) if pk else Post()
     form = NewsPostForm(request.POST or None, instance=post)
@@ -74,7 +72,7 @@ def operator_news_edit(request, pk: int | None = None):
 
 
 @require_POST
-@operator_required(to="news.post")
+@operator_required("news", to="news.post")
 def operator_news_picture(request, pk: int, action: str):
     """A post's pictures: `add` (image, caption), `cover` and `remove`
     (picture), `uncover`."""
@@ -105,7 +103,7 @@ def operator_news_picture(request, pk: int, action: str):
 
 
 @require_POST
-@operator_required
+@operator_required("news")
 def operator_news_action(request, pk: int, action: str):
     if not may(request, "news.post"):
         return refuse_role(request)

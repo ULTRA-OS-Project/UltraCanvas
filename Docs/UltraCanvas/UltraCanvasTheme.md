@@ -37,6 +37,9 @@ those elements, the tabbed container and the text area
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
 - [The shape](#the-shape)
+  - [Corners](#corners)
+  - [The focus line](#the-focus-line)
+  - [Rows of an opened list](#rows-of-an-opened-list)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
@@ -50,7 +53,7 @@ The theme, its two presets, the current theme and its change handlers are
 in place. Every panel element reads it: the button, label, dropdown,
 slider, switch, text input, toolbar, split pane and album, and the input
 elements - checkbox, radio, segmented control, spinner, stepper, rating,
-the calendar view and the date, date range and time pickers with the
+the password checklist and strength meter, the calendar view and the date, date range and time pickers with the
 clock view - the lists - the scrollbar, list view, columns tree view and
 filer widget - and the containers and pickers - the container's
 scrollbars, group box, breadcrumb, pagination, the colour picker, swatch
@@ -241,7 +244,10 @@ follows the same rule for its type sizes: a style that changes only sizes
 the file display's and the Save settings' dialogs set) keeps the dialog
 following, and every theme change after keeps those sizes; a style that
 changes the message or details colour stops the following, as any
-`SetStyle` by hand does. A dialog left open while the theme changes is
+`SetStyle` by hand does. The password checklist's and strength meter's
+`SetConfig` follow it as well: a config that sets the style, the sizes or the
+level colours keeps them following, one that chooses a text, an unmet or a
+track colour stops it. A dialog left open while the theme changes is
 re-styled whole - its surface, message, buttons by their role and the
 elements added to it.
 
@@ -294,7 +300,10 @@ An element with a colour of its own that no shared role fits names an
 checkbox's mark and the radio's dot (`checkbox.mark`, `radio.dot`, the
 accent), a filled rating symbol with its hover and outline (`rating.on`,
 `rating.hover`, `rating.border`, the amber the struct defaults to on any
-window), a stepper's error glyph (`stepper.on-error`, white), the
+window), a met and an unmet rule of the password checklist
+(`password-rule.met`, its green; `password-rule.unmet`, the danger role) and
+the strength meter's empty track (`password-strength.track`, a quiet grey of
+the look), a stepper's error glyph (`stepper.on-error`, white), the
 calendar's weekends (`calendar.weekend`, its red), the clock's dial
 (`time-picker.clock-face`, the pressed fill), a scrollbar's track and
 thumb (`scrollbar.track`, `scrollbar.thumb`, the panel and the control
@@ -368,7 +377,7 @@ set it and calls it again after every theme change:
 ```cpp
 // doc-check: std::shared_ptr<UltraCanvasContainer> card; std::shared_ptr<UltraCanvasLabel> note; std::shared_ptr<UltraCanvasButton> button;
 UltraCanvasThemeFollow::Fill(card, &ThemeRoles::panel);            // a background from a role
-UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, 8.0f); // a border: width, role, radius
+UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, ThemeRadius::Surface); // a border: width, role, radius
 UltraCanvasThemeFollow::Ink(note, &ThemeRoles::inkMuted);           // a text colour
 UltraCanvasThemeFollow::Style(button, "style", [](UltraCanvasButton& b, const UltraCanvasTheme& theme) {
     ButtonStyle style = ButtonStyle::FromTheme(theme, b.GetStyle());
@@ -446,7 +455,8 @@ document's, not the window's.
 ## The shape
 
 `theme.shape` (`ThemeShape`) is what is neither a colour nor a font: the one
-scrollbar every element draws, and the person's choice of corners.
+scrollbar every element draws, how round the corners are, how wide the line
+round what has the keyboard is.
 
 | `shape.scrollbar` | Default | |
 |---|---|---|
@@ -456,11 +466,6 @@ scrollbar every element draws, and the person's choice of corners.
 | `round` | `true` | fully round ends; square where the person asked for square corners |
 | `alwaysShown` | `true` | `false`: while the pointer is over the view, while it is held, and for a second after the view moved |
 | `Gutter()` | 12 | the room beside the content: `thumb + 2 * inset` |
-
-`shape.corners` is the choice (`Square`, `Soft`, `Round`); only the
-scrollbar's ends read it so far. The corners of buttons, fields and menus are
-their styles' own
-([`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md)).
 
 An element's scrollbar takes the shape each time it is drawn, so a change
 reaches bars that exist, under `SetFollowTheme(false)` too. `Modern`,
@@ -481,6 +486,59 @@ An element that paints its whole view itself draws its bars with
 everything else has an `UltraCanvasScrollbar`. `scripts/check_ui_reuse.py`
 refuses a scrollbar drawn any other way, and `Tests/ScrollbarShapeTest.cpp`
 measures them all.
+
+### Corners
+
+`shape.corners` is the person's choice. It sets three radii, one for each kind
+of thing:
+
+| | *Square* | *Soft* (default) | *Round* | A style says | For |
+|---|---|---|---|---|---|
+| `controlRadius` | 0 | 4 | 8 | `ThemeRadius::Control` | buttons, fields, dropdowns, spinners, pickers, segments, tag inputs |
+| `surfaceRadius` | 0 | 8 | 12 | `ThemeRadius::Surface` | menus, opened lists, tooltips, dialogs, cards |
+| `markRadius` | 0 | 3 | 5 | `ThemeRadius::Mark` | checkboxes, swatches, the highlight of a row |
+
+A style's `cornerRadius` or `borderRadius` is one of the three unless it
+states a number. The three are looked up each time the element is drawn, so
+the *Corners* setting reaches what is on the screen; a number of 0 or more is
+kept whatever the person chose. What is round by nature - a chip, a switch, a
+slider's track, an avatar - does not change, and neither do charts and
+diagrams, whose rounding is part of the picture.
+
+```cpp
+ButtonStyle keep;                                   // cornerRadius is ThemeRadius::Control
+keep.cornerRadius = 12.0f;                          // a design's own, under every choice
+auto panel = std::make_shared<UltraCanvasContainer>("panel");
+panel->SetBorders(1, UltraCanvasTheme::Current().roles.line, ThemeRadius::Surface);
+const float r = ThemeCorners(ThemeRadius::Control, 120, 28);   // in pixels, at most half the shorter side
+```
+
+A style's number may be one of the three: read it through `ThemeCorners`
+before calculating with it.
+
+### The focus line
+
+`shape.focusWidth` (2 px) is the width of the line round what has the
+keyboard, in the role `focus`, along the control's own corners. An element
+that draws a frame draws both with `DrawControlFrame`
+(`UltraCanvasControlFrame.h`), one whose face has several parts draws the line
+with `DrawFocusLine`. It lies inside the element, so nothing moves when the
+focus comes and goes; on a face in the line's own colour, a dialog's main
+button, a pixel of the ground keeps the two apart. A field without a border
+shows none: it belongs to an element round it, which does.
+
+### Rows of an opened list
+
+`RowHeight()` is the height of a row in a menu, a dropdown's list, an
+auto-complete and a font list: the body text's line with 5 px above and below,
+28 px at the bundled 12 pt, growing with the text. A style's `itemHeight` of 0
+means it. An opened list is a panel like a menu's, `ThemeRadius::Surface`
+round (`UltraCanvasListView::SetOpenedLook`).
+
+`Tests/ControlShapeTest.cpp` measures the corners and the focus line of a
+form's controls under each choice, and `scripts/check_ui_reuse.py` refuses a
+framework style whose corners start at a number and a focus line stroked by
+hand.
 
 ## The theme from the host
 

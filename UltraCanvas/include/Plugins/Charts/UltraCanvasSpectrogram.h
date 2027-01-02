@@ -6,8 +6,6 @@
 // The STFT itself (ComputeSpectrogram / AudioToMonoFloat) is exposed as
 // standalone, UI-free helpers so the transform can be reused independently.
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

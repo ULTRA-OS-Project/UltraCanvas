@@ -14,8 +14,6 @@
 // re-share), the column headers in the solved label plan, the segment hit
 // regions and the grow-in animation are engine services.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

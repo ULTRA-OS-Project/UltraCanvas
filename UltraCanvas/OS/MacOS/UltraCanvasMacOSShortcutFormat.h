@@ -1,8 +1,6 @@
 // OS/MacOS/UltraCanvasMacOSShortcutFormat.h
 // macOS shortcut symbol formatter — converts canonical shortcut strings
 // (e.g. "Ctrl+Shift+Z") to macOS Unicode glyph notation (e.g. "⇧⌘Z")
-// Version: 1.0.1
-// Last Modified: 2026-04-16
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -7,7 +7,6 @@
 // The preview pane shows the exact CSV/TSV text produced for the current
 // options (built through UltraCanvasSpreadsheet::ExportCSVToString), so what the
 // user sees is what gets written.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

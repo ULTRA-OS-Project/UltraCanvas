@@ -4,11 +4,6 @@
 // element callbacks that become uc_event calls, and (ABI v2) the app's
 // timers, fetches, storage and clipboard, and (ABI v3) its WebSockets and
 // peer connections with their data channels.
-// Version: 0.5.0 - why an app cannot start in the user's language (Tr)
-// Version: 0.4.0 - ABI v4: tracks, devices behind the user's permission, VideoTile
-// Version: 0.3.0 - ABI v3: uc_ws_* and uc_rtc_*
-// Version: 0.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebGuest.h"

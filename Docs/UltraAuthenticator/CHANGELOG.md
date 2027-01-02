@@ -1,3 +1,38 @@
+#### 2027-01-01 *0.2.17*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.2.16*
+- **UltraAuthenticator has a dark look.** Its own colours were made for a white
+  window: on a dark desktop the heading and what is typed in *Choose a master
+  password* could hardly be seen, and neither could the other dialogs' texts.
+  Under a dark or a high-contrast look every colour is the theme's now - the
+  window, the cards, the fields, the buttons, the codes and the countdown; the
+  light look is as it was. The window follows a change of the look while it is
+  open.
+- **Settings:** the *Theme* choice stands in its row; it was drawn over the
+  first heading.
+- *Choose a master password*, *Change password* and *Scan QR code* are a little
+  larger, so their introductions and the password advice are no longer cut off.
+- **UltraAuthenticator speaks the language it is set to throughout.** Only a
+  few texts were translated: *Choose a master password*, *Scan QR code*,
+  *Lock* and nearly every dialog, hint and message were English in all other
+  languages. The window, the dialogs, and what is wrong with a setup key, a
+  QR code, a backup or the vault are translated into all 29 languages.
+- **Longer languages fit.** The text of *Recovery* ran into the settings icon
+  in German. Every button is as wide as its text now, the toolbar goes into a
+  second line where one is too short, and each dialog grows with what it says,
+  an error of two lines included.
+- The number of accounts, codes and minutes is said in the right form in every
+  language ("1 account", "2 accounts").
+- **Scan QR code no longer ends the program now and then on a computer whose
+  camera cannot be opened.** The camera reports its failure on a thread of its
+  own, and the dialog changed its status line from there. It says so in the
+  person's language now, not in the camera system's English words, and a
+  camera the person refused is reported as refused.
+
 #### 2026-12-25 *0.2.15*
 - **Scripts of other applications stay out.** UltraScripts can control the
   UltraCanvas applications whose user allows it; UltraAuthenticator, whose window shows

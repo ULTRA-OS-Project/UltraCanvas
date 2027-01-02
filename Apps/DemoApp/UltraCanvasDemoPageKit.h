@@ -24,15 +24,6 @@
 //                     {"UltraCanvasToolbarBuilder builds it fluently", "..."});
 //   return page;
 //
-// Version: 1.5.0 - SetMinWidth
-// Version: 1.4.0 - StyleTabs: every page's tabs in one look, underlined (the OpenGL showcase's)
-// Version: 1.3.0 - Themed: a page's own decorative colour, as it is in the light look and with its
-//                  lightness turned over (hue kept) in a dark one
-// Version: 1.2.0 - the colours follow the theme: the light look as it was, the theme's roles in a
-//                  dark or high-contrast one; KitContainer / KitLabel re-colour on a theme change
-// Version: 1.1.0 - ApplyContentMinWidth: nothing narrower than its fixed content
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

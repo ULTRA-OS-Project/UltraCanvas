@@ -1,19 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeTheme.cpp
 // See ChatCubeTheme.h.
-// Version: 0.2.6 - MenuIconPath, IconKeepsColour
-// Version: 0.2.5 - PaintNetworkMark
-// Version: 0.2.4 - PaintMuted: the mark of a muted conversation
-// Version: 0.2.3 - PaintNote
-// Version: 0.2.2 - readTicks
-// Version: 0.2.1 - PaintPauseMark
-// Version: 0.2.0 - L(), OnLook, RestyleForLook, SetInk: the look follows a change of the theme;
-//                  SetLookChoice / DarkLook: the theme provider decides light or dark at every change
-// Version: 0.1.4 - InkOn: initials that read on every avatar colour; the light avatars deeper (4.5:1 under white)
-// Version: 0.1.3 - PaintPin: the mark of a conversation pinned to the top
-// Version: 0.1.2 - PaintTicks: the ticks as strokes, for the fonts that have no check mark
-// Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ChatCubeTheme.h"
 

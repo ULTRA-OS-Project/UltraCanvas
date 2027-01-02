@@ -11,8 +11,6 @@
 //          write too. Console: "filedialogs: opened <path> <n> bytes".
 //
 // Cancel in either prints "filedialogs: cancelled <Save|Open>".
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindow.h"

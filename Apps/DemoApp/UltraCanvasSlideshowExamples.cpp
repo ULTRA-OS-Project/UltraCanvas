@@ -5,11 +5,6 @@
 // right) grouped Controls / Indicator / Fade / Panel layout / Image / Letterbox,
 // with the active choice highlighted like a radio group. The live widget is
 // in its own card to separate it from the programmer-facing options.
-// Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): the widget and
-//                  the options in cards, the options grid flex rows whose
-//                  buttons are as wide as their text and wrap
-// Version: 1.3.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

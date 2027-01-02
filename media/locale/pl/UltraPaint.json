@@ -42,6 +42,7 @@
   "Amount": "Wartość",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Maska wyostrzająca po skalowaniu, aby odzyskać część ostrości traconej przy powiększaniu",
   "Anchor:": "Zakotwiczenie:",
+  "and {0} more": "i {0} więcej",
   "Anti-aliased": "Wygładzanie",
   "Anti-aliased edge": "Wygładzona krawędź",
   "Apply or reset the adjustments first": "Najpierw zastosuj lub zresetuj korekcje",
@@ -225,6 +226,7 @@
     "many": "Żadne z {n} wcześniej podanych haseł nie otwiera tego pliku.",
     "other": "Żadne z {n} wcześniej podanych haseł nie otwiera tego pliku."
   },
+  "Not now": "Nie teraz",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nic nie wypełniono: kolor jest całkowicie przezroczysty. Ustaw tryb Zastąp, aby uczynić obszar przezroczystym",
   "Nothing is selected": "Nic nie jest zaznaczone",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nic nie jest zaznaczone: najpierw przeciągnij obszar narzędziem zaznaczania lub kadrowania",
@@ -240,6 +242,12 @@
   "Open in new tab": "Otwórz w nowej karcie",
   "Open or Merge": "Otwórz lub scal",
   "Open {0}": "Otwórz {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Otworzyć ponownie {n} niezapisany obraz?",
+    "few": "Otworzyć ponownie {n} niezapisane obrazy?",
+    "many": "Otworzyć ponownie {n} niezapisanych obrazów?",
+    "other": "Otworzyć ponownie {n} niezapisanego obrazu?"
+  },
   "Opened {0}": "Otwarto {0}",
   "Opened {0} (password-protected)": "Otwarto {0} (chroniony hasłem)",
   "Outline (foreground)": "Obrys (pierwszy plan)",
@@ -385,6 +393,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Błąd krytyczny",
   "UltraPaint - Settings": "UltraPaint — Ustawienia",
   "UltraPaint cannot open {0}": "UltraPaint nie może otworzyć {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint został zamknięty, zanim zapisano te zmiany:",
   "Undo (Ctrl+Z)": "Cofnij (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Cofnij: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Nieobsłużony wyjątek: {0}",
@@ -405,6 +414,7 @@
     "other": "{0} i jeszcze {n} pliku"
   },
   "{0} could not be applied": "Nie można zastosować {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "Plik {0} zmienił się od tego czasu, więc jego niezapisana wersja otwiera się jako nowy obraz",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

@@ -2,10 +2,6 @@
 // Demonstration of UltraCanvasChip and UltraCanvasTagInput: filled/outlined
 // chips, closable chips, selectable filter chips, and a tag/token input field
 // (type + Enter to add, × or Backspace to remove) with wrapping.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, chips in wrapping rows, tag fields across the card
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -1,6 +1,5 @@
 // core/IODeviceManager/UltraCanvasIODeviceWatcherFallback.cpp
 // The hot-plug watcher for platforms that do not have one yet.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 // Compiled only when no platform watcher is. Keeping the fallback in its own

@@ -1,11 +1,5 @@
 // Apps/DemoApp/UltraCanvasSegmentedControlExamples.cpp
 // Segmented Control component demonstration for main demo app
-// Version: 1.1.1 - the disabled-segments control is wide enough for its captions
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, each control beside its notes, the feedback and the
-//                  notes sized to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

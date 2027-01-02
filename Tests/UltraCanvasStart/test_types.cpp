@@ -1,6 +1,5 @@
 // Tests/UltraCanvasStart/test_types.cpp
 // Version comparison, version extraction, architecture names, the choices set.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

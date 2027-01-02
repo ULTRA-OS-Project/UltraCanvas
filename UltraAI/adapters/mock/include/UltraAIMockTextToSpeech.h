@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/include/UltraAIMockTextToSpeech.h
-// Version: 0.1.0
 #pragma once
 
 #include "UltraAITextToSpeech.h"

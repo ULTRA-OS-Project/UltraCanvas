@@ -2,13 +2,6 @@
 // The HTML shadow, sitemap, robots and feed. Text goes through
 // HTML::EscapeText everywhere; the two blocks that carry HTML (richtext,
 // html) are the owner's own and pass through.
-// Version: 0.9.2 - an article's structured data names its author, publisher, picture, change date and language
-// Version: 0.9.1 - a media picture through HtmlOptions::picture
-// Version: 0.9.0 - the styled markup and Parts() for the HTML + JavaScript output
-// Version: 0.7.2 - width and height on every <img>
-// Version: 0.7.0 - paragraphs split by the model (SplitParagraphs)
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressHtml.h"
 #include "UltraPressMedia.h"

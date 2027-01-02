@@ -1,9 +1,6 @@
 // OS/MacOS/UltraCanvasNativeDialogsMacOS.mm
 // macOS implementation of native OS dialogs using Cocoa/AppKit
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
-// Version: 2.1.0 - the Open, Save and folder panels take the application's look, light or dark
-// Version: 2.0.1 - bridge-cast void* NativeWindowHandle back to NSWindow*
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"

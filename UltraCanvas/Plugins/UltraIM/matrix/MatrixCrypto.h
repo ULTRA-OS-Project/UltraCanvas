@@ -8,8 +8,6 @@
 //
 // Everything is kept in one internal file, encrypted (XChaCha20-Poly1305)
 // with a key the provider keeps in its vault.
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

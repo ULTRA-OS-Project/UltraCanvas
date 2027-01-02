@@ -31,7 +31,6 @@
 // because there a skip is indistinguishable from a pass and this is precisely
 // the test whose silence would be expensive.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraFIBUStore.h"

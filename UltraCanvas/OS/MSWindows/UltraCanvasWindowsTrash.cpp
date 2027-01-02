@@ -11,8 +11,6 @@
 // failure here, leaving the file where it was.
 // The Filer calls this from its file-operation worker thread; the shell's file
 // operations expect COM there, so the call brings its own apartment.
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrash.h"

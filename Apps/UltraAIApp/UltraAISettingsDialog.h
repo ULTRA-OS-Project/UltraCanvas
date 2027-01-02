@@ -5,7 +5,6 @@
 // base URL, default model, API key), and a checkbox per capability marking
 // which modes the endpoint may serve. Save persists to endpoints.json and,
 // for cloud providers, stores the key in UltraVault.
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 
@@ -59,6 +58,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> modelInput_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown>  modelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> keyInput_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> draftInput_;
     std::map<AICapability, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>> modeChecks_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     statusLabel_;
 

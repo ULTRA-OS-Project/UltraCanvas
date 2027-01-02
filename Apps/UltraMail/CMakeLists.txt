@@ -3,10 +3,6 @@
 # (account / folder / message store on UltraDatabase) and, on top of it, the
 # UltraMail GUI executable (Toolbox, account wizard, reading view, composer,
 # contacts) linking the UltraCanvas UI library.
-# Version: 0.7.0 - the drafts store and the compose window's spell checking
-# Version: 0.6.0 - the engine links UltraLocalisation (the scan's reasons through Tr)
-# Version: 0.5.0
-# Last Modified: 2026-12-22
 # Author: UltraCanvas Framework / ULTRA OS
 
 # The engine depends only on UltraDatabase, so it builds and tests headlessly.
@@ -59,6 +55,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailSmime.cpp
     engine/UltraMailOpenPgp.cpp
     engine/UltraMailSecureKeys.cpp
+    engine/UltraMailAccountRemoval.cpp
     engine/UltraMailResultText.cpp
     engine/UltraMailDateText.cpp
 )
@@ -195,6 +192,12 @@ endif()
 target_link_libraries(UltraMail PRIVATE UltraMailEngine ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UltraMail PRIVATE fmt::fmt)
+endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the picture put in a message may be a drawing or a 3D model
+# (UltraCanvasFileLoader::LoadPictureAs).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraMail PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 target_compile_features(UltraMail PRIVATE cxx_std_20)
 

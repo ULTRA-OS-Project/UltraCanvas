@@ -8,8 +8,6 @@
 // CRC is CRC-16/X-25, sent least significant byte first. Pure functions, so
 // they are tested against the published vectors without a stick.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasTreeMapExamples.cpp
 // TreeMap example implementations
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tree map
-//                  and its controls in a card, buttons as wide as their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"

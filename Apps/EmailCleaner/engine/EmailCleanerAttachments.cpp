@@ -1,6 +1,4 @@
 // Apps/EmailCleaner/engine/EmailCleanerAttachments.cpp
-// Version: 0.4.0 - cached messages read through UltraMailStorage (sealed at rest)
-// Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAttachments.h"
 #include "UltraMailStorage.h"

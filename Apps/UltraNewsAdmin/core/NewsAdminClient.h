@@ -5,7 +5,7 @@
 // (Server/UltraStorePortal, its README's "ULTRA OS News", under
 // <store root>/news/v1/admin/); an operator signs in there with the account
 // they have at the portal (UltraFeedback::AdminClient::SignIn - the same
-// session UltraFeedback Admin uses) and sends the session as the bearer.
+// session UltraAdminSupport uses) and sends the session as the bearer.
 //
 // A post has pictures: one can be its cover (on top of its page, in the
 // feeds, beside a pinned post in the widget), any can stand in its text on a
@@ -15,9 +15,6 @@
 // The HTTP call is UltraAccount's (a function the caller may hand in), so a
 // test answers from a map and nothing here touches the network in a test.
 //
-// Version: 0.2.1 - Picture::widgetUrl (small is a <windows.h> macro)
-// Version: 0.2.0 - pictures: the cover and the pictures in the text
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRANEWSADMIN_NEWSADMINCLIENT_H

@@ -11,9 +11,6 @@
 // The accept buttons are the caller's: an editor that asked because a file was
 // dropped offers "Merge image" and "Open new window", one that asked from a
 // menu offers "Open". Cancel is always there and is never reported.
-// Version: 1.1.0 - ApplyTheme: the theme's ground; texts through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

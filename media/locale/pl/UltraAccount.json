@@ -7,6 +7,7 @@
   "Continue in your browser": "Kontynuuj w przeglądarce",
   "Create an account": "Utwórz konto",
   "Created the account, but this window did not go on? Choose Sign in with the browser.": "Konto utworzone, ale to okno nie przeszło dalej? Wybierz „Zaloguj się przez przeglądarkę”.",
+  "Get help": "Uzyskaj pomoc",
   "No account service is set": "Nie ustawiono usługi konta",
   "No account yet?": "Nie masz jeszcze konta?",
   "No application has left a recovery key with this account.": "Żadna aplikacja nie zostawiła klucza odzyskiwania przy tym koncie.",
@@ -42,9 +43,11 @@
   "The sign-in was declined in the browser": "Logowanie zostało odrzucone w przeglądarce",
   "The sign-in was not finished in the browser in time": "Logowania nie ukończono w przeglądarce na czas",
   "This machine": "Ten komputer",
+  "UltraFeedback could not be started.": "Nie można uruchomić UltraFeedback.",
   "verified": "zweryfikowany",
   "Waiting for the sign-in in your browser…": "Oczekiwanie na logowanie w przeglądarce…",
   "You are signed out of your UltraAccount: sign in again": "Wylogowano Cię z Twojego UltraAccount: zaloguj się ponownie",
+  "You cannot sign in?": "Nie możesz się zalogować?",
   "You sign in on the account's own page, in your browser. The password is typed there, never into an application.": "Logujesz się na stronie samego konta, w przeglądarce. Hasło wpisujesz tam, nigdy w aplikacji.",
   "Your UltraAccount": "Twój UltraAccount"
 }

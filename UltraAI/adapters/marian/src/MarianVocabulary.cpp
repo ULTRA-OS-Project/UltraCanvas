@@ -1,7 +1,4 @@
 // UltraAI/adapters/marian/src/MarianVocabulary.cpp
-// Version: 0.2.0 - EndsClause
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianVocabulary.h"

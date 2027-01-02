@@ -3,11 +3,6 @@
 // UNIX socket: a greeting ({"QMP": ...}) on connect, then request/response
 // with interleaved async events. Only the tiny subset UltraWin needs is
 // implemented: qmp_capabilities, no-argument commands, query-status.
-// Version: 0.1.2 - Connect closes the socket of a connection that failed, and of an
-//                  earlier session, instead of leaving it open until the destructor
-// Version: 0.1.1 - a control socket whose path is longer than a socket's address is
-//                  reached through its folder
-// Version: 0.1.0 (Stage 2a)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinQmp.h"

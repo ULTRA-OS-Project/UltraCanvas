@@ -31,14 +31,6 @@ more for whoever pays for an offer by the month or the year.
 
 What an account keeps, and the limit made binding, is files.py; the storage
 behind it objects.py; what it all earns and costs economics.py.
-
-Version: 0.7.0 - an offer has a first and a last day, can change its size and be deleted
-Version: 0.6.0 - what the payment provider keeps of a payment
-Version: 0.5.0 - the offers have names, and the first ones are there
-Version: 0.4.0 - an amount for one account; an account that is stopped
-Version: 0.3.0 - how large a file ChatCube sends through the cloud
-Version: 0.2.0 - nothing is offered while there is no storage behind it
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -310,10 +302,11 @@ def order_paid(order: Order) -> None:
     if order.buyer_id is None:   # the account's row is gone: nobody's other orders are this one's
         return
     transaction.on_commit(lambda: end_renewals(
-        Order.objects.filter(buyer_id=order.buyer_id, app__kind=constants.STORAGE, paid_at__lt=order.paid_at), f"replaced by order {order.public_id}"))
+        Order.objects.filter(buyer_id=order.buyer_id, app__kind=constants.STORAGE, paid_at__lt=order.paid_at), f"replaced by order {order.public_id}",
+        by=Order.BY_REPLACED))
 
 
-def end_renewals(orders, because: str) -> int:
+def end_renewals(orders, because: str, by: str = Order.BY_BUYER) -> int:
     """These storage subscriptions, not renewed any more; what is paid
     stays paid. One the provider will not end is noted on its order, and
     its buyer's storage page goes on showing it with the way to cancel it.
@@ -321,7 +314,7 @@ def end_renewals(orders, because: str) -> int:
     left = 0
     for order in orders.filter(subscription_status__in=RENEWED):
         try:
-            billing.cancel_subscription(order, because=because)
+            billing.cancel_subscription(order, because=because, by=by)
         except billing.BillingError as refused:
             left += 1
             log.warning("Storage order %s goes on being renewed: %s", order.public_id, refused)

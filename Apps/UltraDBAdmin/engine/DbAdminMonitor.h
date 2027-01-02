@@ -8,7 +8,6 @@
 //
 // A counter that goes back - the server restarted - starts its rate again
 // from the new value rather than drawing a negative one.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -11,8 +11,6 @@
 //         a keyframe every 0.5 s)
 //         the hex is FNV-1a of the clip's absolute path, size and modification
 //         time and the proxy settings: a changed clip or setting, a new name
-// Version: 0.11.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #pragma once
 

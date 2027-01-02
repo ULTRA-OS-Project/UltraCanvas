@@ -1,5 +1,4 @@
 // Apps/UltraAuthenticator/AuthenticatorWindow.cpp
-// Version: 0.4.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AuthenticatorWindow.h"
@@ -7,6 +6,7 @@
 #include "BackupDialog.h"
 #include "ChangePasswordDialog.h"
 #include "EditAccountDialog.h"
+#include "FormDialog.h"
 #include "RecoverVaultDialog.h"
 #include "RecoveryDialog.h"
 #include "RevealSecretDialog.h"
@@ -79,12 +79,11 @@ int64_t NowUnix() {
     return static_cast<int64_t>(std::time(nullptr));
 }
 
-std::string MinutesText(uint32_t seconds) {
-    if (seconds % 60 == 0 && seconds >= 60) {
-        const uint32_t minutes = seconds / 60;
-        return std::to_string(minutes) + (minutes == 1 ? " minute" : " minutes");
-    }
-    return std::to_string(seconds) + " seconds";
+// Why the window locked by itself. A hand-edited settings file can hold a time
+// that is no whole number of minutes.
+std::string IdleReason(uint32_t seconds) {
+    if (seconds < 60 || seconds % 60 != 0) return Tr("Locked because there was no input.");
+    return TrN("Locked after {n} minute without input.", "Locked after {n} minutes without input.", seconds / 60);
 }
 
 // The second line of a card: the account name, plus the details worth knowing
@@ -93,13 +92,13 @@ std::string MinutesText(uint32_t seconds) {
 std::string SubtitleFor(const Otp::Parameters& params) {
     std::string text = params.accountName;
     if (params.type == Otp::Type::Hotp) {
-        text += "  ·  counter " + std::to_string(params.counter);
+        text += "  ·  " + TrF("counter {0}", params.counter);
     }
     if (params.algorithm != Otp::Algorithm::SHA1) {
         text += "  ·  " + std::string(Otp::AlgorithmName(params.algorithm));
     }
     if (params.digits != Otp::kDefaultDigits) {
-        text += "  ·  " + std::to_string(params.digits) + " digits";
+        text += "  ·  " + TrN("{n} digit", "{n} digits", params.digits);
     }
     return text;
 }
@@ -123,19 +122,17 @@ std::string MonogramText(const std::string& name) {
     return letter;
 }
 
-// The gap between a code and its copy button.
-constexpr long kAfterCodeGap = 8;
-
-// What a code of `digits` digits is expected to take, grouped (one more
-// character than digits) at the code font's advance - where the copy button
-// goes until the label can measure its own text.
-long CodeWidthEstimate(uint32_t digits) {
-    return static_cast<long>(digits + 1) * Theme::kCodeCharWidth;
+std::string CopyTooltip(bool isHotp, int64_t clearedAfter) {
+    return isHotp ? TrF("Copy the last code made with \"{0}\"", Tr("Next code"))
+                  : TrF("Copy the code (cleared from the clipboard after {0} s)", clearedAfter);
 }
 
-std::string CopyTooltip(bool isHotp) {
-    return isHotp ? "Copy the last code made with \"Next code\""
-                  : "Copy the code (cleared from the clipboard after 30 seconds)";
+// An element that takes the room its row leaves, and gives way first.
+void TakeTheRest(const std::shared_ptr<UltraCanvasUIElement>& e) {
+    CSSLayout::BoxConstraints limits = e->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    limits.minWidth = CSSLayout::Dimension::Px(0);
+    e->boxConstraints = limits;
+    e->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
 }
 
 std::string DisplayName(const Otp::Parameters& params) {
@@ -189,7 +186,7 @@ bool AuthenticatorWindow::Create() {
     window_ = CreateWindow(cfg);
     if (!window_) return false;
 
-    window_->SetBackgroundColor(Theme::kPageBackground);
+    Theme::SetFill(window_, Theme::PageBackground);
 
     window_->onWindowClosing = [this]() {
         // Drop the decrypted vault on close rather than waiting for process
@@ -217,147 +214,116 @@ bool AuthenticatorWindow::Create() {
     // Minimising is a signal that the user has stopped looking; lock now so
     // that nothing is on the cards when the window comes back.
     window_->onWindowMinimize = [this]() {
-        if (prefs_.lockOnMinimize && modalDepth_ == 0) Lock("The window was minimised.");
+        if (prefs_.lockOnMinimize && modalDepth_ == 0) Lock(Tr("Locked because the window was minimised."));
     };
     // No onWindowRestore handler on purpose: the lock screen is put up by the
     // next Tick() once IsMinimized() is false again. Showing it from inside
     // the restore notification centred it on where the window *had* been
     // before the window manager finished putting it back.
 
-    const long margin = Theme::kMargin;
-    const long width  = kWindowWidth - 2 * margin;
+    // The window is a column - band, actions, cards, status line - and each of
+    // the first two a row: no element has a fixed place beside another one,
+    // so a text that is longer in the person's language makes room for itself.
+    const float margin = static_cast<float>(Theme::kMargin);
+    window_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     // --- band: who this is, and the two things findable without reading ----
-    auto band = std::make_shared<UltraCanvasContainer>(
-        "auth-band", 0, 0, kWindowWidth, kBandHeight);
-    band->SetBackgroundColor(Theme::kCardBackground);
-    band->SetBorderBottom(1.0f, Theme::kDivider);
+    auto band = Form::Row("auth-band", 12);
+    band->layout.SetFlexWrap(CSSLayout::FlexWrap::NoWrap);
+    band->size.height = CSSLayout::Dimension::Px(kBandHeight);
+    band->SetPadding(0, margin);
+    Theme::SetFill(band, Theme::CardBackground);
+    UltraCanvasThemeFollow::Style(band, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderBottom(1.0f, Theme::Divider());
+    });
     window_->AddChild(band);
 
     constexpr long kLogoSize = 40;
-    auto logo = std::make_shared<UltraCanvasImageElement>(
-        "auth-logo", margin, (kBandHeight - kLogoSize) / 2, kLogoSize, kLogoSize);
+    auto logo = std::make_shared<UltraCanvasImageElement>("auth-logo", 0, 0, kLogoSize, kLogoSize);
     logo->LoadFromFile(
         NormalizePath(GetResourcesDir() + "media/appicon/UltraAuthenticator.png"));
     logo->SetFitMode(ImageFitMode::Contain);
+    logo->layoutItem.SetFlexShrink(0);
     band->AddChild(logo);
 
-    const long textX = margin + kLogoSize + 12;
-    auto title = std::make_shared<UltraCanvasLabel>(
-        "auth-title", textX, 14, 320, 26, "UltraAuthenticator");
-    title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
-    band->AddChild(title);
+    auto names = Form::Column("auth-names", 1);
+    TakeTheRest(names);
+    names->AddChild(Form::Title("auth-title", "UltraAuthenticator"));
+    summaryLabel_ = Form::Caption("auth-summary", "");
+    names->AddChild(summaryLabel_);
+    band->AddChild(names);
 
-    summaryLabel_ = std::make_shared<UltraCanvasLabel>(
-        "auth-summary", textX, 40, 320, 18, "");
-    summaryLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    summaryLabel_->SetTextColor(Theme::kTextSecondary);
-    band->AddChild(summaryLabel_);
-
-    // Lock sits alone at the far right: it is the one action that should be
-    // findable without reading, when someone is leaving the desk.
-    const long bandButtonY = (kBandHeight - Theme::kButtonHeight) / 2;
-    auto lockBtn = std::make_shared<UltraCanvasButton>(
-        "auth-lock", kWindowWidth - margin - Theme::kButtonLock, bandButtonY,
-        Theme::kButtonLock, Theme::kButtonHeight);
-    lockBtn->SetText("Lock");
-    Theme::StyleSecondary(lockBtn, "lock");
-    lockBtn->SetTooltip("Lock now: the master password is needed to show codes again");
-    lockBtn->onClick = [this]() { Lock("Locked by request."); };
-    band->AddChild(lockBtn);
-
-    auto settingsBtn = std::make_shared<UltraCanvasButton>(
-        "auth-settings",
-        kWindowWidth - margin - Theme::kButtonLock - Theme::kButtonGap - Theme::kIconButton - 4,
-        bandButtonY, Theme::kIconButton + 4, Theme::kButtonHeight);
-    Theme::StyleIconButton(settingsBtn, "settings", "Settings");
-    settingsBtn->onClick = [this]() { OpenSettingsDialog(); };
-    band->AddChild(settingsBtn);
+    auto bandButtons = Form::Row("auth-band-buttons");
+    bandButtons->layout.SetFlexWrap(CSSLayout::FlexWrap::NoWrap);
+    band->AddChild(bandButtons);
 
     // Recovery from a forgotten master password, beside the settings: it is
     // set up once, like them, and matters on the day the password is gone.
-    constexpr long kRecoveryWidth = 110;
-    auto recoveryBtn = std::make_shared<UltraCanvasButton>(
-        "auth-recovery",
-        kWindowWidth - margin - Theme::kButtonLock - 2 * Theme::kButtonGap - Theme::kIconButton - 4 - kRecoveryWidth,
-        bandButtonY, kRecoveryWidth, Theme::kButtonHeight);
-    recoveryBtn->SetText(Tr("Recovery"));
-    Theme::StyleButton(recoveryBtn, Theme::GhostButton());
+    auto recoveryBtn = Form::Button("auth-recovery", Tr("Recovery"), 0);
+    Theme::StyleButton(recoveryBtn, &Theme::GhostButton);
     recoveryBtn->SetTooltip(Tr("A way back in when the master password is forgotten"));
     recoveryBtn->onClick = [this]() { OpenRecoveryDialog(); };
-    band->AddChild(recoveryBtn);
+    bandButtons->AddChild(recoveryBtn);
+
+    auto settingsBtn = std::make_shared<UltraCanvasButton>(
+        "auth-settings", 0, 0, Theme::kIconButton + 4, Theme::kButtonHeight);
+    Theme::StyleIconButton(settingsBtn, "settings", Tr("Settings"));
+    settingsBtn->layoutItem.SetFlexShrink(0);
+    settingsBtn->onClick = [this]() { OpenSettingsDialog(); };
+    bandButtons->AddChild(settingsBtn);
+
+    // Lock sits alone at the far right: it is the one action that should be
+    // findable without reading, when someone is leaving the desk.
+    auto lockBtn = Form::Button("auth-lock", Tr("Lock"), Theme::kButtonLock);
+    Theme::StyleSecondary(lockBtn, "lock");
+    lockBtn->SetTooltip(Tr("Lock now: the master password is needed to show codes again"));
+    lockBtn->onClick = [this]() { Lock(Tr("Locked by request.")); };
+    bandButtons->AddChild(lockBtn);
 
     // --- actions -------------------------------------------------------------
     // Adding an account at the left, scanning first: it is how an account is
     // normally added, and typing a 32-character key is the fallback, not the
     // default. Things that act on the vault rather than on one account sit at
-    // the right, quieter (no frame until the pointer is over them).
-    const long actionY = kBandHeight + 18;
-    auto scanBtn = std::make_shared<UltraCanvasButton>(
-        "auth-scan", margin, actionY, Theme::kButtonScan, Theme::kButtonHeight);
-    scanBtn->SetText("Scan QR code");
+    // the right, quieter (no frame until the pointer is over them) - in a
+    // second line where a language's words are too long for one.
+    auto adding = Form::Row("auth-adding");
+    auto scanBtn = Form::Button("auth-scan", Tr("Scan QR code"), Theme::kButtonScan);
     Theme::StylePrimary(scanBtn, "scan");
     scanBtn->onClick = [this]() { OpenScanAccountDialog(); };
-    window_->AddChild(scanBtn);
+    adding->AddChild(scanBtn);
 
-    auto addBtn = std::make_shared<UltraCanvasButton>(
-        "auth-add", margin + Theme::kButtonScan + Theme::kButtonGap, actionY,
-        Theme::kButtonEnterKey, Theme::kButtonHeight);
-    addBtn->SetText("Enter key");
+    auto addBtn = Form::Button("auth-add", Tr("Enter key"), Theme::kButtonEnterKey);
     Theme::StyleSecondary(addBtn, "key");
-    addBtn->SetTooltip("Type the setup key a service shows instead of its QR code");
+    addBtn->SetTooltip(Tr("Type the setup key a service shows instead of its QR code"));
     addBtn->onClick = [this]() { OpenAddAccountDialog(); };
-    window_->AddChild(addBtn);
+    adding->AddChild(addBtn);
 
-    // Laid out from the right edge inwards. Each wide enough for its whole
-    // label — the button clips rather than shrinking its text, and "Change
-    // master p..." reads as a truncated menu item.
-    long vx = kWindowWidth - margin - Theme::kButtonRestore;
-    auto restoreBtn = std::make_shared<UltraCanvasButton>(
-        "auth-restore", vx, actionY, Theme::kButtonRestore, Theme::kButtonHeight);
-    restoreBtn->SetText("Restore…");
-    Theme::StyleButton(restoreBtn, Theme::GhostButton(), "restore");
-    restoreBtn->SetTooltip("Add the accounts from a backup file");
-    restoreBtn->onClick = [this]() { OpenRestoreDialog(); };
-    window_->AddChild(restoreBtn);
-
-    vx -= Theme::kButtonBackup + Theme::kButtonGap;
-    auto backupBtn = std::make_shared<UltraCanvasButton>(
-        "auth-backup", vx, actionY, Theme::kButtonBackup, Theme::kButtonHeight);
-    backupBtn->SetText("Back up…");
-    Theme::StyleButton(backupBtn, Theme::GhostButton(), "backup");
-    backupBtn->SetTooltip("Save every account to an encrypted backup file");
-    backupBtn->onClick = [this]() { OpenBackupDialog(); };
-    window_->AddChild(backupBtn);
-
-    vx -= Theme::kButtonPassword + Theme::kButtonGap;
-    auto pwBtn = std::make_shared<UltraCanvasButton>(
-        "auth-pw", vx, actionY, Theme::kButtonPassword, Theme::kButtonHeight);
-    pwBtn->SetText("Password…");
-    Theme::StyleButton(pwBtn, Theme::GhostButton(), "password");
-    pwBtn->SetTooltip("Change the master password");
+    auto vault = Form::Row("auth-vault");
+    auto pwBtn = Form::Button("auth-pw", Tr("Password…"), Theme::kButtonPassword);
+    Theme::StyleButton(pwBtn, &Theme::GhostButton, "password");
+    pwBtn->SetTooltip(Tr("Change master password"));
     pwBtn->onClick = [this]() { OpenChangePasswordDialog(); };
-    window_->AddChild(pwBtn);
+    vault->AddChild(pwBtn);
 
-    // --- status line, at the foot --------------------------------------------
-    auto footer = std::make_shared<UltraCanvasContainer>(
-        "auth-footer", 0, kWindowHeight - kFooterHeight, kWindowWidth, kFooterHeight);
-    footer->SetBackgroundColor(Theme::kCardBackground);
-    footer->SetBorderTop(1.0f, Theme::kDivider);
-    window_->AddChild(footer);
+    auto backupBtn = Form::Button("auth-backup", Tr("Back up…"), Theme::kButtonBackup);
+    Theme::StyleButton(backupBtn, &Theme::GhostButton, "backup");
+    backupBtn->SetTooltip(Tr("Save every account to an encrypted backup file"));
+    backupBtn->onClick = [this]() { OpenBackupDialog(); };
+    vault->AddChild(backupBtn);
 
-    statusLabel_ = std::make_shared<UltraCanvasLabel>(
-        "auth-status", margin, (kFooterHeight - 18) / 2, width, 18, "");
-    statusLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    statusLabel_->SetTextColor(Theme::kTextMuted);
-    footer->AddChild(statusLabel_);
+    auto restoreBtn = Form::Button("auth-restore", Tr("Restore…"), Theme::kButtonRestore);
+    Theme::StyleButton(restoreBtn, &Theme::GhostButton, "restore");
+    restoreBtn->SetTooltip(Tr("Add the accounts from a backup file"));
+    restoreBtn->onClick = [this]() { OpenRestoreDialog(); };
+    vault->AddChild(restoreBtn);
+
+    auto actions = Form::Ends("auth-actions", adding, vault);
+    actions->SetMargin(18, margin, 18, margin);
+    window_->AddChild(actions);
 
     // --- the cards -------------------------------------------------------------
     // The list scrolls, so the account count is not capped by window height.
-    listContainer_ = CreateScrollableContainer(
-        "auth-list", margin, kHeaderHeight, width,
-        kWindowHeight - kHeaderHeight - kFooterHeight - 8);
+    listContainer_ = CreateScrollableContainer("auth-list", 0, 0, 0, 0);
     {
         // The cards are laid out to the list's width less the vertical bar;
         // a horizontal bar would only ever be a pixel of rounding.
@@ -365,25 +331,47 @@ bool AuthenticatorWindow::Create() {
         style.autoShowHorizontalScrollbar = false;
         listContainer_->SetContainerStyle(style);
     }
+    listContainer_->SetMargin(0, margin, 8, margin);
+    {
+        CSSLayout::BoxConstraints limits;
+        limits.minHeight = CSSLayout::Dimension::Px(0);
+        listContainer_->boxConstraints = limits;
+    }
+    listContainer_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     window_->AddChild(listContainer_);
+
+    // --- status line, at the foot --------------------------------------------
+    auto footer = Form::Column("auth-footer", 0);
+    {
+        CSSLayout::BoxConstraints limits;
+        limits.minHeight = CSSLayout::Dimension::Px(kFooterHeight);
+        footer->boxConstraints = limits;
+    }
+    footer->SetPadding(7, margin);
+    Theme::SetFill(footer, Theme::CardBackground);
+    UltraCanvasThemeFollow::Style(footer, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderTop(1.0f, Theme::Divider());
+    });
+    window_->AddChild(footer);
+
+    // More than one line where it has to be: a message with a file's path.
+    statusLabel_ = Form::Text("auth-status", "", Theme::kSizeSecondary, Theme::TextMuted);
+    statusLabel_->SetWrap(TextWrap::WrapWordChar);
+    footer->AddChild(statusLabel_);
 
     // The empty state: a heading and one line on how to begin, centred in
     // the list where the cards will be.
-    emptyLabel_ = std::make_shared<UltraCanvasLabel>(
-        "auth-empty", 0, 96, width, 24, "");
-    emptyLabel_->SetFont(Theme::kUiFont, Theme::kSizeHeading, FontWeight::Bold);
-    emptyLabel_->SetTextColor(Theme::kTextPrimary);
-    emptyLabel_->SetAlignment(TextAlignment::Center);
-    listContainer_->AddChild(emptyLabel_);
-
-    // Short enough to fit the list width at body size: a longer wording
-    // clipped on a 720 px window.
-    emptyHint_ = std::make_shared<UltraCanvasLabel>(
-        "auth-empty-hint", 0, 126, width, 20, "");
-    emptyHint_->SetFont(Theme::kUiFont, Theme::kSizeBody);
-    emptyHint_->SetTextColor(Theme::kTextSecondary);
-    emptyHint_->SetAlignment(TextAlignment::Center);
-    listContainer_->AddChild(emptyHint_);
+    emptyBox_ = Form::Column("auth-empty-box", 6);
+    emptyBox_->SetMargin(96, 0, 0, 0);
+    auto emptyLabel = Form::Text("auth-empty", Tr("No accounts yet"), Theme::kSizeHeading, Theme::TextPrimary, FontWeight::Bold);
+    emptyLabel->SetAlignment(TextAlignment::Center);
+    emptyBox_->AddChild(emptyLabel);
+    auto emptyHint = Form::Text("auth-empty-hint",
+                                TrF("Use \"{0}\" or \"{1}\" above to add your first one.", Tr("Scan QR code"), Tr("Enter key")),
+                                Theme::kSizeBody, Theme::TextSecondary);
+    emptyHint->SetAlignment(TextAlignment::Center);
+    emptyBox_->AddChild(emptyHint);
+    listContainer_->AddChild(emptyBox_);
 
     if (store_.IsLocked()) {
         // Launched over an existing vault that has not been opened yet: the
@@ -391,10 +379,10 @@ bool AuthenticatorWindow::Create() {
         // the first unlock is the same throttled path as every later one.
         // Nothing about the accounts is rendered before the password.
         locked_ = true;
-        lockMessage_ = "Enter your master password to unlock your accounts.";
+        lockMessage_ = Tr("Enter your master password to unlock your accounts.");
         ShowEmptyState(false);
-        SetSummary("Locked");
-        SetStatus("Locked.");
+        SetSummary(Tr("Locked"));
+        SetStatus(Tr("Locked."));
     } else {
         RebuildRows();
     }
@@ -416,7 +404,7 @@ void AuthenticatorWindow::Show() {
 void AuthenticatorWindow::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextMuted);
+    Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
 }
 
 void AuthenticatorWindow::SetSummary(const std::string& text) {
@@ -424,12 +412,7 @@ void AuthenticatorWindow::SetSummary(const std::string& text) {
 }
 
 void AuthenticatorWindow::ShowEmptyState(bool show) {
-    if (emptyLabel_) emptyLabel_->SetText(show ? "No accounts yet" : "");
-    if (emptyHint_) {
-        emptyHint_->SetText(
-            show ? "Use \"Scan QR code\" or \"Enter key\" above to add your first one."
-                 : "");
-    }
+    if (emptyBox_) emptyBox_->SetVisible(show);
 }
 
 void AuthenticatorWindow::NoteActivity() {
@@ -468,13 +451,12 @@ void AuthenticatorWindow::Tick() {
         if (prefs_.lockOnMinimize && window_ && window_->IsMinimized()) {
             // Belt and braces for a platform that never delivers the minimise
             // event: the state is polled as well.
-            Lock("The window was minimised.");
+            Lock(Tr("Locked because the window was minimised."));
             return;
         }
         if (prefs_.idleLockSeconds > 0 &&
             now - lastActivity_ >= static_cast<int64_t>(prefs_.idleLockSeconds)) {
-            Lock("Locked after " + MinutesText(prefs_.idleLockSeconds) +
-                 " without input.");
+            Lock(IdleReason(prefs_.idleLockSeconds));
             return;
         }
     }
@@ -490,19 +472,27 @@ void AuthenticatorWindow::Tick() {
 void AuthenticatorWindow::Lock(const std::string& reason) {
     if (locked_) return;
     locked_      = true;
-    lockMessage_ = reason + " Enter your master password to show the codes again.";
+    lockMessage_ = reason + " " + Tr("Enter your master password to show the codes again.");
 
     // Order: take the codes off the screen, then drop the vault. Nothing on a
     // card survives the first step, and nothing in memory survives the second.
     ClearRows();
     ClearClipboardIfOurs();
     ShowEmptyState(false);
-    SetSummary("Locked");
-    SetStatus("Locked.");
+    SetSummary(Tr("Locked"));
+    SetStatus(Tr("Locked."));
     store_.Lock();
 
     ticksSinceRestore_ = 0;
     if (window_ && !window_->IsMinimized()) ShowLockScreen();
+}
+
+bool AuthenticatorWindow::QuitLocked() {
+    if (!locked_) return false;
+    ClearClipboardIfOurs();
+    store_.Close();
+    app_.RequestExit();
+    return true;
 }
 
 void AuthenticatorWindow::ShowLockScreen() {
@@ -520,11 +510,7 @@ void AuthenticatorWindow::ShowLockScreen() {
         if (!unlocked) return unlocked.message;
         return std::string();
     };
-    dialog->onQuit = [this]() {
-        ClearClipboardIfOurs();
-        store_.Close();
-        app_.RequestExit();
-    };
+    dialog->onQuit = [this]() { QuitLocked(); };
     dialog->onForgot = [this]() { OpenRecoverVaultDialog(); };
     dialog->onResult = [this](DialogResult result) {
         lockDialog_.reset();
@@ -568,21 +554,10 @@ void AuthenticatorWindow::RebuildRows() {
     }
 
     ShowEmptyState(accounts.empty());
-    SetSummary(accounts.empty()       ? "No accounts yet"
-               : accounts.size() == 1 ? "1 account"
-                                      : std::to_string(accounts.size()) + " accounts");
+    SetSummary(accounts.empty() ? Tr("No accounts yet")
+                                : TrN("{n} account", "{n} accounts", static_cast<long long>(accounts.size())));
 
     const long cardWidth = kWindowWidth - 2 * Theme::kMargin - 22;  // scrollbar
-    const long pad       = Theme::kCardPadding;
-    // Identity and code share one column to the right of the monogram.
-    const long textX     = pad + Theme::kMonogramSize + 14;
-    // The ring's box is wider than the ring it draws (see Theme::kRingBox);
-    // this puts the visible ring a card padding in from the right edge.
-    const long ringX     = cardWidth - Theme::kRingBox - 6;
-    // The icon buttons end where the ring (or the HOTP button) begins.
-    const long ringActionsRight = ringX + 6;
-    const long hotpActionsRight = cardWidth - pad - Theme::kButtonNext - Theme::kButtonGap;
-    const long actionsY  = (Theme::kCardHeight - Theme::kIconButton) / 2;
 
     for (size_t i = 0; i < accounts.size(); ++i) {
         const Account& account = accounts[i];
@@ -598,16 +573,23 @@ void AuthenticatorWindow::RebuildRows() {
         row.card = std::make_shared<UltraCanvasContainer>(
             id + "-card", 0, y, cardWidth, Theme::kCardHeight);
         Theme::ApplyCard(row.card);
+        DisableScrollbars(row.card);
+        // A row: the monogram, the names over the code, the icon buttons, and
+        // the ring (or "Next code") at the right end.
+        row.card->layout.SetFlexRow().SetFlexGap(14).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        // The ring's box is wider than the ring it draws (see Theme::kRingBox);
+        // this puts the visible ring a card padding in from the right edge.
+        row.card->SetPadding(0, row.isHotp ? static_cast<float>(Theme::kCardPadding) : 5.0f,
+                             0, static_cast<float>(Theme::kCardPadding));
         listContainer_->AddChild(row.card);
 
         // --- identity -----------------------------------------------------
         const std::string issuerText = account.params.issuer.empty()
                                            ? account.params.accountName
                                            : account.params.issuer;
-        const Theme::MonogramLook look = Theme::MonogramLookFor(issuerText);
         row.monogram = std::make_shared<UltraCanvasBadge>(
-            id + "-mono", pad, (Theme::kCardHeight - Theme::kMonogramSize) / 2,
-            Theme::kMonogramSize, Theme::kMonogramSize);
+            id + "-mono", 0, 0, Theme::kMonogramSize, Theme::kMonogramSize);
+        row.monogram->layoutItem.SetFlexShrink(0);
         {
             BadgeStyle style = row.monogram->GetStyle();
             style.height     = static_cast<float>(Theme::kMonogramSize);
@@ -615,177 +597,148 @@ void AuthenticatorWindow::RebuildRows() {
             style.paddingH   = 0.0f;
             style.fontSize   = 16.0f;
             style.fontFamily = Theme::kUiFont;
-            style.textColor   = look.ink;
-            style.borderColor = look.border;
-            style.borderWidth = look.borderWidth;
             row.monogram->SetStyle(style);
         }
+        UltraCanvasThemeFollow::Style(row.monogram, "look",
+            [issuerText](UltraCanvasBadge& mono, const UltraCanvasTheme&) {
+                const Theme::MonogramLook look = Theme::MonogramLookFor(issuerText);
+                BadgeStyle style  = mono.GetStyle();
+                style.textColor   = look.ink;
+                style.borderColor = look.border;
+                style.borderWidth = look.borderWidth;
+                mono.SetStyle(style);
+                mono.SetColor(look.fill);
+            });
         row.monogram->SetText(MonogramText(issuerText));
-        row.monogram->SetColor(look.fill);
         row.card->AddChild(row.monogram);
 
-        // The labels stop short of the action buttons, which share their
-        // height at the right of the card.
-        const long actionsRight = row.isHotp ? hotpActionsRight : ringActionsRight;
-        const long textWidth = actionsRight - 3 * (Theme::kIconButton + 4) - textX;
-        row.issuerLabel = std::make_shared<UltraCanvasLabel>(
-            id + "-issuer", textX, 12, textWidth, 20, issuerText);
+        auto texts = Form::Column(id + "-texts", 0);
+        TakeTheRest(texts);
+        row.card->AddChild(texts);
+
+        row.issuerLabel = std::make_shared<UltraCanvasLabel>(id + "-issuer", 0, 0, 0, 0, issuerText);
         row.issuerLabel->SetFont(Theme::kUiFont, Theme::kSizeBody,
                                  FontWeight::Bold);
-        row.issuerLabel->SetTextColor(Theme::kTextPrimary);
-        row.card->AddChild(row.issuerLabel);
+        Theme::SetInk(row.issuerLabel, Theme::TextPrimary);
+        texts->AddChild(row.issuerLabel);
 
-        row.accountLabel = std::make_shared<UltraCanvasLabel>(
-            id + "-account", textX, 32, textWidth, 18,
-            SubtitleFor(account.params));
+        row.accountLabel = std::make_shared<UltraCanvasLabel>(id + "-account", 0, 0, 0, 0, SubtitleFor(account.params));
         row.accountLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-        row.accountLabel->SetTextColor(Theme::kTextSecondary);
-        row.card->AddChild(row.accountLabel);
+        Theme::SetInk(row.accountLabel, Theme::TextSecondary);
+        texts->AddChild(row.accountLabel);
 
         // --- code ---------------------------------------------------------
-        // Bottom band, with room below it: at an earlier height this label's
-        // box ended exactly on the card border.
-        row.codeLabel = std::make_shared<UltraCanvasLabel>(
-            id + "-code", textX, 54, 230, 36,
-            CodePlaceholder(account.params.digits));
+        // The code, its copy button right after it - wherever the text ends in
+        // the monospaced face the platform gave us - and a word on it.
+        auto codeRow = Form::Row(id + "-code-row", 6);
+        codeRow->layout.SetFlexWrap(CSSLayout::FlexWrap::NoWrap);
+        codeRow->SetMargin(4, 0, 0, 0);
+        texts->AddChild(codeRow);
+
+        row.codeLabel = std::make_shared<UltraCanvasLabel>(id + "-code", 0, 0, 0, 0, CodePlaceholder(account.params.digits));
         row.codeLabel->SetFont(Theme::kCodeFont, Theme::kSizeCode,
                                FontWeight::Bold);
-        row.codeLabel->SetTextColor(Theme::kCodeText);
+        row.codeLabel->layoutItem.SetFlexShrink(0);
+        Theme::SetInk(row.codeLabel, Theme::CodeText);
         if (prefs_.hideCodes) {
             // A label with a click handler reports the hand cursor, which is
             // the affordance: the mask is something to click.
             const std::string key = account.key;
             row.codeLabel->onClick = [this, key]() { RevealRow(key); };
-            row.codeLabel->SetTooltip("Click to show the code");
+            row.codeLabel->SetTooltip(Tr("Click to show the code"));
         }
-        row.card->AddChild(row.codeLabel);
+        codeRow->AddChild(row.codeLabel);
 
-        // Copy, right after the code. This first position is an estimate;
-        // PlaceAfterCode moves it to where the label's text actually ends
-        // once the code is on it (RefreshCodes, at the end of this build).
-        const long copyX = textX + CodeWidthEstimate(account.params.digits) + kAfterCodeGap;
-        row.copyButton = std::make_shared<UltraCanvasButton>(
-            id + "-copy", copyX, 54 + (36 - Theme::kIconButton) / 2,
-            Theme::kIconButton, Theme::kIconButton);
-        Theme::StyleIconButton(row.copyButton, "copy", CopyTooltip(row.isHotp));
-        {
-            const std::string key = account.key;
-            row.copyButton->onClick = [this, key]() { CopyCode(key); };
-        }
-        row.card->AddChild(row.copyButton);
+        const auto iconButton = [&id](const char* suffix) {
+            auto button = std::make_shared<UltraCanvasButton>(id + suffix, 0, 0, Theme::kIconButton, Theme::kIconButton);
+            button->layoutItem.SetFlexShrink(0);
+            return button;
+        };
+        const std::string key = account.key;
 
-        // Wide enough for "click to show" in bold; at 110 it clipped to
-        // "click to sh…", which reads as a cut-off menu entry.
-        row.countdownLabel = std::make_shared<UltraCanvasLabel>(
-            id + "-left", copyX + Theme::kIconButton + 6, 63, 130, 20, "");
-        row.countdownLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary,
-                                    FontWeight::Bold);
-        row.countdownLabel->SetTextColor(Theme::kTextMuted);
-        row.card->AddChild(row.countdownLabel);
+        row.copyButton = iconButton("-copy");
+        Theme::StyleIconButton(row.copyButton, "copy", CopyTooltip(row.isHotp, kClipboardSeconds));
+        row.copyButton->onClick = [this, key]() { CopyCode(key); };
+        codeRow->AddChild(row.copyButton);
+
+        // As wide as the room up to the icon buttons, in two lines where that
+        // is not enough.
+        row.countdownLabel = Form::Text(id + "-left", "", Theme::kSizeSecondary, Theme::TextMuted, FontWeight::Bold);
+        TakeTheRest(row.countdownLabel);
+        codeRow->AddChild(row.countdownLabel);
+
+        // --- actions ------------------------------------------------------
+        // Icon buttons, the same on every card. The tooltip names each one.
+        auto actions = Form::Row(id + "-actions", 4);
+        actions->layout.SetFlexWrap(CSSLayout::FlexWrap::NoWrap);
+        row.card->AddChild(actions);
+
+        row.editButton = iconButton("-edit");
+        Theme::StyleIconButton(row.editButton, "edit", Tr("Edit name and settings"));
+        row.editButton->onClick = [this, key]() { OpenEditAccountDialog(key); };
+        actions->AddChild(row.editButton);
+
+        row.revealButton = iconButton("-reveal");
+        Theme::StyleIconButton(row.revealButton, "show",
+                               Tr("Show the setup key, to add this account elsewhere"));
+        row.revealButton->onClick = [this, key]() { OpenRevealSecretDialog(key); };
+        actions->AddChild(row.revealButton);
+
+        row.removeButton = iconButton("-del");
+        Theme::StyleIconButton(row.removeButton, "delete", Tr("Remove this account"),
+                               /*danger=*/true);
+        row.removeButton->onClick = [this, key]() { RemoveAccount(key); };
+        actions->AddChild(row.removeButton);
 
         if (row.isHotp) {
             // A counter-based code is only produced on demand: generating one
             // spends it, so it must be an explicit action, never a timer tick.
-            row.actionButton = std::make_shared<UltraCanvasButton>(
-                id + "-next", cardWidth - pad - Theme::kButtonNext,
-                (Theme::kCardHeight - Theme::kButtonHeight) / 2,
-                Theme::kButtonNext, Theme::kButtonHeight);
-            row.actionButton->SetText("Next code");
+            row.actionButton = Form::Button(id + "-next", Tr("Next code"), Theme::kButtonNext);
             Theme::StyleSecondary(row.actionButton, "next");
             row.actionButton->SetTooltip(
-                "Make the next code. Each one counts: the service expects them in order");
-            const std::string key = account.key;
+                Tr("Make the next code. Each one counts: the service expects them in order"));
             row.actionButton->onClick = [this, key]() { AdvanceHotpRow(key); };
             row.card->AddChild(row.actionButton);
         } else {
             // The ring empties as the time step runs out, with the seconds
             // left in its centre — the number is the real signal, the colour
             // and the arc the glanceable one. A display, not a control:
-            // disabled, or a click on it would set its value.
+            // disabled, or a click on it would set its value. Its box keeps
+            // its place on the card while the ring is hidden, and carries the
+            // gauge's own lower padding, so the ring stands in the middle.
+            auto ringBox = Form::Row(id + "-ring-box", 0);
+            ringBox->layout.SetFlexWrap(CSSLayout::FlexWrap::NoWrap);
+            ringBox->size.width  = CSSLayout::Dimension::Px(Theme::kRingBox);
+            ringBox->size.height = CSSLayout::Dimension::Px(Theme::kRingBox);
+            ringBox->SetMargin(0, 0, 10, 0);
+            row.card->AddChild(ringBox);
+
             row.countdownRing = std::make_shared<UltraCanvasGaugeDiagramElement>(
-                id + "-ring", ringX, (Theme::kCardHeight - Theme::kRingBox) / 2 - 5,
-                Theme::kRingBox, Theme::kRingBox);
+                id + "-ring", 0, 0, Theme::kRingBox, Theme::kRingBox);
+            row.countdownRing->layoutItem.SetFlexShrink(0);
             row.countdownRing->SetMode(GaugeMode::CircularRing);
             row.countdownRing->SetMinValue(0.0);
             row.countdownRing->SetMaxValue(static_cast<double>(account.params.periodSeconds));
             row.countdownRing->SetValue(0.0);
             row.countdownRing->SetDecimalPlaces(0);
             row.countdownRing->SetRingThickness(4.0f);
-            row.countdownRing->SetTrackColor(Theme::kCountdownTrack);
-            row.countdownRing->SetGaugeColor(Theme::kCountdownCalm);
-            row.countdownRing->SetTextColor(Theme::kTextPrimary);
+            // The ring's own colour and its number's are the countdown's,
+            // set with every tick (RefreshCodes).
+            UltraCanvasThemeFollow::Style(row.countdownRing, "track",
+                [](UltraCanvasGaugeDiagramElement& ring, const UltraCanvasTheme&) {
+                    ring.SetTrackColor(Theme::CountdownTrack());
+                    ring.SetGaugeColor(Theme::CountdownCalm());
+                    ring.SetTextColor(Theme::TextPrimary());
+                });
             row.countdownRing->SetDisabled(true);
             row.countdownRing->SetVisible(false);   // until the first code lands
-            row.card->AddChild(row.countdownRing);
+            ringBox->AddChild(row.countdownRing);
         }
-
-        // --- actions ------------------------------------------------------
-        // Icon buttons, laid out from the right inwards so the row does not
-        // reflow between TOTP and HOTP cards. The tooltip names each one.
-        long bx = actionsRight - Theme::kIconButton;
-        row.removeButton = std::make_shared<UltraCanvasButton>(
-            id + "-del", bx, actionsY, Theme::kIconButton, Theme::kIconButton);
-        Theme::StyleIconButton(row.removeButton, "delete", "Remove this account",
-                               /*danger=*/true);
-        {
-            const std::string key = account.key;
-            row.removeButton->onClick = [this, key]() { RemoveAccount(key); };
-        }
-        row.card->AddChild(row.removeButton);
-
-        bx -= Theme::kIconButton + 4;
-        row.revealButton = std::make_shared<UltraCanvasButton>(
-            id + "-reveal", bx, actionsY, Theme::kIconButton, Theme::kIconButton);
-        Theme::StyleIconButton(row.revealButton, "show",
-                               "Show the setup key, to add this account elsewhere");
-        {
-            const std::string key = account.key;
-            row.revealButton->onClick = [this, key]() {
-                OpenRevealSecretDialog(key);
-            };
-        }
-        row.card->AddChild(row.revealButton);
-
-        bx -= Theme::kIconButton + 4;
-        row.editButton = std::make_shared<UltraCanvasButton>(
-            id + "-edit", bx, actionsY, Theme::kIconButton, Theme::kIconButton);
-        Theme::StyleIconButton(row.editButton, "edit", "Edit name and settings");
-        {
-            const std::string key = account.key;
-            row.editButton->onClick = [this, key]() {
-                OpenEditAccountDialog(key);
-            };
-        }
-        row.card->AddChild(row.editButton);
 
         rows_.push_back(std::move(row));
     }
 
     RefreshCodes();
-}
-
-void AuthenticatorWindow::PlaceAfterCode(Row& row) {
-    if (!row.codeLabel || !row.copyButton) return;
-    // Where the code label's text ends - the digits, the dots of a hidden
-    // code or the dashes before the first one, in whatever monospaced face
-    // the platform gave us - measured by the label itself. The estimate is
-    // only for a label that cannot be measured yet (no render context).
-    float textWidth = row.codeLabel->GetNaturalTextWidth();
-    if (textWidth <= 0.f) {
-        textWidth = static_cast<float>(CodeWidthEstimate(row.params.digits));
-    }
-    const float textEnd = row.codeLabel->GetX() + row.codeLabel->GetBorderLeftWidth() +
-                          row.codeLabel->GetPaddingLeft() + textWidth;
-    const float copyX = std::round(textEnd) + static_cast<float>(kAfterCodeGap);
-    if (std::abs(row.copyButton->GetX() - copyX) >= 1.f) {
-        row.copyButton->SetPosition(copyX, row.copyButton->GetY());
-    }
-    if (row.countdownLabel) {
-        const float labelX = copyX + static_cast<float>(Theme::kIconButton + 6);
-        if (std::abs(row.countdownLabel->GetX() - labelX) >= 1.f) {
-            row.countdownLabel->SetPosition(labelX, row.countdownLabel->GetY());
-        }
-    }
 }
 
 void AuthenticatorWindow::RefreshCodes() {
@@ -816,8 +769,8 @@ void AuthenticatorWindow::RefreshCodes() {
             if (row.codeLabel) row.codeLabel->SetText(CodeMask(row.params.digits));
             if (row.countdownRing) row.countdownRing->SetVisible(false);
             if (row.countdownLabel) {
-                row.countdownLabel->SetText("click to show");
-                row.countdownLabel->SetTextColor(Theme::kTextMuted);
+                row.countdownLabel->SetText(Tr("click to show"));
+                Theme::SetInk(row.countdownLabel, Theme::TextMuted);
             }
             continue;
         }
@@ -841,15 +794,11 @@ void AuthenticatorWindow::RefreshCodes() {
             row.countdownRing->SetValue(static_cast<double>(remaining));
             row.countdownRing->SetGaugeColor(color);
             row.countdownRing->SetTextColor(color);
-            row.countdownRing->SetTooltip(std::to_string(remaining) +
-                                          (remaining == 1 ? " second" : " seconds") +
-                                          " until the next code");
+            row.countdownRing->SetTooltip(TrN("{n} second until the next code",
+                                              "{n} seconds until the next code", remaining));
             row.countdownRing->SetVisible(true);
         }
     }
-    // The text on a code label changes width between digits, dots and
-    // dashes; the copy button follows wherever it now ends.
-    for (Row& row : rows_) PlaceAfterCode(row);
 }
 
 void AuthenticatorWindow::RevealRow(const std::string& key) {
@@ -876,14 +825,13 @@ void AuthenticatorWindow::AdvanceHotpRow(const std::string& key) {
     for (Row& row : rows_) {
         if (row.key != key) continue;
         if (row.codeLabel) row.codeLabel->SetText(GroupCode(code));
-        PlaceAfterCode(row);
         // Kept so the copy button can copy this code - even once hidden mode
         // has masked it again - without spending another counter.
         WipeString(row.hotpCode);
         row.hotpCode = code;
         if (row.countdownLabel) {
-            row.countdownLabel->SetText("used once");
-            row.countdownLabel->SetTextColor(Theme::kTextMuted);
+            row.countdownLabel->SetText(Tr("used once"));
+            Theme::SetInk(row.countdownLabel, Theme::TextMuted);
         }
         // The stored counter has moved on; keep the subtitle honest.
         row.params.counter += 1;
@@ -909,26 +857,24 @@ void AuthenticatorWindow::CopyCode(const std::string& key) {
     if (!row || !store_.IsOpen()) return;
 
     std::string code;
-    std::string validity;
+    uint32_t remaining = 0;
     if (row->isHotp) {
         // Copying never spends a counter: it copies the code "Next code"
         // produced, and there is nothing to copy until it has been pressed.
         if (row->hotpCode.empty()) {
-            SetStatus("Press \"Next code\" first: a counter-based code is only "
-                      "made when it is needed.", true);
+            SetStatus(TrF("Press \"{0}\" first: a counter-based code is only made when it is needed.",
+                          Tr("Next code")), true);
             return;
         }
         code = row->hotpCode;
     } else {
         // Generated now, not read off the card, so the copy is current even
         // in hidden-codes mode, where the card shows only dots.
-        uint32_t remaining = 0;
         StoreResult generated = store_.GenerateTotp(row->key, NowUnix(), code, remaining);
         if (!generated) {
             SetStatus(generated.message, true);
             return;
         }
-        validity = ", valid " + std::to_string(remaining) + " s more";
     }
 
     // Marked secret, so a clipboard history that honours the platform's
@@ -937,7 +883,7 @@ void AuthenticatorWindow::CopyCode(const std::string& key) {
     // cannot reach into a history that ignored the marker.
     if (!SetClipboardText(code, ClipboardHint::Secret)) {
         WipeString(code);
-        SetStatus("The clipboard is not available.", true);
+        SetStatus(Tr("The clipboard is not available."), true);
         return;
     }
     WipeString(clipboardCode_);
@@ -947,9 +893,10 @@ void AuthenticatorWindow::CopyCode(const std::string& key) {
 
     const std::string name = row->params.issuer.empty() ? row->params.accountName
                                                         : row->params.issuer;
-    // Short enough for the status line with a long service name.
-    SetStatus(name + " code copied" + validity + "; clipboard clears in " +
-              std::to_string(kClipboardSeconds) + " s.");
+    SetStatus(row->isHotp
+                  ? TrF("{0}: code copied. The clipboard is cleared in {1} s.", name, kClipboardSeconds)
+                  : TrF("{0}: code copied, valid for {1} s more. The clipboard is cleared in {2} s.",
+                        name, remaining, kClipboardSeconds));
 
     // The button says it worked: a tick for a moment, then the copy icon.
     for (Row& r : rows_) {
@@ -957,7 +904,7 @@ void AuthenticatorWindow::CopyCode(const std::string& key) {
         const bool thisOne = (&r == row);
         r.copiedUntil = thisOne ? NowUnix() + kCopiedSeconds : 0;
         r.copyButton->SetIcon(Theme::IconPath(thisOne ? "copied" : "copy"));
-        r.copyButton->SetTooltip(thisOne ? "Copied" : CopyTooltip(r.isHotp));
+        r.copyButton->SetTooltip(thisOne ? Tr("Copied") : CopyTooltip(r.isHotp, kClipboardSeconds));
     }
 }
 
@@ -966,7 +913,7 @@ void AuthenticatorWindow::RefreshCopyButtons(int64_t now) {
         if (row.copiedUntil == 0 || now < row.copiedUntil || !row.copyButton) continue;
         row.copiedUntil = 0;
         row.copyButton->SetIcon(Theme::IconPath("copy"));
-        row.copyButton->SetTooltip(CopyTooltip(row.isHotp));
+        row.copyButton->SetTooltip(CopyTooltip(row.isHotp, kClipboardSeconds));
     }
 }
 
@@ -977,7 +924,7 @@ void AuthenticatorWindow::ClearClipboardIfOurs() {
     std::string current;
     if (GetClipboardText(current) && current == clipboardCode_) {
         SetClipboardText("");
-        if (!locked_) SetStatus("Clipboard cleared.");
+        if (!locked_) SetStatus(Tr("Clipboard cleared."));
     }
     WipeString(current);
     WipeString(clipboardCode_);
@@ -993,10 +940,10 @@ void AuthenticatorWindow::RemoveAccount(const std::string& key) {
     // than done on a single click.
     ++modalDepth_;
     UltraCanvasDialogManager::ShowConfirmation(
-        "Remove \"" + key + "\"?\n\n"
-        "You will not be able to sign in with this account's codes again "
-        "unless you still have its setup key or recovery codes.",
-        "Remove account",
+        TrF("Remove \"{0}\"?\n\n"
+            "You will not be able to sign in with this account's codes again "
+            "unless you still have its setup key or recovery codes.", key),
+        Tr("Remove account"),
         [this, key](bool confirmed) {
             if (modalDepth_ > 0) --modalDepth_;
             NoteActivity();
@@ -1019,7 +966,7 @@ void AuthenticatorWindow::OpenAddAccountDialog() {
         StoreResult added = store_.AddFromUri(uri, key);
         if (!added) return added.message;
         RebuildRows();
-        SetStatus("Added " + key + ".");
+        SetStatus(TrF("Added \"{0}\".", key));
         return std::string();
     };
     dialog->CreateAddAccountDialog();
@@ -1035,7 +982,7 @@ void AuthenticatorWindow::OpenScanAccountDialog() {
         StoreResult added = store_.AddFromUri(uri, key);
         if (!added) return added.message;
         RebuildRows();
-        SetStatus("Added " + key + ".");
+        SetStatus(TrF("Added \"{0}\".", key));
         return std::string();
     };
     dialog->CreateScanAccountDialog();
@@ -1053,11 +1000,9 @@ void AuthenticatorWindow::ApplyPreferences(const Preferences& edited) {
     const bool hideChanged = (edited.hideCodes != prefs_.hideCodes);
     prefs_ = edited;
     if (!prefs_.Save(prefsPath_)) {
-        SetStatus("Settings applied for this session but could not be saved to " +
-                      prefsPath_,
-                  true);
+        SetStatus(TrF("The settings apply until you quit, but they could not be saved to {0}", prefsPath_), true);
     } else {
-        SetStatus("Settings saved.");
+        SetStatus(Tr("Settings saved."));
     }
     // The card click handlers exist only in hidden mode, so a change of that
     // setting is a rebuild, not a refresh.
@@ -1078,8 +1023,7 @@ void AuthenticatorWindow::OpenBackupDialog() {
         // dialog close, and then find the rejection in the status line with
         // the fields gone.
         if (master == passphrase) {
-            return "The backup passphrase must be different from your master "
-                   "password.";
+            return Tr("The backup passphrase must be different from your master password.");
         }
 
         // Copy what the handler needs before the dialog wipes its widgets;
@@ -1090,9 +1034,9 @@ void AuthenticatorWindow::OpenBackupDialog() {
             passphrase.data(), passphrase.size());
 
         FileDialogOptions opts;
-        opts.title = "Save account backup";
+        opts.title = Tr("Save account backup");
         opts.defaultFileName = "accounts.ucaexport";
-        opts.AddFilter("Authenticator backup", "ucaexport");
+        opts.AddFilter(Tr("UltraAuthenticator backup"), "ucaexport");
         opts.parentWindow = window_.get();
 
         // The picker is a dialog too, as far as the auto-lock is concerned.
@@ -1116,8 +1060,8 @@ void AuthenticatorWindow::OpenBackupDialog() {
                     SetStatus(exported.message, true);
                     return;
                 }
-                SetStatus("Backed up " + std::to_string(count) +
-                          (count == 1 ? " account to " : " accounts to ") + path);
+                SetStatus(TrF(TrN("Backed up {n} account to {0}", "Backed up {n} accounts to {0}",
+                                  static_cast<long long>(count)), path));
             });
         // The picker decides the outcome, so nothing to report here. Errors
         // from the export itself land in the status line above.
@@ -1135,8 +1079,8 @@ void AuthenticatorWindow::OpenRestoreDialog() {
             passphrase.data(), passphrase.size());
 
         FileDialogOptions opts;
-        opts.title = "Open account backup";
-        opts.AddFilter("Authenticator backup", "ucaexport");
+        opts.title = Tr("Open account backup");
+        opts.AddFilter(Tr("UltraAuthenticator backup"), "ucaexport");
         opts.parentWindow = window_.get();
 
         ++modalDepth_;
@@ -1161,18 +1105,17 @@ void AuthenticatorWindow::OpenRestoreDialog() {
 
                 // Report every category. "Restored 38" while silently dropping
                 // two would be indistinguishable from restoring all forty.
-                std::string message = "Restored " +
-                                      std::to_string(summary.added);
+                std::string message = TrN("Restored {n} account.", "Restored {n} accounts.",
+                                          static_cast<long long>(summary.added));
                 if (summary.skippedExisting > 0) {
-                    message += ", kept " +
-                               std::to_string(summary.skippedExisting) +
-                               " already present";
+                    message += " " + TrN("{n} was here already and stays as it is.",
+                                         "{n} were here already and stay as they are.",
+                                         static_cast<long long>(summary.skippedExisting));
                 }
                 if (summary.rejected > 0) {
-                    message += ", could not read " +
-                               std::to_string(summary.rejected);
+                    message += " " + TrN("{n} could not be read.", "{n} could not be read.",
+                                         static_cast<long long>(summary.rejected));
                 }
-                message += ".";
                 SetStatus(message, summary.rejected > 0);
             });
         return std::string();
@@ -1190,7 +1133,7 @@ void AuthenticatorWindow::OpenEditAccountDialog(const std::string& key) {
         if (row.key == key) { current = &row.params; break; }
     }
     if (!current) {
-        SetStatus("That account is no longer in the list.", true);
+        SetStatus(Tr("That account is no longer in the list."), true);
         return;
     }
 
@@ -1200,8 +1143,7 @@ void AuthenticatorWindow::OpenEditAccountDialog(const std::string& key) {
         StoreResult updated = store_.Update(key, edited, newKey);
         if (!updated) return updated.message;
         RebuildRows();
-        SetStatus(newKey == key ? "Updated " + newKey + "."
-                                : "Renamed to " + newKey + ".");
+        SetStatus(newKey == key ? TrF("Saved \"{0}\".", newKey) : TrF("Renamed to \"{0}\".", newKey));
         return std::string();
     };
     dialog->CreateEditAccountDialog(*current);
@@ -1214,7 +1156,7 @@ void AuthenticatorWindow::OpenRevealSecretDialog(const std::string& key) {
         if (row.key == key) { current = &row.params; break; }
     }
     if (!current) {
-        SetStatus("That account is no longer in the list.", true);
+        SetStatus(Tr("That account is no longer in the list."), true);
         return;
     }
 
@@ -1265,7 +1207,7 @@ void AuthenticatorWindow::OpenChangePasswordDialog() {
         UltraCryptSecureBuffer nextPw(next.data(), next.size());
         StoreResult changed = store_.ChangePassword(currentPw, nextPw);
         if (!changed) return changed.message;
-        SetStatus("Master password changed.");
+        SetStatus(Tr("Master password changed."));
         return std::string();
     };
     dialog->CreateChangePasswordDialog();

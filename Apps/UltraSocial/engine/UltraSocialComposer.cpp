@@ -1,11 +1,14 @@
 // Apps/UltraSocial/engine/UltraSocialComposer.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialComposer.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 #include <system_error>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraSocial {
 
@@ -81,21 +84,21 @@ AdaptedPost AdaptDraft(const PostDraft& draft,
     if (limit > 0 && CountTextPoints(draft.text) > limit) {
         post.text = TruncateToPoints(draft.text, limit);
         outWarnings.push_back(
-            ToString(network) + ": text shortened to " + std::to_string(limit) +
-            " characters");
+            TrF("{0}: text shortened to {1} characters", NetworkDisplayName(network), limit));
     }
 
     if (caps.maxImages == 0 && !post.media.empty()) {
         post.media.clear();
         outWarnings.push_back(
-            ToString(network) + ": media is not supported and will be skipped");
+            TrF("{0}: pictures are not supported and will be left out", NetworkDisplayName(network)));
     } else if (caps.maxImages > 0 &&
                static_cast<int>(post.media.size()) > caps.maxImages) {
         post.media.resize(static_cast<std::size_t>(caps.maxImages));
         outWarnings.push_back(
-            ToString(network) + ": only the first " +
-            std::to_string(caps.maxImages) + " media attachment" +
-            (caps.maxImages == 1 ? "" : "s") + " will be posted");
+            caps.maxImages == 1
+                ? TrF("{0}: only the first picture will be posted", NetworkDisplayName(network))
+                : TrF("{0}: only the first {1} pictures will be posted",
+                      NetworkDisplayName(network), caps.maxImages));
     }
 
     if (caps.maxAltTextChars > 0) {
@@ -103,8 +106,8 @@ AdaptedPost AdaptDraft(const PostDraft& draft,
             if (CountTextPoints(m.altText) > caps.maxAltTextChars) {
                 m.altText = TruncateToPoints(m.altText, caps.maxAltTextChars);
                 outWarnings.push_back(
-                    ToString(network) + ": alt text shortened to " +
-                    std::to_string(caps.maxAltTextChars) + " characters");
+                    TrF("{0}: alternative text shortened to {1} characters",
+                        NetworkDisplayName(network), caps.maxAltTextChars));
             }
         }
     }
@@ -116,7 +119,7 @@ std::vector<std::string> ValidateAdaptedPost(const AdaptedPost& post,
     std::vector<std::string> problems;
 
     if (post.text.empty() && post.media.empty()) {
-        problems.push_back("post is empty");
+        problems.push_back(Tr("the post is empty"));
     }
 
     int limit = caps.maxTextChars;
@@ -124,28 +127,29 @@ std::vector<std::string> ValidateAdaptedPost(const AdaptedPost& post,
         limit = caps.maxMediaCaptionChars;
     }
     if (limit > 0 && CountTextPoints(post.text) > limit) {
-        problems.push_back("text exceeds the " + std::to_string(limit) +
-                           "-character limit");
+        problems.push_back(TrF("the text is longer than the {0} characters allowed", limit));
     }
     if (caps.maxImages == 0 && !post.media.empty()) {
-        problems.push_back("media is not supported on this network");
+        problems.push_back(Tr("pictures are not supported on this network"));
     } else if (caps.maxImages > 0 &&
                static_cast<int>(post.media.size()) > caps.maxImages) {
-        problems.push_back("more than " + std::to_string(caps.maxImages) +
-                           " media attachments");
+        problems.push_back(caps.maxImages == 1
+                               ? Tr("more than one picture")
+                               : TrF("more than {0} pictures", caps.maxImages));
     }
     for (const auto& m : post.media) {
         std::error_code ec;
         auto size = std::filesystem::file_size(UltraCanvas::PathFromUtf8(m.filePath), ec);
         if (ec) {
-            problems.push_back("media file not readable: " + m.filePath);
+            problems.push_back(TrF("the file cannot be read: {0}", m.filePath));
             continue;
         }
         if (caps.maxImageBytes > 0 &&
             static_cast<int64_t>(size) > caps.maxImageBytes) {
-            problems.push_back("media file over " +
-                               std::to_string(caps.maxImageBytes) +
-                               " bytes: " + m.filePath);
+            problems.push_back(TrF("the file is larger than {0}: {1}",
+                                   UltraCanvas::UltraLocalisation::FormatFileSize(
+                                       static_cast<unsigned long long>(caps.maxImageBytes)),
+                                   m.filePath));
         }
     }
     return problems;

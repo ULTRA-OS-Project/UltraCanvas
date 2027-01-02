@@ -50,7 +50,7 @@ static bool Has(const std::string& text, const std::string& part) { return text.
 
 static const char* kProfile = R"({"name":"Anna","email":"anna@example.org","profile":{"handle":"anna","state":"active","website":"https://anna.example",
  "channels":"A blog","legal_name":"Anna A.","vat_id":"","payout_details":"IBAN","skrill_email":"","phone":"+491701234567","phone_verified":true,
- "identity_checked":true,"leaving":false,"payouts_from":"2026-07-08","created":"2026-01-02","active_since":"2026-01-05","superaffiliate":"","shop_link":"https://store.ultraos.example/r/anna/",
+ "identity_checked":true,"identity_url":"https://store.ultraos.example/verify/","identity_by":"2027-07-01","leaving":false,"payouts_from":"2026-07-08","created":"2026-01-02","active_since":"2026-01-05","superaffiliate":"","shop_link":"https://store.ultraos.example/r/anna/",
  "join_link":"https://store.ultraos.example/affiliate/join/anna/","clicks":12,"clicks_by_product":[{"app":"org.acme.paid","product":"Paid","clicks":9},{"app":"","product":"","clicks":3}],
  "customers":2,"sums":[{"currency":"EUR","pending":"1.50","held":"0.50","next_release":"2026-07-01","next_release_amount":"0.25","balance":"30.00","payable":true,"to_pay":"0.00","paid":"12.00","vat_paid":"0.00"}],
  "recruits":[{"handle":"bert","state":"active","earned":[{"currency":"EUR","amount":"2.00"}]}],
@@ -91,6 +91,7 @@ static void TestTheProfile() {
     const Profile& p = *got.Value().profile;
     Check(p.handle == "anna" && p.Active() && !p.Waiting() && p.InForce() == nullptr, "who and in which state");
     Check(p.sums.size() == 1 && p.sums[0].balance.Minor() == 3000 && p.sums[0].balance.Currency() == "EUR" && p.sums[0].payable, "the money is exact, in its currency");
+    Check(p.identityChecked && p.identityUrl == "https://store.ultraos.example/verify/" && p.identityBy == "2027-07-01", "where UltraVerify checks them, and until when they are asked");
     Check(p.payoutsFrom == "2026-07-08", "the day payouts are made again after the details changed");
     Check(p.clicksByProduct.size() == 2 && p.clicksByProduct[1].app.empty() && p.recruits.size() == 1 && p.recruits[0].earned[0].Minor() == 200, "clicks and recruits");
 

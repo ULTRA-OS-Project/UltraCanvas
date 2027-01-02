@@ -28,11 +28,6 @@
 //     ApplyParagraphDialogValues(*edit, format);     // one undo step
 //     ShowParagraphDialog(*edit, [](bool applied) { (void)applied; });
 //
-// Version: 1.1.0 - the Table properties form's line style (RichTableProperties::borderStyle)
-// Version: 1.0.1 - RichPictureDialogValues read a picture of its own size at that size, not 0 x 0
-// Version: 1.0.0 - page setup, paragraph, styles, table properties, picture, contents, caption,
-//                  cross-reference, footnote, comment and comments dialogs
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #pragma once
 

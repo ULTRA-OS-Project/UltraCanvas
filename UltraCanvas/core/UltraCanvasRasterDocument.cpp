@@ -13,24 +13,6 @@
 // it in its undo entry (RasterUndoEntry::textBefore), the same way it keeps
 // the pixels; structural operations carry the text with the layer objects
 // they share or replace.
-// Version: 1.8.0 - FlipSelection
-// Version: 1.7.0 - ExportToFile: the file SaveToFile writes, as a copy - the document keeps its own file
-//                  and its unsaved changes
-// Version: 1.6.2 - SaveToFile keeps a BMP's transparency when the options or the save settings ask for
-//                  it; every Netpbm type and Radiance HDR are written on white, as PPM and PGM were
-// Version: 1.6.1 - LoadFromFile turns a picture upright as the file loader reads pictures
-//                  (UltraCanvasFileLoader::OrientDecodedImage), not always
-// Version: 1.6.0 - a text layer's letter spacing: "letterSpacingPx" in a project, a version 2
-//                  UCTF frame in a *.ucd (version 1 when it has none)
-// Version: 1.5.0 - password-protected *.ucd: the document keeps its password (secure buffer)
-//                 and saves with it; LoadUCD opens one with its password
-// Version: 1.4.0 - *.ucd: the UCD 2.1 layered image (SaveUCD / LoadUCD) - layers, blend
-//                 modes and text layers as text frames, with a PNG thumbnail
-// Version: 1.3.0 - text layers (RasterizeLayer, ReplaceLayer, in-place edit,
-//                 the text kept in .ucraster projects)
-// Version: 1.2.0 - SaveToFile without options writes with the user's save
-//                 settings for the format (UltraCanvasFileLoader), once set
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterDocument.h"
@@ -1502,39 +1484,50 @@ namespace {
 }
 
 bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) const {
+    const auto writer = PrepareUCD(layers, true, error);
+    return writer && writer->WriteToFile(path, error);
+}
+
+std::shared_ptr<const UCD::Writer> UCRasterDocument::TakeUCDCopy(
+        std::string& error, const std::vector<std::shared_ptr<UCRasterLayer>>& stack) const {
+    return PrepareUCD(stack.empty() ? layers : stack, false, error);
+}
+
+std::shared_ptr<UCD::Writer> UCRasterDocument::PrepareUCD(const std::vector<std::shared_ptr<UCRasterLayer>>& stack,
+                                                          bool withThumbnail, std::string& error) const {
     if (width > kMaxUCDSide || height > kMaxUCDSide) {
         error = Tr("An UltraCanvas document holds images up to 65535 pixels on a side");
-        return false;
+        return nullptr;
     }
     // Every text layer's words first: a text that cannot be written fails
     // the save before anything is.
-    std::vector<std::vector<uint8_t>> frames(layers.size());
-    for (size_t i = 0; i < layers.size(); ++i) {
-        const auto& l = layers[i];
+    std::vector<std::vector<uint8_t>> frames(stack.size());
+    for (size_t i = 0; i < stack.size(); ++i) {
+        const auto& l = stack[i];
         if (!l->text || !l->text->document) continue;
         std::vector<uint8_t> odt;
         std::string odtError;
         if (!RichDocumentToOdt(*l->text->document, odt, odtError)) {
             error = odtError.empty() ? TrF("Could not write the text of layer {0}", l->name)
                                      : TrF("Could not write the text of layer {0}: {1}", l->name, odtError);
-            return false;
+            return nullptr;
         }
         frames[i] = TextFramePayload(*l->text, odt);
     }
 
     // The stack: every layer bottom first, naming its BMAP (one per layer,
     // in order) and its text frame (numbered among the text layers).
-    std::vector<uint8_t> stack;
-    UCD::ByteWriter s(stack);
+    std::vector<uint8_t> order;
+    UCD::ByteWriter s(order);
     s.U8(1);
     s.Zeros(3);
     s.U32(static_cast<uint32_t>(width));
     s.U32(static_cast<uint32_t>(height));
     s.I32(activeLayer);
-    s.U32(static_cast<uint32_t>(layers.size()));
+    s.U32(static_cast<uint32_t>(stack.size()));
     uint32_t nextFrame = 0;
-    for (size_t i = 0; i < layers.size(); ++i) {
-        const auto& l = layers[i];
+    for (size_t i = 0; i < stack.size(); ++i) {
+        const auto& l = stack[i];
         std::vector<uint8_t> record;
         UCD::ByteWriter r(record);
         r.U8(static_cast<uint8_t>((l->visible ? 0x01 : 0) | (l->locked ? 0x02 : 0)));
@@ -1550,19 +1543,19 @@ bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) con
         s.Bytes(record.data(), record.size());
     }
 
-    UCD::Writer writer("UCBitmap");
+    auto writer = std::make_shared<UCD::Writer>("UCBitmap");
     const bool hidePreview = ucdPassword && ucdHidePreview;
-    if (!hidePreview) {
-        if (auto flat = Flatten()) writer.SetThumbnailPng(ThumbnailPng(*flat));
+    if (withThumbnail && !hidePreview) {
+        if (auto flat = Flatten()) writer->SetThumbnailPng(ThumbnailPng(*flat));
     }
-    if (ucdPassword) writer.SetPassword(*ucdPassword, hidePreview);
-    writer.AddSection("LAYR", std::move(stack));
-    for (size_t i = 0; i < layers.size(); ++i) {
-        writer.AddSection("BMAP", BitmapPayload(*layers[i]));
+    if (ucdPassword) writer->SetPassword(*ucdPassword, hidePreview);
+    writer->AddSection("LAYR", std::move(order));
+    for (size_t i = 0; i < stack.size(); ++i) {
+        writer->AddSection("BMAP", BitmapPayload(*stack[i]));
         // The OpenDocument text inside is a ZIP already.
-        if (!frames[i].empty()) writer.AddSection("VECT", std::move(frames[i]), UCD::Compression::Uncompressed);
+        if (!frames[i].empty()) writer->AddSection("VECT", std::move(frames[i]), UCD::Compression::Uncompressed);
     }
-    return writer.WriteToFile(path, error);
+    return writer;
 }
 
 bool UCRasterDocument::LoadUCD(const std::string& path, std::string& error, const std::string& password) {

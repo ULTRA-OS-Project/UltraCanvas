@@ -34,11 +34,6 @@
 //
 // The pure parts are here, header-only, so Tests/UltraCloud checks them on
 // their own; the steps against a server are in UltraCloudService.cpp.
-// Version: 0.2.0 - a complete upload whose rename the connection cut off is
-//                  given its name by the cleanup, not removed (completedAt,
-//                  PlaceCompletePart, CompletePartReplaces, UploadKeptName)
-// Version: 0.1.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

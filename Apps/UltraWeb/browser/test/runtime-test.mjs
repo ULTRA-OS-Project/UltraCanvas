@@ -20,7 +20,6 @@
 //   UWR_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UWR_TIMEOUT     ms to wait for an app to start (default 120000)
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import fs from 'node:fs';
 import http from 'node:http';

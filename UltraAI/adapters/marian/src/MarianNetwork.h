@@ -6,9 +6,6 @@
 //
 // One loaded network serves any number of threads: Translate() keeps its
 // state on its own stack and heap.
-// Version: 0.2.0 - a matrix of embeddings for each language
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

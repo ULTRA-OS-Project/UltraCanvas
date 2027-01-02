@@ -18,10 +18,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.3.0 - cloud links
-// Version: 1.2.0 - the subject line
-// Version: 1.1.0 - Correct Spelling as You Type, Replacement List
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

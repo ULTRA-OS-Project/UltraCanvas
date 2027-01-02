@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasTimelineChartExamples.cpp
 // Chronological timeline examples: date axis, spans, milestones, zoom and pan
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): controls,
-//                  chart and view in cards that wrap, every text sized to fit,
-//                  the about texts wrap instead of carrying line breaks
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

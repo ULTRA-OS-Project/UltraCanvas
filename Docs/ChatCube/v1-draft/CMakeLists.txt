@@ -2,8 +2,6 @@
 # ChatCube — UltraCanvas-based multi-protocol instant messenger
 # Builds the main ChatCube executable and all provider plugin modules.
 # Follows the UltraCanvas application build pattern.
-# Version: 1.0.0
-# Last Modified: 2026-04-13
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

@@ -22,9 +22,6 @@
 // The executor checks and converts every value by the declared types before a
 // setter or a command sees it. What goes wrong is said with call.Fail(...);
 // nothing throws.
-// Version: 1.1.0 - objects of another program (GetScriptOrigin), UltraScriptAcceptArguments
-// Version: 1.0.0 - classes, objects, functions, the environment and the dictionary
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

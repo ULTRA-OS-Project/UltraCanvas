@@ -3,7 +3,6 @@
 // subscriptions, delivery semantics (notice, recorded notice with bounce,
 // request/reply) and the journal. Hosted in-process by whichever endpoint
 // found no broker running, or by the ULTRA OS shell.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

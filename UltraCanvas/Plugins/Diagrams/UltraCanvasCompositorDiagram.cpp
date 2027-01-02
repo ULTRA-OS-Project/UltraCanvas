@@ -2,9 +2,6 @@
 // Compositor / shader-style node graph editor - implementation.
 // See header for the design rationale and API surface.
 //
-// Version: 0.4.1 - Ungroup ignores a non-group node (it deleted one with no
-//                 children); onNodeDoubleClick fires; ToJson / FromJson keep
-//                 parentId, link labels and link colours
 
 #include <stdexcept>  // For std::runtime_error used (uninclude'd) by ImageCairo.h
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing

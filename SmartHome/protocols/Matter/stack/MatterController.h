@@ -10,8 +10,6 @@
 // It knows nothing of the home or of files: the backend gives it the saved
 // state as bytes and stores the bytes it hands back.
 //
-// Version: 1.2.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

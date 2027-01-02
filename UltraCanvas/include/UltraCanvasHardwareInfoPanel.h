@@ -2,9 +2,6 @@
 // Ready-made "System information" view: the UltraCanvasHardwareInfo report
 // rendered as a Name/Value tree. Nothing is painted here - the panel is an
 // UltraCanvasColumnsTreeView that fills itself from a snapshot.
-// Version: 0.2.0 - in the interface's language, which it follows while it is open
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFOPANEL_H

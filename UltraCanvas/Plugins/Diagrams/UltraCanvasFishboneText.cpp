@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasFishboneText.cpp
 // Fishbone text interchange: indented outline and Mermaid `ishikawa-beta`
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 //
 // Both notations are the same shape - an effect line followed by an indented

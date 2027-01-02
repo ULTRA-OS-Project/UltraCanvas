@@ -1,6 +1,4 @@
 // Apps/UltraMail/engine/UltraMailTrace.cpp
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailTrace.h"
 

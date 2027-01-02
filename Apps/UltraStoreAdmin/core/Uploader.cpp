@@ -1,6 +1,5 @@
 // Apps/UltraStoreAdmin/core/Uploader.cpp
 // The publish folder onto the host (Uploader.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Uploader.h"
 
@@ -11,6 +10,7 @@
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetFtp.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <algorithm>
 #include <cctype>
@@ -122,7 +122,7 @@ public:
         options.sshPrivateKeyFile = target_.privateKeyFileUtf8;
         options.sshKeyPassphrase = target_.keyPassphrase;
         const UltraNetResult r = UltraNet_FtpUpload(localPathUtf8, base_ + "/" + relativePath, options);
-        if (!r) return Result<void>::Failure(ErrorCode::NetworkError, relativePath + ": " + (r.message.empty() ? "the upload failed" : r.message));
+        if (!r) return Result<void>::Failure(ErrorCode::NetworkError, relativePath + ": " + UltraNet_FailureText(r));
         return Result<void>::Succeed();
     }
 private:
@@ -143,7 +143,7 @@ public:
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
         // 201 made it; 405 it is there already (or the server knows no MKCOL
         // and makes folders on PUT); 301 some servers answer for a folder.
-        if (!response.IsComplete()) return Result<void>::Failure(ErrorCode::NetworkError, relativeDir + ": " + response.transferError);
+        if (!response.IsComplete()) return Result<void>::Failure(ErrorCode::NetworkError, relativeDir + ": " + UltraNet_FailureText(response));
         if (response.IsSuccess() || response.statusCode == 405 || response.statusCode == 301) return Result<void>::Succeed();
         return Result<void>::Failure(ErrorCode::NetworkError, relativeDir + ": MKCOL answered HTTP " + std::to_string(response.statusCode));
     }
@@ -153,7 +153,7 @@ public:
         request.bodyFilePath = localPathUtf8;
         UltraNetResponse response;
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
-        if (!response.IsComplete()) return Result<void>::Failure(ErrorCode::NetworkError, relativePath + ": " + response.transferError);
+        if (!response.IsComplete()) return Result<void>::Failure(ErrorCode::NetworkError, relativePath + ": " + UltraNet_FailureText(response));
         if (!response.IsSuccess()) return Result<void>::Failure(ErrorCode::NetworkError, relativePath + ": PUT answered HTTP " + std::to_string(response.statusCode));
         (void)r;
         return Result<void>::Succeed();

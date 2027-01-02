@@ -208,7 +208,7 @@ The Ring style's SV area is always the square inscribed in the ring; the Bar sty
 | `padding` | `float padding = 10.0f` | Metrics |
 | `ringThickness` | `float ringThickness = 26.0f` | hue ring thickness (Ring style) |
 | `hueBarHeight` | `float hueBarHeight = 18.0f` | hue bar height (Bar style) |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels, scaled with uiScale |
 | `rowHeight` | `float rowHeight = 22.0f` |  |
 | `rowGap` | `float rowGap = 6.0f` |  |
 | `tabHeight` | `float tabHeight = 24.0f` |  |

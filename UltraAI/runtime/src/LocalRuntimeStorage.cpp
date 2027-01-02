@@ -1,12 +1,6 @@
 // UltraAI/runtime/src/LocalRuntimeStorage.cpp
 // The runtime's folders and files, hashing (UltraCrypt), unpacking
 // (VirtualFS), and the processes it starts and stops.
-// Version: 0.2.2 - an engine another process started and that has ended is dead, not "alive"
-//                  until that process collects it
-// Version: 0.2.1 - catalogues/ and file-facts.json
-// Version: 0.2.0 - VerifyDocumentSignature
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -158,14 +152,19 @@ bool WriteFileAtomic(const fs::path& path, const std::string& content, std::stri
 }
 
 uint64_t FolderSizeBytes(const fs::path& folder) {
-    uint64_t total = 0;
+    double total = 0;       // exact for whole bytes far beyond any disk
     std::error_code ec;
     if (!fs::exists(folder, ec)) return 0;
     for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end;
          it != end && !ec; it.increment(ec)) {
-        if (it->is_regular_file(ec)) total += it->file_size(ec);
+        std::error_code fileEc;
+        if (!it->is_regular_file(fileEc)) continue;
+        const uintmax_t size = it->file_size(fileEc);
+        if (fileEc) continue;
+        const uintmax_t links = it->hard_link_count(fileEc);
+        total += static_cast<double>(size) / (fileEc || links < 1 ? 1.0 : static_cast<double>(links));
     }
-    return total;
+    return static_cast<uint64_t>(total + 0.5);
 }
 
 int64_t NowUnix() {

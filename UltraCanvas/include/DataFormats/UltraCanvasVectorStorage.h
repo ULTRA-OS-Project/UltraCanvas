@@ -1,17 +1,5 @@
 // UltraCanvasVectorStorage.h
 // Internal Vector Graphics Storage System for UltraCanvas
-// Version: 2.6.0 - TextRunMeasurer: a text's box is as wide as the text is drawn
-// Version: 2.5.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another corner;
-//                 Xara's stock arrowheads drawn at Xara's size (a third of what they were);
-//                 VectorMould::AffineAt: the straight map nearest a mould, for text and pictures;
-//                 MakeDiamondFill (Xara's diamond fill) and PatternData::Extend
-// Version: 2.4.0 - FractalParameters (PatternData::Fractal): a fractal cloud fill; TransparencyShape::Picture
-//                 (TransparencyData::Picture): a picture's brightness as the transparency; IsPicture, IsMasked
-// Version: 2.3.0 - MakeBitmapFill / BitmapFillImage: a picture as a repeating pattern fill
-// Version: 2.2.0 - VectorStyle::ShapeFillRule: a shape filled even-odd
-// Version: 2.1.0 - VectorTextStyle::FillColor: a span of a text in its own colour
-// Version: 2.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 //
 // REFACTORED: Uses types from UltraCanvasRenderContext.h (GradientStop, FontWeight, FontSlant)
@@ -438,14 +426,30 @@ namespace UltraCanvas {
 
         struct VectorTextStyle;
 
-        // How wide `text` - one span of a text - is drawn, in drawing units,
-        // set in `style` (its family and size filled in, the letter spacing
-        // included). Negative when it cannot be told. The model has no font
-        // engine: the renderer (UltraCanvasVectorRenderer.cpp) gives it this
-        // function when the program starts, and VectorText::GetBoundingBox
-        // asks it, from any thread. Without one - a program with the model
-        // alone - a character is taken as 0.6 of the size.
-        using TextRunMeasurer = double (*)(const std::string& text, const VectorTextStyle& style);
+        // The room one span of a text takes, in drawing units: its width, and
+        // how far its line reaches above and below the baseline: below, as far
+        // as the font's letters hang; above, that much over its capitals. So
+        // capitals and figures stand in the middle of the box in every font,
+        // and the line is the same for every word of a font: the boxes of
+        // words side by side share their edges. (The font's own ascent is no
+        // good for that: by it capitals stand 6 % of the size too low in
+        // Segoe UI, and too high in Liberation Mono.) It is larger only where
+        // a letter reaches past it, a capital with two accents.
+        struct TextRunExtent {
+            double Width = 0;
+            double Ascent = 0;
+            double Descent = 0;
+        };
+
+        // Measures `text` as it is drawn in `style` (its family and size
+        // filled in, the letter spacing included); an empty one has a line's
+        // height and no width. False when it cannot be told. The model has no
+        // font engine: the renderer (UltraCanvasVectorRenderer.cpp) gives it
+        // this function when the program starts, and
+        // VectorText::GetBoundingBox asks it, from any thread. Without one -
+        // a program with the model alone - a character is taken as 0.6 of the
+        // size wide, and a line as 1.2 of it tall, 1.0 above the baseline.
+        using TextRunMeasurer = bool (*)(const std::string& text, const VectorTextStyle& style, TextRunExtent& extent);
         void SetTextRunMeasurer(TextRunMeasurer measurer);   // null: the estimate
         TextRunMeasurer GetTextRunMeasurer();
 
@@ -742,8 +746,8 @@ namespace UltraCanvas {
 
             VectorText() { Type = VectorElementType::Text; }
 
-            // As wide as the text is drawn (TextRunMeasurer); each line
-            // 1.2 of its size tall, from one size above the baseline.
+            // As wide as the text is drawn and as tall as the lines of its
+            // fonts (TextRunMeasurer).
             Rect2Dd GetBoundingBox() const override;
 
             std::shared_ptr<VectorElement> Clone() const override;

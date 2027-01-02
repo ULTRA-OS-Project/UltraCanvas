@@ -23,8 +23,6 @@
 // argv[1] is Tests/data/3D, argv[2] media/3D. Without them only the container
 // cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/Alembic/UltraCanvasAlembicConverter.h"

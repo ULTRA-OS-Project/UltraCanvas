@@ -15,8 +15,6 @@
 //      traversal, so the inner archive never touches the disk.
 //   3. Listing and existence checks work through the memory-backed provider,
 //      not just single reads.
-// Version: 1.0.0
-// Last Modified: 2026-08-31
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

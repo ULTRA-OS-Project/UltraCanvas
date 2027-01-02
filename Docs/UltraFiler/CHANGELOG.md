@@ -1,3 +1,20 @@
+#### 2027-01-01 *1.107.70*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. So do the tiles and rows of the files, and the notices over them.
+
+#### 2027-01-01 *1.107.69*
+- **iOS: the preview pane shows iCloud files.** Selecting a picture, a
+  drawing, a PDF or a 3D model that iCloud has not put on the iPhone
+  downloads it under the pane's loading ring and then shows it - up to
+  64 MB, as for a file on a drive. Before, the pane showed the folder's
+  first picture in its place. A film, a book or a bigger file is not
+  downloaded only to look at: the status line says to open it, which
+  downloads it. Browsing in the pane with the arrow keys or a swipe reaches
+  the folder's files that are not on the iPhone too, and downloads each one
+  it reaches.
+
 #### 2026-12-31 *1.107.68*
 - The copyright line in the program's file properties on Windows says 2027.
 

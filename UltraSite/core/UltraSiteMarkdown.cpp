@@ -3,8 +3,6 @@
 // (UCRichDocument), this cuts the text at the site's own directives -
 // admonitions and tabs - and hooks the writer for heading ids, highlighted
 // code, links and pictures.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSiteMarkdown.h"
 

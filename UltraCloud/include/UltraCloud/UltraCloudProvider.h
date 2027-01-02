@@ -2,15 +2,6 @@
 // The provider interface every cloud storage backend implements, and the
 // process-wide provider registry. Providers are stateless: every call gets
 // the account and the resolved credentials.
-// Version: 0.7.0 - SetThreadCredentialRenewal / RenewThreadCredentials: a token that runs
-//                  out while a long upload is under way
-// Version: 0.6.0 - IHandOverProvider: a stored file for somebody without an account;
-//                  SetThreadTransferProgress: how far an upload or a download is
-// Version: 0.5.0 - IStorageUsageProvider: how much an account holds and may hold
-// Version: 0.4.0 - SetThreadDownloadContinues / DownloadContinues: a download that
-//                  continues a partial copy
-// Version: 0.3.0 - SetThreadSignInCancel / SignInCancelled
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -110,6 +101,22 @@ public:
     // Unsupported when this account's server says neither.
     virtual Result GetUsage(const Account& account, const Credentials& credentials,
                             StorageUsage& out) = 0;
+};
+
+// ---- A pass that says an account pays for a plan ------------------------------
+// Another service of the same people gives something only to who pays - the
+// ChatCube relay texts the code that confirms a phone number only then - and
+// knows no accounts. The storage's service does, and says it in a **pass** it
+// signs for one `subject` (ChatCube: the ChatCube ID), which the application
+// carries over. A provider whose service signs such passes implements this
+// beside ICloudProvider; CloudService::GetPlanPass answers Unsupported for
+// one without.
+class IPlanPassProvider {
+public:
+    virtual ~IPlanPassProvider() = default;
+    // NotInPlan when the account pays for nothing now.
+    virtual Result GetPlanPass(const Account& account, const Credentials& credentials,
+                               const std::string& subject, std::string& pass) = 0;
 };
 
 // ---- A stored file for somebody without an account ---------------------------

@@ -52,19 +52,6 @@
 //
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
-// Version: 0.12.0 - the account's purchases (StorePurchases.cpp); the earlier account service's client is gone
-// Version: 0.11.0 - the account's parcels: how far each is, and the news beside the name (StoreParcels.cpp)
-// Version: 0.10.0 - advertisements (StoreAds.cpp)
-// Version: 0.9.0 - the way back (the header's arrow, the history of the pages shown); a screenshot at full size
-// Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
-//                  browser sign-in on a thread, the account page for it
-// Version: 0.7.0 - the design's unit: RebuildShell when it changes, a fifth header level, the least and first window sizes at the unit
-// Version: 0.6.0 - the account: Sign in, the account page, the licences kept in step with it
-// Version: 0.5.0 - the shop design: the header, the Discover sections, the Categories filters, the app page
-// Version: 0.4.0 - the open order resumed, the update terms
-// Version: 0.3.0 - Buy through the payment service; the licences
-// Version: 0.2.0 - codes and ultrastore:// links
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

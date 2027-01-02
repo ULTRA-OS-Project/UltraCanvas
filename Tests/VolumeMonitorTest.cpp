@@ -10,9 +10,6 @@
 // Mounting a filesystem needs privileges a test does not have, so nothing here
 // asserts that a real insertion is reported; what is checked is everything
 // that can be checked without one, on both the native and the polling path.
-// Version: 1.1.0 - the GVFS places: their labels, and that they are listed
-// Version: 1.0.0
-// Last Modified: 2026-09-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVolumeMonitor.h"

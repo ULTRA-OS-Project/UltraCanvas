@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- UltraVerify: a green to blue tile, a shield with a person on it, and the
+       tick of somebody who looked. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f9d6a"/>
+      <stop offset="0.55" stop-color="#0c7f8c"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <!-- the shield -->
+  <path d="M120 44 L190 68 L190 122 C190 164 162 194 120 212 C78 194 50 164 50 122 L50 68 Z" fill="#ffffff"/>
+  <!-- the person -->
+  <circle cx="120" cy="104" r="23" fill="#0c7f8c"/>
+  <path d="M80 166 C82 142 98 134 120 134 C142 134 158 142 160 166 C149 177 136 185 120 192 C104 185 91 177 80 166 Z" fill="#0c7f8c"/>
+  <!-- the tick -->
+  <circle cx="184" cy="180" r="39" fill="#fbbf24" stroke="#ffffff" stroke-width="8"/>
+  <path d="M166 181 L179 194 L203 167" fill="none" stroke="#1f2937" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

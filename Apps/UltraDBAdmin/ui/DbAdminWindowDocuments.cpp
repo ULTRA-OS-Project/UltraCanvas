@@ -14,14 +14,6 @@
 // it holds. Export and Import move the documents to and from a file, on the
 // job queue too, with a Stop.
 // DbAdminWindow.h says what the window is.
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN); documentsFailed_ in place of reading
-//                  "Not read" off the summary
-// Version: 0.3.0 - pages and the count through UltraDb_DocFindAsync / UltraDb_DocCountAsync on a read
-//                  session, the ones no longer wanted cancelled; Prev / Next / Find while a page is read;
-//                  the collection's sessions registered again after a refresh closed them
-// Version: 0.2.1 - an import that stops says how many went in, not "before it"
-// Version: 0.2.0 - Export and Import
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminWindow.h"
 

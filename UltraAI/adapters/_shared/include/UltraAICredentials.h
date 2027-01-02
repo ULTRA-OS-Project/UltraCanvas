@@ -5,8 +5,6 @@
 //   2. ProviderConfig::apiKeyVaultRef  — UltraVault lookup (when built in)
 //   3. Error{ ErrorCode::AuthenticationFailed }
 // Adapters never read environment variables directly.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

@@ -12,8 +12,6 @@
 //
 // Built with the UltraCanvas library, so it runs as a deterministic smoke
 // test (FuzzSmokeMain.cpp) from the main build; see Tests/Fuzz/README.md.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCompoundFile.h"

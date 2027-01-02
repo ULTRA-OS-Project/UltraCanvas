@@ -1,3 +1,100 @@
+#### 2027-01-02 *0.1.51*
+- **Pictures are made on your own computer.** The Image Generation window now
+  offers FLUX.2 klein 4B (Apache-2.0) by itself on Windows, macOS and Linux,
+  Intel/AMD and ARM: it asks before the first download, 5 GB, or 2.7 GB where
+  the chat model Qwen3 4B is installed already. After that nothing typed leaves
+  the computer. Without a graphics card a picture of 512 x 512 takes about two
+  minutes on four processor cores.
+- The window that offers a model download shows the model's whole description;
+  a long one was cut off at the top and the bottom.
+
+#### 2027-01-02 *0.1.50*
+- **The *Endpoints* dialog behind *Settings* in the chat, the translator and the
+  agents speaks the system's language**, as the settings window does: every
+  label, hint, button and message. A label that needs two lines takes them, a
+  button is as wide as its text, and a long message wraps and is shown whole in
+  its tooltip. On a low screen the form scrolls.
+- **Why a server's model list did not come** ("The server answered with HTTP 401 -
+  check the API key") is said in the system's language, in both places.
+- **A lost connection is explained in the system's language** in every reply of a
+  provider and in the *Endpoints* dialog, no longer in the network library's
+  English.
+
+#### 2027-01-02 *0.1.49*
+- **Making pictures on this computer is built in, but not switched on yet.**
+  UltraAI can run FLUX.2 klein 4B (Apache-2.0) on stable-diffusion.cpp's
+  `sd-server`, so that nothing typed leaves the computer. The builds of that
+  engine are not published yet: until they are, the Image Generation window
+  offers no model of its own and says so. An `sd-server` of your own works
+  already.
+- **The Image Generation window is new.** It shows the picture, and a rough one
+  after every step while it is made; it changes a picture you open, or the one
+  just made, as you describe ("make it winter"); it goes back and forth through
+  the pictures made, saves in every picture format of the save dialog, and
+  works with the cloud services and ComfyUI as before. `UltraAIApp --images`
+  opens it.
+- **Pictures are marked as made or changed by AI**, for programs to read (XMP,
+  IPTC `DigitalSourceType`), with the model's name and without the prompt. The
+  mark stays when the window saves as PNG, JPEG, WebP, AVIF or TIFF.
+- A file two local models share is downloaded once, and the Local models page
+  says so.
+- A model download that loses its connection goes on by itself where it
+  stopped. Only the third failure in a row stops it.
+- The window that offers a model download no longer cuts off its buttons, and
+  says why a download failed.
+- For developers: `IImageGen` on the `local` provider (create, edit, inpaint,
+  reference pictures, progress, cancel), the `stable-diffusion-cpp` provider
+  for an `sd-server` of your own, and `LocalModelFile::role` for models of
+  several parts.
+
+#### 2027-01-01 *0.1.48*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.1.47*
+- **Hosted Qwen has a provider of its own, `qwen-cloud`** (Alibaba Cloud
+  Model Studio, the DashScope API; `UltraAIQwenCloud.h`,
+  `ULTRAAI_ADAPTER_QWENCLOUD`): chat, embeddings, images (`qwen-image`:
+  making and editing), speech synthesis (one-shot and streamed) and speech
+  recognition of a recording. The key is `ai.qwen-cloud.api_key`; `baseUrl`
+  chooses the region. Tested against scripted answers, not yet against the
+  live service.
+- **The local catalogue has Qwen for pictures and larger Qwen models**:
+  Qwen3-VL 2B, 4B and 8B, Qwen3 14B, Qwen3.6 35B A3B, Qwen4 35B A3B (for 64 GB
+  of memory), Qwen3.8 27B and Qwen3 Coder 30B A3B, offered in the chat,
+  programming and pictures topics. The topics' defaults have not changed.
+- **The local engine is llama.cpp b13171**, for Qwen4, which b11669 cannot
+  read. A computer that has the older one downloads it again (about 13 to
+  39 MB) with the next model it starts.
+- **The Local models page sets the disk limit**: 20 GB as before, up to 500 GB,
+  or none. An install that ran into it named a setting that was nowhere to be
+  found, and the largest models need more than 20 GB on their own.
+- OpenAI-compatible servers: a base URL that ends in `/v1` works as well, and
+  a streamed tool call keeps its id and name when the server sends them empty
+  after the first part, as hosted Qwen does.
+- **A prompt with a byte that is not UTF-8 no longer throws** (one read from
+  an old text file, for example): the byte is sent as the replacement
+  character. This holds for the OpenAI, Anthropic, MiniMax, ElevenLabs,
+  ComfyUI and hosted Qwen adapters, and for batches.
+- **Muse Glimmer 1.5 30B, Meta's open model for programming and tools, is in
+  the local catalogue** (15.7 GB, in the chat and programming topics). It
+  thinks briefly before it answers. Text only: reading pictures needs a newer
+  engine than the one UltraAI brings.
+- A catalogue may set how long a model thinks (`--reasoning-effort`).
+- **Qwen4 on Ollama is asked with `draft_num_predict` 0**, through the `qwen`
+  provider and through `openai` with an Ollama address: its drafting layers
+  could push the model off the graphics card and slow it down. The option
+  `draft_num_predict` sets another number, for any model. Ollama ignores it on
+  `/v1/chat/completions`, so these requests go to its own `/api/chat`.
+- **An endpoint has a field for it**, *Tokens drafted ahead*, in the settings
+  and in the Endpoints dialog of the chat, the translator and the agents: 0
+  to 64, or empty for the rule above. Only an Ollama server is sent it.
+
+#### 2027-01-01 *0.1.46*
+- **Any picture, drawing or 3D model in the chat.** *Attach* offered six picture types, one of which (BMP) the services refuse. It now offers everything FileLoader makes a picture of, and what the models do not read is sent as a PNG or JPEG made of it. PDFs and texts are still sent as documents.
+
 #### 2026-12-31 *0.1.45*
 - **Offline translation (`marian`) has Japanese and Chinese**: ja, zh-Hans and
   zh-Hant, each to and from English and so to and from any other of the 30.

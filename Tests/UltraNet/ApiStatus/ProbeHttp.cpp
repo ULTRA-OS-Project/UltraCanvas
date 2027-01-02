@@ -7,7 +7,6 @@
 // Everything here runs against the in-process loopback origin, so a machine
 // with no internet access still gets verified WORKING entries. Probes degrade
 // to IMPLEMENTED (never to WORKING) if the origin cannot be started.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

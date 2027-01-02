@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasLayoutExamples.cpp
 // Layout system demonstration examples for UltraCanvas Demo Application
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  layout, every text and button sized to fit, the demo
-//                  containers keep their own layouts
-// Version: 2.0.1 - layouts ask for their stretch; the grid form's inputs have no width of their own
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -12,9 +12,6 @@
 //
 // Plain text, no ODBC: compiled into every build, so the suite tests it even
 // where the driver itself is not built.
-// Version: 0.3.0 - the batches as spans of the script (UltraDb_MssqlScriptBatches)
-// Version: 0.2.0 - SELECT ... FOR UPDATE given as table hints (MssqlRowLocks)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

@@ -25,7 +25,6 @@
 // The provider is read from its discovery document
 // (<issuer>/.well-known/openid-configuration) at start-up; its keys again
 // when a token names one not known yet.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

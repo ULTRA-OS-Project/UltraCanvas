@@ -16,8 +16,6 @@ standard's penalty rules.
     modules = qr.encode("https://store.example/r/anna/")   # rows of booleans, True is dark
     qr.svg(modules)                                        # text
     qr.png(modules, scale=8)                               # bytes
-
-Version: 0.12.0
 """
 
 from __future__ import annotations

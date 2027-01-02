@@ -24,7 +24,7 @@ The engine implements a useful subset of CSS, not the whole specification.
 **Supported layout modes:**
 
 - **Flex** (`display: flex`) — direction, wrap, grow/shrink/basis, justify/align, gap, order
-- **Grid** (`display: grid`) — explicit placement, auto-placement, track sizing (px / % / fr / auto / min/max-content / fit-content), gaps. Columns are sized first, then rows with each item measured at the width of the columns it spans, so wrapped text makes its row taller (CSS Grid §12.1). An auto-placed item spanning more columns than the grid has adds implicit columns.
+- **Grid** (`display: grid`) — explicit placement, auto-placement, track sizing (px / % / fr / auto / min/max-content / fit-content), gaps. Columns are sized first, then rows with each item measured at the width of the columns it spans, so wrapped text makes its row taller (CSS Grid §12.1). Asked for its height at "at most this wide" - as a flex column or a block asks before it stretches it - a grid shares that width among its `fr` columns for its rows, so the height it answers is the one it needs there. An auto-placed item spanning more columns than the grid has adds implicit columns.
 - **Block** (`display: block`, the default) — children stacked vertically; each in-flow
   child's margin offsets it and adds to the stack, and its left/right margin narrows the
   width it is offered (percentages resolve against the content width)

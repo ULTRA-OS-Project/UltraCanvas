@@ -22,10 +22,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.2.0 - the actions for the selected photos
-// Version: 1.1.0 - an open photo is followed by the grid's next one
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DisplayTestSupport.h"

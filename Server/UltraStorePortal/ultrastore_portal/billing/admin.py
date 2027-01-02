@@ -4,7 +4,8 @@ editing a row."""
 
 from django.contrib import admin
 
-from .models import Order, Payment
+from ..store.admin import ReadOnlyAdmin
+from .models import Order, Payment, RefundRequest
 
 
 class PaymentInline(admin.TabularInline):
@@ -17,6 +18,12 @@ class PaymentInline(admin.TabularInline):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(RefundRequest)
+class RefundRequestAdmin(ReadOnlyAdmin):
+    list_display = ["asked_at", "order", "amount", "currency", "state", "asked_by", "decided_by"]
+    list_filter = ["state"]
 
 
 @admin.register(Order)

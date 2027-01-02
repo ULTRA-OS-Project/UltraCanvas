@@ -12,21 +12,6 @@
 // links that open in the browser (the pages' prose), a console (command
 // output and generated files), a key/value row, a link label and a status
 // badge for the key/value cards (step 1, step 4).
-// Version: 0.4.1 - the scrollbars are the theme's, as in every application
-// Version: 0.4.0 - a dark look: each colour is read through a function (CardBackground(), TextSecondary() ...)
-//                  - the design's constant under a light look, the theme's role under a dark one - and every
-//                  element styled here is styled again when the look changes (UltraCanvasThemeFollow)
-// Version: 0.3.4 - the dark console's placeholder and caret are light (kConsoleHint):
-//                  the text area's defaults were near-invisible on its ground
-// Version: 0.3.3 - MakeChoiceSwitch (a missing row's switch: install it or not)
-// Version: 0.3.2 - kAlertText: red, for the None among the AI assistants
-// Version: 0.3.1 - the console is dark again: a text area paints the element's
-//                  background, not its style's (MakeConsole, MakeMarkdownView)
-// Version: 0.3.0 - MakeIndicatorSwitch (the Tools step's rows); scrollbars half
-//                  as wide (kScrollbarWidth) and fully rounded
-// Version: 0.2.0 - StyleSegmented, MakeSegmented (the platform and assistant pickers)
-// Version: 0.1.1 - the Markdown views' links are not underlined
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -177,8 +162,8 @@ constexpr float kSizeSecondary = 8.5f;
 constexpr float kPagePadding   = 10.0f;
 constexpr float kGap           = 8.0f;
 constexpr float kInnerGap      = 6.0f;
-constexpr float kCardRadius    = 8.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kCardRadius    = UltraCanvas::ThemeRadius::Surface;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;
 constexpr float kRowHeight     = 20.0f;   // one key/value line
 constexpr float kKeyWidth      = 150.0f;  // the key column of a key/value row
@@ -324,10 +309,11 @@ MakeHeading(const std::string& id, const std::string& text) {
     return MakeLine(id, text, 26, kSizeHeading + 1.0f, TextPrimary, UltraCanvas::FontWeight::Bold);
 }
 
-// A hint under a heading, in the secondary grey, wrapping over two lines.
+// A hint under a heading, wrapping over two lines, in the secondary grey - or
+// in the colour the caller gives (a warning's).
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
-MakeHint(const std::string& id, const std::string& text, float height = 30) {
-    auto label = MakeLine(id, text, height, kSizeBody, TextSecondary);
+MakeHint(const std::string& id, const std::string& text, float height = 30, Tone color = TextSecondary) {
+    auto label = MakeLine(id, text, height, kSizeBody, color);
     label->SetWrap(UltraCanvas::TextWrap::WrapWord);
     label->SetAlignment(UltraCanvas::TextAlignment::Left, UltraCanvas::VerticalAlignment::Top);
     return label;

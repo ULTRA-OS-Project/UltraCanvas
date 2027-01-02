@@ -3,7 +3,6 @@
 // through GutenPrint's filter. Model matching and tool discovery live next
 // door in ...GutenPrintModels.cpp, which the tests link and this does not
 // need to repeat.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterGutenPrint.h"

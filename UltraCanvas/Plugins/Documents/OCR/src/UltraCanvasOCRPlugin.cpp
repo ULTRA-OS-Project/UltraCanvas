@@ -1,12 +1,5 @@
 // UltraCanvasOCRPlugin.cpp
 // OCR plugin facade: engine selection, image bridging, and exporters.
-// Version: 0.2.2 - RecognizeFile reads the picture upright by its EXIF orientation, as the file
-//                  loader reads pictures (UltraCanvasFileLoader::OrientDecodedImage)
-// Version: 0.2.1 - RecognizeFile decodes with libvips (every type the image pipeline reads,
-//                  UTF-8 names), Leptonica only as the fallback
-// Version: 0.2.0 - RecognizeRaw, RegisterOCRTextRecognition
-// Version: 0.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOCRPlugin.h"

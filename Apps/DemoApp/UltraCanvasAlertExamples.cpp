@@ -2,13 +2,6 @@
 // Demonstration of UltraCanvasAlert - modal, floating, can't-be-missed message
 // boxes built on the UltraCanvas dialog system. Each button below raises an
 // alert of a given severity; the result is echoed into the status label.
-// Version: 1.2.0 - the Rich alert carries a heading (AlertOptions::heading) above its message
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the buttons and the
-//                  result in one card, the usage notes in another beside it; every
-//                  text wraps and grows
-// Version: 1.0.1 - points at the Notification Toast page for what must not interrupt
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

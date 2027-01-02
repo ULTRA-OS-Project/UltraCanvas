@@ -1,9 +1,5 @@
 // core/UltraCanvasMediaPrint.cpp
 // A picture or a drawing on one page, and a PDF's pages, for printing.
-// Version: 1.2.0 - a protected PDF prints from a file with its password (the unlocked pages
-//                  drawn, after the print dialog); PrintFileAskingForPassword, PrintNeedsPassword
-// Version: 1.1.0 - a file printed by its type; MakeDrawnPagesPdf; PrintPictureWithDialog
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaPrint.h"

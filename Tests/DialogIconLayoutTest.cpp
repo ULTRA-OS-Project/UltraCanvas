@@ -13,8 +13,6 @@
 // No UI stack: the same flex tree the dialog builds, on the real layout engine,
 // so every assertion is about numbers rather than pixels.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

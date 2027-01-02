@@ -1,7 +1,6 @@
 // Apps/UltraStore/cli/Commands.h
 // The store's commands, for ui/main.cpp: everything `UltraStore <command>`
 // does, without a window. Run() returns the process exit code.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

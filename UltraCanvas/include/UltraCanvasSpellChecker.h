@@ -1,22 +1,5 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
-// Version: 1.8.0 - SortByCloseness takes the language: a common word before a rare one as close;
-//                  the same letters in another order are one slip
-// Version: 1.7.1 - a new text's words are not judged by the check of the text it replaced
-// Version: 1.7.0 - a space in the wrong place: "mor eintelligent", "t he", "ofthe" - corrected as
-//                  typed (SpellAutoCorrectOptions::correctSpaces), offered in the menu
-//                  (BuildCorrectionMenuItems); SpellError says which words stand next to it
-// Version: 1.6.1 - suggestions for a hyphenated word keep its other half
-// Version: 1.6.0 - suggestions closest first (SpellCheckText::SortByCloseness); the user's own
-//                  replacement list (SetReplacement, SpellReplacement), FindWordToCorrect
-// Version: 1.5.0 - words are corrected once they are typed (SpellAutoCorrectOptions,
-//                  QueueAutoCorrection, GetAutoCorrection) and the key that opens
-//                  the suggestions at a misspelled word (SpellSuggestionShortcut)
-// Version: 1.4.0 - GetDictionaryGeneration: an element that keeps results by word or text sees when they are stale
-// Version: 1.3.0 - SpellCheckStyle::FromTheme: the marks from the theme (danger, the accent)
-// Version: 1.2.0 - automatic language detection (DetectLanguage, SpellLanguageDetectionOptions)
-// Version: 1.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -679,10 +662,14 @@ private:
     // Per context, the last detection: the language it ran against, how many
     // words the text had and what it found. A detection loads every
     // dictionary, so it is not repeated at every keystroke - only once the
-    // text has grown by half, or the language has changed. Guarded by jobMutex.
+    // text has grown by half, or the language has changed. One that found
+    // nothing in a text ending in a word still being typed is repeated as soon
+    // as that word is whole: half a word is in no dictionary. Guarded by
+    // jobMutex.
     struct LanguageDetectionMemo {
         std::string checkedLanguage;
         int checkedWordCount = 0;
+        int wholeWordCount = 0;     // checkedWordCount without a word at the text's very end
         std::string suggestedLanguage;
         double suggestedErrorRate = 0.0;
     };

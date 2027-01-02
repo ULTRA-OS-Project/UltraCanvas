@@ -9,16 +9,6 @@
 // desktop"): it records and keeps the history open, and the next start shows
 // the window at once. Closing the window then hides it; Quit in the More
 // menu ends the program. A --background start while one runs changes nothing.
-// Version: 0.6.0 - recordings and videos transcribed by an UltraAI speech-to-text provider
-// Version: 0.5.0 - UltraAI reads the words in a picture when one of its vision providers
-//                  reads text; the OCR plugin otherwise
-// Version: 0.4.0 - text recognition: the OCR plugin reads the words in a picture
-//                  for Extract text (UltraCanvasFileLoader::ExtractText)
-// Version: 0.3.0 - --background
-// Version: 0.2.0 - the framework's single-instance helper: two starts at the
-//                  same moment no longer both stay, and a copy that does not
-//                  answer is reported instead of joined by a second one
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraClipboardWindow.h"
 

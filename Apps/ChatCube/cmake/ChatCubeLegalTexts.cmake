@@ -9,8 +9,6 @@
 #
 # The four carry one version ("**Version 0.1" in their first lines): what the
 # ID's owner accepted is a version, not a language.
-# Version: 0.1.0
-# Last Modified: 2026-12-30
 # Author: UltraCanvas Framework / ULTRA OS
 
 function(chatcube_legal_texts out)

@@ -5,8 +5,6 @@ the console (shops_console.py, reviews), the operator takes one off the page
 here. The rules are reviews/services.py's.
 
 Everything is a link or a form: the pages work without a script.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -164,7 +162,7 @@ def answer(request, pk: int):
     return redirect(reverse("console:reviews") + f"#review-{review.pk}")
 
 
-@operator_required(to="reports.handle")
+@operator_required("reports", to="reports.handle")
 def operator_review(request, pk: int):
     review = get_object_or_404(AppReview.objects.select_related("app__publisher", "author"), pk=pk)
     form = RemoveForm(request.POST or None)

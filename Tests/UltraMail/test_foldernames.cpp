@@ -1,8 +1,6 @@
 // Tests/UltraMail/test_foldernames.cpp
 // How folder names read: by the separator the server lists, so a Courier-style
 // "INBOX.Drafts" is Drafts under the inbox and not a folder of that name.
-// Version: 0.2.0 - the order in which an account's other folders are downloaded
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

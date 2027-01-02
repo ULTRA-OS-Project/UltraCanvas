@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "De kopie in {0} wordt ook verwijderd.",
   "Its drafts kept on this computer are deleted as well.": "De concepten ervan die op deze computer zijn bewaard, worden ook verwijderd.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "De lijst toont alleen de berichten die het filter doorlaat. Het filter houden of weer alles tonen?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "De berichten ervan die in Postvak UIT wachten, worden ook verwijderd en niet verzonden.",
   "its terms (\"{0}\")": "de voorwaarden ervan ('{0}')",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Ongewenste en verdachte e-mail laadt nooit zelf afbeeldingen; 'Afbeeldingen tonen' erboven kan dat nog wel, voor dat ene bericht.",
   "Keep filter": "Filter houden",

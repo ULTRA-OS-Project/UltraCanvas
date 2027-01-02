@@ -2,9 +2,6 @@
 // Top-level window for the UltraAI app: a grid of buttons, one per
 // capability. Clicking a button opens the matching modal service
 // dialog backed by the in-process mock adapter for that capability.
-// Version: 0.3.0 - the Agents tile; six tiles a row
-// Version: 0.2.0
-// Last Modified: 2026-10-16
 // Author: UltraAI Module
 #pragma once
 
@@ -36,6 +33,8 @@ public:
     void OpenLocalModelDialog();
     // The Agents dialog (the Agents tile, or --agents at start).
     void OpenAgentDialog();
+    // The Image Generation window (its tile, or --images at start).
+    void OpenImageGenDialog();
 
 private:
     void CreateButtons();
@@ -45,7 +44,6 @@ private:
     void OpenEmbeddingsDialog();
     void OpenSpeechToTextDialog();
     void OpenTextToSpeechDialog();
-    void OpenImageGenDialog();
     void OpenVisionDialog();
     void OpenTranslatorDialog();
     void OpenVideoGenDialog();

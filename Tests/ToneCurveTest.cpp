@@ -5,8 +5,6 @@
 //
 // Pure model code — no UI stack, no image library.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToneCurve.h"

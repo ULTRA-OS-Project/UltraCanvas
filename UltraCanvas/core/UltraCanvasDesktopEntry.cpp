@@ -9,10 +9,6 @@
 // sizes fits best. This resolves that the way the icon-theme specification
 // says, with one directory listing per theme (cached) rather than a
 // recursive walk per icon.
-// Version: 1.1.0 - a value's own escapes (\s \n \t \r \\) are undone, so a program or a
-//                  folder with a $, a quote or a backslash in its name starts
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasDesktopEntry.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

@@ -125,7 +125,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `padding` | `float padding = 4.0f` | gap to the element's edges |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
 | `selectedBorderWidth` | `float selectedBorderWidth = 2.0f` |  |
-| `cornerRadius` | `float cornerRadius = 2.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Mark` | or a number of pixels |
 | `checkerCell` | `float checkerCell = 4.0f` | checkerboard square size |
 
 Methods: `FromTheme`

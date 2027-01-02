@@ -1,166 +1,12 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
-// Version: 1.46.1 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
-// Version: 1.46.0 - the Details panel's text and the note view keep their dark colours under a light
-//                   theme (they followed it and turned into a white page inside the dark frame);
-//                   the picture takes a wheel event's measured travel (OnWheelTravel), on Wayland
-//                   and the web too
-// Version: 1.45.2 - the phone's menu offers "Fit to screen" only where it changes something (IsZoomedToFit)
-// Version: 1.45.1 - the phone layout's texts in the theme's sizes (PhoneText), a third smaller than before
-// Version: 1.45.0 - every text the viewer shows goes through Tr: the toolbar's tooltips, the zoom and
-//                   transition boxes (their callbacks look the chosen text up in the list the box was filled
-//                   from), the adjustment captions, the Details pane (labels, headings and values; sizes
-//                   through FormatFileSize as in the bar), the UCD summary, the mail view's own words and
-//                   its attachment dialogs, and the error and status notes
-// Version: 1.44.1 - the information bar reads in the person's language: what the file is (VIDEO, FONT,
-//                   DRAWING ...), password-protected / unlocked, page n / m, fps, bit depth, channels, a
-//                   damaged clip's reason, a picture that cannot be decoded; sizes as the language writes them
-// Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager, with the file
-//                   on show selected), Copy path
-// Version: 1.43.0 - Save as for every kind of file, as a similar type: documents, pages, text, decks,
-//                   sheets, e-books, 3D models and .ucd through FileLoader's ConvertFile; always on
-//                   the toolbar beside Print (greyed with nothing to save), in both menus, and Ctrl+S
-// Version: 1.42.0 - the phone layout (SetPhoneLayout): header, touch-sized bar, a menu of one list
-// Version: 1.41.0 - a finger's swipe turns to the next or previous file: the picture follows it
-//                   with its neighbour, decoded on a thread, beside it (ScrollByTouch,
-//                   EndScrollByTouch); SetFilesOnRequest fetches a list's files when reached;
-//                   a finger's tap turns no page and a fitted picture is not dragged off its place
-// Version: 1.40.0 - Save image as and Save drawing as give the picture to the dialog's Settings for their
-//                  preview; GetProcessedPixels draws a drawing for a size, as SaveProcessed does
-// Version: 1.39.2 - the Curves dialog opens over the viewer's window, on its monitor (it had no
-//                   parent, so the window system placed it, often on another screen)
-// Version: 1.39.1 - a font's information line counts its glyphs and names its face in the person's
-//                   language (TrN / TrF), as the font viewer's own line does
-// Version: 1.39.0 - the info bar, the adjustment captions and the palette caption keep the dark look
-//                   in either theme (KeepDarkChrome): following a light theme, the info text was
-//                   dark on the dark bar; the zoom is a label of its own (MV_InfoZoom) that does
-//                   not shrink; the wheel zooms the picture by the travel the event measured
-// Version: 1.38.0 - ZoomIn / ZoomOut / ZoomToFit are public (were the toolbar's ZoomInAction ...);
-//                   a touchpad's stream of wheel events zooms the picture by a third of a notch each
-// Version: 1.37.0 - full screen (SetFullScreen; the toolbar's button, F11, Display > Full screen in the
-//                   right-click menu ShowContextMenu; Escape ends it, its release swallowed); the
-//                   slideshow button shows pause while it plays; a click on the picture pauses it
-// Version: 1.36.0 - a damaged MP4 / MOV: what is wrong in the Details (File structure: the boxes,
-//                   the damage in plain words) and on the info bar; Repair (info bar, toolbar)
-//                   writes a copy that plays through FileLoader's RepairVideoFile, on the Save
-//                   as job's thread behind its progress window (RepairVideo)
-// Version: 1.35.0 - audio: ReadAudioFileInfo (ShownAudioInfo) - length, sample rate, channels, bit
-//                   depth, bit rate, encoder and the tags (title, artist, album, track, cover ...) in
-//                   the Details panel; artist, title, codec and length on the info bar
-// Version: 1.34.0 - Details say only what is true of the file: an SVG by its own size, view box and
-//                   markup metadata (UltraCanvasSvgFileInfo); no Metadata section without any; a GIF
-//                   indexed with its transparency; the file's bit depth; a resolution only when set
-// Version: 1.33.0 - Auto-replay: the repeat toggle; a clip or sound that ends moves on, the slideshow
-//                   waits for it, and the list starts again at the front (off: the slideshow stops
-//                   on the last entry)
-// Version: 1.32.0 - the folder path bar in UltraFiler's design: arrow segments, #0078D7 for the folder shown
-// Version: 1.31.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation too
-// Version: 1.30.0 - a word-processing document (.odt, .docx, .doc) opens in the document view as its
-//                   pages: read by UCWordDocumentIO, laid out by UltraCanvasRichTextEdit as its print
-//                   and PDF export are, shown by the PDF view (zoom, page strip, search); a protected
-//                   .docx / .odt waits for Unlock (MediaLock::WordDocument)
-// Version: 1.29.0 - a presentation opens as its slides in the document view (UltraCanvasPresentationPages):
-//                  zoom, thumbnails, page keys, search, its speaker notes on the info bar; the O key
-//                  toggles the outline; F5 / Shift+F5 start the slide show (whole screen, Escape ends it)
-// Version: 1.28.1 - the Unlock dialog shows the Unlock button's lock, centred above the password field
-// Version: 1.28.0 - a presentation (.pptx and kin, .odp / .otp / .fodp) opens in the text view as
-//                  the outline of its slides, rendered as Markdown, as a LaTeX file does
-// Version: 1.27.1 - an empty video is left to the player, which refuses it now
-// Version: 1.27.0 - Save as for a video the player opened: every type FileLoader's
-//                  ConvertVideoFile writes, converted on a worker thread behind a progress
-//                  ring with Cancel (ShowVideoSaveDialog, VideoSaveJob)
-// Version: 1.26.0 - Save as for a drawing (every vector and bitmap type, the vector view
-//                  too - an SVG had no Save where the image pipeline cannot read SVG)
-//                  and for a recording (every audio type this build encodes)
-// Version: 1.25.0 - MakeMediaViewerDescriptor / RegisterMediaViewerElement: "media-viewer" in the element
-//                  registry, compiled in or as the ultracanvas-widget-media-viewer runtime module
-// Version: 1.24.0 - video: ShownVideoInfo reads the clip's headers once per file
-//                   (ReadVideoFileInfo) and fills the gaps from the backend's stream
-//                   info; the info bar and the Details panel are built from it
-// Version: 1.23.1 - the Curves dialog's histogram is counted by UltraCanvasHistogramModel, as
-//                   UltraPaint's is; transparent pixels are left out
-// Version: 1.23.0 - copying text: a press in the text view or the Details panel focuses
-//                   the widget; Ctrl+C / Ctrl+Insert copy the selection (by key code, not
-//                   the character Ctrl turns into a control code), Ctrl+A selects all
-// Version: 1.22.0 - OpenFileWhenShown and its kin: a turning ring and the file's name
-//                   while a file is on its way, opened after a frame of that is drawn;
-//                   "No media" only when nothing was asked for; onCurrentFileChanged
-// Version: 1.21.0 - the Details panel is a group box (the title as its caption, a close
-//                   button), its text a size smaller, and a GIF's colour table under it
-// Version: 1.20.1 - an opened attachment is kept in the per-user cache (opened-attachments),
-//                   not the shared temporary folder, and its folder is swept a day later
-//                   (DiskCache::SweepFolders, once a process)
-// Version: 1.20.0 - Outlook messages (.msg) shown as messages; a message's attachments
-//                   open (in a viewer window, else the system's application - never a
-//                   program or script) and save from their links
-// Version: 1.19.0 - saved web pages (.mht / .mhtml) shown as the page, from their own
-//                   parts; Apple Mail messages (.emlx) as messages
-// Version: 1.18.0 - e-mail messages (.eml) are shown as the message: its header, its
-//                   body rendered (embedded pictures shown, remote ones never fetched)
-//                   and its attachments listed
-// Version: 1.17.0 - HTML / XHTML files, and XML that holds XHTML, are shown rendered
-//                   in a web view (local files only, web links to the browser), not
-//                   as their source - the Texter shows the source
-// Version: 1.16.0 - TransparentImageBackground::Auto (the default): a backdrop picked per
-//                   file from its pixels, under a picture and behind a drawing in the
-//                   vector view, which the backdrop strip now serves too; the zoom box
-//                   shows the zoom on show
-// Version: 1.15.1 - a drawing in the vector view or a plugin's element (CorelDRAW) is
-//                   named in the info bar and Details, not reported as "No media"
-// Version: 1.15.0 - SetSettingsAction: a gear in the info bar for the host's settings
-// Version: 1.14.0 - Unlock's passwords are forgotten, and an unlocked file locked again,
-//                   when the session locks or the window has been idle (ten minutes by
-//                   default); an unlocked file says "unlocked" in the info bar and Details
-// Version: 1.13.0 - Unlock's passwords are kept for the folder being browsed and tried,
-//                   without asking, on each protected file shown there
-// Version: 1.12.1 - the viewer's notes - a *.ucd summary, a locked PDF's - are in its dark
-//                   colours, laid out like Details (noteView), not on a white text page
-// Version: 1.12.0 - password-protected files: a layered *.ucd image or a PDF that needs
-//                   its password shows an Unlock button (info bar and toolbar, Enter)
-//                   that asks for it - again when it is not right - and then shows it
-//                   whole; a PDF that fails to open no longer leaves the last one shown;
-//                   a PDF opens in the PDF view again, not as a vector drawing (ClassifyFile)
-// Version: 1.11.0 - a layered *.ucd image (UCBitmap) is shown whole: its layers composited at
-//                   full size (UCRasterDocument::LoadUCD), not the 256 px thumbnail; a
-//                   password-protected one shows its thumbnail and the details say why
-// Version: 1.10.0 - one compact toolbar row: flat buttons, 16 px icons, scrolls
-//                   when the window is too narrow; the Details button lives in
-//                   the info bar only
-// Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
-//                  encryption line names the key source the spec defines
-// Version: 1.9.0
-// Last Modified: 2026-12-28
-// V1.9.0: Save image as offers FileLoader's types - every bitmap type this
-//   build writes - instead of six of its own; and another size in a bitmap
-//   type's Settings - the
-//   picture's own, or for an SVG the size it is drawn at, a drawing having no
-//   pixels of its own - and writes with the type's save settings at the size
-//   chosen; a drawing is drawn again at that size, so it stays sharp.
-// V1.8.0: IsPlayingMedia; images are read with UCImage::GetFresh, so a
-//   picture saved over since it was last shown opens as it is now.
-// V1.7.1: Save image as offers a name it can write - an SVG's stem as a PNG
-//   instead of "<name>.svg", which libvips has no writer for - gives a typed
-//   name without a written format ".png", and reports a failed save in a
-//   message rather than only in the info bar.
-// V1.6.0: Vector documents no renderer here can rasterize (Xara, CorelDRAW,
-//   EPS/PostScript) are shown from the preview bitmap they carry inside
-//   themselves, the way a *.ucd container is - so a file manager's detail pane
-//   shows the drawing instead of folding away.
-// V1.5.0: CloseFile() shows nothing and lets go of the file - playback stops and
-//   every display backend releases its document, so a host preview pane can move,
-//   rename or delete the file it was just showing. StopPlayback() alone never
-//   released it, which made a move of the previewed file fail on Windows.
-// V1.4.1: The PreviewClip ("5 s clip") video preview is silent for real. The
-//   mute is applied before the source is opened (so the engine builds a muted
-//   session instead of muting one that may already be wired for sound), and the
-//   clip now stays muted when it pauses — the sound returns on the user's own
-//   resume, not at a pause the backend may still be deferring.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraCanvasFolderAccess.h"   // files iCloud has not put on the device
 #include "UltraCanvasMediaPrint.h"  // Print: a picture on its page, a PDF's pages
 #include "UltraCanvasPresentationPrint.h"   // a deck's slides for the printer
 #include "UltraCanvasRasterLayer.h"     // the picture as shown, as RGBA, for Print
@@ -232,6 +78,7 @@
 // play, and with neither backend compiled in it correctly answers "nothing".
 #include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "../libspecific/Cairo/TextEngineLock.h"
 
 #include <algorithm>
 #include <cctype>
@@ -245,6 +92,7 @@
 #include <fstream>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <sstream>
 
@@ -1868,6 +1716,9 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 #ifdef HAS_LIBVIPS
     try {
         vips::VImage v = image->GetVImage();
+        // A drawing's text is drawn while the picture is written.
+        std::optional<TextEngineLock> textEngine;
+        if (IsRedrawableDrawing(v)) textEngine.emplace();
         int q = ((rotationQuarters % 4) + 4) % 4;
         v = DrawnForSize(v, size, q);
         PixelFX::PFXImage p(v);
@@ -1917,7 +1768,10 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
         // What SaveProcessed writes at the picture's own size: the colour
         // adjustments, then the turn, then the mirror.
         const int q = ((rotationQuarters % 4) + 4) % 4;
-        PixelFX::PFXImage p(DrawnForSize(image->GetVImage(), size, q));
+        const vips::VImage v = image->GetVImage();
+        std::optional<TextEngineLock> textEngine;   // as in SaveProcessed
+        if (IsRedrawableDrawing(v)) textEngine.emplace();
+        PixelFX::PFXImage p(DrawnForSize(v, size, q));
         p = ApplyColourAdjustments(p, adjust);
         if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
         else if (q == 2) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D180);
@@ -2672,7 +2526,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         look.backgroundColor       = panelBg;
         look.headerBackgroundColor = Color(34, 34, 42, 255);
         look.borderColor           = Color(255, 255, 255, 50);
-        look.cornerRadius          = 8.0f;
+        look.cornerRadius          = ThemeRadius::Surface;
         look.titleFont.fontSize    = 12.0f;
         look.titleFont.fontWeight  = FontWeight::Bold;
         look.titleColor            = Color(232, 232, 238, 255);
@@ -3215,7 +3069,24 @@ std::vector<std::string> UltraCanvasMediaViewer::EnumerateFolder(const std::stri
         std::error_code fec;
         if (it->is_regular_file(fec)) {
             std::string p = PathToUtf8(it->path());
-            if (IsSupportedMedia(p)) out.push_back(p);
+            if (IsSupportedMedia(p)) {
+                out.push_back(p);
+                continue;
+            }
+#ifdef ULTRACANVAS_IOS
+            // iCloud keeps a file it has not put on the device as a hidden
+            // stand-in, ".Name.ext.icloud": listed as the file it stands for,
+            // which is downloaded when it is reached (DownloadCurrent). Only
+            // here, where it can be: as a file display lists it.
+            std::string name;
+            uint64_t size = 0;
+            if (FolderAccess::ReadCloudPlaceholder(p, name, size)) {
+                const fs::path real = it->path().parent_path() / UltraCanvas::PathFromUtf8(name);
+                const std::string realPath = PathToUtf8(real);
+                std::error_code rec;
+                if (!fs::exists(real, rec) && IsSupportedMedia(realPath)) out.push_back(realPath);
+            }
+#endif
         }
     }
     std::sort(out.begin(), out.end());
@@ -3318,6 +3189,7 @@ void UltraCanvasMediaViewer::ForgetFileList() {
     fileRequest = nullptr;
     requestedFiles.clear();
     missingFiles.clear();
+    downloadedFiles.clear();
     ++listGeneration;
 }
 
@@ -3384,6 +3256,55 @@ void UltraCanvasMediaViewer::FetchCurrent() {
     RequestListFile(currentIndex);
 }
 
+bool UltraCanvasMediaViewer::NeedsDownloading(const std::string& path) const {
+    return !path.empty() && !downloadedFiles.count(path) && FolderAccess::NeedsDownload(path);
+}
+
+void UltraCanvasMediaViewer::DownloadCurrent() {
+    const std::string path = playlist[currentIndex];
+    // Nothing of the previous file stays on show under the ring - and the
+    // name above it, the position and "loading" below it, are this one's.
+    ReleaseViewBackends();
+    ShowView(MediaKind::Image);
+    ucdDetails.clear();
+    shownDocumentPdf.clear();
+    locked = MediaLock::NotLocked;
+    unlocked = false;
+    fetchingCurrent = true;
+    downloadingPath = path;
+    if (surface) surface->SetEmptyText("");
+    ShowLoadingRing(true);
+    UpdateToolAvailability();
+    UpdateTransparencyPalette();
+    UpdateInfoBar();
+    if (IsDetailsVisible()) UpdateDetailedInfo();
+    UpdateAbsenceWatch();
+    ReportCurrentFile(path);
+    InvalidateLayout();
+    RequestRedraw();
+    std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
+    FolderAccess::Download(path, [self, this, path, generation = listGeneration](
+                                         bool ok, const std::string& why) {
+        // On the UI thread, as every answer is.
+        if (self.expired()) return;
+        if (ok && onFileDownloaded) onFileDownloaded(path);
+        // Another list took over, or the browsing moved on: the file is on
+        // the device for when it is reached again.
+        if (generation != listGeneration || downloadingPath != path) return;
+        if (ok) {
+            downloadedFiles.insert(path);
+            LoadCurrent(false);
+            return;
+        }
+        EndLoading();
+        if (surface) surface->SetEmptyText(TrF("\"{0}\" could not be downloaded: {1}", BaseName(path), why));
+        UpdateInfoBar();
+        if (IsDetailsVisible()) UpdateDetailedInfo();
+        RequestRedraw();
+        PrepareNeighbours();
+    });
+}
+
 // ===== THE SWIPE =====
 
 namespace {
@@ -3433,6 +3354,8 @@ void UltraCanvasMediaViewer::PrepareNeighbours() {
         }
         if (neighbourWorking || bounds.width <= 0 || bounds.height <= 0) continue;
         if (ClassifyFile(playlist[index]) != MediaKind::Image) continue;
+        // Not on the device: downloaded when it is reached, not ahead of it.
+        if (NeedsDownloading(playlist[index])) continue;
         const Neighbour* have = FindNeighbour(index);
         if (have && have->bounds.width == bounds.width && have->bounds.height == bounds.height) continue;
 
@@ -3639,6 +3562,7 @@ void UltraCanvasMediaViewer::EndLoading() {
     if (!IsLoading()) return;
     loadingPath.clear();
     fetchingCurrent = false;
+    downloadingPath.clear();
     if (surface) surface->SetEmptyText(Tr("No media"));
     ShowLoadingRing(false);
     UpdateInfoBar();
@@ -4739,6 +4663,12 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
         FetchCurrent();
         return;
     }
+    // A file iCloud has not put on the device: downloaded first, and opened
+    // when it is here (DownloadCurrent comes back here).
+    if (NeedsDownloading(playlist[currentIndex])) {
+        DownloadCurrent();
+        return;
+    }
     const std::string& path = playlist[currentIndex];
 
     MediaKind kind = ClassifyFile(path);
@@ -5184,6 +5114,7 @@ static bool DocumentViewIsOpen(const std::shared_ptr<UltraCanvasUIElement>& view
 }
 
 void UltraCanvasMediaViewer::UpdateToolAvailability() {
+    SyncPlayButton();   // whether Space is the slideshow's depends on the file
     MediaViewerTools t;
     const std::string path = GetCurrentPath();
     // A view of its own that has read the file: it saves as itself, or as a
@@ -6149,6 +6080,11 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         infoLabel->SetText(text);
         return;
     }
+    if (path == downloadingPath) {   // not on the device yet: nothing to read about it
+        infoLabel->SetText(std::to_string(currentIndex + 1) + " / " + std::to_string(playlist.size()) +
+                           "   \xC2\xB7   " + BaseName(path) + "   \xC2\xB7   " + Tr("loading"));
+        return;
+    }
 
     if (!ucdDetails.empty()) {
         // A *.ucd container is showing (as its preview thumbnail or its header
@@ -6520,6 +6456,11 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     const std::string& path = playlist[currentIndex];
     if (path.empty()) {
         ShowDetailsText((fetchingCurrent ? Tr("Loading") : Tr("No media")) + "\n");
+        return;
+    }
+    if (path == downloadingPath) {
+        ShowDetailsText(Tr("Loading") + "\n\n" + Tr("File") + ": " + BaseName(path) + "\n" +
+                        Tr("Path") + ": " + path + "\n");
         return;
     }
 
@@ -7131,11 +7072,13 @@ void UltraCanvasMediaViewer::PauseSlideshow() {
 void UltraCanvasMediaViewer::SyncPlayButton() {
     if (!playButton) return;
     if (playButton->IsPressed() != slideshowPlaying) playButton->SetPressed(slideshowPlaying);
+    std::string tooltip = slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow");
+    if (SpaceTogglesSlideshow()) tooltip += " (Space)";
+    if (playButton->GetTooltip() != tooltip) playButton->SetTooltip(tooltip);
     // Loaded once per change of state, not on every tick of the slideshow.
     if (playButtonShowsPause == slideshowPlaying) return;
     playButtonShowsPause = slideshowPlaying;
     playButton->SetIcon(ViewerIconPath(slideshowPlaying ? "slideshow-pause.svg" : "slideshow.svg"));
-    playButton->SetTooltip((slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow")) + " (Space)");
     playButton->RequestRedraw();
 }
 
@@ -7173,6 +7116,8 @@ bool UltraCanvasMediaViewer::AdvanceAfterEntryFinished(bool mediaEnded) {
         // left to finish - with Auto-replay its end moves the list on.
         if (!slideshowPlaying) return false;
         if (autoReplay && IsPlayingMedia()) return false;
+        // A file being downloaded is waited for, not passed by unseen.
+        if (!downloadingPath.empty()) return false;
     }
     const bool atLast = currentIndex + 1 >= playlist.size();
     if (atLast && !autoReplay) {
@@ -7315,7 +7260,8 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     contextMenu->AddItem(next);
     contextMenu->AddItem(MenuItemData::Separator());
     contextMenu->AddItem(MenuItemData::ActionWithShortcut(
-            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"), "Space",
+            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"),
+            SpaceTogglesSlideshow() ? "Space" : "",
             [this] { ToggleSlideshow(); }));
     contextMenu->AddItem(MenuItemData::Separator());
     MenuItemData saveAs = MenuItemData::ActionWithShortcut(Tr("Save as") + "\xE2\x80\xA6", "Ctrl+S",
@@ -7721,7 +7667,12 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         switch (event.virtualKey) {
             case UCKeys::Escape: StopPresenting(); return true;
-            case UCKeys::Right: case UCKeys::Down: case UCKeys::PageDown: case UCKeys::Space:
+            case UCKeys::Space:
+                // With a modifier it is somebody's shortcut (Super+Space is
+                // the next keyboard layout), not the next slide.
+                if (!event.ctrl && !event.alt && !event.meta) pv->GoToNextPage();
+                return true;
+            case UCKeys::Right: case UCKeys::Down: case UCKeys::PageDown:
             case UCKeys::Return: case UCKeys::N:
                 pv->GoToNextPage();
                 return true;
@@ -7801,7 +7752,10 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
             Next();
             return true;
         case UCKeys::Space:
-            if (viewOwnsArrows) return false;
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (viewOwnsArrows || event.ctrl || event.alt || event.meta) return false;
+            if (!SpaceTogglesSlideshow()) break;   // scrolls the page, below
             ToggleSlideshow();
             return true;
         default:

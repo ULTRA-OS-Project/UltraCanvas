@@ -1,17 +1,11 @@
 """The store's public pages: the front page, browsing and searching, an
 app's page, a publisher's page.
-
-Version: 0.6.0 - the published posts of ULTRA OS News in the sitemap
-Version: 0.5.0 - the marked advertisements of a page (promote/): the Discover
-                 row, a search and a category list, beside a listing
-Version: 0.1.0
 """
 
 from __future__ import annotations
 
 from django.conf import settings
 from django.core.paginator import Paginator
-from django.db.models import F
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -23,6 +17,7 @@ from ..promote.decide import for_page as ads_for
 from ..store import constants
 from ..store.models import App, Package, Publisher, Release, Report, TermsVersion
 from ..store.queries import listed_apps, search_apps
+from ..store.services import downloaded
 from ..shops.models import Product
 from . import seo
 from .forms import ReportForm
@@ -138,11 +133,10 @@ def download(request, app_id: str, pk: int):
     """A package of a published release, by the browser: counted, then the
     file the catalog names."""
     app = public_app_or_404(app_id)
-    package = get_object_or_404(Package, pk=pk, release__app=app, release__state=Release.PUBLISHED)
+    package = get_object_or_404(Package.objects.select_related("release"), pk=pk, release__app=app, release__state=Release.PUBLISHED)
     if app.restricted_packages:
         raise Http404
-    Package.objects.filter(pk=package.pk).update(downloads=F("downloads") + 1)
-    App.objects.filter(pk=app.pk).update(downloads=F("downloads") + 1)
+    downloaded(package)
     from . import promote   # a download that followed a click on this listing's advertisement counts for it
     if promote.clicked_token(request, app):
         promote.services.installed(promote.clicked_token(request, app))
@@ -182,7 +176,7 @@ def terms(request):
 
 
 def robots(request):
-    lines = ["User-agent: *", "Disallow: /console/", "Disallow: /operator/", "Disallow: /admin/", "Disallow: /account/", "Disallow: /promote/",
+    lines = ["User-agent: *", "Disallow: /console/", "Disallow: /operator/", "Disallow: /admin/", "Disallow: /account/", "Disallow: /promote/", "Disallow: /help/write/",
              f"Sitemap: {settings.BASE_URL}/sitemap.xml", ""]
     return HttpResponse("\n".join(lines), content_type="text/plain")
 

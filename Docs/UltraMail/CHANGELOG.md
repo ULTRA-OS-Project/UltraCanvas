@@ -1,3 +1,21 @@
+#### 2027-01-02 *0.10.122*
+- **Removing an account deletes everything kept for it on this computer.** Its S/MIME certificate and private key stayed in the vault, and the messages waiting in its outbox stayed in the queue, where UltraMail kept trying to send them. Both now go with the account, and a message of it that is queued behind one being sent does not go out any more. *Remove account* says so beforehand when messages are waiting.
+  - What a mail check that was still running writes back after the removal, and the password of an account removed while the vault was locked, is deleted at the next start. Until now it stayed for good.
+  - What an account removed with an earlier version left behind - messages in the outbox, its S/MIME certificate and key, a password - is found and deleted once, at the first start after the update. Those messages are not sent.
+
+#### 2027-01-02 *0.10.121*
+- **A sign-in in the browser that fails says why in the system's language**
+  (called off, declined, no answer in time, no connection).
+
+#### 2027-01-01 *0.10.120*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+#### 2027-01-01 *0.10.119*
+- **Any picture, drawing or 3D model in a message.** The picture tool of the compose window and of the signature editor offered PNG, JPEG and GIF only. It now offers everything FileLoader makes a picture of - a camera's HEIC, a TIFF, a drawing, a PDF's first page, a 3D model - and what mail programs do not show goes into the message as a PNG or JPEG.
+
 #### 2026-12-31 *0.10.118*
 - The message, plain or HTML, has the message list's scrollbar.
 

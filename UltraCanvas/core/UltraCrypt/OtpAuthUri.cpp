@@ -1,7 +1,6 @@
 // core/UltraCrypt/OtpAuthUri.cpp
 // otpauth:// Key URI parsing and building. See the header for the threat note.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/OtpAuthUri.h"
 
@@ -168,10 +167,10 @@ Result ParseOtpAuthUri(const std::string& uri,
     // Key URI, and must not be mistaken for one.
     if (StartsWithIgnoreCase(uri, "otpauth-migration://")) {
         return Result::Error("this is an account-migration URI, which this "
-                             "version does not support");
+                             "version does not support", Problem::MigrationUri);
     }
     if (!StartsWithIgnoreCase(uri, "otpauth://")) {
-        return Result::Error("not an otpauth:// provisioning URI");
+        return Result::Error("not an otpauth:// provisioning URI", Problem::NotOtpAuth);
     }
 
     const std::string rest = uri.substr(std::strlen("otpauth://"));
@@ -242,7 +241,7 @@ Result ParseOtpAuthUri(const std::string& uri,
     UltraCrypt_SecureZero(secretText.data(), secretText.size());
     if (!decoded) {
         outSecret.Clear();
-        return Result::Error("the secret is not valid Base32");
+        return Result::Error("the secret is not valid Base32", Problem::SecretNotBase32);
     }
     auto secretCheck = ValidateSecret(outSecret);
     if (!secretCheck) {

@@ -3,10 +3,6 @@
 # the system rather than to one application (first page: where the file
 # dialogs of all applications open).
 #
-# Version: 0.3.0 - the pictures of the choices (UOSSettingsPictures, UOSSettingsPictureChoice)
-# Version: 0.2.0 - the desktop's widget feeds (Desktop > Widgets searches for a place),
-#                  UltraNet for them (ULTRADESKTOP_HAVE_NET)
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)
@@ -25,6 +21,7 @@ add_executable(UOSSettings
     ui/UOSSettingsPictureChoice.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopSettings.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopEarthTiles.cpp
+    ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWallpaperPictures.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWidgetFeeds.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).
@@ -43,6 +40,12 @@ target_include_directories(UOSSettings PRIVATE
 target_link_libraries(UOSSettings PRIVATE ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UOSSettings PRIVATE fmt::fmt)
+endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the wallpaper page offers and shows what the desktop does, drawings
+# and 3D models included (UltraCanvasFileLoader::LoadPicture).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UOSSettings PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 # Desktop > Widgets finds the weather's place by name through UltraNet,
 # where the build has it, as the desktop's own weather panel does.

@@ -1,65 +1,5 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
-// Version: 2.19.0 - bold, italic, super- and subscript of a Markdown tab format the selection or the word
-//                   at the caret and take the format away again; the sample text goes on an empty
-//                   line only, and is selected exactly in every language; a code block encloses whole
-//                   lines, a table goes below the line, a link takes the word at the caret as its title
-// Version: 2.18.0 - the list, quote and heading buttons of a Markdown tab switch the selected lines
-//                   on, off or from one to another instead of adding a marker at every click; the
-//                   sample text goes on an empty line only
-// Version: 2.17.0 - View > Tab List Order: the tab bar's drop-down list with the tab used last
-//                   first (the default), in the bar's order or alphabetical; kept in config.ini.
-//                   It and Dark Mode: Document Background reach every open window at once
-//                   (onSharedSettingsChanged, ApplySharedSettings)
-// Version: 2.16.1 - a window after the first (New Window) opens over the editor it came from, on
-//                   its monitor
-// Version: 2.16.0 - LineCountOf (a host asks whether a file it handed over was read)
-// Version: 2.15.1 - a tab dragged out and let go over its own window stays in that window instead
-//                  of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
-// Version: 2.15.0 - the theme is this program's own choice: View > Theme (System, Light, Dark) and Toggle Theme set the
-//                  application's look (SetAppLook) instead of writing Appearance.conf, which changed every application
-// Version: 2.14.1 - Go to Line brings the status bar's Line / Col up to date
-// Version: 2.14.0 - View > Navigator (F5): the document navigator at the left of a word-processing tab
-// Version: 2.13.0 - a document saved as .odp / .otp / .fodp is laid out as a deck too
-// Version: 2.12.0 - a document saved as .pptx is laid out as a deck (a slide per first-level heading);
-//                   the deck a tab was opened from is not written over with its outline
-// Version: 2.11.0 - a password-protected document or deck (.docx, .odt, .pptx, .odp) asks for its
-//                   password - the framework's prompt, asked again after a wrong one - and opens;
-//                   saved again as .docx it keeps the password, and an .odt with one is not saved
-//                   unprotected
-// Version: 2.10.1 - a password-protected .odt says so instead of opening as a hex dump
-// Version: 2.10.0 - a PowerPoint deck (.pptx and kin) or an OpenDocument presentation (.odp,
-//                   .otp, .fodp) opens as the outline of its slides, as the Open dialog's
-//                   "Documents" promised, not as a hex dump; saving one back to a deck type
-//                   is refused rather than writing plain text over the deck
-// Version: 2.10.0 - the setting for correcting misspelled words while typing ("spellAutoCorrect")
-// Version: 2.9.0 - closing with unsaved files lists them (name, folder) in the question, as the file
-//                  display lists the files of a delete; saving them shows each file's tab before its
-//                  Save dialog (painted before the dialog opens), and a save that fails shows its tab
-//                  before saying so; closing one tab with unsaved changes shows that tab before asking
-//                  (the close stays in progress until the question is answered)
-// Version: 2.8.0 - a window started dark has dark chrome (the theme was only laid over it on a change);
-//                  View > Dark Mode: Document Background (dark / light grey / white text tabs under a dark look)
-// Version: 2.7.0 - the status bar shows which dictionary the active document is spell checked against; a click opens the Spelling menu
-// Version: 2.6.0 - the look is the framework theme's: taken at construction and on every theme change; ToggleTheme writes
-//                  Appearance.conf's look (or flips the Light / Dark policy of a --dark run); darkTheme no longer saved
-// Version: 2.5.1 - a failed save says why in a whole translated sentence (SaveFailureReason no longer puts an English phrase into "The file {0}.")
-// Version: 2.5.0 - every text a person reads goes through Tr / TrF / TrN (the menus,
-//                  the toolbars' tooltips, the dialogs, the status line, the About box);
-//                  Help > Translate UltraTexter... opens the localisation editor
-// Version: 2.4.1 - HasOpenFile / FindDocumentIndexByPath: the already-open check
-//                  of OpenFile, also asked across windows for a file a second
-//                  start hands over
-// Version: 2.4.0 - Word documents are read and written through FileLoader
-//                  (LoadTextDocument, SaveTextDocument), and the dialogs offer its
-//                  text document and picture types
-// Version: 2.3.6 - the autosave folder comes from the framework's data folder rule
-//                  (UltraCanvasDataFolder), every variable read as UTF-8
-// Version: 2.3.5 - the Recent files menu opens anchored to its toolbar button
-// Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
-//                  and shortcut colours
-// Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -87,6 +27,7 @@
 #include "UltraCanvasRichTextPrint.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasUtils.h"
@@ -1427,7 +1368,6 @@ namespace {
                 "SpellLanguageButton", -1, statusBarHeight - 4, Tr("Spelling: off"));
         spellLanguageButton->SetFontSize(10);
         spellLanguageButton->SetPadding(0, 6);
-        spellLanguageButton->SetCornerRadius(2);
         spellLanguageButton->SetAcceptsFocus(false);
         spellLanguageButton->SetTooltip(Tr("Spell Check Language"));
         spellLanguageButton->SetOnClick([this]() { ShowSpellLanguageMenu(); });
@@ -3512,23 +3452,29 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     opts.title = Tr("Insert Image");
                     opts.initialDirectory = lastOpenedDirectory;
                     opts.parentWindow = GetWindow();
-                    // Every picture type this build reads (FileLoader's
-                    // list), and SVG, which the image reader draws too
-                    UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Images"), {MediaFormatCategory::Bitmap});
-                    if (!opts.filters.empty()) opts.filters.back().extensions.push_back("svg");
+                    // FileLoader's list: pictures, drawings, 3D models
+                    UltraCanvasFileLoader::AddPictureLoadTypes(opts);
                     opts.AddFilter(Tr("All Files"), "*");
                     UltraCanvasFileLoader::OpenFileDialog(
                         opts,
                         [this](DialogResult result, const std::string& path) {
-                            if (result != DialogResult::OK || path.empty()) return;
                             auto* edit = GetActiveRichEdit();
+                            if (result != DialogResult::OK || path.empty() || !edit) return;
                             // The bytes are copied into the document's media
-                            // store, so the picture survives the save.
-                            if (edit && !edit->InsertImageFromFile(path)) {
-                                UltraCanvasDialogManager::ShowError(
-                                    Tr("Could not read the image file."),
-                                    Tr("Insert Image"), nullptr, this);
-                            }
+                            // store, so the picture survives the save. Into
+                            // the document it was chosen for, whichever tab
+                            // is in front once a large 3D model is drawn.
+                            LoadOfficePictureInBackground(path, OfficePictureUse::Document,
+                                [this, edit, alive = edit->weak_from_this()](bool read, OfficePicture& picture) {
+                                    if (alive.expired()) return;
+                                    if (read) {
+                                        edit->InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+                                    } else {
+                                        UltraCanvasDialogManager::ShowError(
+                                            Tr("Could not read the image file."),
+                                            Tr("Insert Image"), nullptr, this);
+                                    }
+                                });
                         });
                 } else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
                     doc->textArea->InsertTextAroundSelection("![", "](image path)", Tr("Image title"));

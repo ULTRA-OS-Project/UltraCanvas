@@ -21,17 +21,6 @@
 // lives as long as its page - a rebuild keeps it playing, leaving the page
 // stops it. A page plays nothing by itself unless it is muted (autoplay with
 // sound waits for the reader's click, as browsers do).
-// Version: 1.6.0 - SetOpensWebLinks: a viewer of local files sends http(s)
-//                  links to the host; ScrollBy for a host's keys; Clear
-// Version: 1.5.0 - <video> and <audio>: SetMediaPlayback, the players kept
-//                  across rebuilds of one page
-// Version: 1.4.0 - onOpenInNewWindow: target="_blank" links go to the host
-// Version: 1.3.0 - a download keeps the page on show and its history
-// Version: 1.2.0 - onChooseFiles: file uploads
-// Version: 1.1.0 - SetInteractiveForms / SubmitForm: forms with real widgets,
-//                  sent by GET or POST
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,15 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartGuide.cpp
-// Version: 0.2.7 - Linux: an application finds the SDK's libraries itself, no LD_LIBRARY_PATH
-// Version: 0.2.6 - the SDK by its address on start.ultraos.eu, fetched by Download
-// Version: 0.2.5 - MSYS2 is updated first
-// Version: 0.2.4 - InstallPreview: MSYS2 set up by winget first, every command listed
-// Version: 0.2.3 - InstallPreview counts only the missing ones switched on
-// Version: 0.2.2 - the SDK comes from the download page, not a direct link
-// Version: 0.2.1 - AiGuide for no AI assistant: the local IDE or compiler
-// Version: 0.2.0 - CheckDetail and InstallPreview instead of ChecksMarkdown
-// Version: 0.1.2 - the guide names the steps, not the pages
-// Version: 0.1.1 - AiGuide per assistant
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartGuide.h"
 #include "StartPlan.h"
@@ -56,8 +45,11 @@ std::string PlatformGuide(Platform platform, const std::string& version,
             out += "2. Make sure a C++20 compiler is installed: " + Code("clang") + " 14 or newer, or " +
                    Code("gcc") + " 11 or newer.\n";
             out += "3. Get the framework, one of:\n";
-            out += "   - " + SdkLine(platform, version, architecture, "") + "\n";
-            out += "   - clone " + Link("the repository", kRepository) + " and build it with " + Code("cmake") + ".\n";
+            out += "   - " + SdkLine(platform, version, architecture,
+                                     "for Ubuntu " + std::string(kSdkUbuntuVersion) +
+                                     " and the distributions built on it") + "\n";
+            out += "   - clone " + Link("the repository", kRepository) + " and build it with " + Code("cmake") +
+                   ", on any distribution.\n";
             out += "4. Run the application from its build folder: it finds the SDK's " + Code("lib/") +
                    " by itself, with no " + Code("LD_LIBRARY_PATH") + ".\n";
             out += "5. For a standalone package, let " + Code("package-linux.sh") +

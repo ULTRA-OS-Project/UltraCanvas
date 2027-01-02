@@ -12,14 +12,16 @@
 // "nothing happened" is never just an element the key does not reach. One
 // exception is meant: Ctrl+Space adds a row to a tree's multi-selection.
 //
+// The viewer, the diagrams and the drawing surfaces, whose Space is no click,
+// have it as well. The slide show is in SlideShowPlayerTest. An HTML page in
+// the viewer scrolls by Space, which starts no slideshow there.
+//
 // The fields one types in are here as well: they typed the space of
 // Super+Space, and the letter or digit of any other such shortcut.
 //
 // Every event goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
 // DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where that fails.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -31,19 +33,32 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFontPicker.h"
 #include "UltraCanvasListView.h"
+#include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasPaintSurface.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasProfilePicture.h"
 #include "UltraCanvasRadio.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasScreenAreaPicker.h"
 #include "UltraCanvasSidebarNavigation.h"
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasTreeView.h"
+#include "UltraCanvasVectorCanvas.h"
 #include "UltraCanvasWindow.h"
+#include "Plugins/Diagrams/UltraCanvasGourceTree.h"
+#include "Plugins/Diagrams/UltraCanvasMatrixDiagram.h"
+#include "Plugins/Diagrams/UltraCanvasMindMap.h"
+#include "Plugins/Diagrams/UltraCanvasPerformanceMatrix.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -154,16 +169,21 @@ struct Fixture {
     }
 };
 
+// How often `state` was found the other way round, whichever way it went.
+std::function<int()> Flips(std::function<bool()> state) {
+    auto last = std::make_shared<bool>(state());
+    auto count = std::make_shared<int>(0);
+    return [state = std::move(state), last, count]() {
+        const bool now = state();
+        if (now != *last) ++*count;
+        *last = now;
+        return *count;
+    };
+}
+
 void TestToggles(const Fixture& f) {
-    // A flip is counted, whichever way it goes.
     const auto flips = [](UltraCanvasLabeledToggleBase* toggle) {
-        auto last = std::make_shared<bool>(toggle->IsChecked());
-        auto count = std::make_shared<int>(0);
-        return [toggle, last, count]() {
-            if (toggle->IsChecked() != *last) ++*count;
-            *last = toggle->IsChecked();
-            return *count;
-        };
+        return Flips([toggle] { return toggle->IsChecked(); });
     };
     auto checkbox = UltraCanvasCheckbox::CreateCheckbox("checkbox", 10, 10, 160, 24, "Remember it");
     f.With("checkbox", checkbox, [&] { f.Check("checkbox", flips(checkbox.get())); });
@@ -343,6 +363,202 @@ void TestTextFields(const Fixture& f) {
     });
 }
 
+void TestDiagrams(const Fixture& f) {
+    int count = 0;
+    const auto counted = [&count] { return count; };
+
+    auto map = CreateMindMap("map", 10, 10, 380, 300);
+    MindMapTopic root;
+    root.id = "root";
+    root.text = "Root";
+    map->AddTopic(root);
+    const std::string branch = map->AddTopic("root", "Branch");
+    map->AddTopic(branch, "Leaf");
+    f.With("mind map", map, [&] {
+        map->SelectTopic(branch);
+        f.Check("mind map", Flips([&] { return map->IsCollapsed(branch); }));
+    });
+
+    auto gource = CreateGourceTree("gource", 10, 10, 380, 300);
+    gource->SetRootNode("root", "root");
+    gource->AddDirectory("root", "root/src", "src");
+    gource->AddFile("root/src", "root/src/main.cpp", "main.cpp", GourceFileInfo());
+    gource->onNodeExpand = [&count](const std::string&) { ++count; };
+    gource->onNodeCollapse = [&count](const std::string&) { ++count; };
+    f.With("repository tree", gource, [&] {
+        gource->SelectNode("root/src");
+        f.Check("repository tree", counted);
+    });
+
+    auto performance = CreatePerformanceMatrix("performance", 10, 10, 380, 300);
+    performance->SetModel(PerformanceMatrixSamples::NineBox());
+    performance->onCellClick = [&count](const PerformanceCellRef&) { ++count; };
+    f.With("performance matrix", performance, [&] {
+        performance->SetSelectedCell(PerformanceCellRef(0, 0));
+        f.Check("performance matrix", counted);
+    });
+
+    auto matrix = CreateMatrixDiagramElement("matrix", 10, 10, 380, 300, MatrixSamples::HouseOfQuality());
+    matrix->onCellClick = [&count](const MatrixRef&) { ++count; };
+    f.With("matrix diagram", matrix, [&] {
+        f.Down();   // to the first cell
+        f.Check("matrix diagram", counted);
+    });
+}
+
+void TestDrawingSurfaces(const Fixture& f) {
+    // Space held is the hand that moves the page: the tool's pointer says so,
+    // and goes back when it is let go.
+    const auto check = [&f](const std::string& name, const std::shared_ptr<UltraCanvasUIElement>& surface) {
+        f.With(name, surface, [&] {
+            const auto hand = [&](Modifier held) {
+                f.app.DispatchEvent(f.Event(UCEventType::KeyDown, held));
+                const bool shown = surface->GetMouseCursor() == UCMouseCursor::Hand;
+                f.app.DispatchEvent(f.Event(UCEventType::KeyUp, nullptr));
+                return shown;
+            };
+            TEST(name + ": Super+Space, Ctrl+Space and Alt+Space are not the hand",
+                 !hand(&UCEvent::meta) && !hand(&UCEvent::ctrl) && !hand(&UCEvent::alt));
+            TEST(name + ": Space alone is", hand(nullptr));
+            TEST(name + ": let go, the hand is gone", surface->GetMouseCursor() != UCMouseCursor::Hand);
+            // Super pressed while Space moves the page: letting go still ends it.
+            f.app.DispatchEvent(f.Event(UCEventType::KeyDown, nullptr));
+            f.app.DispatchEvent(f.Event(UCEventType::KeyUp, &UCEvent::meta));
+            TEST(name + ": let go with Super held, it is gone too", surface->GetMouseCursor() != UCMouseCursor::Hand);
+        });
+    };
+    auto paint = std::make_shared<UltraCanvasPaintSurface>("paint");
+    paint->SetBounds(Rect2Df(10, 10, 300, 200));
+    check("paint surface", paint);
+    check("vector canvas", std::make_shared<UltraCanvasVectorCanvas>("vector", 10, 10, 300, 200));
+}
+
+void TestViewer(const Fixture& f) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / PathFromUtf8(
+        "uc-space-with-modifier-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(dir);
+    std::vector<std::string> files;
+    for (const char* name : {"one.txt", "two.txt"}) {
+        std::ofstream(dir / name) << name;
+        files.push_back(PathToUtf8(dir / name));
+    }
+    auto viewer = CreateMediaViewer("viewer", 0, 0, 400, 400);
+    viewer->SetFiles(files, 0);
+    f.With("media viewer", viewer, [&] {
+        f.Check("media viewer", Flips([&] { return viewer->IsSlideshowPlaying(); }));
+        viewer->PauseSlideshow();
+    });
+    viewer.reset();
+    std::error_code ignored;
+    std::filesystem::remove_all(dir, ignored);
+}
+
+// An HTML page in the viewer scrolls by Space, as in a browser; the slideshow
+// has the key only while it plays, to be stopped by it.
+void TestViewerPage(const Fixture& f) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / PathFromUtf8(
+        "uc-space-page-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(dir);
+    {
+        std::ofstream page(dir / "page.html");
+        page << "<!DOCTYPE html><html><head><title>Long</title></head><body>";
+        for (int i = 0; i < 200; ++i) page << "<p>Line " << i << "</p>";
+        page << "</body></html>";
+        std::ofstream(dir / "text.txt") << "text";
+    }
+    auto viewer = CreateMediaViewer("viewer", 0, 0, 390, 390);
+    viewer->SetFiles({PathToUtf8(dir / "page.html"), PathToUtf8(dir / "text.txt")}, 0);
+    f.With("HTML page", viewer, [&] {
+        f.window->UpdateAndRender();
+        auto* web = dynamic_cast<UltraCanvasContainer*>(viewer->FindChildById("MV_Web"));
+        // The page scrolls in a container of the view's own.
+        const auto scrolled = [&web] {
+            int most = 0;
+            if (!web) return most;
+            for (const auto& child : web->GetChildren())
+                if (auto* c = dynamic_cast<UltraCanvasContainer*>(child.get()))
+                    most = std::max(most, c->GetVerticalScrollPosition());
+            return most;
+        };
+        const auto shiftSpace = [&f] { f.Space(&UCEvent::shift); };
+        auto* play = dynamic_cast<UltraCanvasButton*>(viewer->FindChildById("mv_play"));
+        TEST("HTML page: at its top", web && scrolled() == 0);
+        f.Space();
+        const int once = scrolled();
+        TEST("HTML page: Space scrolls it on", once > 0);
+        TEST("HTML page: and starts no slideshow", !viewer->IsSlideshowPlaying());
+        viewer->PauseSlideshow();
+        f.Space();
+        TEST("HTML page: Space again, further on", scrolled() > once);
+        shiftSpace();
+        TEST("HTML page: Shift+Space, back", scrolled() == once && !viewer->IsSlideshowPlaying());
+        viewer->PauseSlideshow();
+        f.Space(&UCEvent::meta);
+        f.Space(&UCEvent::ctrl);
+        f.Space(&UCEvent::alt);
+        TEST("HTML page: Super+Space, Ctrl+Space and Alt+Space leave it alone",
+             scrolled() == once && !viewer->IsSlideshowPlaying());
+        TEST("HTML page: the slideshow button names no key", play && play->GetTooltip() == "Start the slideshow");
+
+        viewer->PlaySlideshow();
+        TEST("HTML page: while the slideshow plays its button does",
+             play && play->GetTooltip() == "Pause the slideshow (Space)");
+        f.Space();
+        TEST("HTML page: and Space pauses it", !viewer->IsSlideshowPlaying() && scrolled() == once);
+
+        // The page itself clicked: still scrolled.
+        if (web) web->SetFocus(true);
+        const int before = scrolled();
+        f.Space();
+        TEST("HTML page: Space scrolls with the page focused as well", scrolled() > before);
+        viewer->PauseSlideshow();
+
+        viewer->SetFocus(true);
+        viewer->Next();
+        // Asked first: started on the last file, the slideshow begins at the page.
+        TEST("text file after it: the slideshow button names Space again",
+             play && play->GetTooltip() == "Start the slideshow (Space)");
+        f.Space();
+        TEST("text file after it: and Space starts the slideshow", viewer->IsSlideshowPlaying());
+        viewer->PauseSlideshow();
+    });
+    viewer.reset();
+    std::error_code ignored;
+    std::filesystem::remove_all(dir, ignored);
+}
+
+void TestScreenAreaPicker(const Fixture& f) {
+    DesktopScreenImage shot;
+    shot.width = 200;
+    shot.height = 100;
+    shot.stride = shot.width * 4;
+    shot.pixels.assign(static_cast<size_t>(shot.stride) * shot.height, 0x80);
+    UltraCanvasScreenAreaPicker picker;
+    int chosen = 0;
+    picker.onSelected = [&chosen](const Rect2Di&) { ++chosen; };
+    const std::vector<std::shared_ptr<UltraCanvasWindowBase>> before = f.app.GetWindows();
+    const bool open = picker.Open(shot, ScreenAreaMode::Window, {});
+    TEST("screen area picker: it opens", open);
+    if (!open) return;
+    std::shared_ptr<UltraCanvasWindowBase> overlay;
+    for (const auto& window : f.app.GetWindows()) {
+        if (std::find(before.begin(), before.end(), window) == before.end()) overlay = window;
+    }
+    TEST("screen area picker: its window is there", overlay != nullptr);
+    if (!overlay) return;
+    overlay->UpdateAndRender();   // laid out: unsized, there is nothing to choose
+    const auto space = [&](Modifier held) {
+        UCEvent e = f.Event(UCEventType::KeyDown, held);
+        e.targetWindow = overlay;
+        e.nativeWindowHandle = overlay->GetNativeHandle();
+        f.app.DispatchEvent(e);
+        return chosen;
+    };
+    TEST("screen area picker: Super+Space, Ctrl+Space and Alt+Space choose nothing",
+         space(&UCEvent::meta) + space(&UCEvent::ctrl) + space(&UCEvent::alt) == 0 && picker.IsOpen());
+    if (picker.IsOpen()) TEST("screen area picker: Space alone chooses", space(nullptr) == 1);
+}
+
 void TestProfilePicture(const Fixture& f) {
     // Space alone opens the file dialog, which nobody would answer here: that
     // the element does not take the key says as much.
@@ -385,6 +601,11 @@ int main() {
     TestTree(f);
     TestMenu(f);
     TestTextFields(f);
+    TestDiagrams(f);
+    TestDrawingSurfaces(f);
+    TestViewer(f);
+    TestViewerPage(f);
+    TestScreenAreaPicker(f);
     TestProfilePicture(f);
 
     std::cerr << "========================================" << std::endl;

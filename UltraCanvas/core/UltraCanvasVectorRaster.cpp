@@ -7,17 +7,6 @@
 // Both render *at* the requested size rather than rendering small and
 // scaling up: the whole point of a vector source is that the resolution is
 // chosen at rasterization time.
-// Version: 1.4.0 - a drawing a reader turns into a document (EMF, WMF, DXF, ODG...) reports
-//                  its page as its natural size and is drawn scaled to the pixels asked for;
-//                  the plugin's element left it 0 x 0, so a square canvas, drawing unscaled
-// Version: 1.3.1 - RasterizeVectorElements: the area holds every line (PaintBounds) and
-//                  reaches as far as the shadows, glows, feathers, contours and outer
-//                  bevels do
-// Version: 1.3.0 - password-protected PDFs: a password to open them with, and a report of
-//                  one needed or wrong (an /Encrypt dictionary behind a refusal)
-// Version: 1.2.0 - RasterizeVectorDocument: a whole page at any size
-// Version: 1.1.0 - RasterizeVectorElements
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorRaster.h"
@@ -31,6 +20,7 @@
 #include "UltraCanvasVectorPreview.h"       // the document seam: LoadVectorPreviewDocument
 #include "DataFormats/UltraCanvasVectorEdit.h"       // PaintBounds, ParentToDocument
 #include "DataFormats/UltraCanvasVectorRenderer.h"
+#include "../libspecific/Cairo/TextEngineLock.h"
 
 #ifdef HAS_LIBVIPS
 #include "PixelFX/PixelFX.h"
@@ -41,6 +31,7 @@
 #include <fstream>
 #include <cmath>
 #include <filesystem>
+#include <optional>
 
 namespace fs = std::filesystem;
 
@@ -322,6 +313,11 @@ const char* VectorRasterSourceName(VectorRasterSource source) {
     }
 }
 
+std::unique_lock<std::mutex> LockVectorDrawing() {
+    static std::mutex drawing;
+    return std::unique_lock<std::mutex>(drawing);
+}
+
 bool IsVectorGraphicsPath(const std::string& path) {
     const std::string ext = LowerExt(path);
     if (ext.empty()) return false;
@@ -502,6 +498,10 @@ std::shared_ptr<UCRasterLayer> RasterizeVectorFile(const std::string& path,
     const PipelineKind kind = PipelineKindOf(LowerExt(path));
     const int page = std::max(0, std::min(options.page, std::max(0, info.pageCount - 1)));
     if (info.pageCount > 1) name += " page " + std::to_string(page + 1);
+    // libvips draws an SVG's text through the text engine, and only when the
+    // pixels are read: FromPixelFX below.
+    std::optional<TextEngineLock> textEngine;
+    if (kind == PipelineKind::Svg) textEngine.emplace();
     try {
         PixelFX::PFXImage img = LoadAtSize(path, kind, page, info.naturalWidth, info.naturalHeight, w, h,
                                            options.password);

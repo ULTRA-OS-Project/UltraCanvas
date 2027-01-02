@@ -86,7 +86,7 @@ The look every UltraCanvas application takes, over what the computer says:
 | **Light text** | *Firm* (light text on a dark ground drawn a little stronger, the default) or *Plain* |
 | **Scrollbars** | *Slim* (6 px), *Normal* (8 px, the default), *Wide* (12 px: for a touch screen, or a hand that is not steady) |
 | **Show scrollbars** | *Always* (the default), *While pointing at the view* (and for a second after it scrolled), *System*: as the computer does - hidden on a Mac with a trackpad, on Windows 11 unless *Always show scrollbars* is on, and where GNOME's overlay scrolling is |
-| **Corners** | *Square*, *Soft* (the default) or *Round*; for now they shape the scrollbars' ends |
+| **Corners** | *Square*, *Soft* (the default) or *Round*: buttons, fields, lists, menus, dialogs, and the ends of the scrollbars |
 
 *System* follows the computer - Windows' and macOS' light or dark mode and
 accent, the desktop's theme and fonts on Linux; a choice here comes before
@@ -119,7 +119,7 @@ are kept.
 
 | Field | What it does |
 |---|---|
-| **The picture** | What the desktop shows now, on a 16:9 screen, with its name. Under it the pictures ULTRA OS brings - *ULTRA OS A* (the default), *H* and *K* - and, once chosen, the person's own: a click shows it (`wallpaper`: empty for the default, the name of one of ULTRA OS's, or a path). The field takes a path, *Browse...* opens the file dialog; choosing a picture ends *Live Earth*. |
+| **The picture** | What the desktop shows now, on a 16:9 screen, with its name. Under it the pictures ULTRA OS brings - *ULTRA OS A* (the default), *H* and *K* - and, once chosen, the person's own: a click shows it (`wallpaper`: empty for the default, the name of one of ULTRA OS's, or a path). The field takes a path, *Browse...* opens the file dialog with every bitmap, layered image, drawing and 3D type this build reads (FileLoader's `AddPictureLoadTypes`); a drawing or a 3D model is shown here as the desktop makes it into a picture. Choosing a picture ends *Live Earth*. |
 | **Wallpaper size** | How the picture meets the screen: *Fill the screen, edges cut off* (the default), *Show the whole picture* or *Stretch to the screen* (`wallpaperFit`: `fill`, `whole`, `stretch`). Also on the wallpaper's right-click menu. Grayed out while *Live Earth* is *Europe and Africa as a globe* or *Asia and Australia as a globe*: the round Earth is always shown whole, on black. |
 | **Live Earth** | The newest picture of the Earth from space in the wallpaper's place: one of the ten pictures of UltraDesktop's Earth widget, or *Off* (the default) (`liveEarth`). This row and the next two are there only in a build with network support. |
 | **New picture** | How often the desktop looks for a new picture of the Earth: every 10 or 30 minutes, every hour, every 3 (the default) or 6 hours, or once a day (`liveEarthMinutes`). |

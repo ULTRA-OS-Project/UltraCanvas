@@ -9,9 +9,6 @@
 // redirects, so the application ships no client secret. Google Drive signs in
 // to the service's "google", OneDrive to its "microsoft", Dropbox to its
 // "dropbox".
-// Version: 0.4.0 - the sign-in service for a provider without a client of its own
-// Version: 0.3.0 - the app registration is UltraNet's shared registry
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

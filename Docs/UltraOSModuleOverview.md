@@ -423,8 +423,8 @@ user chooses a cloud service or a local model.
 **Capabilities:**
 - Text LLMs, embeddings, speech-to-text, text-to-speech and vision.
 - Image, video and music generation, translation and code assist.
-- Adapters: Anthropic, OpenAI and OpenAI-compatible servers, Qwen,
-  llama.cpp, Ollama, vLLM, ComfyUI, ElevenLabs, MiniMax, and a mock for
+- Adapters: Anthropic, OpenAI and OpenAI-compatible servers, Qwen (local
+  and hosted), llama.cpp, Ollama, vLLM, ComfyUI, ElevenLabs, MiniMax, and a mock for
   tests.
 - API keys are resolved through UltraVault.
 
@@ -604,12 +604,13 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | QRreader | The QR code in a picture, read and its link opened | core (`UltraCanvasQRCode`) |
 | UltraAccount | The one ULTRA OS account | UltraNet |
 | UltraAffiliates | The store's affiliate programme: links, QR codes, numbers, payouts | UltraNet (through UltraAccount), Charts |
+| UltraVerify | Who somebody is, how old they are and whom they act for, proven once; a code to show and to check | UltraNet (through UltraAccount), UltraCrypt |
 | UltraFeedback | Error reports, wishes and proposals to the team | UltraNet (through UltraAccount) |
 | SmartHomeCenter | Every room and device of the home in one window | SmartHome |
 | MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |
 | UltraDBAdmin | Database browser and SQL console, also in a browser | UltraDatabase, UltraVault |
 | ultralocalisation-draft | Drafts a translation catalogue | UltraLocalisation, UltraAI |
-| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraCloudAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
+| UltraStoreAdmin, UltraAdminSupport, UltraNewsAdmin, UltraCloudAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
 
 ---
 

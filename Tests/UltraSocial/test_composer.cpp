@@ -1,7 +1,6 @@
 // Tests/UltraSocial/test_composer.cpp
 // Compose-once/adapt-per-network: code-point counting, truncation, media
 // trimming, caption limits, and validation.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

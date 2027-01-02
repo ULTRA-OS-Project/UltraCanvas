@@ -7,11 +7,6 @@
 //
 // Usage: UltraScriptTest
 // Exit code is the number of failed checks (at most 100).
-// Version: 1.3.0 - objects of another application (UltraScriptExchangeTest.cpp)
-// Version: 1.2.0 - Natural and Classic, and one syntax written in another (UltraScriptSyntaxTest.cpp)
-// Version: 1.1.0 - the recorder
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptExecutor.h"

@@ -3,9 +3,6 @@
 //
 // The messages here are English like all of UltraScript's: they name the
 // words of the script, which are English too.
-// Version: 1.2.0 - the Script Editor is the framework's (UltraCanvasScriptWindow)
-// Version: 1.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"

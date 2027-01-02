@@ -10,9 +10,6 @@
 // second has a small repository of its own, written here: whether this checkout
 // has such commits depends on who pushed that day.
 //
-// Version: 1.1.0 - commits of the same second, children first
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGitRepository.h"

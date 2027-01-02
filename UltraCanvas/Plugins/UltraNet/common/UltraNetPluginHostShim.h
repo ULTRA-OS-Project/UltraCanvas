@@ -11,9 +11,6 @@
 //
 // Call UltraNetPlugin_AttachHost() first thing in UltraNet_PluginInit and
 // register nothing when it refuses the host.
-// Version: 0.3.0 - ABI 4: UltraNet_ResolveProxy / UltraNet_DescribeProxy
-// Version: 0.2.0 - ABI 3: the mail-message builder, SSE streaming, cancel
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

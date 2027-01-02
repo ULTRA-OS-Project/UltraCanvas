@@ -31,8 +31,6 @@
 //    grep for "who can see a seed" stays a one-line answer.
 //  - Nothing else in the app calls it. The reveal dialog is its sole caller.
 //
-// Version: 0.2.0 - recovery from a forgotten master password
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ACCOUNTSTORE_H

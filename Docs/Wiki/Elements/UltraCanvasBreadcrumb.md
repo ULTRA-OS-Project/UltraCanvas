@@ -210,7 +210,7 @@ Methods: `WithIcon`, `IconOnly`, `WithDropdown`
 | `itemStyle` | `BreadcrumbItemStyle itemStyle = BreadcrumbItemStyle::Plain` | Item layout |
 | `itemPaddingHorizontal` | `int itemPaddingHorizontal = 6` |  |
 | `itemPaddingVertical` | `int itemPaddingVertical = 3` |  |
-| `itemCornerRadius` | `int itemCornerRadius = 3` |  |
+| `itemCornerRadius` | `int itemCornerRadius = static_cast<int>(ThemeRadius::Mark)` |  |
 | `arrowSize` | `int arrowSize = 10` | Depth of the arrow tip / slant (Arrow & Parallelogram styles) |
 | `showLevelIndicator` | `bool showLevelIndicator = false` | Level indicator (leading numbered badge, e.g. step "1", "2", ...) |
 | `levelIndicatorBackground` | `BreadcrumbLevelIndicatorBackground levelIndicatorBackground = BreadcrumbLevelIndicatorBackground::Round` |  |

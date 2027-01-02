@@ -1,10 +1,5 @@
 // include/UltraCanvasSlideshow.h
 // Timed image slideshow with optional info text panel and selectable indicator styles.
-// Version: 1.7.0 - SlideshowConfig::FromTheme, SlideshowIndicatorStyle::FromTheme, ApplyTheme: the slideshow
-//                  follows the theme; a SetConfig or SetIndicatorStyle by hand stops the following
-// Version: 1.6.0 - Make/Register descriptor: "slideshow" in the element registry, bundled or as a runtime module
-// Version: 1.5.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

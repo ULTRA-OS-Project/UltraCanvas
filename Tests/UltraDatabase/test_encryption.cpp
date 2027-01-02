@@ -5,7 +5,6 @@
 // a missing key are each refused as what they are; a file is encrypted,
 // decrypted and re-keyed in place; and SQLite's own recovery - a WAL left by
 // a crash, a hot journal - works through the encryption.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

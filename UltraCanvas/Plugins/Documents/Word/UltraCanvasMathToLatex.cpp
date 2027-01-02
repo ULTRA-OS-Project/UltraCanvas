@@ -2,8 +2,6 @@
 // Converts embedded formula markup to LaTeX: the MathML subset that
 // LibreOffice/OpenOffice writes into ODF documents, and the OMML subset that
 // Word writes into DOCX (WordprocessingML). Output carries no surrounding $.
-// Version: 1.0.0
-// Last Modified: 2026-07-03
 // Author: UltraCanvas Framework
 #include "UltraCanvasMathToLatex.h"
 #include "UltraCanvasUtils.h"

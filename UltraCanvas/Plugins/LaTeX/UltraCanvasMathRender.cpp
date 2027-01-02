@@ -2,8 +2,6 @@
 // IRenderContext renderer of the native math engine's box tree.
 // See UltraCanvasMathRender.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathRender.h"

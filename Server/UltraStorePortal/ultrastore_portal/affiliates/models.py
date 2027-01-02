@@ -1,21 +1,6 @@
 """UltraAffiliates, phase 1 of Docs/Research/UltraAffiliatesDesignProposal.md:
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
-
-Version: 0.30.0 - Commission.awaits_delivery
-Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
-                  Sanction.settled_*); the self-billed credit note of a payout
-                  (AffiliatePayout.document_*); paying through Skrill
-                  (AffiliateProfile.skrill_email, AffiliatePayout.skrill_email);
-                  the merchant's report (AffiliateReport); the risk score the
-                  daily maintenance writes (AffiliateProfile.risk_*)
-Version: 0.12.0 - phase 3, the money: Holdback; a payout is made for what is
-                  due up to a day and marked paid afterwards (state, until);
-                  a commission's approved_on, the line a reversal takes back
-                  and what of it the holdback covered
-Version: 0.11.0 - phase 2: Binding, OrderVisit; an Attribution's and a
-                  Commission's basis may be the bound customer
-Version: 0.10.0
 """
 
 from __future__ import annotations
@@ -68,7 +53,11 @@ class AffiliateProfile(PaidTo):
     phone_code_expires = models.DateTimeField(null=True, blank=True)
     phone_code_tries = models.PositiveSmallIntegerField(default=0)
     # The identity check's result. No picture of a document is kept: the
-    # operator looks at it and writes down what it says.
+    # operator looks at it and writes down what it says. With UltraVerify the
+    # check is made there, and nothing of it is here but its day and a keyed
+    # hash of the person, by which a second profile is found (verification.py).
+    person_hash = models.CharField(max_length=64, blank=True, db_index=True, editable=False)
+    verify_told = models.DateField(null=True, blank=True, editable=False)
     id_name = models.CharField("name on the document", max_length=200, blank=True)
     id_birth_date = models.DateField("date of birth", null=True, blank=True)
     id_document = models.CharField("document", max_length=16, choices=DOCUMENTS, blank=True)
@@ -367,6 +356,22 @@ class Holdback(models.Model):
     @property
     def left(self) -> Decimal:
         return self.amount - self.taken
+
+
+class TextSent(models.Model):
+    """A text handed to the gateway: for whom, to which number, when. What
+    the limits count by (services.send_phone_code) - every text is the
+    operator's money, and a store that texts on request is paid for by its
+    operator to whoever asks often enough. The number is kept as a keyed
+    digest, never as itself; a row goes after a month."""
+
+    affiliate = models.ForeignKey(AffiliateProfile, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    number_digest = models.CharField(max_length=64, db_index=True)
+    sent = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-id"]
+        verbose_name_plural = "texts sent"
 
 
 class Sanction(models.Model):

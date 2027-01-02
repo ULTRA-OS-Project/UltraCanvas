@@ -5,9 +5,6 @@
 // file display lists such a file under its own name and size, and fetches it
 // before opening it. Off iOS the folder calls answer that there is nothing
 // to keep and nothing to fetch.
-// Version: 1.1.0 - CloudPlaceholderPath; DownloadNow off iOS
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"

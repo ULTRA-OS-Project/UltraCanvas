@@ -1,11 +1,11 @@
 // Apps/UltraAuthenticator/AccountStore.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AccountStore.h"
 
 #include "AccountExport.h"
 #include "UltraCrypt/OtpAuthUri.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cstring>
@@ -32,6 +32,31 @@ std::string CopyOutUri(const UltraCryptSecureBuffer& value) {
 void WipeString(std::string& s) {
     if (!s.empty()) UltraCrypt_SecureZero(&s[0], s.size());
     s.clear();
+}
+
+// What the parser refused, for the person at the screen: a sentence for what
+// a scanned code or a typed key can be, the parser's own words for the rest.
+std::string OtpMessage(const Otp::Result& refused) {
+    switch (refused.problem) {
+        case Otp::Problem::NotOtpAuth:
+            return Tr("That is not the setup code of an account.");
+        case Otp::Problem::MigrationUri:
+            return Tr("That code holds several accounts exported by another app, which cannot be read here. "
+                      "Add the accounts one by one.");
+        case Otp::Problem::SecretNotBase32:
+            return Tr("That setup key is not valid: a setup key has only the letters A to Z and the digits 2 to 7.");
+        case Otp::Problem::SecretTooShort:
+            // Base32 carries five bits a character.
+            return TrF("That setup key is too short: it needs at least {0} characters.", (Otp::kMinSecretBytes * 8 + 4) / 5);
+        default:
+            return TrF("The account cannot be read: {0}", refused.message);
+    }
+}
+
+StoreResult TooManyAttempts(uint32_t waitSeconds) {
+    return StoreResult::Error(StoreResultCode::TooManyAttempts,
+                              TrN("Too many wrong passwords. Try again in {n} second.",
+                                  "Too many wrong passwords. Try again in {n} seconds.", waitSeconds));
 }
 
 } // namespace
@@ -72,11 +97,11 @@ void AccountStore::Lock() {
 StoreResult AccountStore::Attach(const std::string& path) {
     if (vault_.IsOpen()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a vault is already open");
+                                  Tr("The vault is already open."));
     }
     if (!EncryptedFileStore::Exists(path)) {
         return StoreResult::Error(StoreResultCode::NotFound,
-                                  "no vault at " + path);
+                                  TrF("The vault file does not exist: {0}", path));
     }
     path_ = path;
     throttle_.RecordSuccess();   // a fresh session starts with a clean slate
@@ -87,20 +112,18 @@ StoreResult AccountStore::Unlock(const UltraCryptSecureBuffer& password,
                                  int64_t nowUnix) {
     if (path_.empty()) {
         return StoreResult::Error(StoreResultCode::NotOpen,
-                                  "no vault has been opened in this session");
+                                  Tr("No vault is open."));
     }
     if (vault_.IsOpen()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the vault is not locked");
+                                  Tr("The vault is already open."));
     }
     // The throttle is consulted before the password so that a refused attempt
     // costs nothing and reveals nothing: the caller learns only that it has to
     // wait, which it was already told.
     const uint32_t wait = throttle_.SecondsUntilAllowed(nowUnix);
     if (wait > 0) {
-        return StoreResult::Error(StoreResultCode::TooManyAttempts,
-                                  "too many attempts — try again in " +
-                                      std::to_string(wait) + " s");
+        return TooManyAttempts(wait);
     }
     StoreResult opened = vault_.Open(path_, password);
     if (!opened) {
@@ -117,7 +140,7 @@ StoreResult AccountStore::AddFromUri(const std::string& otpauthUri,
                                      std::string& outKey) {
     outKey.clear();
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     // Validate before storing. A URI that cannot be parsed back is a URI that
@@ -127,13 +150,13 @@ StoreResult AccountStore::AddFromUri(const std::string& otpauthUri,
     Otp::Result parsed = Otp::ParseOtpAuthUri(otpauthUri, params, secret);
     if (!parsed) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  parsed.message);
+                                  OtpMessage(parsed));
     }
 
     const std::string key = MakeKey(params);
     if (key.empty()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "account has no label");
+                                  Tr("Enter the account name."));
     }
 
     // Refuse to clobber. Replacing an account silently destroys a second
@@ -141,7 +164,7 @@ StoreResult AccountStore::AddFromUri(const std::string& otpauthUri,
     UltraCryptSecureBuffer existing;
     if (vault_.Get(key, existing)) {
         return StoreResult::Error(StoreResultCode::AlreadyExists,
-                                  "an account named '" + key + "' already exists");
+                                  TrF("There is already an account named \"{0}\".", key));
     }
 
     // Re-build the URI from the validated parameters rather than storing the
@@ -152,7 +175,7 @@ StoreResult AccountStore::AddFromUri(const std::string& otpauthUri,
     Otp::Result built = Otp::BuildOtpAuthUri(params, secret, canonical);
     if (!built) {
         WipeString(canonical);
-        return StoreResult::Error(StoreResultCode::InternalError, built.message);
+        return StoreResult::Error(StoreResultCode::InternalError, OtpMessage(built));
     }
 
     UltraCryptSecureBuffer value = AdoptUri(canonical);
@@ -172,7 +195,7 @@ StoreResult AccountStore::Update(const std::string& key,
                                  std::string& outKey) {
     outKey.clear();
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     // Load first: this both proves the account exists and yields the seed,
@@ -185,7 +208,7 @@ StoreResult AccountStore::Update(const std::string& key,
     const std::string newKey = MakeKey(newParams);
     if (newKey.empty()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "account has no label");
+                                  Tr("Enter the account name."));
     }
 
     // BuildOtpAuthUri is the validator, exactly as on the add path: parameters
@@ -196,7 +219,7 @@ StoreResult AccountStore::Update(const std::string& key,
     if (!built) {
         WipeString(canonical);
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  built.message);
+                                  OtpMessage(built));
     }
 
     UltraCryptSecureBuffer value = AdoptUri(canonical);
@@ -211,11 +234,11 @@ StoreResult AccountStore::ChangePassword(
     const UltraCryptSecureBuffer& currentPassword,
     const UltraCryptSecureBuffer& newPassword) {
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (newPassword.GetSize() == 0) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the new password is empty");
+                                  Tr("Choose a new master password."));
     }
 
     // Verify the current password against the file rather than against the
@@ -226,7 +249,7 @@ StoreResult AccountStore::ChangePassword(
         StoreResult opened = probe.Open(path_, currentPassword);
         if (!opened) {
             return StoreResult::Error(StoreResultCode::AuthenticationFailed,
-                                      "That password is not correct.");
+                                      Tr("That password is not right."));
         }
         probe.Close();
     }
@@ -239,7 +262,7 @@ StoreResult AccountStore::VerifyPassword(const UltraCryptSecureBuffer& password)
     StoreResult opened = probe.Open(path_, password);
     if (!opened) {
         return StoreResult::Error(StoreResultCode::AuthenticationFailed,
-                                  "That password is not correct.");
+                                  Tr("That password is not right."));
     }
     probe.Close();
     return StoreResult::Ok();
@@ -250,7 +273,7 @@ StoreResult AccountStore::EnableRecovery(const UltraCryptSecureBuffer& masterPas
                                          const std::string& escrowId,
                                          const std::string& serviceUrl) {
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     StoreResult verified = VerifyPassword(masterPassword);
     if (!verified) return verified;
@@ -259,7 +282,7 @@ StoreResult AccountStore::EnableRecovery(const UltraCryptSecureBuffer& masterPas
 
 StoreResult AccountStore::DisableRecovery(const UltraCryptSecureBuffer& masterPassword) {
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     StoreResult verified = VerifyPassword(masterPassword);
     if (!verified) return verified;
@@ -277,17 +300,15 @@ StoreResult AccountStore::Recover(const UltraCryptSecureBuffer& serverShare,
                                   int64_t nowUnix) {
     if (path_.empty()) {
         return StoreResult::Error(StoreResultCode::NotOpen,
-                                  "no vault has been opened in this session");
+                                  Tr("No vault is open."));
     }
     if (vault_.IsOpen()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the vault is not locked");
+                                  Tr("The vault is already open."));
     }
     const uint32_t wait = throttle_.SecondsUntilAllowed(nowUnix);
     if (wait > 0) {
-        return StoreResult::Error(StoreResultCode::TooManyAttempts,
-                                  "too many attempts — try again in " +
-                                      std::to_string(wait) + " s");
+        return TooManyAttempts(wait);
     }
     StoreResult opened = vault_.OpenWithRecovery(path_, serverShare, newPassword);
     if (!opened) {
@@ -305,7 +326,7 @@ StoreResult AccountStore::Reveal(const std::string& key,
                                  UltraCryptSecureBuffer& outUri) const {
     outUri.Clear();
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     // Same reasoning as ChangePassword: re-authenticate against the file. This
@@ -317,7 +338,7 @@ StoreResult AccountStore::Reveal(const std::string& key,
         StoreResult opened = probe.Open(path_, password);
         if (!opened) {
             return StoreResult::Error(StoreResultCode::AuthenticationFailed,
-                                      "That password is not correct.");
+                                      Tr("That password is not right."));
         }
         probe.Close();
     }
@@ -331,11 +352,11 @@ StoreResult AccountStore::ExportAll(
     const std::string& path, size_t& outCount) const {
     outCount = 0;
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (exportPassphrase.GetSize() == 0) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the export passphrase is empty");
+                                  Tr("Enter the backup passphrase."));
     }
 
     // Refuse to reuse the master password. Advising against it would not be
@@ -347,8 +368,7 @@ StoreResult AccountStore::ExportAll(
                                       masterPassword.GetSize())) {
         return StoreResult::Error(
             StoreResultCode::InvalidArgument,
-            "the backup passphrase must be different from your master "
-            "password");
+            Tr("The backup passphrase must be different from your master password."));
     }
 
     // Re-authenticate before reading every seed in the vault.
@@ -357,7 +377,7 @@ StoreResult AccountStore::ExportAll(
         StoreResult opened = probe.Open(path_, masterPassword);
         if (!opened) {
             return StoreResult::Error(StoreResultCode::AuthenticationFailed,
-                                      "That password is not correct.");
+                                      Tr("That password is not right."));
         }
         probe.Close();
     }
@@ -390,7 +410,7 @@ StoreResult AccountStore::ImportAll(
     ImportSummary& outSummary) {
     outSummary = ImportSummary{};
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     std::vector<UltraCryptSecureBuffer> uris;
@@ -432,8 +452,7 @@ StoreResult AccountStore::LoadEntry(const std::string& key,
         // The vault authenticated this value, so a parse failure here is not
         // tampering — it is a URI we wrote and can no longer read.
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "stored account '" + key +
-                                      "' is unreadable: " + parsed.message);
+                                  TrF("The account \"{0}\" cannot be read: {1}", key, parsed.message));
     }
     return StoreResult::Ok();
 }
@@ -441,7 +460,7 @@ StoreResult AccountStore::LoadEntry(const std::string& key,
 StoreResult AccountStore::List(std::vector<Account>& outAccounts) const {
     outAccounts.clear();
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     std::vector<std::string> keys;
@@ -467,7 +486,7 @@ StoreResult AccountStore::GenerateTotp(const std::string& key, int64_t unixTime,
     outCode.clear();
     outSecondsRemaining = 0;
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     Otp::Parameters params;
@@ -475,6 +494,8 @@ StoreResult AccountStore::GenerateTotp(const std::string& key, int64_t unixTime,
     StoreResult loaded = LoadEntry(key, params, secret);
     if (!loaded) return loaded;
 
+    // A caller's mistake, not a person's: the window asks by the account's
+    // type. In English, like the one in AdvanceHotp.
     if (params.type != Otp::Type::Totp) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
                                   "'" + key + "' is a counter-based (HOTP) "
@@ -484,7 +505,7 @@ StoreResult AccountStore::GenerateTotp(const std::string& key, int64_t unixTime,
     Otp::Result generated = Otp::GenerateTotp(secret, params, unixTime, outCode);
     if (!generated) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  generated.message);
+                                  OtpMessage(generated));
     }
     outSecondsRemaining = Otp::SecondsRemaining(unixTime, params.periodSeconds);
     return StoreResult::Ok();
@@ -494,7 +515,7 @@ StoreResult AccountStore::AdvanceHotp(const std::string& key,
                                       std::string& outCode) {
     outCode.clear();
     if (!vault_.IsOpen()) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     Otp::Parameters params;
@@ -513,7 +534,7 @@ StoreResult AccountStore::AdvanceHotp(const std::string& key,
                                               code);
     if (!generated) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  generated.message);
+                                  OtpMessage(generated));
     }
 
     // Persist the advanced counter *before* handing the code back. If the
@@ -527,7 +548,7 @@ StoreResult AccountStore::AdvanceHotp(const std::string& key,
     Otp::Result built = Otp::BuildOtpAuthUri(advanced, secret, canonical);
     if (!built) {
         WipeString(canonical);
-        return StoreResult::Error(StoreResultCode::InternalError, built.message);
+        return StoreResult::Error(StoreResultCode::InternalError, OtpMessage(built));
     }
 
     UltraCryptSecureBuffer value = AdoptUri(canonical);

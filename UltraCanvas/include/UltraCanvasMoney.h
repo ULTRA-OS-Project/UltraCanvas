@@ -26,8 +26,6 @@
 // Header-only and free of every other UltraCanvas header, like
 // UltraCanvasCSVImport.h - so a headless engine, a test target and the UI can
 // all use it without dragging in the rendering stack.
-// Version: 1.0.0
-// Last Modified: 2026-09-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

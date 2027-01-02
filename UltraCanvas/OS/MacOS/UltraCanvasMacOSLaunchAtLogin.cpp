@@ -12,10 +12,6 @@
 // In the App Sandbox (a program from the Mac App Store) the application
 // itself is the system's login item instead (UltraCanvasMacOSLoginItem.mm):
 // the LaunchAgent would land in its container, where launchd never looks.
-// Version: 1.2.0 - programs without a window; Arguments
-// Version: 1.1.0 - in the macOS App Sandbox: SMAppService (UltraCanvasMacOSLoginItem)
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
 #include "UltraCanvasMacOSLoginItem.h"

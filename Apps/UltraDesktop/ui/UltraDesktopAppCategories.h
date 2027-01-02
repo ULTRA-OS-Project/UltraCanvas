@@ -26,11 +26,6 @@
 //
 // No UI in here: the window (UltraDesktopAppStarter) asks GroupApplications
 // for the groups and draws each as a card of tiles or as a group box.
-// Version: 0.3.0 - the suite has 21 applications; with AppGroupingOptions::suite,
-//                  Recent leaves the suite's applications to the suite's group
-// Version: 0.2.0 - the Pinned and ULTRA OS app suite groups (AppGroupingOptions::
-//                  pinned, ::suite; UltraOSSuiteIndex, IsCategoryGroup)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -76,7 +71,7 @@ const std::vector<std::string>& UltraOSSuite();
 // suite. Its name or its program's file name (without ".exe", any case:
 // "ultrastore", "UltraAIApp", "Texter" for UltraTexter) is matched; an
 // action of one ("Snip an area") is none, and neither is another program
-// whose name merely begins the same (UltraFeedback Admin).
+// whose name merely begins the same (UltraStoreAdmin).
 int UltraOSSuiteIndex(const UltraCanvas::UCDesktopEntry& entry);
 
 // Where `entry` belongs. `subcategory` is a heading for people ("Web

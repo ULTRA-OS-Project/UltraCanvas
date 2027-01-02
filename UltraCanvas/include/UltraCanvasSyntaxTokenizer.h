@@ -1,9 +1,5 @@
 // UltraCanvasSyntaxHighlighter.h
 // Comprehensive syntax highlighting languagesRules for major programming languagesRules
-// Version: 1.2.0 - AppleScript, and with it the Natural and Classic syntaxes of UltraScript
-// Version: 1.1.1 - '??=' is written '?\?=': no trigraph warning
-// Version: 1.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

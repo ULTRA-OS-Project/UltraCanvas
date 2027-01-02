@@ -3,10 +3,6 @@
 // backend: UltraCanvasAudioRecorder in live mode (20 ms frames as they are
 // captured) and UltraCanvasAudioPlayer's push sink. Compiled into the core
 // library, where those classes live.
-// Version: 0.2.0 - FindMicrophone, FindSpeaker: the id a device has now, by its name;
-//                  Alive: whether a device still delivers or plays
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraRTCAudioDevices.h"

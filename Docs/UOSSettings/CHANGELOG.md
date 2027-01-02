@@ -1,3 +1,12 @@
+#### 2027-01-01 *0.49.0*
+- ***Corners* shapes every control.** *Appearance > Look > Corners* - *Square*,
+  *Soft* or *Round* - is for buttons, fields, dropdowns, lists, menus, dialogs
+  and checkboxes of every UltraCanvas application now, not only for the ends of
+  the scrollbars. The preview shows it at once.
+
+#### 2027-01-01 *0.48.0*
+- **Appearance > Wallpaper**: *Browse...* offered seven picture formats. It now offers everything the desktop can show - every bitmap format, layered images, drawings, PDFs and 3D models - and the preview shows a drawing or a 3D model as the desktop does.
+
 #### 2026-12-31 *0.47.0*
 - **Scrollbars, chosen once for every application.** *Appearance > Look* has
   three new choices under *Shape*: how wide scrollbars are (*Slim*, *Normal*,

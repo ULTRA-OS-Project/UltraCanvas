@@ -5,10 +5,6 @@
 // to Mail.app, Linux uses xdg-email, which forwards to the desktop's default
 // mail client. An iOS app starts no other program, so there it says it
 // cannot share by e-mail.
-// Version: 1.1.1 - the messages go through Tr (UltraLocalisation)
-// Version: 1.1.0 - iOS: no e-mail program to start (Mail.app is macOS only here)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerShare.h"

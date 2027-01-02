@@ -121,6 +121,7 @@ Examples:
 | `ai.anthropic.api_key` | Anthropic Messages API key |
 | `ai.openai.api_key` | OpenAI API key |
 | `ai.elevenlabs.api_key` | ElevenLabs TTS key |
+| `ai.qwen-cloud.api_key` | Alibaba Cloud Model Studio (DashScope) key |
 | `ai.deepgram.api_key` | Deepgram live STT key |
 | `net.cdn.ftps_password` | FTPS password for ULTRA Store CDN |
 | `git.github.token` | GitHub PAT |

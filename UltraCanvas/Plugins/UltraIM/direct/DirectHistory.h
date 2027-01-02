@@ -17,10 +17,6 @@
 // it is a message at all - of a known kind, of a size the record takes, in
 // the conversation it was asked for - so that a faulty device cannot spoil
 // the record of another.
-// Version: 0.3.0 - where a large file is stored (HistoryRecord::cloud)
-// Version: 0.2.0 - a page of the history: HistoryCut, HistoryGoesOn, HistoryListGoesOn, HistoryLimit
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -81,6 +77,36 @@ inline int64_t HistoryGoesOn(int64_t asked, int64_t next) {
 
 // The same for the list of chats, which is asked for from an index on.
 inline int64_t HistoryListGoesOn(int64_t from, int64_t next) { return next > from ? next : 0; }
+
+// ---- who is given how much ---------------------------------------------------
+// A device has a part in what is written from the moment it is linked: it is
+// sent to it, too, and a device that asks for that again is simply given it.
+// What was written before is another matter - a linked device that fell
+// into the wrong hands should not be able to fetch years of chats that were
+// never sent to it. So that is given without a question in one case only:
+// by the main device, to a device it linked itself a moment ago - the owner
+// stood at both and compared the number. Later, or from another device, or
+// to a device that did not come by being linked (one that became the main
+// device by recovery), the device that has the chats asks its owner first,
+// and keeps the answer: how far back that device may be given.
+struct HistoryAsker {
+    int64_t since = 0;          // it asks for nothing of before this place (0: everything)
+    int64_t linkedMs = 0;       // when it came on the owner's list of devices (0: not known)
+    bool    added = false;      // ... by being linked ("add"), not as a device that became the main one
+    int64_t allowed = -1;       // how far back the owner allowed it on the device that is asked (-1: not at all)
+};
+enum class HistoryGiving {
+    Give,           // it is given what it asks for
+    GiveAndAllow,   // ... and that is kept as allowed: linked just now, by this device
+    Ask             // the owner is asked first
+};
+inline HistoryGiving HistoryGivingFor(const HistoryAsker& asker, bool giverIsMain, int64_t nowMs, int64_t windowMs) {
+    if (asker.linkedMs > 0 && asker.since >= asker.linkedMs) return HistoryGiving::Give;
+    if (asker.allowed >= 0 && asker.since >= asker.allowed) return HistoryGiving::Give;
+    if (giverIsMain && asker.added && asker.linkedMs > 0 && nowMs >= asker.linkedMs && nowMs - asker.linkedMs <= windowMs)
+        return HistoryGiving::GiveAndAllow;
+    return HistoryGiving::Ask;
+}
 
 // A message for the way: what the record keeps of it, but not where its file
 // and preview are on this device. `preview`: the preview picture's bytes

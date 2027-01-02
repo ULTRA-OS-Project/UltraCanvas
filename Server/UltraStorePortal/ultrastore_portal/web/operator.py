@@ -1,15 +1,7 @@
 """The operator's pages: the queue of publishers that applied and of
-releases and new products in review, the decision on each, the reports, the catalog and the
-audit log. Staff only: every operator reads them, and what one may change
-is the role's (accounts/roles.py).
-
-Version: 0.13.0 - a new product's page and the switch
-Version: 0.12.0 - the shops' new products: the list, the decision, the switch
-Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
-Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
-Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
-Version: 0.7.0 - an order's payments with their split
-Version: 0.1.0
+releases and new products in review, the decision on each, the reports, the
+catalog and the audit log. Which of them an operator opens, and what they
+may change there, is their roles' (accounts/roles.py).
 """
 
 from __future__ import annotations
@@ -28,21 +20,22 @@ import secrets
 from django.utils import timezone
 
 from .. import waiting
-from ..billing import payouts, providers, tax
+from ..accounts import operators, two_factor
+from ..billing import payouts, providers, refunds, tax
 from ..billing import services as billing
 from ..billing import paid_to
 from ..billing.models import Order, Payout, VatRate
 from ..reviews import services as reviews
-from ..store import catalog, constants, services, upkeep
+from ..store import catalog, constants, services, upkeep, verification
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..shops import services as shops
 from ..shops.models import Product
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
-from .utils import may, operator_required, refuse_role
+from .utils import ANY, client_address, may, operator_required, refuse_role
 
 
-@operator_required
+@operator_required(ANY)
 def home(request):
     if request.method == "POST":   # the one switch of the page: whether new products wait
         if not may(request, "review.decide"):
@@ -54,7 +47,7 @@ def home(request):
     return render(request, "operator/home.html", {
         "applications": Publisher.objects.filter(state=Publisher.APPLIED).order_by("created"),
         "queue": Release.objects.filter(state=Release.SUBMITTED).select_related("app__publisher").order_by("submitted_at"),
-        "products": shops.waiting(), "product_review": shops.review_on(), "notices": waiting.notices(),
+        "products": shops.waiting(), "product_review": shops.review_on(), "notices": waiting.notices(request.user),
         "reports": Report.objects.filter(state=Report.OPEN)[:20],
         "snapshot": catalog.latest_snapshot(),
         "counts": {
@@ -69,12 +62,12 @@ def home(request):
     })
 
 
-@operator_required
+@operator_required("store")
 def publishers(request):
     return render(request, "operator/publishers.html", {"publishers": Publisher.objects.all().order_by("-created")})
 
 
-@operator_required(to="review.decide")
+@operator_required("store", to="review.decide")
 def publisher(request, slug: str):
     subject = get_object_or_404(Publisher, slug=slug)
     if request.method == "POST":
@@ -87,11 +80,12 @@ def publisher(request, slug: str):
             except services.Refused as refused:
                 messages.error(request, str(refused))
     return render(request, "operator/publisher.html", {
+        "verified_as": verification.shown_to_operator(subject),
         "publisher": subject, "members": subject.members.select_related("user"), "apps": subject.apps.all(),
         "history": AuditEntry.objects.filter(target_kind="publisher", target=subject.slug)[:30]})
 
 
-@operator_required(to="review.decide")
+@operator_required("store", to="review.decide")
 def release(request, pk: int):
     subject = get_object_or_404(Release.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
@@ -112,7 +106,7 @@ def release(request, pk: int):
         "history": AuditEntry.objects.filter(target_kind="release", target=str(subject))[:30]})
 
 
-@operator_required(to="review.decide")
+@operator_required("store", to="review.decide")
 def product(request, app_id: str):
     """A new product of the shops, looked at before its merchant's
     *Publish* puts it there."""
@@ -134,7 +128,7 @@ def product(request, app_id: str):
         "history": AuditEntry.objects.filter(target_kind="app", target=app.app_id)[:30]})
 
 
-@operator_required
+@operator_required("store")
 def package(request, pk: int):
     """The review's *Download build*: the bytes from the package store."""
     subject = get_object_or_404(Package, pk=pk)
@@ -145,13 +139,13 @@ def package(request, pk: int):
     return FileResponse(open(path, "rb"), as_attachment=True, filename=name)
 
 
-@operator_required
+@operator_required("store")
 def apps(request):
     return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind=constants.STORAGE).select_related("publisher").prefetch_related("releases").order_by("name")})
 
 
 @require_POST
-@operator_required
+@operator_required("store", "reports")
 def app_action(request, app_id: str, action: str):
     subject = get_object_or_404(App, app_id=app_id)
     if not may(request, "apps.feature" if action in ("feature", "unfeature") else "apps.suspend"):
@@ -171,7 +165,7 @@ def app_action(request, app_id: str, action: str):
     return redirect("operator:apps")
 
 
-@operator_required(to="reports.handle")
+@operator_required("reports", to="reports.handle")
 def report(request, pk: int):
     subject = get_object_or_404(Report, pk=pk)
     form = ReportDecisionForm(request.POST or None)
@@ -187,7 +181,7 @@ def report(request, pk: int):
                                                     "review": reviews.named(subject.target) if subject.target_kind == "review" else None})
 
 
-@operator_required
+@operator_required("orders")
 def orders(request):
     state = request.GET.get("state", "")
     found = Order.objects.select_related("app__publisher")
@@ -200,8 +194,10 @@ def orders(request):
                                                     "missing": billing.missing_settings()})
 
 
-@operator_required(to="money.manage")
+@operator_required("orders", to="orders.refund")
 def order(request, pk: int):
+    """One order: what moved on it, and money given back - up to the
+    operator's limit at once, above it asked for (billing/refunds.py)."""
     subject = get_object_or_404(Order.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
         revoke = {"yes": True, "no": False}.get(request.POST.get("revoke", ""))
@@ -209,21 +205,35 @@ def order(request, pk: int):
             if request.POST.get("action") == "end_recurring":
                 billing.end_due(request.user, order=subject)
                 messages.success(request, "The recurring payment is ended.")
+            elif request.POST.get("action") == "withdraw":
+                refunds.withdraw(int(request.POST.get("request", "0") or 0), request.user)
+                messages.success(request, "Nobody decides on it any more.")
+            elif request.POST.get("action") == "decline":
+                refunds.decide(int(request.POST.get("request", "0") or 0), request.user, make=False, answer=request.POST.get("answer", ""))
+                messages.success(request, "Declined. Whoever asked reads why.")
             else:
-                billing.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke,
-                               note=request.POST.get("note", "").strip(), once=request.POST.get("once", "")[:32])
-                messages.success(request, "The refund is made.")
+                operators.again(request.user, request.POST.get("code", ""), client_address(request))
+                if request.POST.get("action") == "make":
+                    refunds.decide(int(request.POST.get("request", "0") or 0), request.user, make=True, answer=request.POST.get("answer", ""))
+                    asked = None
+                else:
+                    asked = refunds.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke,
+                                           note=request.POST.get("note", "").strip(), once=request.POST.get("once", "")[:32])
+                messages.success(request, "The refund is made." if asked is None else "This is above what you give back alone: it is asked for, and waits for whoever manages the money.")
             return redirect("operator:order", pk)
-        except billing.BillingError as refused:
+        except (billing.BillingError, operators.Refused) as refused:
             messages.error(request, refused.description)
+        except ValueError:   # a request's number that is none
+            raise Http404 from None
     subject.refresh_from_db()
     provider = providers.get(subject.provider)
     return render(request, "operator/order.html", {"order": subject, "payments": subject.payments.all(), "left": billing.refundable(subject)[1],
                                                    "provider": provider.name if provider else subject.provider, "once": secrets.token_hex(8),
+                                                   "asked": refunds.open_of(subject), "limit": refunds.limit_of(request.user, subject), "factor": two_factor.is_on(request.user),
                                                    "history": AuditEntry.objects.filter(target_kind="order", target=subject.public_id)[:30]})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", to="money.manage")
 def tax_page(request):
     """Tax: what is missing, the VAT rates, and a quarter's figures by
     country and rate - what the one-stop-shop return asks for."""
@@ -254,7 +264,7 @@ def tax_page(request):
         "previous": (year, quarter - 1) if quarter > 1 else (year - 1, 4), "following": (year, quarter + 1) if quarter < 4 else (year + 1, 1)})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", to="money.manage")
 def payouts_page(request):
     """The payouts: make them for everything due, and see what is to pay."""
     until = payouts.default_until()
@@ -277,7 +287,7 @@ def payouts_page(request):
                                                      "hold_days": settings.PAYOUT_HOLD_DAYS, "minimum": settings.PAYOUT_MINIMUM})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", to="money.manage")
 def payout_page(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
     subject = get_object_or_404(Payout.objects.select_related("publisher"), pk=pk)
@@ -293,14 +303,14 @@ def payout_page(request, pk: int):
 
 
 @require_POST
-@operator_required(to="publish")
+@operator_required("store", to="publish")
 def publish(request):
     snapshot, made = catalog.publish_catalog(request.user, force=request.POST.get("force") == "1")
     messages.success(request, f"Catalog {snapshot.sequence} is published." if made else f"Nothing changed: catalog {snapshot.sequence} stands.")
     return redirect("operator:home")
 
 
-@operator_required
+@operator_required("audit")
 def audit(request):
     page = Paginator(AuditEntry.objects.all(), 50).get_page(request.GET.get("page"))
     return render(request, "operator/audit.html", {"page": page})

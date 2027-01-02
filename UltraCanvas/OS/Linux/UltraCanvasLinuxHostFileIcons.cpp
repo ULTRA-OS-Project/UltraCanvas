@@ -15,8 +15,6 @@
 // So this file is the naming rules and nothing else: both halves of the work
 // are somebody's existing job. A machine with no icon theme installed answers
 // nothing, and the file display keeps its own drawn icons.
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 #include "UltraCanvasHostFileIcons.h"
 #include "UltraCanvasDesktopEntry.h"

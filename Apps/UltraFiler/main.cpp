@@ -4,19 +4,6 @@
 // + media preview (UltraCanvasMediaViewer) in a Windows Explorer style window.
 // One copy per user: a second start hands its folder to the running copy,
 // which opens it in a new tab, and quits (UltraCanvasSingleInstance.h).
-// Version: 0.18.0 - a file opens its folder with the file selected
-// Version: 0.17.0 - several folders on the command line open in a tab each (UltraFiler.desktop's %F)
-// Version: 0.16.0 - iOS: the body is ultracanvas_app_main, called by the framework's
-//                  main() once UIKit has launched (OS/iOS/UltraCanvasiOSMain.mm)
-// Version: 0.15.0 - VideoFX registered with FileLoader where it is built: the preview's
-//                  Repair of a damaged MP4 / MOV and a video's Save as, on FFmpeg
-// Version: 0.14.0 - --ram-disc: the RAM disc is shown, or the New RAM disc
-//                  dialog when there is none - also handed to a running copy
-// Version: 0.13.0 - one UltraFiler per user: a second start's folder opens in
-//                  a new tab of the running copy; the elevated helper never
-//                  claims
-// Version: 0.12.1
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include <cstdlib>
@@ -56,8 +43,6 @@
 
 using namespace UltraCanvas;
 
-static UltraCanvasApplication* g_app = nullptr;
-
 // ===== ERROR HANDLING =====
 static void HandleFatalError(const std::string& error) {
     debugOutput << "FATAL ERROR: " << error << std::endl;
@@ -69,10 +54,8 @@ static void HandleFatalError(const std::string& error) {
 
 // ===== SIGNAL HANDLERS =====
 #ifdef __linux__
-static void SignalHandler(int signal) {
-    debugOutput << "\nReceived signal " << signal << " - shutting down gracefully..." << std::endl;
-    if (g_app) g_app->RequestExit();
-    std::exit(EXIT_SUCCESS);
+static void SignalHandler(int) {
+    UltraCanvasApplicationBase::RequestExitFromSignal();
 }
 #endif
 
@@ -155,7 +138,6 @@ int main(int argc, char* argv[]) {
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;   // the running copy shows it
 
     UltraCanvasApplication app;
-    g_app = &app;
 
 #ifdef __linux__
     signal(SIGINT, SignalHandler);

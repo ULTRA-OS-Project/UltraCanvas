@@ -41,6 +41,12 @@ struct German {
                    "  \"the service is limiting requests - {0} ({1})\": \"der Dienst drosselt - {0} ({1})\",\n"
                    "  \"no server was found under this name\": \"kein Server unter diesem Namen\",\n"
                    "  \"not found\": \"nicht gefunden\",\n"
+                   "  \"access was refused\": \"Zugriff verweigert\",\n"
+                   "  \"the file could not be written on this computer\": \"Datei nicht schreibbar\",\n"
+                   "  \"the server answered with HTTP {0}\": \"der Server antwortete mit HTTP {0}\",\n"
+                   "  \"no answer\": \"keine Antwort\",\n"
+                   "  \"the sign-in was declined in the browser\": \"im Browser abgelehnt\",\n"
+                   "  \"the sign-in was refused: {0}\": \"die Anmeldung wurde abgelehnt: {0}\",\n"
                    "  \"{0} - the server said \\\"{1}\\\"\": \"{0} - der Server sagte \\\"{1}\\\"\",\n"
                    "  \"the server said \\\"{0}\\\"\": \"der Server sagte \\\"{0}\\\"\" }\n";
         UltraLocalisation::SetFolders(UltraCanvas::PathToUtf8(root), "");
@@ -144,4 +150,48 @@ TEST(localised_plain_message_is_shown_as_it_is) {
     r.message = "changed after";
     r.localMessage.clear();
     REQUIRE_EQ(r.ShownMessage(), std::string("changed after"));
+}
+
+TEST(localised_access_refused_by_the_server_or_by_this_computer) {
+    German german;
+    REQUIRE_EQ(UltraNet_ResultText(Failed(UltraNetResultCode::AccessDenied, "denied")).local,
+               std::string("Zugriff verweigert"));
+    REQUIRE_EQ(UltraNet_ResultText(Failed(UltraNetResultCode::AccessDenied,
+                                          "cannot create output file: /x")).local,
+               std::string("Datei nicht schreibbar"));
+}
+
+TEST(localised_bare_http_status_is_translated_a_services_own_words_stay) {
+    German german;
+    REQUIRE_EQ(UltraNet_ResultText(Failed(UltraNetResultCode::HttpError, "HTTP 503")).local,
+               std::string("der Server antwortete mit HTTP 503"));
+    REQUIRE_EQ(UltraNet_ResultText(Failed(UltraNetResultCode::HttpError, "HTTP 503 - maintenance")).local,
+               std::string("HTTP 503 - maintenance"));
+}
+
+TEST(localised_failure_text_is_never_empty) {
+    German german;
+    REQUIRE_EQ(UltraNet_FailureText(Failed(UltraNetResultCode::HostNotFound, "Could not resolve host")),
+               std::string("kein Server unter diesem Namen"));
+    REQUIRE_EQ(UltraNet_FailureText(Failed(UltraNetResultCode::Unknown, "")), std::string("keine Antwort"));
+    // An async request has no result: its response says what went wrong.
+    UltraNetResponse response;
+    response.transferCode  = UltraNetResultCode::HostNotFound;
+    response.transferError = "Could not resolve host: nas";
+    REQUIRE_EQ(UltraNet_FailureText(response), std::string("kein Server unter diesem Namen"));
+}
+
+TEST(localised_sign_in_text_talks_of_the_sign_in) {
+    German german;
+    REQUIRE_EQ(UltraNet_SignInText(Failed(UltraNetResultCode::AuthenticationFailed,
+                                          "authorization denied: access_denied")),
+               std::string("im Browser abgelehnt"));
+    REQUIRE_EQ(UltraNet_SignInText(Failed(UltraNetResultCode::AuthenticationFailed,
+                                          "token endpoint error: invalid_client - unknown")),
+               std::string("die Anmeldung wurde abgelehnt: invalid_client - unknown"));
+}
+
+TEST(localised_english_keeps_the_transports_words) {
+    REQUIRE_EQ(UltraNet_FailureText(Failed(UltraNetResultCode::HostNotFound, "Could not resolve host: nas")),
+               std::string("Could not resolve host: nas"));
 }

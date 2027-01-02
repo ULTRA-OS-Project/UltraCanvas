@@ -28,10 +28,6 @@
 // Runs headless: the image element renders into an offscreen context whose
 // pixels are read back; focus moves in a window with nothing native behind
 // it; the rest is plain state.
-// Version: 1.2.0 - a press the image does not use goes on to its parent
-// Version: 1.1.0 - radios added checked, and the toggles' keyboard focus
-// Version: 1.0.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"

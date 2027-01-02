@@ -1,3 +1,472 @@
+#### 2027-01-02 *0.9.841*
+- **`.ppt`: stars, ribbons, curved arrows, waves and scrolls keep their adjust
+  values.** A star's inner corners (4, 8, 16, 24 and 32 points), a ribbon's
+  middle band (ribbon, ribbon2 and the curved ellipse ribbons, with their
+  curve's depth), a curved arrow's body and head (right, left, up, down), a
+  wave's height and sideways shift (wave, double wave) and a scroll's roll
+  (vertical, horizontal) are read from MS-ODRAW's adjust values as
+  DrawingML's, so they are drawn - and written to `.pptx` / `.odp` - as the
+  deck shows them, not at the preset's defaults.
+
+#### 2027-01-02 *0.9.840*
+- **Damaged Word files no longer crash or stall the program that opens them.**
+  The readers of .docx and of the .doc of Word 97-2003 are now fuzzed: fed
+  damaged files by the hundred thousand, and a few thousand in every build.
+  What that found, and what reading on from there found, is fixed.
+  - **.doc:** a page of formatting was read past the end of the file, and a
+    file of 1 KB could ask for 34 GB. Groups inside groups, notes that share
+    one text, styles based on one another by the thousand and fields inside
+    fields each filled the memory, overflowed the stack or took seconds.
+  - **.docx:** a list level or a column span of 2147483647 asked for gigabytes,
+    as did a very long link or header that many parts of the document have a
+    copy of. A text of a million spaces took seconds, and a hundred tables
+    inside one another could overflow a thread's stack.
+  - Documents read as before. The limits are far past what Word writes: nine
+    list levels, 1024 columns to a cell, 8 KB for a link's target, 40 tables
+    inside one another.
+- **For code:** `BuildTableGrid` keeps a table's grid in proportion to its
+  cells: one that claims a vast grid gets fewer columns, and `OriginOf` is
+  false for a cell past them. `kRichTableMaxColumnSpan` is the widest span a
+  reader takes from a file.
+- **For tests:** `DocxReaderFuzz` and `DocReaderFuzz` in `Tests/Fuzz`, their
+  seeds written as the file's parts one after the other (`FuzzParts.h`), so a
+  mutation lands in the document and not in its zip.
+
+#### 2027-01-02 *0.9.839*
+- **Auto-correct no longer changes the first words of a text in another
+  language.** With the English dictionary in use, a German text that began with
+  *danke* or *bitte* got *dance* or *bite*: that a text is in another language
+  was known only after three unknown words. Where languages are detected
+  (`SpellLanguageDetectionOptions::enabled`), a word that another installed
+  dictionary knows now stays as typed while the text has no more than
+  `minimumWords` words.
+- **The language of a short text is found as it is typed.** A search for the
+  language that ran while a word was half written found none, and was not
+  repeated until the text had grown by half, so a short message could stay
+  marked as misspelled from end to end. It is now repeated once that word is
+  whole.
+- **The mouse pointer in a screen capture.** `UltraCanvasDesktopShell::CaptureScreenArea`
+  takes `withPointer`, and `CanCapturePointer()` says where that works: Windows,
+  macOS, X11 with XFixes, Wayland compositors with `wlr-screencopy` (labwc, Sway,
+  Hyprland). On those compositors the area is now copied from the compositor into
+  memory instead of cropped out of the portal's screenshot file.
+- **Recording what the computer plays.** `AudioCaptureConfig::source =
+  AudioCaptureSource::SystemOutput` records the default output instead of a
+  microphone, on Windows and on Linux with PulseAudio or PipeWire;
+  `UltraCanvasAudioDevices::CanCaptureSystemOutput()` says whether it can.
+- **All microphones, all cameras, switched off and on.** `ReadAudioInput` /
+  `SetAudioInputsMuted` and `ReadCameras` / `SetCamerasOff` in
+  `UltraCanvasDesktopShell`, on Linux and Windows. A camera's switch may ask for
+  the administrator's password on Linux, so call it off the UI thread.
+- **VideoFX: a recording with a sound track.** `VideoFXFrameRecorder::PushAudio`
+  takes interleaved float samples beside the frames; AAC in MP4 and Matroska,
+  Opus in WebM.
+- **`UltraVault::DeviceKeyVault::ListNames()` lists what an application's vault holds, by name.** An application could only ask for an account it still knows, so the secrets of one it had forgotten stayed in the vault for good. Another module's entries in the same file are not listed.
+
+#### 2027-01-02 *0.9.838*
+- **Why a network call failed is said in the person's language in more cases**:
+  a refused access, a file on this computer that cannot be read or written, a
+  bare HTTP status, an answer that is too large, a protocol that is not
+  installed, a new or changed SSH key (`UltraNet_ResultText`).
+- **`UltraNet_FailureText(result)`** is that reason as one string that is never
+  empty, **`UltraNet_FailureText(response)`** the same for an async request, and
+  **`UltraNet_SignInText(result)`** is the one for a sign-in in the browser.
+  `UltraNetResponse::transferCode` is new: the code that goes with
+  `transferError`, which had only English words.
+- The proxy test and a document that is fetched from a web address use them.
+- **The open and save dialogs of the audio and video players and recorders, and
+  those `UltraCanvasFileLoader` gives a title, are in the person's language** -
+  the title and the file types.
+- **A file type names its pattern once.** A description that already held it came
+  out twice ("MP4 video (*.mp4) (*.mp4)"): `FileFilter::ToDisplayString()` adds
+  the pattern only to a description that has none.
+
+#### 2027-01-02 *0.9.837*
+- **Windows: a crash report says which thread crashed and what the others were doing.** A crash in code that is right is often another thread's doing - it closed or freed what this one was reading - and the report showed the crashed thread alone. It now names it (the interface's, or a background one, with its name) and says where every other thread was: at work, waiting, or crashed in the same moment.
+  - The whole report is also written as text, `<app>-<date>-<time>-<pid>.txt` beside the crash dump, with up to 48 callers of every thread. The message box keeps to what fits on a screen.
+  - The call stack in the box reaches the program's own functions: past ten callers it goes on with the program's own ones. A crash in FreeType ended inside Pango before, sixteen callers down, without the function that drew the text.
+  - Threads that crash in the same moment make one report. Their reports went through the same buffers to the same file before, and the program could hang.
+- **An application no longer crashes when it draws text on two threads at once.** ChatCube ended in an access violation in `libfreetype-6.dll` while its file dialog was being resized: the dialog's thumbnail workers drew document pages while the window measured its labels. Cairo keeps ten font files open for the whole process, and to open another it can close one that a second thread is about to read.
+  - Text is now laid out, drawn and freed by one thread at a time (`TextEngineLock`), and the UI thread goes before the workers. This covers every application with a file dialog, a file list with thumbnails, or any other worker that draws text.
+  - `FillText` and `StrokeText` leave the context's font as it was.
+  - `TextRenderThreadsTest` draws with more font files than cairo keeps open, on threads that come and go, and through SVG drawings with text.
+
+#### 2027-01-02 *0.9.836*
+- **Slides: every preset shape as the standard draws it, with its own adjust values.**
+  New `UltraCanvasDrawingMLPresets.h`: DrawingML's 187 preset shapes worked
+  out from ECMA-376's definitions (`presetShapeDefinitions.xml`, compiled in
+  by `scripts/generate_drawingml_presets.py`) for a shape's size and adjust
+  values - its paths (filled, shaded darker or lighter, stroked) and its text
+  rectangle. `RenderPptxSlide` / `DrawPptxSlide` draw every preset shape with
+  it - stars, callouts, ribbons, action buttons, curved arrows, gears,
+  clouds, brackets and the rest now have their real outlines instead of
+  rough ones or a box, a can's top and a cube's sides are shaded - and lay
+  out every preset's text in its text rectangle (a star's, a callout's box,
+  a chevron's, not only the dozen listed before).
+- **Decks keep a shape's adjust values** (`PptxShape::adjustValues`): a
+  rounded rectangle's corner, an arrow's head and shaft, a callout's tail, a
+  connector's bend are drawn where the file puts them, not at the preset's
+  defaults. The `.pptx` reader and writer read and write `a:avLst`; the
+  `.odp` reader takes LibreOffice's `draw:modifiers` of an `ooxml-<preset>`
+  shape; the `.odp` writer writes a preset as LibreOffice does - its name,
+  its adjust values, its exact outline, shaded parts and text area, its mirroring - so a deck saved as
+  `.odp` keeps its presets (before, they became freeforms of their rough
+  outline); the `.ppt` reader turns MS-ODRAW's adjust values of the shape
+  types whose features match (rounded rectangles, triangles,
+  parallelograms, hexagons, octagons, crosses, pentagon arrows, chevrons,
+  block arrows, wedge callouts) into DrawingML's.
+
+#### 2027-01-01 *0.9.835*
+- **One set of corners.** Buttons, fields, dropdowns, spinners, date and time
+  pickers, tag inputs and segmented controls stand in a form with the same
+  corners, 4 px; they had 0, 3, 4 and 5. Menus, opened lists, tooltips, dialogs
+  and cards have 8 px, checkboxes, swatches and the highlight of a row 3.
+  - The person's *Corners* (UOS-Settings > Appearance > Look, `corners=` in
+    `Appearance.conf`) now shapes all of them: *Square* is 0, *Round* 8, 12 and
+    5 px, at once, in every running application.
+  - A dropdown, a text field, an auto-complete and a spinner draw the radius
+    their styles declare; it was read by nobody. A spinner's field and buttons
+    are one frame.
+  - A list opened by a dropdown, an auto-complete or a font list is a panel
+    like a menu's, with room round its rows.
+- **One line round what has the keyboard.** 2 px, along the control's own
+  corners, in the theme's focus colour; it was 1 px on fields and pickers, a
+  second square frame inside a dropdown, half transparent on checkboxes. A
+  segmented control, which took the keyboard and did not say so, shows it, a
+  date and a time picker do while their field is typed in, and a dialog's main
+  button keeps a pixel between the line and its face of the same colour.
+- **One height for the rows of an opened list.** Dropdown, auto-complete, font
+  list and menu have 28 px at 12 pt, growing with the text; they had 24, 26 and
+  28, and a menu opened from a menu bar the bar's 32.
+- A segmented control's border lies inside it; half of it was cut off.
+- **For code:** `cornerRadius` and `borderRadius` of a style are
+  `ThemeRadius::Control`, `Surface` or `Mark` unless a number is set; read them
+  through `ThemeCorners`. An `itemHeight` of 0 is the theme's row; read it
+  through `RowHeight()`. `UltraCanvasControlFrame.h` (`DrawControlFrame`,
+  `DrawFocusLine`) draws the frame and the line, and
+  `UltraCanvasListView::SetOpenedLook` an opened list's panel.
+  `CheckboxStyle::Standard` follows `cornerRadius` too.
+- `scripts/check_ui_reuse.py` finds a style whose corners start at a number and
+  a focus line stroked by hand; `ControlShapeTest` measures both.
+- **A damaged Word file could fill the memory of the program that opened it.**
+  An arc in a drawn shape (`a:arcTo`) is drawn as one curve for every quarter
+  turn, and the file's angle had no limit: a .docx of 1 KB could ask for
+  thousands of millions of curves, or for more than an `int` counts
+  (undefined). An arc of more than two turns is now drawn once round plus what
+  is left over: the same ellipse, ending at the same place, so what follows it
+  stays where it was. One up to two turns is drawn as before. It is the fault
+  the OpenDocument Drawing reader had.
+- **ChatCube Direct: the history from another device comes whole.** A
+  linked device could report it as finished with the older messages of a
+  chat missing:
+  - `HandleHistoryAnswer` gave the pending question up before it had written
+    down where the chat goes on. The worker, woken in between, asked for the
+    same page again, and the second answer - which does not get on - ended
+    the chat. Nothing is asked now while an answer is written down, and a
+    chat goes on from the place that was asked for.
+  - An answer to `UltraIMHistoryScope::Recent` that came after `Everything`
+    was asked for could end the first chat for both. An answer now counts
+    only for the request it belongs to.
+
+#### 2027-01-01 *0.9.834*
+- **What changed in a source file is kept beside it, in `FileHistory/`, not in its head.** Every change used to write a `// Version:` line at the top of each file it touched, so any two pull requests that touched one file conflicted there. A change now adds one small file of notes, `FileHistory/pending/<change>.md`; the numbers and dates are added on `main`, as for the changelogs.
+  - `scripts/file_history.py` shows a file's history, writes a note, and checks both; it replaces `scripts/check_version_history.py`.
+  - `scripts/merge_main.py` turns the lines an older branch wrote into such notes.
+
+#### 2027-01-01 *0.9.833*
+- **A DuckDB cursor whose query fails says why, and never that it was
+  cancelled.** DuckDB 1.5 stops its other workers with the connection's own
+  interrupt when a row cannot be computed, and a reader that looked at that
+  moment was told "Interrupted!", the error lost: one failing query in twenty,
+  reported as `Cancelled`, so an export or a comparison in UltraDBAdmin ended as
+  if someone had stopped it. The driver takes an interrupt nobody asked for as
+  a failed query and runs it again, its rows dropped, to read the error; one
+  that took more than five seconds to fail answers that the reason is lost.
+- **A damaged LibreOffice drawing could fill the memory or stop the program
+  that opened it.** An arc in a custom shape (the enhanced path's `G`) is
+  drawn as one curve for every quarter turn, and the file's angle had no
+  limit: 1e10 degrees made more than a hundred million curves, and 1e14
+  degrees are more quarter turns than an `int` counts (undefined; found by the
+  fuzzer on `main`). An arc of more than two turns is now drawn once round
+  plus what is left over (`BoundedSweep`): the same ellipse, ending at the
+  same place, so what follows it stays where it was. One up to two turns is
+  drawn as before.
+  - The same conversion without a check, in the same reader
+    (`UltraCanvasODGReader.cpp`): a picture fill with tiles of 1e-13 cm (now
+    stretched, with the note it already gave for too many tiles) and a hatched
+    shape of 1e308 cm (now without its lines). An arc of 1e308 degrees, which
+    is no number any more in radians, is left out.
+
+#### 2027-01-01 *0.9.832*
+- **DXF import: a page the file declares off the origin is its own again.**
+  The reader measures a drawing under a plain flip and then compares it with
+  the page `$EXTMIN` / `$EXTMAX` declare, but it had set `$EXTMIN` to zero
+  before measuring, so the declared page was compared from the origin. A page
+  from (100, 100) was taken as starting at (0, 0), with the drawing 100 units
+  in; a page from (1000, 2000), or below the origin, was refused and the
+  drawing's own outline used. The declared corner is now kept aside and
+  compared. `media/vector/DXF/women-body.dxf` now gets its declared
+  18.85 x 26.67 cm page.
+- **DXF import: what a limit cut short has a warning line of its own.** An
+  INSERT array past 4096 cells, the block reference budget, a block nested too
+  deep or inside itself, and a polyface past 200,000 faces were listed under
+  "unsupported entity types skipped". They are now reported as
+  `DXF import: limits reached: ...`; the unsupported line names only what the
+  reader does not read.
+- **An SVG picture in a .docx, .xlsx or .pptx file showed nothing in Excel,
+  Word or PowerPoint before 2016, or in other programs that draw no SVG.**
+  The writers kept only the SVG, which the picture named directly. Now they
+  keep it as Office does: a PNG copy, which the picture names and every
+  program draws, and the SVG in the picture's extension (`asvg:svgBlip`),
+  which Office 2016 and later draw instead.
+  - In a sheet or a slide the copy is drawn as large as the picture is shown,
+    at 192 pixels an inch; in a document, at its own size at that density
+    and at least 1,024 pixels on its longer side.
+  - The readers take the SVG where a picture's extension names one, so a
+    file read and saved again keeps one SVG and one copy; where the SVG's part
+    is missing, they read the PNG.
+  - `OfficeSvgPngCopy` (`UltraCanvasOfficeClipboard.h`) draws the copy;
+    `DrawingMLSvgBlipExtension` and `DrawingMLSvgBlipRelId`
+    (`UltraCanvasDrawingML.h`) write and read the extension.
+
+#### 2027-01-01 *0.9.831*
+- **UltraCanvasMediaViewer: files iCloud has not put on the device (iOS).**
+  A folder's files that iCloud keeps only as a hidden `.Name.icloud`
+  stand-in are in the viewer's list under their own names, so the arrow
+  keys, a swipe and the slideshow reach them. The one reached is downloaded
+  under the loading ring (`name · loading` in the info bar) and shown when
+  it is here; one that cannot come says why. Neighbours are not fetched
+  ahead, and the slideshow waits for a file on its way. `GetLoadingPath()`
+  names the file while it downloads, and `onFileDownloaded` tells a host
+  that lists the folder when a file has come.
+
+#### 2027-01-01 *0.9.830*
+- **UltraIM: the history from another device is the owner's to give**
+  (plug-in interface 32). `UltraIMHistoryState::asks` lists the account's
+  devices that ask this one for the messages from before they were linked
+  and wait (`UltraIMHistoryAsk`), `UltraIM_AnswerHistoryAsk` is the owner's
+  answer, and on the device that asked `awaitsApproval`, `approvalDeviceId`
+  and `refused` say where that stands. ChatCube Direct gives what was
+  written since a device was linked whenever it asks, and what was written
+  before unasked only on the main device, to a device it linked a moment
+  ago - see `Docs/Modules/UltraIM/README.md`.
+
+#### 2027-01-01 *0.9.829*
+- **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
+- `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.
+- `RenderMeshFramed` (UltraCanvasModelRaster.h): a view of a 3D model enlarged and centred until the model as seen fills the picture, where the viewer's framing goes by the sphere around it and leaves a flat or long model small.
+- Drawings rendered on worker threads take one shared turn (`LockVectorDrawing`), whether the file manager's thumbnails or `LoadPicture` asks.
+- **Office pictures and the profile picture: any file that can be looked at** -
+  `LoadOfficePicture` reads drawings, layered images, a PDF's first page and 3D
+  models besides the bitmap types, stored as PNG, or as JPEG where the PNG would be
+  large (`UltraCanvasFileLoader::LoadPictureAs`). `IsOfficePictureFile` names them,
+  so a document and a slide take them dropped and pasted too; a PDF is still a
+  document to open. `UltraCanvasProfilePicture` offers them all and draws them for
+  its crop dialog.
+  - `LoadOfficePictureInBackground` and `UltraCanvasFileLoader::LoadInBackground`:
+    the file read on a worker thread, the picture handed over on the UI thread.
+- `LoadOfficePicture`: a camera's raw file is converted; it was kept as the TIFF it
+  starts like, which no office program shows.
+- **Clock design `Lcd`** (`GaugeClockDesign`, id `lcd`): a digital watch's dark
+  segments on a grey-green display - the twelfth design of `SetClockDesign`.
+- `SevenSegments` is readable at a taskbar's 44 pixels: a lighter red, the
+  segments on whole pixels, the unlit ones left out, PM as a dot.
+- **FileLoader: any file as a picture file its receiver shows** - `UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, error)` gives a picture for a mail, a website, a post or an AI model in one of the few types it takes: a file of such a type byte for byte (an animated GIF stays one), anything else - HEIC, TIFF, a drawing, a PDF's first page, a 3D model - as PNG or JPEG, within the pixels and the bytes the receiver allows. What a file is, its bytes say, not its name.
+- **The box of a text in a vector drawing is as tall as the lines of its fonts,
+  the capitals in its middle.** `VectorText::GetBoundingBox` took a line as 1.2 of
+  the size, 1.0 of it above the baseline, in every font. The renderer now measures
+  the line with the width (`VectorStorage::TextRunMeasurer` fills a
+  `TextRunExtent`): the font's descent below the baseline, and as much above its
+  capitals. A letter that reaches past that, a capital with two accents, makes the
+  box taller, so it is not left out where only that part is in view. An empty line
+  has its height, and a program with the model and no renderer keeps the estimate.
+
+#### 2027-01-01 *0.9.828*
+- **The callbacks of `UltraCanvasVideoRecorderElement` come on the UI thread.**
+  `onError`, `onSaved` and the state changes came on the camera's own thread,
+  so an application that changed a label there, as the demo app and
+  UltraAuthenticator did, could crash when a camera failed.
+- **`UltraCanvasVideoRecorder` reports a camera that fails while it opens
+  once**, from `Open` on its caller's thread, not a second time from the
+  camera's.
+- **The camera list of `UltraCanvasVideoRecorderElement` in the person's
+  language.** "Default camera", "(default)" and "No camera found" were always
+  English. The selector is wider on a wide bar, so a longer camera name is
+  shown whole. `GetCameraLabel` returns the text by value.
+- **`Otp::Result::problem`** says what is wrong with a setup code or key
+  (`NotOtpAuth`, `MigrationUri`, `SecretNotBase32`, `SecretTooShort`), so that
+  an application can tell the person in their language; `message` stays the
+  English text for a log.
+- **A form with a note of several lines is as tall as it needs to be.** A
+  dialog asks a form for its height before it gives it its width, and the grid
+  under the form (`display: grid` with `fr` columns) counted a wrapping text as
+  one line then. The form came out too short, and its last field was cut off
+  or lay under what follows. It counts the lines at the width it will have. The
+  same holds for hints under a field, cards in equal columns and grids in HTML
+  pages.
+- **The password checklist and the strength meter were unreadable in a dark
+  look.** `UltraCanvasPasswordRuleLegend` and
+  `UltraCanvasPasswordStrengthMeter` never read the theme: dark grey text on a
+  dark panel, and a nearly white empty track. Both now follow it as every other
+  element does (`PasswordRuleLegendConfig::FromTheme`,
+  `StrengthMeterConfig::FromTheme`, `ApplyTheme`) - ink for the text, the
+  theme's red for an unmet rule, a quiet grey track; the colours of the
+  strength levels stay. A `SetConfig` that only sets the style or the sizes
+  keeps them following, one that chooses a colour stops it. The meter in
+  UltraPassword's vault and entry dialogs changes with it.
+- **DemoApp, *Text Input*: the page in a dark look.** The *Filter / Search* box
+  was white, with the typed text white on it; the text areas' frames were
+  brighter than the other fields'. They take the theme's field colours now, and
+  the *Search* button its accent.
+- **The password strength meter's text shows.** `UltraCanvasPasswordStrengthMeter`
+  drew "Weak (45%)" below its own edge in every meter lower than bar and text
+  together, so it was never seen. The text stands under the bar where there is
+  room, beside it in a low meter, and is left out where there is none
+  (`LayoutBar`); `GetContentHeight()` says how high the meter has to be for
+  the text under the bar. The round meter keeps its word inside the element
+  too. The words are translated ("Schwach", "Gut"); `GetStrengthLabel()` and
+  `onStrengthLevelChanged` keep the English ones. `SetStrength` brings the
+  word and the colour of its strength, not only the length of the bar.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the viewer, the
+  slide show, a diagram or a drawing.** Switching the keyboard layout with
+  Super+Space started or stopped the media viewer's slideshow, turned the page
+  of a presentation, folded the selected branch of a mind map or a repository
+  tree, clicked the selected cell of a performance matrix or a matrix diagram
+  (which changes the cell where it can be edited), took the whole screen in
+  the screen area picker, and gave UltraPaint's and ArtCreator's canvas the
+  hand that moves the page. With one of the three held, Space now goes on to
+  whoever the shortcut belongs to, as it does on buttons, lists and text
+  fields; Space alone works as before.
+  - In a slide show, Shift, Ctrl, Alt or Super pressed by itself no longer
+    counts as "any key" either: it ended a running transition, brought a black
+    or white screen back to the slide, and forgot a slide number half typed.
+- **Space scrolls an HTML page in the media viewer.** It started the
+  slideshow instead, and the page (an e-mail message or a saved web page as
+  well) stayed where it was. Space goes one page on and Shift+Space one back,
+  as in a browser; while a slideshow plays, Space still pauses it. The
+  slideshow button and its menu entry no longer say "(Space)" where the key is
+  not theirs - on such a page, and on a spreadsheet, where it never was.
+- **The media viewer goes on to the next clip on the UI thread when a video
+  ends.** With Auto-replay or in a slideshow, the end of a clip was handled on
+  the decoder's own thread: the viewer changed its window from there and closed
+  the decoder that was still reporting, which can end the program or leave it
+  hanging. What `UltraCanvasVideoPlayerElement` reports (`onEnded`) comes on the
+  UI thread now, so a listener may load the next clip or destroy the player. An
+  end that is no longer about the clip that is loaded does not come.
+
+#### 2027-01-01 *0.9.827*
+- **UltraIM: `UltraIM_CancelRecovery` gives up a recovery on the computer that
+  asked for it.** A recovery by the phone number is kept on disk while it
+  waits, and only the account's own devices could stop it. Provider plug-ins
+  have to be rebuilt (ABI 30: `IUltraIMProviderPlugin::CancelRecovery`).
+- **UltraIM: a phone number confirmed only with a paid plan, and an account
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.21.0).
+  `UltraIM_ShowPlanPass` hands a service the pass that says the account's
+  owner pays for a plan - a provider only carries it; the profile says
+  `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's
+  confirmed phone number in place of the address
+  (`UltraIMRecoveryChallenge::byPhone`, `waitSeconds`): the service hands the
+  account over only so long after the texted link was confirmed, the provider
+  keeps such a recovery across restarts (`UltraIM_GetPendingRecovery`), and
+  every device signed in to the account is told (`ProfileChange`,
+  `UltraIMAccountProfile::recoveryWaitingUntil`) and can stop it
+  (`UltraIM_StopRecovery`). See ChatCube's changelog for why.
+- **UltraCloud: `CloudService::GetPlanPass`** (`IPlanPassProvider`). A pass,
+  signed by the storage's service, that says an account pays for a plan and
+  vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
+  /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
+- **ChatCube Direct 0.22.0 solves a relay's puzzle before it gets an ID**
+  (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
+  UltraShield) that was asked for many IDs from one network answers `POST
+  /v1/register` with `428 puzzle_required`; the provider finds the nonce whose
+  `SHA-256(SHA-256(challenge) || nonce)` starts with the bits asked for, on
+  its worker thread, and registers again with it - once, for at most 32 bits,
+  and not past a shutdown. No change to the plug-in interface.
+- **OAuth callback 1.0.1** (`Server/OAuthCallback`): its rate limiter counts
+  by the address the proxy appended to `X-Forwarded-For` (the last), not by
+  the first, which the caller writes and could change with every request.
+- **A window that follows its content stopped doing so on X11.** With
+  `WindowConfig::autoResizeToContent`, the window manager's late report of the
+  size before the window's own resize was taken for a person dragging it, so
+  the next, taller content was cut off - the QR code in ChatCube's sign-in
+  windows. Such reports are now told apart (`UltraCanvasWindowBase::
+  HandleResizeEvent`). A size the window manager refuses is asked for a few
+  times and then given up.
+
+#### 2026-12-31 *0.9.826*
+- **UltraCanvas Demo: the About window fits a small screen.** A phone gives
+  the window its whole screen, whatever size it asked for; on one turned on
+  its side (or simply short) the OK button lay below the bottom edge, with
+  nothing to scroll. The text now scrolls above the OK button, which stays
+  in view, and its lines wrap to the window's width instead of being cut
+  (the dividers are as wide as the window, not 600 px).
+  - `UltraCanvasDemo --audit-layout` audits the About window as well
+    (`--audit-page about-window`): at its desktop size and at two a phone
+    gives it, 640x320 and 320x640, nothing may be cut and the OK button must
+    lie wholly inside the window - with texts 40% longer too (`--pseudo-loc`).
+  - The emulator test (`scripts/android-emulator-smoke.sh`) starts the demo
+    with its About window twice: once the display is turned on its side
+    while the window is open - both windows on the surface are resized in
+    place - and once it stays upright. A button not wholly on the screen
+    fails it (it pressed the back button instead before).
+- **Android desktop mode says in logcat what a window became**:
+  `desktop window '<title>': minimized | maximized | restored`,
+  `desktop window '<title>' closed, N window(s)`, and where the buttons of the
+  focused window's title bar are (`desktop title bar of '<title>': minimize
+  at X,Y maximize at X,Y close at X,Y px`, written when they moved).
+  `scripts/android-mobilepc-smoke.sh` uses them: with the desktop on the
+  phone's own screen it taps maximize twice, minimize, and close on the
+  window that then has the focus, and requires each to happen. The title
+  bar's buttons, which did nothing on Android until 0.9.662, had only a
+  Linux test.
+- **A window on a small screen can be closed.** The emulator test above found
+  three more faults in windows on a phone's 320-point screen, all in the
+  framework:
+  - **A long title squeezed the title bar's buttons.** The title asked for
+    its text's width and the buttons gave way: each a few points wide, and
+    past the bar's right edge. `UltraCanvasEmbeddedWindowFrame` now gives the
+    title what the buttons leave; the buttons keep their size.
+  - **Windows kept their place from the bigger output.** Cascaded on a TV,
+    they lay half past the phone's right edge when the desktop moved there,
+    their close buttons out of reach, and a window opened on the phone was
+    centred with the size it had asked for, not the one it got.
+    `UltraCanvasEmbeddedWindowManager` now puts a window it places wholly in
+    the work area where it fits, and brings every window onto the output when
+    `SetOutputSize` changes it; one too big to fit (UltraPaint's and
+    ArtCreator's smallest size is 900 points wide) has its title bar at the
+    top and its right end - the buttons - on the screen. A window re-maximized
+    into a new work area keeps the rectangle it is restored to (it was
+    replaced by the old maximized one).
+  - **A modal dialog's title bar was dead.** While a modal window is open the
+    application swallows every press not aimed at it - and with an embedded
+    window manager its title bar is a window of its own: the dialog could
+    not be closed by its close button, nor moved (MobilePC's question about
+    the phone's files). `UltraCanvasApplicationBase::WindowDecoratedBy` says
+    whose title bar a window is (the Android backend answers from its desktop
+    mode), and a modal window's own title bar is no longer blocked.
+  - `Tests/EmbeddedWindowFrameTest` and `Tests/EmbeddedWindowManagerTest`
+    cover all three.
+  - The emulator test closes a dialog that has the focus by its title bar's
+    close button before it presses the buttons of the window behind.
+- **Text in a drawing measured in millimetres or metres can be read.** Every
+  letter was set on a whole unit of the drawing: with letters 2.5 units high
+  some touched and others stood apart, and with letters half a unit high they
+  all lay on one spot. `VectorRenderer` now puts each letter where its font puts
+  it, at any size; ordinary text is spaced more evenly too. Words of one line,
+  and a centred or right-aligned text, follow the same exact widths.
+- **The box of a text in a vector drawing is as wide as the text is drawn.**
+  `VectorText::GetBoundingBox` took every character as 0.6 of the size: more than
+  twice too wide for "iiii", too narrow for "WWWW", so a text aligned, centred,
+  selected or clicked by its box was off. The renderer now measures each span as
+  it sets it - its font, weight, size and letter spacing - through
+  `VectorStorage::SetTextRunMeasurer`; widths are kept per thread until the fonts
+  change (`GetFontSetGeneration`). A text is measured at one size and its width
+  scaled, so a drawing with thousands of sizes costs no more than one with a
+  few. A program with the model and no renderer keeps
+  the estimate.
+- `IRenderContext::GetOrCreateDocumentTextLayout`: `CreateDocumentTextLayout`'s
+  layout out of the context's cache.
+
 #### 2026-12-31 *0.9.825*
 - **ChatCube Direct: a relay connection closed in the moment it was made was
   not noticed.** The connection is read as soon as it is there, and a close that

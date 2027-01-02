@@ -2,11 +2,6 @@
 // Demonstration of UltraCanvasTimePicker: 24-hour and 12-hour AM/PM fields,
 // optional seconds, minute stepping, min/max constraints and the two popup
 // styles (spinner panel and circular clock-face dial).
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  picker in a wrapping row, every text sized to fit, the
-//                  instructions as a notes card
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -8,8 +8,6 @@
 //   UltraAccount [--service URL]     the account's address (the issuer);
 //                                    https://account.ultraos.eu without it
 //
-// Version: 0.2.0 - the UltraStore portal's account
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/AccountWindow.h"
 

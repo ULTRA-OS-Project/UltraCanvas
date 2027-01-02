@@ -6,8 +6,6 @@
 // icon's size, the pixels the drawing only partly covers (the soft, grey
 // ones a shape half a pixel off leaves), and the panel element that shows
 // both.
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,11 +1,5 @@
 // Plugins/Diagrams/UltraCanvasGourceTree.cpp
 // Gource-style radial tree diagram for storage/filesystem visualization
-// Version: 1.0.4 - the key switch says the keys it ignores (default; -Wswitch)
-// Version: 1.0.3 - the F / Ctrl+E / Ctrl+Shift+C shortcuts match UCKeys letters
-//                  (the lowercase cases beside them were dead and warned)
-// Version: 1.0.2 - a press on empty space (deselect) is the tree's
-// Version: 1.0.1
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGourceTree.h"
@@ -1715,7 +1709,9 @@ bool UltraCanvasGourceTree::HandleKeyDown(const UCEvent& event) {
             return true;
             
         case UCKeys::Space:
-            if (!selectedNodeIds.empty()) {
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (!event.ctrl && !event.alt && !event.meta && !selectedNodeIds.empty()) {
                 ToggleNode(selectedNodeIds.front());
                 return true;
             }

@@ -20,8 +20,6 @@
 //                                       one value is expected gives the cell
 //                                       on the formula's row
 // A value is n:<number>, t:<text>, b:TRUE, e:#N/A or empty; \t \n \\ in texts.
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

@@ -1,10 +1,10 @@
 // Apps/UltraAuthenticator/AccountExport.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AccountExport.h"
 
 #include "Plugins/Documents/UCDCryptoEnvelope.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
 #include <cstring>
@@ -80,11 +80,11 @@ StoreResult SealAccountExport(const std::vector<UltraCryptSecureBuffer>& uris,
                               const std::string& path) {
     if (passphrase.GetSize() == 0) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the export passphrase is empty");
+                                  Tr("Enter the backup passphrase."));
     }
     if (uris.size() > kMaxExportAccounts) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "too many accounts to export");
+                                  Tr("There are too many accounts for one backup."));
     }
 
     // Assemble the payload, seal it, and wipe it — all before returning, so
@@ -95,7 +95,7 @@ StoreResult SealAccountExport(const std::vector<UltraCryptSecureBuffer>& uris,
         if (uri.GetSize() == 0 || uri.GetSize() > kMaxExportUriBytes) {
             WipeVector(payload);
             return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                      "an account URI is empty or too long");
+                                      Tr("The account's details are too long."));
         }
         PutUint16LE(payload, static_cast<uint16_t>(uri.GetSize()));
         const uint8_t* bytes = static_cast<const uint8_t*>(uri.Data());
@@ -114,7 +114,7 @@ StoreResult SealAccountExport(const std::vector<UltraCryptSecureBuffer>& uris,
 
     if (!sealed) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not encrypt the export: " + error);
+                                  TrF("Encryption failed: {0}", error));
     }
 
     // Atomic write, same reasoning as the vault: an interrupted save must not
@@ -125,7 +125,7 @@ StoreResult SealAccountExport(const std::vector<UltraCryptSecureBuffer>& uris,
         std::ofstream out(UltraCanvas::PathFromUtf8(tempPath), std::ios::binary | std::ios::trunc);
         if (!out) {
             return StoreResult::Error(StoreResultCode::IoError,
-                                      "could not create '" + tempPath + "'");
+                                      TrF("The backup could not be written: {0}", path));
         }
         out.write(reinterpret_cast<const char*>(header.data()),
                   static_cast<std::streamsize>(header.size()));
@@ -137,7 +137,7 @@ StoreResult SealAccountExport(const std::vector<UltraCryptSecureBuffer>& uris,
             std::error_code ec;
             fs::remove(UltraCanvas::PathFromUtf8(tempPath), ec);
             return StoreResult::Error(StoreResultCode::IoError,
-                                      "could not write '" + tempPath + "'");
+                                      TrF("The backup could not be written: {0}", path));
         }
     }
 
@@ -150,7 +150,7 @@ StoreResult SealAccountExport(const std::vector<UltraCryptSecureBuffer>& uris,
         std::error_code ignored;
         fs::remove(UltraCanvas::PathFromUtf8(tempPath), ignored);
         return StoreResult::Error(StoreResultCode::IoError,
-                                  "could not save '" + path + "'");
+                                  TrF("The backup could not be written: {0}", path));
     }
     return StoreResult::Ok();
 }
@@ -161,7 +161,7 @@ StoreResult OpenAccountExport(const std::string& path,
     outUris.clear();
     if (passphrase.GetSize() == 0) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the passphrase is empty");
+                                  Tr("Enter the backup passphrase."));
     }
 
     namespace fs = std::filesystem;
@@ -169,15 +169,15 @@ StoreResult OpenAccountExport(const std::string& path,
     const auto size = fs::file_size(UltraCanvas::PathFromUtf8(path), ec);
     if (ec) {
         return StoreResult::Error(StoreResultCode::IoError,
-                                  "could not read '" + path + "'");
+                                  TrF("The backup could not be read: {0}", path));
     }
     if (size > kMaxExportFileBytes) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the file is too large to be a backup");
+                                  Tr("This is not an UltraAuthenticator backup file."));
     }
     if (size < kHeaderSize + UCDCrypto::GetEnvelopeHeaderSize()) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the file is too short to be a backup");
+                                  Tr("This is not an UltraAuthenticator backup file."));
     }
 
     std::vector<uint8_t> raw(static_cast<size_t>(size));
@@ -185,23 +185,23 @@ StoreResult OpenAccountExport(const std::string& path,
         std::ifstream in(UltraCanvas::PathFromUtf8(path), std::ios::binary);
         if (!in) {
             return StoreResult::Error(StoreResultCode::IoError,
-                                      "could not open '" + path + "'");
+                                      TrF("The backup could not be read: {0}", path));
         }
         in.read(reinterpret_cast<char*>(raw.data()),
                 static_cast<std::streamsize>(raw.size()));
         if (!in) {
             return StoreResult::Error(StoreResultCode::IoError,
-                                      "could not read '" + path + "'");
+                                      TrF("The backup could not be read: {0}", path));
         }
     }
 
     if (std::memcmp(raw.data(), kMagic, kMagicSize) != 0) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "this is not an authenticator backup file");
+                                  Tr("This is not an UltraAuthenticator backup file."));
     }
     if (raw[kMagicSize] != kVersion) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "unsupported backup format version");
+                                  Tr("This backup was written by a newer UltraAuthenticator. Update the app to open it."));
     }
 
     const std::vector<uint8_t> header(raw.begin(),
@@ -219,8 +219,7 @@ StoreResult OpenAccountExport(const std::string& path,
         // The envelope refuses to say whether it was the passphrase or the
         // bytes; pass that through rather than guessing.
         return StoreResult::Error(StoreResultCode::AuthenticationFailed,
-                                  "the passphrase is not correct, or the file "
-                                  "has been altered");
+                                  Tr("The passphrase is not right, or the file has been altered."));
     }
 
     // From here the payload is authenticated, but a file sealed by an older or
@@ -229,13 +228,13 @@ StoreResult OpenAccountExport(const std::string& path,
     if (payload.size() < 4) {
         WipeVector(payload);
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the backup contents are malformed");
+                                  Tr("The backup opened, but its contents are damaged."));
     }
     const uint32_t count = ReadUint32LE(payload.data());
     if (count > kMaxExportAccounts) {
         WipeVector(payload);
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the backup declares too many accounts");
+                                  Tr("The backup opened, but its contents are damaged."));
     }
 
     size_t offset = 4;
@@ -244,7 +243,7 @@ StoreResult OpenAccountExport(const std::string& path,
             WipeVector(payload);
             outUris.clear();
             return StoreResult::Error(StoreResultCode::Corrupt,
-                                      "the backup contents are truncated");
+                                      Tr("The backup opened, but its contents are damaged."));
         }
         const uint16_t length = ReadUint16LE(payload.data() + offset);
         offset += 2;
@@ -252,7 +251,7 @@ StoreResult OpenAccountExport(const std::string& path,
             WipeVector(payload);
             outUris.clear();
             return StoreResult::Error(StoreResultCode::Corrupt,
-                                      "the backup contents are truncated");
+                                      Tr("The backup opened, but its contents are damaged."));
         }
         outUris.emplace_back(payload.data() + offset, length);
         offset += length;

@@ -1,9 +1,4 @@
 // Apps/UltraAIApp/UltraAIEndpoints.cpp
-// Version: 0.1.3 - CapabilityTitle
-// Version: 0.1.2 - a colibri endpoint starts colibri when Services > Colibri allows it
-// Version: 0.1.1 - the config folder comes from the framework's settings root
-//                  (UltraCanvasSettingsFolderRoot), every variable read as UTF-8
-// Version: 0.1.0
 
 #include "UltraAIEndpoints.h"
 
@@ -16,9 +11,11 @@
 
 #include <UltraNet/UltraNetCore.h>       // UltraNetResult, UltraNet init
 #include <UltraNet/UltraNetHttp.h>       // UltraNet_HttpRequest, request/response
+#include <UltraNet/UltraNetResultText.h>
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 
@@ -73,6 +70,23 @@ bool ParseCapability(const std::string& id, AICapability& out) {
         if (id == info.id) { out = info.cap; return true; }
     }
     return false;
+}
+
+bool ParseDraftTokens(const std::string& text, std::optional<int64_t>& out) {
+    const size_t from = text.find_first_not_of(" \t");
+    if (from == std::string::npos) { out.reset(); return true; }
+    const std::string digits = text.substr(from, text.find_last_not_of(" \t") - from + 1);
+    int64_t value = 0;
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+    if (error != std::errc{} || end != digits.data() + digits.size() || value < 0 || value > kMaxDraftTokens) {
+        return false;
+    }
+    out = value;
+    return true;
+}
+
+std::string DraftTokensText(const std::optional<int64_t>& value) {
+    return value ? std::to_string(*value) : std::string();
 }
 
 // ===== EndpointStore =====
@@ -174,6 +188,10 @@ bool EndpointStore::Load() {
         e.baseUrl      = obj.Get("baseUrl").GetString();
         e.defaultModel = obj.Get("model").GetString();
 
+        // A number outside the range (a file edited by hand) counts as unset.
+        const JSONValue& draft = obj.Get("draftNumPredict");
+        if (draft.IsNumber()) ParseDraftTokens(std::to_string(draft.GetInteger()), e.draftTokens);
+
         const JSONValue& modes = obj.Get("modes");
         for (size_t m = 0; m < modes.GetSize(); ++m) {
             AICapability cap;
@@ -215,6 +233,7 @@ bool EndpointStore::Save() const {
         obj.Set("provider", e.providerId);
         obj.Set("baseUrl", e.baseUrl);
         obj.Set("model", e.defaultModel);
+        if (e.draftTokens) obj.Set("draftNumPredict", *e.draftTokens);
 
         JSONValue modes = JSONValue::MakeArray();
         // Emit in canonical display order for stable, diff-friendly files.
@@ -264,17 +283,24 @@ UltraAI::TextLLMConfig ToTextLLMConfig(const Endpoint& e) {
     if (e.providerId == "colibri" && UltraAIAppSettings::Instance().colibriAutostart) {
         cfg.providerOptions["autostart"] = true;
     }
+    // Only the providers that speak to an Ollama server: to any other it is an
+    // unknown field, which some refuse the request for.
+    if (e.draftTokens && (e.providerId == "openai" || e.providerId == "qwen")) {
+        cfg.providerOptions["draft_num_predict"] = *e.draftTokens;
+    }
     return cfg;
 }
 
 ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
                               const std::string& apiKey, int timeoutMs) {
+    using UltraCanvas::Tr;
+    using UltraCanvas::TrF;
     ModelInfoFetch out;
 
     std::string base = baseUrl;
     while (!base.empty() && base.back() == '/') base.pop_back();
     if (base.empty()) {
-        out.error = "Set a Base URL first (e.g. https://ai.ultraos.eu).";
+        out.error = Tr("Set a Base URL first (e.g. https://ai.ultraos.eu).");
         return out;
     }
 
@@ -291,26 +317,25 @@ ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
     // A completed HTTP exchange (even a 4xx/5xx) returns true or HttpError; a
     // real transport failure (DNS, TLS, timeout) is anything else.
     if (!result && result.code != UltraNetResultCode::HttpError) {
-        out.error = result.message.empty()
-            ? "Could not reach " + req.url : result.message;
+        out.error = TrF("Could not reach {0}: {1}", req.url, UltraNet_FailureText(result));
         return out;
     }
     if (resp.statusCode >= 400) {
         const bool auth = resp.statusCode == 401 || resp.statusCode == 403;
-        out.error = "Server returned HTTP " + std::to_string(resp.statusCode) +
-                    (auth ? " — check the API key." : ".");
+        out.error = auth ? TrF("The server answered with HTTP {0} — check the API key.", resp.statusCode)
+                         : TrF("The server answered with HTTP {0}.", resp.statusCode);
         return out;
     }
 
     UltraCanvas::JSONParseResult pr;
     JSONValue root = JSON::Parse(resp.GetBodyAsString(), &pr);
     if (!pr.success) {
-        out.error = "Could not parse the server response.";
+        out.error = Tr("Could not read the server's answer.");
         return out;
     }
     const JSONValue& data = root.Get("data");
     if (!data.IsArray()) {
-        out.error = "Unexpected response (no \"data\" array).";
+        out.error = Tr("The server's answer holds no list of models.");
         return out;
     }
 

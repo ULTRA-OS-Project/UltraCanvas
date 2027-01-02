@@ -1,7 +1,5 @@
 // Plugins/UltraIM/irc/IrcMessage.cpp
 // IRC lines parsed and formatted; the text inside a message made readable.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "IrcMessage.h"

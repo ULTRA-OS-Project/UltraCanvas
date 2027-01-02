@@ -1,5 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartSystem.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartSystem.h"
 
@@ -177,6 +176,7 @@ SystemProfile DetectSystem() {
             };
             profile.distributionId   = get("ID");
             profile.distributionLike = get("ID_LIKE");
+            profile.ubuntuCodename   = get("UBUNTU_CODENAME");
             if (profile.osName.empty()) profile.osName = get("PRETTY_NAME");
             if (profile.osVersion.empty()) profile.osVersion = get("VERSION_ID");
             break;

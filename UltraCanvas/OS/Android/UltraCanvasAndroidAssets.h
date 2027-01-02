@@ -8,8 +8,6 @@
 // $HOME/share (exactly where SetResourcesDir's Android arm points) keeps all
 // that path-based code working unchanged.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-01
 // Author: UltraCanvas Framework
 
 #pragma once

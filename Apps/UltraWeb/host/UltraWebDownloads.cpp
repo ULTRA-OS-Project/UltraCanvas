@@ -1,9 +1,5 @@
 // Apps/UltraWeb/host/UltraWebDownloads.cpp
 // Saving downloads (UltraWebDownloads.h).
-// Version: 0.4.0 - errors in the user's language; ByteSize is gone (UltraLocalisation::FormatFileSize)
-// Version: 0.3.0 - a Cookie header with the request
-// Version: 0.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloads.h"
@@ -13,6 +9,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <atomic>
 #include <cctype>
@@ -90,9 +87,9 @@ public:
         handle = UltraNet_HttpRequestAsync(request, [self](const UltraNetResponse& response) {
             std::string error;
             if (self->cancelled) error = "cancelled";   // a word the list compares, never shown
-            else if (response.statusCode == 0) error = response.statusMessage.empty() ? Tr("no answer") : response.statusMessage;
+            else if (response.statusCode == 0) error = UltraNet_FailureText(response);
             else if (response.statusCode >= 400) error = TrF("the server answered {0}", response.statusCode);
-            else if (!response.IsComplete()) error = response.transferError;
+            else if (!response.IsComplete()) error = UltraNet_FailureText(response);
             if (!error.empty()) {
                 std::error_code ec;
                 std::filesystem::remove(PathFromUtf8(self->part), ec);

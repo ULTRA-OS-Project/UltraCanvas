@@ -1,0 +1,30 @@
+# Apps/UltraSnip/ui/UltraSnipWindow.cpp
+
+- **0.12.4** (2027-01-02) a recording with the computer's sound, the microphone and the mouse pointer, as the settings say; the status line says what of the sound is missing
+- **0.12.3** (2027-01-01) the corners are the theme's
+- **0.12.2** Save as: its Settings show a preview of the file
+- **0.12.1** the Print Screen key brings the bar up with Full screen as the shape too (it took the screen at once: with several monitors the chooser over the dimmed screen, no bar); the bar is raised above the dimmed screen again once it has settled
+- **0.12.0** the selection's hint centred under the bar (SetHintCentre), on its monitor, not across two; the settings page says when another program holds Print Screen
+- **0.11.0** Full screen with two or more monitors connected: a panel a monitor (1, 2, 3 ..., its part of the capture on it) and All, over the frozen screen dimmed, each monitor's number drawn large in its middle there (SetScreenMarks)
+- **0.10.5** the selection is told where the bar is (SetCoveredArea), also when the bar is moved: the magnification glass lies in the corner and gives way to the bar only
+- **0.10.4** the selection shows the mouse pointer magnification glass as the settings say
+- **0.10.3** what is placed from the capture's pixels (the hint, the recording bar) goes through the capture's scale: right on a Mac's second display, which is captured now when the pointer is on it
+- **0.10.2** while the screen is dimmed the bar opens on a screen the selection covers (macOS dims one display); macOS lists its displays and says where the pointer is now, so the bar opens on the pointer's display there
+- **0.10.1** the bar and the hint are placed in the units the window is placed in (points on macOS), and on the window's own screen where no screens are listed (macOS): the bar opened where the system put it, not at the top centre
+- **0.10.0** the Print Screen key brings the bar up over the dimmed screen for a new snip, as starting UltraSnip does (it opened the selection without the bar); the bar is kept above the selection, which is above every window now; a cancelled selection puts the window back as it was
+- **0.9.3** the bar opens at the top centre of the screen the mouse pointer is on (the primary where the platform does not say), also when the window of a resident UltraSnip comes back
+- **0.9.2** the overlay and the pickable windows are the framework's (UltraCanvasScreenAreaPicker), the same as before
+- **0.9.1** zoomed to 200 % or more, the picture's pixels are hard-edged squares
+- **0.9.0** the picture in an UltraCanvasZoomPanImage: the wheel zooms it about the cursor, a drag moves it while it is larger than the pane (never off it), a double-click fits it again; a small snip still starts at its own size
+- **0.8.0** the bar, the snip's ground, the rules and the status line are the theme's roles, again on every theme change (ApplyLook): a dark desktop gives a dark bar
+- **0.7.1** the kit's colours and sizes as functions (UltraCanvasSettingsPageKit 1.2.0)
+- **0.7.0** resident (--background, started by UltraDesktop): a close hides the window
+- **0.6.0** the Print Screen key starts a snip, taken from the system (StartExclusive)
+- **0.5.1** the Start button as wide as its measured icon and text
+- **0.5.0** opens at the top centre of the screen over the screen already dimmed (Arm); the delay a segmented choice like the shape and the kind; each segment its own tooltip
+- **0.4.1** the delay list measured in its font, not estimated (Thai ran wide)
+- **0.4.0** the texts go through Tr (UltraLocalisation)
+- **0.3.0** one bar at the top, icons for the choices and actions, the settings window's type size; the bar alone until there is a snip; New is Start
+- **0.2.0** the settings window; the picture type, folders and after-snip behaviour
+- **0.1.1** the result shown from its pixels (UCImage::FromRgba)
+- **0.1.0**

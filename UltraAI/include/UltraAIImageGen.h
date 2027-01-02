@@ -1,7 +1,5 @@
 // UltraAI/include/UltraAIImageGen.h
 // Provider-agnostic image generation / editing interface.
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 
@@ -133,6 +131,8 @@ enum class ImageJobEventKind {
 struct ImageJobEvent {
     ImageJobEventKind kind = ImageJobEventKind::InProgress;
     double progress = 0.0;            // 0..1 when known
+    int32_t step = 0;                 // InProgress: the picture's finished steps ...
+    int32_t totalSteps = 0;           // ... and how many there are; 0 = not known
     std::optional<MediaBlob> preview; // low-res in-progress frame
     std::optional<ImageGenResponse> result;  // populated when Completed
     Error error;
