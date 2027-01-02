@@ -34,15 +34,62 @@ std::string FindDocxMainPart(const UCZipPackageReader& zip);
 // text in every item, a section's header in every section after it. So that a
 // small file cannot ask for more than any computer has, such a text is taken
 // up to kMaxSharedText bytes - Word's own limits are far lower: 2083
-// characters for a link, 255 for a number text, 40 for a bookmark - and the
-// headers and footers of all sections up to kMaxFurnitureBytes.
+// characters for a link, 255 for a number text, 40 for a bookmark - a style's
+// name, a font's or a colour up to kMaxSharedName, and the headers and footers
+// of all sections up to kMaxFurnitureBytes.
 constexpr size_t kMaxSharedText = 8192;
+constexpr size_t kMaxSharedName = 1024;
 constexpr size_t kMaxFurnitureBytes = 128u * 1024u * 1024u;
 
-// The text, or none when it is longer than kMaxSharedText.
-inline std::string SharedText(std::string text) {
-    return text.size() <= kMaxSharedText ? std::move(text) : std::string();
+// Tab stops of a paragraph (Word's own limit): every paragraph of a style has
+// a copy of its stops.
+constexpr size_t kMaxTabStops = 64;
+
+// The text, or none when it is longer than `most`.
+inline std::string SharedText(std::string text, size_t most = kMaxSharedText) {
+    return text.size() <= most ? std::move(text) : std::string();
 }
+
+// A document's charts, each drawn as shapes beside its values
+// (UCRichDocument::ChartAsShapes). One chart of the file can be shown by any
+// number of frames, and each has a copy: as many as take kMaxCharts together
+// are drawn, and none after those.
+struct ChartShapes {
+    static constexpr size_t kMaxCharts = 256u * 1024u * 1024u;
+    size_t left = kMaxCharts;
+
+    bool Draw(const RichChart& chart, float width, float height, std::vector<RichTextFrame>& frames, RichShape& group) {
+        if (left == 0) return false;
+        const size_t before = frames.size();
+        if (!UCRichDocument::ChartAsShapes(chart, width, height, frames, group)) return false;
+        size_t bytes = group.children.size() * sizeof(RichShape)
+                     + (frames.size() - before) * (sizeof(RichTextFrame) + sizeof(RichDocBlock) + sizeof(RichTextRun));
+        for (const RichChartSeries& one : chart.series) {
+            bytes += sizeof(one) + one.name.size()
+                   + (one.values.size() + one.xValues.size() + one.sizes.size()) * sizeof(double);
+            for (const std::string& label : one.labels) bytes += sizeof(label) + label.size();
+        }
+        for (const std::string& category : chart.categories) bytes += sizeof(category) + category.size();
+        if (bytes > left) {
+            left = 0;
+            frames.resize(before);
+            return false;
+        }
+        left -= bytes;
+        return true;
+    }
+};
+
+// One more level of a reader's recursion (or several, for one that takes more
+// of the stack), for as long as it is in scope.
+struct NestingLevel {
+    int& depth;
+    const int levels;
+    explicit NestingLevel(int& d, int n = 1) : depth(d), levels(n) { depth += levels; }
+    ~NestingLevel() { depth -= levels; }
+    NestingLevel(const NestingLevel&) = delete;
+    NestingLevel& operator=(const NestingLevel&) = delete;
+};
 
 // About how many bytes of memory a copy of a header and footer takes.
 size_t ApproximateSize(const RichPageFurniture& furniture);
@@ -74,7 +121,7 @@ inline float ParseLengthPt(const std::string& value) {
     if (value.empty()) return 0.0f;
     char* end = nullptr;
     float number = std::strtof(value.c_str(), &end);
-    if (end == value.c_str()) return 0.0f;
+    if (end == value.c_str() || !std::isfinite(number)) return 0.0f;
     std::string unit = ToLower(std::string(end));
     if (unit == "pt" || unit.empty()) return number;
     if (unit == "in") return number * 72.0f;

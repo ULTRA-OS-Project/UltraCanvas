@@ -1,0 +1,4 @@
+=== content.xml
+<office:document-content><office:automatic-styles><text:list-style style:name="L"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/><text:list-level-style-number text:level="2147483647" style:num-format="1" text:display-levels="2147483647"/><text:list-level-style-number text:level="-2147483648" style:num-format="1" text:display-levels="2"/></text:list-style></office:automatic-styles><office:body><office:text>
+<text:list text:style-name="L"><text:list-item><text:p>one</text:p></text:list-item><text:list-item><text:p>two</text:p></text:list-item></text:list>
+</office:text></office:body></office:document-content>

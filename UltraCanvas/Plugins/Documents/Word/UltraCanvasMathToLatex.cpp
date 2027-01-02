@@ -67,8 +67,12 @@ std::string GatherText(const XMLElement* e) {
 void AppendLatex(std::string& out, const std::string& piece) {
     if (piece.empty()) return;
     if (!out.empty() && std::isalpha(static_cast<unsigned char>(piece[0]))) {
+        // (No command's name is as long as that, and a text of letters alone
+        // would be gone back over at each of them.)
+        constexpr size_t kLongestCommand = 32;
+        const size_t from = out.size() > kLongestCommand ? out.size() - kLongestCommand : 0;
         size_t i = out.size();
-        while (i > 0 && std::isalpha(static_cast<unsigned char>(out[i - 1]))) --i;
+        while (i > from && std::isalpha(static_cast<unsigned char>(out[i - 1]))) --i;
         if (i > 0 && i < out.size() && out[i - 1] == '\\') out += ' ';
     }
     out += piece;

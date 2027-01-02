@@ -1,0 +1,13 @@
+=== content.xml
+<office:document-content><office:body><office:text>
+<text:p>Before<draw:frame svg:width="8cm" svg:height="5cm"><draw:object xlink:href="Object 1"/></draw:frame></text:p>
+</office:text></office:body></office:document-content>
+=== Object 1/content.xml
+<office:document-content><office:body><office:chart><chart:chart chart:class="chart:bar"><chart:plot-area>
+<chart:series chart:values-cell-range-address="t.$A$1:.$A$3"></chart:series>
+<chart:series chart:values-cell-range-address="t.$A$1:.$FAN$65536"></chart:series>
+</chart:plot-area><table:table>
+<table:table-row><table:table-cell office:value="1"><text:p>1</text:p></table:table-cell><table:table-cell office:value="2"><text:p>2</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell office:value="3"><text:p>3</text:p></table:table-cell><table:table-cell office:value="4"><text:p>4</text:p></table:table-cell></table:table-row>
+<table:table-row><table:table-cell office:value="5"><text:p>5</text:p></table:table-cell><table:table-cell office:value="6"><text:p>6</text:p></table:table-cell></table:table-row>
+</table:table></chart:chart></office:chart></office:body></office:document-content>

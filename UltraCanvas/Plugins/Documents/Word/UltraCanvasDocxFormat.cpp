@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 
@@ -829,7 +830,7 @@ private:
             }
         }
         if (auto* tabs = pPr->FirstChildElement("w:tabs")) {
-            for (auto* tab = tabs->FirstChildElement("w:tab"); tab;
+            for (auto* tab = tabs->FirstChildElement("w:tab"); tab && g.tabs.size() < 2 * WordFormatInternal::kMaxTabStops;
                  tab = tab->NextSiblingElement("w:tab")) {
                 Geometry::TabChange change;
                 change.stop.positionPt = static_cast<float>(tab->IntAttribute("w:pos", 0)) / 20.0f;
@@ -975,7 +976,7 @@ private:
                                            return std::abs(t.positionPt - change.stop.positionPt) < 0.5f;
                                        }),
                         stops.end());
-            if (!change.clear) stops.push_back(change.stop);
+            if (!change.clear && stops.size() < WordFormatInternal::kMaxTabStops) stops.push_back(change.stop);
         }
         std::sort(block.tabStops.begin(), block.tabStops.end(),
                   [](const RichTabStop& a, const RichTabStop& b) { return a.positionPt < b.positionPt; });
@@ -1391,13 +1392,7 @@ private:
     // be 512 KB).
     static constexpr int kMaxNesting = 40;
     int nesting_ = 0;
-    struct NestingLevel {
-        int& depth;
-        explicit NestingLevel(int& d) : depth(d) { ++depth; }
-        ~NestingLevel() { --depth; }
-        NestingLevel(const NestingLevel&) = delete;
-        NestingLevel& operator=(const NestingLevel&) = delete;
-    };
+    using NestingLevel = WordFormatInternal::NestingLevel;
     // A text box's paragraphs and tables (w:txbxContent).
     std::vector<RichDocBlock> ParseTextBoxContent(tinyxml2::XMLElement* content) {
         if (nesting_ >= kMaxNesting) return {};
@@ -2570,16 +2565,25 @@ private:
     // stacked to 100%), bars lying down for a bar chart, lines for a line or
     // area chart, slices for a pie or doughnut; any other kind is drawn as
     // columns of its series.
+    std::map<std::string, std::optional<RichChart>> chartByPart_;     // none: no chart that can be read
+    WordFormatInternal::ChartShapes charts_;
     bool ParseChart(tinyxml2::XMLElement* drawing, tinyxml2::XMLElement* graphicData, InlineContext& ctx) {
         auto* reference = FindDescendant(graphicData, "c:chart");
         if (!reference) return false;
         auto relation = relationships_.find(Attr(reference, "r:id"));
         if (relation == relationships_.end()) return false;
-        std::string xml;
-        if (!zip_.ReadEntry(ResolvePartPath(relation->second.target), xml)) return false;
-        // The chart's data, for the view's chart engine...
-        RichChart data;
-        if (!ReadDrawingMLChart(xml, themeColors_, data)) return false;
+        // The chart's data, for the view's chart engine - read once for all
+        // the drawings that show it...
+        const std::string part = ResolvePartPath(relation->second.target);
+        auto known = chartByPart_.find(part);
+        if (known == chartByPart_.end()) {
+            known = chartByPart_.emplace(part, std::nullopt).first;
+            std::string xml;
+            RichChart read;
+            if (zip_.ReadEntry(part, xml) && ReadDrawingMLChart(xml, themeColors_, read)) known->second = std::move(read);
+        }
+        if (!known->second) return false;
+        const RichChart& data = *known->second;
 
         RichTextRun run;
         run.text = RichTextRun::kObjectReplacement;
@@ -2591,7 +2595,7 @@ private:
         const float width = run.imageWidthPt, height = run.imageHeightPt;
         // ...and the same chart as drawn shapes, for whoever has none.
         RichShape group;
-        if (!UCRichDocument::ChartAsShapes(data, width, height, doc_->frames, group)) return false;
+        if (!charts_.Draw(data, width, height, doc_->frames, group)) return false;
 
         RichTextFrame frame;
         if (auto* docPr = FindDescendant(drawing, "wp:docPr")) frame.name = Attr(docPr, "name");
@@ -2599,7 +2603,7 @@ private:
         frame.shapes.push_back(std::move(group));
         frame.drawingWidthPt = width;
         frame.drawingHeightPt = height;
-        frame.chart = std::move(data);
+        frame.chart = data;
         if (drawing->FirstChildElement("wp:inline")) run.imageWrap = RichTextRun::ImageWrap::Inline;
         else ApplyAnchorPlacement(drawing->FirstChildElement("wp:anchor"), run);
         run.imageAltText = frame.name;

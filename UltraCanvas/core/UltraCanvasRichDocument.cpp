@@ -691,6 +691,9 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
         bool joined = true, marked = true;
     };
     static const char* const kPalette[] = {"#4472C4", "#ED7D31", "#A5A5A5", "#FFC000", "#5B9BD5", "#70AD47"};
+    // A damaged file's numbers can be as large as a double: kept where sums
+    // and axes of them still are numbers.
+    auto tame = [](double value) { return std::isfinite(value) ? std::clamp(value, -1e100, 1e100) : 0.0; };
     std::vector<Series> series;
     for (const RichChartSeries& given : chart.series) {
         if (given.values.empty()) continue;
@@ -699,7 +702,8 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
         one.color = given.color.empty() ? kPalette[series.size() % 6] : given.color;
         one.values = given.values;
         for (size_t i = 0; i < one.values.size(); i++) {
-            one.across.push_back(given.xValues.size() == one.values.size() ? given.xValues[i] : static_cast<double>(i + 1));
+            one.values[i] = tame(one.values[i]);
+            one.across.push_back(given.xValues.size() == one.values.size() ? tame(given.xValues[i]) : static_cast<double>(i + 1));
         }
         one.joined = given.joined;
         one.marked = given.marked;
@@ -773,7 +777,11 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
         area.heightPt = height;
         group.children.push_back(std::move(area));
     }
+    // A chart of more marks and words than this shows no more of them (each
+    // is a shape of its own, and some of them far under a tenth of a point).
+    constexpr size_t kMaxShapes = 20000;
     auto words = [&](float x, float y, float w, float h, const std::string& text, RichTextAlign align) {
+        if (group.children.size() >= kMaxShapes) return;
         RichTextFrame label;
         label.shapeText = true;
         RichDocBlock paragraph;
@@ -807,7 +815,7 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
         group.children.push_back(std::move(line));
     };
     auto filled = [&](float x, float y, float w, float h, const std::string& color) {
-        if (w <= 0.0f || h <= 0.0f) return;
+        if (w <= 0.0f || h <= 0.0f || group.children.size() >= kMaxShapes) return;
         RichShape box;
         box.xPt = x;
         box.yPt = y;
@@ -833,7 +841,7 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
             const std::string color = i < pointColors.size() && !pointColors[i].empty() ? pointColors[i] : kPalette[i % 6];
             keys.emplace_back(i < categories.size() ? categories[i] : one.name, color);
             const double sweep = std::max(0.0, one.values[i]) / total * kTurn;
-            if (sweep <= 0.0) continue;
+            if (sweep <= 0.0 || group.children.size() >= kMaxShapes) continue;
             RichShape slice;
             slice.kind = RichShape::Kind::Path;
             slice.xPt = pieLeft;
@@ -889,14 +897,15 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
             }
             if (low > 0.0 && low < high * 5.0 / 6.0) low = 0.0;
             if (high < 0.0 && high > low * 5.0 / 6.0) high = 0.0;
-            if (high <= low) { high = low + 1.0; if (low > 0.0) low = std::max(0.0, low - 1.0); }
+            if (high <= low) { high = low + std::max(1.0, std::abs(low) * 1e-6); if (low > 0.0) low = std::max(0.0, low - 1.0); }
             // What the file states for this axis.
             const double statedLowValue = along ? chart.xMin : chart.valueMin;
             const double statedHighValue = along ? chart.xMax : chart.valueMax;
             const bool statedLow = std::isfinite(statedLowValue), statedHigh = std::isfinite(statedHighValue);
-            if (statedLow) low = statedLowValue;
-            if (statedHigh) high = statedHighValue;
-            if (high <= low) high = low + 1.0;
+            if (statedLow) low = tame(statedLowValue);
+            if (statedHigh) high = tame(statedHighValue);
+            // (One more, or as much more as a number that large can tell.)
+            if (high <= low) high = low + std::max(1.0, std::abs(low) * 1e-6);
             Axis axis;
             axis.step = roundStep((high - low) / 5.0);
             axis.low = statedLow ? low : std::floor(low / axis.step + 1e-9) * axis.step;
@@ -917,12 +926,24 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
         // The grid: a rule and its value at each step of both axes, the
         // axes themselves where the other's nought is (else at its low end).
         const float noughtX = left + plotWidth * share(xAxis, 0.0), noughtY = bottom - plotHeight * share(yAxis, 0.0);
-        for (double v = std::ceil(yAxis.low / yAxis.step - 1e-9) * yAxis.step; v <= yAxis.high + yAxis.step * 1e-6; v += yAxis.step) {
+        // The values of an axis with a rule: five or so, whatever their size
+        // (added to a large enough number, a step changes nothing).
+        auto marksOf = [](const Axis& axis) {
+            std::vector<double> marks;
+            const double first = std::ceil(axis.low / axis.step - 1e-9) * axis.step;
+            for (int i = 0; i < 32; i++) {
+                const double v = first + axis.step * i;
+                if (!(v <= axis.high + axis.step * 1e-6)) break;
+                marks.push_back(v);
+            }
+            return marks;
+        };
+        for (const double v : marksOf(yAxis)) {
             const float y = bottom - plotHeight * share(yAxis, v);
             rule(left, y, plotWidth, 0.0f, "#D0D0D0");
             words(0.0f, y - 5.0f, left - 4.0f, 10.0f, label(v, yAxis.step), RichTextAlign::Right);
         }
-        for (double v = std::ceil(xAxis.low / xAxis.step - 1e-9) * xAxis.step; v <= xAxis.high + xAxis.step * 1e-6; v += xAxis.step) {
+        for (const double v : marksOf(xAxis)) {
             const float x = left + plotWidth * share(xAxis, v);
             rule(x, plotTop, 0.0f, plotHeight, "#D0D0D0");
             words(x - 20.0f, bottom + 3.0f, 40.0f, 12.0f, label(v, xAxis.step), RichTextAlign::Center);
@@ -949,7 +970,7 @@ bool UCRichDocument::ChartAsShapes(const RichChart& chart, float width, float he
                 group.children.push_back(std::move(path));
             }
             if (!one.marked) continue;
-            for (size_t c = 0; c < one.values.size(); c++) {
+            for (size_t c = 0; c < one.values.size() && group.children.size() < kMaxShapes; c++) {
                 constexpr float kMark = 5.0f;
                 RichShape mark;
                 mark.kind = RichShape::Kind::Ellipse;
@@ -2536,7 +2557,10 @@ int RichDocOrderedItemNumber(const std::vector<RichDocBlock>& blocks, size_t ind
         if (previous.listLevel < block.listLevel) break;
         if (previous.listLevel > block.listLevel) continue;
         if (previous.orderedList != block.orderedList) break;
-        if (previous.listStartNumber > 0) return previous.listStartNumber + number;
+        if (previous.listStartNumber > 0) {
+            return number < std::numeric_limits<int>::max() - previous.listStartNumber
+                       ? previous.listStartNumber + number : std::numeric_limits<int>::max();
+        }
         number++;
     }
     return number;
@@ -3083,11 +3107,7 @@ std::string RichDocListLabel(const std::vector<RichDocBlock>& blocks, size_t ind
 }
 
 std::vector<RichListNumbering::Counter>& RichListNumbering::LevelsOf(const std::string& listKey) {
-    for (auto& entry : lists_) {
-        if (entry.first == listKey) return entry.second;
-    }
-    lists_.emplace_back(listKey, std::vector<Counter>(10));
-    return lists_.back().second;
+    return lists_.try_emplace(listKey, std::vector<Counter>(10)).first->second;
 }
 
 int RichListNumbering::Next(const std::string& listKey, int level, int startAt) {
@@ -3099,7 +3119,7 @@ int RichListNumbering::Next(const std::string& listKey, int level, int startAt) 
         counter.restartAt = 0;
     } else if (!counter.started) {
         counter.value = startAt;
-    } else {
+    } else if (counter.value < std::numeric_limits<int>::max()) {
         counter.value++;
     }
     counter.started = true;
@@ -3122,7 +3142,18 @@ void RichListNumbering::Apply(std::vector<RichDocBlock>& blocks, size_t index, i
     RichDocBlock& block = blocks[index];
     if (block.type != RichBlockType::ListItem || !block.orderedList) return;
     block.listStartNumber = 0;
-    if (RichDocOrderedItemNumber(blocks, index) != number) block.listStartNumber = number;
+    // An item's number is counted back to the last one that states it: in a
+    // very long list one in a thousand does, or reading and showing the list
+    // would take the square of its length.
+    constexpr size_t kStateEvery = 1000;
+    bool counted = index < kStateEvery;
+    for (size_t i = index; !counted && i-- > index - kStateEvery;) {
+        const RichDocBlock& previous = blocks[i];
+        counted = previous.type != RichBlockType::ListItem || previous.listLevel < block.listLevel
+               || (previous.listLevel == block.listLevel
+                   && (!previous.orderedList || previous.listStartNumber > 0));
+    }
+    if (!counted || RichDocOrderedItemNumber(blocks, index) != number) block.listStartNumber = number;
 }
 
 } // namespace UltraCanvas

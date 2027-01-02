@@ -257,13 +257,14 @@ if(TARGET ZipPackageFuzzer)
 endif()
 
 # ===== WORD DOCUMENTS =====
-# .docx and the .doc of Word 97-2003, read by Plugins/Documents/Word. In the
+# .docx, the .doc of Word 97-2003 and OpenDocument text, read by
+# Plugins/Documents/Word. In the
 # main build the smoke runs link the library, which has the readers. On its
 # own this project compiles them and what they stand on: the document model
 # (and the HTML importer it names), the zip and compound-file containers,
 # tinyxml2 - and, because one class opens every word-processing format and
-# reads and writes, OpenDocument text, LaTeX, encryption and the writers'
-# picture copy, whose stand-in without the image pipeline will do.
+# reads and writes, LaTeX, encryption and the writers' picture copy, whose
+# stand-in without the image pipeline will do.
 # UltraCrypt is compiled without libsodium: no password is given here, so
 # nothing is ever decrypted; what is read of an encrypted document is its
 # description.
@@ -341,7 +342,7 @@ function(ultracanvas_add_word_fuzz_target name source corpus runs max_len)
         if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
             message(FATAL_ERROR "ULTRACANVAS_BUILD_FUZZERS needs clang (libFuzzer)")
         endif()
-        # The readers once, instrumented, for both targets.
+        # The readers once, instrumented, for all of these targets.
         if(NOT TARGET WordReaderFuzzInstrumented)
             add_library(WordReaderFuzzInstrumented STATIC ${WORD_READER_FUZZ_SOURCES})
             ultracanvas_fuzz_use_word_sources(WordReaderFuzzInstrumented)
@@ -361,6 +362,7 @@ endfunction()
 
 ultracanvas_add_word_fuzz_target(DocxReader DocxReaderFuzz.cpp docx 1500 65536)
 ultracanvas_add_word_fuzz_target(DocReader DocReaderFuzz.cpp doc 1500 65536)
+ultracanvas_add_word_fuzz_target(OdtReader OdtReaderFuzz.cpp odt 1500 65536)
 
 # ===== ARCHIVES AND COMPRESSED STREAMS =====
 # VirtualFS's archive reader and the stream decompressors of VirtualFS and its

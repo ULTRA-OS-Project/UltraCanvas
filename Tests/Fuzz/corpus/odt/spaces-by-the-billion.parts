@@ -1,0 +1,4 @@
+=== content.xml
+<office:document-content><office:body><office:text>
+<text:p>a<text:s text:c="2147483647"/>b</text:p>
+</office:text></office:body></office:document-content>

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <iomanip>
 #include <limits>
@@ -291,8 +292,13 @@ if (auto* styles = find(chartDoc.RootElement(), "office:automatic-styles")) {
     for (auto* style = styles->FirstChildElement("style:style"); style; style = style->NextSiblingElement("style:style")) {
         Look look;
         if (auto* graphic = style->FirstChildElement("style:graphic-properties")) {
-            look.fillColor = Attr(graphic, "draw:fill-color");
-            look.strokeColor = Attr(graphic, "svg:stroke-color");
+            // (A colour is "#rrggbb"; every point in the style has a copy.)
+            auto colour = [&](const char* name) {
+                const std::string value = Attr(graphic, name);
+                return value.size() <= 32 ? value : std::string();
+            };
+            look.fillColor = colour("draw:fill-color");
+            look.strokeColor = colour("svg:stroke-color");
             look.stroke = Attr(graphic, "draw:stroke");
             if (std::string(Attr(graphic, "draw:fill")) == "none") look.fillColor.clear();
         }
@@ -317,6 +323,17 @@ auto lookOf = [&](tinyxml2::XMLElement* element) {
 // as it says.
 struct Cell { std::string text; double value = std::numeric_limits<double>::quiet_NaN(); };
 std::vector<std::vector<Cell>> grid;
+// A few characters name a thousand repeated cells or a range of millions, so
+// what is read of them is bounded, far past what a chart shows: the table's
+// cells, the cells of all ranges together, a word (a series' or a category's
+// name), and the words of both together.
+constexpr size_t kMaxWord = 4096;
+size_t cellsLeft = size_t(1) << 20, rangesLeft = size_t(1) << 22, wordsLeft = size_t(64) << 20;
+auto takeWord = [&](const std::string& word) {
+    if (word.size() > kMaxWord || word.size() > wordsLeft) return std::string();
+    wordsLeft -= word.size();
+    return word;
+};
 if (auto* table = chart->FirstChildElement("table:table")) {
     std::function<void(tinyxml2::XMLElement*)> rows = [&](tinyxml2::XMLElement* parent) {
         for (auto* child = parent->FirstChildElement(); child; child = child->NextSiblingElement()) {
@@ -328,19 +345,23 @@ if (auto* table = chart->FirstChildElement("table:table")) {
             std::vector<Cell> row;
             for (auto* cell = child->FirstChildElement("table:table-cell"); cell; cell = cell->NextSiblingElement("table:table-cell")) {
                 Cell one;
-                if (auto* words = cell->FirstChildElement("text:p")) one.text = words->GetText() ? words->GetText() : "";
+                std::string word;
+                if (auto* words = cell->FirstChildElement("text:p")) word = words->GetText() ? words->GetText() : "";
                 if (cell->Attribute("office:value")) one.value = cell->DoubleAttribute("office:value");
                 const int repeated = std::clamp(cell->IntAttribute("table:number-columns-repeated", 1), 1, 1024);
-                for (int i = 0; i < repeated && row.size() < 4096; i++) row.push_back(one);
+                for (int i = 0; i < repeated && row.size() < 4096 && cellsLeft > 0; i++, cellsLeft--) {
+                    one.text = takeWord(word);
+                    row.push_back(one);
+                }
             }
             if (grid.size() < 65536) grid.push_back(std::move(row));
         }
     };
     rows(table);
 }
-// "local-table.$B$2:.$B$5" (or one cell): the cells it names.
-auto cellsOf = [&](const std::string& range) {
-    std::vector<Cell> cells;
+// "local-table.$B$2:.$B$5" (or one cell): the cells it names, one after the
+// other - an empty one where the table has none.
+auto eachCellOf = [&](const std::string& range, const std::function<void(const Cell&)>& visit) {
     std::vector<std::pair<int, int>> corners;       // column, row (from 0)
     size_t at = 0;
     while (at <= range.size() && corners.size() < 2) {
@@ -352,25 +373,35 @@ auto cellsOf = [&](const std::string& range) {
         int column = 0, row = 0;
         bool letters = false, digits = false;
         for (char c : part) {
-            if (std::isalpha(static_cast<unsigned char>(c)) && !digits) { column = column * 26 + (std::toupper(static_cast<unsigned char>(c)) - 'A' + 1); letters = true; }
-            else if (std::isdigit(static_cast<unsigned char>(c))) { row = row * 10 + (c - '0'); digits = true; }
+            // (Past the limits below a number stays there, however long it is.)
+            if (std::isalpha(static_cast<unsigned char>(c)) && !digits) {
+                if (column <= 4096) column = column * 26 + (std::toupper(static_cast<unsigned char>(c)) - 'A' + 1);
+                letters = true;
+            } else if (std::isdigit(static_cast<unsigned char>(c))) {
+                if (row <= 65536) row = row * 10 + (c - '0');
+                digits = true;
+            }
         }
-        if (letters && digits && column <= 4096 && row <= 65536) corners.emplace_back(column - 1, row - 1);
+        if (letters && digits && column <= 4096 && row >= 1 && row <= 65536) corners.emplace_back(column - 1, row - 1);   // "A1" is the first
         at = end + 1;
     }
-    if (corners.empty()) return cells;
+    if (corners.empty()) return;
     if (corners.size() == 1) corners.push_back(corners.front());
+    const size_t named = (static_cast<size_t>(std::abs(corners[0].first - corners[1].first)) + 1)
+                       * (static_cast<size_t>(std::abs(corners[0].second - corners[1].second)) + 1);
+    if (named > rangesLeft) return;
+    rangesLeft -= named;
     for (int r = std::min(corners[0].second, corners[1].second); r <= std::max(corners[0].second, corners[1].second); r++) {
         for (int c = std::min(corners[0].first, corners[1].first); c <= std::max(corners[0].first, corners[1].first); c++) {
-            cells.push_back(r < static_cast<int>(grid.size()) && c < static_cast<int>(grid[static_cast<size_t>(r)].size())
-                            ? grid[static_cast<size_t>(r)][static_cast<size_t>(c)] : Cell());
+            static const Cell none{};
+            visit(r < static_cast<int>(grid.size()) && c < static_cast<int>(grid[static_cast<size_t>(r)].size())
+                  ? grid[static_cast<size_t>(r)][static_cast<size_t>(c)] : none);
         }
     }
-    return cells;
 };
 auto numbersOf = [&](const std::string& range) {
     std::vector<double> values;
-    for (const Cell& cell : cellsOf(range)) values.push_back(std::isfinite(cell.value) ? cell.value : 0.0);
+    eachCellOf(range, [&](const Cell& cell) { values.push_back(std::isfinite(cell.value) ? cell.value : 0.0); });
     return values;
 };
 
@@ -404,7 +435,7 @@ for (auto* axis = plot->FirstChildElement("chart:axis"); axis; axis = axis->Next
     const Look axisLook = lookOf(axis);
     if (dimension == "x") {
         if (auto* categories = axis->FirstChildElement("chart:categories")) {
-            for (const Cell& cell : cellsOf(Attr(categories, "table:cell-range-address"))) data.categories.push_back(cell.text);
+            eachCellOf(Attr(categories, "table:cell-range-address"), [&](const Cell& cell) { data.categories.push_back(takeWord(cell.text)); });
             // (Rows past the last category's are values without a name.)
             while (!data.categories.empty() && data.categories.back().empty()) data.categories.pop_back();
         }
@@ -418,8 +449,11 @@ for (auto* ser = plot->FirstChildElement("chart:series"); ser; ser = ser->NextSi
     RichChartSeries one;
     one.values = numbersOf(Attr(ser, "chart:values-cell-range-address"));
     if (one.values.empty()) continue;
-    const std::vector<Cell> label = cellsOf(Attr(ser, "chart:label-cell-address"));
-    if (!label.empty()) one.name = label.front().text;
+    bool named = false;                       // the first cell of the label's names it
+    eachCellOf(Attr(ser, "chart:label-cell-address"), [&](const Cell& cell) {
+        if (!named) one.name = takeWord(cell.text);
+        named = true;
+    });
     const Look look = lookOf(ser);
     if (scatter || bubble) {
         // The ranges the points stand over: a scatter series' x; a
