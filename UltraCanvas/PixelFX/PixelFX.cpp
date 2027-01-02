@@ -123,6 +123,15 @@ namespace PixelFX {
         return PFXImage::new_from_memory(data, size, width, height, bands, vfmt);
     }
 
+    PFXImage PFXImage::FromMemoryCopy(const void* data, int width, int height, int bands, BandFormat format) {
+        const VipsBandFormat vfmt = static_cast<VipsBandFormat>(format);
+        const size_t size = static_cast<size_t>(width) * height * bands * vips_format_sizeof(vfmt);
+        // The C call: libvips before 8.13 has no C++ new_from_memory_copy.
+        VipsImage* copy = vips_image_new_from_memory_copy(data, size, width, height, bands, vfmt);
+        if (!copy) throw PixelFXException("Failed to copy pixels: " + std::string(vips_error_buffer()));
+        return PFXImage(vips::VImage(copy));   // takes the reference
+    }
+
     PFXImage PFXImage::CreateBlack(int width, int height, int bands) {
         return PFXImage::black(width, height, vips::VImage::option()->set("bands", bands));
     }
@@ -292,8 +301,8 @@ namespace PixelFX {
                 }
                 cairo_surface_destroy(surface);
 
-                vips::VImage image = vips::VImage::new_from_memory(rgba.data(), rgba.size(), width, height,
-                                                                   4, VIPS_FORMAT_UCHAR).copy_memory();
+                // A copy: `rgba` ends with this function, the page does not.
+                vips::VImage image = PFXImage::FromMemoryCopy(rgba.data(), width, height, 4, BandFormat::FmtUChar);
                 image = image.copy(vips::VImage::option()
                                        ->set("interpretation", VIPS_INTERPRETATION_sRGB)
                                        ->set("xres", dpi / 25.4)

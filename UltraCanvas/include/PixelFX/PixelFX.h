@@ -190,8 +190,15 @@ namespace PixelFX {
         // they return through UltraCanvasFileLoader::OrientDecodedImage.
 
         static PFXImage FromFile(const std::string& filename, AccessMode access = AccessMode::Random);
+        // FromBuffer (a picture file's bytes) and FromMemory (pixels) only
+        // refer to the caller's memory: it has to stay, unchanged, until the
+        // image and everything computed from it has been read. FromMemoryCopy
+        // takes a copy, for an image that outlives the pixels. Not
+        // FromMemory(...).copy_memory(): of an image that is in memory already
+        // that is the same image, still on the caller's pixels.
         static PFXImage FromBuffer(void* buffer, size_t length, const std::string& formatHint = "");
         static PFXImage FromMemory(void* data, int width, int height, int bands, BandFormat format);
+        static PFXImage FromMemoryCopy(const void* data, int width, int height, int bands, BandFormat format);
 
         static PFXImage CreateBlack(int width, int height, int bands = 3);
         static PFXImage CreateWhite(int width, int height, int bands = 3);

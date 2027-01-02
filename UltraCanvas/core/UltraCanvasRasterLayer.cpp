@@ -415,11 +415,10 @@ void UCRasterLayer::CompositeOnto(uint32_t* dst, int dstWidth, int dstHeight, in
 #ifdef HAS_LIBVIPS
 PixelFX::PFXImage UCRasterLayer::ToPixelFX() const {
     if (!IsValid()) return PixelFX::PFXImage();
-    // new_from_memory does not copy: hand libvips its own buffer so the
-    // image stays valid however long the caller keeps it.
-    PixelFX::PFXImage img = PixelFX::PFXImage::FromMemory(
-        const_cast<uint8_t*>(pixels.data()), width, height, 4, PixelFX::BandFormat::FmtUChar);
-    img = PixelFX::PFXImage(img.copy_memory());
+    // libvips gets pixels of its own, so the image stays as it is however
+    // long the caller keeps it and whatever becomes of this layer.
+    PixelFX::PFXImage img = PixelFX::PFXImage::FromMemoryCopy(
+        pixels.data(), width, height, 4, PixelFX::BandFormat::FmtUChar);
     img = PixelFX::PFXImage(img.copy(vips::VImage::option()->set("interpretation", VIPS_INTERPRETATION_sRGB)));
     return img;
 }

@@ -47,3 +47,10 @@ OCRConfig::preprocess does what it says (nothing read it), and OCRLine::baseline
 ## UltraCanvas/include/UltraCanvasRasterDocument.h
 ## UltraCanvas/core/UltraCanvasRasterDocument.cpp
 A file's dots per inch and ICC profile are kept from opening to saving, in pictures and in *.ucraster
+
+## UltraCanvas/include/PixelFX/PixelFX.h
+## UltraCanvas/PixelFX/PixelFX.cpp
+PFXImage::FromMemoryCopy(): an image with pixels of its own. A protected PDF's page on a libvips older than 8.13 uses it; it pointed at freed memory
+
+## UltraCanvas/core/UltraCanvasRasterLayer.cpp
+ToPixelFX() really copies the pixels, as its header says: the picture changed with the layer and dangled after it

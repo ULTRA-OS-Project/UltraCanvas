@@ -4016,6 +4016,25 @@ if(TARGET UltraCanvas AND LIBVIPS_FOUND)
     message(STATUS "    Test registered: ScannedPageTest")
 endif()
 
+# ===== PIXELFX OWNED PIXELS TEST =====
+# A picture made from pixels somebody else holds - a protected PDF's page, a
+# raster layer - has pixels of its own: read after that memory is used again.
+if(TARGET UltraCanvas AND LIBVIPS_FOUND)
+    message(STATUS "  Building PixelFXOwnedPixelsTest...")
+    add_executable(PixelFXOwnedPixelsTest ${CMAKE_CURRENT_SOURCE_DIR}/PixelFXOwnedPixelsTest.cpp)
+    target_include_directories(PixelFXOwnedPixelsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(PixelFXOwnedPixelsTest PRIVATE cxx_std_20)
+    target_link_libraries(PixelFXOwnedPixelsTest PRIVATE UltraCanvas)
+    target_compile_definitions(PixelFXOwnedPixelsTest PRIVATE
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(PixelFXOwnedPixelsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME PixelFXOwnedPixelsTest COMMAND PixelFXOwnedPixelsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: PixelFXOwnedPixelsTest")
+endif()
+
 # ===== RASTER DOCUMENT RESOLUTION TEST =====
 # The dots per inch and the ICC profile of a picture through UCRasterDocument:
 # opened, saved in each format that holds them, in a project, turned, undone.
