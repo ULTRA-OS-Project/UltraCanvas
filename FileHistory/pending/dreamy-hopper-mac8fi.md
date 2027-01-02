@@ -26,3 +26,11 @@ HoldMouseCursor / ReleaseMouseCursor: one pointer over the whole window; the hov
 ## UltraCanvas/core/UltraCanvasColorPicker.cpp
 ## UltraCanvas/include/UltraCanvasColorPicker.h
 the screen pick holds the eyedropper over the window (HoldMouseCursor) instead of setting it again on every move; SetWindow ends a pick
+
+## UltraCanvas/core/UltraCanvasColorPicker.cpp
+## UltraCanvas/include/UltraCanvasColorPicker.h
+the pick's event filter is on the window only while a pick runs: it stayed there, and was called with a freed picker
+
+## UltraCanvas/include/UltraCanvasWindow.h
+## UltraCanvas/core/UltraCanvasWindow.cpp
+event filters may come and go while they run (HandleEventFilters goes through shared filters, not the live list)

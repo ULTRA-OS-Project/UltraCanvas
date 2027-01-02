@@ -480,7 +480,10 @@ with `UltraCanvasWindowBase::HoldMouseCursor()`, and installs a
 window-level event filter. The next click anywhere in the window samples the
 rendered pixel under the pointer via `UltraCanvasWindowBase::GetPixelColor()`:
 the **left (Select)** button writes it into the foreground colour, the
-**right (Adjust)** button into the background colour. Escape cancels.
+**right (Adjust)** button into the background colour. Escape cancels, and so
+does taking the picker out of the window; the filter is there only while a pick
+runs. A host may close the picker from the callback that hands it the picked
+colour.
 
 Hosts that can sample the whole screen (outside the application window) can
 take over by setting `onScreenColorPick`; the button then only raises the

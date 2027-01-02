@@ -233,7 +233,8 @@ namespace UltraCanvas {
 
         UltraCanvasDirtyRectManager dirtyRectManager;
 
-        std::unordered_map<UCEventType, std::vector<FilterFunction>> eventFilters = {};
+        // Shared, so that a filter taken off while it runs lives to its end.
+        std::unordered_map<UCEventType, std::vector<std::shared_ptr<const FilterFunction>>> eventFilters = {};
         bool HandleEventFilters(const UCEvent& ev);
 
         virtual bool CreateNative() = 0;
@@ -662,6 +663,11 @@ namespace UltraCanvas {
         virtual void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
 
         // event filters
+        // A filter may install and uninstall filters, itself included, while it
+        // runs: one taken off is not called any more, one added has the next
+        // event. A filter that captures an element is uninstalled by the time
+        // the element leaves the window (UltraCanvasUIElement::SetWindow) - in
+        // the element's destructor its window is no longer known.
         void InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents);
         void UnInstallWindowEventFilter(const std::string& uniqueFilterId);
 

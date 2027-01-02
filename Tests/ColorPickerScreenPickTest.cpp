@@ -10,6 +10,9 @@
 // The picker keeps its colour as HSV. HSV() cut the decimals off, so the
 // colour it held, and showed as Hex, was often a step below the one picked.
 //
+// The filter stayed on the window for good. A picker taken out of a window
+// that stayed open was called by it, freed, on the next event.
+//
 // Every event goes through the application's own dispatch, as the backend
 // delivers it. Opens a real window, so it runs under Xvfb (xvfb-run -a) and
 // skips itself without a DISPLAY.
@@ -22,6 +25,7 @@
 #include "UltraCanvasWindow.h"
 
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -198,6 +202,73 @@ int main() {
     TEST("a picker taken out of the window ends the pick",
          !picker->IsScreenPickActive() && !window->IsMouseCursorHeld());
     TEST("and its eyedropper goes with it", pointer() == UCMouseCursor::Cross);
+
+    // ----- The same picker, put back -----
+    // It took its filter for installed still, so here a click was no pick.
+    window->AddChild(picker);
+    DisplayTest::Frame(window, {picker, canvas});
+    picker->SetColor(Colors::White, false);
+    picker->StartScreenPick();
+    Send(app, window, UCEventType::MouseDown, OnCanvasX, OnCanvasY);
+    Send(app, window, UCEventType::MouseUp, OnCanvasX, OnCanvasY);
+    TEST("put back into a window it picks again",
+         !picker->IsScreenPickActive() && picker->GetColor() == Picked);
+
+    // ----- A picker that is gone -----
+    // Its filter stayed on the window and was called with it on every event.
+    // The checks on `gone` only say that it is gone; what reads freed memory
+    // is the event after it (valgrind and AddressSanitizer name it).
+    std::weak_ptr<UltraCanvasColorPicker> gone = picker;
+    window->RemoveChild(picker);
+    picker.reset();
+    TEST("a removed picker is not kept", gone.expired());
+    Send(app, window, UCEventType::MouseMove, OnCanvasX, OnCanvasY);
+    Send(app, window, UCEventType::MouseDown, OnCanvasX, OnCanvasY);
+    Send(app, window, UCEventType::MouseUp, OnCanvasX, OnCanvasY);
+    TEST("and the window goes on without it", pointer() == UCMouseCursor::Cross);
+
+    // ----- A host that closes the picker on the colour it picked -----
+    // Inside the picker's own filter, and with the last reference to it.
+    picker = CreateColorPicker("closing", Colors::White, PickerX, PickerY, PickerW, 470);
+    window->AddChild(picker);
+    DisplayTest::Frame(window, {picker, canvas});
+    gone = picker;
+    Color closedWith = Colors::White;
+    picker->onColorChanged = [&](const Color& c) {
+        closedWith = c;
+        auto closing = std::move(picker);
+        window->RemoveChild(closing);
+    };
+    picker->StartScreenPick();
+    Send(app, window, UCEventType::MouseDown, OnCanvasX, OnCanvasY);
+    TEST("a picker closed by its own pick hands the colour over first", closedWith == Picked);
+    TEST("is gone after it", gone.expired());
+    TEST("and leaves no eyedropper", !window->IsMouseCursorHeld() && pointer() == UCMouseCursor::Cross);
+    Send(app, window, UCEventType::MouseUp, OnCanvasX, OnCanvasY);
+
+    // ----- Filters that come and go while they run -----
+    std::string ran;
+    auto filter = [&](const std::string& id, std::function<void()> act) {
+        window->InstallEventFilter(id, [&ran, id, act](const UCEvent&) {
+            if (act) act();
+            ran += id;   // what the filter holds is still there
+            return false;
+        }, {UCEventType::MouseMove});
+    };
+    filter("a", [&]() { window->UnInstallWindowEventFilter("a"); });
+    filter("b", [&]() {
+        window->UnInstallWindowEventFilter("c");
+        window->UnInstallWindowEventFilter("b");
+        for (const char* id : {"e", "f", "g", "h"}) filter(id, nullptr);
+    });
+    filter("c", nullptr);
+    filter("d", nullptr);
+    Send(app, window, UCEventType::MouseMove, OnCanvasX, OnCanvasY);
+    TEST("one that takes itself off ends, one taken off is not called, the next one is", ran == "abd");
+    ran.clear();
+    Send(app, window, UCEventType::MouseMove, OnCanvasX, OnCanvasY);
+    TEST("and those added in between have the next event", ran == "defgh");
+    for (const char* id : {"d", "e", "f", "g", "h"}) window->UnInstallWindowEventFilter(id);
     window->UnInstallWindowEventFilter("ColorPickerScreenPickTest");
 
     std::cerr << "----------------------------------------" << std::endl;

@@ -58,17 +58,9 @@ namespace UltraCanvas {
 
     UltraCanvasColorPicker::~UltraCanvasColorPicker() {
         // The screen-pick event filter captures `this`, so it must not outlive
-        // the widget.
-        if (screenPickActive) {
-            if (auto* win = GetWindow()) win->ReleaseMouseCursor();
-            screenPickActive = false;
-        }
-        if (screenPickFilterInstalled) {
-            if (auto* win = GetWindow()) {
-                win->UnInstallWindowEventFilter(ScreenPickFilterId());
-            }
-            screenPickFilterInstalled = false;
-        }
+        // the widget. A picker taken out of its window gave the pick up then
+        // (SetWindow), and knows no window here.
+        ReleaseScreenPickWindow();
     }
 
     // ===================================================================
@@ -2048,37 +2040,31 @@ namespace UltraCanvas {
 
         // Window-level filter: the sampling click can land on any widget in the
         // window, so intercept events before normal dispatch. MouseMove is
-        // filtered too, for the live preview. Installed once and left in place
-        // (the screenPickActive guard makes it a no-op while disarmed);
-        // removing it from inside its own invocation would destroy the
-        // running lambda.
-        if (!screenPickFilterInstalled) {
-            screenPickFilterInstalled = true;
-            win->InstallEventFilter(ScreenPickFilterId(),
-                [this](const UCEvent& e) -> bool {
-                    if (!screenPickActive) return false;
-                    switch (e.type) {
-                        case UCEventType::MouseMove:
-                            // Live-preview the pixel under the pointer in the
-                            // foreground swatch so the user sees the colour
-                            // before clicking to commit it.
-                            UpdateScreenPickPreview(e);
-                            return false;               // hover handling may continue
-                        case UCEventType::KeyDown:
-                            if (e.virtualKey == UCKeys::Escape) {
-                                EndScreenPick();
-                                return true;
-                            }
-                            return false;
-                        case UCEventType::MouseDown:
-                            HandleScreenPickClick(e);
-                            return true;                // consume the sampling click
-                        default:
-                            return false;
-                    }
-                },
-                { UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::KeyDown });
-        }
+        // filtered too, for the live preview. It captures `this` and is on the
+        // window for as long as the pick runs: EndScreenPick() takes it off.
+        win->InstallEventFilter(ScreenPickFilterId(),
+            [this](const UCEvent& e) -> bool {
+                switch (e.type) {
+                    case UCEventType::MouseMove:
+                        // Live-preview the pixel under the pointer in the
+                        // foreground swatch so the user sees the colour
+                        // before clicking to commit it.
+                        UpdateScreenPickPreview(e);
+                        return false;               // hover handling may continue
+                    case UCEventType::KeyDown:
+                        if (e.virtualKey == UCKeys::Escape) {
+                            EndScreenPick();
+                            return true;
+                        }
+                        return false;
+                    case UCEventType::MouseDown:
+                        HandleScreenPickClick(e);
+                        return true;                // consume the sampling click
+                    default:
+                        return false;
+                }
+            },
+            { UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::KeyDown });
         RequestRedraw();
     }
 
@@ -2097,6 +2083,9 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasColorPicker::HandleScreenPickClick(const UCEvent& event) {
+        // The host may close the picker on the colour it is handed, and drop
+        // the last reference to it.
+        const auto keepAlive = weak_from_this().lock();
         // The target swatch was chosen by the button used on the eyedropper icon
         // (see screenPickForeground); the sampling click commits into it.
         Color sampled;
@@ -2111,17 +2100,23 @@ namespace UltraCanvas {
 
     void UltraCanvasColorPicker::EndScreenPick() {
         if (!screenPickActive) return;
-        screenPickActive = false;
+        ReleaseScreenPickWindow();
         screenPickPreviewValid = false;
-        // The event filter stays installed (guarded by screenPickActive); it is
-        // only removed in the destructor.
-        if (auto* win = GetWindow()) win->ReleaseMouseCursor();
         RequestRedraw();
     }
 
+    void UltraCanvasColorPicker::ReleaseScreenPickWindow() {
+        if (!screenPickActive) return;
+        screenPickActive = false;
+        if (auto* win = GetWindow()) {
+            win->UnInstallWindowEventFilter(ScreenPickFilterId());
+            win->ReleaseMouseCursor();
+        }
+    }
+
     void UltraCanvasColorPicker::SetWindow(UltraCanvasWindowBase* win) {
-        // Taken out of its window, the picker waits for no click there: the
-        // eyedropper it holds over that window goes with it.
+        // Taken out of its window, the picker waits for no click there: its
+        // filter and the eyedropper it holds over that window go with it.
         if (win != GetWindow()) EndScreenPick();
         UltraCanvasContainer::SetWindow(win);
     }

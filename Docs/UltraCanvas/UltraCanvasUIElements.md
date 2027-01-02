@@ -403,6 +403,15 @@ is not among its children - a popup list, a calendar, its own scrollbars -
 overrides `ForgetDestroyedWindow` to pass it on to the same parts, as
 `UltraCanvasContainer`, `UltraCanvasDropdown` and `UltraCanvasDatePicker` do.
 
+**Nor is its destructor the place to leave a window that stays open.** An
+element taken out of its window (`RemoveChild`, `ClearChildren`) is given
+`SetWindow(nullptr)` first, so its destructor finds `GetWindow()` null here
+too. What it registered on the window with a callback that captures it - an
+event filter above all - is taken off in an override of `SetWindow`, before the
+base class's, as `UltraCanvasToolbar`, `UltraCanvasMediaViewer` and
+`UltraCanvasColorPicker` do; left on, it is called with the freed element on
+the next event.
+
 **The row is not optional.** `scripts/check_element_catalogue.py` fails when an
 element in the tree is not named on this page, because a page with holes in it
 is worse than no page: it is read as a complete answer to "does this already
