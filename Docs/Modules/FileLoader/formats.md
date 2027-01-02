@@ -202,9 +202,10 @@ well (a device tree's source, Go's `go.mod`): such a file is a sound when its
 content is one, and the name alone is not in the inventory.
 
 On Linux the rarer ones need more of GStreamer's plugin sets: *good* for Speex,
-WavPack and Sun audio, *bad* for tracker music, *good* and *libav* for `.eac3` and
-AMR, and *libav* for the others. Where one is missing, the audio player names the
-package that brings it.
+WavPack and Sun audio, *bad* for tracker music, *good* and *libav* for `.eac3`,
+AMR, `.ape` and `.mpc` (the last two for the tag most of them end with), and
+*libav* for the others. Where one is missing, the audio player names the package
+that brings it.
 
 ### Video — platform backend §
 

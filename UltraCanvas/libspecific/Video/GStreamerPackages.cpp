@@ -38,7 +38,7 @@ const PluginSet kSets[] = {
       "video/quicktime; video/mj2; application/x-3gp; audio/x-m4a; "
       "video/x-matroska; video/x-matroska-3d; audio/x-matroska; video/webm; audio/webm; "
       "video/x-msvideo; video/x-flv; video/x-fli; video/x-dv; "
-      "audio/x-wav; audio/x-rf64; audio/x-au; "
+      "application/x-apetag; audio/x-wav; audio/x-rf64; audio/x-au; "
       "video/x-vp8; video/x-vp9; image/jpeg; image/png; "
       "audio/mpeg, mpegversion=(int)1; audio/x-flac; audio/x-speex; audio/x-wavpack; "
       "audio/x-alaw; audio/x-mulaw; audio/x-amr-nb-sh; audio/x-amr-wb-sh" },
@@ -160,19 +160,20 @@ bool IsHere(const GStreamerNeed& need) {
 
 std::vector<GStreamerNeed> NeedsOf(AudioCodecs::PlatformAudio kind) {
     using AudioCodecs::PlatformAudio;
+    constexpr const char* kTagAtEnd = "application/x-apetag";       // most files of these have one
     switch (kind) {
         case PlatformAudio::AAC:              return { "audio/x-m4a", "audio/mpeg, mpegversion=(int)4" };
         case PlatformAudio::WindowsMedia:     return { "video/x-ms-asf", "audio/x-wma, wmaversion=(int)2" };
         case PlatformAudio::Matroska:         return { "audio/x-matroska" };
         case PlatformAudio::DolbyDigital:     return { "audio/x-ac3" };
-        case PlatformAudio::DolbyDigitalPlus: return { { "audio/x-eac3", "audioparsers" } };
+        case PlatformAudio::DolbyDigitalPlus: return { { "audio/x-eac3", "audioparsers" }, "audio/x-eac3" };
         case PlatformAudio::DTS:              return { "audio/x-dts" };
         case PlatformAudio::AMR:              return { { "audio/x-amr-nb-sh", "audioparsers" }, "audio/AMR" };
         case PlatformAudio::AMRWideband:      return { { "audio/x-amr-wb-sh", "audioparsers" }, "audio/AMR-WB" };
         case PlatformAudio::Speex:            return { "application/ogg", "audio/x-speex" };
         case PlatformAudio::WavPack:          return { "audio/x-wavpack" };
-        case PlatformAudio::MonkeysAudio:     return { "application/x-ape" };
-        case PlatformAudio::Musepack:         return { "audio/x-musepack" };
+        case PlatformAudio::MonkeysAudio:     return { "application/x-ape", kTagAtEnd };
+        case PlatformAudio::Musepack:         return { "audio/x-musepack", kTagAtEnd };
         case PlatformAudio::TrueAudio:        return { "audio/x-ttafile", "audio/x-tta" };
         case PlatformAudio::RealAudio:        return { "application/x-pn-realaudio", "audio/x-pn-realaudio, raversion=(int)8" };
         case PlatformAudio::SunAudio:         return { "audio/x-au", "audio/x-mulaw" };

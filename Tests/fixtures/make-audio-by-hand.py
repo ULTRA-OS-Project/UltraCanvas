@@ -33,6 +33,17 @@ def monkeys_audio(rate=22050, seconds=0.5, channels=2):
             header + seek + frame)
 
 
+def ape_tag(**fields):
+    """An APEv2 tag, which most files of Monkey's Audio have at their end."""
+    items = b"".join(struct.pack("<II", len(value), 0) + name.encode() + b"\0" + value.encode()
+                     for name, value in fields.items())
+
+    def mark(flags):
+        return b"APETAGEX" + struct.pack("<IIII", 2000, len(items) + 32, len(fields), flags) + bytes(8)
+
+    return mark(0xA0000000) + items + mark(0x80000000)
+
+
 def amr(seconds=0.5):
     return b"#!AMR\n" + (b"\x04" + bytes(12)) * int(seconds * 50)     # 20 ms each, at 4.75 kbit/s
 
@@ -63,6 +74,6 @@ def tracker_module():
     return out + b"".join(samples)
 
 
-write("audio-silence.ape", monkeys_audio())
+write("audio-silence.ape", monkeys_audio() + ape_tag(Title="Silence"))
 write("audio-silence.amr", amr())
 write("audio-tone.mod", tracker_module())

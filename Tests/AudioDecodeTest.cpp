@@ -232,7 +232,12 @@ void TestFixtures(const fs::path& folder) {
         const auto codec = FindMediaCodecForFile(MediaCodecKind::Audio, path);
         const bool listed = fixture.ownExtension && (codec && codec->probeFile ? codec->canDecode : IsListed(fixture.name));
         const bool must = Contains(mustLoad, fixture.name);
+        const auto start = std::chrono::steady_clock::now();
         const std::string wrong = WhatIsWrong(UCAudio::LoadFromFile(path), fixture);
+        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
+        // A reader that does not take the file's end for one held it up for 10 s
+        if (wrong.empty())
+            Check(took.count() < 8.0, std::string(fixture.name) + " is read at once", std::to_string(took.count()) + " s");
         if (must && fixture.ownExtension) Check(listed, std::string(fixture.name) + " is on the list");
         if (listed || must) {
             Check(wrong.empty(), std::string(fixture.name) + " decodes", wrong);
