@@ -3,9 +3,11 @@
 //
 // eSCL (Apple calls it AirScan, the Mopria Alliance calls it Mopria Scan) is
 // what a modern network scanner speaks when nobody has installed a driver for
-// it. It is plain HTTP and XML, four calls:
+// it. It is plain HTTP and XML, five calls:
 //
 //   GET    {base}/ScannerCapabilities   what the scanner can do
+//   GET    {base}/ScannerStatus         what it is doing, and whether paper is
+//                                       loaded or jammed
 //   POST   {base}/ScanJobs              start a job; the reply's Location
 //                                       header names it
 //   GET    {job}/NextDocument           the next page, or 404 when there are
@@ -28,6 +30,7 @@
 #include "UltraCanvasIODeviceScannerTypes.h"
 #include "UltraCanvasIODeviceTypes.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -63,6 +66,16 @@ std::string EsclColorModeToName(ScanColorMode mode);
 // CAPABILITIES
 // ============================================================================
 
+// The scale a scanner gives one of its adjustments (BrightnessSupport and its
+// like): the value it uses by itself, and how far either side of that it goes.
+struct EsclAdjustmentScale {
+    int minimum = 0;
+    int maximum = 0;
+    int normal = 0;
+
+    bool IsKnown() const { return maximum > minimum; }
+};
+
 // What a scanner said about itself, beyond what ScanCapabilities can hold.
 struct EsclScannerDescription {
     std::string makeAndModel;
@@ -76,6 +89,11 @@ struct EsclScannerDescription {
     // separately because ScanCapabilities has no format field - a backend
     // hands back decoded raster, so the wire format is its own business.
     std::vector<std::string> documentFormats;
+
+    // The adjustments it makes itself; not known for one it does not list.
+    EsclAdjustmentScale brightness;
+    EsclAdjustmentScale contrast;
+    EsclAdjustmentScale threshold;
 
     bool HasSource(ScanSource source) const;
 };
@@ -98,6 +116,30 @@ IODeviceResult ParseEsclCapabilities(const std::string& xml,
 bool FillInEsclIdentity(IODeviceInfo& info, const EsclScannerDescription& described);
 
 // ============================================================================
+// STATUS
+// ============================================================================
+
+// A ScannerStatus document. What a 503 or a 404 means - still warming up,
+// out of paper, or paper stuck - is only said here.
+struct EsclScannerStatus {
+    enum class State { Unknown, Idle, Busy, Stopped };
+
+    State state = State::Unknown;
+
+    // FeederEmpty, PaperJam, CoverOpen or MultiplePages from the feeder's own
+    // state; None when it is loaded, working, or said nothing. It is about
+    // the feeder alone: on a flatbed job it means nothing.
+    ScanProblem feeder = ScanProblem::None;
+};
+
+// False when the text is not a ScannerStatus document.
+bool ParseEsclScannerStatus(const std::string& xml, EsclScannerStatus& outStatus);
+
+// Whether an encoded picture (JPEG or PNG) holds grey and nothing else, read
+// from its header. False for colour and for anything else.
+bool EsclPictureIsGrey(const std::vector<uint8_t>& encoded);
+
+// ============================================================================
 // SCAN SETTINGS
 // ============================================================================
 
@@ -107,8 +149,12 @@ bool FillInEsclIdentity(IODeviceInfo& info, const EsclScannerDescription& descri
 // scanner listed. The region is omitted entirely when the configuration names
 // no area, which asks the scanner for its own default - better than guessing
 // a size, since a guess that exceeds the bed is an error on some firmware.
+//
+// Brightness, contrast and threshold go in on the scales `scanner` gives for
+// them, and are left out where it gives none.
 std::string BuildEsclScanSettings(const ScanConfiguration& configuration,
-                                  const std::string& documentFormat);
+                                  const std::string& documentFormat,
+                                  const EsclScannerDescription& scanner = {});
 
 // ============================================================================
 // URLS

@@ -1150,8 +1150,8 @@ namespace PixelFX {
         PFXImage Similarity(const PFXImage& image, double scale, double angle, double odx, double ody) { return PFXImage(image.similarity(vips::VImage::option()->set("scale", scale)->set("angle", angle)->set("odx", odx)->set("ody", ody))); }
         PFXImage Quadratic(const PFXImage& image, const PFXImage& coeff) { return PFXImage(image.quadratic(coeff)); }
         PFXImage Autorot(const PFXImage& image) { return PFXImage(image.autorot()); }
-        double FindAngle(const PFXImage& image) { return 0.0; }
-        PFXImage Deskew(const PFXImage& image, double threshold) { double angle = FindAngle(image); return std::abs(angle) > threshold ? Rotate(image, -angle) : image; }
+        double FindAngle(const PFXImage& image) { return Page::FindSkew(image).angle; }
+        PFXImage Deskew(const PFXImage& image, double threshold) { const double angle = FindAngle(image); return std::abs(angle) > threshold ? Page::Straighten(image, angle) : image; }
 
     } // namespace Resample
 

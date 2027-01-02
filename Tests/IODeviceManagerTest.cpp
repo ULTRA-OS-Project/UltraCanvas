@@ -375,6 +375,60 @@ void TestEnumerationMerge() {
     manager.Shutdown();
 }
 
+// Two backends that find the same device and call it by different ids.
+void TestDuplicatesAcrossBackends() {
+    std::cout << "\nOne device found by two backends is listed once\n";
+
+    IODeviceManager& manager = IODeviceManager::GetInstance();
+    manager.Shutdown();
+
+    static bool twinPresent;
+    twinPresent = false;
+    // The one whose entry gives way runs first, as SANE does before eSCL.
+    manager.RegisterEnumerator(IODeviceCategory::Scanner, "Driver", [] {
+        return std::vector<IODevicePtr>{
+            MakeFake("driver:office", IODeviceCategory::Scanner, "Driver"),
+            MakeFake("driver:attic", IODeviceCategory::Scanner, "Driver")};
+    });
+    manager.RegisterEnumerator(IODeviceCategory::Scanner, "Network", [] {
+        std::vector<IODevicePtr> found;
+        if (twinPresent) {
+            found.push_back(MakeFake("network:office", IODeviceCategory::Scanner, "Network"));
+        }
+        return found;
+    });
+    manager.SetDuplicateFilter(
+        IODeviceCategory::Scanner, [](const IODeviceInfo& device, const IODeviceInfo& other) {
+            return device.deviceId == "driver:office" && other.deviceId == "network:office";
+        });
+
+    manager.EnumerateDevices(IODeviceCategory::Scanner);
+    Check(manager.GetDeviceCount(IODeviceCategory::Scanner) == 2 &&
+              manager.GetDeviceById("driver:office") != nullptr,
+          "a device whose twin is not there stays");
+
+    // Somebody is scanning with it when the other backend finds it too.
+    IODevicePtr inUse = manager.GetDeviceById("driver:office");
+    inUse->Connect();
+    twinPresent = true;
+    manager.EnumerateDevices(IODeviceCategory::Scanner);
+    Check(manager.GetDeviceById("driver:office") == inUse && inUse->IsConnected(),
+          "one in use keeps its entry and its session");
+
+    inUse->Disconnect();
+    manager.EnumerateDevices(IODeviceCategory::Scanner);
+    Check(manager.GetDeviceById("driver:office") == nullptr &&
+              manager.GetDeviceById("network:office") != nullptr &&
+              manager.GetDeviceById("driver:attic") != nullptr &&
+              manager.GetDeviceCount(IODeviceCategory::Scanner) == 2,
+          "once it is closed only the twin is listed, and the other device is untouched");
+
+    manager.SetDuplicateFilter(IODeviceCategory::Scanner, nullptr);
+    manager.EnumerateDevices(IODeviceCategory::Scanner);
+    Check(manager.GetDeviceCount(IODeviceCategory::Scanner) == 3,
+          "without a filter every backend's devices are listed");
+}
+
 void TestBrokenBackendIsContained() {
     std::cout << "\nA throwing backend does not hide the others\n";
 
@@ -550,6 +604,7 @@ int main() {
     TestTwoBackendsOneCategory();
     TestBackendsSetting();
     TestEnumerationMerge();
+    TestDuplicatesAcrossBackends();
     TestBrokenBackendIsContained();
     TestHotPlugMonitoring();
     TestMonitoringEdgeCases();

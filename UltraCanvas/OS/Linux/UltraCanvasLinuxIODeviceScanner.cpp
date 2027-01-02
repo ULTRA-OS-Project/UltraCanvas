@@ -1,19 +1,26 @@
 // OS/Linux/UltraCanvasLinuxIODeviceScanner.cpp
-// SANE scanner backend: enumeration, option walk, and page scanning.
+// SANE scanner backend: enumeration, option walk, and page scanning. What the
+// names a driver gives its modes and sources mean is decided next door, in
+// core/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.cpp.
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if defined(__linux__) && defined(ULTRACANVAS_HAS_SANE)
 
 #include "../../include/IODeviceManager/UltraCanvasIODeviceScanner.h"
+#include "../../include/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.h"
 #include "../../include/IODeviceManager/UltraCanvasIODeviceManager.h"
 
 #include <sane/sane.h>
 #include <sane/saneopts.h>
 
+#include <algorithm>
 #include <atomic>
-#include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -65,55 +72,8 @@ int SaneLibrary::refCount = 0;
 // module works in hundredths of a millimetre throughout, so the two meet
 // here rather than at every call site.
 int FixedToHundredthsMM(SANE_Word value) {
-    return static_cast<int>(SANE_UNFIX(value) * 100.0);
-}
-
-SANE_Word HundredthsMMToFixed(int value) {
-    return SANE_FIX(static_cast<double>(value) / 100.0);
-}
-
-ScanColorMode ModeFromSaneName(const std::string& name) {
-    if (name == SANE_VALUE_SCAN_MODE_COLOR)    return ScanColorMode::Color;
-    if (name == SANE_VALUE_SCAN_MODE_GRAY)     return ScanColorMode::Grayscale;
-    if (name == SANE_VALUE_SCAN_MODE_LINEART)  return ScanColorMode::Lineart;
-    if (name == SANE_VALUE_SCAN_MODE_HALFTONE) return ScanColorMode::Halftone;
-    return ScanColorMode::Unknown;
-}
-
-const char* ModeToSaneName(ScanColorMode mode) {
-    switch (mode) {
-        case ScanColorMode::Color:     return SANE_VALUE_SCAN_MODE_COLOR;
-        case ScanColorMode::Grayscale: return SANE_VALUE_SCAN_MODE_GRAY;
-        case ScanColorMode::Lineart:   return SANE_VALUE_SCAN_MODE_LINEART;
-        case ScanColorMode::Halftone:  return SANE_VALUE_SCAN_MODE_HALFTONE;
-        case ScanColorMode::Unknown:   break;
-    }
-    return SANE_VALUE_SCAN_MODE_COLOR;
-}
-
-// Backends name their sources freely, so the mapping is by substring rather
-// than by exact match: "ADF Duplex", "Automatic Document Feeder(left
-// aligned)" and "Duplex ADF" all mean the same thing.
-ScanSource SourceFromSaneName(const std::string& name) {
-    std::string lowered;
-    lowered.reserve(name.size());
-    for (char c : name) {
-        lowered += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-
-    const bool duplex = lowered.find("duplex") != std::string::npos;
-    if (lowered.find("adf") != std::string::npos ||
-        lowered.find("feeder") != std::string::npos) {
-        return duplex ? ScanSource::ADFDuplex : ScanSource::ADF;
-    }
-    if (lowered.find("transparency") != std::string::npos ||
-        lowered.find("tpu") != std::string::npos) {
-        return ScanSource::TransparencyUnit;
-    }
-    if (lowered.find("flatbed") != std::string::npos) {
-        return ScanSource::Flatbed;
-    }
-    return ScanSource::Auto;
+    // Rounded: 297 mm in fixed point is a hair less, and cut off it is 296.99.
+    return static_cast<int>(std::lround(SANE_UNFIX(value) * 100.0));
 }
 
 IODeviceResultCode CodeFromSaneStatus(SANE_Status status) {
@@ -132,6 +92,17 @@ IODeviceResultCode CodeFromSaneStatus(SANE_Status status) {
         case SANE_STATUS_NO_MEM:        return IODeviceResultCode::OutOfMemory;
         case SANE_STATUS_ACCESS_DENIED: return IODeviceResultCode::AccessDenied;
         default:                        return IODeviceResultCode::BackendError;
+    }
+}
+
+// The statuses that say what to do at the scanner; None for the others.
+ScanProblem ProblemFromSaneStatus(SANE_Status status) {
+    switch (status) {
+        case SANE_STATUS_NO_DOCS:     return ScanProblem::FeederEmpty;
+        case SANE_STATUS_JAMMED:      return ScanProblem::PaperJam;
+        case SANE_STATUS_COVER_OPEN:  return ScanProblem::CoverOpen;
+        case SANE_STATUS_DEVICE_BUSY: return ScanProblem::Busy;
+        default:                      return ScanProblem::None;
     }
 }
 
@@ -169,6 +140,17 @@ protected:
 
     void DoDisconnect() override { CloseHandle(); }
 
+    // sane_cancel() is how a batch of pages ends, and only that: between two
+    // pages it makes the driver drop what it has ready. On a duplex feeder
+    // that is the back of the sheet, which is scanned with the front and
+    // handed over as the next page - so every second page was lost when this
+    // was called after each.
+    void DoEndScan() override {
+        if (handle) {
+            sane_cancel(handle);
+        }
+    }
+
     IODeviceResult DoGetCapabilities(ScanCapabilities& caps) override {
         if (!handle) {
             return IODeviceResult::Error(IODeviceResultCode::InvalidState,
@@ -191,16 +173,21 @@ protected:
             if (name == SANE_NAME_SCAN_RESOLUTION) {
                 ReadResolutions(*option, caps);
             } else if (name == SANE_NAME_SCAN_MODE) {
-                ReadStringList(*option, [&](const std::string& value) {
-                    const ScanColorMode mode = ModeFromSaneName(value);
+                // Several names can mean one mode ("24bit Color" and its
+                // "[Fast]" variant), and it is listed once.
+                for (const std::string& value : StringList(*option)) {
+                    const ScanColorMode mode = SaneColorModeFromName(value);
                     if (mode != ScanColorMode::Unknown) {
-                        caps.colorModes.push_back(mode);
+                        AddOnce(caps.colorModes, mode);
                     }
-                });
+                }
             } else if (name == SANE_NAME_SCAN_SOURCE) {
-                ReadStringList(*option, [&](const std::string& value) {
-                    caps.sources.push_back(SourceFromSaneName(value));
-                });
+                for (const std::string& value : StringList(*option)) {
+                    const ScanSource source = SaneSourceFromName(value);
+                    if (source != ScanSource::Auto) {
+                        AddOnce(caps.sources, source);
+                    }
+                }
             } else if (name == SANE_NAME_SCAN_BR_X &&
                        option->constraint_type == SANE_CONSTRAINT_RANGE) {
                 caps.maxArea.rightHundredthsMM =
@@ -216,6 +203,14 @@ protected:
             }
         }
 
+        // Every option has been seen by now, so one that is not there is a
+        // "no" rather than "did not say".
+        SANE_Int ignored = 0;
+        caps.supportsBrightness = IOSupportFrom(FindOption(SANE_NAME_BRIGHTNESS, ignored));
+        caps.supportsContrast = IOSupportFrom(FindOption(SANE_NAME_CONTRAST, ignored));
+        caps.supportsThreshold = IOSupportFrom(FindOption(SANE_NAME_THRESHOLD, ignored));
+
+        ReadAreas(caps);
         return IODeviceResult::Ok(GetDeviceId());
     }
 
@@ -225,28 +220,73 @@ protected:
                                          "Configuring the scanner needs an open device");
         }
 
+        // Every setting the driver refuses is reported. Taken silently, it
+        // leaves the scanner as it was - in grey, say, with the page then
+        // described as colour.
+        //
         // Source first: it changes which geometry the scanner accepts, so
         // setting an area before it can be silently clamped to the old bed.
         if (config.source != ScanSource::Auto) {
-            SetStringOptionMatching(SANE_NAME_SCAN_SOURCE, [&](const std::string& value) {
-                return SourceFromSaneName(value) == config.source;
-            });
+            IODeviceResult set = SetNamedOption(
+                SANE_NAME_SCAN_SOURCE, ScanSourceToString(config.source),
+                [&](const std::vector<std::string>& offered) {
+                    return SaneNameForSource(offered, config.source);
+                });
+            if (!set.success) return set;
         }
 
-        SetStringOption(SANE_NAME_SCAN_MODE, ModeToSaneName(config.colorMode));
-
-        if (config.resolutionDpi > 0) {
-            SetIntOption(SANE_NAME_SCAN_RESOLUTION, config.resolutionDpi);
+        if (config.colorMode != ScanColorMode::Unknown) {
+            IODeviceResult set = SetNamedOption(
+                SANE_NAME_SCAN_MODE, ScanColorModeToString(config.colorMode),
+                [&](const std::vector<std::string>& offered) {
+                    return SaneNameForColorMode(offered, config.colorMode, config.bitDepth);
+                });
+            if (!set.success) return set;
         }
-        if (config.bitDepth > 0) {
-            SetIntOption(SANE_NAME_BIT_DEPTH, config.bitDepth);
+
+        // The depth after the mode, which decides whether there is one to
+        // choose: a driver has none for black and white.
+        const bool lineart = config.colorMode == ScanColorMode::Lineart;
+        const bool tones = !lineart && config.colorMode != ScanColorMode::Halftone;
+        struct Setting {
+            const char* option;
+            const char* what;
+            std::optional<double> value;
+            bool needed;        // an error when the driver will not take it now
+        };
+        const auto optional = [](int value, bool given) {
+            return given ? std::optional<double>(value) : std::nullopt;
+        };
+        const Setting settings[] = {
+            {SANE_NAME_BIT_DEPTH, "the bit depth",
+             optional(config.bitDepth, config.bitDepth > 0 && tones), false},
+            {SANE_NAME_SCAN_RESOLUTION, "the resolution",
+             optional(config.resolutionDpi, config.resolutionDpi > 0), true},
+            {SANE_NAME_BRIGHTNESS, "the brightness",
+             Scaled(SANE_NAME_BRIGHTNESS, config.brightness, SaneAdjustmentValue), true},
+            {SANE_NAME_CONTRAST, "the contrast",
+             Scaled(SANE_NAME_CONTRAST, config.contrast, SaneAdjustmentValue), true},
+            // Only black and white is made with one.
+            {SANE_NAME_THRESHOLD, "the black and white threshold",
+             lineart ? Scaled(SANE_NAME_THRESHOLD, config.threshold, SaneThresholdValue)
+                     : std::nullopt,
+             true}};
+        for (const Setting& setting : settings) {
+            IODeviceResult set =
+                SetNumber(setting.option, setting.what, setting.value, setting.needed);
+            if (!set.success) return set;
         }
 
         if (config.area.IsValid()) {
-            SetFixedOption(SANE_NAME_SCAN_TL_X, config.area.leftHundredthsMM);
-            SetFixedOption(SANE_NAME_SCAN_TL_Y, config.area.topHundredthsMM);
-            SetFixedOption(SANE_NAME_SCAN_BR_X, config.area.rightHundredthsMM);
-            SetFixedOption(SANE_NAME_SCAN_BR_Y, config.area.bottomHundredthsMM);
+            const std::pair<const char*, int> edges[] = {
+                {SANE_NAME_SCAN_TL_X, config.area.leftHundredthsMM},
+                {SANE_NAME_SCAN_TL_Y, config.area.topHundredthsMM},
+                {SANE_NAME_SCAN_BR_X, config.area.rightHundredthsMM},
+                {SANE_NAME_SCAN_BR_Y, config.area.bottomHundredthsMM}};
+            for (const auto& [edge, hundredthsMM] : edges) {
+                IODeviceResult set = SetNumber(edge, "the scan area", hundredthsMM / 100.0, false);
+                if (!set.success) return set;
+            }
         }
 
         return IODeviceResult::Ok(GetDeviceId());
@@ -262,21 +302,20 @@ protected:
 
         SANE_Status status = sane_start(handle);
         if (status != SANE_STATUS_GOOD) {
-            return IODeviceResult::BackendError(
-                CodeFromSaneStatus(status),
-                std::string("The scan would not start: ") + sane_strstatus(status),
-                static_cast<int>(status), GetDeviceId());
+            return Stopped("The scan would not start", status);
         }
 
         SANE_Parameters parameters = {};
         status = sane_get_parameters(handle, &parameters);
         if (status != SANE_STATUS_GOOD) {
-            sane_cancel(handle);
-            return IODeviceResult::BackendError(
-                CodeFromSaneStatus(status),
-                std::string("The scanner would not describe the page: ") +
-                    sane_strstatus(status),
-                static_cast<int>(status), GetDeviceId());
+            return Stopped("The scanner would not describe the page", status);
+        }
+
+        // What the driver settled on, which need not be what it was asked: a
+        // driver rounds a resolution to one its scanner has.
+        const int dpi = static_cast<int>(std::lround(ReadNumber(SANE_NAME_SCAN_RESOLUTION, 0.0)));
+        if (dpi > 0) {
+            image.resolutionDpi = dpi;
         }
 
         image.width = parameters.pixels_per_line;
@@ -295,9 +334,9 @@ protected:
                                static_cast<size_t>(parameters.lines));
         }
 
+        // The page is read to its end and no further: the run may go on, so
+        // ending it is DoEndScan()'s.
         IODeviceResult result = ReadImage(image, parameters, heightKnown);
-
-        sane_cancel(handle);    // ends the frame, as SANE requires after reading
 
         // The height is left for ScannerDevice to derive from the data: a
         // feeder scan reports lines as -1 until the sheet has gone through,
@@ -316,6 +355,18 @@ protected:
     }
 
 private:
+    // The result for a status that stopped the scan: the scanner's own reason
+    // where it gave one, else what was being done and SANE's words for it.
+    IODeviceResult Stopped(const std::string& doing, SANE_Status status) {
+        const ScanProblem problem = ProblemFromSaneStatus(status);
+        if (problem != ScanProblem::None) {
+            return ScanStoppedBy(problem, static_cast<int>(status));
+        }
+        return IODeviceResult::BackendError(CodeFromSaneStatus(status),
+                                            doing + ": " + sane_strstatus(status),
+                                            static_cast<int>(status), GetDeviceId());
+    }
+
     IODeviceResult ReadImage(ScannedImage& image, const SANE_Parameters& parameters,
                              bool heightKnown) {
         std::vector<uint8_t> buffer(64 * 1024);
@@ -334,10 +385,7 @@ private:
                     return IODeviceResult::Error(IODeviceResultCode::Cancelled,
                                                  "The scan was cancelled", GetDeviceId());
                 }
-                return IODeviceResult::BackendError(
-                    CodeFromSaneStatus(status),
-                    std::string("Reading the page failed: ") + sane_strstatus(status),
-                    static_cast<int>(status), GetDeviceId());
+                return Stopped("Reading the page failed", status);
             }
 
             if (read > 0) {
@@ -406,16 +454,71 @@ private:
         }
     }
 
-    template <typename Callback>
-    void ReadStringList(const SANE_Option_Descriptor& option, Callback callback) {
+    static std::vector<std::string> StringList(const SANE_Option_Descriptor& option) {
+        std::vector<std::string> values;
         if (option.constraint_type != SANE_CONSTRAINT_STRING_LIST ||
             !option.constraint.string_list) {
-            return;
+            return values;
         }
         for (const SANE_String_Const* entry = option.constraint.string_list;
              *entry != nullptr; ++entry) {
-            callback(std::string(*entry));
+            values.emplace_back(*entry);
         }
+        return values;
+    }
+
+    template <typename T>
+    static void AddOnce(std::vector<T>& list, T value) {
+        if (std::find(list.begin(), list.end(), value) == list.end()) {
+            list.push_back(value);
+        }
+    }
+
+    // The bottom right corner the driver allows now, which is the largest
+    // area of the source it is set to.
+    ScanArea ReadMaxArea() {
+        ScanArea area;
+        SANE_Int index = 0;
+        const SANE_Option_Descriptor* option = FindOption(SANE_NAME_SCAN_BR_X, index);
+        if (option && option->constraint_type == SANE_CONSTRAINT_RANGE) {
+            area.rightHundredthsMM = FixedToHundredthsMM(option->constraint.range->max);
+        }
+        option = FindOption(SANE_NAME_SCAN_BR_Y, index);
+        if (option && option->constraint_type == SANE_CONSTRAINT_RANGE) {
+            area.bottomHundredthsMM = FixedToHundredthsMM(option->constraint.range->max);
+        }
+        return area;
+    }
+
+    // The largest area of each source. A driver only tells it for the source
+    // it is set to, so each is set in turn and the first one put back. This
+    // sets an option and moves nothing.
+    void ReadAreas(ScanCapabilities& caps) {
+        SANE_Int index = 0;
+        const SANE_Option_Descriptor* option = FindOption(SANE_NAME_SCAN_SOURCE, index);
+        const std::vector<std::string> names = option && Settable(*option)
+                                                   ? StringList(*option)
+                                                   : std::vector<std::string>();
+        const std::string before = names.empty() ? std::string() : ReadString(index, *option);
+        if (before.empty()) {
+            return;
+        }
+        for (ScanSource source : caps.sources) {
+            if (SetString(SANE_NAME_SCAN_SOURCE, SaneNameForSource(names, source)) !=
+                SANE_STATUS_GOOD) {
+                continue;
+            }
+            const ScanArea area = ReadMaxArea();
+            if (!area.IsValid()) {
+                continue;
+            }
+            caps.maxAreaBySource[source] = area;
+            caps.maxArea.rightHundredthsMM =
+                std::max(caps.maxArea.rightHundredthsMM, area.rightHundredthsMM);
+            caps.maxArea.bottomHundredthsMM =
+                std::max(caps.maxArea.bottomHundredthsMM, area.bottomHundredthsMM);
+        }
+        SetString(SANE_NAME_SCAN_SOURCE, before);
     }
 
     void ReadWordList(const SANE_Option_Descriptor& option, std::vector<int>& values) {
@@ -430,63 +533,165 @@ private:
         }
     }
 
-    void SetIntOption(const char* name, int value) {
-        SANE_Int index = 0;
-        const SANE_Option_Descriptor* option = FindOption(name, index);
-        if (!option) {
-            return;
-        }
-        SANE_Word word = option->type == SANE_TYPE_FIXED
-                             ? SANE_FIX(static_cast<double>(value))
-                             : static_cast<SANE_Word>(value);
-        SANE_Int info = 0;
-        sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &word, &info);
+    // Whether the driver takes a value for the option now. One that does not
+    // apply to the mode or source set is there but inactive.
+    static bool Settable(const SANE_Option_Descriptor& option) {
+        return SANE_OPTION_IS_ACTIVE(option.cap) && SANE_OPTION_IS_SETTABLE(option.cap);
     }
 
-    void SetFixedOption(const char* name, int hundredthsMM) {
-        SANE_Int index = 0;
-        const SANE_Option_Descriptor* option = FindOption(name, index);
-        if (!option) {
-            return;
+    std::string ReadString(SANE_Int index, const SANE_Option_Descriptor& option) {
+        if (option.type != SANE_TYPE_STRING || option.size <= 0) {
+            return std::string();
         }
-        SANE_Word word = option->type == SANE_TYPE_FIXED
-                             ? HundredthsMMToFixed(hundredthsMM)
-                             : static_cast<SANE_Word>(hundredthsMM / 100);
-        SANE_Int info = 0;
-        sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &word, &info);
+        std::vector<char> buffer(static_cast<size_t>(option.size) + 1, 0);
+        if (sane_control_option(handle, index, SANE_ACTION_GET_VALUE, buffer.data(), nullptr) !=
+            SANE_STATUS_GOOD) {
+            return std::string();
+        }
+        return std::string(buffer.data());
     }
 
-    void SetStringOption(const char* name, const char* value) {
+    SANE_Status SetString(const char* name, const std::string& value) {
         SANE_Int index = 0;
         const SANE_Option_Descriptor* option = FindOption(name, index);
         if (!option || option->type != SANE_TYPE_STRING) {
-            return;
+            return SANE_STATUS_UNSUPPORTED;
         }
         // SANE writes back into this buffer, so it is sized to the option's
         // declared length rather than to the string being set.
-        std::vector<char> buffer(static_cast<size_t>(option->size) + 1, 0);
-        std::strncpy(buffer.data(), value, buffer.size() - 1);
+        std::vector<char> buffer(std::max(static_cast<size_t>(option->size), value.size()) + 1, 0);
+        std::memcpy(buffer.data(), value.data(), value.size());
         SANE_Int info = 0;
-        sane_control_option(handle, index, SANE_ACTION_SET_VALUE, buffer.data(), &info);
+        return sane_control_option(handle, index, SANE_ACTION_SET_VALUE, buffer.data(), &info);
     }
 
-    template <typename Predicate>
-    void SetStringOptionMatching(const char* name, Predicate matches) {
+    // Sets an option whose values are names, to the one `choose` picks out of
+    // the driver's own list. A driver without the option, or with nothing to
+    // choose from, has one way of doing it and is left to it; one that offers
+    // no such thing, or refuses it, is an error.
+    template <typename Choose>
+    IODeviceResult SetNamedOption(const char* name, const char* what, Choose choose) {
         SANE_Int index = 0;
         const SANE_Option_Descriptor* option = FindOption(name, index);
-        if (!option || option->constraint_type != SANE_CONSTRAINT_STRING_LIST) {
-            return;
+        const std::vector<std::string> offered = option ? StringList(*option)
+                                                        : std::vector<std::string>();
+        if (offered.empty() || !Settable(*option)) {
+            return IODeviceResult::Ok(GetDeviceId());
         }
-        for (const SANE_String_Const* entry = option->constraint.string_list;
-             *entry != nullptr; ++entry) {
-            if (matches(std::string(*entry))) {
-                SetStringOption(name, *entry);
-                return;
+        const std::string chosen = choose(offered);
+        if (chosen.empty()) {
+            return IODeviceResult::Error(IODeviceResultCode::NotSupported,
+                                         std::string("This scanner does not offer ") + what,
+                                         GetDeviceId());
+        }
+        const SANE_Status status = SetString(name, chosen);
+        if (status != SANE_STATUS_GOOD) {
+            return Refused(std::string(what) + " (\"" + chosen + "\")", status);
+        }
+        return IODeviceResult::Ok(GetDeviceId());
+    }
+
+    IODeviceResult Refused(const std::string& what, SANE_Status status) {
+        return IODeviceResult::BackendError(
+            CodeFromSaneStatus(status),
+            "The scanner refused " + what + ": " + sane_strstatus(status),
+            static_cast<int>(status), GetDeviceId());
+    }
+
+    static bool IsNumber(const SANE_Option_Descriptor& option) {
+        return (option.type == SANE_TYPE_INT || option.type == SANE_TYPE_FIXED) &&
+               option.size == static_cast<SANE_Int>(sizeof(SANE_Word));
+    }
+
+    static double ToDouble(const SANE_Option_Descriptor& option, SANE_Word word) {
+        return option.type == SANE_TYPE_FIXED ? SANE_UNFIX(word) : static_cast<double>(word);
+    }
+
+    double ReadNumber(const char* name, double fallback) {
+        SANE_Int index = 0;
+        const SANE_Option_Descriptor* option = FindOption(name, index);
+        SANE_Word word = 0;
+        if (!option || !IsNumber(*option) || !SANE_OPTION_IS_ACTIVE(option->cap) ||
+            sane_control_option(handle, index, SANE_ACTION_GET_VALUE, &word, nullptr) !=
+                SANE_STATUS_GOOD) {
+            return fallback;
+        }
+        return ToDouble(*option, word);
+    }
+
+    // `percent` on the option's own scale; nothing when there is no value or
+    // the driver states no scale.
+    std::optional<double> Scaled(const char* name, const std::optional<int>& percent,
+                                 double (*scale)(int, double, double)) {
+        SANE_Int index = 0;
+        const SANE_Option_Descriptor* option = percent ? FindOption(name, index) : nullptr;
+        if (!option || !IsNumber(*option)) {
+            return std::nullopt;
+        }
+        if (option->constraint_type == SANE_CONSTRAINT_RANGE && option->constraint.range) {
+            return scale(*percent, ToDouble(*option, option->constraint.range->min),
+                         ToDouble(*option, option->constraint.range->max));
+        }
+        if (option->constraint_type == SANE_CONSTRAINT_WORD_LIST && option->constraint.word_list &&
+            option->constraint.word_list[0] > 0) {
+            const SANE_Word* list = option->constraint.word_list;
+            std::vector<double> values;
+            for (SANE_Word i = 1; i <= list[0]; ++i) {
+                values.push_back(ToDouble(*option, list[i]));
             }
+            const auto [lowest, highest] = std::minmax_element(values.begin(), values.end());
+            const double wanted = scale(*percent, *lowest, *highest);
+            return *std::min_element(values.begin(), values.end(), [&](double a, double b) {
+                return std::abs(a - wanted) < std::abs(b - wanted);
+            });
         }
+        return std::nullopt;
+    }
+
+    // Sets an option whose value is a number. Without a value the option goes
+    // back to what the driver had before this set it the first time, so one
+    // page's brightness is not the next one's. `needed` makes an option the
+    // driver has but does not take in the mode set an error; otherwise it is
+    // left alone.
+    IODeviceResult SetNumber(const char* name, const char* what, std::optional<double> value,
+                             bool needed) {
+        SANE_Int index = 0;
+        const SANE_Option_Descriptor* option = FindOption(name, index);
+        const auto original = originals.find(name);
+        if (!option || !IsNumber(*option) || (!value && original == originals.end())) {
+            return IODeviceResult::Ok(GetDeviceId());
+        }
+        if (!Settable(*option)) {
+            if (!value || !needed) {
+                return IODeviceResult::Ok(GetDeviceId());
+            }
+            return IODeviceResult::Error(
+                IODeviceResultCode::NotSupported,
+                std::string("This scanner does not take ") + what + " with these settings",
+                GetDeviceId());
+        }
+
+        SANE_Word word = 0;
+        if (!value) {
+            word = original->second;
+        } else {
+            if (original == originals.end() &&
+                sane_control_option(handle, index, SANE_ACTION_GET_VALUE, &word, nullptr) ==
+                    SANE_STATUS_GOOD) {
+                originals[name] = word;
+            }
+            word = option->type == SANE_TYPE_FIXED ? SANE_FIX(*value)
+                                                   : static_cast<SANE_Word>(std::lround(*value));
+        }
+        SANE_Int info = 0;
+        const SANE_Status status =
+            sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &word, &info);
+        return status == SANE_STATUS_GOOD ? IODeviceResult::Ok(GetDeviceId())
+                                          : Refused(what, status);
     }
 
     void CloseHandle() {
+        originals.clear();
         if (handle) {
             sane_close(handle);
             handle = nullptr;
@@ -500,6 +705,9 @@ private:
     SANE_Handle handle = nullptr;
     bool libraryHeld = false;
     std::atomic<bool> cancelled{false};
+
+    // What the driver had before SetNumber() first changed an option.
+    std::map<std::string, SANE_Word> originals;
 };
 
 // ============================================================================
@@ -567,6 +775,15 @@ namespace Internal {
 
 void RegisterSaneScannerBackend(IODeviceManager& manager) {
     manager.RegisterEnumerator(IODeviceCategory::Scanner, "SANE", EnumerateSaneScanners);
+
+    // SANE finds driverless network scanners too, and the eSCL backend has
+    // them already: one scanner, one entry. Ours is the one kept, because it
+    // keeps the JPEG the scanner sent and is the same on every platform.
+    manager.SetDuplicateFilter(
+        IODeviceCategory::Scanner, [](const IODeviceInfo& device, const IODeviceInfo& other) {
+            return device.backend == "SANE" && other.backend == "eSCL" &&
+                   SaneDeviceIsEsclScanner(device, other);
+        });
 }
 
 }  // namespace Internal

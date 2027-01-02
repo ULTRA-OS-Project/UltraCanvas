@@ -424,6 +424,103 @@ void TestTheNameFromTheScannerItself() {
           "a scanner that gives no make and model keeps its address as its name");
 }
 
+void TestTheStatus() {
+    std::cout << "\nWhat the scanner is doing\n";
+
+    const auto read = [](const std::string& state, const std::string& feeder) {
+        EsclScannerStatus status;
+        ParseEsclScannerStatus(
+            "<?xml version=\"1.0\"?><scan:ScannerStatus "
+            "xmlns:scan=\"http://schemas.hp.com/imaging/escl/2011/05/03\" "
+            "xmlns:pwg=\"http://www.pwg.org/schemas/2010/12/sm\">"
+            "<pwg:Version>2.6</pwg:Version><pwg:State>" + state + "</pwg:State>"
+            "<scan:AdfState>" + feeder + "</scan:AdfState></scan:ScannerStatus>",
+            status);
+        return status;
+    };
+    using State = EsclScannerStatus::State;
+    Check(read("Idle", "ScannerAdfLoaded").state == State::Idle &&
+              read("Idle", "ScannerAdfLoaded").feeder == ScanProblem::None,
+          "idle with paper loaded is nothing wrong");
+    Check(read("Processing", "ScannerAdfProcessing").state == State::Busy &&
+              read("Testing", "").state == State::Busy,
+          "processing and testing are both busy");
+    Check(read("Idle", "ScannerAdfEmpty").feeder == ScanProblem::FeederEmpty, "an empty feeder");
+    Check(read("Stopped", "ScannerAdfJam").feeder == ScanProblem::PaperJam, "a jam");
+    Check(read("Idle", "ScannerAdfHatchOpen").feeder == ScanProblem::CoverOpen &&
+              read("Idle", "ScannerAdfDoorOpen").feeder == ScanProblem::CoverOpen,
+          "an open cover, in both spellings");
+    Check(read("Idle", "ScannerAdfMultipickDetected").feeder == ScanProblem::MultiplePages,
+          "two sheets at once");
+
+    EsclScannerStatus status;
+    Check(!ParseEsclScannerStatus("", status) &&
+              !ParseEsclScannerStatus("<html><body>404</body></html>", status) &&
+              status.state == State::Unknown,
+          "an error page is no status");
+}
+
+void TestTheAdjustments() {
+    std::cout << "\nBrightness, contrast and threshold\n";
+
+    const std::string document =
+        "<scan:ScannerCapabilities xmlns:scan=\"s\" xmlns:pwg=\"p\">"
+        "<scan:Platen><scan:PlatenInputCaps><scan:MaxWidth>2550</scan:MaxWidth>"
+        "<scan:MaxHeight>3508</scan:MaxHeight></scan:PlatenInputCaps></scan:Platen>"
+        "<scan:Adf><scan:AdfSimplexInputCaps><scan:MaxWidth>2500</scan:MaxWidth>"
+        "<scan:MaxHeight>4200</scan:MaxHeight></scan:AdfSimplexInputCaps></scan:Adf>"
+        "<scan:BrightnessSupport><scan:Min>0</scan:Min><scan:Max>2000</scan:Max>"
+        "<scan:Normal>1000</scan:Normal><scan:Step>1</scan:Step></scan:BrightnessSupport>"
+        "<scan:ThresholdSupport><scan:Min>0</scan:Min><scan:Max>255</scan:Max>"
+        "<scan:Normal>128</scan:Normal></scan:ThresholdSupport>"
+        "</scan:ScannerCapabilities>";
+    EsclScannerDescription scanner;
+    Check(static_cast<bool>(ParseEsclCapabilities(document, scanner)), "the document reads");
+    Check(scanner.capabilities.supportsBrightness == IOSupport::Yes &&
+              scanner.capabilities.supportsThreshold == IOSupport::Yes &&
+              scanner.capabilities.supportsContrast == IOSupport::No,
+          "what it lists it can set, what it does not it cannot");
+    Check(scanner.capabilities.MaxAreaFor(ScanSource::ADF).HeightHundredthsMM() == 35560 &&
+              scanner.capabilities.MaxAreaFor(ScanSource::Flatbed).HeightHundredthsMM() == 29701,
+          "each source has its own length");
+    Check(scanner.capabilities.maxArea.WidthHundredthsMM() == 21590 &&
+              scanner.capabilities.maxArea.HeightHundredthsMM() == 35560,
+          "and the largest is the widest and the longest of them");
+
+    ScanConfiguration configuration;
+    configuration.colorMode = ScanColorMode::Lineart;
+    configuration.brightness = -50;
+    configuration.contrast = 10;
+    configuration.threshold = 100;
+    const std::string settings = BuildEsclScanSettings(configuration, "image/jpeg", scanner);
+    Check(settings.find("<scan:Brightness>500</scan:Brightness>") != std::string::npos,
+          "brightness goes out on the scanner's scale");
+    Check(settings.find("<scan:Threshold>255</scan:Threshold>") != std::string::npos,
+          "and the threshold");
+    Check(settings.find("Contrast") == std::string::npos, "what it cannot set is not sent");
+    configuration.colorMode = ScanColorMode::Color;
+    Check(BuildEsclScanSettings(configuration, "image/jpeg", scanner).find("Threshold") ==
+              std::string::npos,
+          "a colour page has no threshold");
+}
+
+void TestTheKindOfPicture() {
+    std::cout << "\nGrey or colour, from the picture's header\n";
+
+    std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13,
+                                'I', 'H', 'D', 'R', 0, 0, 0, 64, 0, 0, 0, 88, 8, 0, 0, 0, 0};
+    Check(EsclPictureIsGrey(png), "a grey PNG");
+    png[25] = 2;
+    Check(!EsclPictureIsGrey(png), "a colour PNG");
+
+    const auto jpeg = [](uint8_t components) {
+        return std::vector<uint8_t>{0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2,
+                                    0xFF, 0xC0, 0, 11, 8, 0, 88, 0, 64, components, 1, 0x11, 0};
+    };
+    Check(EsclPictureIsGrey(jpeg(1)) && !EsclPictureIsGrey(jpeg(3)), "a grey and a colour JPEG");
+    Check(!EsclPictureIsGrey({0xFF, 0xD8}) && !EsclPictureIsGrey({}), "a cut off one is neither");
+}
+
 }  // namespace
 
 int main() {
@@ -440,6 +537,9 @@ int main() {
     TestTheAddressFromDiscovery();
     TestTheNameFromDiscovery();
     TestTheNameFromTheScannerItself();
+    TestTheStatus();
+    TestTheAdjustments();
+    TestTheKindOfPicture();
 
     std::cout << "\n";
     if (g_failures == 0) {

@@ -13,6 +13,7 @@
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODeviceScanner.h"
+#include "IODeviceManager/UltraCanvasIODeviceScannerSaneNames.h"
 
 #include <iostream>
 #include <memory>
@@ -49,6 +50,9 @@ public:
     int sheetsLoaded = 0;
     int pagesScanned = 0;
     bool failNextPage = false;
+    ScanProblem nextProblem = ScanProblem::None;
+    int runsEnded = 0;
+    int pagesWhenEnded = 0;
     ScanConfiguration lastApplied;
 
 protected:
@@ -72,11 +76,14 @@ protected:
                                          "the fake scanner jammed");
         }
 
+        if (nextProblem != ScanProblem::None) {
+            return ScanStoppedBy(nextProblem, 6);
+        }
+
         // An empty feeder is how a multi-page run ends, and the backend says
         // so with DeviceNotFound rather than a failure.
         if (sheetsLoaded <= 0) {
-            return IODeviceResult::Error(IODeviceResultCode::DeviceNotFound,
-                                         "no more sheets in the feeder");
+            return ScanStoppedBy(ScanProblem::FeederEmpty);
         }
         --sheetsLoaded;
         ++pagesScanned;
@@ -89,6 +96,11 @@ protected:
     }
 
     void DoCancelScan() override { sheetsLoaded = 0; }
+
+    void DoEndScan() override {
+        ++runsEnded;
+        pagesWhenEnded = pagesScanned;
+    }
 };
 
 IODeviceInfo MakeScannerInfo() {
@@ -344,6 +356,270 @@ void TestCancellation() {
     Check(true, "cancelling an idle scanner is harmless");
 }
 
+// The backend closes its run once, after the last page - not after each one,
+// which on a real duplex feeder throws the back of every sheet away.
+void TestTheRunEndsOnce() {
+    std::cout << "\nA run is ended once, however it ends\n";
+
+    ScanConfiguration adf;
+    adf.source = ScanSource::ADF;
+    const auto load = [&](int sheets) {
+        auto scanner = MakeScanner();
+        scanner->Connect();
+        scanner->SetConfiguration(adf);
+        scanner->sheetsLoaded = sheets;
+        return scanner;
+    };
+    const auto all = [](const ScannedImage&) { return true; };
+
+    auto stack = load(4);
+    stack->ScanPages(all);
+    Check(stack->runsEnded == 1 && stack->pagesWhenEnded == 4,
+          "a stack of four: once, after the fourth");
+
+    auto limited = load(10);
+    ScanConfiguration two = adf;
+    two.maxPages = 2;
+    limited->SetConfiguration(two);
+    limited->ScanPages(all);
+    Check(limited->runsEnded == 1, "at the page limit");
+
+    auto stopped = load(10);
+    stopped->ScanPages([](const ScannedImage&) { return false; });
+    Check(stopped->runsEnded == 1, "when the caller has enough");
+
+    auto cancelled = load(10);
+    cancelled->ScanPages([&](const ScannedImage&) { cancelled->CancelScan(); return true; });
+    Check(cancelled->runsEnded == 1, "when it is cancelled");
+
+    auto failed = load(10);
+    failed->failNextPage = true;
+    failed->ScanPages(all);
+    Check(failed->runsEnded == 1, "when a page fails");
+
+    auto single = load(1);
+    ScannedImage image;
+    single->Scan(image);
+    Check(single->runsEnded == 1, "and after a single page");
+}
+
+void TestWhatStoppedTheScan() {
+    std::cout << "\nWhat stopped a scan\n";
+
+    ScanConfiguration adf;
+    adf.source = ScanSource::ADF;
+    auto scanner = MakeScanner();
+    scanner->Connect();
+    scanner->SetConfiguration(adf);
+
+    int count = 0;
+    const auto counting = [&](const ScannedImage&) { ++count; return true; };
+    IODeviceResult result = scanner->ScanPages(counting);
+    Check(!result.success && result.code == IODeviceResultCode::DeviceNotFound &&
+              scanner->GetLastScanProblem() == ScanProblem::FeederEmpty,
+          "starting with no paper is an error, and says the feeder is empty");
+    Check(result.message == "The document feeder is empty", "in words a person can act on");
+
+    scanner->sheetsLoaded = 2;
+    result = scanner->ScanPages(counting);
+    Check(result.success && count == 2 && scanner->GetLastScanProblem() == ScanProblem::None,
+          "running out after two pages is a finished run with nothing wrong");
+
+    scanner->nextProblem = ScanProblem::PaperJam;
+    result = scanner->ScanPages(counting);
+    Check(result.code == IODeviceResultCode::HardwareError &&
+              scanner->GetLastScanProblem() == ScanProblem::PaperJam,
+          "a jam is a hardware error");
+
+    scanner->nextProblem = ScanProblem::None;
+    scanner->sheetsLoaded = 1;
+    ScannedImage image;
+    Check(static_cast<bool>(scanner->Scan(image)) &&
+              scanner->GetLastScanProblem() == ScanProblem::None,
+          "and is forgotten by the next scan");
+}
+
+void TestTheAreaOfEachSource() {
+    std::cout << "\nEach source has an area of its own\n";
+
+    auto scanner = MakeScanner();
+    ScanCapabilities& caps = scanner->fakeCapabilities;
+    caps.maxArea = ScanArea::FromPaperSize(21600, 35600);
+    caps.maxAreaBySource[ScanSource::Flatbed] = ScanArea::FromPaperSize(21600, 29700);
+    caps.maxAreaBySource[ScanSource::ADF] = ScanArea::FromPaperSize(21500, 35600);
+
+    Check(caps.MaxAreaFor(ScanSource::Flatbed).bottomHundredthsMM == 29700 &&
+              caps.MaxAreaFor(ScanSource::ADF).bottomHundredthsMM == 35600,
+          "the glass is shorter than what the feeder takes");
+    Check(caps.MaxAreaFor(ScanSource::ADFDuplex).rightHundredthsMM == 21600,
+          "a source that gave none has the largest");
+
+    scanner->Connect();
+    std::vector<std::string> changes;
+    ScanConfiguration legal;
+    legal.area = ScanArea::FromPaperSize(21600, 35600);
+    legal.source = ScanSource::Flatbed;
+    Check(scanner->ResolveConfiguration(legal, &changes).area.bottomHundredthsMM == 29700 &&
+              Mentions(changes, "trimming"),
+          "a legal sheet is trimmed to the glass");
+    changes.clear();
+    legal.source = ScanSource::ADF;
+    Check(scanner->ResolveConfiguration(legal, &changes).area.bottomHundredthsMM == 35600,
+          "and keeps its length in the feeder");
+}
+
+void TestTheAdjustments() {
+    std::cout << "\nBrightness, contrast and threshold\n";
+
+    auto scanner = MakeScanner();
+    scanner->fakeCapabilities.supportsBrightness = IOSupport::Yes;
+    scanner->fakeCapabilities.supportsContrast = IOSupport::No;
+    scanner->Connect();
+
+    ScanConfiguration wanted;
+    wanted.brightness = 150;
+    wanted.contrast = 20;
+    Check(scanner->SetConfiguration(wanted).code == IODeviceResultCode::NotSupported,
+          "one the scanner lacks is refused, not ignored");
+
+    std::vector<std::string> changes;
+    const ScanConfiguration resolved = scanner->ResolveConfiguration(wanted, &changes);
+    Check(resolved.brightness == 100, "a value past the end of the scale is brought back to it");
+    Check(!resolved.contrast && Mentions(changes, "contrast"),
+          "what the scanner lacks is left out, and said");
+    Check(static_cast<bool>(scanner->SetConfiguration(resolved)) &&
+              scanner->lastApplied.brightness == 100,
+          "and the rest reaches the scanner");
+}
+
+void TestPagesAsEightBit() {
+    std::cout << "\nEvery page as eight bits\n";
+
+    // Nine pixels: black, seven white, black - 1 is black in SANE's one bit.
+    ScannedImage bits;
+    bits.width = 9;
+    bits.height = 2;
+    bits.bytesPerLine = 3;      // one byte of padding
+    bits.bitsPerSample = 1;
+    bits.channels = 1;
+    bits.colorMode = ScanColorMode::Lineart;
+    bits.resolutionDpi = 300;
+    bits.data = {0x80, 0x80, 0x55, 0x00, 0x00, 0x55};
+    const ScannedImage grey = bits.To8Bit();
+    Check(grey.IsValid() && grey.bytesPerLine == 9 && grey.data.size() == 18,
+          "one bit a pixel becomes a byte, without the padding");
+    Check(grey.data[0] == 0 && grey.data[1] == 255 && grey.data[8] == 0 && grey.data[9] == 255,
+          "a set bit is black");
+    Check(grey.colorMode == ScanColorMode::Grayscale && grey.resolutionDpi == 300,
+          "it is a grey page then, at the same resolution");
+
+    ScannedImage deep;
+    deep.width = 2;
+    deep.height = 1;
+    deep.bytesPerLine = 4;
+    deep.bitsPerSample = 16;
+    deep.channels = 1;
+    const uint16_t samples[] = {65535, 32896};
+    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(samples);
+    deep.data.assign(bytes, bytes + sizeof(samples));
+    const ScannedImage plain = deep.To8Bit();
+    Check(plain.data == std::vector<uint8_t>({255, 128}), "sixteen bits are scaled, not cut");
+
+    deep.height = 5;
+    Check(!deep.To8Bit().IsValid(), "a page larger than its buffer is refused");
+}
+
+// What the drivers in the wild call their modes. Comparing whole names
+// against SANE's four made colour "not offered" on a colour scanner, and the
+// name sent for it one the driver had never heard of.
+void TestSaneModeNames() {
+    std::cout << "\nSANE mode names\n";
+
+    const std::vector<std::string> brother = {
+        "Black & White", "Gray[Error Diffusion]", "True Gray", "24bit Color", "24bit Color[Fast]"};
+    Check(SaneNameForColorMode(brother, ScanColorMode::Color) == "24bit Color", "Brother: colour");
+    Check(SaneNameForColorMode(brother, ScanColorMode::Grayscale) == "True Gray", "Brother: grey");
+    Check(SaneNameForColorMode(brother, ScanColorMode::Lineart) == "Black & White",
+          "Brother: black and white");
+    Check(SaneNameForColorMode(brother, ScanColorMode::Halftone) == "Gray[Error Diffusion]",
+          "Brother: dithered, though it says grey");
+
+    const std::vector<std::string> standard = {"Lineart", "Halftone", "Gray", "Color",
+                                               "Color Lineart"};
+    Check(SaneNameForColorMode(standard, ScanColorMode::Color) == "Color" &&
+              SaneNameForColorMode(standard, ScanColorMode::Lineart) == "Lineart",
+          "SANE's own names, where a driver uses them");
+    Check(SaneColorModeFromName("Color Lineart") == ScanColorMode::Unknown,
+          "one bit of each colour is no mode of ours");
+
+    const std::vector<std::string> plustek = {"8 bits gray", "16 bits gray", "24 bits color",
+                                              "48 bits color"};
+    Check(SaneNameForColorMode(plustek, ScanColorMode::Color) == "24 bits color" &&
+              SaneNameForColorMode(plustek, ScanColorMode::Color, 16) == "48 bits color" &&
+              SaneNameForColorMode(plustek, ScanColorMode::Grayscale, 16) == "16 bits gray",
+          "a depth in the name is taken only when it is the one asked for");
+
+    const std::vector<std::string> samsung = {"Black & White: Line Art", "Black & White: Halftone",
+                                              "Grayscale: 4 Bits", "Grayscale: 8 Bits",
+                                              "Color: RGB24", "Color: RGB48"};
+    Check(SaneNameForColorMode(samsung, ScanColorMode::Halftone) == "Black & White: Halftone" &&
+              SaneNameForColorMode(samsung, ScanColorMode::Lineart) == "Black & White: Line Art" &&
+              SaneNameForColorMode(samsung, ScanColorMode::Color) == "Color: RGB24" &&
+              SaneNameForColorMode(samsung, ScanColorMode::Grayscale) == "Grayscale: 8 Bits",
+          "Samsung: all four");
+    Check(SaneNameForColorMode({"Gray"}, ScanColorMode::Color).empty(),
+          "a mode that is not offered has no name");
+
+    const std::vector<std::string> sources = {
+        "FlatBed", "Automatic Document Feeder(left aligned)",
+        "Automatic Document Feeder(left aligned,Duplex)", "ADF Back"};
+    Check(SaneNameForSource(sources, ScanSource::Flatbed) == "FlatBed" &&
+              SaneNameForSource(sources, ScanSource::ADF) ==
+                  "Automatic Document Feeder(left aligned)" &&
+              SaneNameForSource(sources, ScanSource::ADFDuplex) ==
+                  "Automatic Document Feeder(left aligned,Duplex)",
+          "sources are found by what they say");
+    Check(SaneNameForSource({"ADF Back", "ADF Front"}, ScanSource::ADF) == "ADF Front",
+          "one side is the front");
+
+    Check(SaneAdjustmentValue(0, -127, 127) == 0 && SaneAdjustmentValue(-100, -127, 127) == -127 &&
+              SaneAdjustmentValue(50, 0, 200) == 150 && SaneAdjustmentValue(0, 0, 255) == 127.5,
+          "an adjustment lands on the driver's own scale");
+    Check(SaneThresholdValue(50, 0, 255) == 127.5, "and so does the threshold");
+}
+
+void TestTheSameScannerTwice() {
+    std::cout << "\nOne scanner found by SANE and by eSCL\n";
+
+    IODeviceInfo ours;
+    ours.backend = "eSCL";
+    ours.name = "Office Scanner";
+    ours.connectionPath = "http://scanner.local:80/eSCL";
+    ours.location = "scanner.local";
+    ours.attributes["addresses"] = "192.168.1.50 fe80::1";
+
+    const auto sane = [](const std::string& name, const std::string& type) {
+        IODeviceInfo info;
+        info.backend = "SANE";
+        info.connectionPath = name;
+        info.description = type;
+        return info;
+    };
+    Check(SaneDeviceIsEsclScanner(sane("airscan:e0:Something", "ip=192.168.1.50"), ours),
+          "sane-airscan, by address");
+    Check(SaneDeviceIsEsclScanner(sane("airscan:w1:Office Scanner", "ip=10.0.0.9"), ours),
+          "sane-airscan, by the name it announces");
+    Check(SaneDeviceIsEsclScanner(sane("escl:https://192.168.1.50:443", "flatbed scanner"), ours),
+          "SANE's own escl backend, by address");
+    Check(SaneDeviceIsEsclScanner(sane("airscan:e0:x", "ip=fe80::1%eth0"), ours),
+          "an IPv6 address with its zone");
+    Check(!SaneDeviceIsEsclScanner(sane("airscan:e0:Attic Scanner", "ip=192.168.1.51"), ours),
+          "another network scanner is another one");
+    Check(!SaneDeviceIsEsclScanner(sane("hpaio:/net/Office_Scanner?ip=192.168.1.50",
+                                        "multi-function peripheral"), ours),
+          "a driver somebody installed for it stays listed");
+}
+
 void TestScanRequiresConnection() {
     std::cout << "\nScanning needs an open device\n";
 
@@ -391,6 +667,13 @@ int main() {
     TestPageLoopStopConditions();
     TestCancellation();
     TestScanRequiresConnection();
+    TestTheRunEndsOnce();
+    TestWhatStoppedTheScan();
+    TestTheAreaOfEachSource();
+    TestTheAdjustments();
+    TestPagesAsEightBit();
+    TestSaneModeNames();
+    TestTheSameScannerTwice();
     TestCapabilityDefaults();
 
     std::cout << "\n";

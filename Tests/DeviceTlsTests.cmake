@@ -49,4 +49,28 @@ if(TARGET UltraCanvas)
     endif()
     set_tests_properties(IODeviceScannerESCLLiveTest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180)
     message(STATUS "    Test registered: IODeviceScannerESCLLiveTest")
+
+    # IODeviceScannerESCLTroubleTest: the same backend against scanners that
+    # are warming up, jammed, out of paper or slow, over plain HTTP. Here the
+    # scanner script is what ctest runs; it starts the test with its address.
+    message(STATUS "  Building IODeviceScannerESCLTroubleTest...")
+    add_executable(IODeviceScannerESCLTroubleTest ${_DTT_DIR}/IODeviceScannerESCLTroubleTest.cpp)
+    target_include_directories(IODeviceScannerESCLTroubleTest PRIVATE ${_DTT_DIR}/../UltraCanvas/include)
+    target_compile_features(IODeviceScannerESCLTroubleTest PRIVATE cxx_std_20)
+    target_link_libraries(IODeviceScannerESCLTroubleTest PRIVATE UltraCanvas)
+    set_target_properties(IODeviceScannerESCLTroubleTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_DTT_BIN_DIR}
+    )
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME IODeviceScannerESCLTroubleTest
+                 COMMAND ${Python3_EXECUTABLE} ${_DTT_DIR}/IODeviceScannerESCLTroubleScanner.py
+                         $<TARGET_FILE:IODeviceScannerESCLTroubleTest>
+                 WORKING_DIRECTORY ${_DTT_BIN_DIR})
+    else()
+        message(STATUS "    IODeviceScannerESCLTroubleTest will skip: no Python 3")
+        add_test(NAME IODeviceScannerESCLTroubleTest COMMAND IODeviceScannerESCLTroubleTest
+                 WORKING_DIRECTORY ${_DTT_BIN_DIR})
+    endif()
+    set_tests_properties(IODeviceScannerESCLTroubleTest PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    message(STATUS "    Test registered: IODeviceScannerESCLTroubleTest")
 endif()

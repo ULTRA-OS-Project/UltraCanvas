@@ -3999,6 +3999,23 @@ if(TINYXML2_TEST_FOUND)
     message(STATUS "    Test registered: PixelFXMetadataDecodeTest")
 endif()
 
+# ===== SCANNED PAGE TEST =====
+# A scanned page as a picture (UltraCanvasIODeviceScannerImage), how far it is
+# turned and where the sheet lies (PixelFX::Page), on pages drawn in the test.
+if(TARGET UltraCanvas AND LIBVIPS_FOUND)
+    message(STATUS "  Building ScannedPageTest...")
+    add_executable(ScannedPageTest ${CMAKE_CURRENT_SOURCE_DIR}/ScannedPageTest.cpp)
+    target_include_directories(ScannedPageTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScannedPageTest PRIVATE cxx_std_20)
+    target_link_libraries(ScannedPageTest PRIVATE UltraCanvas)
+    set_target_properties(ScannedPageTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScannedPageTest COMMAND ScannedPageTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScannedPageTest")
+endif()
+
 # ===== RICH TEXT EDITOR TEST =====
 # UCRichDocumentEditor — the editing core behind UltraCanvasRichTextEdit:
 # positions, text editing, run splitting/coalescing, character and paragraph
@@ -10446,6 +10463,7 @@ add_executable(IODeviceScannerESCLTest
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerESCLProtocol.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceDnsSd.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerTypes.cpp
+    ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.cpp
 )
 target_include_directories(IODeviceScannerESCLTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
@@ -10904,6 +10922,7 @@ add_executable(IODeviceManagerTest
     ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux/UltraCanvasLinuxIODeviceScanner.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScanner.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerTypes.cpp
+    ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.cpp
     # The test defines no ULTRACANVAS_HAS_UDEV, so this supplies the null
     # watcher and the test substitutes its own through SetDeviceWatcher().
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceWatcherFallback.cpp
@@ -10943,6 +10962,7 @@ add_executable(DeviceExplorerModelTest
     ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux/UltraCanvasLinuxIODeviceScanner.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScanner.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerTypes.cpp
+    ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceWatcherFallback.cpp
 )
 target_include_directories(DeviceExplorerModelTest PRIVATE
@@ -11051,6 +11071,7 @@ add_executable(IODeviceScannerTest
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODevice.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScanner.cpp
     ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerTypes.cpp
+    ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.cpp
 )
 target_include_directories(IODeviceScannerTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
@@ -11067,6 +11088,46 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 message(STATUS "    Test registered: IODeviceScannerTest")
+
+# The SANE backend against a libsane defined in the test itself: a duplex
+# scanner whose driver has its own mode names, refuses others and drops the
+# back of a sheet when it is cancelled. Needs SANE's headers, not its library,
+# which it deliberately does not link.
+find_path(UC_SANE_TEST_INCLUDE_DIR sane/sane.h)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND UC_SANE_TEST_INCLUDE_DIR)
+    message(STATUS "  Building IODeviceScannerSaneTest...")
+    add_executable(IODeviceScannerSaneTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/IODeviceScannerSaneTest.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODevice.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceManager.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceBackends.cpp
+        ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux/UltraCanvasLinuxIODeviceCamera.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceCamera.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceCameraTypes.cpp
+        ${ULTRACANVAS_ROOT}/UltraCanvas/OS/Linux/UltraCanvasLinuxIODeviceScanner.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScanner.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerTypes.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceScannerSaneNames.cpp
+        ${ULTRACANVAS_CORE_DIR}/IODeviceManager/UltraCanvasIODeviceWatcherFallback.cpp
+    )
+    target_include_directories(IODeviceScannerSaneTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_CORE_DIR}
+        ${UC_SANE_TEST_INCLUDE_DIR}
+    )
+    target_compile_definitions(IODeviceScannerSaneTest PRIVATE ULTRACANVAS_HAS_SANE)
+    target_compile_features(IODeviceScannerSaneTest PRIVATE cxx_std_20)
+    target_link_libraries(IODeviceScannerSaneTest PRIVATE Threads::Threads)
+    set_target_properties(IODeviceScannerSaneTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(
+        NAME IODeviceScannerSaneTest
+        COMMAND IODeviceScannerSaneTest
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    message(STATUS "    Test registered: IODeviceScannerSaneTest")
+endif()
 message(STATUS "")
 
 # ===== IMAGE CACHE ACCOUNTING TEST =====

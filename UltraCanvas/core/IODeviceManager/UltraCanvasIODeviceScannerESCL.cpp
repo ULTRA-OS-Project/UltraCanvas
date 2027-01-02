@@ -23,12 +23,14 @@
 #include "UltraNet/UltraNetPlugins.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <sstream>
+#include <thread>
 
 namespace UltraCanvas {
 
@@ -39,6 +41,20 @@ namespace {
 // should answer at once or be treated as unreachable.
 constexpr int kMetadataTimeoutMs = 10000;
 constexpr int kScanTimeoutMs = 180000;
+
+// HTTP 503 is how a scanner says "not yet": it is warming up, finishing the
+// job before, or the page is still going through. It is asked again after a
+// pause, this often, unless its status says what is really wrong - and for a
+// page for as long as the status says the scanner is working, up to
+// kScanTimeoutMs. The numbers are sane-airscan's, which has met more scanners
+// than this has.
+constexpr std::chrono::milliseconds kRetryPause{1000};
+constexpr int kStartAttempts = 10;
+constexpr int kPageAttempts = 30;
+// Idle and out of paper, and still "not yet" this often in a row: the run is
+// over. Not at the first time - the last sheet has left the tray, which then
+// says it is empty, while the sheet is still being read.
+constexpr int kEmptyAttempts = 3;
 
 UltraNetHttpOptions MetadataOptions() {
     UltraNetHttpOptions options;
@@ -166,6 +182,18 @@ IODeviceResult DecodePage(const std::vector<uint8_t>& encoded,
     return IODeviceResult::Ok();
 }
 
+// "image/jpeg" or "image/png" from the picture's first bytes; empty for
+// anything else. Read rather than taken from the Content-Type header, which
+// some scanners leave as application/octet-stream.
+std::string EncodedPictureFormat(const std::vector<uint8_t>& encoded) {
+    if (encoded.size() > 3 && encoded[0] == 0xFF && encoded[1] == 0xD8) return "image/jpeg";
+    if (encoded.size() > 8 && encoded[0] == 0x89 && encoded[1] == 'P' && encoded[2] == 'N' &&
+        encoded[3] == 'G') {
+        return "image/png";
+    }
+    return std::string();
+}
+
 // ============================================================================
 // THE DEVICE
 // ============================================================================
@@ -224,6 +252,7 @@ protected:
 
         outCapabilities = described.capabilities;
         documentFormat = ChooseFormat(described.documentFormats);
+        description = described;
 
         // A scanner named only by its address in ULTRACANVAS_ESCL_SCANNERS
         // is called what it says it is now, as an IPP printer is once it has
@@ -247,19 +276,21 @@ protected:
 
     IODeviceResult DoScanPage(ScannedImage& image) override;
 
+    // Closes the job: a page limit or a caller that has enough stops a feeder
+    // run with sheets still to come, and a job left open makes the scanner
+    // turn the next one down as busy.
+    void DoEndScan() override { AbandonJob(); }
+
     void DoCancelScan() override {
-        // **Only signals.** This runs on a different thread from the one
-        // inside DoScanPage, and jobUrl belongs to that thread - releasing
-        // the job here would race a request that is using it, and issuing an
-        // HTTP DELETE from a function documented to only signal would block
-        // the caller of CancelScan() as well.
+        // **Only signals**, and ScannerDevice has done that already. This runs
+        // on a different thread from the one inside DoScanPage, and jobUrl
+        // belongs to that thread - releasing the job here would race a
+        // request that is using it, and issuing an HTTP DELETE from a
+        // function documented to only signal would block the caller of
+        // CancelScan() as well.
         //
-        // The scanning thread sees the flag when its request returns or
-        // times out, and abandons the job there. A cancel arriving when no
-        // scan is running has nothing to release: a flatbed job is closed
-        // the moment its page arrives, and a feeder job is closed by the
-        // thread that was reading it.
-        cancelled.store(true);
+        // The scanning thread sees the flag within about a second, in the
+        // middle of a page too (FetchPage), and closes the job itself.
     }
 
 private:
@@ -278,31 +309,80 @@ private:
         return std::string();
     }
 
+    // Waits before asking again. False when the scan was cancelled meanwhile.
+    bool PauseBeforeRetry() const {
+        const auto until = std::chrono::steady_clock::now() + kRetryPause;
+        while (std::chrono::steady_clock::now() < until) {
+            if (!ShouldContinueScanning()) return false;
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        return ShouldContinueScanning();
+    }
+
+    IODeviceResult CancelledResult() const {
+        return IODeviceResult::Error(IODeviceResultCode::Cancelled,
+                                     "The scan was cancelled", GetDeviceId());
+    }
+
+    // What the scanner says it is doing. Everything unknown when it does not
+    // answer, which is no reason to fail a scan that may still go on.
+    EsclScannerStatus AskStatus() {
+        EsclScannerStatus status;
+        UltraNetResponse response;
+        const UltraNetResult result = Send(UltraNetHttpMethod::Get, base + "/ScannerStatus",
+                                           response, MetadataOptions());
+        if (result.success && response.IsSuccess()) {
+            ParseEsclScannerStatus(response.GetBodyAsString(), status);
+        }
+        // The glass does not care what the feeder is doing.
+        if (!ScanSourceIsFeeder(configuration.source)) {
+            status.feeder = ScanProblem::None;
+        }
+        return status;
+    }
+
+    static bool NeedsSomebody(ScanProblem problem) {
+        return problem == ScanProblem::PaperJam || problem == ScanProblem::CoverOpen ||
+               problem == ScanProblem::MultiplePages;
+    }
+
     IODeviceResult StartJob() {
         const std::string settings =
-            BuildEsclScanSettings(configuration, documentFormat);
+            BuildEsclScanSettings(configuration, documentFormat, description);
 
         UltraNetHttpOptions options = MetadataOptions();
         options.headers.Set("Content-Type", "text/xml");
 
         UltraNetResponse response;
+        UltraNetResult result;
         const std::vector<uint8_t> body(settings.begin(), settings.end());
-        const UltraNetResult result =
-            Send(UltraNetHttpMethod::Post, base + "/ScanJobs", response, options, body);
+        for (int attempt = 1;; ++attempt) {
+            response = UltraNetResponse();
+            result = Send(UltraNetHttpMethod::Post, base + "/ScanJobs", response, options, body);
+            if (response.statusCode == 201 || response.statusCode == 0) break;
 
-        if (!result.success) {
+            // Turned down. A job it cannot do for want of paper, or with its
+            // cover open, comes back as 503 or 409 like any other refusal.
+            const EsclScannerStatus status = AskStatus();
+            if (NeedsSomebody(status.feeder)) {
+                return ScanStoppedBy(status.feeder, response.statusCode);
+            }
+            if (status.feeder == ScanProblem::FeederEmpty &&
+                status.state != EsclScannerStatus::State::Busy) {
+                return ScanStoppedBy(ScanProblem::FeederEmpty, response.statusCode);
+            }
+            if (response.statusCode != 503) break;
+            if (attempt >= kStartAttempts) {
+                return ScanStoppedBy(ScanProblem::Busy, response.statusCode);
+            }
+            if (!PauseBeforeRetry()) return CancelledResult();
+        }
+
+        if (response.statusCode == 0) {
             return IODeviceResult::BackendError(
                 IODeviceResultCode::CommunicationError,
                 "Could not ask the scanner to start: " + result.message,
                 response.statusCode, GetDeviceId());
-        }
-        if (response.statusCode == 503) {
-            // Somebody else is using it, or it is still finishing the last
-            // job. That is a different thing from a broken scanner.
-            return IODeviceResult::BackendError(
-                IODeviceResultCode::DeviceBusy,
-                "The scanner is busy with another job", response.statusCode,
-                GetDeviceId());
         }
         if (response.statusCode != 201) {
             return IODeviceResult::BackendError(
@@ -319,7 +399,6 @@ private:
                 "The scanner started a job but did not say where it is",
                 response.statusCode, GetDeviceId());
         }
-        pagesInJob = 0;
         return IODeviceResult::Ok(GetDeviceId());
     }
 
@@ -327,7 +406,6 @@ private:
         if (jobUrl.empty()) return;
         const std::string url = jobUrl;
         jobUrl.clear();
-        pagesInJob = 0;
 
         UltraNetResponse response;
         // Best effort: the run is over either way, and a scanner that has
@@ -337,44 +415,96 @@ private:
 
     std::string base;
     std::string documentFormat = "image/jpeg";
+    EsclScannerDescription description;
     std::string jobUrl;
-    int pagesInJob = 0;
-    std::atomic<bool> cancelled{false};
+};
+
+// One GET that CancelScan() can break off: libcurl asks this while the page
+// comes in, and about once a second while the scanner is silent. Only around
+// that request - the DELETE which then closes the job has to get through, and
+// a POST broken off could leave a job behind whose address nobody heard.
+class AbortWhen {
+public:
+    explicit AbortWhen(std::function<bool()> wanted) {
+        previous = UltraNet_SetThreadAbortCheck({});
+        UltraNet_SetThreadAbortCheck([outer = previous, wanted = std::move(wanted)] {
+            return wanted() || (outer && outer());
+        });
+    }
+    ~AbortWhen() { UltraNet_SetThreadAbortCheck(std::move(previous)); }
+    AbortWhen(const AbortWhen&) = delete;
+    AbortWhen& operator=(const AbortWhen&) = delete;
+
+private:
+    std::function<bool()> previous;
 };
 
 IODeviceResult EsclScannerDevice::DoScanPage(ScannedImage& image) {
     // A job covers a whole run, not a page: the feeder keeps handing sheets
     // to the same job until it empties. So one is started only when none is
     // open, and the page fetch below is what repeats.
-    //
-    // The cancel flag is cleared here and nowhere else, because opening a job
-    // is what begins a run. Clearing it per page would let a cancel that
-    // arrived between two pages be forgotten by the next one.
     if (jobUrl.empty()) {
-        cancelled.store(false);
         IODeviceResult started = StartJob();
         if (!started.success) return started;
     }
 
-    UltraNetHttpOptions options;
-    options.timeoutMs = kScanTimeoutMs;
-    options.connectTimeoutMs = 5000;
+    const bool feeder = ScanSourceIsFeeder(configuration.source);
+    const auto started = std::chrono::steady_clock::now();
+    const auto waited = [&] {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+                   std::chrono::steady_clock::now() - started).count();
+    };
 
     UltraNetResponse response;
-    const UltraNetResult result =
-        Send(UltraNetHttpMethod::Get, jobUrl + "/NextDocument", response, options);
+    UltraNetResult result;
+    int empty = 0;
+    for (int attempt = 1;; ++attempt) {
+        UltraNetHttpOptions options;
+        options.timeoutMs = kScanTimeoutMs;
+        options.connectTimeoutMs = 5000;
+        response = UltraNetResponse();
+        {
+            AbortWhen cancelled([this] { return !ShouldContinueScanning(); });
+            result = Send(UltraNetHttpMethod::Get, jobUrl + "/NextDocument", response, options);
+        }
+        if (!ShouldContinueScanning()) {
+            AbandonJob();
+            return CancelledResult();
+        }
+        if (response.statusCode != 503) break;
 
-    if (cancelled.load() || !ShouldContinueScanning()) {
-        AbandonJob();
-        return IODeviceResult::Error(IODeviceResultCode::Cancelled,
-                                     "The scan was cancelled", GetDeviceId());
+        // Not yet, or not at all: the status tells them apart.
+        const EsclScannerStatus status = AskStatus();
+        if (NeedsSomebody(status.feeder)) {
+            AbandonJob();
+            return ScanStoppedBy(status.feeder, response.statusCode);
+        }
+        const bool ranOut = status.feeder == ScanProblem::FeederEmpty &&
+                            status.state == EsclScannerStatus::State::Idle;
+        empty = ranOut ? empty + 1 : 0;
+        if (empty >= kEmptyAttempts) {
+            AbandonJob();
+            return ScanStoppedBy(ScanProblem::FeederEmpty, response.statusCode);
+        }
+        const bool working = status.state == EsclScannerStatus::State::Busy;
+        if (waited() >= kScanTimeoutMs || (attempt >= kPageAttempts && !working)) {
+            AbandonJob();
+            return ScanStoppedBy(ScanProblem::Busy, response.statusCode);
+        }
+        if (!PauseBeforeRetry()) {
+            AbandonJob();
+            return CancelledResult();
+        }
     }
 
     // **404 (or 410) is how eSCL says the feeder is empty.** It ends a run;
     // it does not fail one. Reported as DeviceNotFound, which ScanPages()
     // treats as the end of the run once at least one page has arrived - and
-    // as a genuine failure before that, which is right: a job that yields
-    // nothing at all was a bad job, not an empty tray.
+    // as a failure before that, which is right: there was no paper.
+    //
+    // **But a jam ends a job the same way**, and then the sheets after it are
+    // missing from a run that looks complete. Only the status knows, so it is
+    // asked before the run is called finished.
     //
     // Checked BEFORE result.success, and that order is the whole point: the
     // HTTP client reports any non-2xx as a failed result, so a 404 arrives
@@ -383,13 +513,17 @@ IODeviceResult EsclScannerDevice::DoScanPage(ScannedImage& image) {
     // the pages already scanned are thrown away with it. A real failure has
     // no status code at all, which is what separates the two.
     if (response.statusCode == 404 || response.statusCode == 410) {
-        const int produced = pagesInJob;
+        const EsclScannerStatus status = feeder ? AskStatus() : EsclScannerStatus();
         AbandonJob();
-        return IODeviceResult::Error(
-            IODeviceResultCode::DeviceNotFound,
-            produced > 0 ? "The feeder is empty; the run is complete"
-                         : "The scanner produced no pages for this job",
-            GetDeviceId());
+        if (NeedsSomebody(status.feeder)) {
+            return ScanStoppedBy(status.feeder, response.statusCode);
+        }
+        if (feeder) {
+            return ScanStoppedBy(ScanProblem::FeederEmpty, response.statusCode);
+        }
+        return IODeviceResult::BackendError(IODeviceResultCode::BackendError,
+                                            "The scanner produced no page for this job",
+                                            response.statusCode, GetDeviceId());
     }
 
     // No status at all means the request never got an answer - the scanner
@@ -403,7 +537,11 @@ IODeviceResult EsclScannerDevice::DoScanPage(ScannedImage& image) {
     }
 
     if (!response.IsSuccess()) {
+        const EsclScannerStatus status = AskStatus();
         AbandonJob();
+        if (NeedsSomebody(status.feeder)) {
+            return ScanStoppedBy(status.feeder, response.statusCode);
+        }
         return IODeviceResult::BackendError(
             IODeviceResultCode::BackendError,
             "The scanner would not return the page (HTTP " +
@@ -418,7 +556,13 @@ IODeviceResult EsclScannerDevice::DoScanPage(ScannedImage& image) {
         return decoded;
     }
 
-    ++pagesInJob;
+    // What the scanner sent is kept as long as it shows what the page does. A
+    // colour picture turned into a grey page does not.
+    if (image.channels == 3 || EsclPictureIsGrey(response.body)) {
+        image.encodedFormat = EncodedPictureFormat(response.body);
+        if (!image.encodedFormat.empty()) image.encoded = std::move(response.body);
+    }
+
     image.resolutionDpi = configuration.resolutionDpi;
     ReportProgress(1.0f);   // eSCL reports nothing until the page is whole
 
@@ -545,6 +689,17 @@ std::vector<IODeviceInfo> DiscoverOverMdns() {
             info.location = host->second[0];
             info.attributes["discovery"] = "mdns";
             info.attributes["mdns-name"] = entry.dn;
+            // Every address it answered from, for telling it from a scanner
+            // another backend knows by address.
+            auto ip = entry.attributes.find("ip");
+            if (ip != entry.attributes.end()) {
+                std::string addresses;
+                for (const std::string& address : ip->second) {
+                    if (!addresses.empty()) addresses += ' ';
+                    addresses += address;
+                }
+                info.attributes["addresses"] = addresses;
+            }
             if (service.tls) info.attributes["escl-tls-url"] = url;
             found.push_back(std::move(info));
         }

@@ -9,6 +9,7 @@
 #include "UltraCanvasIODeviceTypes.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -119,6 +120,19 @@ public:
     // Backend names registered for `category`, in registration order.
     std::vector<std::string> GetRegisteredBackends(IODeviceCategory category) const;
 
+    // Tells one device found by two backends. Each backend names its devices
+    // in its own way, so their ids do not match; `isDuplicate(device, other)`
+    // is asked about every two that one enumeration found, and `device` is
+    // left out when it answers that it is `other` over again. Which of the
+    // two that is, is the filter's to decide. A device somebody is connected
+    // to is never left out: its session goes on until it is closed.
+    //
+    // One filter a category, set by the backend that finds the others'
+    // devices; an empty function takes it away, and Shutdown() does too.
+    using IODeviceDuplicateFilter =
+        std::function<bool(const IODeviceInfo& device, const IODeviceInfo& other)>;
+    void SetDuplicateFilter(IODeviceCategory category, IODeviceDuplicateFilter isDuplicate);
+
     // ===== DISCOVERY =====
 
     // Runs every enumerator for `category` and merges the results into the
@@ -217,6 +231,7 @@ private:
 
     mutable std::mutex registryMutex;
     std::vector<EnumeratorEntry> enumerators;
+    std::map<IODeviceCategory, IODeviceDuplicateFilter> duplicateFilters;
     std::vector<IODevicePtr> devices;
     IODeviceChangeCallback changeCallback;
     bool initialized = false;

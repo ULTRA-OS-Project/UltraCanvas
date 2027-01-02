@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <iterator>
 #include <sstream>
 
 namespace UltraCanvas {
@@ -98,12 +100,13 @@ void ReadInputCaps(const tinyxml2::XMLElement* caps, ScanSource source,
     if (maxWidth > 0 && maxHeight > 0) {
         const ScanArea area = ScanArea::FromPaperSize(
             EsclUnitsToHundredthsMM(maxWidth), EsclUnitsToHundredthsMM(maxHeight));
-        // The largest bed of any source is what the device can do; a flatbed
-        // and a feeder routinely differ in length.
-        if (area.WidthHundredthsMM() > out.capabilities.maxArea.WidthHundredthsMM() ||
-            area.HeightHundredthsMM() > out.capabilities.maxArea.HeightHundredthsMM()) {
-            out.capabilities.maxArea = area;
-        }
+        // Each source keeps its own - a flatbed and a feeder routinely differ
+        // in length - and the largest of any is what the device can do.
+        out.capabilities.maxAreaBySource[source] = area;
+        ScanArea& largest = out.capabilities.maxArea;
+        largest.rightHundredthsMM = std::max(largest.rightHundredthsMM, area.rightHundredthsMM);
+        largest.bottomHundredthsMM =
+            std::max(largest.bottomHundredthsMM, area.bottomHundredthsMM);
     }
 
     const tinyxml2::XMLElement* profiles = FirstChild(caps, "SettingProfiles");
@@ -170,6 +173,26 @@ void ReadInputCaps(const tinyxml2::XMLElement* caps, ScanSource source,
             }
         }
     }
+}
+
+// An adjustment's scale: BrightnessSupport and its like.
+EsclAdjustmentScale ReadScale(const tinyxml2::XMLElement* root, const char* localName) {
+    EsclAdjustmentScale scale;
+    const tinyxml2::XMLElement* support = FirstChild(root, localName);
+    if (!support) return scale;
+    scale.minimum = ChildInt(support, "Min");
+    scale.maximum = ChildInt(support, "Max");
+    scale.normal = std::clamp(ChildInt(support, "Normal", (scale.minimum + scale.maximum) / 2),
+                              std::min(scale.minimum, scale.maximum),
+                              std::max(scale.minimum, scale.maximum));
+    return scale;
+}
+
+// -100 to 100 onto a scale: 0 is the scanner's own value.
+int OnScale(int percent, const EsclAdjustmentScale& scale) {
+    const int part = std::clamp(percent, -100, 100);
+    const int span = part < 0 ? scale.normal - scale.minimum : scale.maximum - scale.normal;
+    return scale.normal + static_cast<int>(std::lround(part / 100.0 * span));
 }
 
 }  // namespace
@@ -281,6 +304,16 @@ IODeviceResult ParseEsclCapabilities(const std::string& xml,
     std::sort(outDescription.capabilities.bitDepths.begin(),
               outDescription.capabilities.bitDepths.end());
 
+    outDescription.brightness = ReadScale(root, "BrightnessSupport");
+    outDescription.contrast = ReadScale(root, "ContrastSupport");
+    outDescription.threshold = ReadScale(root, "ThresholdSupport");
+    outDescription.capabilities.supportsBrightness =
+        IOSupportFrom(outDescription.brightness.IsKnown());
+    outDescription.capabilities.supportsContrast =
+        IOSupportFrom(outDescription.contrast.IsKnown());
+    outDescription.capabilities.supportsThreshold =
+        IOSupportFrom(outDescription.threshold.IsKnown());
+
     // Preview is not something eSCL advertises, so it stays Unknown rather
     // than being reported as unsupported - the distinction this module keeps
     // everywhere between "did not say" and "said no".
@@ -289,11 +322,80 @@ IODeviceResult ParseEsclCapabilities(const std::string& xml,
 }
 
 // ============================================================================
+// STATUS
+// ============================================================================
+
+bool ParseEsclScannerStatus(const std::string& xml, EsclScannerStatus& outStatus) {
+    outStatus = EsclScannerStatus();
+
+    tinyxml2::XMLDocument document;
+    if (xml.empty() || document.Parse(xml.c_str(), xml.size()) != tinyxml2::XML_SUCCESS) {
+        return false;
+    }
+    const tinyxml2::XMLElement* root = document.RootElement();
+    if (!root || LocalName(root->Name()) != "ScannerStatus") return false;
+
+    const std::string state = Lower(ChildText(root, "State"));
+    if (state == "idle") {
+        outStatus.state = EsclScannerStatus::State::Idle;
+    } else if (state == "processing" || state == "testing") {
+        // "Testing" is what some say while they warm up.
+        outStatus.state = EsclScannerStatus::State::Busy;
+    } else if (state == "stopped" || state == "down") {
+        outStatus.state = EsclScannerStatus::State::Stopped;
+    }
+
+    // The values are spelled "ScannerAdfJam"; firmware varies what follows
+    // ("HatchOpen", "DoorOpen"), so it is the word that is looked for.
+    const std::string feeder = Lower(ChildText(root, "AdfState"));
+    const auto says = [&](const char* word) { return feeder.find(word) != std::string::npos; };
+    if (says("jam") || says("mispick") || says("inputtrayfailed")) {
+        outStatus.feeder = ScanProblem::PaperJam;
+    } else if (says("open")) {
+        outStatus.feeder = ScanProblem::CoverOpen;
+    } else if (says("multipick") || says("multifeed")) {
+        outStatus.feeder = ScanProblem::MultiplePages;
+    } else if (says("empty")) {
+        outStatus.feeder = ScanProblem::FeederEmpty;
+    }
+    return true;
+}
+
+bool EsclPictureIsGrey(const std::vector<uint8_t>& encoded) {
+    const size_t size = encoded.size();
+    // PNG: the colour type is the tenth byte of the IHDR chunk's data, which
+    // always comes first. 0 is grey, 4 grey with transparency.
+    static constexpr uint8_t kPng[] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    if (size > 25 && std::equal(std::begin(kPng), std::end(kPng), encoded.begin())) {
+        return encoded[25] == 0 || encoded[25] == 4;
+    }
+    // JPEG: a chain of segments up to the frame header, whose sixth data byte
+    // is the number of colour components.
+    if (size < 4 || encoded[0] != 0xFF || encoded[1] != 0xD8) return false;
+    size_t at = 2;
+    while (at + 4 <= size && encoded[at] == 0xFF) {
+        const uint8_t marker = encoded[at + 1];
+        if (marker == 0xFF) {       // a fill byte
+            ++at;
+            continue;
+        }
+        const size_t length = (static_cast<size_t>(encoded[at + 2]) << 8) | encoded[at + 3];
+        const bool frame = marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 &&
+                           marker != 0xC8 && marker != 0xCC;
+        if (frame) return at + 9 < size && encoded[at + 9] == 1;
+        if (length < 2 || marker == 0xDA) return false;
+        at += 2 + length;
+    }
+    return false;
+}
+
+// ============================================================================
 // SCAN SETTINGS
 // ============================================================================
 
 std::string BuildEsclScanSettings(const ScanConfiguration& configuration,
-                                  const std::string& documentFormat) {
+                                  const std::string& documentFormat,
+                                  const EsclScannerDescription& scanner) {
     const bool feeder = ScanSourceIsFeeder(configuration.source);
     const std::string colorMode = EsclColorModeToName(configuration.colorMode);
 
@@ -350,6 +452,25 @@ std::string BuildEsclScanSettings(const ScanConfiguration& configuration,
         xml << "  <scan:Duplex>"
             << (configuration.source == ScanSource::ADFDuplex ? "true" : "false")
             << "</scan:Duplex>\n";
+    }
+
+    if (configuration.brightness && scanner.brightness.IsKnown()) {
+        xml << "  <scan:Brightness>" << OnScale(*configuration.brightness, scanner.brightness)
+            << "</scan:Brightness>\n";
+    }
+    if (configuration.contrast && scanner.contrast.IsKnown()) {
+        xml << "  <scan:Contrast>" << OnScale(*configuration.contrast, scanner.contrast)
+            << "</scan:Contrast>\n";
+    }
+    // Only black and white is made with one.
+    if (configuration.threshold && scanner.threshold.IsKnown() &&
+        configuration.colorMode == ScanColorMode::Lineart) {
+        const int span = scanner.threshold.maximum - scanner.threshold.minimum;
+        xml << "  <scan:Threshold>"
+            << scanner.threshold.minimum +
+                   static_cast<int>(std::lround(
+                       std::clamp(*configuration.threshold, 0, 100) / 100.0 * span))
+            << "</scan:Threshold>\n";
     }
 
     xml << "</scan:ScanSettings>\n";

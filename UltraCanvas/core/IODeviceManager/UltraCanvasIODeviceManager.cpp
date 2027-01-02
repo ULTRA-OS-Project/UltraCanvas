@@ -141,6 +141,7 @@ void IODeviceManager::Shutdown() {
         std::lock_guard<std::mutex> lock(registryMutex);
         toRelease.swap(devices);
         enumerators.clear();
+        duplicateFilters.clear();
         changeCallback = nullptr;
         initialized = false;
     }
@@ -198,6 +199,16 @@ void IODeviceManager::UnregisterEnumerator(IODeviceCategory category,
         enumerators.end());
 }
 
+void IODeviceManager::SetDuplicateFilter(IODeviceCategory category,
+                                         IODeviceDuplicateFilter isDuplicate) {
+    std::lock_guard<std::mutex> lock(registryMutex);
+    if (isDuplicate) {
+        duplicateFilters[category] = std::move(isDuplicate);
+    } else {
+        duplicateFilters.erase(category);
+    }
+}
+
 std::vector<std::string>
 IODeviceManager::GetRegisteredBackends(IODeviceCategory category) const {
     std::lock_guard<std::mutex> lock(registryMutex);
@@ -243,8 +254,14 @@ IODeviceResult IODeviceManager::EnumerateDevices(IODeviceCategory category) {
     // own locks or block on hardware, and holding registryMutex across that
     // would stall every other caller.
     std::vector<EnumeratorEntry> toRun;
+    IODeviceDuplicateFilter isDuplicate;
+    std::unordered_set<std::string> inUse;      // devices with an open session
     {
         std::lock_guard<std::mutex> lock(registryMutex);
+        const auto filter = duplicateFilters.find(category);
+        if (filter != duplicateFilters.end()) {
+            isDuplicate = filter->second;
+        }
         for (const auto& entry : enumerators) {
             if (entry.category == category) {
                 toRun.push_back(entry);
@@ -310,6 +327,39 @@ IODeviceResult IODeviceManager::EnumerateDevices(IODeviceCategory category) {
                 discovered.push_back(device);
             }
         }
+    }
+
+    if (isDuplicate) {
+        for (const auto& device : GetDevices(category)) {
+            if (device->IsConnected()) {
+                inUse.insert(device->GetDeviceId());
+            }
+        }
+        std::vector<IODeviceInfo> infos;
+        infos.reserve(discovered.size());
+        for (const auto& device : discovered) {
+            infos.push_back(device->GetDeviceInfo());
+        }
+        // Against every device found, in whatever order the backends ran. A
+        // device that was itself left out does not count: of two that would
+        // each be the other's duplicate, one stays.
+        std::vector<bool> leftOut(infos.size(), false);
+        for (size_t i = 0; i < infos.size(); ++i) {
+            for (size_t other = 0; other < infos.size() && !leftOut[i]; ++other) {
+                leftOut[i] = other != i && !leftOut[other] &&
+                             inUse.count(infos[i].deviceId) == 0 &&
+                             isDuplicate(infos[i], infos[other]);
+            }
+        }
+        std::vector<IODevicePtr> kept;
+        for (size_t i = 0; i < infos.size(); ++i) {
+            if (leftOut[i]) {
+                discoveredIds.erase(infos[i].deviceId);
+            } else {
+                kept.push_back(discovered[i]);
+            }
+        }
+        discovered.swap(kept);
     }
 
     std::vector<PendingChange> changes;

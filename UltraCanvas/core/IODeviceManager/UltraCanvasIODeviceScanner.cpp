@@ -6,6 +6,7 @@
 #include "../../include/IODeviceManager/UltraCanvasIODeviceScanner.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -64,6 +65,20 @@ IODeviceResult ScannerDevice::SetConfiguration(const ScanConfiguration& requeste
             IODeviceResultCode::NotSupported,
             std::string("This scanner has no ") + ScanSourceToString(requested.source),
             GetDeviceId());
+    }
+
+    // What the scanner says it cannot adjust is refused too: taken silently,
+    // the page would come back as though the setting had been applied.
+    const std::pair<bool, const char*> adjustments[] = {
+        {requested.brightness && Denies(caps.supportsBrightness), "the brightness"},
+        {requested.contrast && Denies(caps.supportsContrast), "the contrast"},
+        {requested.threshold && Denies(caps.supportsThreshold), "the black and white threshold"}};
+    for (const auto& [denied, name] : adjustments) {
+        if (denied) {
+            return IODeviceResult::Error(IODeviceResultCode::NotSupported,
+                                         std::string("This scanner cannot set ") + name,
+                                         GetDeviceId());
+        }
     }
 
     // Resolution is a number on a scale, and scanners expose arbitrary
@@ -140,21 +155,39 @@ ScannerDevice::ResolveConfiguration(const ScanConfiguration& requested,
         resolved.resolutionDpi = nearest;
     }
 
-    if (!resolved.area.IsValid() && caps.maxArea.IsValid()) {
+    // What the page's own source can reach: a feeder takes sheets longer than
+    // the glass, so the largest area of all would ask a flatbed for too much.
+    const ScanArea reach = caps.MaxAreaFor(resolved.source);
+    if (!resolved.area.IsValid() && reach.IsValid()) {
         note("No scan area asked for, using the whole bed");
-        resolved.area = caps.maxArea;
-    } else if (resolved.area.IsValid() && caps.maxArea.IsValid()) {
+        resolved.area = reach;
+    } else if (resolved.area.IsValid() && reach.IsValid()) {
         // An area reaching past the bed scans nothing useful beyond its edge,
         // so it is trimmed to what the scanner can actually reach.
-        if (resolved.area.rightHundredthsMM > caps.maxArea.rightHundredthsMM ||
-            resolved.area.bottomHundredthsMM > caps.maxArea.bottomHundredthsMM) {
+        if (resolved.area.rightHundredthsMM > reach.rightHundredthsMM ||
+            resolved.area.bottomHundredthsMM > reach.bottomHundredthsMM) {
             note("The scan area reaches past the scannable bed, trimming it");
             resolved.area.rightHundredthsMM =
-                std::min(resolved.area.rightHundredthsMM, caps.maxArea.rightHundredthsMM);
+                std::min(resolved.area.rightHundredthsMM, reach.rightHundredthsMM);
             resolved.area.bottomHundredthsMM =
-                std::min(resolved.area.bottomHundredthsMM, caps.maxArea.bottomHundredthsMM);
+                std::min(resolved.area.bottomHundredthsMM, reach.bottomHundredthsMM);
         }
     }
+
+    // Left out and said, so the caller knows to do it to the page afterwards.
+    const auto adjust = [&](std::optional<int>& value, IOSupport support, const char* name,
+                            int lowest, int highest) {
+        if (!value) return;
+        if (Denies(support)) {
+            note(std::string("This scanner cannot set ") + name + ", leaving it out");
+            value.reset();
+            return;
+        }
+        value = std::clamp(*value, lowest, highest);
+    };
+    adjust(resolved.brightness, caps.supportsBrightness, "the brightness", -100, 100);
+    adjust(resolved.contrast, caps.supportsContrast, "the contrast", -100, 100);
+    adjust(resolved.threshold, caps.supportsThreshold, "the black and white threshold", 0, 100);
 
     return resolved;
 }
@@ -208,15 +241,18 @@ IODeviceResult ScannerDevice::Scan(ScannedImage& image) {
 
     scanning = true;
     cancelRequested = false;
+    lastProblem = ScanProblem::None;
     SetState(IODeviceState::Busy);
 
     IODeviceResult result = ScanOnePageLocked(image, 1);
+    DoEndScan();
 
     scanning = false;
     SetState(result.success ? IODeviceState::Ready : IODeviceState::Error);
 
     if (!result.success) {
         if (cancelRequested) {
+            lastProblem = ScanProblem::None;
             result = IODeviceResult::Error(IODeviceResultCode::Cancelled,
                                            "The scan was cancelled", GetDeviceId());
         } else {
@@ -245,6 +281,7 @@ IODeviceResult ScannerDevice::ScanPages(ScanPageCallback onPage) {
 
     scanning = true;
     cancelRequested = false;
+    lastProblem = ScanProblem::None;
     SetState(IODeviceState::Busy);
 
     const bool feeder = ScanSourceIsFeeder(configuration.source);
@@ -261,6 +298,7 @@ IODeviceResult ScannerDevice::ScanPages(ScanPageCallback onPage) {
             // An empty feeder ends the run normally: the pages already
             // scanned are the result, not a failure.
             if (scanned.code == IODeviceResultCode::DeviceNotFound && pages > 0) {
+                lastProblem = ScanProblem::None;
                 break;
             }
             result = scanned;
@@ -281,8 +319,12 @@ IODeviceResult ScannerDevice::ScanPages(ScanPageCallback onPage) {
         }
     }
 
+    DoEndScan();
     scanning = false;
 
+    if (cancelRequested) {
+        lastProblem = ScanProblem::None;
+    }
     if (cancelRequested && result.success) {
         result = IODeviceResult::Error(IODeviceResultCode::Cancelled,
                                        "The scan was cancelled", GetDeviceId());
@@ -313,6 +355,13 @@ void ScannerDevice::CancelScan() {
 bool ScannerDevice::IsScanning() const { return scanning; }
 
 bool ScannerDevice::ShouldContinueScanning() const { return !cancelRequested; }
+
+IODeviceResult ScannerDevice::ScanStoppedBy(ScanProblem problem, int nativeCode) {
+    lastProblem = problem;
+    return IODeviceResult::BackendError(ScanProblemResultCode(problem),
+                                        ScanProblemMessage(problem), nativeCode,
+                                        GetDeviceId());
+}
 
 void ScannerDevice::SetProgressCallback(ScanProgressCallback callback) {
     std::lock_guard<std::recursive_mutex> lock(deviceMutex);

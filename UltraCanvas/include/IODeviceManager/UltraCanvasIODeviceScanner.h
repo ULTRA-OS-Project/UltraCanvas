@@ -36,7 +36,8 @@ public:
 
     // ===== CONFIGURATION =====
 
-    // Refuses a colour mode or source the scanner does not offer. A
+    // Refuses a colour mode or source the scanner does not offer, and a
+    // brightness, contrast or threshold it says it cannot apply. A
     // resolution outside its range is snapped to the nearest it does offer,
     // because scanners expose arbitrary dpi values and refusing 301 when the
     // device does 300 helps nobody.
@@ -50,8 +51,11 @@ public:
 
     // ===== SCANNING =====
 
-    // One page. On a feeder this takes the next sheet; on a flatbed it scans
-    // the bed. Blocks until the page is complete.
+    // One page, and the scanner is done: on a flatbed the bed, on a feeder
+    // one side of the next sheet. Blocks until the page is complete. A stack
+    // of sheets, or both sides of one, is ScanPages(): a feeder that has
+    // drawn in the next sheet, or holds the back of this one, drops it when
+    // its run ends.
     IODeviceResult Scan(ScannedImage& image);
 
     // Scans until the feeder empties, the page limit is reached, the callback
@@ -64,6 +68,11 @@ public:
     void CancelScan();
 
     bool IsScanning() const;
+
+    // What the scanner said stood in the way when the last Scan() or
+    // ScanPages() stopped; None when it finished, or gave no reason. A feeder
+    // that ran empty after at least one page finished.
+    ScanProblem GetLastScanProblem() const { return lastProblem; }
 
     // Fires on the thread that called Scan()/ScanPages().
     void SetProgressCallback(ScanProgressCallback callback);
@@ -79,7 +88,18 @@ protected:
     // Scans one page into `image`. Returns DeviceNotFound when a feeder has
     // run out of paper, which ends a multi-page run normally rather than as
     // an error.
+    //
+    // Called again and again within one run, and the run goes on between two
+    // calls: nothing in here may end it. Ending a run throws away what the
+    // scanner has ready - on a feeder the back of the sheet, or the sheet
+    // after it - so that is DoEndScan()'s.
     virtual IODeviceResult DoScanPage(ScannedImage& image) = 0;
+
+    // Ends the run the DoScanPage() calls before it belong to: whatever the
+    // backend still holds open at the scanner is released. Called once after
+    // every Scan() and ScanPages(), however it ended - a failed page, a page
+    // limit, a cancel - and on the thread that scanned.
+    virtual void DoEndScan() {}
 
     // Asks the backend to abort a scan in progress. Called from another
     // thread than the one inside DoScanPage(), so it must only signal.
@@ -93,6 +113,11 @@ protected:
     // False once CancelScan() has been called; a read loop tests this.
     bool ShouldContinueScanning() const;
 
+    // The result for a scan the scanner would not do, with the reason
+    // remembered for GetLastScanProblem(). `nativeCode` is the backend's own
+    // status, for the log.
+    IODeviceResult ScanStoppedBy(ScanProblem problem, int nativeCode = 0);
+
     ScanConfiguration configuration;
     ScanCapabilities capabilities;
     bool capabilitiesLoaded = false;
@@ -102,6 +127,7 @@ private:
     // deviceMutex.
     IODeviceResult ScanOnePageLocked(ScannedImage& image, int pageNumber);
 
+    std::atomic<ScanProblem> lastProblem{ScanProblem::None};
     ScanProgressCallback progressCallback;
     std::atomic<bool> scanning{false};
     std::atomic<bool> cancelRequested{false};

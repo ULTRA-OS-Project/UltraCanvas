@@ -595,10 +595,69 @@ namespace PixelFX {
                             double odx = 0, double ody = 0);
         PFXImage Quadratic(const PFXImage& image, const PFXImage& coeff);
         PFXImage Autorot(const PFXImage& image);
+        // How many degrees the page in the picture was turned clockwise; 0
+        // when its lines do not say. Page::FindSkew tells the two apart.
         double FindAngle(const PFXImage& image);
+        // The picture turned back by that angle, at the same size; as it is
+        // when it is not turned by more than `threshold` degrees. See
+        // Page::Straighten.
         PFXImage Deskew(const PFXImage& image, double threshold = 0.0);
 
     } // namespace Resample
+
+// ============================================================================
+// PAGE NAMESPACE
+// ============================================================================
+// Scanned and photographed pages: how far one lies askew, and where in the
+// picture it is. Both are found in a reduced copy, so a page at 600 dpi takes
+// no longer than one at 150. Neither changes anything - Straighten and
+// CropToBounds do - so a program can show what was found before it acts.
+    namespace Page {
+
+        struct Skew {
+            // False when the picture has no lines to go by, or they do not
+            // agree; `angle` is 0 then.
+            bool found = false;
+            // Degrees the page was turned clockwise: Straighten(image, angle)
+            // turns it back.
+            double angle = 0.0;
+            // How much more the lines agree at this angle than at the others:
+            // 1 is not at all, a page of text is 3 or more.
+            double confidence = 1.0;
+        };
+
+        // The skew of a page, from its lines of text, rules and table
+        // borders, up to `maxAngle` degrees (at most 45) either way.
+        Skew FindSkew(const PFXImage& image, double maxAngle = 15.0);
+
+        // The picture turned by `angle` degrees anticlockwise about its
+        // middle, at the same size and resolution. What comes into view at
+        // the corners takes the colour of the paper.
+        PFXImage Straighten(const PFXImage& image, double angle);
+
+        // Where a sheet lies in the picture: a rectangle that may be turned.
+        struct Bounds {
+            // False when the picture shows no edge of a sheet: the sheet fills
+            // it, or cannot be told from what it lies on - white paper under a
+            // white lid. Nothing should be cut off then.
+            bool found = false;
+            // Its middle and its size, in pixels of the picture.
+            double centreX = 0.0, centreY = 0.0;
+            double width = 0.0, height = 0.0;
+            // Degrees it is turned clockwise, at most 45 either way.
+            double angle = 0.0;
+        };
+
+        // The sheet, photo or receipt on a plain background: a dark lid, a
+        // table. Never a picture or a column on a white page - what has
+        // anything beside it on that background is not a sheet.
+        Bounds FindBounds(const PFXImage& image);
+
+        // The sheet alone, upright. The picture as it is when nothing was
+        // found.
+        PFXImage CropToBounds(const PFXImage& image, const Bounds& bounds);
+
+    } // namespace Page
 
 // ============================================================================
 // GENERATE NAMESPACE
