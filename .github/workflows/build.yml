@@ -233,6 +233,7 @@ jobs:
       include: ${{ steps.matrix.outputs.include }}
       skipped: ${{ steps.matrix.outputs.skipped }}
       sdk_linux: ${{ steps.matrix.outputs.sdk_linux }}
+      server_only: ${{ steps.changes.outputs.server_only }}
       app_cmake: ${{ steps.apps.outputs.cmake }}
       apps: ${{ steps.apps.outputs.apps }}
     steps:
@@ -275,6 +276,21 @@ jobs:
           else
             echo "pending=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # A pull request that changes only server packages (Server/) builds no
+      # row at all, nor the Android check: the services are Python, tested by
+      # their own workflows, and no application is built from them. What it
+      # takes as such, and the two things of Server/ the build does read, is
+      # in the script. Any label the Build reads (ci:linux-x86_64, ci:macos,
+      # ...) has the pull request built like every other. On main everything
+      # is built as before: a waiting run there is replaced by the next
+      # push's, which must not leave out what the replaced one was to build.
+      - id: changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: python3 scripts/ci_server_only.py >> "$GITHUB_OUTPUT"
 
       # The build matrix, as two JSON lists the build job reads: the `os`
       # rows and the `include` entries that give each its labels. It is made
@@ -379,6 +395,8 @@ jobs:
           WITH_MACOS: ${{ inputs.mac-app-store == true }}
           # The pull request's labels, for the row labels (below).
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          # A pull request of server packages alone (the step above).
+          SERVER_ONLY: ${{ steps.changes.outputs.server_only }}
           # A release build (as RELEASE_BUILD in the build job), for the
           # notice of a release of picked rows.
           RELEASE: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && inputs.release == true }}
@@ -428,6 +446,9 @@ jobs:
                       "ci:windows-x86_64": ["windows-latest"], "ci:windows-arm64": ["windows-11-arm"]}
           for label in json.loads(os.environ.get("LABELS") or "[]") or []:
               keep.update(by_label.get(label, []))
+          # Server packages alone: every row is left out, and says so.
+          if os.environ.get("SERVER_ONLY") == "true":
+              keep = set()
           # The scheduled cache warm-up (the Intel row), or a dispatch with
           # one-row inputs set: those rows and nothing else. Their left-out
           # rows are not reported either (build-skipped).
@@ -499,8 +520,9 @@ jobs:
   # (`build (<os>, Release)`), and a required one that never reports holds
   # the pull request back for good; this one says "skipped - add ci:macos"
   # (or ci:distro, or the row's own label) instead. The macOS and Windows ARM
-  # rows report so on main too. It builds nothing, and it runs only where
-  # rows were left out.
+  # rows report so on main too. A pull request of server packages alone
+  # leaves out all six. It builds nothing, and it runs only where rows were
+  # left out.
   build-skipped:
     needs: gate
     if: needs.gate.outputs.skipped != '[]' && needs.gate.outputs.skipped != ''
@@ -515,7 +537,9 @@ jobs:
       - name: Not built for this pull request
         shell: bash
         run: |
-          if [ "${{ matrix.os }}" = macos-15-intel ]; then
+          if [ "${{ needs.gate.outputs.server_only }}" = true ]; then
+            echo "::notice::${{ matrix.os }} is not built: this pull request changes only server packages, which no application is built from - label it ci:linux-x86_64 (or for any other row) to build it all the same."
+          elif [ "${{ matrix.os }}" = macos-15-intel ]; then
             echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos (both macOS rows) or ci:macos-intel (or dispatch with intel set) to build it."
           elif [ "${{ matrix.os }}" = macos-15 ]; then
             echo "::notice::${{ matrix.os }} is built in a run of its own for each release and on a pull request labelled ci:macos (both macOS rows) or ci:macos-arm64 - add a label to build it here."
@@ -527,7 +551,9 @@ jobs:
 
   build:
     needs: gate
-    if: needs.gate.outputs.pending == 'false'
+    # No row (a pull request of server packages alone): a matrix with no
+    # entries would fail the run.
+    if: needs.gate.outputs.pending == 'false' && needs.gate.outputs.os != '[]'
     strategy:
       fail-fast: false
       # The rows and their labels come from the gate (its `matrix` step says
@@ -4580,8 +4606,9 @@ jobs:
     needs: gate
     # Not for the Intel cache warm-up or a dispatch that picked its rows
     # (`macos-intel` and the other one-row inputs): those build what was
-    # asked for and nothing else.
-    if: needs.gate.outputs.pending == 'false' && github.event_name != 'schedule' && !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64)
+    # asked for and nothing else. Nor for a pull request that changes only
+    # server packages.
+    if: needs.gate.outputs.pending == 'false' && needs.gate.outputs.server_only != 'true' && github.event_name != 'schedule' && !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # The whole job, not only its apt step: without one only GitHub's 6-hour
     # default applied, and on 2026-10-07 a hung apt held PR #720's checks for

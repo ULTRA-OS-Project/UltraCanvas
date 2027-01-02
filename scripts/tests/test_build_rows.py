@@ -31,9 +31,10 @@ EVERY = {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM, MACOS, MACOS_INTEL}
 LABELS = "github.event.pull_request.labels.*.name"
 
 
-def evaluate(text, event, ref, labels, inputs, **github):
+def evaluate(text, event, ref, labels, inputs, steps=None, **github):
     """A `${{ }}` value of the step's env. Knows the operators and functions
-    that env uses, and fails on anything else."""
+    that env uses, and fails on anything else. `steps` are the outputs of the
+    steps before it; one that did not run has none."""
     names = {
         "github.event_name": event, "github.ref": ref, "true": True, "false": False,
         **{"github." + name.replace("__", "."): value for name, value in github.items()},
@@ -43,6 +44,8 @@ def evaluate(text, event, ref, labels, inputs, **github):
         name = match.group(0)
         if name.startswith("inputs."):
             return repr(inputs.get(name[len("inputs."):], ""))
+        if name.startswith("steps."):
+            return repr((steps or {}).get(name[len("steps."):], ""))
         return repr(names[name])
 
     m = re.fullmatch(r"\$\{\{(.*)\}\}", text.strip(), re.S)
@@ -51,7 +54,7 @@ def evaluate(text, event, ref, labels, inputs, **github):
     parts = re.split(r"('[^']*')", m.group(1))      # the strings stay as they are
     for i in range(0, len(parts), 2):
         code = parts[i].replace(LABELS, " LABELS ")
-        code = re.sub(r"\b(?:inputs|github)\.[\w.-]+|\btrue\b|\bfalse\b", value, code)
+        code = re.sub(r"\b(?:inputs|github|steps)\.[\w.-]+|\btrue\b|\bfalse\b", value, code)
         code = re.sub(r"!(?!=)", " not ", code.replace("&&", " and ").replace("||", " or "))
         parts[i] = code
     result = eval("".join(parts).strip(), {  # the workflow's own text, nothing from outside
@@ -71,11 +74,12 @@ class Rows(unittest.TestCase):
         cls.jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
         cls.step = next(s for s in cls.jobs["gate"]["steps"] if s.get("id") == "matrix")
 
-    def gate(self, event, labels=(), ref=None, **inputs):
+    def gate(self, event, labels=(), ref=None, server_only="", **inputs):
         """The step's outputs for an event, each read as JSON."""
         ref = ref or ("refs/pull/1/merge" if event == "pull_request" else "refs/heads/main")
         inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
-        env = {k: evaluate(v, event, ref, list(labels), inputs) for k, v in self.step["env"].items()}
+        steps = {"changes.outputs.server_only": server_only}
+        env = {k: evaluate(v, event, ref, list(labels), inputs, steps) for k, v in self.step["env"].items()}
         with tempfile.NamedTemporaryFile("r", suffix=".out") as out:
             done = subprocess.run(["bash", "-e", "-c", self.step["run"]], capture_output=True, text=True,
                                   env=dict(os.environ, GITHUB_OUTPUT=out.name, **env))
@@ -116,6 +120,44 @@ class Rows(unittest.TestCase):
         for more in ({}, {"intel": True}):
             self.assertEqual(self.rows("workflow_dispatch", release=True, **more),
                              {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM})
+
+    def begins(self, job, event="pull_request", **outputs):
+        """Whether `job` runs after a gate with these outputs."""
+        condition = re.sub(r"needs\.gate\.outputs\.(\w+)", lambda m: repr(outputs.get(m.group(1), "")),
+                           self.jobs[job]["if"])
+        return evaluate("${{" + condition + "}}", event, "refs/pull/1/merge", [], {}) == "true"
+
+    def test_server_packages_alone_build_nothing(self):
+        got = self.gate("pull_request", server_only="true")
+        self.assertEqual((got["os"], got["include"], got["sdk_linux"]), ([], [], []))
+        self.assertEqual(set(got["skipped"]), EVERY)       # every row still reports
+        outputs = {"pending": "false", "server_only": "true",
+                   **{name: json.dumps(value) for name, value in got.items()}}
+        # GitHub fails a run whose matrix has no entries.
+        self.assertFalse(self.begins("build", **outputs))
+        self.assertFalse(self.begins("sdk-linux", **outputs))
+        self.assertFalse(self.begins("android-check", **outputs))
+        self.assertTrue(self.begins("build-skipped", **outputs))
+
+    def test_every_other_pull_request_builds(self):
+        for server_only in ("false", ""):       # "": the step did not run
+            got = self.gate("pull_request", server_only=server_only)
+            self.assertEqual(set(got["os"]), {LINUX, WINDOWS})
+            outputs = {"pending": "false", "server_only": server_only,
+                       **{name: json.dumps(value) for name, value in got.items()}}
+            for job in ("build", "sdk-linux", "android-check", "build-skipped"):
+                self.assertTrue(self.begins(job, **outputs), job)
+
+    def test_only_a_pull_request_is_asked_what_it_changes(self):
+        # On main a waiting run is replaced by the next push's, which has to
+        # build what the replaced one was to build.
+        steps = self.jobs["gate"]["steps"]
+        ids = [s.get("id") for s in steps]
+        self.assertLess(ids.index("changes"), ids.index("matrix"))
+        changes = steps[ids.index("changes")]
+        self.assertEqual(changes["if"], "github.event_name == 'pull_request'")
+        self.assertIn("scripts/ci_server_only.py", changes["run"])
+        self.assertEqual(self.jobs["gate"]["outputs"]["server_only"], "${{ steps.changes.outputs.server_only }}")
 
     def started(self, event="workflow_dispatch", files=None, on="main", out=("v1.2.3",), tagged="abc",
                 compared="ahead", builds=(), assets=(), **inputs):
@@ -317,12 +359,22 @@ class Rows(unittest.TestCase):
         self.assertEqual({LINUX, LINUX_ARM}, {f"ubuntu-{version}", f"ubuntu-{version}-arm"})
         self.assertEqual(codename, {"22.04": "jammy", "24.04": "noble", "26.04": "resolute"}[version])
 
+    def left_out(self, row, server_only="false"):
+        """What a left-out row says."""
+        run = self.jobs["build-skipped"]["steps"][0]["run"].replace("${{ matrix.os }}", row)
+        run = run.replace("${{ needs.gate.outputs.server_only }}", server_only)
+        self.assertNotIn("${{", run)
+        return subprocess.run(["bash", "-e", "-c", run], capture_output=True, text=True, check=True).stdout
+
     def test_a_left_out_macos_row_names_its_label(self):
-        run = self.jobs["build-skipped"]["steps"][0]["run"]
         for row in (MACOS, MACOS_INTEL):
-            done = subprocess.run(["bash", "-e", "-c", run.replace("${{ matrix.os }}", row)],
-                                  capture_output=True, text=True, check=True)
-            self.assertIn("ci:macos (both macOS rows)", done.stdout)
+            self.assertIn("ci:macos (both macOS rows)", self.left_out(row))
+
+    def test_a_row_left_out_for_server_packages_says_so(self):
+        for row in EVERY:
+            self.assertIn(f"{row} is not built: this pull request changes only server packages",
+                          self.left_out(row, "true"))
+            self.assertNotIn("server packages", self.left_out(row))
 
 
 if __name__ == "__main__":
