@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="256" height="256" viewBox="0 0 256 256">
+  <title>UltraAdminSupport</title>
+  <desc>A life ring: where the team of ULTRA OS helps the people who use it.</desc>
+  <rect x="16" y="16" width="224" height="224" rx="48" ry="48" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+  <circle cx="128" cy="128" r="58" fill="none" stroke="#000000" stroke-width="56"/>
+  <circle cx="128" cy="128" r="58" fill="none" stroke="#7fd4ff" stroke-width="40"/>
+  <g stroke="#000000" stroke-width="8" stroke-linejoin="round" fill="#ffffff">
+    <path d="M 108 53 L 114 89 A 41 41 0 0 1 142 89 L 148 53 A 78 78 0 0 0 108 53 Z"/>
+    <path d="M 108 203 L 114 167 A 41 41 0 0 0 142 167 L 148 203 A 78 78 0 0 1 108 203 Z"/>
+    <path d="M 53 108 L 89 114 A 41 41 0 0 0 89 142 L 53 148 A 78 78 0 0 1 53 108 Z"/>
+    <path d="M 203 108 L 167 114 A 41 41 0 0 1 167 142 L 203 148 A 78 78 0 0 0 203 108 Z"/>
+  </g>
+</svg>

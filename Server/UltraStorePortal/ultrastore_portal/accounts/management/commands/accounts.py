@@ -1,14 +1,16 @@
 """ultrastore-portal accounts ...: the accounts from the command line.
 
     accounts maintain   every closed account past its year and every deletion
-                        past its grace, erased (a daily timer); says how many
+                        past its grace, erased (a daily timer); says how many.
+                        And every lost second factor whose 72 hours are over,
+                        taken off (factor_removal.py)
     accounts leaving    the accounts that are closed or being deleted, with
                         the day each is erased
 """
 
 from django.core.management.base import BaseCommand
 
-from ultrastore_portal.accounts import closure
+from ultrastore_portal.accounts import closure, factor_removal
 from ultrastore_portal.accounts.models import User
 
 
@@ -26,6 +28,7 @@ class Command(BaseCommand):
     def maintain(self):
         counts = closure.maintain()
         self.stdout.write(f"erased: {counts['closed']} closed account(s) past their time, {counts['deleting']} deletion(s) past their grace")
+        self.stdout.write(f"second factors taken off after {factor_removal.HOURS} hours: {factor_removal.maintain()}")
 
     def leaving(self):
         rows = User.objects.filter(erased_at__isnull=True, erase_after__isnull=False).order_by("erase_after", "id")

@@ -1,7 +1,7 @@
 {% extends "operator/base.html" %}
 {% block title %}Cloud storage - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Cloud storage</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage_accounts' %}">The accounts</a></div>
+<div class="page-head"><h1>Cloud storage</h1>{% if may.people_read %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage_accounts' %}">The accounts</a>{% endif %}</div>
 {% if missing %}<div class="alert alert-warning"><b>The store is not selling.</b> Missing: {{ missing|join:", " }}. No offer is shown until then.</div>{% endif %}
 {% if unconnected %}<div class="alert alert-warning"><b>There is no storage yet.</b> Missing: {{ unconnected|join:", " }}. Until then nothing can be stored, and no offer is shown.</div>
 {% else %}<p class="text-secondary">{{ kept.files }} file{{ kept.files|pluralize }} of {{ kept.accounts }} account{{ kept.accounts|pluralize }} are kept, {{ kept.bytes|filesizeformat }} in all.</p>{% endif %}
@@ -67,15 +67,5 @@
   </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 
-<div class="card"><div class="card-body">
-  <h2>Stop a shared file</h2>
-  <p class="text-secondary">For a file that was reported, by its word (43 letters and digits). Nobody can fetch it then, and its account cannot share it again. What is in it cannot be read here.</p>
-  {% if may.reports_handle %}<form method="post" action="{% url 'operator:storage_shared' %}" class="row g-2 align-items-end">
-    {% csrf_token %}
-    <div class="col-md-5"><label class="form-label" for="shared-word">Its word</label><input class="form-control" id="shared-word" name="word" maxlength="60" autocomplete="off" spellcheck="false" required></div>
-    <div class="col-md-4"><label class="form-label" for="shared-because">Why</label><input class="form-control" id="shared-because" name="because" maxlength="200"></div>
-    <div class="col-md-3 d-flex gap-2"><button class="btn btn-danger" name="action" value="stop">Stop it</button><button class="btn btn-outline-secondary" name="action" value="allow">Allow it again</button></div>
-  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
-</div></div>
 </div>
 {% endblock %}

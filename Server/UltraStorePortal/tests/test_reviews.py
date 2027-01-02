@@ -4,6 +4,7 @@ votes, a report, and a review taken off the page."""
 
 from __future__ import annotations
 
+import datetime as dt
 import io
 import json
 import re
@@ -12,6 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
 from django.test import override_settings
+from django.utils import timezone
 
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.billing import services as billing
@@ -19,6 +21,7 @@ from ultrastore_portal.reviews import services
 from ultrastore_portal.reviews.models import AppReview
 from ultrastore_portal.store import catalog
 from ultrastore_portal.store.models import App, AuditEntry, CatalogSnapshot, Report
+from ultrastore_portal.verify import people
 
 from .test_billing import BillingCase
 from .test_portal import PASSWORD, ROOT, PortalCase
@@ -50,6 +53,33 @@ class ReviewCase(PortalCase):
     def rated(self) -> tuple[int, str]:
         self.app.refresh_from_db()
         return self.app.rating_count, str(self.app.rating_avg)
+
+
+class MarkTests(ReviewCase):
+    """*Identity checked* beside the name that was checked (verify/people.py)."""
+    databases = "__all__"
+
+    def setUp(self):
+        super().setUp()   # with a publisher that was approved before UltraVerify was switched on
+        override = override_settings(VERIFY=True, VERIFY_KEY="5a" * 32)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def test_it_is_beside_the_checked_name_and_no_other(self):
+        people.take_over(self.jonas.pk, name="Jonas Meyer", birthday=dt.date(1980, 5, 17), document="passport", country="DE", expires=None, at=timezone.now(), by=None)
+        self.write(self.jonas, name="Jonas Meyer")
+        self.write(self.sofia, name="Jonas Meyer")   # anybody can sign so
+        self.assertNotIn("verify-mark", self.text(self.page))
+        mark = people.show_mark(self.jonas)
+        for page in (self.page, self.page + "reviews/"):
+            self.assertEqual(self.text(page).count("Identity checked"), 1, page)
+        self.assertIn(f"/verify/p/{mark.public_id}/", self.text(self.page))
+        type(self.jonas).objects.filter(pk=self.jonas.pk).update(is_active=False)
+        self.assertNotIn("Identity checked", self.text(self.page))      # closed: no mark, and no page behind it
+        type(self.jonas).objects.filter(pk=self.jonas.pk).update(is_active=True)
+        self.assertIn("Identity checked", self.text(self.page))
+        self.write(self.jonas)   # signed "Jonas M." now
+        self.assertNotIn("Identity checked", self.text(self.page))
 
 
 class WritingTests(ReviewCase):
@@ -249,7 +279,7 @@ class LookingAfterTests(ReviewCase):
     def test_only_who_handles_reports_removes_one(self):
         review = self.write(self.jonas)
         there = f"/operator/reviews/{review.pk}/"
-        User.objects.create_user("rita@example.org", PASSWORD, is_staff=True, email_verified=True, operator_role="auditor")
+        User.objects.create_user("rita@example.org", PASSWORD, is_staff=True, email_verified=True, operator_roles=["auditor"])
         for email in ("rita@example.org", "sofia@example.net", "dev@example.org"):
             self.sign_in(email)
             self.post(there, {"action": "remove", "reason": "No."})

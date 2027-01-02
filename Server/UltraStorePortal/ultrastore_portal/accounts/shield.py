@@ -50,11 +50,20 @@ Signing in is counted here too (`sign_in`, `sign_in_failed`, `tries`):
 - **a network that gets many passwords wrong**, whichever accounts
   (SIGNIN_NETWORK_FREE_FAILURES in an hour), costs the same, and at
   SIGNIN_NETWORK_MOST_FAILURES is refused for the hour.
+
+Every other limit of the portal that is a number of times in a stretch of
+time is counted here as well (`over`): what web/utils.py's too_many slows
+down for one address - orders, reports, reviews, affiliate links and codes,
+uploads, recovery keys - the wrong secrets of a service at the sign-in
+service (identity/views.py) and the clicks on one advertisement
+(promote/services.py). They were counters in one worker's memory too.
 """
 
 from __future__ import annotations
 
 import base64
+import contextlib
+import contextvars
 import datetime as dt
 import hashlib
 import hmac
@@ -72,7 +81,7 @@ from .models import Counted
 HOUR, DAY = 3600, 24 * 3600
 PUZZLE_SECONDS = 600
 MAX_NONCE_CHARS = 20
-DOORS = ("signup", "resend", "reset")
+DOORS = ("signup", "resend", "reset", "help")
 SIGN_IN = "signin"
 QUARTER = 15 * 60
 
@@ -112,8 +121,55 @@ def count(what: str, key: str, seconds: int) -> int:
     return Counted.objects.filter(what=what, key=key, at__gt=timezone.now() - dt.timedelta(seconds=seconds)).count()
 
 
-def note(what: str, key: str) -> None:
-    Counted.objects.create(what=what, key=key)
+_remembered: contextvars.ContextVar[list | None] = contextvars.ContextVar("shield_remembered", default=None)
+
+
+def note(what: str, key: str) -> Counted:
+    row = Counted.objects.create(what=what, key=key)
+    remembered = _remembered.get()
+    if remembered is not None:
+        remembered.append((row.what, row.key, row.at))
+    return row
+
+
+@contextlib.contextmanager
+def remembering():
+    """What is counted inside is remembered, so that `again` can count it
+    once more. For a request whose transaction is rolled back when it is
+    refused (api/feedback.py's route): a try that was refused is a try, and
+    the rollback takes its row with everything else the request wrote."""
+    token = _remembered.set([])
+    try:
+        yield _remembered.get()
+    finally:
+        _remembered.reset(token)
+
+
+def again(remembered: list) -> None:
+    """Counts what a rolled-back transaction took away, as of when it happened."""
+    if remembered:
+        Counted.objects.bulk_create([Counted(what=what, key=key, at=at) for what, key, at in remembered])
+
+
+def over(what: str, name: str, limit: int, seconds: int) -> bool:
+    """Whether `name` has done `what` `limit` times in the window already.
+    If not, this time is counted. Every limit of the portal that is a number
+    of times in a stretch of time is this: the sign-in's tries (`tries`) and
+    what the pages and the API slow down for one address (web/utils.py's
+    too_many).
+
+    Counted first and written only when allowed: what is refused costs one
+    read and leaves no row, so a flood writes at most `limit` rows for a name
+    in a window. The price is that requests that arrive in the same instant,
+    one for each worker, can each be the last one allowed. A name of a limit
+    (`what`) has one window wherever it is asked: rows older than it are
+    removed here, now and then."""
+    what = what[:24]
+    if count(what, name, seconds) >= limit:
+        return True
+    if note(what, name).pk % 256 == 0:
+        Counted.objects.filter(what=what, at__lt=timezone.now() - dt.timedelta(seconds=seconds)).delete()
+    return False
 
 
 def prune() -> int:
@@ -245,13 +301,10 @@ TOO_MANY_TRIES = "Too many attempts. Wait fifteen minutes and try again."
 
 
 def tries(what: str, key: str, address: str, limit: int, seconds: int) -> bool:
-    """Whether this network did `what` (at `key`: an account, a profile) more
-    than `limit` times in the window - this time counted. What web/utils.py's
-    too_many says of one address in one worker's memory, said of the network
-    in the database."""
-    name = digest(f"{what} {network_of(address)} {key}")
-    note(what, name)
-    return count(what, name, seconds) > limit
+    """Whether this network did `what` (at `key`: an account, a profile)
+    `limit` times in the window already; if not, this time is counted. What
+    web/utils.py's too_many says of one address, said of its network."""
+    return over(what, digest(f"{what} {network_of(address)} {key}"), limit, seconds)
 
 
 def _sign_in_bits(name: str, network: str) -> int:

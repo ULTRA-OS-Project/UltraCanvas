@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Help - ULTRA OS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Help</h1>
+  <p class="text-secondary">Ask the ULTRA OS team. Signed in is best: then we can look at your purchase or your storage, and help at once.</p>
+  <p><a class="btn btn-primary btn-lg" href="{{ signin }}">Sign in and ask</a></p>
+  <h2 class="h4 mt-5">You cannot sign in?</h2>
+  <form method="post" class="mt-3" data-shield="help" data-shield-url="{% url 'account:shield' %}">
+    {% csrf_token %}{% include "_form.html" %}
+    <button class="btn btn-outline-primary">Mail me the link</button>
+  </form>
+  <p class="small text-secondary mt-3">Forgotten the password? <a href="{% url 'account:password_reset' %}">Choose a new one</a>, which is quicker.</p>
+</div>
+{% endblock %}

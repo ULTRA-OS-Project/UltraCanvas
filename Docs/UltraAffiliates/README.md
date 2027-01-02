@@ -78,8 +78,11 @@ overview says what is still missing:
 - **The phone number** is proven with a code by text, sent and typed in
   here, where the store can send texts. Otherwise the store confirms the
   number when it checks the identity.
-- **The identity** is checked once by a person at the store, who writes by
-  mail how.
+- **The identity** is checked once, by [UltraVerify](../UltraVerify/README.md)
+  in a video call where the store has it - the button leads there -, and
+  otherwise by a person at the store, who writes by mail how. Somebody who was
+  an affiliate before the store had UltraVerify is asked to have it done by a
+  day the overview names; their links count and they are paid meanwhile.
 
 Then the profile is active and the links count.
 

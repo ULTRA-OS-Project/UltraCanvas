@@ -3,6 +3,7 @@
 #include "AccountWindow.h"
 
 #include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -126,6 +127,9 @@ void AccountWindow::BuildSignIn() {
         StartSignIn(SignInStart::CreateAccount);
     };
     y += 56;
+    AddLabel(page, "signin-help-title", kMargin, y, w, 20, Tr("You cannot sign in?"), 13.0f, true);
+    AddButton(page, "signin-help", kMargin, y, 240, Tr("Get help"), false)->onClick = [this]() { GetHelp(); };
+    y += 56;
     signInService_ = AddLabel(page, "signin-service", kMargin, y, w, 20, TrF("Account: {0}", client_.Url()), 12.0f, false, true);
 }
 
@@ -161,6 +165,7 @@ void AccountWindow::BuildAccount() {
              Tr("The name, the password and closing the account are on the account's own page."), 12.0f, false, true);
     AddButton(page, "account-manage", kMargin, y, 240, Tr("Open the account's page"), false)->onClick = [this]() { OpenAccountPage(); };
     AddButton(page, "account-refresh", kMargin + 252, y, 120, Tr("Refresh"), false)->onClick = [this]() { Refresh(); };
+    AddButton(page, "account-help", kMargin + 384, y, 120, Tr("Get help"), false)->onClick = [this]() { GetHelp(); };
     y += 52;
 
     // The recovery keys
@@ -261,6 +266,12 @@ void AccountWindow::OpenAccountPage() {
         return;
     }
     OpenURL(service.Value().accountPage.empty() ? service.Value().issuer : service.Value().accountPage);
+}
+
+// UltraFeedback asks the team; without a session it also leads to the page
+// in the browser, where an email address is enough.
+void AccountWindow::GetHelp() {
+    if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--about", "account"})) SetStatus(Tr("UltraFeedback could not be started."), true);
 }
 
 void AccountWindow::SignedOut(const std::string& why, bool isError) {

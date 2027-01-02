@@ -4,17 +4,28 @@
 <div class="narrow">
   <h1>Sign in to {{ client.name }}?</h1>
   <p class="text-secondary"><b>{{ client.name }}</b> ({{ host }}) asks to sign you in with your account, <b>{{ user.email }}</b>. <a href="{{ choose_url }}">Use another account</a></p>
+  <form method="post" action="{% url 'oidc:decide' %}">
+  {% csrf_token %}<input type="hidden" name="request" value="{{ key }}">
   {% if scopes %}
   <p class="mb-1">It asks for:</p>
   <ul>{% for scope, label in scopes %}<li>{{ label }}</li>{% endfor %}</ul>
-  {% else %}
+  {% elif not confirmed %}
   <p>It will be told that it is you, and nothing about you.</p>
   {% endif %}
+  {% if confirmed %}
+  <fieldset class="mb-3">
+    <legend class="h6">It would like to know from UltraVerify</legend>
+    {% for row in confirmed %}<div class="form-check mb-2">
+      <input class="form-check-input" type="checkbox" name="tell" value="{{ row.scope }}" id="tell-{{ row.scope }}"{% if row.ticked and row.sayable %} checked{% endif %}{% if not row.sayable %} disabled aria-describedby="why-{{ row.scope }}"{% endif %}>
+      <label class="form-check-label" for="tell-{{ row.scope }}">{{ row.text }}</label>
+      {% if not row.sayable %}<div class="small text-secondary" id="why-{{ row.scope }}">UltraVerify cannot confirm this today. <a href="{{ get_url }}">What it takes</a></div>{% endif %}</div>{% endfor %}
+    <p class="small text-secondary mb-0">Tick what it may know. What you leave out it is not told - nor that you left it out, or why.</p>
+  </fieldset>
+  {% endif %}
   <p class="small text-secondary">It never sees your password, and it knows you by a number made for it alone. You can take the access back on your account's page.</p>
-  <form method="post" action="{% url 'oidc:decide' %}" class="mt-4 d-flex gap-2">
-    {% csrf_token %}<input type="hidden" name="request" value="{{ key }}">
-    <button class="btn btn-primary btn-lg" name="decision" value="allow">Allow</button>
+  <div class="mt-4 d-flex gap-2">
+    <button class="btn btn-primary btn-lg" name="decision" value="allow">{% if confirmed %}Go on{% else %}Allow{% endif %}</button>
     <button class="btn btn-outline-secondary btn-lg" name="decision" value="deny">Cancel</button>
-  </form>
+  </div></form>
 </div>
 {% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Look at your mail - Help - ULTRA OS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Look at your mail</h1>
+  <p>A link is on its way to <b>{{ email }}</b>. Open it to write your question. It is good for one day.</p>
+  <p class="text-secondary">Nothing there after a few minutes? Look in the spam folder, and check the address.</p>
+  <a class="btn btn-outline-secondary" href="{% url 'store:help' %}">Another address</a>
+</div>
+{% endblock %}

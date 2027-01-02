@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} - Help - ULTRA OS{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:760px">
+  <p class="mb-1"><a href="{% url 'store:help' %}">Help</a></p>
+  <h1>{{ item.title }}</h1>
+  <p class="text-secondary">No. {{ item.pk }}{% if about %}, about {{ about }}{% endif %}, {{ item.created_at|date:"j F Y" }} - <b>{% include "help/_status.html" with status=item.status %}</b></p>
+  {% if emptied %}<div class="alert alert-secondary">This was solved long ago, and what was written is no longer kept.</div>{% else %}
+  {% if item.body %}<div class="card mb-3"><div class="card-body"><div class="small text-secondary mb-1">You, {{ item.created_at|date:"j M Y, H:i" }}</div><div style="white-space: pre-wrap; overflow-wrap: anywhere">{{ item.body }}</div></div></div>{% endif %}
+  {% for row in said %}{% if row.entry.kind == "comment" %}
+  <div class="card mb-3{% if row.ours %} border-primary-subtle{% endif %}"><div class="card-body"><div class="small text-secondary mb-1">{% if row.ours %}{{ row.entry.author_name }}, ULTRA OS{% else %}You{% endif %}, {{ row.entry.created_at|date:"j M Y, H:i" }}</div><div style="white-space: pre-wrap; overflow-wrap: anywhere">{{ row.entry.body }}</div></div></div>
+  {% else %}<p class="small text-secondary text-center">{% include "help/_status.html" with status=row.entry.body %}, {{ row.entry.created_at|date:"j M Y" }}</p>{% endif %}{% endfor %}
+  <form method="post" class="mt-4">{% csrf_token %}{% include "_form.html" %}<button class="btn btn-primary">Send</button></form>
+  {% if item.status == "solved" %}<p class="small text-secondary mt-3">Solved. Your answer opens it again within 30 days.</p>{% endif %}
+  {% if not item.author_id %}<p class="small text-secondary mt-3">Keep this page's address: it is the way back to this conversation.</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

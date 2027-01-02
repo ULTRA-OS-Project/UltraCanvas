@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Two-factor sign-in - {{ brand }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  {% if stopped %}
+  <h1>Stopped</h1>
+  <div class="alert alert-success">Two-factor sign-in stays on. Nobody takes it off this account now.</div>
+  <p>Somebody asked us to take it off, and said they were you. Change your password if anybody else may know it.</p>
+  <a class="btn btn-primary" href="{% url 'account:password_change' %}">Change the password</a>
+  {% elif removal %}
+  <h1>Did you lose your second factor?</h1>
+  <p>Somebody who says they are you told our team that the telephone with the authenticator app and the recovery codes are lost. Two-factor sign-in will be taken off <b>{{ removal.user.email }}</b> on <b>{{ removal.due_at|date:"j F Y, H:i" }} UTC</b>.</p>
+  <form method="post" class="mt-4">{% csrf_token %}<button class="btn btn-danger btn-lg">That was not me</button></form>
+  <p class="text-secondary mt-4">If it was you, there is nothing to do here. Close this page.</p>
+  {% else %}
+  <h1>This is over</h1>
+  <p>The link is not good any more: it was stopped already, or its time has passed. <a href="{% url 'account:two_factor' %}">Look at two-factor sign-in</a> to see whether it is on.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,7 +1,18 @@
 {% extends "operator/base.html" %}
 {% block title %}Accounts - Cloud storage - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Cloud storage: the accounts</h1><span class="text-secondary">{{ page.paginator.count }}</span><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage' %}">The amounts and offers</a></div>
+<div class="page-head"><h1>Cloud storage: the accounts</h1>{% if page %}<span class="text-secondary">{{ page.paginator.count }}</span>{% endif %}{% if may.plans_read %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage' %}">The amounts and offers</a>{% endif %}</div>
+<div class="card mb-3"><div class="card-body">
+  <h2>Open an account</h2>
+  <form method="post" class="row g-2 align-items-end">
+    {% csrf_token %}
+    <div class="col-md-5"><label class="form-label" for="open-email">The account's email address</label><input class="form-control" id="open-email" type="email" name="email" maxlength="254" required></div>
+    <div class="col-md-5"><label class="form-label" for="open-why">Why</label><input class="form-control" id="open-why" name="why" minlength="4" maxlength="200" required aria-describedby="open-help"></div>
+    <div class="col-md-2"><button class="btn btn-primary">Open</button></div>
+    <div class="form-text" id="open-help">The whole address, as it is. The audit log keeps who opened which account, when and why.</div>
+  </form>
+</div></div>
+{% if page %}
 <nav class="nav nav-pills gap-1 mb-3" aria-label="Accounts by their storage">
   {% for value, label in shown %}<a class="nav-link{% if show == value and not search %} active{% endif %}" href="?show={{ value }}">{{ label }}</a>{% endfor %}
 </nav>
@@ -31,4 +42,5 @@
     {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?show={{ show }}&amp;search={{ search|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
   </div>
 </div></div>
+{% endif %}
 {% endblock %}

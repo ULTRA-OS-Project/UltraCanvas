@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load portal_pictures %}
+{% load portal_pictures portal_verify %}
 {% block title %}Reviews of {{ app.name }} - UltraStore{% endblock %}
 {% block description %}{% if app.rating_count %}{{ app.name }} has {{ app.rating_avg }} out of 5 stars from {{ app.rating_count }} rating{{ app.rating_count|pluralize }} in UltraStore. What its users say.{% else %}What the users of {{ app.name }} say in UltraStore.{% endif %}{% endblock %}
 {% block content %}
@@ -12,7 +12,7 @@
   <div>{% include "reviews/_summary.html" %}</div>
   <div class="min-w-0">
     {% include "reviews/_sorts.html" %}
-    {% for review in page %}{% include "reviews/_review.html" with whole=True %}{% empty %}<div class="empty mt-3">No such review.</div>{% endfor %}
+    {% for review in page|checked_people %}{% include "reviews/_review.html" with whole=True %}{% empty %}<div class="empty mt-3">No such review.</div>{% endfor %}
     {% if page.has_other_pages %}
     <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mt-4">
       {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}

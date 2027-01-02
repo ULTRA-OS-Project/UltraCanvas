@@ -715,7 +715,7 @@ UOS-Settings is followed within a second.
     their own. An application is recognised by its name ("Ultra Store" too)
     or its program (`UltraStore`, `UltraAIApp.exe`, `Texter.exe` for
     UltraTexter), not by one of its actions (*Snip an area*) and not by a
-    name that merely begins the same (UltraFeedback Admin); it stays in its
+    name that merely begins the same (UltraStoreAdmin); it stays in its
     own category as well. *Recent* leaves the suite's applications out
     while this group is shown - they would stand twice, one row apart - and
     fills their places with the applications started before them. Like

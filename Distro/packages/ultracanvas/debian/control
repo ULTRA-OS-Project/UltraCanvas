@@ -201,8 +201,9 @@ Section: editors
 Depends: ultracanvas (= ${binary:Version}), ${misc:Depends}, ${shlibs:Depends},
 Recommends: ultraos-apps-core,
 Description: ULTRA OS programs - office
- UltraOffice (texts, tables, presentations), UltraPress (web sites) and
- UltraAffiliates (the affiliate programme of the ULTRA OS store).
+ UltraOffice (texts, tables, presentations), UltraPress (web sites),
+ UltraAffiliates (the affiliate programme of the ULTRA OS store) and
+ UltraVerify (who somebody is, proven once, and the check of a code).
 
 Package: ultraos-apps-internet
 Architecture: amd64 arm64
