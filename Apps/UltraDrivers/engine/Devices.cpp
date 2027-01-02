@@ -218,6 +218,10 @@ Device JudgePrinter(const UsbDevice& usb, const Computer& computer, bool speaksI
         device.state = device.packages.empty() ? DeviceState::WorksAlone : DeviceState::NeedsPackages;
         return device;
     }
+    if (computer.isPrintingOff) {
+        device.state = DeviceState::PrintingOff;
+        return device;
+    }
     if (const PrinterModel* driver = FindDriver(usb, computer.models)) {
         device.driver = driver->driver;
         device.through = WayOfModel(*driver).through;
@@ -354,7 +358,10 @@ Computer ReadComputer() {
     for (const DriverSet& set : DriverSets()) packages.push_back(set.package);
     // Asked side by side: lpinfo and apt take a second or two each.
     std::future<PackageStates> states = std::async(std::launch::async, [&packages]() { return GetPackageStates(packages); });
-    computer.models = ParsePrinterModels(run("lpinfo", "-m"));
+    // CUPS names at least "everywhere", also without a single driver.
+    const std::string models = run("lpinfo", "-m");
+    computer.isPrintingOff = computer.hasPrinting && models.empty();
+    computer.models = ParsePrinterModels(models);
     computer.printers = ReadPrinterList();
     AddModels(computer.printers, computer.models);
     for (const char* file : { "/usr/lib/udev/hwdb.d/20-sane.hwdb", "/lib/udev/hwdb.d/20-sane.hwdb" }) {
@@ -482,6 +489,8 @@ std::string DescribeDevice(const Device& device) {
         case DeviceState::NeedsMakersFile:
             return Tr("Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin "
                       "fetches it.");
+        case DeviceState::PrintingOff:
+            return Tr("Printer: CUPS, the printing system, is not running. Restarting the computer starts it.");
         case DeviceState::NoDriver:
             return device.scanner ? Tr("Scanner: no driver known here. The maker may have one.")
                                   : Tr("Printer: no driver known here. The maker may have one.");

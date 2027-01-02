@@ -46,6 +46,7 @@
   "PostScript printers": "Impressores PostScript",
   "Printer: a driver is missing": "Impressora: falta un controlador",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Impressora: a més del controlador necessita un fitxer que només ofereix HP. El programa hp-plugin d'HP el baixa.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Impressora: CUPS, el sistema d'impressió, no està en marxa. En reiniciar l'ordinador s'inicia.",
   "Printer: its driver is here, but it is not set up yet": "Impressora: el controlador hi és, però encara no està configurada",
   "Printer: no driver known here. The maker may have one.": "Impressora: aquí no es coneix cap controlador. Potser el fabricant en té un.",
   "Printer: set up, programs can print on it": "Impressora: configurada, els programes hi poden imprimir",

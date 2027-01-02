@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript プリンター",
   "Printer: a driver is missing": "プリンター: ドライバーがありません",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "プリンター: ドライバーのほかに、HP だけが提供するファイルが必要です。HP のプログラム hp-plugin が取得します。",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "プリンター: 印刷システム CUPS が動作していません。コンピューターを再起動すると開始されます。",
   "Printer: its driver is here, but it is not set up yet": "プリンター: ドライバーはありますが、まだ設定されていません",
   "Printer: no driver known here. The maker may have one.": "プリンター: ここで分かるドライバーはありません。メーカーにあるかもしれません。",
   "Printer: set up, programs can print on it": "プリンター: 設定済みで、プログラムから印刷できます",

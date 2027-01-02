@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript 프린터",
   "Printer: a driver is missing": "프린터: 드라이버가 없습니다",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "프린터: 드라이버 외에 HP만 제공하는 파일이 필요합니다. HP의 hp-plugin 프로그램이 가져옵니다.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "프린터: 인쇄 시스템 CUPS가 실행되고 있지 않습니다. 컴퓨터를 다시 시작하면 실행됩니다.",
   "Printer: its driver is here, but it is not set up yet": "프린터: 드라이버는 있지만 아직 설정되지 않았습니다",
   "Printer: no driver known here. The maker may have one.": "프린터: 여기서 알고 있는 드라이버가 없습니다. 제조사에 있을 수 있습니다.",
   "Printer: set up, programs can print on it": "프린터: 설정됨, 프로그램에서 인쇄할 수 있습니다",

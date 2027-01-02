@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript 印表機",
   "Printer: a driver is missing": "印表機：缺少驅動程式",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "印表機：除了驅動程式，還需要一個只有 HP 提供的檔案。HP 的程式 hp-plugin 會取得它。",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "印表機：列印系統 CUPS 未執行。重新啟動電腦即可啟動它。",
   "Printer: its driver is here, but it is not set up yet": "印表機：已有驅動程式，但尚未設定",
   "Printer: no driver known here. The maker may have one.": "印表機：這裡沒有已知的驅動程式。製造商可能有。",
   "Printer: set up, programs can print on it": "印表機：已設定，程式可以用它列印",

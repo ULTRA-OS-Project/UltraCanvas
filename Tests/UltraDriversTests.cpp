@@ -154,6 +154,11 @@ static void TestDevices(const fs::path& folder) {
                                                             "printer-driver-ptouch", "openprinting-ppds",
                                                             "foomatic-db-compressed-ppds" }));
 
+    // CUPS is here but does not answer: that, and not "no driver".
+    computer.hasPrinting = computer.isPrintingOff = true;
+    CHECK(JudgeDevices(computer)[0].state == DeviceState::PrintingOff);
+    computer.isPrintingOff = false;
+
     // The driver is here: to be set up, under a name that is free.
     computer.hasPrinting = true;
     computer.models = ParsePrinterModels(kModels);

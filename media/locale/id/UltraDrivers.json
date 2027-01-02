@@ -46,6 +46,7 @@
   "PostScript printers": "Printer PostScript",
   "Printer: a driver is missing": "Printer: driver tidak ada",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Printer: selain driver, diperlukan berkas yang hanya diberikan oleh HP. Program hp-plugin dari HP mengambilnya.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Printer: CUPS, sistem pencetakan, tidak berjalan. Memulai ulang komputer akan menjalankannya.",
   "Printer: its driver is here, but it is not set up yet": "Printer: drivernya ada, tetapi belum disiapkan",
   "Printer: no driver known here. The maker may have one.": "Printer: tidak ada driver yang dikenal di sini. Pembuatnya mungkin punya.",
   "Printer: set up, programs can print on it": "Printer: sudah disiapkan, program dapat mencetak dengannya",

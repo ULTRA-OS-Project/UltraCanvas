@@ -14,7 +14,7 @@ A symbol in front of every entry says how things stand:
 | Symbol | It says |
 |---|---|
 | green tick | works |
-| orange arrow | something is missing that can be installed or set up here |
+| orange arrow | something is missing that can be installed or set up here, or CUPS is not running |
 | red cross | nothing known here helps |
 | grey ring | not installed, and nothing connected asks for it |
 

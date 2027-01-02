@@ -46,6 +46,7 @@
   "PostScript printers": "Drukarki PostScript",
   "Printer: a driver is missing": "Drukarka: brakuje sterownika",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Drukarka: oprócz sterownika potrzebuje pliku, który udostępnia tylko HP. Pobiera go program hp-plugin firmy HP.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Drukarka: CUPS, system drukowania, nie działa. Ponowne uruchomienie komputera go uruchomi.",
   "Printer: its driver is here, but it is not set up yet": "Drukarka: sterownik jest, ale nie została jeszcze skonfigurowana",
   "Printer: no driver known here. The maker may have one.": "Drukarka: nie jest tu znany żaden sterownik. Producent może go mieć.",
   "Printer: set up, programs can print on it": "Drukarka: skonfigurowana, programy mogą na niej drukować",

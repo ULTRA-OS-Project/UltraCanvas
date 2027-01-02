@@ -48,6 +48,7 @@ struct PrintQueue {
 struct Computer {
     std::vector<UsbDevice> usb;
     bool hasPrinting = false;           // CUPS is here
+    bool isPrintingOff = false;         // but does not answer: what it has is not known
     std::vector<PrinterModel> models;
     std::vector<KnownPrinter> printers; // OpenPrinting's list and the models
     std::vector<PrintQueue> queues;
@@ -64,6 +65,7 @@ enum class DeviceState {
     CanSetUp,           // the driver is here: SetUpPrinter with `driver`
     NeedsPackages,      // installing `packages` may bring its driver
     NeedsMakersFile,    // HP: the driver is here, a file only HP gives out is missing
+    PrintingOff,        // CUPS is not running, so nobody knows
     NoDriver            // none known here
 };
 

@@ -46,6 +46,7 @@
   "PostScript printers": "طابعات PostScript",
   "Printer: a driver is missing": "طابعة: ينقص برنامج تشغيل",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "طابعة: تحتاج إضافةً إلى برنامج التشغيل إلى ملف لا توفّره إلا HP. يجلبه برنامج hp-plugin من HP.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "الطابعة: نظام الطباعة CUPS لا يعمل. إعادة تشغيل الكمبيوتر تشغّله.",
   "Printer: its driver is here, but it is not set up yet": "طابعة: برنامج تشغيلها موجود، لكنها لم تُضبط بعد",
   "Printer: no driver known here. The maker may have one.": "طابعة: لا يُعرف هنا برنامج تشغيل لها. قد يكون لدى الشركة المصنّعة.",
   "Printer: set up, programs can print on it": "طابعة: مضبوطة، ويمكن للبرامج الطباعة عليها",

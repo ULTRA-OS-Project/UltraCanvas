@@ -46,6 +46,7 @@
   "PostScript printers": "Εκτυπωτές PostScript",
   "Printer: a driver is missing": "Εκτυπωτής: λείπει ένα πρόγραμμα οδήγησης",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Εκτυπωτής: εκτός από το πρόγραμμα οδήγησης χρειάζεται ένα αρχείο που δίνει μόνο η HP. Το κατεβάζει το πρόγραμμα hp-plugin της HP.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Εκτυπωτής: το CUPS, το σύστημα εκτύπωσης, δεν εκτελείται. Η επανεκκίνηση του υπολογιστή το ξεκινά.",
   "Printer: its driver is here, but it is not set up yet": "Εκτυπωτής: το πρόγραμμα οδήγησης υπάρχει, αλλά δεν έχει ρυθμιστεί ακόμη",
   "Printer: no driver known here. The maker may have one.": "Εκτυπωτής: δεν είναι γνωστό εδώ πρόγραμμα οδήγησης. Ίσως έχει ο κατασκευαστής.",
   "Printer: set up, programs can print on it": "Εκτυπωτής: ρυθμισμένος, τα προγράμματα μπορούν να εκτυπώσουν",

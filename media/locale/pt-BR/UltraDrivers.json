@@ -25,6 +25,7 @@
   "Nothing was changed: the password was not given.": "Nada foi alterado: a senha não foi informada.",
   "Printer: a driver is missing": "Impressora: falta um driver",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Impressora: além do driver, precisa de um arquivo que só a HP fornece. O programa hp-plugin da HP o baixa.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Impressora: o CUPS, o sistema de impressão, não está em execução. Reiniciar o computador o inicia.",
   "Printer: its driver is here, but it is not set up yet": "Impressora: o driver está aqui, mas ela ainda não foi configurada",
   "Printer: no driver known here. The maker may have one.": "Impressora: nenhum driver conhecido aqui. O fabricante pode ter um.",
   "Printers and scanners": "Impressoras e scanners",

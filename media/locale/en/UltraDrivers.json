@@ -51,6 +51,7 @@
   "PostScript printers": "PostScript printers",
   "Printer: a driver is missing": "Printer: a driver is missing",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.",
   "Printer: its driver is here, but it is not set up yet": "Printer: its driver is here, but it is not set up yet",
   "Printer: no driver known here. The maker may have one.": "Printer: no driver known here. The maker may have one.",
   "Printer: set up, programs can print on it": "Printer: set up, programs can print on it",

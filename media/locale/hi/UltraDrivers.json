@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript प्रिंटर",
   "Printer: a driver is missing": "प्रिंटर: ड्राइवर नहीं है",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "प्रिंटर: ड्राइवर के अलावा इसे एक फ़ाइल चाहिए जो केवल HP देता है। HP का प्रोग्राम hp-plugin उसे लाता है।",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "प्रिंटर: प्रिंट सिस्टम CUPS नहीं चल रहा है। कंप्यूटर को फिर से शुरू करने पर यह चालू हो जाता है।",
   "Printer: its driver is here, but it is not set up yet": "प्रिंटर: इसका ड्राइवर मौजूद है, पर इसे अभी सेट अप नहीं किया गया है",
   "Printer: no driver known here. The maker may have one.": "प्रिंटर: यहाँ कोई ड्राइवर ज्ञात नहीं है। निर्माता के पास हो सकता है।",
   "Printer: set up, programs can print on it": "प्रिंटर: सेट अप है, प्रोग्राम इस पर प्रिंट कर सकते हैं",

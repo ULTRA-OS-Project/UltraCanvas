@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript-printers",
   "Printer: a driver is missing": "Printer: er ontbreekt een stuurprogramma",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Printer: naast het stuurprogramma is een bestand nodig dat alleen HP levert. Het HP-programma hp-plugin haalt het op.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Printer: CUPS, het afdruksysteem, draait niet. De computer opnieuw opstarten start het.",
   "Printer: its driver is here, but it is not set up yet": "Printer: het stuurprogramma is er, maar hij is nog niet ingesteld",
   "Printer: no driver known here. The maker may have one.": "Printer: hier is geen stuurprogramma bekend. Misschien heeft de fabrikant er een.",
   "Printer: set up, programs can print on it": "Printer: ingesteld, programma's kunnen erop afdrukken",

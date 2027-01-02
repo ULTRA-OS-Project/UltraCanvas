@@ -46,6 +46,7 @@
   "PostScript printers": "Máy in PostScript",
   "Printer: a driver is missing": "Máy in: thiếu trình điều khiển",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Máy in: ngoài trình điều khiển, máy cần một tệp mà chỉ HP cung cấp. Chương trình hp-plugin của HP sẽ tải tệp đó.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Máy in: CUPS, hệ thống in, không chạy. Khởi động lại máy tính sẽ chạy nó.",
   "Printer: its driver is here, but it is not set up yet": "Máy in: đã có trình điều khiển nhưng chưa được thiết lập",
   "Printer: no driver known here. The maker may have one.": "Máy in: không có trình điều khiển nào được biết ở đây. Nhà sản xuất có thể có.",
   "Printer: set up, programs can print on it": "Máy in: đã thiết lập, các chương trình có thể in",

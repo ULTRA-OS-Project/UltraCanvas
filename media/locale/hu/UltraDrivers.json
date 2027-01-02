@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript nyomtatók",
   "Printer: a driver is missing": "Nyomtató: hiányzik egy illesztőprogram",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Nyomtató: az illesztőprogramon kívül egy olyan fájl is kell hozzá, amelyet csak a HP ad ki. A HP hp-plugin programja letölti.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Nyomtató: a CUPS, a nyomtatási rendszer nem fut. A számítógép újraindítása elindítja.",
   "Printer: its driver is here, but it is not set up yet": "Nyomtató: az illesztőprogram megvan, de a nyomtató még nincs beállítva",
   "Printer: no driver known here. The maker may have one.": "Nyomtató: itt nem ismert illesztőprogram. A gyártónak lehet.",
   "Printer: set up, programs can print on it": "Nyomtató: beállítva, a programok nyomtathatnak rá",

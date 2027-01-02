@@ -46,6 +46,7 @@
   "PostScript printers": "Принтеры PostScript",
   "Printer: a driver is missing": "Принтер: не хватает драйвера",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Принтер: кроме драйвера ему нужен файл, который предоставляет только HP. Его загружает программа hp-plugin от HP.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Принтер: CUPS, система печати, не запущена. Перезагрузка компьютера запустит её.",
   "Printer: its driver is here, but it is not set up yet": "Принтер: драйвер есть, но принтер ещё не настроен",
   "Printer: no driver known here. The maker may have one.": "Принтер: драйвер здесь неизвестен. Возможно, он есть у производителя.",
   "Printer: set up, programs can print on it": "Принтер: настроен, программы могут на нём печатать",

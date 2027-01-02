@@ -46,6 +46,7 @@
   "PostScript printers": "Stampanti PostScript",
   "Printer: a driver is missing": "Stampante: manca un driver",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Stampante: oltre al driver serve un file che solo HP fornisce. Il programma hp-plugin di HP lo scarica.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Stampante: CUPS, il sistema di stampa, non è in esecuzione. Riavviando il computer si avvia.",
   "Printer: its driver is here, but it is not set up yet": "Stampante: il driver c'è, ma non è ancora configurata",
   "Printer: no driver known here. The maker may have one.": "Stampante: qui non è noto alcun driver. Il produttore potrebbe averne uno.",
   "Printer: set up, programs can print on it": "Stampante: configurata, i programmi possono usarla",

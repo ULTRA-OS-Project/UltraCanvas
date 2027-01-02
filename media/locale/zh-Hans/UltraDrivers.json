@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript 打印机",
   "Printer: a driver is missing": "打印机：缺少驱动程序",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "打印机：除驱动程序外，还需要一个只有 HP 提供的文件。HP 的程序 hp-plugin 会获取它。",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "打印机：打印系统 CUPS 未运行。重新启动计算机即可启动它。",
   "Printer: its driver is here, but it is not set up yet": "打印机：已有驱动程序，但尚未设置",
   "Printer: no driver known here. The maker may have one.": "打印机：这里没有已知的驱动程序。制造商可能有。",
   "Printer: set up, programs can print on it": "打印机：已设置，程序可以用它打印",

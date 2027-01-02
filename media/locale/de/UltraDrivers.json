@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript-Drucker",
   "Printer: a driver is missing": "Drucker: Ein Treiber fehlt",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Drucker: Außer dem Treiber braucht er eine Datei, die nur HP herausgibt. Das HP-Programm hp-plugin holt sie.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Drucker: CUPS, das Drucksystem, läuft nicht. Ein Neustart des Computers startet es.",
   "Printer: its driver is here, but it is not set up yet": "Drucker: Der Treiber ist da, aber er ist noch nicht eingerichtet",
   "Printer: no driver known here. The maker may have one.": "Drucker: Hier ist kein Treiber bekannt. Vielleicht hat der Hersteller einen.",
   "Printer: set up, programs can print on it": "Drucker: eingerichtet, Programme können darauf drucken",

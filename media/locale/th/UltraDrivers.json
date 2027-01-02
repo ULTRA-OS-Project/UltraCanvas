@@ -46,6 +46,7 @@
   "PostScript printers": "เครื่องพิมพ์ PostScript",
   "Printer: a driver is missing": "เครื่องพิมพ์: ขาดไดรเวอร์",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "เครื่องพิมพ์: นอกจากไดรเวอร์แล้วยังต้องใช้ไฟล์ที่มีเฉพาะ HP เท่านั้นที่ให้ โปรแกรม hp-plugin ของ HP จะดึงไฟล์นั้นมา",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "เครื่องพิมพ์: CUPS ซึ่งเป็นระบบการพิมพ์ไม่ได้ทำงานอยู่ การเริ่มคอมพิวเตอร์ใหม่จะเริ่มระบบนี้",
   "Printer: its driver is here, but it is not set up yet": "เครื่องพิมพ์: มีไดรเวอร์แล้ว แต่ยังไม่ได้ตั้งค่า",
   "Printer: no driver known here. The maker may have one.": "เครื่องพิมพ์: ไม่รู้จักไดรเวอร์ที่นี่ ผู้ผลิตอาจมี",
   "Printer: set up, programs can print on it": "เครื่องพิมพ์: ตั้งค่าแล้ว โปรแกรมพิมพ์ได้",

@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript-skrivere",
   "Printer: a driver is missing": "Skriver: en driver mangler",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Skriver: i tillegg til driveren trenger den en fil som bare HP gir ut. HPs program hp-plugin henter den.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Skriver: CUPS, utskriftssystemet, kjører ikke. Det starter når datamaskinen startes på nytt.",
   "Printer: its driver is here, but it is not set up yet": "Skriver: driveren er her, men den er ikke satt opp ennå",
   "Printer: no driver known here. The maker may have one.": "Skriver: ingen driver er kjent her. Produsenten har kanskje en.",
   "Printer: set up, programs can print on it": "Skriver: satt opp, programmer kan skrive ut på den",

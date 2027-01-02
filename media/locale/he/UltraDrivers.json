@@ -46,6 +46,7 @@
   "PostScript printers": "מדפסות PostScript",
   "Printer: a driver is missing": "מדפסת: חסר מנהל התקן",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "מדפסת: מלבד מנהל ההתקן נדרש קובץ שרק HP מספקת. התוכנית hp-plugin של HP מורידה אותו.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "מדפסת: CUPS, מערכת ההדפסה, אינה פועלת. הפעלה מחדש של המחשב תפעיל אותה.",
   "Printer: its driver is here, but it is not set up yet": "מדפסת: מנהל ההתקן נמצא כאן, אך היא עדיין לא הוגדרה",
   "Printer: no driver known here. The maker may have one.": "מדפסת: לא ידוע כאן על מנהל התקן. ייתכן שליצרן יש אחד.",
   "Printer: set up, programs can print on it": "מדפסת: מוגדרת, תוכניות יכולות להדפיס בה",

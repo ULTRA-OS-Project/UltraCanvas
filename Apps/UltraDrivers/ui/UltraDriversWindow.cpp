@@ -431,6 +431,8 @@ void UltraDriversWindow::FillDevices() {
             case DeviceState::WorksAlone:
                 mark = Mark::Works;
                 break;
+            case DeviceState::PrintingOff:
+                break;
             case DeviceState::NoDriver:
                 mark = Mark::NoHelp;
                 break;

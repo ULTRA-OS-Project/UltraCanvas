@@ -46,6 +46,7 @@
   "PostScript printers": "Imprimante PostScript",
   "Printer: a driver is missing": "Imprimantă: lipsește un driver",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Imprimantă: pe lângă driver are nevoie de un fișier pe care îl oferă doar HP. Programul hp-plugin de la HP îl descarcă.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Imprimantă: CUPS, sistemul de tipărire, nu rulează. Repornirea computerului îl pornește.",
   "Printer: its driver is here, but it is not set up yet": "Imprimantă: driverul există, dar nu este încă configurată",
   "Printer: no driver known here. The maker may have one.": "Imprimantă: niciun driver cunoscut aici. Producătorul poate avea unul.",
   "Printer: set up, programs can print on it": "Imprimantă: configurată, programele pot imprima pe ea",

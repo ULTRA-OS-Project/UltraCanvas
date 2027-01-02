@@ -46,6 +46,7 @@
   "PostScript printers": "Tiskárny PostScript",
   "Printer: a driver is missing": "Tiskárna: chybí ovladač",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Tiskárna: kromě ovladače potřebuje soubor, který poskytuje jen HP. Stáhne jej program hp-plugin od HP.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Tiskárna: CUPS, tiskový systém, neběží. Spustí se restartováním počítače.",
   "Printer: its driver is here, but it is not set up yet": "Tiskárna: ovladač je zde, ale ještě není nastavena",
   "Printer: no driver known here. The maker may have one.": "Tiskárna: není zde znám žádný ovladač. Možná jej má výrobce.",
   "Printer: set up, programs can print on it": "Tiskárna: nastavena, programy na ní mohou tisknout",

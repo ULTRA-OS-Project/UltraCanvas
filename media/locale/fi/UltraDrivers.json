@@ -46,6 +46,7 @@
   "PostScript printers": "PostScript-tulostimet",
   "Printer: a driver is missing": "Tulostin: ajuri puuttuu",
   "Printer: besides the driver it needs a file that only HP gives out. HP's program hp-plugin fetches it.": "Tulostin: ajurin lisäksi tarvitaan tiedosto, jonka vain HP jakaa. HP:n ohjelma hp-plugin hakee sen.",
+  "Printer: CUPS, the printing system, is not running. Restarting the computer starts it.": "Tulostin: CUPS, tulostusjärjestelmä, ei ole käynnissä. Tietokoneen uudelleenkäynnistys käynnistää sen.",
   "Printer: its driver is here, but it is not set up yet": "Tulostin: ajuri on täällä, mutta tulostinta ei ole vielä otettu käyttöön",
   "Printer: no driver known here. The maker may have one.": "Tulostin: ajuria ei tunneta täällä. Valmistajalla voi olla sellainen.",
   "Printer: set up, programs can print on it": "Tulostin: käytössä, ohjelmat voivat tulostaa sillä",
