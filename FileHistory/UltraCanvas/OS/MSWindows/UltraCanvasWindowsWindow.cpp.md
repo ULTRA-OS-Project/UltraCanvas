@@ -1,5 +1,6 @@
 # UltraCanvas/OS/MSWindows/UltraCanvasWindowsWindow.cpp
 
+- **1.18.1** (2027-01-02) The taskbar badge's number is drawn under TextEngineLock
 - **1.18.0** (2026-12-17) SetBadgeCount: the number up to 99, above it a plus; the digits as large as the badge allows, two of them on a rounded square
 - **1.17.0** RequestAttention: the taskbar button flashes and stays lit until the window is activated (FlashWindowEx); SetBadgeCount: a red disc with the number as the taskbar button's overlay icon (ITaskbarList3::SetOverlayIcon)
 - **1.16.0** SetAlwaysOnTop (HWND_TOPMOST / HWND_NOTOPMOST while the window lives); RaiseAndFocus keeps a topmost window at the top of the topmost ones, takes the foreground with an empty input of its own when Windows still refuses it, and lifts a window that was refused over the foreground window all the same

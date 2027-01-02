@@ -1,5 +1,6 @@
 # UltraCanvas/libspecific/Cairo/UCTextLayout.cpp
 
+- **1.6.1** (2027-01-02) Layouts are made, changed, measured and freed under TextEngineLock
 - **1.6.0** (2026-12-28) measuring a text no longer asks Pango for the font's metrics each time: only the vertical centring without a cap height uses them, and it was a quarter of laying out a long table
 - **1.5.0** SetBaseDirection: a document layout's paragraphs right to left (or left to right) whatever their first letter; a justified right-to-left paragraph ends on the right
 - **1.4.0** GetCursorRect: the strong cursor in fractional pixels
