@@ -52,3 +52,16 @@ The Vulkan bundles of sd-server are of our rebuild r2, with our fixes for device
 
 ## UltraAI/tests/test_local_runtime.cpp
 A rebuilt engine's bundle must have a version of its own, the one its address names.
+
+## UltraAI/runtime/src/LocalRuntime.cpp
+A newly installed engine version replaces the older ones the gallery names no more; one that still runs goes once it has stopped. The record of a running engine names its program.
+
+## UltraAI/runtime/src/LocalRuntimeHardware.cpp
+## UltraAI/runtime/src/LocalRuntimeInternal.h
+EngineVersionOlder: which of two engine versions is the older.
+
+## UltraAI/runtime/include/UltraAILocalRuntime.h
+InstallEngine removes the versions it replaces.
+
+## UltraAI/tests/test_local_runtime.cpp
+New: what an engine's install removes, what stays, and an older version that still runs.

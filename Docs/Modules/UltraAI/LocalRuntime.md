@@ -91,6 +91,16 @@ on Windows, `~/Library/Application Support` on macOS, `$XDG_DATA_HOME` or
 `RootFolder()` returns it for a settings page's *Open folder*;
 `DiskUsedBytes()` what engines and models take.
 
+An engine's new version takes the place of the older ones. After a successful
+install, every older version of that engine for this platform goes, whatever its
+accelerator, unless the gallery still names it; an install that fails removes
+nothing. A version that still runs - another program may have started it - is
+only marked in its `bundle.json` (`"replaced": true`) and goes when an engine
+ends after it has stopped. A newer version stays: it belongs to a program with
+a newer gallery. A program with an older gallery asks for its version again and
+then keeps it. Older versions left by a framework before this one (2027-01-02)
+go with the engine's next install.
+
 ### Settings
 
 `GetSettings()` / `SetSettings()`, persisted:

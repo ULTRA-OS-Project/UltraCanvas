@@ -82,6 +82,30 @@ bool VersionAtLeast(const std::string& have, const std::string& need) {
     return true;
 }
 
+bool EngineVersionOlder(const std::string& version, const std::string& than) {
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    // The digits at `at`, without leading zeros: the longer is the larger.
+    const auto number = [&](const std::string& s, size_t& at) {
+        while (at < s.size() && s[at] == '0') ++at;
+        const size_t from = at;
+        while (at < s.size() && digit(s[at])) ++at;
+        return s.substr(from, at - from);
+    };
+    size_t i = 0, j = 0;
+    while (i < version.size() && j < than.size()) {
+        if (digit(version[i]) && digit(than[j])) {
+            const std::string a = number(version, i), b = number(than, j);
+            if (a.size() != b.size()) return a.size() < b.size();
+            if (a != b) return a < b;
+        } else {
+            if (version[i] != than[j]) return version[i] < than[j];
+            ++i;
+            ++j;
+        }
+    }
+    return i >= version.size() && j < than.size();
+}
+
 namespace {
 
 // 1.2 x the files, when no requirement is on record: weights plus the KV

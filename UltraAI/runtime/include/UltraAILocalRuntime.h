@@ -505,7 +505,9 @@ public:
     // id; progress fires on the worker. An installed model completes at
     // once with State::Done.
     std::string InstallModel(const std::string& modelId, InstallProgressCallback onProgress);
-    // Queue an engine bundle install; "" accelerator = Auto's choice.
+    // Queue an engine bundle install; "" accelerator = Auto's choice. Done,
+    // it replaces the engine's older versions the gallery names no more: they
+    // are removed, one that still runs once it has stopped.
     std::string InstallEngine(const std::string& engineId, const std::string& accelerator,
                               InstallProgressCallback onProgress);
     // Cancel a queued or running job.

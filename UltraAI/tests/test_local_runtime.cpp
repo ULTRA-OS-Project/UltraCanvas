@@ -789,6 +789,128 @@ void TestInstall() {
     EXPECT_TRUE(again.GetSettings().policy == DownloadPolicy::Automatic);
 }
 
+// A newer version of an engine takes the place of the older ones: after a
+// successful install, and not while one of them still runs.
+void TestReplacedEngines() {
+    EXPECT_TRUE(EngineVersionOlder("b9999", "b13171") && !EngineVersionOlder("b13171", "b9999"));
+    EXPECT_TRUE(EngineVersionOlder("v1.9.0", "v1.10.0") && !EngineVersionOlder("v1.9.0", "v1.9.0"));
+    EXPECT_TRUE(EngineVersionOlder("master-1352-400a530", "master-1352-400a530-r2"));
+    EXPECT_TRUE(!EngineVersionOlder("master-1352-400a530-r2", "master-1352-400a530"));
+    EXPECT_TRUE(EngineVersionOlder("master-1352-400a530-r2", "master-1352-400a530-r10"));
+    EXPECT_TRUE(EngineVersionOlder("master-999-fffffff", "master-1352-0000000"));
+    EXPECT_TRUE(!EngineVersionOlder("b007", "b7") && !EngineVersionOlder("b7", "b007"));
+
+    Fixture fx("replaced");
+    if (!fx.haveArchives) return;
+    const std::string here = HardwareProfile::CurrentPlatform();
+    const std::string elsewhere = here == "linux-x64" ? "win-x64" : "linux-x64";
+    const auto options = [&](const std::string& version, const std::string& sha) {
+        LocalRuntimeOptions o = fx.Options(false);
+        o.galleryJson = TestGalleryJson("test://bundle.zip", sha, fx.bundleSize);
+        const std::string tag = "\"version\": \"test\"";
+        o.galleryJson.replace(o.galleryJson.find(tag), tag.size(), "\"version\": \"" + version + "\"");
+        return o;
+    };
+    const auto install = [](LocalRuntime& rt) {
+        bool done = false;
+        rt.InstallEngine("llama-server", "", [&](const InstallProgress& p) {
+            done = p.state == InstallProgress::State::Done;
+        });
+        rt.WaitForJobs();
+        return done;
+    };
+    const fs::path engines = fx.root / "runtime" / "engines";
+    const auto folder = [&](const std::string& engine, const std::string& version, const std::string& platform,
+                            const std::string& accelerator) {
+        return engines / PathFromUtf8(engine) / PathFromUtf8(version + "-" + platform + "-" + accelerator);
+    };
+    const auto plant = [&](const fs::path& at, const std::string& version, const std::string& platform,
+                           const std::string& accelerator) {
+        WriteFile(at / "bundle.json", R"({"version": ")" + version + R"(", "platform": ")" + platform +
+                                          R"(", "accelerator": ")" + accelerator + R"("})");
+        WriteFile(at / "bin" / "part", "x");
+        return at;
+    };
+    const auto planted = [&](const std::string& engine, const std::string& version, const std::string& platform,
+                             const std::string& accelerator) {
+        return plant(folder(engine, version, platform, accelerator), version, platform, accelerator);
+    };
+
+    // The version in use, and around it what has to go and what has to stay.
+    LocalRuntime before(options("b10", fx.bundleSha));
+    EXPECT_TRUE(install(before));
+    const fs::path b10 = folder("llama-server", "b10", here, "cpu");
+    const fs::path b20 = folder("llama-server", "b20", here, "cpu");
+    EXPECT_TRUE(fs::is_regular_file(b10 / "bundle.json"));
+    const fs::path olderGpu = planted("llama-server", "b9", here, "vulkan");
+    const fs::path halfGone = engines / "llama-server" / PathFromUtf8("b8-" + here + "-cpu.old");
+    WriteFile(halfGone / "bin" / "part", "x");
+    const std::vector<fs::path> others = {
+        planted("llama-server", "b30", here, "cpu"),                    // newer: of a program with a newer gallery
+        planted("llama-server", "b9", elsewhere, "cpu"),                // for another kind of program
+        planted("whisper-server", "b9", here, "cpu"),                   // another engine
+        plant(engines / "llama-server" / "my own build", "b1", here, "cpu"),
+    };
+    WriteFile(engines / "llama-server" / "b1-notes" / "readme.txt", "mine");
+    const auto othersStay = [&] {
+        return std::all_of(others.begin(), others.end(), [](const fs::path& p) { return fs::exists(p / "bin" / "part"); }) &&
+               fs::exists(engines / "llama-server" / "b1-notes" / "readme.txt");
+    };
+
+    // An install that fails takes nothing away.
+    {
+        LocalRuntime broken(options("b20", std::string(64, '0')));
+        EXPECT_TRUE(!install(broken));
+    }
+    EXPECT_TRUE(fs::exists(b10 / "bundle.json") && fs::exists(olderGpu) && !fs::exists(b20));
+
+    // The older one runs, started by another program: it stays whole, and
+    // the older ones that do not run go at once.
+    EngineEndpoint endpoint;
+    EXPECT_TRUE(before.Ensure("tiny", endpoint, true).IsOk());
+    LocalRuntime after(options("b20", fx.bundleSha));
+    EXPECT_TRUE(install(after));
+    EXPECT_TRUE(fs::is_regular_file(b20 / "bundle.json"));
+    EXPECT_TRUE(!fs::exists(olderGpu) && !fs::exists(halfGone));
+    EXPECT_TRUE(!FindExecutableIn(b10, "llama-server").empty());
+    EXPECT_TRUE(IsEngineProcessAlive(endpoint.processId));
+    // The program whose gallery names it keeps it when it stops the engine;
+    // the other removes it with the next engine that ends.
+    before.StopModel("tiny");
+    EXPECT_TRUE(fs::exists(b10 / "bundle.json"));
+    EXPECT_TRUE(after.Ensure("tiny", endpoint, true).IsOk());
+    EXPECT_TRUE(fs::exists(b10 / "bundle.json"));
+    after.StopModel("tiny");
+    EXPECT_TRUE(!fs::exists(b10));
+    EXPECT_TRUE(fs::exists(b20 / "bundle.json") && othersStay());
+
+    // The engine that is asked for again comes back, and stays: nothing takes
+    // it away but the next install. What runs without a program on record (an
+    // older framework's) keeps every older version until it ends.
+    EXPECT_TRUE(install(before));
+    after.StopAll();
+    EXPECT_TRUE(fs::exists(b10 / "bundle.json"));
+    EXPECT_TRUE(before.Ensure("tiny", endpoint, true).IsOk());
+    std::string records;
+    const fs::path runtimeJson = fx.root / "runtime" / "runtime.json";
+    EXPECT_TRUE(ReadWholeFile(runtimeJson, records));
+    const size_t at = records.find("\"program\"");
+    EXPECT_TRUE(at != std::string::npos);
+    records.erase(at, records.find('\n', at) + 1 - at);
+    WriteFile(runtimeJson, records);
+    LocalRuntime next(options("b21", fx.bundleSha));
+    EXPECT_TRUE(install(next));
+    EXPECT_TRUE(fs::exists(b10 / "bundle.json") && fs::exists(b20 / "bundle.json"));
+    LocalRuntimeSettings s = next.GetSettings();
+    s.idleMinutes = 0;
+    next.SetSettings(s);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    next.StopIdle();
+    EXPECT_TRUE(!IsEngineProcessAlive(endpoint.processId));
+    EXPECT_TRUE(!fs::exists(b10) && !fs::exists(b20));
+    EXPECT_TRUE(fs::exists(folder("llama-server", "b21", here, "cpu")) && othersStay());
+}
+
 // A download that is called off ends then, not when the file is whole: while
 // its bytes come, while the server says nothing, and when the program closes.
 // What has arrived stays, so the next try goes on from there.
@@ -2331,6 +2453,7 @@ int main(int argc, char** argv) {
     TestFitAndBundles();
     TestRegistration();
     TestInstall();
+    TestReplacedEngines();
     TestTopics();
     TestSignedGallery();
     TestSourceDocuments();

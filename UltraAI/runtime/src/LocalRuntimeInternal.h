@@ -213,6 +213,10 @@ std::string CurrentPlatformId();
 std::string CurrentMacOsVersion();
 // "14.0" <= "15.2" by numeric parts.
 bool VersionAtLeast(const std::string& have, const std::string& need);
+// Whether an engine's version is older than another: character by character,
+// a run of digits as the number it is ("b9999" before "b13171", "v1.9.0"
+// before "v1.10.0", a tag before its rebuild "<tag>-r2").
+bool EngineVersionOlder(const std::string& version, const std::string& than);
 
 // ===== Storage =====
 

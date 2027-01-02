@@ -141,6 +141,7 @@ struct RunningRecord {
     std::string modelId;
     std::string baseUrl;
     std::string apiKeyFile;
+    std::string program;            // the executable; "" in a record of an older framework
     uint64_t    pid = 0;
     uint64_t    ownerPid = 0;
     int64_t     startedUnix = 0;
@@ -162,6 +163,7 @@ std::vector<RunningRecord> ParseRecords(const std::string& text) {
         r.modelId      = e.value("modelId", "");
         r.baseUrl      = e.value("baseUrl", "");
         r.apiKeyFile   = e.value("apiKeyFile", "");
+        r.program      = e.value("program", "");
         r.pid          = e.value("pid", 0ull);
         r.ownerPid     = e.value("ownerPid", 0ull);
         r.startedUnix  = e.value("startedUnix", 0ll);
@@ -181,6 +183,7 @@ std::string SerializeRecords(const std::vector<RunningRecord>& records) {
         e["modelId"]      = r.modelId;
         e["baseUrl"]      = r.baseUrl;
         e["apiKeyFile"]   = r.apiKeyFile;
+        e["program"]      = r.program;
         e["pid"]          = r.pid;
         e["ownerPid"]     = r.ownerPid;
         e["startedUnix"]  = r.startedUnix;
@@ -193,6 +196,23 @@ std::string SerializeRecords(const std::vector<RunningRecord>& records) {
     doc["formatVersion"] = 1;
     doc["engines"]       = std::move(list);
     return doc.dump(2);
+}
+
+// What an engine bundle's bundle.json says; empty when there is none, or when
+// its folder is not named for it (not one this runtime made).
+json BundleManifest(const fs::path& folder, EngineBundleInfo& outBundle) {
+    std::string text;
+    if (!ReadWholeFile(folder / "bundle.json", text)) return json::object();
+    json manifest = json::parse(text, nullptr, false);
+    if (!manifest.is_object()) return json::object();
+    const auto str = [&](const char* key) {
+        const auto it = manifest.find(key);
+        return it != manifest.end() && it->is_string() ? it->get<std::string>() : std::string();
+    };
+    outBundle.version     = str("version");
+    outBundle.platform    = str("platform");
+    outBundle.accelerator = str("accelerator");
+    return BundleFolderName(outBundle) == PathToUtf8(folder.filename()) ? manifest : json::object();
 }
 
 // The host of an address; the address itself when it names none.
@@ -353,6 +373,13 @@ public:
                            const std::shared_ptr<Job>& job);
     Error DoInstallEngine(const std::string& engineId, const std::string& accelerator,
                           const std::shared_ptr<Job>& job);
+    // After an install: the engine's older versions, which the gallery names
+    // no more, are marked as replaced in their bundle.json and removed.
+    void RetireOlderBundles(const EngineBundleInfo& installed);
+    // Remove what is marked and runs no more. Called with the runtime's file
+    // lock held, after an install and whenever a recorded engine has ended.
+    void RemoveReplacedLocked(const std::vector<RunningRecord>& records);
+    bool GalleryNamesBundle(const std::string& engineId, const std::string& folderName);
     // Ask the file's host for its size and hash (Hugging Face's tree API);
     // ok and unchanged for a host that has no such answer.
     Error QueryHostFile(LocalModelFile& file);
@@ -1087,7 +1114,80 @@ Error LocalRuntime::Impl::DoInstallEngine(const std::string& engineId, const std
         return MakeError(ErrorCode::ProviderError,
                          TrF("The engine could not be put in its place: {0}", ec.message()));
     }
+    RetireOlderBundles(bundle);
     return {};
+}
+
+bool LocalRuntime::Impl::GalleryNamesBundle(const std::string& engineId, const std::string& folderName) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const EngineInfo* engine = gallery_.Find(engineId);
+    return engine && std::any_of(engine->bundles.begin(), engine->bundles.end(), [&](const EngineBundleInfo& b) {
+        return BundleFolderName(b) == folderName;
+    });
+}
+
+void LocalRuntime::Impl::RetireOlderBundles(const EngineBundleInfo& installed) {
+    // Older ones only: a program with an older gallery that shares the folder
+    // must not take the newer version from the others.
+    bool any = false;
+    std::error_code ec;
+    for (fs::directory_iterator it(paths_.engines / PathFromUtf8(installed.engineId), ec), end;
+         !ec && it != end; it.increment(ec)) {
+        EngineBundleInfo found;
+        json manifest = BundleManifest(it->path(), found);
+        if (manifest.empty() || found.platform != installed.platform ||
+            !EngineVersionOlder(found.version, installed.version) ||
+            GalleryNamesBundle(installed.engineId, BundleFolderName(found))) {
+            continue;
+        }
+        manifest["replaced"] = true;
+        std::string error;
+        any = WriteFileAtomic(it->path() / "bundle.json", manifest.dump(2), error) || any;
+    }
+    if (!any) return;
+    ScopedFileLock lock(paths_.runtimeLock, 5000);
+    if (lock.Held()) RemoveReplacedLocked(ReadRecords());       // else when the next engine ends
+}
+
+void LocalRuntime::Impl::RemoveReplacedLocked(const std::vector<RunningRecord>& records) {
+    const std::string aside = ".old";
+    std::vector<fs::path> gone;
+    std::error_code ec;
+    for (fs::directory_iterator engine(paths_.engines, ec), end; !ec && engine != end; engine.increment(ec)) {
+        const std::string engineId = PathToUtf8(engine->path().filename());
+        std::error_code inner;
+        for (fs::directory_iterator it(engine->path(), inner); !inner && it != end; it.increment(inner)) {
+            const fs::path folder = it->path();
+            const std::string name = PathToUtf8(folder.filename());
+            if (name.size() > aside.size() && name.compare(name.size() - aside.size(), aside.size(), aside) == 0) {
+                gone.push_back(folder);         // what an earlier removal could not finish
+                continue;
+            }
+            EngineBundleInfo found;
+            const json manifest = BundleManifest(folder, found);
+            const auto replaced = manifest.find("replaced");
+            if (replaced == manifest.end() || *replaced != true) continue;
+            if (GalleryNamesBundle(engineId, name)) continue;       // wanted again
+            const bool runs = std::any_of(records.begin(), records.end(), [&](const RunningRecord& r) {
+                if (r.engineId != engineId || !r.pid || !IsEngineProcessAlive(r.pid)) return false;
+                const fs::path program = PathFromUtf8(r.program);
+                return program.empty() || std::find(program.begin(), program.end(), folder.filename()) != program.end();
+            });
+            if (!runs) gone.push_back(folder);
+        }
+    }
+    for (const fs::path& folder : gone) {
+        fs::path target = folder;
+        if (folder.extension() != aside) {
+            // Aside first, in one step: where Windows still holds a file of it
+            // that fails, and the folder stays whole until the next time.
+            target += aside;
+            fs::remove_all(target, ec);
+            fs::rename(folder, target, ec);
+            if (ec) continue;
+        }
+        fs::remove_all(target, ec);
+    }
 }
 
 bool LocalRuntime::Impl::TakeInstalledCopy(const std::vector<fs::path>& copies, const LocalModelFile& file,
@@ -1313,6 +1413,7 @@ void LocalRuntime::Impl::SweepRecords(std::vector<RunningRecord>& records, bool 
     // 0 (or less) stops at the next sweep: what a settings page's "stop
     // when done" and the tests mean by it.
     const int64_t idle = settings_.idleMinutes > 0 ? static_cast<int64_t>(settings_.idleMinutes) * 60 : 0;
+    const size_t before = records.size();
     for (auto it = records.begin(); it != records.end();) {
         if (!it->pid) { ++it; continue; }       // a failure marker, kept
         if (!IsEngineProcessAlive(it->pid)) {
@@ -1326,6 +1427,7 @@ void LocalRuntime::Impl::SweepRecords(std::vector<RunningRecord>& records, bool 
         }
         ++it;
     }
+    if (records.size() != before) RemoveReplacedLocked(records);
 }
 
 Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std::string& exe,
@@ -1357,6 +1459,7 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
     record.modelId      = model.id;
     record.baseUrl      = "http://127.0.0.1:" + std::to_string(port);
     record.apiKeyFile   = PathToUtf8(paths_.runtimeKey);
+    record.program      = exe;
     record.pid          = pid;
     record.ownerPid     = ThisProcessId();
     record.startedUnix  = NowUnix();
@@ -1986,6 +2089,7 @@ void LocalRuntime::StopAll() {
         if (!r.pid) markers.push_back(r);
     }
     impl_->WriteRecords(markers);
+    if (lock.Held()) impl_->RemoveReplacedLocked(markers);
 }
 
 void LocalRuntime::StopModel(const std::string& modelId) {
@@ -2000,6 +2104,7 @@ void LocalRuntime::StopModel(const std::string& modelId) {
         }
     }
     impl_->WriteRecords(records);
+    if (lock.Held()) impl_->RemoveReplacedLocked(records);
 }
 
 LocalRuntimeSettings LocalRuntime::GetSettings() const {
