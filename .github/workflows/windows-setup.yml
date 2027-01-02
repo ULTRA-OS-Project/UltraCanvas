@@ -1,0 +1,31 @@
+name: Windows setup
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'claude/**'
+    paths:
+      - 'Windows/Installer/**'
+      - '.github/workflows/windows-setup.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  file-types:
+    name: file types (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            Windows/Installer
+      - name: How Windows chooses
+        shell: pwsh
+        run: Windows/Installer/Probe.ps1
