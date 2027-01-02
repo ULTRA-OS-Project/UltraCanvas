@@ -17,7 +17,7 @@ The rules:
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
 
-Version: 0.10.0 - the burst of clicks from one address is counted in the database (accounts/shield.py)
+Version: 0.10.0 - the burst of clicks from one address and a showing told twice are counted in the database (accounts/shield.py)
 Version: 0.9.0 - put_policy_in_force; a product's campaign waits (listing_ads.py)
 Version: 0.8.0 - a shop's places opened by the operator (set_placement,
                  open_area); direct ads in the library
@@ -37,7 +37,6 @@ from decimal import ROUND_UP, Decimal
 
 from django.conf import settings
 from django.core import signing
-from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Min, Sum
@@ -401,7 +400,9 @@ def shown(token: str) -> bool:
     if parts is None:
         return False
     data, campaign, placement = parts
-    if not cache.add("promote-shown:" + data["j"], 1, 24 * 3600):
+    # Once, whichever worker process is told (accounts/shield.py) - each had
+    # remembered for itself, and so counted one showing once each.
+    if shield.over("promote-shown", shield.digest("promote-shown " + data["j"]), 1, 24 * 3600):
         return False
     _count(campaign.pk, placement.pk, data.get("k", ""), shown=1)
     _count_term(campaign.pk, data, shown=1)
@@ -441,7 +442,7 @@ def clicked(token: str, *, address: str = "", own: bool = False) -> Click | None
         reason = "ended"
     elif address:
         # In the database, the same for every worker process (accounts/shield.py).
-        if shield.over("promote-burst", shield.digest(f"promote-burst {campaign.pk} {address}"), max(1, int(number("burst_clicks"))), 600):
+        if shield.over("promote-burst", shield.digest(f"promote-burst {campaign.pk} {shield.place_of(address)}"), max(1, int(number("burst_clicks"))), 600):
             reason = "burst"
     try:
         with transaction.atomic():

@@ -37,8 +37,10 @@ def too_many(request, what: str, limit: int, seconds: int, key: str = "") -> boo
     `limit` times in the window already; if not, this time is counted. In the
     database (accounts/shield.py), so the limit is the same whichever of the
     portal's worker processes answers - it was a counter in each one's memory,
-    and so as many times the limit as there were workers."""
-    return shield.over(what, shield.digest(f"{what} {client_address(request)} {key}"), limit, seconds)
+    and so as many times the limit as there were workers. An IPv6 address is
+    counted as its /64 (shield.place_of). What is a guess at something is
+    counted by the network instead: shield.tries."""
+    return shield.over(what, shield.digest(f"{what} {shield.place_of(client_address(request))} {key}"), limit, seconds)
 
 
 def publisher_required(view=None, *, approved: bool = True, roles: tuple | None = PublisherMember.APPS):

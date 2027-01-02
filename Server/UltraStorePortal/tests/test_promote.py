@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.core import mail
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client as Browser
 from django.test import override_settings
@@ -184,6 +185,7 @@ class CountingTests(PromoteCase):
     def test_a_click_is_charged_once(self):
         ad = self.ads(q="photo")[0]
         self.assertTrue(services.shown(ad.token))
+        cache.clear()                                             # told to another worker process, whose memory knows nothing of it
         self.assertFalse(services.shown(ad.token))                # the same showing, told twice
         click = services.clicked(ad.token, address="10.0.0.1")
         self.assertTrue(click.valid)
@@ -206,6 +208,7 @@ class CountingTests(PromoteCase):
         # A burst from one address: the sixth in ten minutes and after.
         for _ in range(5):
             self.assertTrue(services.clicked(self.ads(q="photo")[0].token, address="10.0.0.9").valid)
+        cache.clear()                                             # whichever worker process is asked
         burst = services.clicked(self.ads(q="photo")[0].token, address="10.0.0.9")
         self.assertEqual((burst.valid, burst.reason, self.balance(self.acme)), (False, "burst", Decimal("0.50")))
         self.assertTrue(services.clicked(self.ads(q="photo")[0].token, address="10.0.0.10").valid)   # another address is another story
@@ -222,6 +225,14 @@ class CountingTests(PromoteCase):
         self.assertEqual((short.valid, short.reason, self.balance(self.acme)), (False, "funds", Decimal("0.05")))
         self.assertEqual(self.ads(q="photo"), [])                 # and it waits
         self.assertEqual(DayCount.objects.get().invalid, 4)
+
+    def test_an_ipv6_subscribers_addresses_are_one_asker(self):
+        # A new address with every click, all from one /64: the sixth is the burst.
+        for n in range(5):
+            self.assertTrue(services.clicked(self.ads(q="photo")[0].token, address=f"2001:db8:9:9::{n + 1:x}").valid)
+        burst = services.clicked(self.ads(q="photo")[0].token, address="2001:db8:9:9:1:2:3:4")
+        self.assertEqual((burst.valid, burst.reason, self.balance(self.acme)), (False, "burst", Decimal("0.50")))
+        self.assertTrue(services.clicked(self.ads(q="photo")[0].token, address="2001:db8:9:a::1").valid)      # the subscriber next door
 
     def test_the_operator_credits_a_click_back(self):
         click = services.clicked(self.ads(q="photo")[0].token, address="10.0.0.1")

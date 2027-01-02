@@ -68,7 +68,8 @@ from ..affiliates import documents, links, services, stats, texts
 from ..affiliates.forms import TERMS, ApplyForm, ProfileEditForm
 from ..affiliates.models import AffiliatePayout, AffiliateProfile, Binding, Click, Commission, Sanction
 from ..identity import provider
-from ..web.utils import too_many
+from ..accounts import shield
+from ..web.utils import client_address, too_many
 from .feedback import Refused, bearer, body_of, page, person, route, text
 from .views import answer, error
 
@@ -323,7 +324,7 @@ def confirm_code(request):
     profile = own_profile(request)
     code = text(body_of(request), "code", 16, 1)
     if not profile.phone_verified_at:
-        if too_many(request, "affiliate-code", 10, 900, key=str(profile.pk)):
+        if shield.tries("affiliate-code", str(profile.pk), client_address(request), 10, 900):      # a guess: by the network
             raise Refused(429, "too_many_requests", "Too many attempts. Wait fifteen minutes and try again.")
         if not services.confirm_phone(profile, code):
             # Answered, not raised: raising would take back the count of the tries.

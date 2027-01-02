@@ -33,6 +33,24 @@ class LimitTests(TestCase):
         self.assertFalse(self.ask(key="41"))
         self.assertFalse(self.ask(key="42"))
 
+    def test_an_ipv6_address_is_counted_as_its_64(self):
+        self.assertEqual(shield.place_of("203.0.113.7"), "203.0.113.7")
+        self.assertEqual(shield.place_of("::ffff:203.0.113.7"), "203.0.113.7")
+        self.assertEqual(shield.place_of("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), "2001:db8:1:2::/64")
+        self.assertEqual(shield.place_of("fe80::1%eth0"), "fe80::/64")
+        self.assertEqual(shield.place_of("not an address"), "not an address")
+        # One subscriber, a new address with every request: one asker.
+        for n in range(3):
+            self.assertFalse(self.ask(address=f"2001:db8:1:2::{n + 1:x}"))
+        self.assertTrue(self.ask(address="2001:db8:1:2:ffff:ffff:ffff:ffff"))
+        self.assertFalse(self.ask(address="2001:db8:1:3::1"))              # the subscriber next door
+        # An IPv4 address is itself: its neighbour is another asker.
+        for _ in range(3):
+            self.assertFalse(self.ask("checkout"))
+        self.assertTrue(self.ask("checkout"))
+        self.assertFalse(self.ask("checkout", address="203.0.113.8"))
+        self.assertTrue(self.ask("checkout", address="::ffff:203.0.113.7"))      # the same one, as IPv6 writes it
+
     def test_what_is_refused_leaves_no_row(self):
         for _ in range(50):
             self.ask()

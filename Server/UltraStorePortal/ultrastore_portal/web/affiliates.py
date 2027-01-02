@@ -51,7 +51,8 @@ from ..affiliates.models import RISK_FLAG, AffiliatePayout, AffiliateProfile, Af
 from ..billing import paid_to, tax
 from ..store import constants
 from ..store.models import App, PublisherMember
-from .utils import operator_required, publisher_required, too_many
+from ..accounts import shield
+from .utils import client_address, operator_required, publisher_required, too_many
 
 CENT = Decimal("0.01")
 
@@ -251,7 +252,7 @@ def phone(request):
     if profile.phone_verified_at:
         return redirect("affiliate:home")
     if "code" in request.POST:
-        if too_many(request, "affiliate-code", 10, 900, key=str(profile.pk)):
+        if shield.tries("affiliate-code", str(profile.pk), client_address(request), 10, 900):      # a guess: by the network
             messages.error(request, "Too many attempts. Wait fifteen minutes and try again.")
         elif services.confirm_phone(profile, request.POST.get("code", "")):
             messages.success(request, "Your phone number is proven.")
