@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.1.3*
+- **The identity is checked by UltraVerify where the store has it.** The overview of a new affiliate says so and has a button that opens it. Somebody who was an
+  affiliate before is asked there to have it done, and by which day; their links count and they are paid meanwhile. In a store without UltraVerify everything is as it was.
+
 #### 2026-12-31 *0.1.2*
 - The tables' last column ends at the scrollbar, however wide it is.
 

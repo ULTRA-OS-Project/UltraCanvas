@@ -40,6 +40,7 @@
   "Amount": "Mängd",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "En oskarp mask efter skalningen, för att vinna tillbaka en del av den skärpa som en förstoring förlorar",
   "Anchor:": "Ankare:",
+  "and {0} more": "och {0} till",
   "Anti-aliased": "Kantutjämning",
   "Anti-aliased edge": "Utjämnad kant",
   "Apply or reset the adjustments first": "Verkställ eller återställ justeringarna först",
@@ -221,6 +222,7 @@
     "one": "Inget av de {n} tidigare angivna lösenorden öppnar den här filen.",
     "other": "Inget av de {n} tidigare angivna lösenorden öppnar den här filen."
   },
+  "Not now": "Inte nu",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Inget fylldes: färgen är helt genomskinlig. Ställ Läge på Ersätt för att göra området genomskinligt",
   "Nothing is selected": "Inget är markerat",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Inget är markerat: dra först upp ett område med ett markeringsverktyg eller med beskärningsverktyget",
@@ -236,6 +238,10 @@
   "Open in new tab": "Öppna i ny flik",
   "Open or Merge": "Öppna eller sammanfoga",
   "Open {0}": "Öppna {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Öppna {n} osparad bild igen?",
+    "other": "Öppna {n} osparade bilder igen?"
+  },
   "Opened {0}": "Öppnade {0}",
   "Opened {0} (password-protected)": "Öppnade {0} (lösenordsskyddad)",
   "Outline (foreground)": "Kantlinje (förgrund)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Allvarligt fel",
   "UltraPaint - Settings": "UltraPaint - Inställningar",
   "UltraPaint cannot open {0}": "UltraPaint kan inte öppna {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint stängdes innan dessa ändringar hade sparats:",
   "Undo (Ctrl+Z)": "Ångra (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Ångra {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Ohanterat undantag: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} och {n} filer till"
   },
   "{0} could not be applied": "{0} kunde inte tillämpas",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} har ändrats sedan dess, så den osparade versionen öppnas som en ny bild",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

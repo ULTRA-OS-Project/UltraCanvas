@@ -40,6 +40,7 @@
   "Amount": "Hoeveelheid",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Een onscherpmasker na het schalen, om iets van de scherpte terug te winnen die een vergroting kost",
   "Anchor:": "Anker:",
+  "and {0} more": "en {0} meer",
   "Anti-aliased": "Anti-aliasing",
   "Anti-aliased edge": "Vloeiende rand",
   "Apply or reset the adjustments first": "Pas de aanpassingen eerst toe of herstel ze",
@@ -221,6 +222,7 @@
     "one": "Geen van de {n} eerder opgegeven wachtwoorden opent dit bestand.",
     "other": "Geen van de {n} eerder opgegeven wachtwoorden opent dit bestand."
   },
+  "Not now": "Niet nu",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Niets gevuld: de kleur is volledig transparant. Zet Modus op Vervangen om het gebied transparant te maken",
   "Nothing is selected": "Er is niets geselecteerd",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Er is niets geselecteerd: sleep eerst een gebied met een selectiegereedschap of met het bijsnijgereedschap",
@@ -236,6 +238,10 @@
   "Open in new tab": "Openen in nieuw tabblad",
   "Open or Merge": "Openen of samenvoegen",
   "Open {0}": "{0} openen",
+  "Open {n} unsaved image again?": {
+    "one": "{n} niet-opgeslagen afbeelding opnieuw openen?",
+    "other": "{n} niet-opgeslagen afbeeldingen opnieuw openen?"
+  },
   "Opened {0}": "{0} geopend",
   "Opened {0} (password-protected)": "{0} geopend (met wachtwoord beveiligd)",
   "Outline (foreground)": "Omlijning (voorgrond)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Fatale fout",
   "UltraPaint - Settings": "UltraPaint - Instellingen",
   "UltraPaint cannot open {0}": "UltraPaint kan {0} niet openen",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint werd afgesloten voordat deze wijzigingen waren opgeslagen:",
   "Undo (Ctrl+Z)": "Ongedaan maken (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "{0} ongedaan maken (Ctrl+Z)",
   "Unhandled exception: {0}": "Onverwerkte uitzondering: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} en nog {n} bestanden"
   },
   "{0} could not be applied": "{0} kon niet worden toegepast",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} is sindsdien gewijzigd, dus de niet-opgeslagen versie wordt als nieuwe afbeelding geopend",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

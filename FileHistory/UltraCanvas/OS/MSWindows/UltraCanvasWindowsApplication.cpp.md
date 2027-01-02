@@ -1,5 +1,6 @@
 # UltraCanvas/OS/MSWindows/UltraCanvasWindowsApplication.cpp
 
+- **1.14.1** (2027-01-02) WM_ENDSESSION: onApplicationExitRequest before Windows ends the process, and a RequestExit for an installer
 - **1.14.0** (2026-12-13) a MouseMove carries the buttons held (UCEvent::heldButtons, from MK_*)
 - **1.13.0** a wheel event carries the travel WM_MOUSEWHEEL / WM_MOUSEHWHEEL measured (UCEvent::wheelNotches: the delta over WHEEL_DELTA, a fraction for a touchpad)
 - **1.12.0** the destructor destroys the windows first, while the native application still stands

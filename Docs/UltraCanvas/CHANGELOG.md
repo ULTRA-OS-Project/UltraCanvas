@@ -1,3 +1,71 @@
+#### 2027-01-02 *0.9.842*
+- **`UltraCanvasApplicationBase::onDisplayLost` (Linux, X11 and Wayland).**
+  Called once before an application ends because its display server closed the
+  connection, as it does at the end of a session, often before any signal to
+  quit arrives: the last moment to write down what must not be lost.
+  `ExitFromSignalTest` covers it on X11.
+- **UltraDatabase: a program that ended while DuckDB 2 was still at work could
+  crash.** DuckDB 2 builds many of its tables only when a statement first needs
+  them, and the end of the program destroyed those before the `duckdb` driver
+  had stopped what was running. On Linux and macOS the driver now closes
+  everything earlier, before any exit handler; a cursor being opened at that
+  moment is closed too. Found by the Intel Mac build.
+- **UltraDatabase: tested with DuckDB 2.0.1.** CI now runs its tests and
+  UltraDBAdmin's on 2.0.1 on every system, and on Linux on 1.5.6 and 1.4.4 as
+  before. DuckDB 2 no longer answers "Interrupted!" in place of a query's own
+  error.
+  - A file DuckDB 2 makes is not readable by 1.x unless the connection that
+    makes it sets `storage_compatibility_version` (see *DuckDB* in
+    `Docs/Modules/UltraDatabase/README.md`).
+- **A program told to quit by a signal always ends (Linux).**
+  `RequestExitFromSignal`, the call for a signal handler, now wakes the event
+  loop: a loop that waited for an event did not see the request when the signal
+  arrived on another thread or just before the wait began. A second signal three
+  seconds or more after one that is still unanswered ends a program that no
+  longer reacts.
+  - An open native dialog no longer holds the program up: it closes as if it had
+    been cancelled.
+  - `ExitFromSignalTest` covers each case.
+- **A host can draw a display type of the Filer widget.** `SetHostView(type,
+  view)` puts an element of the host's in place of the files while that type is
+  chosen; it gets the mouse, and the keys before the widget does, and shares
+  the widget's entries, selection, info bar and context menu
+  (`OpenContextMenuAt`). The reserved `GourceTree` and `View3D` show their
+  notice only where no host view is set. See *A display type the host draws* in
+  `UltraCanvasFilerWidget.md`; `FilerHostViewTest` covers it.
+- **Quit asks about unsaved work on macOS.** *Quit* in the application menu
+  (Cmd+Q) and the Dock ended every application at once; unsaved changes were
+  lost without a question. Every window is now asked to close, as by its close
+  button, one after the other; *Cancel* keeps the application open.
+  - `RequestQuit()` does it, for a *Quit* of one's own too, and an application
+    that needs to answer in its own way sets `onQuitRequest`.
+  - An application that stays in the background when its window closes ends, as
+    *Quit* means.
+  - The main loop now ends in its usual way, so what an application does after
+    it is done after this *Quit* as well.
+- **An application is asked before its session ends on Windows and macOS too.**
+  A logout, restart or shutdown calls `onApplicationExitRequest`, as a signal
+  does on Linux, before the system ends the process; until now neither system's
+  announcement was answered. An application without the callback ends as before.
+  - **Windows:** the end of the session cannot be refused, and its shutdown
+    screen shows *Saving…* while the callback runs. An installer that wants the
+    program closed gets a `RequestExit()`.
+  - **macOS:** an application that refuses calls the logout off.
+- **A layered `.ucd` is written much faster.** `UCD::Writer` packs pixels
+  (`BMAP`) as fast as deflate can: a 24-megapixel photo is saved in about two
+  seconds instead of fourteen, to a file about a fifth larger. Every reader opens
+  it as before.
+  - The file is flushed to the disk before it takes its name, so a power cut
+    just after saving leaves the old file or the new one, never an empty one.
+- **`UCRasterDocument::TakeUCDCopy`** takes the image as it is now for another
+  thread to write as a `.ucd`, while the document goes on changing.
+- **New target `UltraAdminSupport`** (`BUILD_ULTRAADMINSUPPORT`), the team's application for helping people, and `Apps/UltraAdminShared`, the parts the
+  team's applications share. Like the other admin tools it is built by the label `ci:admin` and is never in a public package.
+- **UltraFeedback Admin is removed** (`BUILD_ULTRAFEEDBACKADMIN`, `Apps/UltraFeedbackAdmin`): UltraAdminSupport has its pages. Its
+  `UltraFeedbackAdmin/settings.json` is to be deleted, because it can hold the feedback service's staff token (`Docs/UltraAdminSupport/README.md`).
+- **UltraVerify is built and packaged**: the CMake option `BUILD_ULTRAVERIFY` (on), its tests `UltraVerifyClientTests`, and its place in the Linux, macOS and
+  Debian packages (`ultraos-apps-office`). It needs UltraCrypt, UltraAccount and UltraAffiliates; without one of them it is left out.
+
 #### 2027-01-02 *0.9.841*
 - **`.ppt`: stars, ribbons, curved arrows, waves and scrolls keep their adjust
   values.** A star's inner corners (4, 8, 16, 24 and 32 points), a ribbon's

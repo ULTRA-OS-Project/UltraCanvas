@@ -204,7 +204,7 @@ on Windows the module needs the shared core). The table:
 | `ProfilePicture` | `profile-picture`, `profile-picture-editor` | `ultracanvas-widget-profile-picture` | ChatCube, DemoApp |
 
 **Static or shared core.** The shipping configuration is a shared core
-(`ULTRACANVAS_BUILD_SHARED`, on by default whenever DemoApp is built): every
+(`ULTRACANVAS_BUILD_SHARED`, on by default on every desktop platform): every
 module links `libUltraCanvas` and finds the core there. With a static core a
 module resolves the core from the host executable instead, so the host must
 keep every core object the module uses; the anchors below do that, at the cost

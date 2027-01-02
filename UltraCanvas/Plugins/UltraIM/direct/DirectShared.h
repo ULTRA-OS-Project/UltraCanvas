@@ -73,6 +73,14 @@ inline UltraIMResult RelayError(const RelayResponse& r, UltraIMResultCode fallba
     return UltraIMResult::Error(code, r.error.empty() ? "The relay refused the request" : r.error);
 }
 
+// Whether the relay answered a request, with a yes or a no. Otherwise it got
+// lost on the way - no answer, a sign-in that ended, a relay that is being
+// started again behind its web server or has no time now - and is to be sent
+// again.
+inline bool WasAnswered(const RelayResponse& r) {
+    return r.status != 0 && r.status != 401 && r.status != 429 && (r.status < 502 || r.status > 504);
+}
+
 // What a linked device answers when its relay does not take a group's entry
 // from a device yet (before 1.14): there the main device, which signs with
 // the ID's key, makes groups and changes them.

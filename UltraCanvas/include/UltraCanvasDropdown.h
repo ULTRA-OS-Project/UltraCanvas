@@ -377,7 +377,9 @@ namespace UltraCanvas {
 
         // ===== ENGINE-DRIVEN LAYOUT =====
         // With SetFitWidthToItems on, the width the items need (at least the
-        // declared one); off, no own content (the declared size).
+        // declared one); off, no width of its own (the declared one, or the
+        // parent's stretch). The height, when none is given, is one row of the
+        // button's text (ThemeRowHeight).
         Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth,
                                   const CSSLayout::LayoutContext& ctx) override;
         void ComputeIntrinsicSizes(const CSSLayout::LayoutContext& ctx) override;
@@ -401,6 +403,8 @@ namespace UltraCanvas {
 
     private:
         bool fontSizeByHand = false;     // SetFontSize: ApplyTheme keeps the size
+        // The border-box height: the declared one, or one row of the text.
+        float DeclaredOrRowHeight() const;
         void CreatePopupListView();
         void WireListViewCallbacks();
         // Choose a row of the list - a click, or Return on the highlight:

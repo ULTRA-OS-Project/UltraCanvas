@@ -1,5 +1,8 @@
 # UltraCanvas/core/UltraCanvasApplication.cpp
 
+- **1.32.7** (2027-01-02) RequestQuit and onQuitRequest: Quit asks every window about unsaved work before the program ends
+- **1.32.6** (2027-01-02) NotifyDisplayLost: onDisplayLost once, for the backend whose connection is gone
+- **1.32.5** (2027-01-02) RequestExitFromSignal wakes the waiting loop through the descriptor it waits on, and ends the process on a later second signal; IsExitSignalled for a loop that is not ours
 - **1.32.4** (2027-01-02) The UI thread goes first in the text engine; the font set changes under TextEngineLock
 - **1.32.3** (2026-12-31) a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are windows of their own, a modal dialog could not be closed by its close button or moved
 - **1.32.2** the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)

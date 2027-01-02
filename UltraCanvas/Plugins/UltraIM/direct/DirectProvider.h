@@ -94,6 +94,7 @@ struct ProviderTimings {
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
     int64_t linkPollMs = 1000;          // how often a pairing asks the relay for the other side's frames
     int64_t sessionCheckMs = 30000;     // how often a device without its connection asks whether it is let in
+    int64_t profileRetryMs = 5000;      // a changed profile that did not reach the relay is sent again after this
     int64_t storageRetryMs = 5000;      // the first pause when an online storage does not answer
     int64_t historyAskMs = 20000;       // a page of the history asked of another device and not answered is asked again
     int     historyPage = 100;          // how many messages are asked for at once (DirectHistory.h: kHistoryPageLimit)
@@ -515,7 +516,17 @@ private:
     // changes is to be confirmed again before the ID chats.
     enum ProfileField : unsigned { ProfileName = 1, ProfileEmail = 2, ProfilePhone = 4 };
     void SendProfileToRelay(std::function<void(const UltraIMResult&)> onDone);
-    void TakeRelayProfile(const UltraCanvas::JSONValue& body, const std::string& relayUrl);
+    // (`asked`: AskWhetherItWaits, before the request.)
+    void TakeRelayProfile(const UltraCanvas::JSONValue& body, const std::string& relayUrl, uint64_t asked);
+    // A changed address goes to the relay before what waits for others does
+    // (Pump): the relay holds the ID back until the new address is confirmed,
+    // and what reaches it before it knows of the change, it passes on. True
+    // from the change on until the relay answers it - with a no as well: then
+    // the ID keeps the address the relay has, and nothing is to be waited for.
+    bool AddressGoesFirst() const;
+    // ... and a change that got lost on the way goes again, without waiting
+    // for the next sign-in.
+    void TendProfile(int64_t nowMs);
     // Signed in to the relay (Connected, or the socket Reconnecting).
     bool HasRelaySession() const;
     // Whether this computer holds an ID already (in the vault, behind a password or not).
@@ -603,7 +614,12 @@ private:
     // for a start without the relay. NoteWaitsForEmail tells the host of a
     // change (ProfileChange) and sends what waited.
     bool WaitsForEmail() const { return waitsForEmail_; }
-    void NoteWaitsForEmail(bool waits);
+    void NoteWaitsForEmail(bool waits);         // said just now: by the sign-in, or pushed
+    // An answer is dealt with on a thread of its own, and what the relay
+    // pushed meanwhile may be before it: one to a request that was asked
+    // (AskWhetherItWaits) before the newest word does not undo that.
+    uint64_t AskWhetherItWaits();
+    void NoteWaitsForEmail(bool waits, uint64_t asked);
     // Ok, or why the ID cannot chat yet.
     UltraIMResult MayChat() const;
     // The name to show for someone; with the beginning of their ID when it is
@@ -1176,6 +1192,9 @@ private:
     std::atomic<bool> waitsForEmail_{false};            // relay 1.20: no chat before the address is confirmed
     std::atomic<int64_t> relayKeepsMs_{0};              // relay 1.15: how long a message waits for a device (0: not said)
     std::atomic<int64_t> lastOnlineNotedMs_{0};         // when "connected" was last written down (NoteOnline)
+    std::mutex      waitsMutex_;                        // only the store is used under it
+    uint64_t        waitsAsked_ = 0;                    // AskWhetherItWaits counts the questions and the news
+    uint64_t        waitsTold_ = 0;                     // ... and this is the one waitsForEmail_ is from
     std::mutex      letInMutex_;                        // only the store is used under it
     uint64_t        letInNews_ = 0;
     std::map<std::string, uint64_t> letIn_;             // user id -> which news said that they let the owner in
@@ -1272,6 +1291,8 @@ private:
     UltraCryptSecureBuffer pendingTotp_;
     bool            codeAccepted_ = false;      // this start's code was right
     unsigned    profileUnsent_ = 0;     // ProfileField: changed here, and not taken by the relay yet
+    bool        addressRefused_ = false;    // the relay said no to the changed address
+    std::atomic<int64_t> profileLostMs_{0}; // when a changed profile did not reach the relay (0: it is not so)
     std::string profileRelay_;          // the relay whose profile this device follows
     std::string     email_;
     std::string     phone_;

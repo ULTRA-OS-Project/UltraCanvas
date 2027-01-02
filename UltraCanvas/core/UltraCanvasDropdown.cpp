@@ -602,14 +602,16 @@ namespace UltraCanvas {
         style = newStyle;
         ApplyStyleToListView();
         ItemsChangedWidth();
+        if (size.height.isAuto()) InvalidateLayout();   // as tall as its text
         RequestRedraw();
     }
 
-    void UltraCanvasDropdown::SetFontSize(float size) {
+    void UltraCanvasDropdown::SetFontSize(float points) {
         if (!IsApplyingTheme()) fontSizeByHand = true;
-        style.fontSize = size;
+        style.fontSize = points;
         ApplyStyleToListView();
         ItemsChangedWidth();
+        if (size.height.isAuto()) InvalidateLayout();   // as tall as its text
         RequestRedraw();
     }
 
@@ -683,15 +685,19 @@ namespace UltraCanvas {
         return std::ceil(need);
     }
 
+    float UltraCanvasDropdown::DeclaredOrRowHeight() const {
+        return size.height.unit == CSSLayout::DimensionUnit::Pixels
+                ? size.height.value : static_cast<float>(ThemeRowHeight(style.fontSize));
+    }
+
     Size2Df UltraCanvasDropdown::MeasureOwnContent(std::optional<float> /*definiteContentWidth*/,
                                                    const CSSLayout::LayoutContext& /*ctx*/) {
-        if (!fitWidthToItems) return Size2Df(0.f, 0.f);
+        const float padV = GetTotalPaddingVertical() + GetTotalBorderVertical();
+        const float height = std::max(0.f, DeclaredOrRowHeight() - padV);
+        if (!fitWidthToItems) return Size2Df(0.f, height);
         const float padH = GetTotalPaddingHorizontal() + GetTotalBorderHorizontal();
         const float width = std::max(WidthForItems(), fitFloorWidth) - padH;
-        const float padV = GetTotalPaddingVertical() + GetTotalBorderVertical();
-        const float height = size.height.unit == CSSLayout::DimensionUnit::Pixels
-                ? size.height.value : std::max(0.f, GetBounds().height);
-        return Size2Df(std::max(0.f, width), std::max(0.f, height - padV));
+        return Size2Df(std::max(0.f, width), height);
     }
 
     void UltraCanvasDropdown::ComputeIntrinsicSizes(const CSSLayout::LayoutContext& ctx) {
@@ -702,8 +708,7 @@ namespace UltraCanvas {
         // The button does not wrap or shrink its text: min-content is
         // max-content. Border-box units, as Flex and Grid use them.
         const float width = std::max(WidthForItems(), fitFloorWidth);
-        const float height = size.height.unit == CSSLayout::DimensionUnit::Pixels
-                ? size.height.value : std::max(0.f, GetBounds().height);
+        const float height = DeclaredOrRowHeight();
         intrinsic.valid = true;
         intrinsic.minContentWidth = intrinsic.maxContentWidth = width;
         intrinsic.minContentHeight = intrinsic.maxContentHeight = height;

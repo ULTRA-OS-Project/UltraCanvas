@@ -1,5 +1,6 @@
 # Apps/UltraFiler/UltraFilerWindow.cpp
 
+- **1.75.2** (2027-01-02) an extension's own display type: OnFilerCreated, OnViewChosen, its types in the View list
 - **1.75.1** (2027-01-01) the corners are the theme's
 - **1.75.0** (2026-12-31) the preview pane shows a file iCloud has not put on the device once the viewer has downloaded it, rather than the folder's first picture in its place; a film, a book or a larger file is left to be opened (iOS)
 - **1.74.1** the folder tree's scrollbar is the theme's, as the file view's beside it

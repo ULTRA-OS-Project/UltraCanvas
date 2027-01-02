@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasRasterDocument.cpp
 
+- **1.8.1** (2027-01-02) TakeUCDCopy: a *.ucd of the image as it is now, for another thread to write
 - **1.8.0** (2026-12-27) FlipSelection
 - **1.7.0** ExportToFile: the file SaveToFile writes, as a copy - the document keeps its own file and its unsaved changes
 - **1.6.2** SaveToFile keeps a BMP's transparency when the options or the save settings ask for it; every Netpbm type and Radiance HDR are written on white, as PPM and PGM were

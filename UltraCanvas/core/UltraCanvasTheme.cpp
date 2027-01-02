@@ -164,8 +164,15 @@ FontStyle UltraCanvasTheme::Font(ThemeTextRole role) const {
 }
 
 int UltraCanvasTheme::RowHeight() const {
-    const double line = FontSize(ThemeTextRole::Body) * 96.0 / 72.0 * 1.15;   // points to the line's pixels
-    return static_cast<int>(std::lround(line + 10.0));
+    return ThemeRowHeight(FontSize(ThemeTextRole::Body));
+}
+
+double ThemeLineHeight(double points) {
+    return points * 96.0 / 72.0 * 1.15;   // points to the line's pixels
+}
+
+int ThemeRowHeight(double points) {
+    return static_cast<int>(std::lround(ThemeLineHeight(points) + 10.0));
 }
 
 float ThemeCorners(float stated, double width, double height) {
