@@ -12,6 +12,9 @@
 # what UltraAI does not use: the web page the server would show, video, and
 # downloading over HTTPS (the runtime downloads and checks every file itself).
 #
+# scripts/sd-server-patches holds our fixes to the engine's source, applied
+# before it is configured; each says what it mends and when to drop it.
+#
 # Every build is tested the way UltraAI runs it: scripts/sd_server_smoke_test.py
 # starts the server with the runtime's command line and the catalogue's own
 # model files and must get a real picture back. Linux Vulkan runs on Mesa's
@@ -35,7 +38,7 @@ on:
       revision:
         description: "Build revision of this repository (r1, r2 ...): a new one for every rebuild"
         required: true
-        default: "r1"
+        default: "r2"
       publish:
         description: "Publish the release (off: build and test only)"
         type: boolean
@@ -45,6 +48,7 @@ on:
       - '.github/workflows/sd-server.yml'
       - 'scripts/engine_gallery_entries.py'
       - 'scripts/sd_server_smoke_test.py'
+      - 'scripts/sd-server-patches/**'
 
 permissions:
   contents: read
@@ -56,7 +60,7 @@ concurrency:
 
 env:
   SD_VERSION: ${{ inputs.sd_version || 'master-1352-400a530' }}
-  REVISION: ${{ inputs.revision || 'r1' }}
+  REVISION: ${{ inputs.revision || 'r2' }}
   # The runtime's minimum for macOS bundles (the gallery's "minOs").
   MACOS_MIN: "13.3"
   # The files of the catalogue's flux2-klein-4b-q4, the model the test uses.
@@ -90,7 +94,7 @@ jobs:
           - { platform: win-arm64,   accel: cpu,    runner: windows-11-arm }
           - { platform: win-arm64,   accel: vulkan, runner: windows-11-arm }
     env:
-      NAME: sd-server-${{ inputs.sd_version || 'master-1352-400a530' }}-${{ inputs.revision || 'r1' }}-${{ matrix.platform }}-${{ matrix.accel }}
+      NAME: sd-server-${{ inputs.sd_version || 'master-1352-400a530' }}-${{ inputs.revision || 'r2' }}-${{ matrix.platform }}-${{ matrix.accel }}
     steps:
       - name: Check out this repository's scripts
         uses: actions/checkout@v4
@@ -109,6 +113,18 @@ jobs:
       - name: Check out ggml
         shell: bash
         run: git -C sd.cpp submodule update --init --depth 1 ggml
+
+      # Without carriage returns, and blind to them in the source: git gives a
+      # Windows runner both files with them. A patch that no longer fits a
+      # newer engine ends the build here; its head says what to do.
+      - name: Our fixes to ggml
+        shell: bash
+        run: |
+          for patch in repo/scripts/sd-server-patches/*.patch; do
+            echo "== $patch"
+            tr -d '\r' < "$patch" | git -C sd.cpp/ggml apply --ignore-whitespace --verbose -
+          done
+          git -C sd.cpp/ggml diff --stat
 
       # ----- toolchains -----
 
@@ -280,6 +296,8 @@ jobs:
               || { echo "::error::this runner cannot run x86_64 programs (no Rosetta)"; exit 1; }
           fi
           if [ "${{ matrix.accel }}" = "vulkan" ]; then args+=(-DSD_VULKAN=ON); fi
+          # ggml's own test of its operations, for the step that runs it.
+          if [ "${{ runner.os }}" = Linux ] && [ "${{ matrix.accel }}" = vulkan ]; then args+=(-DGGML_BUILD_TESTS=ON); fi
           echo "cmake ${args[*]}"
           cmake "${args[@]}"
           echo "CMAKE_ARGS=${args[*]}" >> "$GITHUB_ENV"
@@ -349,6 +367,9 @@ jobs:
           {
             echo "stable-diffusion.cpp ${SD_VERSION} ($(git -C sd.cpp rev-parse HEAD))"
             echo "ggml $(git -C sd.cpp/ggml rev-parse HEAD)"
+            for patch in repo/scripts/sd-server-patches/*.patch; do
+              echo "with $(basename "$patch") of ${{ github.repository }}"
+            done
             echo "platform ${{ matrix.platform }}, accelerator ${{ matrix.accel }}, runner ${{ matrix.runner }}"
             echo "cmake ${CMAKE_ARGS}"
             [ -n "${VULKAN_SDK_VERSION:-}" ] && echo "Vulkan SDK ${VULKAN_SDK_VERSION}"
@@ -371,8 +392,30 @@ jobs:
             Windows) for f in *.exe *.dll; do echo "== $f"; dumpbin //nologo //dependents "$f" | grep -i '\.dll'; done ;;
           esac
 
-      # ----- the test: UltraAI's command line, a real picture -----
+      # ----- the tests -----
 
+      # What ggml-vulkan-subgroup-size-4.patch mends, on a device that works in
+      # groups of four (128 bits): of these, 22 im2col, 4 count_equal and the
+      # convolution gave wrong numbers without it. One case by name, because
+      # the whole of CONV_2D takes many minutes here.
+      - name: The mended operations in groups of four
+        if: runner.os == 'Linux' && matrix.accel == 'vulkan'
+        shell: bash
+        working-directory: sd.cpp
+        env:
+          GGML_VK_VISIBLE_DEVICES: "0"
+          LP_NATIVE_VECTOR_WIDTH: "128"
+        run: |
+          cmake --build build --config Release --target test-backend-ops -j 4
+          check() {
+            build/bin/test-backend-ops test -b Vulkan0 "$@" 2>&1 | tee ops.log | grep -E 'warp size|FAIL|tests passed' || true
+            grep -q 'warp size: 4 ' ops.log || { echo "::error::the device does not work in groups of four"; exit 1; }
+            grep -qE ' ([1-9][0-9]*)/\1 tests passed' ops.log || { echo "::error::wrong results in groups of four: $*"; exit 1; }
+          }
+          check -o IM2COL,COUNT_EQUAL
+          check -o CONV_2D -p 'ne_input=\[128,128,32,1\],ne_kernel=\[3,3,32,3\]'
+
+      # UltraAI's command line, a real picture.
       - name: Make a picture as UltraAI would
         shell: bash
         run: |
@@ -390,10 +433,7 @@ jobs:
             # Mesa's software device is one ggml only takes when told to.
             export GGML_VK_VISIBLE_DEVICES=0
             # On ARM it works in groups of four (128 bits), on x64 in groups of
-            # eight. The engine computes wrongly in groups of four, on x64 too
-            # when told to use them: a grey-green picture. Hardly any graphics
-            # unit has them, so both rows are tested with eight.
-            export LP_NATIVE_VECTOR_WIDTH=256
+            # eight: between them the rows make a picture with both.
             # Software graphics: 18 minutes on one of GitHub's x64 machines, on
             # its way to 45 on another (2027-01-01). Half an hour, the test's
             # own limit, is too short for that.
@@ -487,6 +527,9 @@ jobs:
             echo
             echo "The bundle entries for the gallery are in sd-server.gallery.json; SHA256SUMS lists every archive."
             echo "Built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+            echo
+            echo "With our fixes to ggml (scripts/sd-server-patches):"
+            for patch in scripts/sd-server-patches/*.patch; do echo "- $(head -n 1 "$patch" | tr -d '\r')"; done
           } > notes.md
           gh release create "$TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "sd-server ${SD_VERSION} (${REVISION})" --notes-file notes.md --latest=false \

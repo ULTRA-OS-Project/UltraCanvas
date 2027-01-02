@@ -40,3 +40,9 @@ Reads UltraAI/runtime and UltraAI/adapters.
 
 ## UltraAI/tests/test_local_runtime.cpp
 The refused download carries its status; the messages' new words.
+
+## scripts/engine_gallery_entries.py
+A rebuild (r2 and later) gives each bundle a version of its own, so a computer that has the build before is offered the new one.
+
+## scripts/tests/test_engine_gallery_entries.py
+New: the gallery entries of a first build and of a rebuild.

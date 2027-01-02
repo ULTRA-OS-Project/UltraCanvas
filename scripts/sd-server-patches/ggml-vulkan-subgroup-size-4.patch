@@ -1,0 +1,63 @@
+ggml-vulkan: right results on a device with subgroups of 4
+
+conv_2d_direct wrote past its shared memory there (256 / 4 = 64 rows of a
+block of 32), which shows as vertical stripes in a picture; im2col and
+count_equal unrolled into 128 nested conditions, more than Mesa's software
+driver follows, which shows as wrong colours. The test case covers the first.
+
+For ggml as stable-diffusion.cpp master-1352-400a530 (ggml 1b15aef) and
+46b35a9 (ggml 029222d) have it. When "git apply" refuses it on a newer
+version, see whether ggml has the fix by then, and drop this file if it does.
+
+diff --git a/src/ggml-vulkan/ggml-vulkan.cpp b/src/ggml-vulkan/ggml-vulkan.cpp
+index 6d3b721..7372f8f 100644
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -4572,7 +4572,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     ggml_vk_create_pipeline(device, device->pipeline_cumsum_multipass1_f32, "cumsum_multipass1_f32", cumsum_multipass1_f32_len, cumsum_multipass1_f32_data, "main", 3, sizeof(vk_op_sum_rows_push_constants), {256, 1, 1}, { 256, device->subgroup_size }, 1, true, true, device->subgroup_size);
+     ggml_vk_create_pipeline(device, device->pipeline_cumsum_multipass2_f32, "cumsum_multipass2_f32", cumsum_multipass2_f32_len, cumsum_multipass2_f32_data, "main", 3, sizeof(vk_op_sum_rows_push_constants), {256, 1, 1}, { 256, device->subgroup_size }, 1, true, true, device->subgroup_size);
+ 
+-    ggml_vk_create_pipeline(device, device->pipeline_count_equal_i32, "count_equal_i32", count_equal_i32_len, count_equal_i32_data, "main", 3, sizeof(vk_op_push_constants), {512, 1, 1}, { device->subgroup_size }, 1);
++    // count_equal and im2col unroll 512 / local size steps with an early exit each: at least 8, as a driver
++    // may not follow 128 nested conditions (Mesa's gallivm follows 80, without an error).
++    ggml_vk_create_pipeline(device, device->pipeline_count_equal_i32, "count_equal_i32", count_equal_i32_len, count_equal_i32_data, "main", 3, sizeof(vk_op_push_constants), {512, 1, 1}, { std::max(device->subgroup_size, 8u) }, 1);
+ 
+     if (device->subgroup_arithmetic && device->subgroup_vote && device->subgroup_require_full_support) {
+         ggml_vk_create_pipeline(device, device->pipeline_count_experts, "count_experts", count_experts_subgroup_len, count_experts_subgroup_data, "main", 3, sizeof(vk_op_count_experts_push_constants), {1, 1, 1}, {}, 1, true, true);
+@@ -4619,9 +4621,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     }
+ 
+ #define IM2COL(bda) \
+-    ggml_vk_create_pipeline(device, device->pipeline_im2col_f32, "im2col_f32", im2col_f32 ## bda ## _len, im2col_f32 ## bda ## _data, "main", 2, sizeof(vk_op_im2col_push_constants), {512, 1, 1}, { device->subgroup_size }, 1, true);   \
++    ggml_vk_create_pipeline(device, device->pipeline_im2col_f32, "im2col_f32", im2col_f32 ## bda ## _len, im2col_f32 ## bda ## _data, "main", 2, sizeof(vk_op_im2col_push_constants), {512, 1, 1}, { std::max(device->subgroup_size, 8u) }, 1, true);   \
+     ggml_vk_create_pipeline(device, device->pipeline_im2col_3d_f32, "im2col_3d_f32", im2col_3d_f32 ## bda ## _len, im2col_3d_f32 ## bda ## _data, "main", 2, sizeof(vk_op_im2col_3d_push_constants), {512, 1, 1}, { 512 }, 1, true);      \
+-    ggml_vk_create_pipeline(device, device->pipeline_im2col_f32_f16, "im2col_f32_f16", im2col_f32_f16 ## bda ## _len, im2col_f32_f16 ## bda ## _data, "main", 2, sizeof(vk_op_im2col_push_constants), {512, 1, 1}, { device->subgroup_size }, 1, true);   \
++    ggml_vk_create_pipeline(device, device->pipeline_im2col_f32_f16, "im2col_f32_f16", im2col_f32_f16 ## bda ## _len, im2col_f32_f16 ## bda ## _data, "main", 2, sizeof(vk_op_im2col_push_constants), {512, 1, 1}, { std::max(device->subgroup_size, 8u) }, 1, true);   \
+     ggml_vk_create_pipeline(device, device->pipeline_im2col_3d_f32_f16, "im2col_3d_f32_f16", im2col_3d_f32_f16 ## bda ## _len, im2col_3d_f32_f16 ## bda ## _data, "main", 2, sizeof(vk_op_im2col_3d_push_constants), {512, 1, 1}, { 512 }, 1, true);
+     if (device->shader_int64 && device->buffer_device_address) {
+         IM2COL(_bda)
+@@ -4881,7 +4883,10 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+         if (device->subgroup_shuffle &&
+             device->vendor_id != VK_VENDOR_ID_INTEL &&   // Do not enable collectives on Intel, see PR 14316.
+             allow_collectives_nv &&
+-            allow_collectives_amd) {
++            allow_collectives_amd &&
++            // With a small subgroup the capped CRS makes the kernel load cover more rows than the block has,
++            // and the rest would be written past Ash.
++            conv2d_WG_SIZE / std::min(device->subgroup_size, conv2d_BS.CRS) <= conv2d_BS.K) {
+             use_collectives = 1;
+             conv2d_BS.CRS   = std::min(
+                 device->subgroup_size,
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 694427e..41b9c18 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -13900,6 +13900,8 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+         test_cases.emplace_back(new test_conv_2d({ 40, 24, 32, 1 }, { 3, 3, 32, 112 }, kernel_type, 1, 1, 1, 1, 1, 1));
+     }
+     test_cases.emplace_back(new test_conv_2d({ 19, 17, 8, 2 }, { 3, 3, 8, 65 }, GGML_TYPE_F16, 1, 1, 1, 1, 1, 1));
++    // few output channels and many output places: the 32x256 blocks of the Vulkan backend
++    test_cases.emplace_back(new test_conv_2d({ 128, 128, 32, 1 }, { 3, 3, 32, 3 }, GGML_TYPE_F16, 1, 1, 1, 1, 1, 1));
+     test_cases.emplace_back(new test_conv_2d({ 19, 17, 16, 3 }, { 3, 3, 16, 33 }, GGML_TYPE_F16, 2, 3, 4, 2, 2, 1));
+     test_cases.emplace_back(new test_conv_2d({ 13, 11, 16, 3 }, { 1, 1, 16, 33 }, GGML_TYPE_F16, 1, 1, 0, 0, 1, 1));
+     test_cases.emplace_back(new test_conv_2d({ 19, 17, 8, 2 }, { 3, 3, 8, 17 }, GGML_TYPE_F16, 1, 1, 1, 1, 1, 1, false, 1));

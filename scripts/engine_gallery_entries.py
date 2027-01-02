@@ -13,7 +13,10 @@ release:
      "bundles": [{"platform": ..., "accel": ..., "url": ..., "sha256": ...,
                   "size": ..., "minOs": ...}, ...]}
 
-macOS bundles carry --min-macos as "minOs". Standard library only.
+macOS bundles carry --min-macos as "minOs". A rebuild (r2, r3 ...) gives each
+bundle a "version" of its own, "<version>-<revision>": the runtime keeps a
+bundle in a folder named for its version, so a computer that has the build
+before sees that there is a new one. Standard library only.
 """
 
 import argparse
@@ -59,6 +62,7 @@ def main() -> int:
         entry = {
             "platform": m["platform"],
             "accel": m["accel"],
+            **({} if m["revision"] == "r1" else {"version": m["version"] + "-" + m["revision"]}),
             "url": f"{args.url_base.rstrip('/')}/{path.name}",
             "sha256": sha256(path),
             "size": path.stat().st_size,

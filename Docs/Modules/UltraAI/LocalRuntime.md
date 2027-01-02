@@ -185,7 +185,11 @@ not marked *latest*, carries the archives, `SHA256SUMS` and
 `whisper-server.gallery.json`: the bundle entries to add to the
 `whisper-server` engine in `LocalRuntimeBuiltinData.cpp` and to the model
 server's seed (`Server/UltraAIModelServer/ultraai_models/seed/index.json`).
-The engine's `version` stays the whisper.cpp tag.
+The engine's `version` stays the whisper.cpp tag. From `r2` on, each entry has
+a `version` of its own (`<tag>-r2`): the runtime keeps a bundle in a folder
+named for its version, so a computer with the build before is offered the new
+one. Take over only the entries whose programs the rebuild changed; the others
+keep their old build, and nobody downloads the same program twice.
 
 `.github/workflows/sd-server.yml` does the same for stable-diffusion.cpp's
 server, for every platform the runtime knows: Linux and Windows on x64 and
@@ -193,11 +197,16 @@ ARM (CPU and Vulkan), macOS on Apple silicon (Metal) and Intel (CPU).
 Upstream publishes builds too, but not for every platform, and with parts
 UltraAI has no use for (a web page, WebP and video output, OpenSSL). The CPU
 part comes in variants for the processors' generations, and the engine picks
-the best one at start; the Linux CPU builds are made on Ubuntu 22.04 and need
-glibc 2.35. Each row starts the server with the runtime's own command line and
+the best one at start. Our own fixes to the engine are the files of
+`scripts/sd-server-patches`, applied before it is configured and named in
+`BUILD.txt`; a patch that no longer fits a newer engine ends the build, and its
+head says when to drop it. The Linux CPU builds are made on Ubuntu 22.04 and
+need glibc 2.35. Each row starts the server with the runtime's own command line and
 makes a small picture with FLUX.2 klein 4B (`scripts/sd_server_smoke_test.py`),
 which must show the red apple that was asked for and is kept with the run. The
-Linux Vulkan rows make it on Mesa's software device, the Windows ones on the
+Linux Vulkan rows make it on Mesa's software device, in groups of eight on x64
+and of four on ARM, and run the engine's own tests (`test-backend-ops`) of the
+operations our patch mends in groups of four; the Windows ones make it on the
 processor (no Vulkan there), the Metal one on a virtual Mac's device: none has
 run on a real graphics unit. Publishing is the same: Actions → *sd-server* →
 *Run workflow*, and the entries of `sd-server.gallery.json` go to the
@@ -233,7 +242,8 @@ with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
 
 Platforms are `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 `win-x64`, `win-arm64`. A bundle marked `optional` is offered, never
-chosen by Auto. `minOs` is honoured on macOS. A bundle is an archive
+chosen by Auto. `minOs` is honoured on macOS. A bundle may have a `version` of
+its own in place of the engine's: a rebuild for some platforms only. A bundle is an archive
 (`.tar.gz` or `.zip`) holding the executable at any depth; the runtime
 finds it by name, breadth first.
 
