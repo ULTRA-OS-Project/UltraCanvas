@@ -1,1 +1,0 @@
-- **`UltraVault::DeviceKeyVault::ListNames()` lists what an application's vault holds, by name.** An application could only ask for an account it still knows, so the secrets of one it had forgotten stayed in the vault for good. Another module's entries in the same file are not listed.
