@@ -451,6 +451,7 @@
   "Exchange rates": "환율",
   "Feels like {0}": "체감 {0}",
   "File transfer": "파일 전송",
+  "Files cannot be opened with {0} from the taskbar.": "작업 표시줄에서는 {0}(으)로 파일을 열 수 없습니다.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "더 빨리 열리도록 메모리에 보관하는 파일. 프로그램에 공간이 필요하면 비워집니다",
   "Fill the screen, edges cut off": "화면 채우기, 가장자리 잘림",
   "Finance": "금융",

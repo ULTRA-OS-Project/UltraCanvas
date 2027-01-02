@@ -454,6 +454,7 @@
   "Exchange rates": "Växelkurser",
   "Feels like {0}": "Känns som {0}",
   "File transfer": "Filöverföring",
+  "Files cannot be opened with {0} from the taskbar.": "Filer kan inte öppnas med {0} från aktivitetsfältet.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Filer som hålls kvar i minnet så att de öppnas snabbare; frigörs när ett program behöver utrymmet",
   "Fill the screen, edges cut off": "Fyll skärmen, kanterna beskärs",
   "Finance": "Ekonomi",

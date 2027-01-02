@@ -454,6 +454,7 @@
   "Exchange rates": "Tipus de canvi",
   "Feels like {0}": "Sensació tèrmica {0}",
   "File transfer": "Transferència de fitxers",
+  "Files cannot be opened with {0} from the taskbar.": "No es poden obrir fitxers amb {0} des de la barra de tasques.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Fitxers que es conserven a la memòria perquè s'obrin més de pressa; s'allibera quan un programa necessita l'espai",
   "Fill the screen, edges cut off": "Omple la pantalla, vores retallades",
   "Finance": "Finances",

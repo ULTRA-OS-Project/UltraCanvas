@@ -534,6 +534,7 @@
   "Exchange rates": "Exchange rates",
   "Feels like {0}": "Feels like {0}",
   "File transfer": "File transfer",
+  "Files cannot be opened with {0} from the taskbar.": "Files cannot be opened with {0} from the taskbar.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Files kept in memory so that they open faster; given back when a program needs the room",
   "Fill the screen, edges cut off": "Fill the screen, edges cut off",
   "Finance": "Finance",

@@ -451,6 +451,7 @@
   "Exchange rates": "Tỷ giá hối đoái",
   "Feels like {0}": "Cảm giác như {0}",
   "File transfer": "Truyền tệp",
+  "Files cannot be opened with {0} from the taskbar.": "Không thể mở tệp bằng {0} từ thanh tác vụ.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Các tệp được giữ trong bộ nhớ để mở nhanh hơn; được giải phóng khi một chương trình cần chỗ",
   "Fill the screen, edges cut off": "Lấp đầy màn hình, cắt bớt mép",
   "Finance": "Tài chính",

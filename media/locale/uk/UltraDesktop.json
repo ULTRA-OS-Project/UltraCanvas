@@ -457,6 +457,7 @@
   "Exchange rates": "Курси валют",
   "Feels like {0}": "Відчувається як {0}",
   "File transfer": "Передавання файлів",
+  "Files cannot be opened with {0} from the taskbar.": "Файли не можна відкрити в {0} з панелі завдань.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Файли, які зберігаються в пам'яті, щоб відкриватися швидше; звільняється, коли місце потрібне програмі",
   "Fill the screen, edges cut off": "Заповнити екран, краї обрізаються",
   "Finance": "Фінанси",

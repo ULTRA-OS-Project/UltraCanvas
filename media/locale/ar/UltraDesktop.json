@@ -466,6 +466,7 @@
   "Exchange rates": "أسعار الصرف",
   "Feels like {0}": "الحرارة المحسوسة {0}",
   "File transfer": "نقل الملفات",
+  "Files cannot be opened with {0} from the taskbar.": "لا يمكن فتح الملفات باستخدام {0} من شريط المهام.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "ملفات محفوظة في الذاكرة لتُفتح أسرع؛ تُحرَّر عندما يحتاج برنامج إلى المساحة",
   "Fill the screen, edges cut off": "ملء الشاشة مع قص الحواف",
   "Finance": "المالية",

@@ -454,6 +454,7 @@
   "Exchange rates": "Wisselkoersen",
   "Feels like {0}": "Voelt als {0}",
   "File transfer": "Bestandsoverdracht",
+  "Files cannot be opened with {0} from the taskbar.": "Bestanden kunnen niet vanaf de taakbalk met {0} worden geopend.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Bestanden die in het geheugen blijven zodat ze sneller openen; komt vrij zodra een programma de ruimte nodig heeft",
   "Fill the screen, edges cut off": "Scherm vullen, randen afgesneden",
   "Finance": "Financiën",

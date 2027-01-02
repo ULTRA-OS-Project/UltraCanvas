@@ -211,6 +211,12 @@ has no effect, as Wayland does not say which screen a window is on.
   taken of it, or its program's icon until it has been shown once.
 - **Drag** a button to put it somewhere else in the row. A new window joins
   its program's other windows.
+- **Drop a file** on a button - from UltraFiler or any other program - and its
+  program opens it. That goes for the pinned programs too, whether they run or
+  not, and for several files at once. The button under the pointer lights up
+  when its program opens files; for one that does not, a message says so. On
+  the **UltraFiler** button a folder is opened and a file is shown in its
+  folder.
 - When the row is full, scroll it with the mouse wheel.
 - **Alt+Tab** shows every open window of the current desktop in the middle
   of the screen, each with a picture of it, its icon and its title, and the
@@ -1123,10 +1129,10 @@ others under **Desktop > Keyboard shortcuts** (section 5).
 | Desktop icons (after a click on them or the wallpaper) | Delete / Ctrl+A / Enter / F2 / Escape | delete the selected (asked first) / select all / open the selected / rename the selected icon / clear the selection, or cancel a drag or a box |
 | The bars, between the buttons | right-click | taskbar position, theme |
 | Loudspeaker icon | click | the volume panel |
-| Pinned program | click / right-click | start it / open, unpin |
-| UltraFiler button | click / right-click | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close |
+| Pinned program | click / right-click / drop files | start it / open, unpin / open the files with it |
+| UltraFiler button | click / right-click / drop files | start it, or bring up or minimise its window (several: the list of them) / new window, its windows, minimise all, close / show them in their folder |
 | Applications tile | click / right-click | start it / pin or unpin |
-| Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder (with **App order** on **Manual**) / scroll the row |
+| Taskbar window button | click / right-click / drag / wheel / drop files | activate or minimise / window menu / reorder (with **App order** on **Manual**) / scroll the row / open the files with its program |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
 | Clipboard button | click / right-click | the panel / pause, open UltraClipboard, clear |
 | UltraToDo button | click | shows UltraToDo, the task list, as a board between the bars; again, its cross or Escape hides it |

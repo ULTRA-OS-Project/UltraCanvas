@@ -97,8 +97,24 @@ namespace UltraCanvas {
     // codes %f/%F/%u/%U are replaced by `files` (%i/%c/%k and unknown codes
     // are dropped, "%%" is a literal percent), and an entry with no file code
     // gets them appended. Empty when the entry has no command.
+    // All of `files` go into the one command, also in place of %f and %u:
+    // whether the program takes more than one a start is
+    // DesktopEntryTakesFiles' to say.
     std::vector<std::string> DesktopEntryCommand(
             const UCDesktopEntry& entry,
             const std::vector<std::string>& files = {});
+
+    // How many files an application takes each time it is started.
+    enum class DesktopEntryFiles {
+        NoFiles,   // none: it opens files from inside itself, or has none to open
+        One,       // one (%f, %u): several files are as many starts
+        Many       // as many as there are (%F, %U)
+    };
+    // What its entry says about that, for what hands an application files
+    // somebody chose for it - a file dropped on its icon. Exec='s file code
+    // says it; with none the program takes no files. A Windows shortcut or a
+    // macOS bundle (shortcutPath) says nothing: many, when it names its
+    // program. A Microsoft Store application (appUserModelId): none.
+    DesktopEntryFiles DesktopEntryTakesFiles(const UCDesktopEntry& entry);
 
 } // namespace UltraCanvas

@@ -451,6 +451,7 @@
   "Exchange rates": "汇率",
   "Feels like {0}": "体感温度 {0}",
   "File transfer": "文件传输",
+  "Files cannot be opened with {0} from the taskbar.": "无法从任务栏用 {0} 打开文件。",
   "Files kept in memory so that they open faster; given back when a program needs the room": "保留在内存中以便更快打开的文件；程序需要空间时会释放",
   "Fill the screen, edges cut off": "填满屏幕，边缘被裁剪",
   "Finance": "财务",

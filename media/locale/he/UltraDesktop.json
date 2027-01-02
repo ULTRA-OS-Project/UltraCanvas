@@ -460,6 +460,7 @@
   "Exchange rates": "שערי חליפין",
   "Feels like {0}": "מרגיש כמו {0}",
   "File transfer": "העברת קבצים",
+  "Files cannot be opened with {0} from the taskbar.": "לא ניתן לפתוח קבצים באמצעות {0} משורת המשימות.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "קבצים שנשמרים בזיכרון כדי שייפתחו מהר יותר; מתפנה כשתוכנית זקוקה למקום",
   "Fill the screen, edges cut off": "מילוי המסך, השוליים נחתכים",
   "Finance": "כספים",

@@ -451,6 +451,7 @@
   "Exchange rates": "匯率",
   "Feels like {0}": "體感溫度 {0}",
   "File transfer": "檔案傳輸",
+  "Files cannot be opened with {0} from the taskbar.": "無法從工作列以 {0} 開啟檔案。",
   "Files kept in memory so that they open faster; given back when a program needs the room": "保留在記憶體中以便更快開啟的檔案；程式需要空間時會釋放",
   "Fill the screen, edges cut off": "填滿螢幕，邊緣會裁切",
   "Finance": "財務",
