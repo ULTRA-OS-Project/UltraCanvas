@@ -160,7 +160,9 @@ screen. Each window is moved onto its monitor (`SetWindowPosition`, in the
 screen pixels `ListScreens` gives) before it goes full screen, so full screen
 fills that monitor. The windows close when the show ends - Escape, on from
 the end screen, or one of them closed - and then `onEnd` runs. Keep the
-returned `SlideShowWindows` until then.
+returned `SlideShowWindows` until then: let go of earlier (the tab that
+started the show is closed), it ends the show, and its windows close without
+`onEnd`.
 
 What the platforms give:
 

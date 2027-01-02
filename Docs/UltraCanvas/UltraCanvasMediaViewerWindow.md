@@ -25,7 +25,8 @@ open the same way, and Prev / Next - or a finger's swipe - walk the rest of the
 folder.
 
 `UltraCanvasImageViewer` is still the right choice for a picture that wants zoom
-and pan over a dark lightbox. This is the general one.
+and pan over a dark lightbox. This is the general one. Either closes its window
+when it is destroyed.
 
 ## Using it
 

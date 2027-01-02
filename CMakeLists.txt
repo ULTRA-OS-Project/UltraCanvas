@@ -2813,13 +2813,14 @@ if (BUILD_ULTRAPAINT_APP)
     target_compile_features(UltraPaint PRIVATE cxx_std_20)
 
     # ===== UltraPaint as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
-    # UltraPaint.html with its .js, .wasm and .data: the fonts, the icons and the
-    # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
-    # shell page of its own. Built when asked for (the root's
-    # WebAssembly defaults switch the app off): -DBUILD_ULTRAPAINT_APP=ON, as the
-    # baseline variant of .github/workflows/wasm-build.yml does. Open and
-    # Save are the browser's file picker and downloads, through the file
-    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    # UltraPaint.html with its .js, .wasm and .data: the fonts, the icons, the
+    # pointer pictures (the eyedropper's) and the app icon preloaded at /share/
+    # (GetResourcesDir() in the browser), and a shell page of its own. Built
+    # when asked for (the root's WebAssembly defaults switch the app off):
+    # -DBUILD_ULTRAPAINT_APP=ON, as the baseline variant of
+    # .github/workflows/wasm-build.yml does. Open and Save are the browser's
+    # file picker and downloads, through the file loader
+    # (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
     if(EMSCRIPTEN)
         # The tool icons are SVG, which the browser's libvips does not read:
         # the Vector plugin does. Linking it defines
@@ -2828,7 +2829,7 @@ if (BUILD_ULTRAPAINT_APP)
             target_link_libraries(UltraPaint PRIVATE UltraCanvasVectorPlugin)
         endif()
         set_target_properties(UltraPaint PROPERTIES SUFFIX ".html")
-        foreach(_web_preload media/fonts media/icons media/appicon/UltraPaint.png)
+        foreach(_web_preload media/fonts media/icons media/lib/cursor media/appicon/UltraPaint.png)
             target_link_options(UltraPaint PRIVATE
                 "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/${_web_preload}@/share/${_web_preload}")
         endforeach()

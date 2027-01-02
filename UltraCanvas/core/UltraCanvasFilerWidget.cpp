@@ -2657,7 +2657,8 @@ namespace UltraCanvas {
         // half-destroyed widget.
         DestroyRenameInput(false);
         // Same for the compress dialog's name editor and its window key filter:
-        // both hold callbacks bound to `this`.
+        // both hold callbacks bound to `this`. (A widget taken out of a window
+        // that stays gave the filter up in SetWindow.)
         RemoveCompressKeyFilter();
         DestroyCompressNameInput();
         DestroyCompressButtons();
@@ -2667,6 +2668,8 @@ namespace UltraCanvas {
         }
         HideDragOverlay();          // its renderer captures `this`
         thumbAlive->store(false);   // neutralize queued cross-thread redraws
+        // An open question closes, unanswered (its onResult reads thumbAlive).
+        if (auto question = operationDialog.lock()) question->CloseDialog(DialogResult::Cancel);
         StopThumbnailWorkers();
         StopHostIconWorker();
         StopFolderWatchTimer();     // its callback captures `this`
@@ -2711,6 +2714,24 @@ namespace UltraCanvas {
             if (!run.process || !run.process->IsRunning())
                 RemoveArchiveRunFolder(run.folder);
         archiveRuns.clear();
+    }
+
+    void UltraCanvasFilerWidget::SetWindow(UltraCanvasWindowBase* win) {
+        if (win != GetWindow()) {
+            // What calls back into this widget from the window it leaves goes
+            // while that window is known; the destructor finds none.
+            RemoveCompressKeyFilter();
+            // The pointer, too: a display on its way out (a closed tab waiting
+            // for its workers) would take every click from the window.
+            CancelItemDrag();
+            if (compressDlg.draggingIcon) {
+                if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+                compressDlg.draggingIcon = false;
+            }
+        }
+        UltraCanvasContainer::SetWindow(win);
+        // An open dialog comes along, and has the keys of the new window.
+        if (compressDlg.active) InstallCompressKeyFilter();
     }
 
     // ===== RETIRING =====
@@ -7579,18 +7600,20 @@ namespace UltraCanvas {
         std::shared_ptr<void> optionsState = spec.optionsState;
         dialog->onResult = [this, alive, chosen, applyToAll, onAnswer, onDismiss,
                             optionsState](DialogResult) {
+            // A display gone with its question open has nothing to do with
+            // the answer, and the answer calls it.
+            if (!alive->load()) return;
             // The answer is in: later walks have nothing left to update.
-            if (alive->load()) {
-                liveFactsDialog.reset();
-                liveFactsSource = nullptr;
-                liveContentSource = nullptr;
-            }
+            liveFactsDialog.reset();
+            liveFactsSource = nullptr;
+            liveContentSource = nullptr;
             if (chosen->has_value()) {
                 if (onAnswer) onAnswer(**chosen, *applyToAll);
             } else if (onDismiss) {
                 onDismiss();
             }
         };
+        operationDialog = dialog;
         UltraCanvasDialogManager::ShowDialog(dialog, nullptr, GetWindow());
         return true;
     }

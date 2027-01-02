@@ -109,9 +109,10 @@ void UltraCanvasVideoPlayerElement::ShowOpenDialog() {
         .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
-    auto self = this;
+    std::weak_ptr<UltraCanvasUIElement> here = weak_from_this();
     UltraCanvasFileLoader::OpenFileDialog(opts,
-        [self](DialogResult result, const std::string& path) {
+        [self = this, here](DialogResult result, const std::string& path) {
+            if (here.expired()) return;   // gone with its dialog open
             if (result == DialogResult::OK && !path.empty()) {
                 if (self->LoadFromFile(path)) {
                     if (self->onFileOpened) self->onFileOpened(path);

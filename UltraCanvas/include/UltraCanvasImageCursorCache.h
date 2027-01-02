@@ -16,6 +16,15 @@
 
 namespace UltraCanvas {
 
+// The picture of UCMouseCursor::Eyedropper, which no system has a cursor for.
+// The hotspot is the pixel at the dropper's tip, on the picture's 24 x 24 grid.
+// The SVG is for the backends that draw one (sharp at every scaling); the PNG
+// is the same picture at 24 px.
+    inline constexpr const char* kEyedropperCursorSvg = "media/lib/cursor/color-picker.svg";
+    inline constexpr const char* kEyedropperCursorPng = "media/lib/cursor/color-picker.png";
+    inline constexpr int kEyedropperCursorHotspotX = 1;
+    inline constexpr int kEyedropperCursorHotspotY = 22;
+
 // A system cursor follows the screen's scaling by itself; one drawn from a
 // picture (the context-menu and magnifier cursors, the colour picker's
 // eyedropper) is drawn at one size. Kept under the cursor alone it stayed the

@@ -462,6 +462,7 @@ namespace UltraCanvas {
         void CancelScreenPick() { EndScreenPick(); }
 
         // ===== UIElement OVERRIDES =====
+        void SetWindow(UltraCanvasWindowBase* win) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
@@ -544,13 +545,10 @@ namespace UltraCanvas {
         // runs: the selector over the area's corner is hidden then.
         bool StyleSelectorHiddenByDrag() const;
 
-        // Built-in eyedropper: true while waiting for the sampling click. The
-        // window event filter is installed once (lazily) and stays installed,
-        // guarded by screenPickActive — removing it from inside its own
-        // invocation would destroy the running lambda.
+        // Built-in eyedropper: true while waiting for the sampling click. For
+        // as long the picker has an event filter on the window, and the
+        // eyedropper pointer held over it.
         bool screenPickActive = false;
-        bool screenPickFilterInstalled = false;
-        UCMouseCursor screenPickCursor = UCMouseCursor::Cross;
 
         // Live preview while the eyedropper is armed: as the pointer moves, the
         // pixel under it is sampled and shown in the target swatch tile so the
@@ -723,7 +721,8 @@ namespace UltraCanvas {
 
         // ----- Built-in eyedropper -----
         std::string ScreenPickFilterId() const;
-        void EndScreenPick(bool restoreCursor = true);
+        void EndScreenPick();
+        void ReleaseScreenPickWindow();
         void HandleScreenPickClick(const UCEvent& event);
         // Sample the pixel under the pointer into the live preview swatch.
         void UpdateScreenPickPreview(const UCEvent& event);

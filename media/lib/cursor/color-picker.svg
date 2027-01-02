@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraCanvas "eyedropper" pointer (UCMouseCursor::Eyedropper).
+     A colour dropper: shown while a click picks the colour under its tip -
+     the colour picker's screen pick, a paint program's eyedropper tool.
+     24 x 24 grid, hotspot at the tip (1, 22). The dark body has a white rim,
+     so that the tip is seen on a black picture as well as on a white one.
+     color-picker.png next to it is this file rendered at 24 x 24. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- The white rim: a wide stroke under everything else. -->
+  <g fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linejoin="round">
+    <path d="M1.2,22.8 L2.2,18 L13,7.2 L16.8,11 L6,21.8 Z"/>
+    <circle cx="17.4" cy="6.6" r="4.6"/>
+  </g>
+  <!-- The dark body, and the glass in it. -->
+  <path d="M1.2,22.8 L2.2,18 L13,7.2 L16.8,11 L6,21.8 Z" fill="#1e1e1e"/>
+  <path d="M5,18.9 L13.5,10.4" stroke="#fafafa" stroke-width="2.2" fill="none"/>
+  <!-- The bulb. -->
+  <circle cx="17.4" cy="6.6" r="4.6" fill="#1e1e1e"/>
+  <circle cx="17.4" cy="6.6" r="3.3" fill="#e63c3c"/>
+</svg>

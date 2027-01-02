@@ -962,7 +962,9 @@ void UltraCanvasLocalisationEditor::MakeParts() {
         po.description = Tr("gettext (PO)");
         po.extensions = {"po"};
         opts.filters = {json, po};
-        UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult result, const std::string& path) {
+        std::weak_ptr<UltraCanvasUIElement> here = weak_from_this();
+        UltraCanvasFileLoader::SaveFileDialog(opts, [this, here](DialogResult result, const std::string& path) {
+            if (here.expired()) return;   // gone with its dialog open
             if (result == DialogResult::OK && !path.empty()) ExportTo(path);
         });
     }, 90.0f);

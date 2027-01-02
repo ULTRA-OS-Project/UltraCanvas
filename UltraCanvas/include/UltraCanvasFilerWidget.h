@@ -2233,6 +2233,7 @@ namespace UltraCanvas {
         std::function<void(const std::string&)> onError;
 
         // ===== OVERRIDES =====
+        void SetWindow(UltraCanvasWindowBase* win) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         // A wheel event's measured travel scrolls the files, a touchpad's
@@ -4374,6 +4375,9 @@ namespace UltraCanvas {
         bool ShowOperationDialog(const OperationDialogSpec& spec,
                                  std::function<void(size_t button, bool applyToAll)> onAnswer,
                                  std::function<void()> onDismiss);
+        // The question on show: it closes when the display goes, which its
+        // answer and the options it offers call.
+        std::weak_ptr<UltraCanvasModalDialog> operationDialog;
         // The open operation dialog whose facts follow the folder walks
         // (OperationDialogSpec::liveFacts), and the source of those facts.
         std::weak_ptr<UltraCanvasModalDialog> liveFactsDialog;

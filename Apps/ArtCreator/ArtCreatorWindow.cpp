@@ -4710,7 +4710,9 @@ void ArtCreatorWindow::RebuildPageManager() {
     // the rows have their places. The rows' container goes with the window.
     if (auto* app = UltraCanvasApplication::GetInstance()) {
         std::weak_ptr<UltraCanvasContainer> rows = pageThumbs;
-        app->StartTimer(80, false, [this, rows](TimerId) {
+        const std::weak_ptr<bool> alive = lifeToken;
+        app->StartTimer(80, false, [this, alive, rows](TimerId) {
+            if (alive.expired()) return;
             if (rows.lock() && rows.lock() == pageThumbs) ScrollPageIntoView(ActivePageIndex());
         });
     }
@@ -5084,7 +5086,9 @@ void ArtCreatorWindow::OnPageDrop(int from, const Point2Di& at) {
     ArtDrawingPage* page = Pages()[from].get();
     DrawingTab* tab = drawings[activeDrawing].get();
     if (auto* app = UltraCanvasApplication::GetInstance()) {
-        app->StartTimer(1, false, [this, page, tab, from, to](TimerId) {
+        const std::weak_ptr<bool> alive = lifeToken;
+        app->StartTimer(1, false, [this, alive, page, tab, from, to](TimerId) {
+            if (alive.expired()) return;
             if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || IndexOfPage(page) != from) return;
             ArtPageStep step;
             step.kind = ArtPageStep::Kind::Move;

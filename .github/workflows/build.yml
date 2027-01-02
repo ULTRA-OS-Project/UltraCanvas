@@ -3205,8 +3205,10 @@ jobs:
             ChatCubeSpellingTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
-            ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
+            ColorPickerSaveSpaceTest ColorPickerScreenPickTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
+            FilerLeavesWindowTest
+            OwnerGoesBeforeWindowTest
             DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest EditMenuTest ElementPressTakenTest
             EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest

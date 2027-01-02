@@ -4,7 +4,7 @@
 // work area the desktop's bars leave, minimize and the focus moving on, hit
 // testing and pointer routing with the button grab, moving by the title bar
 // and resizing by an edge, damage, and the pixels Compose draws - windows
-// bottom first at the output's scale, the pointer on top.
+// bottom first at the output's scale, the pointer on top in each of its shapes.
 // No platform and no display: the model and cairo image surfaces only.
 
 #include "UltraCanvasEmbeddedWindowManager.h"
@@ -357,6 +357,52 @@ void TestCompose() {
     cairo_surface_destroy(out);
 }
 
+// Every pointer shape is drawn inside the rectangle its move damages: one that
+// reached outside (the eyedropper goes up and to the right of its tip) would
+// leave pixels behind on the window it moved over.
+void TestPointerShapes() {
+    std::cout << "pointer shapes" << std::endl;
+    const int scale = 2, width = 200, height = 200;
+    UltraCanvasEmbeddedWindowManager wm;
+    wm.SetOutputSize(width, height);
+    wm.AddWindow(1, Spec(0, 0, width, height, false));
+    wm.Show(1);
+    cairo_surface_t* red = Solid(width, height, scale, 1, 0, 0);
+    cairo_surface_t* out = cairo_image_surface_create(CAIRO_FORMAT_RGB24, width * scale, height * scale);
+    auto provider = [&](uint64_t) -> cairo_surface_t* { return red; };
+    // The pixels around (100, 100) that are not the window's.
+    auto drawnPixels = [&]() {
+        int count = 0;
+        for (int y = 60 * scale; y < 140 * scale; ++y) {
+            for (int x = 60 * scale; x < 140 * scale; ++x) {
+                if (PixelAt(out, x, y) != 0xFF0000) ++count;
+            }
+        }
+        return count;
+    };
+
+    std::string trails, unseen;
+    for (int shape = static_cast<int>(UCMouseCursor::Arrow); shape <= static_cast<int>(UCMouseCursor::Eyedropper); ++shape) {
+        const auto cursor = static_cast<UCMouseCursor>(shape);
+        wm.SetWindowCursor(1, cursor);
+        wm.PointerMove(Point2Di(100, 100));
+        wm.DamageAll();
+        wm.Compose(out, scale, provider, wm.TakeDamage());
+        if (drawnPixels() == 0 && cursor != UCMouseCursor::NoCursor) unseen += " " + std::to_string(shape);
+        if (cursor == UCMouseCursor::Eyedropper) {
+            Check(PixelAt(out, 115 * scale, 84 * scale) != 0xFF0000 && PixelAt(out, 85 * scale, 84 * scale) == 0xFF0000,
+                  "the eyedropper stands up and to the right of its tip");
+        }
+        wm.PointerMove(Point2Di(20, 180));
+        wm.Compose(out, scale, provider, wm.TakeDamage());
+        if (drawnPixels() != 0) trails += " " + std::to_string(shape);
+    }
+    Check(unseen.empty(), "every shape is drawn" + unseen);
+    Check(trails.empty(), "and none leaves pixels behind when it moves away" + trails);
+    cairo_surface_destroy(red);
+    cairo_surface_destroy(out);
+}
+
 } // namespace
 
 int main() {
@@ -365,6 +411,7 @@ int main() {
     TestSmallOutput();
     TestPointer();
     TestCompose();
+    TestPointerShapes();
     if (g_failures) {
         std::cout << g_failures << " check(s) failed" << std::endl;
         return 1;

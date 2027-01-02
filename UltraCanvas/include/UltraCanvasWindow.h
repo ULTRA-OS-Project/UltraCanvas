@@ -15,6 +15,7 @@
 #include <string>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <unordered_set>
 #include <cmath>
@@ -232,7 +233,8 @@ namespace UltraCanvas {
 
         UltraCanvasDirtyRectManager dirtyRectManager;
 
-        std::unordered_map<UCEventType, std::vector<FilterFunction>> eventFilters = {};
+        // Shared, so that a filter taken off while it runs lives to its end.
+        std::unordered_map<UCEventType, std::vector<std::shared_ptr<const FilterFunction>>> eventFilters = {};
         bool HandleEventFilters(const UCEvent& ev);
 
         virtual bool CreateNative() = 0;
@@ -273,6 +275,8 @@ namespace UltraCanvas {
         void HandleWindowHidden();
 
         UCMouseCursor currentMouseCursor = UCMouseCursor::Default;
+        std::optional<UCMouseCursor> heldMouseCursor;   // HoldMouseCursor()
+        void SelectHoveredMouseCursor();
 
         // ===== BUSY POINTER STATE =====
         UCMouseCursor busyPointerShape = UCMouseCursor::AppStarting;
@@ -377,6 +381,18 @@ namespace UltraCanvas {
         UCMouseCursor GetCurrentMouseCursor() { return currentMouseCursor; };
         bool SelectMouseCursor(UCMouseCursor ptr);
         bool SelectMouseCursor(UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY);
+
+        // ===== HELD POINTER =====
+        // One pointer over the whole window, whatever element it is over, for
+        // a mode in which a click means the same everywhere (the colour
+        // picker's screen pick). ReleaseMouseCursor() gives the element under
+        // the pointer its own cursor back at once. The busy pointer, while it
+        // is up, shows over a held one.
+        void HoldMouseCursor(UCMouseCursor shape);
+        void ReleaseMouseCursor();
+        bool IsMouseCursorHeld() const { return heldMouseCursor.has_value(); }
+        // The cursor due over `element`; null is the window itself.
+        UCMouseCursor MouseCursorOver(const UltraCanvasUIElement* element) const;
 
         // ===== BUSY POINTER =====
         // Pointer feedback for work that was started here but finishes
@@ -647,6 +663,11 @@ namespace UltraCanvas {
         virtual void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
 
         // event filters
+        // A filter may install and uninstall filters, itself included, while it
+        // runs: one taken off is not called any more, one added has the next
+        // event. A filter that captures an element is uninstalled by the time
+        // the element leaves the window (UltraCanvasUIElement::SetWindow) - in
+        // the element's destructor its window is no longer known.
         void InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents);
         void UnInstallWindowEventFilter(const std::string& uniqueFilterId);
 

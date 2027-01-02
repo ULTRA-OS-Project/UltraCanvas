@@ -10,6 +10,9 @@
 #include "../../include/UltraCanvasImage.h"
 #include "../../include/UltraCanvasExportPreview.h"
 #include "../../include/UltraCanvasDebug.h"
+#include "../../include/UltraCanvasImageCursorCache.h"
+#include "../../include/UltraCanvasPathUtf8.h"
+#include "../../include/UltraCanvasTextUtils.h"
 
 #include <fontconfig/fontconfig.h>
 
@@ -18,6 +21,8 @@
 #include <cctype>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 // ===== PASTE BRIDGE =====
 // The browser only exposes clipboard contents synchronously inside a `paste`
@@ -405,6 +410,7 @@ namespace UltraCanvas {
             case UCMouseCursor::Help:         return "help";
             case UCMouseCursor::NotAllowed:   return "not-allowed";
             case UCMouseCursor::LookingGlass: return "zoom-in";
+            case UCMouseCursor::Eyedropper:   return "crosshair";   // when the picture is not preloaded
             case UCMouseCursor::SizeAll:      return "move";
             case UCMouseCursor::SizeNS:       return "ns-resize";
             case UCMouseCursor::SizeWE:       return "ew-resize";
@@ -416,11 +422,28 @@ namespace UltraCanvas {
         }
     }
 
+    // A picture in the virtual FS as a CSS cursor, `fallback` behind it. CSS
+    // cannot name such a file, so the picture goes along as a data: URL. Empty
+    // when the page does not carry the file.
+    static std::string CSSPictureCursor(const std::string& file, int hotspotX, int hotspotY, const char* fallback) {
+        std::ifstream in(PathFromUtf8(file), std::ios::binary);
+        if (!in) return "";
+        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (bytes.empty()) return "";
+        return "url(data:image/png;base64," + Base64Encode(bytes, false) + ") " + std::to_string(hotspotX) + " "
+               + std::to_string(hotspotY) + ", " + fallback;
+    }
+
     bool UltraCanvasWASMApplication::SelectMouseCursorNative(UltraCanvasWindowBase* win, UCMouseCursor cur) {
         auto* wasmWin = static_cast<UltraCanvasWASMWindow*>(win);
         if (!wasmWin) return false;
         const char* css = CSSCursorName(cur);
         if (!css) return false;
+        if (cur == UCMouseCursor::Eyedropper) {
+            static const std::string picture = CSSPictureCursor(GetResourcesDir() + kEyedropperCursorPng,
+                                                                kEyedropperCursorHotspotX, kEyedropperCursorHotspotY, css);
+            if (!picture.empty()) css = picture.c_str();
+        }
         EM_ASM({
             var canvas = document.getElementById(UTF8ToString($0));
             if (canvas) canvas.style.cursor = UTF8ToString($1);
@@ -430,8 +453,8 @@ namespace UltraCanvas {
 
     bool UltraCanvasWASMApplication::SelectMouseCursorNative(UltraCanvasWindowBase* win, UCMouseCursor cur,
                                                              const char* filename, int hotspotX, int hotspotY) {
-        // Custom cursor images live in the Emscripten virtual FS, which CSS
-        // url() cannot reference; fall back to the standard cursor.
+        // An application's own picture is not handed to the page yet: the
+        // standard cursor stands in.
         return SelectMouseCursorNative(win, cur);
     }
 

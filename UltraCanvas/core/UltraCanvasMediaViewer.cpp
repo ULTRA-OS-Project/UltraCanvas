@@ -2901,7 +2901,7 @@ void UltraCanvasMediaViewer::OpenAttachment(size_t index) {
         UltraCanvasAlert::Confirm(
             TrF("\"{0}\" is a program or a script, which would run if it were opened. "
                 "The preview does not open it.\n\nWould you like to save it instead?", name),
-            Tr("Open attachment"), [this, index](bool save) { if (save) SaveAttachment(index); }, GetWindow());
+            Tr("Open attachment"), [this, self = weak_from_this(), index](bool save) { if (save && !self.expired()) SaveAttachment(index); }, GetWindow());
         return;
     }
     // Written to a folder of its own in the viewer's cache (a file of the
@@ -2947,7 +2947,7 @@ void UltraCanvasMediaViewer::OpenAttachment(size_t index) {
         return;
     }
     UltraCanvasAlert::Confirm(TrF("No application opens \"{0}\".\n\nWould you like to save it instead?", name),
-                              Tr("Open attachment"), [this, index](bool save) { if (save) SaveAttachment(index); },
+                              Tr("Open attachment"), [this, self = weak_from_this(), index](bool save) { if (save && !self.expired()) SaveAttachment(index); },
                               GetWindow());
 }
 
@@ -2966,7 +2966,8 @@ void UltraCanvasMediaViewer::SaveAttachment(size_t index) {
         opts.AddFilter(part.mediaType.empty() ? "*." + ext : part.mediaType, ext);
     opts.AddFilter(Tr("All files"), "*");
     opts.saveSettingsButton = false;   // written as it is, not by a format's writer
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, part, name](DialogResult result, const std::string& chosen) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, self = weak_from_this(), part, name](DialogResult result, const std::string& chosen) {
+        if (self.expired()) return;   // gone with its dialog open
         if (result != DialogResult::OK || chosen.empty()) return;
         std::string error;
         if (!UltraCanvasFileLoader::SaveFile(chosen, part.data, error)) {
@@ -3714,7 +3715,8 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(GetWindow());
     UltraCanvasFileLoader::OpenMultipleFilesDialog(opts,
-            [this](DialogResult r, const std::vector<std::string>& files) {
+            [this, self = weak_from_this()](DialogResult r, const std::vector<std::string>& files) {
+                if (self.expired()) return;   // gone with its dialog open
                 if (r != DialogResult::OK || files.empty()) return;
                 // One picked file browses its whole folder (arrow keys / slideshow
                 // then have the siblings); a multi-selection is the playlist.
@@ -3823,7 +3825,8 @@ void UltraCanvasMediaViewer::ShowDrawingSaveDialog(std::shared_ptr<VectorStorage
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *drawing);
     opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(drawing));
     UltraCanvasFileLoader::SaveFileDialog(opts,
-            [this, drawing, source](DialogResult r, const std::string& chosen, const FileSaveImageSize& size) {
+            [this, self = weak_from_this(), drawing, source](DialogResult r, const std::string& chosen, const FileSaveImageSize& size) {
+                if (self.expired()) return;   // gone with its dialog open
                 if (r != DialogResult::OK || chosen.empty()) return;
                 std::string err;
                 const bool ok = LowerExt(chosen) == LowerExt(source)
@@ -3846,7 +3849,8 @@ void UltraCanvasMediaViewer::ShowConvertedSaveDialog() {
     // into a bitmap type.
     opts.saveSettingsButton = ClassifyFile(source) == MediaKind::UCDoc;
     UltraCanvasFileLoader::AddConversionSaveTypes(opts, source);
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, self = weak_from_this(), source](DialogResult r, const std::string& chosen) {
+        if (self.expired()) return;   // gone with its dialog open
         // (Browsed on meanwhile: the file asked about is the one saved.)
         if (r == DialogResult::OK && !chosen.empty()) SaveConverted(source, chosen);
     });
@@ -3884,7 +3888,9 @@ void UltraCanvasMediaViewer::SaveConverted(const std::string& source, const std:
     UltraCanvasDialogManager::ShowConfirmation(
             TrF("\"{0}\" is password-protected, and a .{1} file is saved without a password: anyone can "
                 "open it. Save it anyway?", BaseName(source), LowerExt(target)),
-            Tr("Save as"), [save, password](bool anyway) { if (anyway) save(password); }, GetWindow());
+            Tr("Save as"), [self = weak_from_this(), save, password](bool anyway) {
+                if (anyway && !self.expired()) save(password);
+            }, GetWindow());
 }
 
 void UltraCanvasMediaViewer::ShowAudioSaveDialog() {
@@ -3902,7 +3908,8 @@ void UltraCanvasMediaViewer::ShowAudioSaveDialog() {
         .SetParentWindow(GetWindow());
     opts.saveSettingsButton = false;   // the audio encoders take no save settings
     UltraCanvasFileLoader::AddSaveTypes(opts, MediaFormatCategory::Audio);
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, self = weak_from_this(), source](DialogResult r, const std::string& chosen) {
+        if (self.expired()) return;   // gone with its dialog open
         if (r != DialogResult::OK || chosen.empty()) return;
         if (infoLabel) infoLabel->SetText(TrF("Saving {0}\xE2\x80\xA6", BaseName(chosen)));
         std::string err;
@@ -3951,7 +3958,8 @@ void UltraCanvasMediaViewer::ShowVideoSaveDialog() {
         .SetParentWindow(GetWindow());
     opts.saveSettingsButton = false;   // the converter takes no save settings
     UltraCanvasFileLoader::AddVideoSaveTypes(opts);
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, self = weak_from_this(), source](DialogResult r, const std::string& chosen) {
+        if (self.expired()) return;   // gone with its dialog open
         if (r != DialogResult::OK || chosen.empty()) return;
         if (chosen == source) {   // saved over itself: it is there as it is
             ReportSave(infoLabel.get(), GetWindow(), chosen, true, std::string(), Tr("Save"));
@@ -4083,7 +4091,8 @@ void UltraCanvasMediaViewer::RepairVideo() {
         .SetParentWindow(GetWindow());
     opts.saveSettingsButton = false;   // a repair takes no save settings
     opts.AddFilter(TrF("{0} Video", upper), std::vector<std::string>{ext});
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, source](DialogResult r, const std::string& chosen) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, self = weak_from_this(), source](DialogResult r, const std::string& chosen) {
+        if (self.expired()) return;   // gone with its dialog open
         if (r != DialogResult::OK || chosen.empty()) return;
         if (chosen == source) {
             UltraCanvasDialogManager::ShowError(
@@ -4130,7 +4139,8 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
         return shown && shown->GetProcessedPixels(out.rgba, out.width, out.height, error, 0, size);
     });
     UltraCanvasFileLoader::SaveFileDialog(opts,
-            [this](DialogResult r, const std::string& chosen, const FileSaveImageSize& size) {
+            [this, self = weak_from_this()](DialogResult r, const std::string& chosen, const FileSaveImageSize& size) {
+                if (self.expired()) return;   // gone with its dialog open
                 if (r != DialogResult::OK || chosen.empty() || !surface) return;
                 // A failed save says so in a message, not only in the info
                 // bar: the line at the bottom is easily missed, and then the
@@ -4158,7 +4168,7 @@ void UltraCanvasMediaViewer::ShowImageSaveDialog() {
                     UltraCanvasDialogManager::ShowConfirmation(
                             TrF("\"{0}\" already exists.\nDo you want to replace it?", BaseName(path)),
                             Tr("Replace File"),
-                            [save, path](bool replace) { if (replace) save(path); },
+                            [self, save, path](bool replace) { if (replace && !self.expired()) save(path); },
                             GetWindow());
                     return;
                 }

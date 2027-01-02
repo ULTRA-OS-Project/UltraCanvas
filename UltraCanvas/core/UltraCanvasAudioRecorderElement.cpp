@@ -347,9 +347,10 @@ void UltraCanvasAudioRecorderElement::ShowSaveDialog() {
     if (opts.filters.empty()) opts.AddFilter(TrF("{0} Audio", "WAV"), "wav");
     opts.AddFilter(Tr("All files"), "*");
 
-    auto self = this;
+    std::weak_ptr<UltraCanvasUIElement> here = weak_from_this();
     UltraCanvasFileLoader::SaveFileDialog(opts,
-        [self](DialogResult result, const std::string& path) {
+        [self = this, here](DialogResult result, const std::string& path) {
+            if (here.expired()) return;   // gone with its dialog open
             if (result == DialogResult::OK && !path.empty()) {
                 // Encode in the format the chosen extension implies; a
                 // missing or unknown extension falls back to WAV.

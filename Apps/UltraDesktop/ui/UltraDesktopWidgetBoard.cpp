@@ -522,7 +522,9 @@ UltraDesktopWidgetBoard::~UltraDesktopWidgetBoard() {
 }
 
 void UltraDesktopWidgetBoard::Later(std::function<void()> task) {
-    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
+    // The board goes with its window, and what is left to do with it.
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([alive = radioAlive_, task = std::move(task)]() { if (*alive) task(); });
 }
 
 void UltraDesktopWidgetBoard::BuildBar() {

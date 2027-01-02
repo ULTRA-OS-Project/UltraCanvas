@@ -147,7 +147,8 @@ d->Finish("look/colours");
 ```
 
 The dialog state is kept alive by its owner (a `static std::shared_ptr`)
-while the window is up; `closed` says when it has gone. UltraFiler
+while the window is up; `closed` says when it has gone. Let go of while the
+window is open, it closes the window, without `onClosed`. UltraFiler
 (`Apps/UltraFiler/UltraFilerSettingsDialog.cpp`) and UltraSnip
 (`Apps/UltraSnip/ui/UltraSnipSettingsDialog.cpp`) are the two windows
 built on it, and so is UOS-Settings (`Apps/UOSSettings/ui/UOSSettingsWindow.cpp`),

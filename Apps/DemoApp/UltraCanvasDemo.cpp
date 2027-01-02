@@ -296,8 +296,11 @@ namespace UltraCanvas {
 
         sourceWindow->SetEventCallback([this](const UCEvent& event) {
             if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Escape) {
-                sourceWindow->Close();
-                sourceWindow.reset();
+                // The one Escape was pressed in: several can be open, and
+                // sourceWindow is the last.
+                auto pressed = event.targetWindow.lock();
+                if (pressed == sourceWindow) sourceWindow.reset();
+                if (pressed) pressed->Close();
                 return true;
             }
             return false;
@@ -348,8 +351,9 @@ namespace UltraCanvas {
 
         docWindow->SetEventCallback([this](const UCEvent& event) {
             if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Escape) {
-                if (auto tw = event.targetWindow.lock()) static_cast<UltraCanvasWindow*>(tw.get())->Close();
-                docWindow.reset();
+                auto pressed = event.targetWindow.lock();
+                if (pressed == docWindow) docWindow.reset();
+                if (pressed) pressed->Close();
                 return true;
             }
             return false;

@@ -145,8 +145,8 @@ namespace UltraCanvas {
         // The first time a picture cursor is asked for: register its file.
         // When it cannot be drawn (missing, or no libvips), the case falls
         // back to a standard shape, cached like any other.
-        auto useImage = [&](const char* file) {
-            if (!imageCursors.SetSource(cur, NormalizePath(GetResourcesDir() + file), 0, 0, scale)) {
+        auto useImage = [&](const char* file, int hotspotX = 0, int hotspotY = 0) {
+            if (!imageCursors.SetSource(cur, NormalizePath(GetResourcesDir() + file), hotspotX, hotspotY, scale)) {
                 return false;
             }
             XDefineCursor(display, xWindow, imageCursors.Get(cur, scale));
@@ -241,6 +241,10 @@ namespace UltraCanvas {
 
             case UCMouseCursor::LookingGlass:
                 if (useImage("media/lib/cursor/looking-glass.png")) return true;
+                newCursor = XCreateFontCursor(display, XC_crosshair);
+                break;
+            case UCMouseCursor::Eyedropper:
+                if (useImage(kEyedropperCursorPng, kEyedropperCursorHotspotX, kEyedropperCursorHotspotY)) return true;
                 newCursor = XCreateFontCursor(display, XC_crosshair);
                 break;
             case UCMouseCursor::ContextMenu:

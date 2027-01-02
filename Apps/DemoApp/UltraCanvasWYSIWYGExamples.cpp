@@ -48,7 +48,7 @@ namespace UltraCanvas {
         // close a shared_ptr cycle that never frees the page. The pointers stay
         // valid for exactly as long as callbacks can fire — the lifetime of the
         // container that owns every one of them.
-        struct WysiwygPage {
+        struct WysiwygPage : std::enable_shared_from_this<WysiwygPage> {
             UltraCanvasRichTextEdit* edit = nullptr;
 
             UltraCanvasButton* bold = nullptr;
@@ -454,7 +454,8 @@ namespace UltraCanvas {
                 options.AddFilter(Tr("All files"), "*");
 
                 UltraCanvasFileLoader::OpenFileDialog(options,
-                    [raw](DialogResult result, const std::string& path) {
+                    [raw, here = raw->weak_from_this()](DialogResult result, const std::string& path) {
+                        if (here.expired()) return;   // another page chosen with the dialog open
                         if (result != DialogResult::OK || path.empty()) {
                             raw->SetStatus(Tr("Open cancelled."));
                             return;
@@ -484,7 +485,8 @@ namespace UltraCanvas {
                 UltraCanvasFileLoader::AddTextDocumentSaveTypes(options);
 
                 UltraCanvasFileLoader::SaveFileDialog(options,
-                    [raw](DialogResult result, const std::string& path) {
+                    [raw, here = raw->weak_from_this()](DialogResult result, const std::string& path) {
+                        if (here.expired()) return;
                         if (result != DialogResult::OK || path.empty()) {
                             raw->SetStatus(Tr("Save cancelled."));
                             return;
@@ -523,7 +525,8 @@ namespace UltraCanvas {
                 UltraCanvasFileLoader::AddLoadTypes(options, Tr("Images"), {MediaFormatCategory::Bitmap});
                 options.AddFilter(Tr("All files"), "*");
                 UltraCanvasFileLoader::OpenFileDialog(options,
-                    [raw](DialogResult result, const std::string& path) {
+                    [raw, here = raw->weak_from_this()](DialogResult result, const std::string& path) {
+                        if (here.expired()) return;   // another page chosen with the dialog open
                         if (result != DialogResult::OK || path.empty()) return;
                         if (!raw->edit->InsertImageFromFile(path,
                                 PathToUtf8(PathFromUtf8(path).filename()))) {

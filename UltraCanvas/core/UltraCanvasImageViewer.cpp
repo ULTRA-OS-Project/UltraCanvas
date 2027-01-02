@@ -225,6 +225,10 @@ namespace UltraCanvas {
 
 // ===== LIGHTBOX VIEWER WINDOW =====
 
+    UltraCanvasImageViewer::~UltraCanvasImageViewer() {
+        Close();
+    }
+
     void UltraCanvasImageViewer::Close() {
         if (window) {
             window->Close();

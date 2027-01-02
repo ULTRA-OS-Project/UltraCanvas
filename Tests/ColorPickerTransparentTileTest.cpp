@@ -150,8 +150,7 @@ int main() {
         Send(app, window, UCEventType::MouseDown, x, y, b);
         Send(app, window, UCEventType::MouseUp, x, y, b);
     };
-    // The picker keeps the foreground as HSV, so it reads back a step off
-    // the RGB it was given: compare against what it holds after the reset.
+    // What the picker holds after the reset.
     Color heldFg, heldBg;
     auto reset = [&]() {
         picker->SetColor(Fg, false);

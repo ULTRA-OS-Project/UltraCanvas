@@ -421,6 +421,12 @@ void ShowSaveSettingsDialog(const std::string& extensionOrPath, UltraCanvasWindo
 
 // ===== THE WINDOW =====
 
+UltraCanvasSettingsWindow::~UltraCanvasSettingsWindow() {
+    if (!window || closed) return;   // closed: may be running in onClosed
+    window->onWindowClosed = nullptr;
+    window->Close();
+}
+
 bool UltraCanvasSettingsWindow::Create(UltraCanvasWindowBase* parent, const std::string& title,
                                        const SettingsWindowOptions& options) {
     WindowConfig wc;

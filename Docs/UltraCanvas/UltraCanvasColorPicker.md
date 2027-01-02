@@ -473,12 +473,17 @@ released, wherever that is.
 ## Screen colour picker (eyedropper)
 
 Without a host callback the picker runs its **built-in mode**: clicking the
-eyedropper button changes the mouse pointer to an eyedropper cursor
-(`media/lib/cursor/color-picker.png`, crosshair fallback) and installs a
+eyedropper button changes the mouse pointer to the eyedropper
+(`UCMouseCursor::Eyedropper`; the crosshair where its picture,
+`media/lib/cursor/color-picker.png`, is missing), held over the whole window
+with `UltraCanvasWindowBase::HoldMouseCursor()`, and installs a
 window-level event filter. The next click anywhere in the window samples the
 rendered pixel under the pointer via `UltraCanvasWindowBase::GetPixelColor()`:
 the **left (Select)** button writes it into the foreground colour, the
-**right (Adjust)** button into the background colour. Escape cancels.
+**right (Adjust)** button into the background colour. Escape cancels, and so
+does taking the picker out of the window; the filter is there only while a pick
+runs. A host may close the picker from the callback that hands it the picked
+colour.
 
 Hosts that can sample the whole screen (outside the application window) can
 take over by setting `onScreenColorPick`; the button then only raises the

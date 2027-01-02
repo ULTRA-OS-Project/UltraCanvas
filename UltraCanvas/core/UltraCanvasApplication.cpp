@@ -2253,6 +2253,10 @@ namespace UltraCanvas {
                 debugOutput << "UltraCanvasApplicationBase::DispatchEvent stale event for already deleted window ev=" << event.ToString() << " win="<<targetWindow << std::endl;
                 return;
             }
+            // Closed, and still in the list until the end of this turn: what
+            // was queued for it would reach handlers whose owner may have
+            // gone with it.
+            if (tw->GetState() == WindowState::Closed) return;
         }
             // Fallback: Try to find window by native handle
         else if (event.nativeWindowHandle != 0) {
@@ -2393,15 +2397,10 @@ namespace UltraCanvas {
                 if (targetWindow->IsBusyPointerVisible()) {
                     // A launch this window is waiting on owns the pointer:
                     // element cursors take over again once it comes down.
-                } else if (elementUnderPointer) {
-                    if (targetWindow->GetCurrentMouseCursor() != elementUnderPointer->GetMouseCursor()) {
-                        targetWindow->SelectMouseCursor(elementUnderPointer->GetMouseCursor());
-                    }
                 } else {
-                    // if no element pointed then select window's cursor
-                    if (targetWindow->GetCurrentMouseCursor() != targetWindow->GetMouseCursor()) {
-                        targetWindow->SelectMouseCursor(targetWindow->GetMouseCursor());
-                    }
+                    // the element's, the window's where there is none, or
+                    // the one a mode of the window holds over all of them
+                    targetWindow->SelectMouseCursor(targetWindow->MouseCursorOver(elementUnderPointer));
                 }
             }
 

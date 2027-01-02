@@ -636,6 +636,7 @@ class EyedropperTool : public PaintTool {
 public:
     EyedropperTool() : PaintTool(PaintToolId::Eyedropper, Tr("Eyedropper"), "eyedropper.svg", 'I',
                                  Tr("Click to pick the foreground colour; right-click for the background")) {}
+    UCMouseCursor Cursor() const override { return UCMouseCursor::Eyedropper; }
     void OnPress(PaintToolContext& ctx, const PaintPointerEvent& e) override { Pick(ctx, e); }
     void OnDrag(PaintToolContext& ctx, const PaintPointerEvent& e) override { Pick(ctx, e); }
     void BuildOptions(PaintToolContext& ctx, UltraCanvasContainer& panel, const std::function<void()>&) override {

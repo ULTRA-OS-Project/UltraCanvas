@@ -1345,9 +1345,12 @@ private:
         if (!show_) return;
         SlideShowWindows* raw = show_.get();
         show_->onEnd = [this, raw]() {
-            // Let go once the event that ended it is over.
+            // Let go once the event that ended it is over - unless the tab
+            // is closed by then.
+            const std::weak_ptr<bool> alive = alive_;
             if (auto* app = UltraCanvasApplication::GetInstance())
-                app->StartTimer(1, false, [this, raw](TimerId) {
+                app->StartTimer(1, false, [this, alive, raw](TimerId) {
+                    if (alive.expired()) return;
                     if (show_.get() == raw) show_.reset();
                     edit_->SetFocus(true);
                 });

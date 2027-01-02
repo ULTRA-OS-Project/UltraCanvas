@@ -757,6 +757,17 @@ std::shared_ptr<UltraCanvasWindow> OpenFullScreenWindow(const std::string& title
 
 } // namespace
 
+SlideShowWindows::~SlideShowWindows() {
+    // Nobody is left to close them: what ends a show reaches them through
+    // this object.
+    if (presenter) presenter->SetPlayer(nullptr);
+    for (const auto& window : {showWindow, presenterWindow}) {
+        if (!window) continue;
+        window->onWindowClosed = nullptr;
+        window->Close();
+    }
+}
+
 std::shared_ptr<SlideShowWindows> StartSlideShow(std::shared_ptr<PptxPresentation> deck, int fromSlide,
                                                  bool presenterView, bool showOnSecondScreen) {
     const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();   // the primary first

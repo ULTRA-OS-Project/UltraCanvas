@@ -306,7 +306,7 @@ private:
     };
     std::vector<StationList> stationLists_;
     std::string radioCard_;                    // the card the player plays for
-    // False once the board is gone: the player's threads may still have posted something.
+    // False once the board is gone: what Later and the player's threads posted may still come.
     std::shared_ptr<bool> radioAlive_ = std::make_shared<bool>(true);
     std::unique_ptr<RadioPlayer> radio_;       // the last member: its threads end before the others go
 };

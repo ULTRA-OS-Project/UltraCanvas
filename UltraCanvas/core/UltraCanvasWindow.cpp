@@ -522,11 +522,9 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasWindowBase::InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents) {
+        const auto filter = std::make_shared<const FilterFunction>(FilterFunction{.id=uniqueFilterId, .func=filterFunc});
         for(auto et : interestedEvents) {
-            if (eventFilters.find(et) == eventFilters.end()) {
-                eventFilters[et] = {};
-            }
-            eventFilters[et].emplace_back(FilterFunction{.id=uniqueFilterId, .func=filterFunc});
+            eventFilters[et].push_back(filter);
         }
     }
 
@@ -534,7 +532,7 @@ namespace UltraCanvas {
         for(auto &ef : eventFilters) {
             auto &funcs = ef.second;
             for(auto it = funcs.begin(); it != funcs.end(); ++it) {
-                if (it->id == uniqueFilterId) {
+                if ((*it)->id == uniqueFilterId) {
                     funcs.erase(it);
                     break;
                 }
@@ -546,8 +544,14 @@ namespace UltraCanvas {
     bool UltraCanvasWindowBase::HandleEventFilters(const UCEvent &event) {
         auto found = eventFilters.find(event.type);
         if (found != eventFilters.end()) {
-            for(auto const &filterFunc : found->second) {
-                if (filterFunc.func(event)) {
+            // A filter may take itself or another one off, or add one, while it
+            // runs: go through the filters as they are now, and skip those that
+            // are gone by their turn.
+            const auto &installed = found->second;
+            const auto filters = installed;
+            for(auto const &filter : filters) {
+                if (std::find(installed.begin(), installed.end(), filter) == installed.end()) continue;
+                if (filter->func(event)) {
                     return true;
                 }
             }
@@ -1980,16 +1984,33 @@ namespace UltraCanvas {
         CancelBusyPointerTimers();
         if (!busyPointerVisible) return;
         busyPointerVisible = false;
-        // Back to whatever the pointer is over. The hovered element is the
-        // application's, so a pointer that has not moved since the launch gets
-        // its own cursor back without waiting for the next move.
-        UCMouseCursor restored = GetMouseCursor();
+        SelectHoveredMouseCursor();
+    }
+
+    // Back to whatever the pointer is over. The hovered element is the
+    // application's, so a pointer that has not moved since gets its own cursor
+    // back without waiting for the next move.
+    void UltraCanvasWindowBase::SelectHoveredMouseCursor() {
         auto* app = UltraCanvasApplication::GetInstance();
-        if (app) {
-            UltraCanvasUIElement* hovered = app->GetHoveredElement();
-            if (hovered && hovered->GetWindow() == this) restored = hovered->GetMouseCursor();
-        }
-        SelectMouseCursor(restored);
+        if (!app) return;
+        UltraCanvasUIElement* hovered = app->GetHoveredElement();
+        SelectMouseCursor(MouseCursorOver(hovered && hovered->GetWindow() == this ? hovered : nullptr));
+    }
+
+    UCMouseCursor UltraCanvasWindowBase::MouseCursorOver(const UltraCanvasUIElement* element) const {
+        if (heldMouseCursor) return *heldMouseCursor;
+        return element ? element->GetMouseCursor() : GetMouseCursor();
+    }
+
+    void UltraCanvasWindowBase::HoldMouseCursor(UCMouseCursor shape) {
+        heldMouseCursor = shape;
+        if (!busyPointerVisible) SelectMouseCursor(shape);
+    }
+
+    void UltraCanvasWindowBase::ReleaseMouseCursor() {
+        if (!heldMouseCursor) return;
+        heldMouseCursor.reset();
+        if (!busyPointerVisible) SelectHoveredMouseCursor();
     }
 
     UltraCanvasWindowBase* UltraCanvasWindowBase::GetParentWindow() {
