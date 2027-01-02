@@ -290,8 +290,7 @@ int main() {
         window->RemoveChild(viewer);
         viewer.reset();
         if (dialog) {
-            dialog->SetCurrentDirectory(PathToUtf8(folder));
-            dialog->SetDefaultFileName("saved.svg");
+            dialog->SetDefaultFileName(PathToUtf8(target));
             SendKey(app, dialog, UCKeys::Return);
             TEST("A media viewer: Return answers the dialog", !Open(dialog));
         }
