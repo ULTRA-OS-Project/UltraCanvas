@@ -105,7 +105,9 @@ extension (`IsProjectFile` is true for both, `IsUCDFile` for the first):
   file manager or viewer shows the picture without decoding a layer
   (`ExtractEmbeddedPreviewBytes`, the media viewer). Needs no libvips. A
   `UCBitmap` file without a stack opens as one layer; a text frame this cannot
-  read leaves its layer the bitmap it shows.
+  read leaves its layer the bitmap it shows. The resolution (`GetDpiX`,
+  `GetDpiY`) and the colour profile (`GetColourProfile`) are kept after the
+  stack (UCD 2.3).
 
   **Password-protected** (UCD 2.2): `SetUCDPassword(password, hidePreview)`
   makes every later `SaveUCD` encrypt the file (Argon2id key,
@@ -138,7 +140,7 @@ Two kinds of history entry keep memory in check:
   before)` — `UCBrushStroke` hands out exactly that copy through
   `GetBefore()`.
 - **Structural edits** (add / remove / move / merge layers, canvas size,
-  scale, flip, rotate, selection changes, layer attributes) record the
+  scale, flip, rotate, straighten, selection changes, layer attributes) record the
   layer *list* before and after. Structural operations never modify a layer
   object in place — they replace it — so unchanged layers are shared
   between snapshots and cost nothing.
@@ -164,8 +166,25 @@ options.sharpen = 0.5;
 document->ScaleImage(document->GetWidth() * 2, document->GetHeight() * 2, options);
 ```
 
+`FindSkew()` says how many degrees a scanned or photographed page lies turned
+clockwise, and `Straighten(degrees)` turns every layer back by them, as one
+undo step:
+
+```cpp
+if (const auto skew = document->FindSkew()) {
+    document->Straighten(*skew);
+}
+```
+
+The angle comes from the lines of text, rules and edges in what the layers show
+together (`PixelFX::Page::FindSkew`), up to 15 degrees either way; there is none
+for a picture without them, such as most photos. The canvas keeps its size and
+resolution. At the corners an opaque layer gets the colour of its paper, and
+any other stays transparent. Both functions need libvips: a build without it
+finds no angle and turns nothing.
+
 A selection belongs to the canvas it was made on. The whole-image geometry
-operations (`CropTo`, `ScaleImage`, `ResizeCanvas`, `Rotate90`) re-shape it,
+operations (`CropTo`, `ScaleImage`, `ResizeCanvas`, `Rotate90`, `Straighten`) re-shape it,
 which is a selection change like any other: they fire `onSelectionChanged()`
 and move the history's committed baseline with them. Undo and redo drop a
 recorded selection whose size does not match the canvas being restored,
@@ -353,7 +372,7 @@ draws them, and becomes a bitmap at the first change that does not:
 |---|---|
 | attributes (name, opacity, blend, visibility, lock), moving it in the stack, `DuplicateLayer` | a pixel edit on it - `BeginEdit` / `EndEdit`, `RecordEdit`, `ApplyFilter`, `FillSelection`, `DeleteSelection` - whose **undo makes it text again** |
 | `ResizeCanvas` and `CropTo` - the box moves with the pixels | `MergeLayerDown` (onto or into it), `FlattenImage` |
-| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `FlipSelection`, `Rotate90` / `Rotate180` |
+| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `FlipSelection`, `Rotate90` / `Rotate180`, `Straighten` |
 | | `RasterizeLayer(index)` - the explicit way, one undo step |
 
 `CopySelection` hands out pixels, never a text layer. A pixel edit takes the

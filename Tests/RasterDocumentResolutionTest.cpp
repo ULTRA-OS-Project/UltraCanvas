@@ -3,7 +3,8 @@
 // it in UCRasterDocument: how many dots an inch has - a page scanned at 300 dpi
 // has to print at its own size - and the ICC profile its colours are meant in.
 // Through every format that can hold them, with the save settings of the Save
-// dialog and without, in a project file, and through turning and undoing. And
+// dialog and without, in the two files that keep layers, and through turning
+// and undoing. And
 // a profile that is not for the pixels the document has is not written.
 // Author: UltraCanvas Framework
 
@@ -11,8 +12,11 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRasterDocument.h"
+#include "UltraCanvasUCDContainer.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -153,6 +157,63 @@ int main() {
                   project.GetDpiY() == document.GetDpiY() && project.GetColourProfile() == wide,
               "keeps both " + error);
 
+        std::cout << "\nAn UltraCanvas document\n";
+        document.AddLayer();
+        const std::string ucd = in("page.ucd");
+        Check(document.SaveUCD(ucd, error), "is written " + error);
+        UCRasterDocument opened;
+        opened.SetDpi(72);
+        Check(opened.LoadUCD(ucd, error) && opened.GetDpiX() == document.GetDpiX() &&
+                  opened.GetDpiY() == document.GetDpiY() && opened.GetColourProfile() == wide,
+              "keeps both " + error);
+        Check(opened.GetLayerCount() == 2 && !opened.IsModified(), "and its layers");
+        if (UCD::EncryptionAvailable()) {
+            document.SetUCDPassword("tulip");
+            Check(document.SaveUCD(in("locked.ucd"), error) && opened.LoadUCD(in("locked.ucd"), error, "tulip") &&
+                      opened.GetDpiX() == document.GetDpiX() && opened.GetColourProfile() == wide,
+                  "with a password too " + error);
+            document.SetUCDPassword("");
+        }
+
+        // The same file with what follows the layers changed.
+        UCD::Reader reader;
+        std::vector<uint8_t> stack;
+        Check(reader.Open(ucd, error) && reader.FindSections("LAYR").size() == 1 &&
+                  reader.Decode(*reader.FindSections("LAYR").front(), stack, error),
+              "its stack is read " + error);
+        const size_t tail = 4 + 8 + 8 + 4 + wide.size();
+        Check(stack.size() > tail, "and ends with them");
+        const auto with = [&](const char* name, std::vector<uint8_t> changed) {
+            UCD::Writer writer("UCBitmap");
+            writer.AddSection("LAYR", std::move(changed));
+            for (const UCD::Section* section : reader.FindSections("BMAP")) {
+                std::vector<uint8_t> pixels;
+                reader.Decode(*section, pixels, error);
+                writer.AddSection("BMAP", std::move(pixels));
+            }
+            return writer.WriteToFile(in(name), error) && opened.LoadUCD(in(name), error) &&
+                   opened.GetLayerCount() == 2;
+        };
+        std::vector<uint8_t> changed(stack.begin(), stack.end() - static_cast<std::ptrdiff_t>(tail));
+        Check(with("older.ucd", changed) && opened.GetDpiX() == 0.0 && opened.GetColourProfile().empty(),
+              "a file of 2.2, which ends with the layers, says neither " + error);
+        changed.assign(stack.begin(), stack.end() - 100);
+        Check(with("short.ucd", changed) && opened.GetDpiX() == 0.0 && opened.GetColourProfile().empty(),
+              "a record cut short: the image opens without them " + error);
+        changed = stack;
+        std::fill_n(changed.end() - static_cast<std::ptrdiff_t>(tail) + 4, 8, uint8_t{0xFF});   // not a number
+        Check(with("nan.ucd", changed) && opened.GetDpiX() == 0.0 && opened.GetDpiY() == 0.0 &&
+                  opened.GetColourProfile() == wide,
+              "a resolution that is none is left out, and the profile kept " + error);
+        changed = stack;
+        std::memcpy(changed.data() + changed.size() - wide.size() + 16, "CMYK", 4);
+        Check(with("press.ucd", changed) && opened.GetDpiX() == document.GetDpiX() && opened.GetColourProfile().empty(),
+              "a profile for other colours is left out, and the resolution kept " + error);
+        changed = stack;
+        changed[changed.size() - wide.size() - 1] = 0xFF;   // the profile's size
+        Check(with("long.ucd", changed) && opened.GetDpiX() == document.GetDpiX() && opened.GetColourProfile().empty(),
+              "a profile said to be larger than the file " + error);
+
         std::cout << "\nTurning\n";
         project.Rotate90(true);
         Check(Near(project.GetDpiX(), 300) && Near(project.GetDpiY(), 600), "across becomes down");
@@ -175,6 +236,15 @@ int main() {
         Check(upright.LoadFromFile(in("photo.jpg"), error) && upright.GetWidth() == 48, "is opened upright " + error);
         Check(Near(upright.GetDpiX(), 300) && Near(upright.GetDpiY(), 600),
               "and its resolution with it (" + Dpi(upright.GetDpiX(), upright.GetDpiY()) + ")");
+
+        std::cout << "\nNothing to say\n";
+        UCRasterDocument plain(8, 8);
+        std::vector<uint8_t> plainStack;
+        UCD::Reader plainReader;
+        Check(plain.SaveUCD(in("plain.ucd"), error) && plainReader.Open(in("plain.ucd"), error) &&
+                  plainReader.Decode(*plainReader.FindSections("LAYR").front(), plainStack, error) &&
+                  plainStack.size() == 20 + 4 + 26 + plain.GetLayer(0)->name.size(),
+              "an image with neither writes nothing after its layers " + error);
 
         std::cout << "\nWhat is not kept\n";
         PixelFX::FileIO::Save(PixelFX::PFXImage(Picture(3, VIPS_INTERPRETATION_sRGB, 0, 0, {})), in("bare.png"));

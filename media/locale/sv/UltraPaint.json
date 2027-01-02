@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Ny bild på {0} x {1}",
   "Next Tab": "Nästa flik",
   "No changes": "Inga ändringar",
+  "No lines of text or straight edges found to straighten the image by": "Inga textrader eller raka kanter hittades att räta upp bilden efter",
   "No options for this tool": "Inga alternativ för det här verktyget",
   "None of the {n} password given before opens this one.": {
     "one": "Inget av de {n} tidigare angivna lösenorden öppnar den här filen.",
@@ -329,6 +330,7 @@
   "Spacing": "Avstånd",
   "Square": "Fyrkantig",
   "Static toolbar - always the group's main tool": "Statiskt verktygsfält - alltid gruppens huvudverktyg",
+  "Straightened by {0}°": "Upprätad {0}°",
   "Strength %": "Styrka %",
   "Stylize": "Stilisera",
   "Subtract": "Subtrahera",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Det aktiva lagret är inte ett textlager",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Justeringarna visas på bilden men har inte verkställts ännu. Vill du verkställa dem?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Förstoringsglaset sitter i ett hörn av arbetsytan och flyttar till ett annat när pekaren kommer nära, så att det aldrig täcker platsen som markeras. Hårkorset lämnar mittpixeln fri: det är pixeln under pekaren.",
+  "The image is straight already": "Bilden är redan rak",
   "The last 20 images copied, to pick one from": "De 20 senast kopierade bilderna, för att välja en",
   "The last layer cannot be deleted": "Det sista lagret kan inte tas bort",
   "The overall lightness of every pixel": "Den totala ljusheten hos varje pixel",

@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Imatge nova de {0} x {1}",
   "Next Tab": "Pestanya següent",
   "No changes": "Sense canvis",
+  "No lines of text or straight edges found to straighten the image by": "No s'han trobat línies de text ni vores rectes per redreçar la imatge",
   "No options for this tool": "Aquesta eina no té opcions",
   "None of the {n} password given before opens this one.": {
     "one": "Cap de les {n} contrasenyes introduïdes abans no obre aquest fitxer.",
@@ -329,6 +330,7 @@
   "Spacing": "Espaiat",
   "Square": "Quadrat",
   "Static toolbar - always the group's main tool": "Barra d'eines estàtica - sempre l'eina principal del grup",
+  "Straightened by {0}°": "S'ha redreçat {0}°",
   "Strength %": "Intensitat %",
   "Stylize": "Estilitza",
   "Subtract": "Resta",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "La capa activa no és una capa de text",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Els ajustos es mostren a la imatge, però encara no s'han aplicat. Voleu aplicar-los?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "La lupa se situa en una cantonada del llenç i passa a una altra quan el punter s'hi acosta, de manera que mai no tapa el punt que s'està seleccionant. La creu deixa lliure el píxel central: aquest píxel és el que hi ha sota el punter.",
+  "The image is straight already": "La imatge ja està dreta",
   "The last 20 images copied, to pick one from": "Les 20 darreres imatges copiades, per triar-ne una",
   "The last layer cannot be deleted": "No es pot suprimir l'última capa",
   "The overall lightness of every pixel": "La lluminositat global de cada píxel",

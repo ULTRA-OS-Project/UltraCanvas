@@ -605,6 +605,7 @@ void UltraPaintWindow::BuildMenuBar() {
             M::Action(Tr("Rotate 90° Clockwise"), MenuIconPath("rotate-cw.svg"), [this]() { CmdRotate90(true); }),
             M::Action(Tr("Rotate 90° Counter-clockwise"), MenuIconPath("rotate-ccw.svg"), [this]() { CmdRotate90(false); }),
             M::Action(Tr("Rotate 180°"), MenuIconPath("rotate-180.svg"), [this]() { CommitTextEdit(); if (document) document->Rotate180(); }),
+            M::Action(Tr("Straighten"), MenuIconPath("straighten.svg"), [this]() { CmdStraighten(); }),
             M::Separator(),
             M::Action(Tr("Flatten Image"), MenuIconPath("flatten.svg"), [this]() { CmdFlatten(); }),
         })
@@ -706,7 +707,7 @@ namespace {
                 return { "flip-h", "flip-v", "|",
                          "layer-duplicate", "layer-up", "layer-down", "layer-merge" };
             case T::Crop:
-                return { "crop-selection", "|", "flip-h", "flip-v", "rotate-ccw", "rotate-cw", "rotate-180", "|",
+                return { "crop-selection", "|", "flip-h", "flip-v", "rotate-ccw", "rotate-cw", "rotate-180", "straighten", "|",
                          "scale", "canvas-size" };
             case T::Pencil: case T::Brush: case T::Airbrush: case T::Eyedropper:
             case T::Line: case T::Polyline: case T::Arrow: case T::Curve: case T::Rectangle: case T::Ellipse:
@@ -746,6 +747,7 @@ void UltraPaintWindow::BuildToolActions() {
     add("rotate-cw", Tr("Rotate 90° Clockwise"), Needs::Image, [this]() { CmdRotate90(true); });
     add("rotate-ccw", Tr("Rotate 90° Counter-clockwise"), Needs::Image, [this]() { CmdRotate90(false); });
     add("rotate-180", Tr("Rotate 180°"), Needs::Image, [this]() { CommitTextEdit(); if (document) document->Rotate180(); });
+    add("straighten", Tr("Straighten"), Needs::Image, [this]() { CmdStraighten(); });
     add("scale", Tr("Scale Image"), Needs::Image, [this]() { CmdScaleImage(); });
     add("canvas-size", Tr("Canvas Size"), Needs::Image, [this]() { CmdCanvasSize(); });
 
@@ -4048,6 +4050,34 @@ void UltraPaintWindow::CmdRotate90(bool clockwise) {
     if (!document) return;
     document->Rotate90(clockwise);
     surface->ZoomToFit();
+}
+
+void UltraPaintWindow::CmdStraighten() {
+    CommitTextEdit();
+    if (!document) return;
+#ifdef HAS_LIBVIPS
+    // Not into the pixels for good: an open adjustment shows itself again on
+    // the turned image.
+    LiftPreview();
+    const std::optional<double> skew = document->FindSkew();
+    // Less than this is a pixel and a half over a sheet at 200 dpi: every turn
+    // softens the picture a little, and that is not worth it.
+    constexpr double kLeastAngle = 0.05;
+    std::string result;
+    if (!skew) {
+        result = Tr("No lines of text or straight edges found to straighten the image by");
+    } else if (std::abs(*skew) < kLeastAngle) {
+        result = Tr("The image is straight already");
+    } else if (!document->Straighten(*skew)) {
+        result = TrF("{0} could not be applied", Tr("Straighten"));
+    } else {
+        result = TrF("Straightened by {0}°", std::round(std::abs(*skew) * 10.0) / 10.0);
+    }
+    SchedulePreviewRefresh();
+    if (statusHint) statusHint->SetText(result);
+#else
+    UltraCanvasDialogManager::ShowError(Tr("Filters need a build with libvips."), Tr("Straighten"), nullptr, window.get());
+#endif
 }
 
 void UltraPaintWindow::CmdFlatten() { CommitTextEdit(); if (document) document->FlattenImage(); }

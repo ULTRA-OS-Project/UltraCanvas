@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Nieuwe afbeelding van {0} x {1}",
   "Next Tab": "Volgend tabblad",
   "No changes": "Geen wijzigingen",
+  "No lines of text or straight edges found to straighten the image by": "Geen tekstregels of rechte randen gevonden om de afbeelding op recht te zetten",
   "No options for this tool": "Geen opties voor dit gereedschap",
   "None of the {n} password given before opens this one.": {
     "one": "Geen van de {n} eerder opgegeven wachtwoorden opent dit bestand.",
@@ -329,6 +330,7 @@
   "Spacing": "Afstand",
   "Square": "Vierkant",
   "Static toolbar - always the group's main tool": "Statische werkbalk - altijd het hoofdgereedschap van de groep",
+  "Straightened by {0}°": "{0}° rechtgezet",
   "Strength %": "Sterkte %",
   "Stylize": "Stileren",
   "Subtract": "Aftrekken",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "De actieve laag is geen tekstlaag",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "De aanpassingen worden op de afbeelding getoond, maar zijn nog niet toegepast. Toepassen?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Het vergrootglas staat in een hoek van het canvas en springt naar een andere hoek als de aanwijzer in de buurt komt, zodat het nooit de plek bedekt die wordt geselecteerd. Het dradenkruis laat de middelste pixel vrij: dat is de pixel onder de aanwijzer.",
+  "The image is straight already": "De afbeelding staat al recht",
   "The last 20 images copied, to pick one from": "De laatste 20 gekopieerde afbeeldingen, om er een te kiezen",
   "The last layer cannot be deleted": "De laatste laag kan niet worden verwijderd",
   "The overall lightness of every pixel": "De totale helderheid van elke pixel",

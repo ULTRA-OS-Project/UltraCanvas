@@ -215,6 +215,7 @@
   "New {0} x {1} image": "Gambar baru {0} x {1}",
   "Next Tab": "Tab Berikutnya",
   "No changes": "Tidak ada perubahan",
+  "No lines of text or straight edges found to straighten the image by": "Tidak ditemukan baris teks atau tepi lurus untuk meluruskan gambar",
   "No options for this tool": "Tidak ada opsi untuk alat ini",
   "None of the {n} password given before opens this one.": {
     "other": "Tidak satu pun dari {n} kata sandi yang dimasukkan sebelumnya dapat membuka file ini."
@@ -327,6 +328,7 @@
   "Spacing": "Jarak",
   "Square": "Persegi",
   "Static toolbar - always the group's main tool": "Bilah alat statis - selalu alat utama grup",
+  "Straightened by {0}°": "Diluruskan {0}°",
   "Strength %": "Intensitas %",
   "Stylize": "Stilisasi",
   "Subtract": "Kurangi",
@@ -348,6 +350,7 @@
   "The active layer is not a text layer": "Lapisan aktif bukan lapisan teks",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Penyesuaian ditampilkan pada gambar tetapi belum diterapkan. Terapkan?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Kaca pembesar berada di salah satu sudut kanvas dan berpindah ke sudut lain saat penunjuk mendekat, sehingga tidak pernah menutupi titik yang sedang dipilih. Garis silangnya membiarkan piksel tengah kosong: piksel itulah yang berada di bawah penunjuk.",
+  "The image is straight already": "Gambar sudah lurus",
   "The last 20 images copied, to pick one from": "20 gambar terakhir yang disalin, untuk memilih salah satunya",
   "The last layer cannot be deleted": "Lapisan terakhir tidak dapat dihapus",
   "The overall lightness of every pixel": "Kecerahan keseluruhan setiap piksel",

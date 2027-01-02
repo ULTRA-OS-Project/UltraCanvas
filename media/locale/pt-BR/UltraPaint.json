@@ -325,6 +325,8 @@
   "The active layer is hidden": "A camada ativa está oculta",
   "The active layer is locked": "A camada ativa está bloqueada",
   "The active layer is not a text layer": "A camada ativa não é uma camada de texto",
+  "The image is straight already": "A imagem já está alinhada",
+  "No lines of text or straight edges found to straighten the image by": "Nenhuma linha de texto ou borda reta encontrada para endireitar a imagem",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "A lupa fica em um canto da tela de pintura e passa para outro quando o ponteiro se aproxima, para nunca cobrir o ponto que está sendo selecionado. A mira deixa o pixel central livre: esse pixel é o que está sob o ponteiro.",
   "The last 20 images copied, to pick one from": "As últimas 20 imagens copiadas, para escolher uma",
   "The last layer cannot be deleted": "Não é possível excluir a última camada",

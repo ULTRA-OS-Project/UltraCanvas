@@ -218,6 +218,7 @@
   "New {0} x {1} image": "תמונה חדשה {0} x {1}",
   "Next Tab": "הכרטיסייה הבאה",
   "No changes": "אין שינויים",
+  "No lines of text or straight edges found to straighten the image by": "לא נמצאו שורות טקסט או קצוות ישרים שלפיהם אפשר ליישר את התמונה",
   "No options for this tool": "אין אפשרויות לכלי זה",
   "None of the {n} password given before opens this one.": {
     "one": "אף אחת מ-{n} הסיסמאות שהוזנו קודם אינה פותחת קובץ זה.",
@@ -333,6 +334,7 @@
   "Spacing": "ריווח",
   "Square": "ריבוע",
   "Static toolbar - always the group's main tool": "סרגל כלים קבוע - תמיד הכלי הראשי של הקבוצה",
+  "Straightened by {0}°": "יושר ב-{0}°",
   "Strength %": "עוצמה %",
   "Stylize": "סגנון",
   "Subtract": "חיסור",
@@ -354,6 +356,7 @@
   "The active layer is not a text layer": "השכבה הפעילה אינה שכבת טקסט",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "ההתאמות מוצגות על התמונה אך עדיין לא הוחלו. להחיל אותן?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "הזכוכית יושבת בפינה של בד הציור ועוברת לפינה אחרת כשהמצביע מתקרב אליה, כך שהיא לעולם אינה מסתירה את המקום הנבחר. הכוונת שלה משאירה את הפיקסל המרכזי גלוי: זה הפיקסל שמתחת למצביע.",
+  "The image is straight already": "התמונה כבר ישרה",
   "The last 20 images copied, to pick one from": "20 התמונות האחרונות שהועתקו, לבחירת אחת מהן",
   "The last layer cannot be deleted": "לא ניתן למחוק את השכבה האחרונה",
   "The overall lightness of every pixel": "הבהירות הכוללת של כל פיקסל",

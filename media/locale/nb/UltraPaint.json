@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Nytt bilde på {0} x {1}",
   "Next Tab": "Neste fane",
   "No changes": "Ingen endringer",
+  "No lines of text or straight edges found to straighten the image by": "Fant ingen tekstlinjer eller rette kanter å rette opp bildet etter",
   "No options for this tool": "Ingen alternativer for dette verktøyet",
   "None of the {n} password given before opens this one.": {
     "one": "Ingen av de {n} passordene som ble oppgitt tidligere, åpner denne filen.",
@@ -329,6 +330,7 @@
   "Spacing": "Avstand",
   "Square": "Firkantet",
   "Static toolbar - always the group's main tool": "Statisk verktøylinje - alltid gruppens hovedverktøy",
+  "Straightened by {0}°": "Rettet opp med {0}°",
   "Strength %": "Styrke %",
   "Stylize": "Stiliser",
   "Subtract": "Subtraher",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Det aktive laget er ikke et tekstlag",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Justeringene vises på bildet, men er ikke tatt i bruk ennå. Vil du bruke dem?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Forstørrelsesglasset sitter i et hjørne av lerretet og flytter til et annet når pekeren kommer nær det, slik at det aldri dekker stedet som velges. Trådkorset lar midtpikselen være fri: det er pikselen under pekeren.",
+  "The image is straight already": "Bildet er allerede rett",
   "The last 20 images copied, to pick one from": "De siste 20 kopierte bildene, for å velge ett",
   "The last layer cannot be deleted": "Det siste laget kan ikke slettes",
   "The overall lightness of every pixel": "Den samlede lysheten til hver piksel",

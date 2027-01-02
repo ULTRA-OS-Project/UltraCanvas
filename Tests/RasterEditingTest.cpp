@@ -1613,7 +1613,7 @@ static void TestLayeredUCD() {
     UCD::Header header;
     std::vector<uint8_t> thumbnail;
     CHECK(UCD::ReadHeaderAndThumbnail(path, header, thumbnail, err));
-    CHECK(header.descriptor == "UCBitmap" && header.versionMajor == 2 && header.versionMinor == 2);
+    CHECK(header.descriptor == "UCBitmap" && header.versionMajor == 2 && header.versionMinor == 3);
     CHECK(header.HasThumbnail() && header.ThumbnailIsPng() && !header.IsEncrypted());
     int tw = 0, th = 0;
     CHECK(PngSize(thumbnail, tw, th) && tw == 256 && th == 128);   // the longer side at 256

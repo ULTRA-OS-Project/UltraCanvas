@@ -215,6 +215,7 @@
   "New {0} x {1} image": "Ảnh mới {0} x {1}",
   "Next Tab": "Tab tiếp theo",
   "No changes": "Không có thay đổi",
+  "No lines of text or straight edges found to straighten the image by": "Không tìm thấy dòng chữ hoặc cạnh thẳng nào để làm thẳng ảnh",
   "No options for this tool": "Công cụ này không có tùy chọn",
   "None of the {n} password given before opens this one.": {
     "other": "Không mật khẩu nào trong {n} mật khẩu đã nhập trước đó mở được tệp này."
@@ -327,6 +328,7 @@
   "Spacing": "Khoảng cách",
   "Square": "Hình vuông",
   "Static toolbar - always the group's main tool": "Thanh công cụ cố định - luôn là công cụ chính của nhóm",
+  "Straightened by {0}°": "Đã làm thẳng {0}°",
   "Strength %": "Cường độ %",
   "Stylize": "Cách điệu",
   "Subtract": "Trừ",
@@ -348,6 +350,7 @@
   "The active layer is not a text layer": "Lớp hiện hoạt không phải lớp văn bản",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Các điều chỉnh đang hiển thị trên ảnh nhưng chưa được áp dụng. Áp dụng chúng?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Kính lúp nằm ở một góc khung vẽ và chuyển sang góc khác khi con trỏ đến gần, nên không bao giờ che chỗ đang chọn. Tâm ngắm để trống điểm ảnh ở giữa: đó là điểm ảnh dưới con trỏ.",
+  "The image is straight already": "Ảnh đã thẳng sẵn",
   "The last 20 images copied, to pick one from": "20 ảnh được sao chép gần nhất, để chọn một ảnh",
   "The last layer cannot be deleted": "Không thể xóa lớp cuối cùng",
   "The overall lightness of every pixel": "Độ sáng tổng thể của từng điểm ảnh",

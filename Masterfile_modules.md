@@ -2100,8 +2100,10 @@ engine; these classes hold the pixels being edited and hand them to it.
   `LoadFromFile/SaveToFile/SaveProject/LoadProject` (`.ucraster`),
   `GetDpiX/GetDpiY/SetDpi` and `GetColourProfile` (a file's resolution and ICC
   profile, kept from opening to saving),
-  `SaveUCD/LoadUCD` (`.ucd`, the UCD 2.1 layered image: layers, blend modes,
-  text layers as `UCTF` text frames, a PNG thumbnail; no libvips; password
+  `FindSkew/Straighten` (a page scanned askew, all layers turned upright),
+  `SaveUCD/LoadUCD` (`.ucd`, the UCD 2.3 layered image: layers, blend modes,
+  text layers as `UCTF` text frames, resolution and ICC profile, a PNG
+  thumbnail; no libvips; password
   protection with `SetUCDPassword` / `LoadUCD(path, error, password)` /
   `IsPasswordProtected`), and the
   `onPixelsChanged/onStructureChanged/onSelectionChanged/onStateChanged`

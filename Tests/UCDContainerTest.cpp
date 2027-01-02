@@ -103,8 +103,8 @@ static void TestWriterBytes() {
     Check(w.WriteToBuffer(file, err), "a container is written");
     Check(file.size() > 28 && file[0] == 0x89 && std::memcmp(&file[1], "UCBitmap", 8) == 0 &&
           file[9] == 0x0D && file[10] == 0x0A && file[11] == 0x1A, "the signature: guard, descriptor, CR LF, EOF");
-    Check(file[12] == 2 && file[13] == 2 && file[14] == 0 && file[15] == 1 && file[16] == 0,
-          "version 2.2, binary, deflate by default, no key source");
+    Check(file[12] == 2 && file[13] == 3 && file[14] == 0 && file[15] == 1 && file[16] == 0,
+          "version 2.3, binary, deflate by default, no key source");
     Check(file[17] == (UCD::FlagThumbnail | UCD::FlagThumbPng) && file[18] == 0 && file[19] == 0,
           "flags: a PNG thumbnail; reserved bytes zero");
     Check(U32At(file, 20) == thumb.size() && U32At(file, 24) == 0, "thumbnail length; no header extension");

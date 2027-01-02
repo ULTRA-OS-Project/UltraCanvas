@@ -217,6 +217,7 @@
   "New {0} x {1} image": "Nový obrázek {0} x {1}",
   "Next Tab": "Další karta",
   "No changes": "Žádné změny",
+  "No lines of text or straight edges found to straighten the image by": "Nenalezeny žádné řádky textu ani rovné hrany, podle kterých by šlo obrázek vyrovnat",
   "No options for this tool": "Tento nástroj nemá žádné možnosti",
   "None of the {n} password given before opens this one.": {
     "one": "Žádné z {n} dříve zadaných hesel tento soubor neotevře.",
@@ -332,6 +333,7 @@
   "Spacing": "Rozestup",
   "Square": "Čtverec",
   "Static toolbar - always the group's main tool": "Statická lišta – vždy hlavní nástroj skupiny",
+  "Straightened by {0}°": "Vyrovnáno o {0}°",
   "Strength %": "Síla %",
   "Stylize": "Stylizace",
   "Subtract": "Odečíst",
@@ -353,6 +355,7 @@
   "The active layer is not a text layer": "Aktivní vrstva není textová",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Úpravy jsou na obrázku vidět, ale ještě nebyly použity. Použít je?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Lupa je v rohu plátna a přesune se do jiného, když se k ní přiblíží ukazatel, takže nikdy nezakryje vybírané místo. Její nitkový kříž nechává středový pixel volný: to je pixel pod ukazatelem.",
+  "The image is straight already": "Obrázek už je rovný",
   "The last 20 images copied, to pick one from": "Posledních 20 zkopírovaných obrázků k výběru",
   "The last layer cannot be deleted": "Poslední vrstvu nelze odstranit",
   "The overall lightness of every pixel": "Celková světlost každého pixelu",

@@ -63,7 +63,7 @@ constexpr size_t  kFixedHeaderSize   = 28;
 constexpr size_t  kSectionHeaderSize = 12;
 constexpr size_t  kPreambleSize      = 8;
 constexpr uint8_t kVersionMajor      = 2;
-constexpr uint8_t kVersionMinor      = 2;
+constexpr uint8_t kVersionMinor      = 3;
 // Reader::Unlock's error for a wrong password - what a caller compares
 // against to ask again rather than report a damaged file.
 inline constexpr const char* kWrongPassword = "The password is not right";

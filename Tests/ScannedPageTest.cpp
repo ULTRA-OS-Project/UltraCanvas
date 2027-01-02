@@ -2,7 +2,8 @@
 // What happens to a page after the scanner has handed it over: it becomes a
 // picture (ScannedImageToPixmap, ScannedImageToPixelFX), and PixelFX finds out
 // how it lies - askew (Page::FindSkew, Straighten, Resample::Deskew) and where
-// (Page::FindBounds, CropToBounds).
+// (Page::FindBounds, CropToBounds). UCRasterDocument::Straighten, which
+// UltraPaint's Image > Straighten is, does it to an image with layers.
 //
 // The pages are drawn here, out of letters made up as they go, so there is no
 // font and no file to depend on and the right answer is known to the pixel.
@@ -13,11 +14,14 @@
 #include "IODeviceManager/UltraCanvasIODeviceScannerImage.h"
 #include "PixelFX/PixelFX.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasRasterDocument.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -349,6 +353,76 @@ void TestFromTheScanner() {
 
 }  // namespace
 
+void TestStraighteningAnImage() {
+    std::cout << "\nAn image with layers\n";
+    Dice dice;
+    auto page = std::make_shared<UCRasterLayer>();
+    page->FromPixelFX(Page::Straighten(Letter(dice).Picture(), -4.0));
+    const int width = page->GetWidth(), height = page->GetHeight();
+    UCRasterDocument document(width, height);
+    document.ReplaceLayer(0, page, "Scan");
+    // A stamp on a layer of its own, half see-through, with black hidden in
+    // what is transparent around it; and an empty layer.
+    auto stamp = std::make_shared<UCRasterLayer>(width, height, RasterPixel(0, 0, 0, 0), "Stamp");
+    const int stampX = width - 220, stampY = height / 2 - 60;
+    for (int y = stampY; y < stampY + 120; ++y) {
+        for (int x = stampX; x < stampX + 120; ++x) stamp->SetPixel(x, y, RasterPixel(220, 40, 40, 128));
+    }
+    document.AddLayer(stamp);
+    document.AddLayer();
+    document.SetDpi(150);
+    document.GetSelection().SelectAll();
+    document.CommitSelectionChange();
+
+    const std::optional<double> skew = document.FindSkew();
+    Check(skew && std::abs(*skew - 4.0) < 0.1, "its angle is found: " + (skew ? Number(*skew) : "none"));
+    Check(skew && document.Straighten(*skew), "it is straightened");
+    const std::optional<double> left = document.FindSkew();
+    Check(left && std::abs(*left) < 0.05, "and straight then: " + (left ? Number(*left) : "none"));
+    Check(document.GetWidth() == width && document.GetHeight() == height && document.GetDpiX() == 150.0,
+          "at the same size and resolution");
+    Check(!document.GetSelection().IsActive(), "the selection, which was for the old pixels, is gone");
+
+    const auto turnedPage = document.GetLayer(0), turnedStamp = document.GetLayer(1), empty = document.GetLayer(2);
+    const RasterPixel corner = turnedPage->GetPixel(2, 2);
+    Check(turnedPage->IsFullyOpaque() && std::abs(corner.r - 245) <= 3, "the page's corners are paper");
+    Check(turnedStamp->GetPixel(2, 2).a == 0 && empty->GetOpaqueBounds().width == 0,
+          "what was transparent stays transparent");
+    // The stamp's middle, turned 4 degrees anticlockwise about the image's.
+    const double dx = stampX + 60 - width / 2.0, dy = stampY + 60 - height / 2.0, turn = 4.0 * 3.14159265358979 / 180.0;
+    const int atX = static_cast<int>(std::lround(width / 2.0 + dx * std::cos(turn) + dy * std::sin(turn)));
+    const int atY = static_cast<int>(std::lround(height / 2.0 - dx * std::sin(turn) + dy * std::cos(turn)));
+    const RasterPixel middle = turnedStamp->GetPixel(atX, atY), before = turnedStamp->GetPixel(atX - 68, atY);
+    Check(middle.a == 128 && middle.r == 220 && middle.g == 40, "the stamp moved with the page");
+    Check(before.a == 0, "and ends where it should");
+    bool clean = true;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            const RasterPixel p = turnedStamp->GetPixel(x, y);
+            if (p.a > 24 && (std::abs(p.r - 220) > 12 || std::abs(p.g - 40) > 12)) clean = false;
+        }
+    }
+    Check(clean, "with no dark edge from what was hidden around it");
+
+    document.Undo();
+    Check(document.GetLayer(0) == page && document.GetLayer(1) == stamp && document.GetSelection().IsActive(),
+          "one undo brings back the layers and the selection");
+    document.Redo();
+    Check(document.GetLayer(0) == turnedPage && !document.GetSelection().IsActive(), "and redo turns it again");
+
+    Canvas scene(900, 700, 128);
+    Photo(scene, 0, 0, 900, 700, dice);
+    auto photo = std::make_shared<UCRasterLayer>();
+    photo->FromPixelFX(scene.Picture());
+    UCRasterDocument picture(900, 700);
+    picture.ReplaceLayer(0, photo, "Photo");
+    Check(!picture.FindSkew(), "a photo gives no angle");
+    const std::string undo = picture.GetUndoLabel();
+    Check(!picture.Straighten(0.0) && !picture.Straighten(std::nan("")) && picture.GetLayer(0) == photo &&
+              picture.GetUndoLabel() == undo,
+          "and no angle changes nothing");
+}
+
 int main() {
     std::cout << "Scanned page tests\n==================\n";
     if (!UCImageRaster::InitializeImageSubsysterm("ScannedPageTest")) {
@@ -359,6 +433,7 @@ int main() {
         TestSkew();
         TestNoSkewToFind();
         TestStraightening();
+        TestStraighteningAnImage();
         TestBounds();
         TestNothingToCutOff();
         TestFromTheScanner();

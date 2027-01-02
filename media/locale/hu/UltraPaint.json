@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Új {0} x {1} méretű kép",
   "Next Tab": "Következő lap",
   "No changes": "Nincs módosítás",
+  "No lines of text or straight edges found to straighten the image by": "Nem található szövegsor vagy egyenes él, amely alapján a kép kiegyenesíthető",
   "No options for this tool": "Ennek az eszköznek nincsenek beállításai",
   "None of the {n} password given before opens this one.": {
     "one": "A korábban megadott {n} jelszó egyike sem nyitja meg ezt a fájlt.",
@@ -329,6 +330,7 @@
   "Spacing": "Térköz",
   "Square": "Négyzet",
   "Static toolbar - always the group's main tool": "Rögzített eszköztár - mindig a csoport fő eszköze",
+  "Straightened by {0}°": "Kiegyenesítve: {0}°",
   "Strength %": "Erősség %",
   "Stylize": "Stilizálás",
   "Subtract": "Kivonás",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Az aktív réteg nem szövegréteg",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "A korrekciók látszanak a képen, de még nincsenek alkalmazva. Alkalmazza őket?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "A nagyító a vászon egyik sarkában ül, és átkerül egy másikba, ha a mutató a közelébe ér, így soha nem takarja el a kijelölt helyet. A szálkereszt szabadon hagyja a középső képpontot: ez a mutató alatti képpont.",
+  "The image is straight already": "A kép már egyenes",
   "The last 20 images copied, to pick one from": "Az utoljára másolt 20 kép, hogy kiválaszthasson egyet",
   "The last layer cannot be deleted": "Az utolsó réteg nem törölhető",
   "The overall lightness of every pixel": "Minden képpont teljes világossága",

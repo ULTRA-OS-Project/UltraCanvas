@@ -215,6 +215,7 @@
   "New {0} x {1} image": "새 {0} x {1} 이미지",
   "Next Tab": "다음 탭",
   "No changes": "변경 없음",
+  "No lines of text or straight edges found to straighten the image by": "이미지의 기울기를 보정할 기준이 되는 글줄이나 직선 가장자리를 찾지 못했습니다",
   "No options for this tool": "이 도구에는 옵션이 없습니다",
   "None of the {n} password given before opens this one.": {
     "other": "이전에 입력한 암호 {n}개 중 어느 것으로도 이 파일을 열 수 없습니다."
@@ -327,6 +328,7 @@
   "Spacing": "간격",
   "Square": "사각형",
   "Static toolbar - always the group's main tool": "고정 도구 모음 - 항상 그룹의 기본 도구",
+  "Straightened by {0}°": "기울기를 {0}° 보정했습니다",
   "Strength %": "강도 %",
   "Stylize": "스타일화",
   "Subtract": "빼기",
@@ -348,6 +350,7 @@
   "The active layer is not a text layer": "활성 레이어가 텍스트 레이어가 아닙니다",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "조정이 그림에 표시되어 있지만 아직 적용되지 않았습니다. 적용하시겠습니까?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "돋보기는 캔버스의 한쪽 모서리에 있다가 포인터가 가까이 오면 다른 모서리로 옮겨 가므로, 선택 중인 지점을 가리지 않습니다. 십자선은 가운데 픽셀을 비워 두며, 그 픽셀이 포인터 아래에 있는 픽셀입니다.",
+  "The image is straight already": "이미지가 이미 똑바릅니다",
   "The last 20 images copied, to pick one from": "마지막으로 복사한 이미지 20개 중에서 선택",
   "The last layer cannot be deleted": "마지막 레이어는 삭제할 수 없습니다",
   "The overall lightness of every pixel": "모든 픽셀의 전체 밝기",

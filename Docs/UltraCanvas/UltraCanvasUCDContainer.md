@@ -40,7 +40,7 @@ std::string error;
 if (!writer.WriteToFile(path, error)) { /* the file that was there is untouched */ }
 ```
 
-- The header is version **2.2**, binary body, deflate by default, key source
+- The header is version **2.3**, binary body, deflate by default, key source
   none (password, with `SetPassword`); the thumbnail flags say PNG.
 - Sections are written in the order added, after an `INDX` that lists each
   one's type, offset, stored and whole length.

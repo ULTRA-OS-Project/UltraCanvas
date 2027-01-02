@@ -215,6 +215,7 @@
   "New {0} x {1} image": "รูปภาพใหม่ {0} x {1}",
   "Next Tab": "แท็บถัดไป",
   "No changes": "ไม่มีการเปลี่ยนแปลง",
+  "No lines of text or straight edges found to straighten the image by": "ไม่พบบรรทัดข้อความหรือขอบตรงที่ใช้ปรับรูปภาพให้ตรงได้",
   "No options for this tool": "ไม่มีตัวเลือกสำหรับเครื่องมือนี้",
   "None of the {n} password given before opens this one.": {
     "other": "รหัสผ่าน {n} รายการที่ป้อนไว้ก่อนหน้าไม่มีรายการใดเปิดไฟล์นี้ได้"
@@ -327,6 +328,7 @@
   "Spacing": "ระยะห่าง",
   "Square": "สี่เหลี่ยมจัตุรัส",
   "Static toolbar - always the group's main tool": "แถบเครื่องมือแบบคงที่ - เครื่องมือหลักของกลุ่มเสมอ",
+  "Straightened by {0}°": "ปรับให้ตรง {0}° แล้ว",
   "Strength %": "ความเข้ม %",
   "Stylize": "สไตไลซ์",
   "Subtract": "ลบออก",
@@ -348,6 +350,7 @@
   "The active layer is not a text layer": "เลเยอร์ที่ใช้งานอยู่ไม่ใช่เลเยอร์ข้อความ",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "การปรับแต่งแสดงอยู่บนรูปภาพแต่ยังไม่ได้นำไปใช้ นำไปใช้หรือไม่",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "แว่นขยายอยู่ที่มุมหนึ่งของผืนผ้าใบ และย้ายไปมุมอื่นเมื่อตัวชี้เข้าใกล้ จึงไม่บังจุดที่กำลังเลือก เส้นเล็งเว้นพิกเซลกลางไว้ให้เห็นชัด: พิกเซลนั้นคือพิกเซลที่อยู่ใต้ตัวชี้",
+  "The image is straight already": "รูปภาพตรงอยู่แล้ว",
   "The last 20 images copied, to pick one from": "รูปภาพ 20 รูปล่าสุดที่คัดลอก เพื่อเลือกหนึ่งรูป",
   "The last layer cannot be deleted": "ลบเลเยอร์สุดท้ายไม่ได้",
   "The overall lightness of every pixel": "ความสว่างโดยรวมของทุกพิกเซล",

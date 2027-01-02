@@ -218,6 +218,7 @@
   "New {0} x {1} image": "Nowy obraz {0} x {1}",
   "Next Tab": "Następna karta",
   "No changes": "Brak zmian",
+  "No lines of text or straight edges found to straighten the image by": "Nie znaleziono wierszy tekstu ani prostych krawędzi, według których można wyprostować obraz",
   "No options for this tool": "To narzędzie nie ma opcji",
   "None of the {n} password given before opens this one.": {
     "one": "Żadne z {n} wcześniej podanych haseł nie otwiera tego pliku.",
@@ -333,6 +334,7 @@
   "Spacing": "Odstęp",
   "Square": "Kwadrat",
   "Static toolbar - always the group's main tool": "Pasek statyczny — zawsze główne narzędzie grupy",
+  "Straightened by {0}°": "Wyprostowano o {0}°",
   "Strength %": "Siła %",
   "Stylize": "Stylizacja",
   "Subtract": "Odejmowanie",
@@ -354,6 +356,7 @@
   "The active layer is not a text layer": "Aktywna warstwa nie jest warstwą tekstową",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Korekcje są widoczne na obrazie, ale nie zostały jeszcze zastosowane. Zastosować je?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Lupa znajduje się w rogu płótna i przenosi się do innego, gdy zbliża się do niej wskaźnik, więc nigdy nie zasłania zaznaczanego miejsca. Jej celownik pozostawia środkowy piksel odsłonięty: to piksel pod wskaźnikiem.",
+  "The image is straight already": "Obraz jest już prosty",
   "The last 20 images copied, to pick one from": "Ostatnie 20 skopiowanych obrazów do wyboru",
   "The last layer cannot be deleted": "Nie można usunąć ostatniej warstwy",
   "The overall lightness of every pixel": "Ogólna jasność każdego piksela",

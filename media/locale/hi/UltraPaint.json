@@ -216,6 +216,7 @@
   "New {0} x {1} image": "नई {0} x {1} छवि",
   "Next Tab": "अगला टैब",
   "No changes": "कोई परिवर्तन नहीं",
+  "No lines of text or straight edges found to straighten the image by": "छवि को सीधा करने के लिए टेक्स्ट की कोई पंक्ति या सीधा किनारा नहीं मिला",
   "No options for this tool": "इस टूल के लिए कोई विकल्प नहीं",
   "None of the {n} password given before opens this one.": {
     "one": "पहले दिए गए {n} पासवर्ड में से कोई भी इसे नहीं खोलता।",
@@ -329,6 +330,7 @@
   "Spacing": "अंतराल",
   "Square": "वर्ग",
   "Static toolbar - always the group's main tool": "स्थिर टूलबार - हमेशा समूह का मुख्य टूल",
+  "Straightened by {0}°": "{0}° सीधा किया गया",
   "Strength %": "तीव्रता %",
   "Stylize": "स्टाइलाइज़",
   "Subtract": "घटाव",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "सक्रिय लेयर टेक्स्ट लेयर नहीं है",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "समायोजन तस्वीर पर दिखाए गए हैं, लेकिन अभी लागू नहीं हुए हैं। उन्हें लागू करें?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "लेंस कैनवास के एक कोने में रहता है और पॉइंटर पास आने पर दूसरे कोने में चला जाता है, ताकि वह चुनी जा रही जगह को कभी न ढके। इसका क्रॉसहेयर बीच के पिक्सेल को खाली छोड़ता है: वही पिक्सेल पॉइंटर के नीचे है।",
+  "The image is straight already": "छवि पहले से सीधी है",
   "The last 20 images copied, to pick one from": "पिछली 20 कॉपी की गई छवियाँ, उनमें से एक चुनने के लिए",
   "The last layer cannot be deleted": "अंतिम लेयर हटाई नहीं जा सकती",
   "The overall lightness of every pixel": "हर पिक्सेल का समग्र हल्कापन",

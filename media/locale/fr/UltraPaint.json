@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Nouvelle image {0} x {1}",
   "Next Tab": "Onglet suivant",
   "No changes": "Aucune modification",
+  "No lines of text or straight edges found to straighten the image by": "Aucune ligne de texte ni aucun bord droit trouvé pour redresser l'image",
   "No options for this tool": "Aucune option pour cet outil",
   "None of the {n} password given before opens this one.": {
     "one": "Aucun des {n} mots de passe saisis précédemment n'ouvre celui-ci.",
@@ -329,6 +330,7 @@
   "Spacing": "Espacement",
   "Square": "Carré",
   "Static toolbar - always the group's main tool": "Barre d'outils statique - toujours l'outil principal du groupe",
+  "Straightened by {0}°": "Image redressée de {0}°",
   "Strength %": "Intensité %",
   "Stylize": "Styliser",
   "Subtract": "Soustraction",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Le calque actif n'est pas un calque de texte",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Les réglages sont affichés sur l'image mais pas encore appliqués. Les appliquer ?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "La loupe se place dans un coin du canevas et passe dans un autre quand le pointeur s'en approche, afin de ne jamais couvrir l'endroit sélectionné. Son réticule laisse le pixel central dégagé : c'est le pixel situé sous le pointeur.",
+  "The image is straight already": "L'image est déjà droite",
   "The last 20 images copied, to pick one from": "Les 20 dernières images copiées, pour en choisir une",
   "The last layer cannot be deleted": "Le dernier calque ne peut pas être supprimé",
   "The overall lightness of every pixel": "La clarté globale de chaque pixel",

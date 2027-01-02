@@ -218,6 +218,7 @@
   "New {0} x {1} image": "Новое изображение {0} x {1}",
   "Next Tab": "Следующая вкладка",
   "No changes": "Нет изменений",
+  "No lines of text or straight edges found to straighten the image by": "Не найдены строки текста или прямые края, по которым можно выровнять изображение",
   "No options for this tool": "У этого инструмента нет параметров",
   "None of the {n} password given before opens this one.": {
     "one": "Ни один из {n} введённых ранее паролей не открывает этот файл.",
@@ -333,6 +334,7 @@
   "Spacing": "Интервал",
   "Square": "Квадрат",
   "Static toolbar - always the group's main tool": "Статичная панель — всегда основной инструмент группы",
+  "Straightened by {0}°": "Наклон исправлен на {0}°",
   "Strength %": "Интенсивность, %",
   "Stylize": "Стилизация",
   "Subtract": "Вычитание",
@@ -354,6 +356,7 @@
   "The active layer is not a text layer": "Активный слой не текстовый",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Коррекции показаны на изображении, но ещё не применены. Применить их?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Лупа находится в углу холста и перемещается в другой угол, когда к ней приближается указатель, поэтому никогда не закрывает выделяемое место. Перекрестие оставляет центральный пиксель открытым: это пиксель под указателем.",
+  "The image is straight already": "Изображение уже выровнено",
   "The last 20 images copied, to pick one from": "Последние 20 скопированных изображений, чтобы выбрать одно",
   "The last layer cannot be deleted": "Последний слой нельзя удалить",
   "The overall lightness of every pixel": "Общая яркость каждого пикселя",

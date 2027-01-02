@@ -218,6 +218,7 @@
   "New {0} x {1} image": "Нове зображення {0} x {1}",
   "Next Tab": "Наступна вкладка",
   "No changes": "Немає змін",
+  "No lines of text or straight edges found to straighten the image by": "Не знайдено рядків тексту або прямих країв, за якими можна вирівняти зображення",
   "No options for this tool": "Цей інструмент не має параметрів",
   "None of the {n} password given before opens this one.": {
     "one": "Жоден із {n} введених раніше паролів не відкриває цей файл.",
@@ -333,6 +334,7 @@
   "Spacing": "Інтервал",
   "Square": "Квадрат",
   "Static toolbar - always the group's main tool": "Статична панель — завжди основний інструмент групи",
+  "Straightened by {0}°": "Нахил виправлено на {0}°",
   "Strength %": "Інтенсивність, %",
   "Stylize": "Стилізація",
   "Subtract": "Віднімання",
@@ -354,6 +356,7 @@
   "The active layer is not a text layer": "Активний шар не текстовий",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Корекції показано на зображенні, але ще не застосовано. Застосувати їх?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Лупа розташована в куті полотна й переміщується в інший кут, коли до неї наближається вказівник, тож ніколи не закриває місце, що виділяється. Перехрестя залишає центральний піксель відкритим: це піксель під вказівником.",
+  "The image is straight already": "Зображення вже рівне",
   "The last 20 images copied, to pick one from": "Останні 20 скопійованих зображень, щоб вибрати одне",
   "The last layer cannot be deleted": "Останній шар не можна видалити",
   "The overall lightness of every pixel": "Загальна яскравість кожного пікселя",

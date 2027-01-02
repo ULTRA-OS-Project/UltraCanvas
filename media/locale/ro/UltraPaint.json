@@ -217,6 +217,7 @@
   "New {0} x {1} image": "Imagine nouă {0} x {1}",
   "Next Tab": "Fila următoare",
   "No changes": "Nicio modificare",
+  "No lines of text or straight edges found to straighten the image by": "Nu s-au găsit rânduri de text sau margini drepte după care să fie îndreptată imaginea",
   "No options for this tool": "Nicio opțiune pentru acest instrument",
   "None of the {n} password given before opens this one.": {
     "one": "Niciuna dintre cele {n} de parole introduse anterior nu deschide acest fișier.",
@@ -331,6 +332,7 @@
   "Spacing": "Spațiere",
   "Square": "Pătrat",
   "Static toolbar - always the group's main tool": "Bară de instrumente statică - mereu instrumentul principal al grupului",
+  "Straightened by {0}°": "Îndreptată cu {0}°",
   "Strength %": "Intensitate %",
   "Stylize": "Stilizare",
   "Subtract": "Scădere",
@@ -352,6 +354,7 @@
   "The active layer is not a text layer": "Stratul activ nu este un strat de text",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Ajustările sunt afișate pe imagine, dar nu au fost aplicate încă. Le aplicați?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Lupa stă într-un colț al pânzei și se mută în altul când indicatorul se apropie, astfel încât nu acoperă niciodată locul selectat. Crucea ei lasă liber pixelul central: acela este pixelul de sub indicator.",
+  "The image is straight already": "Imaginea este deja dreaptă",
   "The last 20 images copied, to pick one from": "Ultimele 20 de imagini copiate, pentru a alege una",
   "The last layer cannot be deleted": "Ultimul strat nu poate fi șters",
   "The overall lightness of every pixel": "Luminozitatea generală a fiecărui pixel",

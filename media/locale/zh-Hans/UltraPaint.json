@@ -215,6 +215,7 @@
   "New {0} x {1} image": "新建 {0} x {1} 图像",
   "Next Tab": "下一个标签页",
   "No changes": "无更改",
+  "No lines of text or straight edges found to straighten the image by": "未找到可用于拉直图像的文字行或直边",
   "No options for this tool": "此工具没有选项",
   "None of the {n} password given before opens this one.": {
     "other": "之前输入的 {n} 个密码都无法打开此文件。"
@@ -327,6 +328,7 @@
   "Spacing": "间距",
   "Square": "方形",
   "Static toolbar - always the group's main tool": "静态工具栏 - 始终显示组的主工具",
+  "Straightened by {0}°": "已拉直 {0}°",
   "Strength %": "强度 %",
   "Stylize": "风格化",
   "Subtract": "减去",
@@ -348,6 +350,7 @@
   "The active layer is not a text layer": "当前图层不是文字图层",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "调整已显示在图片上，但尚未应用。要应用吗？",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "放大镜位于画布的一角，指针靠近时会移到另一角，因此不会遮住正在选择的位置。十字线中心的像素留空：该像素就是指针下方的像素。",
+  "The image is straight already": "图像已经是正的",
   "The last 20 images copied, to pick one from": "最近复制的 20 张图像，从中选择一张",
   "The last layer cannot be deleted": "无法删除最后一个图层",
   "The overall lightness of every pixel": "每个像素的整体明度",

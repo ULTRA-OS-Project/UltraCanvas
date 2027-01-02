@@ -19,8 +19,8 @@
 // their pixels as the text draws them - layer attributes, moving them in the
 // stack, duplicating, a canvas resize or crop (the box moves along) - and
 // become bitmaps at the first change that does not: a pixel edit on one
-// (whose undo makes it text again), Merge Down, Flatten, scaling, flipping
-// and rotating. Rendering the text is not the document's job: a host renders
+// (whose undo makes it text again), Merge Down, Flatten, scaling, flipping,
+// rotating and straightening. Rendering the text is not the document's job: a host renders
 // a text layer with RenderTextLayer (UltraCanvasRasterText.h) and puts it in
 // with AddLayer or ReplaceLayer.
 // Author: UltraCanvas Framework
@@ -34,6 +34,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -108,9 +109,9 @@ public:
 
     // ===== RESOLUTION AND COLOUR PROFILE =====
     // Dots per inch, which make a picture's size on paper: taken from the file
-    // opened, written into the one saved (a picture file or a *.ucraster; a
-    // *.ucd does not hold them). 0 when the file states none. Scaling keeps
-    // them, as it does in other programs: twice the pixels are twice the size.
+    // opened, written into the one saved (a picture file, a *.ucd or a
+    // *.ucraster). 0 when the file states none. Scaling keeps them, as it does
+    // in other programs: twice the pixels are twice the size.
     double GetDpiX() const { return dpiX; }
     double GetDpiY() const { return dpiY; }
     // Values that are no resolution (0, negative) take it off. Marks the
@@ -191,6 +192,18 @@ public:
     void FlipVertical();
     void Rotate90(bool clockwise);
     void Rotate180();
+    // How many degrees the picture - a scanned or photographed page - lies
+    // turned clockwise, at most 15 either way, by its lines of text, rules and
+    // edges. Nothing when it has none to go by, as most photos, and in a build
+    // without libvips.
+    std::optional<double> FindSkew() const;
+    // Turns every layer `degrees` anticlockwise about the middle of the
+    // canvas, which keeps its size: Straighten(*FindSkew()) sets a page
+    // upright. What comes into view at the corners takes the colour of the
+    // paper on an opaque layer and is transparent on any other. The selection
+    // is cleared. False, and nothing changed, for no angle, when a layer could
+    // not be turned, and in a build without libvips.
+    bool Straighten(double degrees);
 
     // ===== PIXEL EDITS =====
     // Bracket a pixel change of `rect` on `layerIndex` (clipped to the
@@ -305,12 +318,12 @@ public:
     // another machine changes nothing until the text is edited.
     bool SaveProject(const std::string& path, std::string& error);
     bool LoadProject(const std::string& path, std::string& error);
-    // Layered UltraCanvas document (*.ucd): the UCD 2.1 layered image
+    // Layered UltraCanvas document (*.ucd): the UCD layered image
     // (Docs/UltraCanvas/UCD-FileFormat-v2.md, section 4.7) - descriptor
     // UCBitmap, a LAYR layer stack, each layer's pixels as a raw RGBA BMAP,
     // each text layer's words as a UCTF text frame (its box, default font and
-    // the rich text as an OpenDocument text), and a PNG thumbnail of the
-    // composite for filers. Keeps everything a project keeps; needs no
+    // the rich text as an OpenDocument text), the resolution and the colour
+    // profile, and a PNG thumbnail of the composite for filers. Keeps everything a project keeps; needs no
     // libvips. LoadUCD also opens a UCBitmap file without a layer stack, as
     // one layer.
     bool SaveUCD(const std::string& path, std::string& error);

@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Nueva imagen de {0} x {1}",
   "Next Tab": "Pestaña siguiente",
   "No changes": "Sin cambios",
+  "No lines of text or straight edges found to straighten the image by": "No se encontraron líneas de texto ni bordes rectos para enderezar la imagen",
   "No options for this tool": "No hay opciones para esta herramienta",
   "None of the {n} password given before opens this one.": {
     "one": "Ninguna de las {n} contraseñas introducidas antes abre este archivo.",
@@ -329,6 +330,7 @@
   "Spacing": "Espaciado",
   "Square": "Cuadrado",
   "Static toolbar - always the group's main tool": "Barra de herramientas fija - siempre la herramienta principal del grupo",
+  "Straightened by {0}°": "Enderezada {0}°",
   "Strength %": "Intensidad %",
   "Stylize": "Estilizar",
   "Subtract": "Restar",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "La capa activa no es una capa de texto",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Los ajustes se muestran en la imagen, pero aún no se han aplicado. ¿Aplicarlos?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "La lupa se sitúa en una esquina del lienzo y pasa a otra cuando el puntero se acerca, para no tapar nunca el punto que se está seleccionando. Su cruz deja libre el píxel central: ese píxel es el que está bajo el puntero.",
+  "The image is straight already": "La imagen ya está recta",
   "The last 20 images copied, to pick one from": "Las últimas 20 imágenes copiadas, para elegir una",
   "The last layer cannot be deleted": "No se puede eliminar la última capa",
   "The overall lightness of every pixel": "La luminosidad general de cada píxel",

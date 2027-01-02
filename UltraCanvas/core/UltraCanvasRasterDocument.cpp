@@ -606,6 +606,47 @@ void UCRasterDocument::Rotate180() {
     EndStructuralUndo();
 }
 
+std::optional<double> UCRasterDocument::FindSkew() const {
+#ifdef HAS_LIBVIPS
+    try {
+        if (const auto flat = Flatten()) {
+            const PixelFX::Page::Skew skew = PixelFX::Page::FindSkew(flat->ToPixelFX());
+            if (skew.found) return skew.angle;
+        }
+    } catch (const std::exception&) {
+        // no angle to give
+    }
+#endif
+    return std::nullopt;
+}
+
+bool UCRasterDocument::Straighten(double degrees) {
+    if (!IsValid() || !std::isfinite(degrees) || degrees == 0.0) return false;
+#ifdef HAS_LIBVIPS
+    std::vector<std::shared_ptr<UCRasterLayer>> next;
+    try {
+        for (const auto& l : layers) {
+            auto turned = l->Clone();
+            if (!turned->FromPixelFX(PixelFX::Page::Straighten(l->ToPixelFX(), degrees, !l->IsFullyOpaque())) ||
+                turned->GetWidth() != width || turned->GetHeight() != height) {
+                return false;
+            }
+            next.push_back(turned);
+        }
+    } catch (const std::exception&) {
+        return false;
+    }
+    BeginStructuralUndo(Tr("Straighten"));
+    layers.swap(next);
+    selection.Resize(width, height);
+    InvalidateComposite();
+    EndStructuralUndo();
+    return true;
+#else
+    return false;
+#endif
+}
+
 // ===========================================================================
 // PIXEL EDITS
 // ===========================================================================
@@ -1600,6 +1641,39 @@ namespace {
     }
 }
 
+namespace {
+    // What the picture says beside its pixels, after the last layer of the
+    // stack, where a reader of 2.2 and before stops (spec 4.7.1). Nothing when
+    // it says nothing.
+    void AppendPictureProperties(UCD::ByteWriter& stack, double dpiX, double dpiY,
+                                 const std::vector<uint8_t>& profile) {
+        const bool sized = IsResolution(dpiX) && IsResolution(dpiY);
+        if (!sized && profile.empty()) return;
+        std::vector<uint8_t> record;
+        UCD::ByteWriter r(record);
+        r.F64(sized ? dpiX : 0.0);
+        r.F64(sized ? dpiY : 0.0);
+        r.U32(static_cast<uint32_t>(profile.size()));
+        r.Bytes(profile.data(), profile.size());
+        stack.U32(static_cast<uint32_t>(record.size()));
+        stack.Bytes(record.data(), record.size());
+    }
+
+    // `stack` after its last layer. The picture opens without them rather than
+    // not at all when they are damaged.
+    void ReadPictureProperties(UCD::ByteReader& stack, double& dpiX, double& dpiY, std::vector<uint8_t>& profile) {
+        uint32_t length = 0, profileSize = 0;
+        double x = 0.0, y = 0.0;
+        if (stack.Remaining() == 0 || !stack.U32(length) || length > stack.Remaining()) return;
+        UCD::ByteReader r(stack.Here(), length);
+        if (!r.F64(x) || !r.F64(y)) return;
+        if (IsResolution(x) && IsResolution(y)) { dpiX = x; dpiY = y; }
+        if (r.U32(profileSize) && profileSize <= r.Remaining() && IsRgbProfile(r.Here(), profileSize)) {
+            profile.assign(r.Here(), r.Here() + profileSize);
+        }
+    }
+}
+
 bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) const {
     if (width > kMaxUCDSide || height > kMaxUCDSide) {
         error = Tr("An UltraCanvas document holds images up to 65535 pixels on a side");
@@ -1648,6 +1722,7 @@ bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) con
         s.U32(static_cast<uint32_t>(record.size()));
         s.Bytes(record.data(), record.size());
     }
+    AppendPictureProperties(s, dpiX, dpiY, colourProfile);
 
     UCD::Writer writer("UCBitmap");
     const bool hidePreview = ucdPassword && ucdHidePreview;
@@ -1693,6 +1768,8 @@ bool UCRasterDocument::LoadUCD(const std::string& path, std::string& error, cons
     };
 
     int w = 0, h = 0, active = 0;
+    double statedDpiX = 0.0, statedDpiY = 0.0;
+    std::vector<uint8_t> profile;
     std::vector<std::shared_ptr<UCRasterLayer>> loaded;
     if (stacks.empty()) {
         // A single image (a UCBitmap without a layer stack): its first BMAP.
@@ -1758,6 +1835,7 @@ bool UCRasterDocument::LoadUCD(const std::string& path, std::string& error, cons
             }
             loaded.push_back(layer);
         }
+        ReadPictureProperties(r, statedDpiX, statedDpiY, profile);
     }
 
     width = w;
@@ -1765,8 +1843,8 @@ bool UCRasterDocument::LoadUCD(const std::string& path, std::string& error, cons
     layers.swap(loaded);
     // Saved again, it stays as protected - and as private - as it was.
     SetUCDPassword(isProtected ? password : std::string(), reader.GetHeader().IsPrivate());
-    dpiX = dpiY = 0.0;   // neither is in a *.ucd
-    colourProfile.clear();
+    dpiX = statedDpiX; dpiY = statedDpiY;
+    colourProfile = std::move(profile);
     activeLayer = std::clamp(active, 0, static_cast<int>(layers.size()) - 1);
     selection.Resize(width, height);
     ResetComposite();

@@ -639,8 +639,9 @@ namespace PixelFX {
 
         // The picture turned by `angle` degrees anticlockwise about its
         // middle, at the same size and resolution. What comes into view at
-        // the corners takes the colour of the paper.
-        PFXImage Straighten(const PFXImage& image, double angle);
+        // the corners takes the colour of the paper - or is transparent, with
+        // `clearCorners` and a picture that has an alpha band.
+        PFXImage Straighten(const PFXImage& image, double angle, bool clearCorners = false);
 
         // Where a sheet lies in the picture: a rectangle that may be turned.
         struct Bounds {

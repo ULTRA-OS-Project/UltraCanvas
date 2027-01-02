@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Yeni {0} x {1} görüntü",
   "Next Tab": "Sonraki sekme",
   "No changes": "Değişiklik yok",
+  "No lines of text or straight edges found to straighten the image by": "Görüntünün eğikliğini düzeltmek için metin satırı veya düz kenar bulunamadı",
   "No options for this tool": "Bu aracın seçeneği yok",
   "None of the {n} password given before opens this one.": {
     "one": "Daha önce girilen {n} parolanın hiçbiri bu dosyayı açmıyor.",
@@ -329,6 +330,7 @@
   "Spacing": "Aralık",
   "Square": "Kare",
   "Static toolbar - always the group's main tool": "Sabit araç çubuğu - her zaman grubun ana aracı",
+  "Straightened by {0}°": "Eğiklik {0}° düzeltildi",
   "Strength %": "Yoğunluk %",
   "Stylize": "Stilize",
   "Subtract": "Çıkarma",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Etkin katman bir metin katmanı değil",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Ayarlamalar resimde gösteriliyor ancak henüz uygulanmadı. Uygulansın mı?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Büyüteç tuvalin bir köşesinde durur ve işaretçi yaklaştığında başka bir köşeye geçer, böylece seçilen noktayı asla örtmez. Artı imleci ortadaki pikseli açık bırakır: o piksel işaretçinin altındakidir.",
+  "The image is straight already": "Görüntü zaten düz",
   "The last 20 images copied, to pick one from": "Birini seçmek için son kopyalanan 20 görüntü",
   "The last layer cannot be deleted": "Son katman silinemez",
   "The overall lightness of every pixel": "Her pikselin genel açıklığı",

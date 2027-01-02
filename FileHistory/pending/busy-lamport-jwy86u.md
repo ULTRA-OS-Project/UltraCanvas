@@ -54,3 +54,18 @@ PFXImage::FromMemoryCopy(): an image with pixels of its own. A protected PDF's p
 
 ## UltraCanvas/core/UltraCanvasRasterLayer.cpp
 ToPixelFX() really copies the pixels, as its header says: the picture changed with the layer and dangled after it
+
+## UltraCanvas/include/PixelFX/PixelFX.h
+## UltraCanvas/PixelFX/PixelFXPage.cpp
+Page::Straighten() can leave the corners transparent, for a picture with an alpha band
+
+## UltraCanvas/include/UltraCanvasRasterDocument.h
+## UltraCanvas/core/UltraCanvasRasterDocument.cpp
+FindSkew() and Straighten(): a page turned upright with all its layers; a *.ucd keeps the resolution and the colour profile after its layer stack
+
+## UltraCanvas/include/UltraCanvasUCDContainer.h
+Files are written as UCD 2.3
+
+## Apps/UltraPaint/UltraPaintWindow.h
+## Apps/UltraPaint/UltraPaintWindow.cpp
+Image > Straighten, in the menu and with the Crop tool

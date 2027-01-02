@@ -215,6 +215,7 @@
   "New {0} x {1} image": "{0} x {1} の新規画像",
   "Next Tab": "次のタブ",
   "No changes": "変更なし",
+  "No lines of text or straight edges found to straighten the image by": "画像の傾きを補正する基準になる文字の行や直線が見つかりません",
   "No options for this tool": "このツールにはオプションがありません",
   "None of the {n} password given before opens this one.": {
     "other": "以前に入力した {n} 個のパスワードでは、どれもこのファイルを開けません。"
@@ -327,6 +328,7 @@
   "Spacing": "間隔",
   "Square": "四角",
   "Static toolbar - always the group's main tool": "固定ツールバー - 常にグループのメインツール",
+  "Straightened by {0}°": "傾きを {0}° 補正しました",
   "Strength %": "強さ %",
   "Stylize": "表現手法",
   "Subtract": "減算",
@@ -348,6 +350,7 @@
   "The active layer is not a text layer": "アクティブなレイヤーはテキストレイヤーではありません",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "色調補正は画像に表示されていますが、まだ適用されていません。適用しますか?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "拡大鏡はキャンバスの隅に表示され、ポインターが近づくと別の隅へ移動するため、選択中の箇所を隠すことはありません。十字線の中央のピクセルは空けてあり、そのピクセルがポインターの下にあるピクセルです。",
+  "The image is straight already": "画像は傾いていません",
   "The last 20 images copied, to pick one from": "最後にコピーした 20 枚の画像から 1 枚を選択",
   "The last layer cannot be deleted": "最後のレイヤーは削除できません",
   "The overall lightness of every pixel": "各ピクセルの全体の明度",

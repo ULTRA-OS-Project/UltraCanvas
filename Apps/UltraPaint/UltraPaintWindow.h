@@ -347,6 +347,8 @@ private:
     // whole image when nothing is.
     void CmdFlip(bool horizontal);
     void CmdRotate90(bool clockwise);
+    // A page that was scanned or photographed askew, turned upright.
+    void CmdStraighten();
     void CmdFlatten();
     void CmdLayerAdd();
     void CmdLayerDuplicate();

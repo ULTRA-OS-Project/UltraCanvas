@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Uusi kuva {0} x {1}",
   "Next Tab": "Seuraava välilehti",
   "No changes": "Ei muutoksia",
+  "No lines of text or straight edges found to straighten the image by": "Kuvasta ei löytynyt tekstirivejä tai suoria reunoja, joiden mukaan sen voisi suoristaa",
   "No options for this tool": "Tällä työkalulla ei ole asetuksia",
   "None of the {n} password given before opens this one.": {
     "one": "Mikään {n} aiemmin annetusta salasanasta ei avaa tätä tiedostoa.",
@@ -329,6 +330,7 @@
   "Spacing": "Väli",
   "Square": "Neliö",
   "Static toolbar - always the group's main tool": "Kiinteä työkalupalkki - aina ryhmän päätyökalu",
+  "Straightened by {0}°": "Suoristettu {0}°",
   "Strength %": "Voimakkuus %",
   "Stylize": "Tyylittele",
   "Subtract": "Vähennys",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Aktiivinen taso ei ole tekstitaso",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Säädöt näkyvät kuvassa, mutta niitä ei ole vielä otettu käyttöön. Otetaanko ne käyttöön?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Suurennuslasi on piirtoalueen kulmassa ja siirtyy toiseen kulmaan, kun osoitin tulee lähelle, joten se ei koskaan peitä valittavaa kohtaa. Sen hiusristikko jättää keskipikselin näkyviin: se on osoittimen alla oleva pikseli.",
+  "The image is straight already": "Kuva on jo suorassa",
   "The last 20 images copied, to pick one from": "Viimeiset 20 kopioitua kuvaa, joista voit valita yhden",
   "The last layer cannot be deleted": "Viimeistä tasoa ei voi poistaa",
   "The overall lightness of every pixel": "Jokaisen pikselin kokonaisvaaleus",

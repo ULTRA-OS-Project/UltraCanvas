@@ -8,7 +8,8 @@ layered images (§4.7: the `LAYR` layer stack, several `BMAP` sections, text
 frames that stay text) and pins down what 2.0 left open — the `INDX` layout
 (§4.2.1) and the deflate and gzip stream formats (§2.3). Revision **2.2**
 defines password protection byte for byte: the `SECU` record and the layout
-of an encrypted section (§4.3.1, §4.3.2). The container itself
+of an encrypted section (§4.3.1, §4.3.2). Revision **2.3** lets a layered
+image say its resolution and its colour profile (§4.7.1). The container itself
 (`UltraCanvasUCDContainer.h`, password protection included) and layered images
 (`UCRasterDocument`, `*.ucd`) are implemented; SuperVault and the other content
 types are still to come.
@@ -586,6 +587,26 @@ The bitmap may be smaller than the canvas and may lie partly outside it;
 what falls outside is not part of the image. Pixels the bitmap does not cover
 are transparent.
 
+After the last layer record a file may state the **picture properties**
+(added in 2.3): what the image is on paper, and what its pixels' colours are
+meant in. Their record starts with its own length too. A writer leaves it out
+when the image states neither; a reader that does not know it stops after the
+last layer.
+
+| Offset | Size | Field | Meaning |
+|---|---|---|---|
+| 0 | 4 | Record length | uint32, bytes of the record **after** this field |
+| 4 | 8 | Resolution across | float64, pixels per inch; `0` = not stated |
+| 12 | 8 | Resolution down | float64, pixels per inch; `0` = not stated |
+| 20 | 4 | Profile length | uint32, bytes; `0` = none: the pixels are sRGB |
+| 24 | n | Colour profile | an ICC profile (ICC.1) for RGB data, as a file |
+
+The pixels are stored as they are, not converted to sRGB: a program that
+writes the image into another format puts the profile into it. Both
+resolutions are stated, or neither. A reader ignores a resolution that is not
+a positive, finite number, a profile whose colour space is not RGB, and a
+record that does not fit the section; the image opens all the same.
+
 #### 4.7.2 Compositing
 
 Layers are composited bottom first over a transparent canvas. A layer
@@ -706,3 +727,13 @@ unknown `LAYR` and shows the first `BMAP`, or the thumbnail.
 | Encrypted sections | "carries its own nonce" | nonce, ciphertext, tag; the stored header is the associated data (4.3.2) |
 
 Files without a password are written exactly as in 2.1.
+
+### 7.3 Changes in 2.3
+
+| Aspect | 2.2 | 2.3 |
+|---|---|---|
+| Version minor | `2` | `3` |
+| `LAYR` | ends with the last layer record | may be followed by the picture properties: resolution and ICC profile (4.7.1) |
+
+A reader of 2.1 or 2.2 opens such a file and does not see the two; one it saves
+again is without them.

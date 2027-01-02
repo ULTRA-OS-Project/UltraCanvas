@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Νέα εικόνα {0} x {1}",
   "Next Tab": "Επόμενη καρτέλα",
   "No changes": "Καμία αλλαγή",
+  "No lines of text or straight edges found to straighten the image by": "Δεν βρέθηκαν γραμμές κειμένου ή ευθείες ακμές για το ίσιωμα της εικόνας",
   "No options for this tool": "Δεν υπάρχουν επιλογές για αυτό το εργαλείο",
   "None of the {n} password given before opens this one.": {
     "one": "Κανένας από τους {n} κωδικούς που δόθηκαν πριν δεν ανοίγει αυτό το αρχείο.",
@@ -329,6 +330,7 @@
   "Spacing": "Απόσταση",
   "Square": "Τετράγωνο",
   "Static toolbar - always the group's main tool": "Στατική εργαλειοθήκη - πάντα το κύριο εργαλείο της ομάδας",
+  "Straightened by {0}°": "Ισιώθηκε κατά {0}°",
   "Strength %": "Ένταση %",
   "Stylize": "Στυλιζάρισμα",
   "Subtract": "Αφαίρεση",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Το ενεργό επίπεδο δεν είναι επίπεδο κειμένου",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Οι προσαρμογές εμφανίζονται στην εικόνα αλλά δεν έχουν εφαρμοστεί ακόμη. Να εφαρμοστούν;",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "Ο φακός βρίσκεται σε μια γωνία του καμβά και μετακινείται σε άλλη όταν πλησιάζει ο δείκτης, ώστε να μην καλύπτει ποτέ το σημείο που επιλέγεται. Το σταυρόνημά του αφήνει ελεύθερο το κεντρικό εικονοστοιχείο: αυτό είναι το εικονοστοιχείο κάτω από τον δείκτη.",
+  "The image is straight already": "Η εικόνα είναι ήδη ίσια",
   "The last 20 images copied, to pick one from": "Οι τελευταίες 20 εικόνες που αντιγράφηκαν, για να επιλέξετε μία",
   "The last layer cannot be deleted": "Το τελευταίο επίπεδο δεν μπορεί να διαγραφεί",
   "The overall lightness of every pixel": "Η συνολική φωτεινότητα κάθε εικονοστοιχείου",

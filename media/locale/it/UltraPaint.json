@@ -216,6 +216,7 @@
   "New {0} x {1} image": "Nuova immagine {0} x {1}",
   "Next Tab": "Scheda successiva",
   "No changes": "Nessuna modifica",
+  "No lines of text or straight edges found to straighten the image by": "Nessuna riga di testo o bordo dritto trovato per raddrizzare l'immagine",
   "No options for this tool": "Nessuna opzione per questo strumento",
   "None of the {n} password given before opens this one.": {
     "one": "Nessuna delle {n} password inserite prima apre questo file.",
@@ -329,6 +330,7 @@
   "Spacing": "Spaziatura",
   "Square": "Quadrato",
   "Static toolbar - always the group's main tool": "Barra degli strumenti statica - sempre lo strumento principale del gruppo",
+  "Straightened by {0}°": "Raddrizzata di {0}°",
   "Strength %": "Intensità %",
   "Stylize": "Stilizza",
   "Subtract": "Sottrai",
@@ -350,6 +352,7 @@
   "The active layer is not a text layer": "Il livello attivo non è un livello di testo",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "Le regolazioni sono visibili sull'immagine ma non ancora applicate. Applicarle?",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "La lente si trova in un angolo della tela e si sposta in un altro quando il puntatore si avvicina, così non copre mai il punto che si sta selezionando. Il suo mirino lascia libero il pixel centrale: è quello sotto il puntatore.",
+  "The image is straight already": "L'immagine è già dritta",
   "The last 20 images copied, to pick one from": "Le ultime 20 immagini copiate, per sceglierne una",
   "The last layer cannot be deleted": "Non è possibile eliminare l'ultimo livello",
   "The overall lightness of every pixel": "La luminosità complessiva di ogni pixel",

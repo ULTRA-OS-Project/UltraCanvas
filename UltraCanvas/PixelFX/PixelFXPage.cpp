@@ -246,9 +246,10 @@ namespace PixelFX {
             }
 
             // `width` by `height` pixels of the picture around a point of it,
-            // turned anticlockwise by `angle`.
+            // turned anticlockwise by `angle`; `beyond` is what lies around it.
             PFXImage TurnedPart(const vips::VImage& image, double centreX, double centreY,
-                                int width, int height, double angle) {
+                                int width, int height, double angle,
+                                const std::vector<double>& beyond) {
                 const double c = std::cos(Radians(angle)), s = std::sin(Radians(angle));
                 // libvips puts a pixel's value at its corner, this counts from
                 // its middle: half a pixel either way.
@@ -261,7 +262,7 @@ namespace PixelFX {
                         ->set("idy", 0.5 - centreY)
                         ->set("odx", width / 2.0 - 0.5)
                         ->set("ody", height / 2.0 - 0.5)
-                        ->set("background", PaperColour(image))
+                        ->set("background", beyond)
                         ->set("extend", VIPS_EXTEND_BACKGROUND)));
             }
 
@@ -510,11 +511,17 @@ namespace PixelFX {
             }
         }
 
-        PFXImage Straighten(const PFXImage& image, double angle) {
+        PFXImage Straighten(const PFXImage& image, double angle, bool clearCorners) {
             if (!image.IsValid() || angle == 0.0) return image;
             try {
+                // affine() premultiplies a picture with an alpha band itself, so
+                // the colour hidden in what is transparent stays out of the edges.
+                const std::vector<double> beyond =
+                    clearCorners && image.has_alpha()
+                        ? std::vector<double>(static_cast<size_t>(image.bands()), 0.0)
+                        : PaperColour(image);
                 return TurnedPart(image, image.width() / 2.0, image.height() / 2.0, image.width(),
-                                  image.height(), angle);
+                                  image.height(), angle, beyond);
             } catch (const vips::VError& e) {
                 throw PixelFXException("Could not straighten the page: " + std::string(e.what()));
             }
@@ -574,7 +581,8 @@ namespace PixelFX {
                     return PFXImage(image.extract_area(left, top, std::min(width, image.width() - left),
                                                        std::min(height, image.height() - top)));
                 }
-                return TurnedPart(image, bounds.centreX, bounds.centreY, width, height, bounds.angle);
+                return TurnedPart(image, bounds.centreX, bounds.centreY, width, height, bounds.angle,
+                                  PaperColour(image));
             } catch (const vips::VError& e) {
                 throw PixelFXException("Could not cut out the page: " + std::string(e.what()));
             }

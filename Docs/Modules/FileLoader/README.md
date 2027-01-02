@@ -795,7 +795,7 @@ build is reported by `UltraCanvasSupportedFormats::GetAll()`. See
 **Documents:** PDF (load + save), DOCX/ODT (load + save), DOC (load), PPTX/ODP presentations (load + save, as their slides or an outline), PPT presentations - PowerPoint 97-2003 (load), Markdown, TXT, HTML, EPUB, FB2, MOBI/PRC/AZW/AZW3
 **Spreadsheets:** ODS, XLSX, CSV, TSV (load + save), XLS — Excel 97-2003 and 5.0/95 (load)
 
-**Layered images** (`MediaFormatCategory::LayeredImage`): `.ucd`, the UCD 2.1
+**Layered images** (`MediaFormatCategory::LayeredImage`): `.ucd`, the UCD 2.3
 layered image (load + save, no libvips needed), and `.ucraster`, the UltraPaint
 project (load + save, libvips) - files that keep an image's layers and its text
 layers as text, read and written by `UCRasterDocument`.

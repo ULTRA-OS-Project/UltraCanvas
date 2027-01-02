@@ -158,7 +158,7 @@ they are one click away instead of in a menu:
 |---|---|
 | Rectangle / Ellipse Select, Lasso, Magic Wand | Crop to Selection, Flip Horizontal, Flip Vertical; Cut, Copy, Delete, Fill with Foreground; Select All, Deselect, Invert; Feather, Grow, Shrink |
 | Move | Flip Horizontal, Flip Vertical; Duplicate Layer, Move Up, Move Down, Merge Down |
-| Crop | Crop to Selection (applies the rectangle being dragged); Flip, Rotate 90° left / right, Rotate 180°; Scale Image, Canvas Size |
+| Crop | Crop to Selection (applies the rectangle being dragged); Flip, Rotate 90° left / right, Rotate 180°, Straighten; Scale Image, Canvas Size |
 | Pencil, Paintbrush, Airbrush, Eyedropper, lines and shapes | Swap colours, Default colours |
 | Fill, Gradient | Fill with Foreground, Fill with Background; Swap colours, Default colours |
 | Eraser | Delete, Colour to Alpha |
@@ -231,7 +231,7 @@ exactly what the layer gets.
 
 A text layer is marked with a "T" in the Layers panel and **stays editable
 until it is merged** - *Merge Down* and *Flatten* make it pixels, as do
-*Image > Scale / Flip / Rotate*; a canvas resize or a crop moves it along
+*Image > Scale / Flip / Rotate / Straighten*; a canvas resize or a crop moves it along
 and keeps it text. Painting on it with a brush, a fill or a shape, or running
 a filter, an adjustment, *Fill* or *Delete* on it, asks first whether to
 **rasterize** it (*Layer > Rasterize Layer* does that directly); Undo makes it
@@ -263,7 +263,12 @@ JPEG, ...) holds the text as the pixels it shows.
 - **Image:** Scale Image, Canvas Size (with anchor), Crop to Selection
   (applies the Crop tool's rectangle when that tool is holding one,
   otherwise crops to the selection),
-  Flip, Rotate, Flatten.
+  Flip, Rotate, Straighten, Flatten. *Straighten* turns a page that was
+  scanned or photographed askew upright, by its lines of text, rules and edges
+  and up to 15 degrees either way; the status bar says by how much. All layers
+  turn together and the image keeps its size; the corners take the colour of
+  the paper, or stay transparent on a layer that has transparency. A picture
+  without such lines, as most photos, is left as it is.
 - **Layer:** New, Duplicate, Delete, Merge Down, Move Up / Down, Edit Text
   (the active text layer, on the canvas), Rasterize Layer (a text layer
   becomes pixels), Properties (name, opacity, blend mode, visibility, lock). In the Layers
@@ -425,10 +430,10 @@ its unsaved changes included, and the next *Save* goes there. *Save As* goes
 on with the new file.
 Layered work is kept in one of the two **layered images** FileLoader lists:
 
-- **`.ucd`, an UltraCanvas layered image** - the UCD 2.2 container
+- **`.ucd`, an UltraCanvas layered image** - the UCD 2.3 container
   (`Docs/UltraCanvas/UCD-FileFormat-v2.md`): every layer's pixels, name,
   visibility, lock, opacity and blend mode, a text layer's words as a text
-  frame, and a thumbnail a file manager shows without opening the layers
+  frame, the resolution and colour profile, and a thumbnail a file manager shows without opening the layers
   (UltraViewer shows the layers themselves, at full size); it can be
   password-protected (below);
 - **`.ucraster`, an UltraPaint project** - a ZIP with `document.json` and one

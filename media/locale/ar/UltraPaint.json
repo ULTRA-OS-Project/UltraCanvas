@@ -220,6 +220,7 @@
   "New {0} x {1} image": "صورة جديدة {0} x {1}",
   "Next Tab": "علامة التبويب التالية",
   "No changes": "لا توجد تغييرات",
+  "No lines of text or straight edges found to straighten the image by": "لم يُعثر على أسطر نص أو حواف مستقيمة لتقويم ميل الصورة وفقها",
   "No options for this tool": "لا توجد خيارات لهذه الأداة",
   "None of the {n} password given before opens this one.": {
     "zero": "لا تفتح أيٌّ من كلمات المرور الـ {n} المُدخلة سابقًا هذا الملف.",
@@ -337,6 +338,7 @@
   "Spacing": "التباعد",
   "Square": "مربع",
   "Static toolbar - always the group's main tool": "شريط أدوات ثابت - دائمًا الأداة الرئيسية للمجموعة",
+  "Straightened by {0}°": "تم تقويم الميل بمقدار {0}°",
   "Strength %": "الشدة %",
   "Stylize": "أسلبة",
   "Subtract": "طرح",
@@ -358,6 +360,7 @@
   "The active layer is not a text layer": "الطبقة النشطة ليست طبقة نص",
   "The adjustments are shown on the picture but not applied yet. Apply them?": "التعديلات معروضة على الصورة لكنها لم تُطبَّق بعد. هل تريد تطبيقها؟",
   "The glass sits in a corner of the canvas and moves to another one when the pointer comes near it, so it never covers the spot being selected. Its crosshair leaves the centre pixel clear: that pixel is the one under the pointer.": "تستقر العدسة في إحدى زوايا اللوحة وتنتقل إلى زاوية أخرى عندما يقترب منها المؤشر، فلا تغطي أبدًا الموضع الجاري تحديده. تترك علامة التقاطع البكسل المركزي ظاهرًا: هذا البكسل هو الذي تحت المؤشر.",
+  "The image is straight already": "الصورة مستقيمة بالفعل",
   "The last 20 images copied, to pick one from": "آخر 20 صورة منسوخة، لاختيار واحدة منها",
   "The last layer cannot be deleted": "لا يمكن حذف الطبقة الأخيرة",
   "The overall lightness of every pixel": "الإضاءة الكلية لكل بكسل",
