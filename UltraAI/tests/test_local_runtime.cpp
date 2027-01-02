@@ -316,6 +316,11 @@ void TestBuiltinData() {
         }
         for (const auto& b : pictures->bundles) {
             EXPECT_TRUE(b.url.find("/sd-server-" + pictures->version + "-r") != std::string::npos);
+            // A rebuild (r2, r3 ...) has a version of its own, or a computer
+            // with the build before would keep that one for ever.
+            const bool first = b.url.find("/sd-server-" + pictures->version + "-r1/") != std::string::npos;
+            EXPECT_TRUE(first ? b.version == pictures->version
+                              : b.url.find("/sd-server-" + b.version + "/") != std::string::npos);
         }
     }
     const LocalModelInfo* klein = catalogue.Find("flux2-klein-4b-q4");

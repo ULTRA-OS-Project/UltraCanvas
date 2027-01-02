@@ -211,7 +211,8 @@ processor (no Vulkan there), the Metal one on a virtual Mac's device: none has
 run on a real graphics unit. Publishing is the same: Actions → *sd-server* →
 *Run workflow*, and the entries of `sd-server.gallery.json` go to the
 `sd-server` engine in `LocalRuntimeBuiltinData.cpp` and to the model server's
-seed; the ones there now are of `sd-server-master-1352-400a530-r1`. A model
+seed; the Vulkan ones there now are of `sd-server-master-1352-400a530-r2`, the
+others of `-r1`. A model
 whose engine has no build for the computer's platform is not offered (except
 with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
 
@@ -739,16 +740,17 @@ LocalRuntime::Instance().SetSettings(s);
 
 ## Limits (0.1.0)
 
-- `sd-server`'s Vulkan builds compute wrongly on a device that works in groups
-  of four (`warp size: 4` in the engine's log): wrong colours, or vertical
-  stripes. The two causes were found on 2027-01-02, with Mesa's software
-  device, which works that way on ARM. The direct convolution writes past its
-  shared memory when a picture is large and the output has up to 32 channels;
-  that is the engine's own fault, so a real graphics unit with groups of four
-  (some older Mali ones) may show it too - none was at hand to try. The
-  `im2col` shader unrolls into 128 nested conditions, of which Mesa's software
-  driver follows 80. The acceleration "CPU" is right everywhere, and the
-  engine takes a software device only when `GGML_VK_VISIBLE_DEVICES` names it.
+- stable-diffusion.cpp's own Vulkan builds, and ours of `r1`, compute wrongly on
+  a device that works in groups of four (`warp size: 4` in the engine's log):
+  vertical stripes, or wrong colours. Ours from `r2` on are right there
+  (`scripts/sd-server-patches`, 2027-01-02). The direct convolution wrote past
+  its shared memory when a picture was large and the output had up to 32
+  channels, and the `im2col` shader unrolled into 128 nested conditions, of
+  which Mesa's software driver follows 80. That was tried with Mesa's software
+  device, which works in fours on ARM; no graphics unit with such groups (some
+  older Mali ones) was at hand. A build of one's own
+  (`ULTRAAI_LOCAL_ENGINE_SD_SERVER`) needs the patch too. The engine takes a
+  software device only when `GGML_VK_VISIBLE_DEVICES` names it.
 - Chat, embeddings, speech to text and pictures: a text-to-speech engine is
   still to come.
 - `whisper-server` comes from whisper.cpp's own release archives (CPU

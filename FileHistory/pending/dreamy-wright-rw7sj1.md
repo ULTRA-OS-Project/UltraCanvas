@@ -46,3 +46,9 @@ A rebuild (r2 and later) gives each bundle a version of its own, so a computer t
 
 ## scripts/tests/test_engine_gallery_entries.py
 New: the gallery entries of a first build and of a rebuild.
+
+## UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp
+The Vulkan bundles of sd-server are of our rebuild r2, with our fixes for devices that work in groups of four, and carry a version of their own.
+
+## UltraAI/tests/test_local_runtime.cpp
+A rebuilt engine's bundle must have a version of its own, the one its address names.
