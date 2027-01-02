@@ -16,17 +16,48 @@
 #include <filesystem>
 #include "UltraCanvasDebug.h"
 
-// Minimal NSApplicationDelegate. Its only job is to opt the app into the
-// secure-coding code path of AppKit's window state restoration system.
-// Without this, macOS 14+ falls back to a legacy archiving path that has
+// Minimal NSApplicationDelegate. It answers a request to quit, and opts the
+// app into the secure-coding code path of AppKit's window state restoration
+// system. Without the latter, macOS 14+ falls back to a legacy archiving path that has
 // crashed on macOS 26.x inside __CFBinaryPlistWriteOrPresize (see report
 // from 2026-05-07: bus error during NSPersistentUIManager flushAllChanges).
 @interface UltraCanvasAppDelegate : NSObject <NSApplicationDelegate>
 @end
 
+// Whether the quit under way is the end of the session: the system's "quit"
+// Apple event then carries a reason (all quit, restart, shutdown or logout).
+// From the Dock or a script it has none, and the menu sends no event. The
+// keyword is AERegistry.h's kAEQuitReason, written out because Carbon's
+// headers bring their own Rect and Point.
+static bool UltraCanvasSessionIsEnding() {
+    NSAppleEventDescriptor* event = [[NSAppleEventManager sharedAppleEventManager] currentAppleEvent];
+    return [event attributeDescriptorForKeyword:'why?'] != nil;
+}
+
 @implementation UltraCanvasAppDelegate
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)app {
     return YES;
+}
+
+// At the end of the session AppKit ends the process after this answer, whether
+// our main loop has returned by then or not, and nobody may be there for a
+// question; an application that refuses calls the logout off. Quit in the Dock or in the
+// application menu asks about unsaved work instead, from the main loop, which
+// then ends in its usual way: for AppKit that quit is over.
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    auto* app = UltraCanvas::UltraCanvasMacOSApplication::GetInstance();
+    if (!app) return NSTerminateNow;
+    if (UltraCanvasSessionIsEnding()) {
+        if (!app->onApplicationExitRequest) return NSTerminateNow;
+        return app->RequestExit() ? NSTerminateNow : NSTerminateCancel;
+    }
+    if (!app->IsRunning()) return NSTerminateNow;
+    app->PostToUIThread([app] {
+        app->RequestQuit();
+        // Asked from the Dock, the question may be behind another program.
+        if (app->IsRunning()) [NSApp activateIgnoringOtherApps:YES];
+    });
+    return NSTerminateCancel;
 }
 @end
 

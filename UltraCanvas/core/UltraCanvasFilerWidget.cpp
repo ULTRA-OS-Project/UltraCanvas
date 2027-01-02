@@ -3168,7 +3168,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::UpdateFilterEmptyButton() {
         const bool wanted = !nameFilter.empty() && entries.empty() &&
                             !filterEmptyLabel.empty() &&
-                            static_cast<bool>(onFilterEmptyAction) &&
+                            static_cast<bool>(onFilterEmptyAction) && !ActiveHostView() &&
                             viewType != FilerViewType::GourceTree &&
                             viewType != FilerViewType::View3D;
         if (!wanted) {
@@ -3257,7 +3257,7 @@ namespace UltraCanvas {
             return false;
         // The whole-area views paint every pixel they are given and have no
         // foot to put a strip on.
-        if (viewType == FilerViewType::GourceTree ||
+        if (ActiveHostView() || viewType == FilerViewType::GourceTree ||
             viewType == FilerViewType::View3D)
             return false;
         // In a pane too short to hold the files and the strip, the files win.
@@ -4609,6 +4609,7 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::SetViewType(FilerViewType type) {
         if (viewType == type) return;
         viewType = type;
+        ShowHostViewOfType();
         CancelScrollAnimations();
         scrollOffsetX = scrollOffsetY = 0;
         CancelRename();
@@ -4623,6 +4624,43 @@ namespace UltraCanvas {
         InvalidateFilerLayout();
         RequestRedraw();
         if (onViewTypeChanged) onViewTypeChanged(viewType);
+    }
+
+    // ===== A DISPLAY TYPE THE HOST DRAWS =====
+    void UltraCanvasFilerWidget::SetHostView(FilerViewType type,
+                                             std::shared_ptr<UltraCanvasUIElement> view) {
+        std::shared_ptr<UltraCanvasUIElement>& slot = hostViews[type];
+        if (slot == view) return;
+        if (slot) RemoveChild(slot);
+        slot = std::move(view);
+        if (slot) AddChild(slot);
+        else hostViews.erase(type);
+        ShowHostViewOfType();
+        InvalidateFilerLayout();
+        RequestRedraw();
+    }
+
+    std::shared_ptr<UltraCanvasUIElement> UltraCanvasFilerWidget::GetHostView(FilerViewType type) const {
+        const auto it = hostViews.find(type);
+        return it == hostViews.end() ? nullptr : it->second;
+    }
+
+    void UltraCanvasFilerWidget::ShowHostViewOfType() {
+        for (auto& [type, view] : hostViews) view->SetVisible(type == viewType);
+    }
+
+    // The widget paints its children itself, as the rename editor is painted.
+    void UltraCanvasFilerWidget::RenderHostView(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+        const std::shared_ptr<UltraCanvasUIElement> view = ActiveHostView();
+        if (!view) return;
+        const auto lb = GetLocalBounds();
+        const Rect2Df area(lb.x, lb.y, lb.width, std::max(0.0f, static_cast<float>(lb.height) - SelectionInfoBarHeight()));
+        if (view->GetBounds() != area) PlaceChildAt(view, area);
+        ctx->PushState();
+        ctx->ClipRect(Rect2Dd(area.x, area.y, area.width, area.height));
+        ctx->Translate(Point2Df(area.x, area.y));
+        view->Render(ctx, Rect2Df(dirtyRect.x - area.x, dirtyRect.y - area.y, dirtyRect.width, dirtyRect.height));
+        ctx->PopState();
     }
 
     void UltraCanvasFilerWidget::SetSort(FilerSortField field, bool ascending) {
@@ -10329,6 +10367,15 @@ namespace UltraCanvas {
 
     void UltraCanvasFilerWidget::PositionRenameInput() {
         if (renamingIndex < 0 || !renameInput) return;
+        // Where a host's view draws the name is its own affair: the field is
+        // at the top of the file area.
+        if (ActiveHostView()) {
+            const auto b = GetLocalBounds();
+            const float w = std::min(360.0f, static_cast<float>(b.width) - 24.0f);
+            const Rect2Df want(b.x + (b.width - w) / 2.0f, b.y + 12.0f, w, static_cast<float>(ItemNameFontSize()) + 12.0f);
+            if (renameInput->GetBounds() != want) PlaceChildAt(renameInput, want);
+            return;
+        }
         for (const ItemLayout& it : items) {
             if (static_cast<int>(it.entryIndex) != renamingIndex) continue;
             Rect2Di field = RenameFieldRect(it);
@@ -12896,6 +12943,11 @@ namespace UltraCanvas {
         contentWidth = contentHeight = 0;
         Rect2Di area = ContentBounds();
         if (area.width <= 0 || area.height <= 0) return;
+        if (ActiveHostView()) {          // nothing of the widget's own to lay out
+            contentHeight = area.height;
+            ClampScroll();
+            return;
+        }
 
         switch (viewType) {
             case FilerViewType::Details:   LayoutDetails(area); break;
@@ -13489,6 +13541,7 @@ namespace UltraCanvas {
                        static_cast<int>(lb.width), static_cast<int>(lb.height));
 
         DrawViewContent(ctx, bounds);
+        RenderHostView(ctx, dirtyRect);
         ReportSelectionInfoChange();
 
         // The name filter's "no matches" action button is a real child
@@ -13562,6 +13615,11 @@ namespace UltraCanvas {
         for (size_t idx : selection)
             if (idx < frameSelected.size()) frameSelected[idx] = 1;
 
+        if (ActiveHostView()) {          // Render paints it over the background
+            DrawSelectionInfoBar(ctx, bounds);
+            ctx->PopState();
+            return;
+        }
         if (viewType == FilerViewType::GourceTree) {
             DrawPlaceholderView(ctx, bounds,
                                 "Force-directed tree view (Gource) — to be implemented");
@@ -19391,6 +19449,13 @@ namespace UltraCanvas {
         if ((event.type == UCEventType::MouseDown || event.type == UCEventType::MouseDoubleClick) &&
             PressOnChildElement(*this, event)) {
             return false;
+        }
+
+        // The keyboard is the widget's; a host's view is asked first. Not
+        // while a name is being edited: its keys are the editor's.
+        if ((event.type == UCEventType::KeyDown || event.type == UCEventType::KeyUp) && renamingIndex < 0) {
+            if (const std::shared_ptr<UltraCanvasUIElement> view = ActiveHostView(); view && view->OnEvent(event))
+                return true;
         }
 
         switch (event.type) {

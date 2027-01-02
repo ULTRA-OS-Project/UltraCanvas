@@ -42,8 +42,6 @@
 
 using namespace UltraCanvas;
 
-static UltraCanvasApplication* g_app = nullptr;
-
 // ===== ERROR HANDLING =====
 static void HandleFatalError(const std::string& error) {
     debugOutput << "FATAL ERROR: " << error << std::endl;
@@ -55,10 +53,8 @@ static void HandleFatalError(const std::string& error) {
 
 // ===== SIGNAL HANDLERS =====
 #ifdef __linux__
-static void SignalHandler(int signal) {
-    debugOutput << "\nReceived signal " << signal << " - shutting down gracefully..." << std::endl;
-    if (g_app) g_app->RequestExit();
-    std::exit(EXIT_SUCCESS);
+static void SignalHandler(int) {
+    UltraCanvasApplicationBase::RequestExitFromSignal();
 }
 #endif
 
@@ -110,7 +106,6 @@ int main(int argc, char* argv[]) {
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;   // the running copy shows them
 
     UltraCanvasApplication app;
-    g_app = &app;
 
 #ifdef __linux__
     signal(SIGINT, SignalHandler);

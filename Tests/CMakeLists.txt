@@ -2750,6 +2750,12 @@ else()
     message(STATUS "  UltraPaintSettingsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SESSION END TESTS =====
+# UltraPaintRecoveryTest and SessionEndTest, in a file of their own: the
+# Windows and macOS rows build them without BUILD_TESTS
+# (ULTRACANVAS_BUILD_SESSION_END_TESTS in the top-level CMakeLists.txt).
+include(${CMAKE_CURRENT_SOURCE_DIR}/SessionEndTests.cmake)
+
 # ===== COLLAPSIBLE PANEL TEST =====
 # UltraCanvasCollapsiblePanel's switches take effect: SetResizable (which
 # assigned its parameter to itself), SetExpanded, the header's parts. Headless.
@@ -8811,6 +8817,28 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     message(STATUS "    Test registered: ExitDuringWarmUpTest")
 else()
     message(STATUS "  ExitDuringWarmUpTest skipped (UltraCanvas target not present, or not X11)")
+endif()
+
+# ===== EXIT FROM SIGNAL TEST =====
+# SIGTERM ends a program through its main loop, whichever thread it arrives on,
+# before Run() and with a native dialog open; a later second one ends a program
+# that no longer reacts. Starts itself once per case; skips without DISPLAY.
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
+    message(STATUS "  Building ExitFromSignalTest...")
+    add_executable(ExitFromSignalTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ExitFromSignalTest.cpp
+    )
+    target_include_directories(ExitFromSignalTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ExitFromSignalTest PRIVATE cxx_std_20)
+    target_link_libraries(ExitFromSignalTest PRIVATE UltraCanvas)
+    set_target_properties(ExitFromSignalTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ExitFromSignalTest COMMAND ExitFromSignalTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ExitFromSignalTest")
+else()
+    message(STATUS "  ExitFromSignalTest skipped (UltraCanvas target not present, or not X11)")
 endif()
 
 # ===== CLIPBOARD INCR TEST =====

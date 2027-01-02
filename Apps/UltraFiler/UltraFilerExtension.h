@@ -22,6 +22,24 @@ public:
     // screen yet. What it shows from here on: UltraFilerWindow::VisibleFiler.
     virtual void OnWindowBuilt(UltraFilerWindow& window) { (void)window; }
 
+    // A folder display was made - a tab's, or the split view's second one -
+    // and shows no folder yet: a display type the extension draws is handed
+    // to it here (UltraCanvasFilerWidget::SetHostView). The View list offers
+    // FilerViewType::GourceTree and View3D on every display that has one.
+    virtual void OnFilerCreated(UltraFilerWindow& window, UltraCanvasFilerWidget& filer) {
+        (void)window;
+        (void)filer;
+    }
+
+    // The user chose another display type for `filer` - not the program
+    // giving a folder back the one it had. Before it is remembered for the
+    // folder shown, so a folder opened here is the one that remembers it.
+    virtual void OnViewChosen(UltraFilerWindow& window, UltraCanvasFilerWidget& filer, FilerViewType type) {
+        (void)window;
+        (void)filer;
+        (void)type;
+    }
+
     // A context menu is being built on `targets`, the files and folders it
     // acts on - on the disk, inside an archive or on a remote drive
     // (FilerEntry says which) and never empty: `items` go beside "Open with".

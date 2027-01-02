@@ -5243,6 +5243,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     // are black line icons: drawn as masks in the dropdown's text colour, so
     // they are the theme's ink on a dark dropdown too.
     viewDropdown->SetIconsAsMask(true);
+    DropdownStyle viewListStyle = viewDropdown->GetStyle();
+    viewListStyle.maxVisibleItems = 10;     // with an extension's types, nothing to scroll for
+    viewDropdown->SetStyle(viewListStyle);
     viewDropdown->AddItem(Tr("Details"), "Details", IconPath("view-details.svg"));
     viewDropdown->AddItem(Tr("List"), "List", IconPath("view-list.svg"));
     viewDropdown->AddItem(Tr("Small icons"), "Small icons", IconPath("view-icons-small.svg"));
@@ -5263,6 +5266,8 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerViewType::ThumbnailsBig, FilerViewType::ThumbnailsMaximized,
             FilerViewType::BarSize, FilerViewType::TreeMap};
         if (index >= 0 && index < 8) shown->SetViewType(types[index]);
+        else if (index >= 8 && index - 8 < static_cast<int>(extensionViews.size()))
+            shown->SetViewType(extensionViews[static_cast<size_t>(index - 8)]);
     };
     viewDropdown->SetTooltip(Tr("View"));   // its caption is an icon in a narrow window, then gone
     viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
@@ -8074,6 +8079,8 @@ UltraFilerWindow::CreateFolderDisplayState(const std::string& suffix) {
     state->page->AddChild(state->connectionLogBadge);
 
     WireFilerCallbacks(state.get());
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->OnFilerCreated(*this, *state->filer);
     return state;
 }
 
@@ -8250,7 +8257,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         RememberFolderView(tab);
         if (IsActiveTab(tab)) SyncCommandBarToVisibleDisplay();
     };
-    tab->filer->onViewTypeChanged = [this, tab](FilerViewType) {
+    tab->filer->onViewTypeChanged = [this, tab](FilerViewType type) {
+        if (!applyingFolderView)
+            for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+                extension->OnViewChosen(*this, *tab->filer, type);
         RememberFolderView(tab);
         if (IsActiveTab(tab)) SyncCommandBarToVisibleDisplay();
     };
@@ -8417,6 +8427,21 @@ void UltraFilerWindow::SyncCommandBarToVisibleDisplay() {
     }
     sortDropdown->SetDisabled(fixed);
 
+    // These are an extension's (SetHostView): listed, behind the eight, on
+    // the displays that have them.
+    constexpr int kOwnViews = 8;
+    std::vector<FilerViewType> offered;
+    for (const FilerViewType type : {FilerViewType::GourceTree, FilerViewType::View3D})
+        if (shown->GetHostView(type)) offered.push_back(type);
+    if (offered != extensionViews) {
+        while (viewDropdown->GetItemCount() > kOwnViews)
+            viewDropdown->RemoveItem(viewDropdown->GetItemCount() - 1);
+        for (const FilerViewType type : offered) {
+            if (type == FilerViewType::View3D) viewDropdown->AddItem(Tr("3D"), "3D", IconPath("view-3d.svg"));
+            else viewDropdown->AddItem(Tr("Force-directed tree"), "Force-directed tree", IconPath("view-force-tree.svg"));
+        }
+        extensionViews = std::move(offered);
+    }
     switch (shown->GetViewType()) {
         case FilerViewType::Details:             viewDropdown->SetSelectedIndex(0, false); break;
         case FilerViewType::List:                viewDropdown->SetSelectedIndex(1, false); break;
@@ -8426,7 +8451,11 @@ void UltraFilerWindow::SyncCommandBarToVisibleDisplay() {
         case FilerViewType::ThumbnailsMaximized: viewDropdown->SetSelectedIndex(5, false); break;
         case FilerViewType::BarSize:             viewDropdown->SetSelectedIndex(6, false); break;
         case FilerViewType::TreeMap:             viewDropdown->SetSelectedIndex(7, false); break;
-        default: break;
+        default:
+            for (size_t i = 0; i < extensionViews.size(); ++i)
+                if (extensionViews[i] == shown->GetViewType())
+                    viewDropdown->SetSelectedIndex(kOwnViews + static_cast<int>(i), false);
+            break;
     }
     syncingControls = false;
     sortDropdown->RequestRedraw();
@@ -10832,7 +10861,10 @@ void UltraFilerWindow::ApplyFolderView(FilerTabState* tab, const std::string& pa
     // carrying the last view forward is what makes browsing feel continuous.
     if (!stored) return;
     applyingFolderView = true;
-    tab->filer->SetViewType(stored->view);
+    // A type only an extension draws, remembered while there was one: without
+    // it the folder is shown as one not set up yet, and the choice is kept.
+    const bool extensions = stored->view == FilerViewType::GourceTree || stored->view == FilerViewType::View3D;
+    if (!extensions || tab->filer->GetHostView(stored->view)) tab->filer->SetViewType(stored->view);
     tab->filer->SetSort(stored->sort, stored->ascending);
     applyingFolderView = false;
     // SetViewType / SetSort fire onViewTypeChanged / onSortChanged themselves,

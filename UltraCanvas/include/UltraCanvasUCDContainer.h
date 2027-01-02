@@ -191,15 +191,17 @@ public:
     void SetPassword(const UltraCryptSecureBuffer& password, bool hidePreview = false);
     // A section of `type` holding `payload` (as serialized). `compression`:
     // Uncompressed or Deflate; data that is already compressed (a PNG, an ODT)
-    // is better stored Uncompressed.
+    // is better stored Uncompressed. Pixels (BMAP) are deflated as fast as it
+    // goes: a photo takes a tenth of the time and a fifth more room.
     void AddSection(const std::string& type, std::vector<uint8_t> payload,
                     Compression compression = Compression::Deflate);
 
     // The whole file, INDX first. False with `error` when a section does not
     // fit the format (a payload over 4 GiB) or a type is not four characters.
     bool WriteToBuffer(std::vector<uint8_t>& out, std::string& error) const;
-    // WriteToBuffer through a staged file (WriteFileAtomically): a failure
-    // leaves whatever was at `path` as it was.
+    // WriteToBuffer through a staged file (WriteFileAtomically), flushed to the
+    // disk before it takes the name: a failure, or a power cut, leaves whatever
+    // was at `path` as it was. Any thread.
     bool WriteToFile(const std::string& path, std::string& error) const;
 
 private:
@@ -273,8 +275,8 @@ private:
 
 // ===== COMPRESSION =====
 // zlib (RFC 1950) streams through miniz - exposed for payloads that nest
-// compressed data of their own.
-bool DeflateZlib(const std::vector<uint8_t>& in, std::vector<uint8_t>& out);
+// compressed data of their own. `fast`: soon done rather than small.
+bool DeflateZlib(const std::vector<uint8_t>& in, std::vector<uint8_t>& out, bool fast = false);
 bool InflateZlib(const uint8_t* data, size_t size, std::vector<uint8_t>& out, size_t limit);
 
 } // namespace UCD

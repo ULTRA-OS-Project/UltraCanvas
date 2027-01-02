@@ -112,6 +112,7 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets)
         ${_mpc_root}/UltraPaint/UltraPaintDialogs.cpp
         ${_mpc_root}/UltraPaint/UltraPaintAdjustments.cpp
         ${_mpc_root}/UltraPaint/UltraPaintAdjustPanel.cpp
+        ${_mpc_root}/UltraPaint/UltraPaintRecovery.cpp
         ${_mpc_root}/UltraPaint/UltraPaintSettingsDialog.cpp)
     target_include_directories(MobilePC PRIVATE ${_mpc_root}/UltraPaint)
     target_compile_definitions(MobilePC PRIVATE MOBILEPC_WITH_ULTRAPAINT=1

@@ -82,6 +82,15 @@ project(UltraCanvasDemoApp
     LANGUAGES CXX
 )
 
+# Objective-C++ on macOS and iOS, here at the top because a language must be
+# enabled in the highest directory that compiles it: the tests' own sources
+# (Tests/SessionEndTest.mm, Tests/iOS/UltraCanvasIosUiCheck.mm) are this
+# directory's, and what UltraCanvas/CMakeLists.txt enables covers only the
+# core's.
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 # The floor again, now that the compiler has actually been probed. The block
 # above only steers the DEFAULT choice, so this is what catches an explicit
 # CC/CXX or -DCMAKE_CXX_COMPILER pointing at a Clang too old for the C++20 this
@@ -418,12 +427,6 @@ endif()
 # --with-gl), as Android's UltraNet does.
 if(IOS)
     add_compile_definitions(ULTRACANVAS_IOS=1)
-    # Objective-C++ for the simulator check's UI half
-    # (Tests/iOS/UltraCanvasIosUiCheck.mm), which talks to UIKit. Enabled
-    # here, at the top, because a language must be enabled in the highest
-    # directory that compiles it; the core's own (UltraCanvas/CMakeLists.txt)
-    # covers only its own sources.
-    enable_language(OBJCXX)
     # The bundle identifiers' prefix: a device build is signed with a
     # provisioning profile whose app id must match (OS/iOS/README.md,
     # "A device"), so a developer gives their own here.
@@ -2008,6 +2011,16 @@ if(ULTRACANVAS_BUILD_DESKTOPSHELL_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/DesktopShellTests.cmake)
 endif()
 
+# ===== SESSION END TESTS WITHOUT THE FULL SUITE =====
+# SessionEndTest, UltraPaintRecoveryTest and, on macOS, QuitRequestTest, for builds that leave
+# BUILD_TESTS off (the macOS and Windows CI rows): each system announces the
+# end of a session in its own way, and ends the process right after.
+option(ULTRACANVAS_BUILD_SESSION_END_TESTS "Build the session end tests without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_SESSION_END_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/SessionEndTests.cmake)
+endif()
+
 # ===== DEVICE TLS TESTS WITHOUT THE FULL SUITE =====
 # IODeviceScannerESCLLiveTest alone, for builds that leave BUILD_TESTS off
 # (the macOS and Windows CI rows): trusting a device's self-signed certificate
@@ -2790,6 +2803,7 @@ if (BUILD_ULTRAPAINT_APP)
             Apps/UltraPaint/UltraPaintDialogs.cpp
             Apps/UltraPaint/UltraPaintAdjustments.cpp
             Apps/UltraPaint/UltraPaintAdjustPanel.cpp
+            Apps/UltraPaint/UltraPaintRecovery.cpp
             Apps/UltraPaint/UltraPaintSettingsDialog.cpp
     )
     if(NOT EMSCRIPTEN)

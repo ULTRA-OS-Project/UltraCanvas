@@ -8,12 +8,15 @@
 #include "UltraCanvasSettingsFolder.h"
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <atomic>
 #include <iostream>
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <cstdint>
 #include <cstdlib>
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboard.h"
@@ -1534,13 +1537,41 @@ namespace UltraCanvas {
     }
 
     namespace {
-        // Set from a signal handler, read by the loop. A lock-free atomic
-        // store is the whole of what the handler does.
+        // Set from a signal handler, read by the loop. The handler touches
+        // lock-free atomics, the clock and write(), nothing else.
         std::atomic<bool> g_exitRequestedFromSignal{false};
+        // When the signal not answered yet arrived (steady clock, ms); 0: none.
+        std::atomic<long long> g_exitSignalledAt{0};
+        std::atomic<int> g_signalWakeDescriptor{-1};
+        static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
     }
 
     void UltraCanvasApplicationBase::RequestExitFromSignal() {
-        g_exitRequestedFromSignal.store(true, std::memory_order_relaxed);
+        const int interrupted = errno;   // belongs to the code the signal broke into
+        const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+        long long first = 0;
+        if (!g_exitSignalledAt.compare_exchange_strong(first, now) && now - first >= SignalPatience.count())
+            std::_Exit(EXIT_FAILURE);
+        g_exitRequestedFromSignal.store(true);
+#ifdef __linux__
+        // An idle loop waits without an end, and the signal interrupts that
+        // wait only on the main thread and only once it has begun.
+        const int fd = g_signalWakeDescriptor.load();
+        if (fd >= 0) {
+            const std::uint64_t one = 1;
+            [[maybe_unused]] const ssize_t written = ::write(fd, &one, sizeof(one));
+        }
+#endif
+        errno = interrupted;
+    }
+
+    bool UltraCanvasApplicationBase::IsExitSignalled() {
+        return g_exitRequestedFromSignal.load();
+    }
+
+    void UltraCanvasApplicationBase::SetSignalWakeDescriptor(int fd) {
+        g_signalWakeDescriptor.store(fd);
     }
 
     void UltraCanvasApplicationBase::RunOnce() {
@@ -1550,14 +1581,16 @@ namespace UltraCanvas {
         // loop (e.g. Ladybird's Core::EventLoop bridge) can drive one iteration.
         // A signal's exit request is honoured here, on the main thread, where
         // logging and the exit-request callback are safe.
-        if (g_exitRequestedFromSignal.exchange(false, std::memory_order_relaxed)) {
-            RequestExit();
+        if (g_exitRequestedFromSignal.exchange(false)) {
+            // Refused is answered too: the next signal asks anew.
+            if (!RequestExit()) g_exitSignalledAt.store(0);
             if (!running) return;
         }
         CollectAndProcessNativeEvents();
         ProcessEvents();
         ProcessTimers();
         ProcessPostedTasks();
+        if (quitUnderWay_ && !HasActiveModalWindow()) AskNextWindowToQuit();
 
         std::erase_if(windows, [](const auto& w) {
             return (w->GetState() == WindowState::Closed && w->GetConfig().deleteOnClose);
@@ -1686,6 +1719,55 @@ namespace UltraCanvas {
             Exit();
             return true;
         }
+    }
+
+    void UltraCanvasApplicationBase::RequestQuit() {
+        if (!running) return;
+        debugOutput << "UltraCanvas: quit requested" << std::endl;
+        if (onQuitRequest && onQuitRequest()) return;
+        if (auto* dialog = GetCurrentModalWindow()) {
+            dialog->RaiseAndFocus();
+            return;
+        }
+        quitAsks_.reset();
+        AskNextWindowToQuit();
+    }
+
+    void UltraCanvasApplicationBase::AskNextWindowToQuit() {
+        const auto gone = [](const UltraCanvasWindowBase& window) {
+            const WindowState state = window.GetState();
+            return !window.IsCreated() || state == WindowState::Closing || state == WindowState::Closed;
+        };
+        quitUnderWay_ = false;
+        // The question has been answered, and its window stays.
+        if (const auto asked = quitAsks_.lock(); asked && !gone(*asked)) return;
+        quitAsks_.reset();
+
+        // A copy: a window that closes takes itself out of `windows`, and its
+        // child windows with it. These are asked before it, being younger.
+        const std::vector<std::shared_ptr<UltraCanvasWindowBase>> open = windows;
+        for (auto it = open.rbegin(); it != open.rend(); ++it) {
+            const auto& window = *it;
+            if (!window || gone(*window)) continue;
+            const WindowType type = window->GetConfig().type;
+            if (type == WindowType::Tooltip || type == WindowType::Popup) continue;
+            // Closed inside its own question, too: a native dialog is
+            // answered before Close() returns.
+            if (window->Close() || gone(*window)) continue;
+            if (HasActiveModalWindow()) {
+                quitAsks_ = window;
+                quitUnderWay_ = true;
+                return;
+            }
+            if (window->IsWindowVisible()) return;
+        }
+        RequestExit();
+    }
+
+    void UltraCanvasApplicationBase::NotifyDisplayLost() {
+        if (displayLost) return;
+        displayLost = true;
+        if (onDisplayLost) onDisplayLost();
     }
 
     void UltraCanvasApplicationBase::Exit() {
