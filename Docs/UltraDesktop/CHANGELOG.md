@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.4.72*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. The tiles, the dock and the cards keep the desktop's own.
+
 #### 2027-01-01 *0.4.71*
 - **Radio stations' names have their umlauts again.** A few stood in the list as
   "WDR 4 S�dwestfalen": the directory the stations come from had lost the letter

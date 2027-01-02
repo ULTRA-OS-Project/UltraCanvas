@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.1.12*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.1.11*
 - **The fields are readable in a dark look.** The fields of *Create password
   vault*, *New password*, the search and the master-password dialogs stayed

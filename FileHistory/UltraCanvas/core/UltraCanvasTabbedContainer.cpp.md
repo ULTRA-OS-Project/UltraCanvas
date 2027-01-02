@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasTabbedContainer.cpp
 
+- **2.16.2** (2027-01-01) the corners and the focus line are the theme's
 - **2.16.1** (2026-12-27) the alphabetical overflow list: names are in the order of the interface's language, accents with their letter
 - **2.16.0** the Modern style's line at either edge of the tab; the open tab's own modified dot
 - **2.14.0** the overflow list and its search popup follow SetOverflowListOrder; every tab carries when it was last opened or added (lastUsedSerial)

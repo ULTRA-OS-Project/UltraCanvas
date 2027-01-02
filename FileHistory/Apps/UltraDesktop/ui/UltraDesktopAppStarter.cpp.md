@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 
+- **0.10.7** (2027-01-01) the corners are the theme's
 - **0.10.6** the room beside the scrollbar is ScrollbarStyle::Gutter()
 - **0.10.5** the search ignores capitals in every script; an accent may be left out
 - **0.10.4** added programs among the installed ones: names are in the order of the interface's language, accents with their letter

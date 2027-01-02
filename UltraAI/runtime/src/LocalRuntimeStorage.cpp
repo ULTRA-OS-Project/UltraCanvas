@@ -152,14 +152,19 @@ bool WriteFileAtomic(const fs::path& path, const std::string& content, std::stri
 }
 
 uint64_t FolderSizeBytes(const fs::path& folder) {
-    uint64_t total = 0;
+    double total = 0;       // exact for whole bytes far beyond any disk
     std::error_code ec;
     if (!fs::exists(folder, ec)) return 0;
     for (fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end;
          it != end && !ec; it.increment(ec)) {
-        if (it->is_regular_file(ec)) total += it->file_size(ec);
+        std::error_code fileEc;
+        if (!it->is_regular_file(fileEc)) continue;
+        const uintmax_t size = it->file_size(fileEc);
+        if (fileEc) continue;
+        const uintmax_t links = it->hard_link_count(fileEc);
+        total += static_cast<double>(size) / (fileEc || links < 1 ? 1.0 : static_cast<double>(links));
     }
-    return total;
+    return static_cast<uint64_t>(total + 0.5);
 }
 
 int64_t NowUnix() {

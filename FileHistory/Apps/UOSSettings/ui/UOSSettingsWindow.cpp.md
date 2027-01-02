@@ -1,5 +1,6 @@
 # Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 
+- **0.43.1** (2027-01-01) the corners are the theme's
 - **0.43.0** (2026-12-30) Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type, layered images, drawings, 3D models - in the dialog and the preview
 - **0.42.0** Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview; lines of Appearance.conf this version does not know are kept
 - **0.41.0** Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it

@@ -1,7 +1,8 @@
 # UltraAI/adapters/_shared/CMakeLists.txt
 # Infrastructure shared by network-using adapters: credential resolution,
 # HTTP error mapping, retry policy, stream-handle base, base64, multipart
-# bodies, the asynchronous-job poll loop, conversation-history
+# bodies, an encoded picture's kind, size and made-by-AI note
+# (UltraAIImageBytes.h), the asynchronous-job poll loop, conversation-history
 # normalisation (MergeSameRoleTurns), whether the user's own AI works
 # (OwnUse, which an Ultra AI Pool gives way to), and the transport seam
 # (ScriptedTransport for tests; UltraNetTransport when UltraNet is in the
@@ -11,6 +12,7 @@ add_library(UltraAI_AdapterShared STATIC
     src/Base64.cpp
     src/Credentials.cpp
     src/HttpError.cpp
+    src/ImageBytes.cpp
     src/JobPoll.cpp
     src/MessageHistory.cpp
     src/Multipart.cpp

@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.1.24*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2026-12-28 *0.1.23*
 - **Which screen? shows the screens as they are.** Each panel is the monitor on
   its stand or the laptop, with what is on it inside, and its number and name

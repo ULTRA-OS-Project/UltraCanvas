@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasSegmentedControl.h
 
+- **1.11.1** (2027-01-01) cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 - **1.11.0** (2026-12-22) SegmentedControlStyle::minFontSize: captions that do not fit are drawn smaller, down to that size, before they are shortened
 - **1.10.0** SegmentedControlStyle::iconAbove: a segment's icon above its caption
 - **1.9.0** SetSegmentBadge: a count chip after a segment's caption; Equal segments measure as wide as the widest content

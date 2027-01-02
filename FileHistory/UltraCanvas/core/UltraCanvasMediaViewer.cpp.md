@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasMediaViewer.cpp
 
+- **1.47.1** (2027-01-01) the corners are the theme's
 - **1.47.0** (2026-12-31) a folder's files iCloud has not put on the device are in the list too, as the files they stand for, and each is downloaded under the loading ring when it is reached (DownloadCurrent); its neighbours are not fetched ahead, and a slide show waits for it (iOS)
 - **1.46.2** Space scrolls an HTML page; Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not the slideshow or the next slide
 - **1.46.1** the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse

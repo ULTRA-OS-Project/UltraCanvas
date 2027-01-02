@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.24*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.23*
 - **The notes and the checkboxes in the dialogs are readable to the end in every
   language.** What a relay is, in *Connect to a DB relay*, was cut off in Greek,

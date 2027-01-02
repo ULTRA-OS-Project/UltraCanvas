@@ -343,6 +343,16 @@ if(TARGET UltraAI_AdapterComfyUI)
     add_test(NAME ultraai.comfyui_adapter COMMAND ultraai_test_comfyui_adapter)
 endif()
 
+if(TARGET UltraAI_AdapterStableDiffusionCpp)
+    add_executable(ultraai_test_sdcpp_adapter test_sdcpp_adapter.cpp)
+    target_link_libraries(ultraai_test_sdcpp_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterStableDiffusionCpp)
+    target_include_directories(ultraai_test_sdcpp_adapter PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
+    target_compile_features(ultraai_test_sdcpp_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.sdcpp_adapter COMMAND ultraai_test_sdcpp_adapter)
+endif()
+
 # The local runtime and the `local` provider, tested against a fake engine
 # (fake_engine.cpp) over real loopback HTTP. In-tree only, like the runtime.
 if(TARGET UltraAI_AdapterLocal AND TARGET VirtualFS)
