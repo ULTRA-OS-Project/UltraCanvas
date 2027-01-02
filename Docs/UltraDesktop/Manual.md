@@ -438,9 +438,10 @@ The icon is then struck through, and the same button switches them on again.
 - With the microphones off, every program hears silence. A call goes on, but
   nobody hears you.
 - With the cameras off, no program can use one. On Linux the camera disappears
-  from the system until you switch it on again, and the system asks for the
-  administrator's password first; a camera's built-in microphone goes with it.
-  Only cameras connected by USB can be switched, which most built-in ones are.
+  from the system until you switch it on again; a camera's built-in microphone
+  goes with it. ULTRA OS switches at once; other Linux systems ask for the
+  administrator's password first, and so does ULTRA OS for an account that is
+  not in the group `video` (the one made by the installer is). Only cameras connected by USB can be switched, which most built-in ones are.
   On Windows a program that is already filming may keep its picture until you
   close it.
 

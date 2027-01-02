@@ -452,8 +452,10 @@ stands for all UltraFiler windows.
     `authorized` switch: gone for every program, one that is filming included,
     until they are switched on, plugged in again or the computer restarts. The
     switch belongs to the administrator, so the panel says that it *asks for
-    the administrator's password* (`pkexec`) unless a distribution has made it
-    writable. A camera's built-in microphone goes with it, and a camera that is
+    the administrator's password* (`pkexec`) unless the distribution has made
+    it writable. ULTRA OS has, for the group `video`: the udev rule
+    `70-ultraos-camera-switch.rules` of its package `ultraos-session`
+    ([Distro](../../Distro/README.md#the-session)). A camera's built-in microphone goes with it, and a camera that is
     not connected by USB cannot be switched: the panel says so.
   - On Windows the cameras' switch is the person's own privacy setting
     (Settings > Privacy & security > Camera); a program that is already filming
