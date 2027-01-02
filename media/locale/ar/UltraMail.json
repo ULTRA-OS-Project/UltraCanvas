@@ -497,6 +497,7 @@
   "Its copy in {0} is deleted too.": "تُحذف نسختها في {0} أيضًا.",
   "Its drafts kept on this computer are deleted as well.": "تُحذَف أيضًا مسوداته المحفوظة على هذا الكمبيوتر.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "لا تعرض قائمته إلا الرسائل التي يسمح بها عامل التصفية. هل تريد إبقاء عامل التصفية أم عرض كل الرسائل مجددًا؟",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "تُحذَف أيضًا رسائله المنتظرة في صندوق الصادر ولن تُرسل.",
   "its terms (\"{0}\")": "شروطه («{0}»)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "لا تحمّل الرسائل غير المرغوب فيها والمشبوهة الصور من تلقاء نفسها؛ ويمكن لـ «إظهار الصور» أعلاها فعل ذلك لتلك الرسالة وحدها.",
   "Keep filter": "إبقاء عامل التصفية",

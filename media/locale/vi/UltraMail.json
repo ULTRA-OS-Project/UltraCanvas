@@ -447,6 +447,7 @@
   "Its copy in {0} is deleted too.": "Bản sao của thư trong {0} cũng bị xóa.",
   "Its drafts kept on this computer are deleted as well.": "Các thư nháp của tài khoản được giữ trên máy tính này cũng bị xóa.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Danh sách của tài khoản chỉ hiện các thư mà bộ lọc cho qua. Giữ bộ lọc hay hiện lại tất cả?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Các thư của tài khoản đang chờ trong hộp thư đi cũng bị xóa và sẽ không được gửi.",
   "its terms (\"{0}\")": "các điều khoản của nó (\"{0}\")",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Thư rác và thư đáng ngờ không bao giờ tự tải ảnh; \"Hiện ảnh\" phía trên vẫn có thể, cho riêng thư đó.",
   "Keep filter": "Giữ bộ lọc",

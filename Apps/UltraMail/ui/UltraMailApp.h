@@ -29,6 +29,7 @@
 #include "UltraMailSenderIconCache.h"
 #include "UltraMailSenderTrust.h"
 #include "UltraMailOutbox.h"
+#include "UltraMailAccountRemoval.h"
 #include "UltraMailDraftStore.h"
 #include "UltraMailSyncScheduler.h"
 #include "UltraMailFeedPublisher.h"
@@ -320,6 +321,10 @@ private:
     // Add an in-memory demo cloud account with a few files (demo only).
     void SeedDemoCloud();
     void MigrateCloudSecrets();
+    // What waited for the vault to open: MigrateCloudSecrets, and what the
+    // accounts removed before left behind (UltraMailAccountRemoval.h).
+    void VaultOpened();
+    AccountHoldings Holdings();   // where an account's data is kept
 
     // Open a compose window for the given draft (new / reply / forward). Every
     // window has its own ComposeView, so several can be open at once; the

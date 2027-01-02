@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "Διαγράφεται και το αντίγραφό του στον φάκελο {0}.",
   "Its drafts kept on this computer are deleted as well.": "Διαγράφονται επίσης τα πρόχειρά του που φυλάσσονται σε αυτόν τον υπολογιστή.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Η λίστα του δείχνει μόνο τα μηνύματα που αφήνει να περάσουν το φίλτρο. Διατήρηση του φίλτρου ή εμφάνιση όλων ξανά;",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Διαγράφονται επίσης τα μηνύματά του που περιμένουν στα εξερχόμενα και δεν θα σταλούν.",
   "its terms (\"{0}\")": "τους όρους του («{0}»)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Η ανεπιθύμητη και ύποπτη αλληλογραφία δεν φορτώνει ποτέ εικόνες από μόνη της· το «Εμφάνιση εικόνων» από πάνω μπορεί ακόμη, για αυτό το μήνυμα.",
   "Keep filter": "Διατήρηση φίλτρου",

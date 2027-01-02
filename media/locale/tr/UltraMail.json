@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "{0} içindeki kopyası da silinir.",
   "Its drafts kept on this computer are deleted as well.": "Bu bilgisayarda saklanan taslakları da silinir.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Listesi yalnızca süzgecin geçirdiği iletileri gösteriyor. Süzgeç kalsın mı, yoksa hepsi yeniden gösterilsin mi?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Giden kutusunda bekleyen iletileri de silinir ve gönderilmez.",
   "its terms (\"{0}\")": "koşulları (“{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "İstenmeyen ve şüpheli posta resimleri kendiliğinden yüklemez; üstündeki “Resimleri göster” yine de o tek ileti için yükleyebilir.",
   "Keep filter": "Süzgeci koru",

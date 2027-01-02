@@ -10,4 +10,4 @@ redirect) and which a desktop application cannot be.
 See README.md for the protocol and the deployment.
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"

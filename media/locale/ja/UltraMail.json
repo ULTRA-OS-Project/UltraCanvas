@@ -447,6 +447,7 @@
   "Its copy in {0} is deleted too.": "{0} にあるコピーも削除されます。",
   "Its drafts kept on this computer are deleted as well.": "このコンピューターに保存されている下書きも削除されます。",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "一覧には、フィルターを通過したメッセージだけが表示されています。フィルターを維持しますか、それともすべて表示し直しますか？",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "送信トレイで送信を待っているメッセージも削除され、送信されません。",
   "its terms (\"{0}\")": "その条件(「{0}」)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "迷惑メールや不審なメールでは、画像は自動的に読み込まれません。ただし、その上の「画像を表示」で、そのメッセージだけ読み込めます。",
   "Keep filter": "フィルターを維持",
