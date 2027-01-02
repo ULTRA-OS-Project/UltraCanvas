@@ -11,8 +11,11 @@
 //  - VectorLayers become real DXF layers; group/element structure flattens
 //    with transforms baked into coordinates (shared PathOps walk) and the
 //    Y axis flipped to DXF's Y-up model space (units = points).
-//  - Fills become solid HATCH entities whose boundary paths carry exact
-//    line and cubic-spline edges - beziers are NOT flattened.
+//  - Fills become solid HATCH entities with polyline boundary paths: a
+//    curve in a fill's outline is flattened to within kHatchFlatness.
+//    Spline edges would keep it exact, but LibreOffice's DXF import drops
+//    a hatch that has them (scripts/check_libreoffice_render.py); the
+//    outline itself stays exact (SPLINE entities, below).
 //  - Strokes become LWPOLYLINE entities (line-only subpaths) or SPLINE
 //    entities (piecewise-bezier NURBS: degree 3, clamped knots with
 //    interior multiplicity 3 - exact curves), with true colour (420),
@@ -586,6 +589,49 @@ private:
     struct DxfSeg { bool curve; Point2Dd a, c1, c2, b; };   // transformed, Y-up
     struct DxfSub { std::vector<DxfSeg> segs; bool closed = false; };
 
+    // How far a flattened curve in a hatch boundary may stray from the
+    // curve, in points (scaled to the drawing's unit where it is written):
+    // 0.02 pt is 0.007 mm, well under a printed hairline.
+    static constexpr double kHatchFlatness = 0.02;
+
+    // A cubic flattened by halving until its control points lie within
+    // `tolerance` of the chord; appends every point after `a`.
+    static void FlattenCubic(const Point2Dd& a, const Point2Dd& c1, const Point2Dd& c2,
+                             const Point2Dd& b, double tolerance, int depth, std::vector<Point2Dd>& out) {
+        const double dx = b.x - a.x, dy = b.y - a.y;
+        const double len = std::hypot(dx, dy);
+        auto off = [&](const Point2Dd& p) {
+            return len > 1e-12 ? std::fabs((p.x - a.x) * dy - (p.y - a.y) * dx) / len
+                               : std::hypot(p.x - a.x, p.y - a.y);
+        };
+        if (depth >= 16 || std::max(off(c1), off(c2)) <= tolerance) {
+            out.push_back(b);
+            return;
+        }
+        auto mid = [](const Point2Dd& p, const Point2Dd& q) { return Point2Dd((p.x + q.x) / 2, (p.y + q.y) / 2); };
+        const Point2Dd ab = mid(a, c1), bc = mid(c1, c2), cd = mid(c2, b);
+        const Point2Dd abc = mid(ab, bc), bcd = mid(bc, cd), m = mid(abc, bcd);
+        FlattenCubic(a, ab, abc, m, tolerance, depth + 1, out);
+        FlattenCubic(m, bcd, cd, b, tolerance, depth + 1, out);
+    }
+
+    // A fill subpath as the vertices of a closed polygon: lines as they
+    // are, curves flattened, the closing vertex (back at the start) left
+    // implied.
+    std::vector<Point2Dd> BoundaryPolygon(const DxfSub& sp) const {
+        std::vector<Point2Dd> pts;
+        if (sp.segs.empty()) return pts;
+        pts.push_back(sp.segs.front().a);
+        for (const auto& g : sp.segs) {
+            if (g.curve) FlattenCubic(g.a, g.c1, g.c2, g.b, kHatchFlatness * unitsPerPoint, 0, pts);
+            else pts.push_back(g.b);
+        }
+        while (pts.size() > 1 && std::fabs(pts.back().x - pts.front().x) < 1e-9 &&
+               std::fabs(pts.back().y - pts.front().y) < 1e-9)
+            pts.pop_back();
+        return pts;
+    }
+
     std::vector<DxfSub> SubPaths(const std::vector<FlatSeg>& segs,
                                  const Matrix3x3& ctm) {
         std::vector<DxfSub> subs;
@@ -652,35 +698,21 @@ private:
             T(entities, 10, 0.0); T(entities, 20, 0.0); T(entities, 30, 0.0);
             T(entities, 210, 0.0); T(entities, 220, 0.0); T(entities, 230, 1.0);
             T(entities, 2, "SOLID"); T(entities, 70, 1); T(entities, 71, 0);
-            T(entities, 91, static_cast<int>(fillSubs.size()));
+            std::vector<std::vector<Point2Dd>> rings;
             for (const auto& sp : fillSubs) {
-                T(entities, 92, 0);   // edge-defined boundary
-                bool needsClose =
-                        std::fabs(sp.segs.front().a.x - sp.segs.back().b.x) > 1e-9 ||
-                        std::fabs(sp.segs.front().a.y - sp.segs.back().b.y) > 1e-9;
-                T(entities, 93, static_cast<int>(sp.segs.size()) + (needsClose ? 1 : 0));
-                for (const auto& g : sp.segs) {
-                    if (!g.curve) {
-                        T(entities, 72, 1);
-                        T(entities, 10, g.a.x); T(entities, 20, g.a.y);
-                        T(entities, 11, g.b.x); T(entities, 21, g.b.y);
-                    } else {
-                        T(entities, 72, 4);
-                        T(entities, 94, 3); T(entities, 73, 0); T(entities, 74, 0);
-                        T(entities, 95, 8); T(entities, 96, 4);
-                        for (int k = 0; k < 4; ++k) T(entities, 40, 0.0);
-                        for (int k = 0; k < 4; ++k) T(entities, 40, 1.0);
-                        for (const Point2Dd* p : {&g.a, &g.c1, &g.c2, &g.b}) {
-                            T(entities, 10, p->x); T(entities, 20, p->y);
-                        }
-                    }
-                }
-                if (needsClose) {
-                    T(entities, 72, 1);
-                    T(entities, 10, sp.segs.back().b.x);
-                    T(entities, 20, sp.segs.back().b.y);
-                    T(entities, 11, sp.segs.front().a.x);
-                    T(entities, 21, sp.segs.front().a.y);
+                auto ring = BoundaryPolygon(sp);
+                if (ring.size() >= 3) rings.push_back(std::move(ring));
+            }
+            T(entities, 91, static_cast<int>(rings.size()));
+            for (const auto& ring : rings) {
+                // A polyline boundary (92 bit 1): no bulges, closed, its
+                // vertices. The closing edge is implied.
+                T(entities, 92, 2);
+                T(entities, 72, 0);
+                T(entities, 73, 1);
+                T(entities, 93, static_cast<int>(ring.size()));
+                for (const auto& p : ring) {
+                    T(entities, 10, p.x); T(entities, 20, p.y);
                 }
                 T(entities, 97, 0);
             }

@@ -50,11 +50,10 @@ CHECKED = ["emf", "wmf", "svg", "svgz", "odg", "otg", "fodg", "pdf", "ai", "cdr"
 # our writer. Each must still fail - when one passes, the check fails too and
 # asks for it to come off this list, so the list never hides a regression.
 EXPECTED_FAILURES = {
-    "rings.pdf": "LibreOffice's PDF import fills every shape even-odd, so the non-zero ring "
-                 "wound one way gets a hole (poppler draws it solid)",
-    "rings.ai": "our .ai is our PDF: the same import",
-    "rings.dxf": "LibreOffice's DXF import drops a HATCH whose boundary has curved (spline) edges",
-    "shapes.dxf": "the same: the ellipse's hatch is dropped, the rectangle's and the triangle's drawn",
+    # None at present. The PDF writer (and so .ai) writes a non-zero fill as
+    # the subpaths that bound it, since LibreOffice's PDF import fills every
+    # shape even-odd; the DXF writer writes hatch boundaries as polylines,
+    # since its DXF import drops a hatch with spline edges.
 }
 
 

@@ -26,6 +26,7 @@
 #include "UltraCanvasVectorConverter.h"
 #include "DataFormats/UltraCanvasVectorStorage.h"
 #include "DataFormats/UltraCanvasVectorPathOps.h"
+#include "UltraCanvasVectorFillRule.h"   // NonZeroAsEvenOdd
 #include "UltraCanvasTextUtils.h"   // FormatFixedClassic - dot-decimal, fixed point
 #include "UltraCanvasVectorPictures.h"   // PictureBytes, DecodePicture, JpegSize, OutlineSegs
 #ifdef ULTRACANVAS_PDF_MUPDF
@@ -634,6 +635,29 @@ private:
         bool filled = fillable && HasVisibleFill(style);
         bool stroked = HasVisibleStroke(style);
         if (!filled && !stroked) return;
+
+        // A non-zero fill goes out as the subpaths that bound it
+        // (UltraCanvasVectorFillRule.h). They fill the same area by either
+        // rule, so every reader that honours `f` draws it as before, and so
+        // does LibreOffice, whose PDF import fills every shape even-odd
+        // (scripts/check_libreoffice_render.py). The outline keeps every
+        // subpath. Subpaths that cross keep the path as it is: `f` is exact
+        // there, the filter only close.
+        if (filled && style.ShapeFillRule != VectorStorage::FillRule::EvenOdd) {
+            bool exact = true;
+            std::vector<FlatSeg> bounds = NonZeroAsEvenOdd(segs, &exact);
+            if (exact && bounds.size() != segs.size()) {
+                VectorStyle fillOnly = style;
+                fillOnly.Stroke.reset();
+                EmitPath(bounds, fillOnly, ctm, true);
+                if (stroked) {
+                    VectorStyle strokeOnly = style;
+                    strokeOnly.Fill.reset();
+                    EmitPath(segs, strokeOnly, ctm, false);
+                }
+                return;
+            }
+        }
 
         content << "q\n";
 

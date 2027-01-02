@@ -199,6 +199,11 @@ int main(int argc, char** argv) {
                  "hatch = msp.query('HATCH')[0]\n"
                  "assert hatch.dxf.solid_fill == 1\n"
                  "assert hatch.dxf.true_color == 0xFF0000, hex(hatch.dxf.true_color)\n"
+                 "# Hatch boundaries are polylines (curves flattened): LibreOffice's\n"
+                 "# DXF import drops a hatch with spline edges.\n"
+                 "for h in msp.query('HATCH'):\n"
+                 "    kinds = {type(p).__name__ for p in h.paths}\n"
+                 "    assert kinds == {'PolylinePath'}, kinds\n"
                  "spline = msp.query('SPLINE')[0]\n"
                  "assert spline.dxf.degree == 3\n"
                  "print('EZDXF_OK')\n";
