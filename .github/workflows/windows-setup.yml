@@ -20,7 +20,7 @@ jobs:
   file-types:
     name: file types (windows-latest)
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v5
         with:

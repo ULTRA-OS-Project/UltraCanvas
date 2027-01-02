@@ -15,6 +15,7 @@ static class Ask {
   [DllImport("shell32.dll")] static extern void SHChangeNotify(int e, int f, IntPtr a, IntPtr b);
   static string Q(int w, string x) { int n = 1024; var t = new StringBuilder(n); int h = AssocQueryStringW(0, w, x, null, t, ref n); return h == 0 ? t.ToString() : "0x" + h.ToString("x"); }
   static void Main(string[] a) { if (a[0] == "notify") { SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero); return; }
+    if (a[0] == "open") { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(a[1]) { UseShellExecute = true }); return; }
     Console.Write("progid=" + Q(20, a[0]) + " exe=" + System.IO.Path.GetFileName(Q(2, a[0]))); } }
 '@ | Set-Content "$work\ask.cs"
 & $csc /nologo /target:winexe "/out:$work\Ours.exe" "$work\stub.cs"
@@ -31,12 +32,14 @@ function Show($what, $type) {
   $answer = & "$work\ask.exe" $type
   $file = "$work\file$type"; Set-Content $file 'x'; Remove-Item "$work\started.txt" -ErrorAction SilentlyContinue
   Get-Process OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force
-  try { Start-Process -FilePath $file } catch { $answer += " [open: $($_.Exception.Message)]" }
-  $until = (Get-Date).AddSeconds(5); do { Start-Sleep -Milliseconds 250 } until ((Test-Path "$work\started.txt") -or (Get-Date) -gt $until)
+  # In a process of its own: where Windows asks, the call may not return.
+  $opener = Start-Process -FilePath "$work\ask.exe" -ArgumentList 'open', $file -PassThru -WindowStyle Hidden
+  $until = (Get-Date).AddSeconds(4); do { Start-Sleep -Milliseconds 200 } until ((Test-Path "$work\started.txt") -or (Get-Process OpenWith -ErrorAction SilentlyContinue) -or (Get-Date) -gt $until)
   $started = if (Test-Path "$work\started.txt") { Get-Content "$work\started.txt" -Raw } else { 'nothing' }
   $asks = [bool](Get-Process OpenWith -ErrorAction SilentlyContinue)
   "{0,-78} {1,-44} opened by {2} asks={3}" -f $what, $answer, $started.Trim(), $asks
   Get-Process OpenWith -ErrorAction SilentlyContinue | Stop-Process -Force
+  if (-not $opener.HasExited) { Stop-Process -Id $opener.Id -Force -ErrorAction SilentlyContinue }
 }
 [Environment]::OSVersion.VersionString
 Add-Class HKCU P.Ours Ours.exe; Add-Class HKCU P.Ours2 Ours2.exe; Add-Class HKCU P.OursIgnored Ours.exe -ignored; Add-Class HKCU P.Ours2Ignored Ours2.exe -ignored
