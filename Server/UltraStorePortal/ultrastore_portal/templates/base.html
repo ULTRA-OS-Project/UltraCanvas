@@ -25,6 +25,20 @@
     </ul>
   </div>
 </nav>
+{% elif verify_site %}
+<nav class="navbar bg-white border-bottom sticky-top" aria-label="Main">
+  <div class="container">
+    <a class="navbar-brand" href="{% url 'verify:home' %}"><span class="brand-mark">U</span>{{ brand }}</a>
+    <ul class="navbar-nav flex-row ms-auto align-items-center gap-3">
+      {% if user.is_authenticated %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'account:profile' %}">{{ user.display_name }}</a></li>
+        <li class="nav-item"><form method="post" action="{% url 'account:signout' %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Sign out</button></form></li>
+      {% else %}
+        <li class="nav-item"><a class="btn btn-primary btn-sm" href="{% url 'account:signin' %}?next={{ request.path|urlencode }}">Sign in</a></li>
+      {% endif %}
+    </ul>
+  </div>
+</nav>
 {% else %}
 <nav class="navbar navbar-expand-lg bg-white border-bottom sticky-top" aria-label="Main">
   <div class="container">
@@ -62,11 +76,12 @@
   </div>
 </main>
 {% endblock %}
-{% if account_site %}
+{% if account_site or verify_site %}
 <footer>
   <div class="container d-flex flex-wrap gap-3">
     <span>{{ brand }} - ULTRA OS Project</span>
     <a href="{{ store_root }}/">UltraStore</a>
+    <a href="{{ store_root }}/help/">Help</a>
   </div>
 </footer>
 {% else %}
@@ -74,9 +89,11 @@
   <div class="container d-flex flex-wrap gap-3">
     <span>UltraStore - ULTRA OS Project</span>
     <a href="{% url 'news:list' %}">ULTRA OS News</a>
+    <a href="{% url 'store:help' %}">Help</a>
     <a href="{% url 'store:terms' %}">Publisher terms</a>
     <a href="{% url 'console:home' %}">Developer console</a>
     {% if affiliates_on %}<a href="{% url 'affiliate:home' %}">Affiliates</a>{% endif %}
+    {% if verify_on %}<a href="{% url 'verify:home' %}">UltraVerify</a>{% endif %}
     <a href="{% url 'api:catalog' %}">catalog.json</a>
     {% if promote_on %}<a href="{% url 'promote:library' %}">Advertisements in the store</a>{% endif %}
     {% if store_download_url %}<a href="{{ store_download_url }}">Get the UltraStore app</a>{% endif %}

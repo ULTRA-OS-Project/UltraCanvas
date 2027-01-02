@@ -1,9 +1,11 @@
 {% extends "shops/base_shop.html" %}
+{% load portal_verify %}
 {% block title %}{{ publisher.name }} - {{ shop_name }} - UltraStore{% endblock %}
 {% block shop %}
 <section class="hero">
   <span class="badge bg-primary-subtle text-primary-emphasis">{% if shop == 'video' %}Channel{% elif shop == 'music' %}Artist{% elif shop == 'trade' %}Supplier{% elif shop == 'books' %}Publisher{% else %}Seller{% endif %}</span>
-  <h1>{{ publisher.name }}{% if publisher.vat_id %} <span class="badge bg-success-subtle text-success-emphasis fs-6 align-middle">Verified</span>{% endif %}</h1>
+  <h1>{{ publisher.name }}{% if publisher.vat_id and not verify_on %} <span class="badge bg-success-subtle text-success-emphasis fs-6 align-middle">Verified</span>{% endif %}</h1>
+  {% verified_mark publisher as mark %}{% if mark %}<p>{{ mark }}</p>{% endif %}
   <p class="text-secondary">{{ totals.n }} listing{{ totals.n|pluralize }}{% if shop == 'video' %} · {{ totals.views|default:0 }} views{% elif shop == 'music' %} · {{ totals.views|default:0 }} plays{% else %} · {{ totals.sold|default:0 }} sold{% endif %}{% if publisher.website %} · <a href="{{ publisher.website }}" rel="nofollow noopener">{{ publisher.website }}</a>{% endif %}</p>
   {% if publisher.description %}<div class="prose">{{ publisher.description|linebreaks }}</div>{% endif %}
 </section>

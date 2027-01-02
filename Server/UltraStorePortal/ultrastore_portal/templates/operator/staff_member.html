@@ -1,0 +1,32 @@
+{% extends "operator/base.html" %}
+{% block title %}{{ subject.display_name }} - Staff - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ subject.display_name }}</h1><span class="text-secondary">{{ subject.email }}</span></div>
+<div class="panels">
+<div class="card"><div class="card-body">
+  <dl class="facts mb-0">
+    <dt>Role{{ subject.roles|pluralize }}</dt><dd>{{ subject.role|default:"none: opens nothing" }}</dd>
+    <dt>Opens</dt><dd>{{ opens|join:", "|default:"nothing" }}</dd>
+    <dt>Two-factor sign-in</dt><dd>{% if factor %}On{% else %}Off{% if subject.second_factor_due %}, needed from {{ subject.second_factor_due|date:"j F Y" }} on{% endif %}{% if own %} - <a href="{{ factor_address }}">set it up</a>{% endif %}{% endif %}</dd>
+  </dl>
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>The name people read</h2>
+  <p class="text-secondary">Beside an answer, in the applications and in the mail. Empty: the account's name{% if subject.name %}, {{ subject.name }}{% endif %}.</p>
+  {% if own or may.staff_manage %}<form method="post" class="d-flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="action" value="name">
+    <input class="form-control" style="flex: 0 1 24rem" name="name" maxlength="80" value="{{ subject.operator_name }}" placeholder="Dana, ULTRA OS" aria-label="The name people read"><button class="btn btn-outline-primary">Save</button></form>{% else %}<p>{{ subject.shown_to_people|default:"The ULTRA OS team" }}</p>{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>Signed in</h2>
+  {% if signed_in.applications or signed_in.browsers %}
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Where</th><th>Since</th><th></th></tr></thead><tbody>
+    {% for row in signed_in.applications %}<tr><td>{{ row.application|default:"One of the team's applications" }}</td><td>{{ row.created|date:"j M Y, H:i" }}</td><td class="text-end">{% if own or may.staff_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="pk" value="{{ row.pk }}"><button class="btn btn-outline-secondary btn-sm">Sign out there</button></form>{% endif %}</td></tr>{% endfor %}
+    {% for row in signed_in.browsers %}<tr><td>A browser{% if own and row.sid == sid %} - this one{% endif %}</td><td>{{ row.created|date:"j M Y, H:i" }}</td><td></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="text-secondary">Nowhere.</p>{% endif %}
+  {% if own or may.staff_manage %}<form method="post" onsubmit="return confirm('Sign out everywhere{% if own %} else{% endif %}?')">{% csrf_token %}<input type="hidden" name="action" value="end_all"><button class="btn btn-outline-danger">Sign out everywhere{% if own %} else{% endif %}</button></form>{% endif %}
+</div></div>
+</div>
+{% endblock %}

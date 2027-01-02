@@ -136,7 +136,7 @@ class VariableTests(StorageCase):
         self.assertFalse(StoragePlan.objects.exists())
 
     def test_only_who_manages_the_money_changes_them(self):
-        auditor = User.objects.create_user("audit@example.org", PASSWORD, email_verified=True, is_staff=True, operator_role="auditor")
+        auditor = User.objects.create_user("audit@example.org", PASSWORD, email_verified=True, is_staff=True, operator_roles=["auditor"])
         self.sign_in(auditor.email)
         self.assertNotContains(self.client.get("/operator/storage/"), "Offer it")
         self.client.post("/operator/storage/", {"action": "plan", "gigabytes": "100", "monthly": "1", "active": "on"})

@@ -31,7 +31,7 @@ the team's and never in a public package.
 
 With an **operator's account at the UltraStore portal** - the account made an
 operator there with a role (the portal's README, *The operator's staff*), the
-same one UltraFeedback Admin and ULTRA OS News Admin sign in with. The window
+same one UltraAdminSupport and ULTRA OS News Admin sign in with. The window
 sends the email and the password, and the code of the authenticator app when
 the account has two-factor sign-in, to the portal
 (`POST /v1/operators/signin`) and keeps the session it gets. The session lasts

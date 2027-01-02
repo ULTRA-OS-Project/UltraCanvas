@@ -12,7 +12,7 @@
 <section>
   <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Why buy here</h2></div>
   <div class="row row-cols-1 row-cols-md-3 g-3">
-    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Verified sellers</b><p class="mb-0 small text-secondary">Every seller is a merchant the operator approved, with a name, an address and a VAT id where it has one.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Verified sellers</b><p class="mb-0 small text-secondary">{% if verify_on %}A seller with the mark is one we confirmed: we looked up its entry in the register, wrote to its address and met whoever acts for it.{% else %}Every seller is a merchant the operator approved, with a name, an address and a VAT id where it has one.{% endif %}</p></div></div></div>
     <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">One basket, every seller</b><p class="mb-0 small text-secondary">Pay once for what several sellers send; each sends its own invoice.</p></div></div></div>
     <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Returns from the order page</b><p class="mb-0 small text-secondary">Within the seller's return window you ask for the return where you see the delivery, and the money comes back when the goods do.</p></div></div></div>
   </div>

@@ -33,8 +33,8 @@ class NewsCase(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         cache.clear()
-        self.alex = User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, operator_role="admin")
-        self.ada = User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+        self.alex = User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, operator_roles=["admin"])
+        self.ada = User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
         self.dana = User.objects.create_user("dana@example.org", PASSWORD, name="Dana", email_verified=True)
         now = timezone.now()
         self.old = Post.objects.create(slug="old", title="Older news", summary="Before.", published_at=now - dt.timedelta(days=3))
@@ -98,7 +98,14 @@ class NewsCase(TestCase):
         self.assertEqual(self.client.get("/news/draft/").status_code, 404)
         self.assertEqual(self.client.get("/news/later/").status_code, 404)
         self.signin(self.ada)
-        self.assertEqual(self.client.get("/news/draft/").status_code, 200)   # the staff see it ahead
+        self.assertEqual(self.client.get("/news/draft/").status_code, 200)   # who reads the news area sees it ahead
+        for role, code in (("finance", 404), ("auditor", 200)):
+            User.objects.filter(pk=self.ada.pk).update(operator_roles=[role])
+            self.client.force_login(User.objects.get(pk=self.ada.pk))
+            self.assertEqual(self.client.get("/news/draft/").status_code, code, role)
+        User.objects.filter(pk=self.ada.pk).update(second_factor_due=timezone.localdate())   # the days for a second factor are over
+        self.assertEqual(self.client.get("/news/draft/").status_code, 404)
+        self.client.force_login(self.alex)
         self.assertIn("/news/new/", self.client.get("/sitemap.xml").content.decode())
 
     # -- writing -------------------------------------------------------------
@@ -157,8 +164,8 @@ class NewsAdminServiceCase(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         cache.clear()
-        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_role="reviewer")
-        User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_roles=["reviewer"])
+        User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
 
     def bearer(self, email: str) -> dict:
         answer = self.client.post("/v1/operators/signin", json.dumps({"email": email, "password": PASSWORD}), content_type="application/json")

@@ -1,0 +1,97 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}My proofs - UltraVerify{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="me-auto mb-0">My proofs</h1>
+  <a class="btn btn-outline-secondary" href="{% url 'verify:new' %}">Get an organisation confirmed</a>
+</div>
+<section class="card mb-4" id="proofs"><div class="card-body">
+  <h2 class="h5">What is proven of you</h2>
+  <ul class="list-group list-group-flush">
+    <li class="list-group-item px-0" data-proof="identity"><div class="d-flex gap-3">
+      <span class="verify-tick{% if held.identity %} done{% endif %}" aria-hidden="true">{% if held.identity %}&#10003;{% endif %}</span>
+      <div class="flex-grow-1"><b>Your identity</b>
+      {% if held.identity %}<div class="small text-secondary">{{ how }} on {{ held.identity.at|date:"j F Y" }}. Good until {{ held.identity.valid_until|date:"j F Y" }}. Your name and birthday are kept sealed; an operator opens them only for a check that is open.</div>
+      {% else %}<div class="small text-secondary">Not checked.</div>{% endif %}
+      {% if open_check %}<p class="small mb-0 mt-2">A check is open: <a href="{% url 'verify:case' open_check.public_id %}">go on with it</a>.</p>
+      {% elif not met or ends_soon %}
+        <p class="small mt-2 mb-2">{% if ends_soon %}It ends soon. Ask for a new check, with your new document.{% elif held.identity %}A video call makes it worth more: selling in the store, acting for an organisation and being paid need it.{% else %}From {{ youngest }} on. It proves how old you are, too.{% endif %}</p>
+        <form method="post" action="{% url 'verify:identity' %}" class="d-flex flex-wrap gap-2">{% csrf_token %}
+          <button class="btn btn-primary btn-sm" name="way" value="call">Meet us in a video call</button>
+          {% if picture %}<button class="btn btn-outline-secondary btn-sm" name="way" value="picture">Send a picture of your document</button>{% endif %}</form>
+        {% if picture and not held.identity %}<p class="small text-secondary mt-2 mb-0">The picture is the quicker way and worth less: some services want the call. Either costs nothing.</p>{% endif %}
+      {% endif %}
+      {% if held.identity %}<details class="small mt-2"><summary>Delete it</summary>
+        <p class="mt-2">Your name and birthday are deleted at once. You no longer act for any organisation then, and an organisation nobody else acts for is not confirmed any more.</p>
+        <form method="post" action="{% url 'verify:proof_delete' 'identity' %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete my identity check</button></form></details>{% endif %}
+      </div></div></li>
+    <li class="list-group-item px-0" data-proof="age"><div class="d-flex gap-3">
+      <span class="verify-tick{% if held.age %} done{% endif %}" aria-hidden="true">{% if held.age %}&#10003;{% endif %}</span>
+      <div class="flex-grow-1"><b>Your age</b>
+      {% if held.age %}<div class="small text-secondary">You are {{ held.age.facts.over }} or older. That stays true, also when your document runs out.</div>
+        <details class="small mt-2"><summary>Delete it</summary><p class="mt-2">{% if held.identity %}Your identity check goes with it.{% else %}No service can be told your age then.{% endif %}</p>
+        <form method="post" action="{% url 'verify:proof_delete' 'age' %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete the proof of my age</button></form></details>
+      {% else %}<div class="small text-secondary">Proven with your identity. A service is only ever told that you are old enough, never your birthday.</div>{% endif %}
+      </div></div></li>
+    <li class="list-group-item px-0" data-proof="phone" id="phone"><div class="d-flex gap-3">
+      <span class="verify-tick{% if held.phone %} done{% endif %}" aria-hidden="true">{% if held.phone %}&#10003;{% endif %}</span>
+      <div class="flex-grow-1"><b>Your phone number</b>
+      {% if held.phone %}<div class="small text-secondary">The number that ends in {{ held.phone.facts.ends }} reaches you, proven on {{ held.phone.at|date:"j F Y" }}. We did not keep the number.</div>
+        <form method="post" action="{% url 'verify:proof_delete' 'phone' %}" class="mt-2">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete it</button></form>{% else %}<div class="small text-secondary">Not proven. The affiliate programme asks for it.</div>{% endif %}
+      {% if texted %}<form method="post" action="{% url 'verify:phone' %}" class="form-narrow mt-3">{% csrf_token %}<input type="hidden" name="action" value="confirm">{% include "_form.html" with form=code_form %}<button class="btn btn-primary btn-sm">Confirm the number that ends in {{ texted.ends }}</button></form>{% endif %}
+      {% if can_text %}<details class="small mt-2"{% if phone_form.errors or not held.phone and not texted %} open{% endif %}><summary>{% if held.phone %}Prove another number{% elif texted %}Another code, or another number{% else %}Prove it{% endif %}</summary>
+        <form method="post" action="{% url 'verify:phone' %}" class="form-narrow mt-2">{% csrf_token %}<input type="hidden" name="action" value="send">{% include "_form.html" with form=phone_form %}<button class="btn btn-outline-secondary btn-sm">Text me a code</button></form></details>
+      {% elif not held.phone %}<p class="small text-secondary mb-0">We cannot send text messages at the moment.</p>{% endif %}
+      </div></div></li>
+  </ul>
+</div></section>
+{% if to_show %}
+<section class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+  <div class="me-auto"><h2 class="h5 mb-1">Show it to somebody</h2><div class="small text-secondary">A code for their telephone: one thing about you, your first name and an initial, good for five minutes.</div></div>
+  <a class="btn btn-primary" href="{% url 'verify:show' %}">Show</a>
+</div></section>
+{% endif %}
+{% if may_mark %}
+<section class="card mb-4" id="mark"><div class="card-body">
+  <h2 class="h5">A mark beside your name</h2>
+  {% if mark %}<p>A review you sign with your name, {{ user.name }}, has <a class="verify-mark" href="{{ mark.url }}">&#10003; {{ mark.mark }}</a> beside it. Whoever presses it reads what was checked.</p>
+  {% elif mark_asked %}<p>Your account is called "{{ user.display_name }}" now, and the mark is only beside the name we checked. It is not shown until the names match again.</p>
+  {% else %}<p>If you like, a review you sign with your whole name has <span class="verify-mark">&#10003; Identity checked</span> beside it. Your account has to have the name in your document for it.</p>{% endif %}
+  <form method="post" action="{% url 'verify:mark' %}" class="d-flex flex-wrap gap-2">{% csrf_token %}
+    {% if not mark %}<button class="btn btn-outline-secondary btn-sm" name="action" value="show">Show the mark</button>{% endif %}
+    {% if mark_asked %}<button class="btn btn-outline-secondary btn-sm" name="action" value="hide">No mark</button>{% endif %}</form>
+</div></section>
+{% endif %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">Who was told</h2>
+  {% if told %}<ul class="list-group list-group-flush mb-2">{% for row in told %}<li class="list-group-item px-0 small">{{ row.client_name }}, last on {{ row.last_at|date:"j F Y" }}{% if row.ended_at %} - not any more{% endif %}</li>{% endfor %}</ul>
+  <a href="{% url 'verify:told' %}">What they were told, and taking it back</a>
+  {% else %}<p class="text-secondary mb-0">Nobody. A service asks you first, each time it wants to know something new, and you find it here.</p>{% endif %}
+</div></section>
+{% if acting %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">You act for</h2>
+  <ul class="list-group list-group-flush">
+    {% for row in acting %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><b>{{ row.organisation.name }}</b><div class="small text-secondary">{{ row.organisation.kind_of.mark }}, checked until {{ row.organisation.confirmed.valid_until|date:"j F Y" }}</div></div>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'verify:organisation' row.organisation.public_id %}">Public page</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'verify:manage' row.organisation.public_id %}">Manage</a>
+    </li>{% endfor %}
+  </ul>
+</div></section>
+{% endif %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">Checks</h2>
+  {% if cases or looked_at_again %}
+  <ul class="list-group list-group-flush">
+    {% for case in looked_at_again %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><a href="{% url 'verify:case' case.public_id %}"><b>{{ case.organisation.name }}</b></a><div class="small text-secondary">We look at the confirmation again</div></div>
+      {% include "verify/_case_state.html" %}</li>{% endfor %}
+    {% for case in cases %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><a href="{% url 'verify:case' case.public_id %}"><b>{% if case.organisation %}{{ case.organisation.name }}{% else %}Your identity{% endif %}</b></a>
+        <div class="small text-secondary">{% if case.about_a_person and case.organisation %}To act for it - {% endif %}since {{ case.created|date:"j F Y" }}</div></div>
+      {% include "verify/_case_state.html" %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="text-secondary mb-0">None yet.</p>{% endif %}
+</div></section>
+{% endblock %}

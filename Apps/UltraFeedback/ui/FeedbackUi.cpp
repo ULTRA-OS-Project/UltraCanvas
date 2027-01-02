@@ -23,6 +23,7 @@ std::string KindLabel(const std::string& kind) {
     if (kind == "feature") return Tr("Feature wish");
     if (kind == "proposal") return Tr("App or service proposal");
     if (kind == "inquiry") return Tr("Programming inquiry");
+    if (kind == kHelp) return TrC("a question to the team", "Help");
     return kind;
 }
 
@@ -31,6 +32,7 @@ std::string KindPlural(const std::string& kind) {
     if (kind == "feature") return Tr("Feature wishes");
     if (kind == "proposal") return Tr("Proposals");
     if (kind == "inquiry") return Tr("Inquiries");
+    if (kind == kHelp) return TrC("a question to the team", "Help");
     return kind;
 }
 
@@ -49,11 +51,21 @@ std::string StatusLabel(const std::string& status) {
     if (status == "accepted") return Tr("Accepted");
     if (status == "in_work") return Tr("In work");
     if (status == "delivered") return Tr("Delivered");
+    if (status == "solved") return Tr("Solved");
     return status;
 }
 
+std::string HelpStatusLabel(const std::string& status, bool forTheTeam) {
+    if (status == "clarifying") return forTheTeam ? Tr("Waiting for them") : Tr("Waiting for you");
+    return StatusLabel(status);
+}
+
+std::string StatusLabel(const Item& item, bool forTheTeam) {
+    return item.kind == kHelp ? HelpStatusLabel(item.status, forTheTeam) : StatusLabel(item.status);
+}
+
 BadgeVariant StatusVariant(const std::string& status) {
-    if (status == "shipped" || status == "delivered") return BadgeVariant::Successful;
+    if (status == "shipped" || status == "delivered" || status == "solved") return BadgeVariant::Successful;
     if (status == "planned" || status == "accepted" || status == "quoted") return BadgeVariant::Primary;
     if (status == "in_progress" || status == "in_work" || status == "forwarded") return BadgeVariant::Info;
     if (status == "confirmed" || status == "under_review" || status == "clarifying") return BadgeVariant::Warning;
@@ -89,6 +101,19 @@ std::vector<Choice> ChoicesOf(const std::string& field) {
         return {{"blocking", Tr("It stops my work")}, {"annoying", Tr("It gets in the way")}, {"cosmetic", Tr("It is a blemish")}};
     if (field == "importance")
         return {{"nice", Tr("Nice to have")}, {"important", Tr("Important")}, {"essential", Tr("I cannot work without it")}};
+    return {};
+}
+
+std::vector<Choice> AboutChoices() {
+    return {{"account", Tr("My account and signing in")}, {"storage", Tr("My cloud storage")}, {"order", Tr("Something I bought")},
+            {"app", Tr("An app I publish")},              {"decision", Tr("A decision I got")}, {"", Tr("Something else")}};
+}
+
+std::string AboutText(const Help& help) {
+    if (!help.aboutTitle.empty()) return help.aboutTitle;
+    if (help.aboutKind.empty()) return {};
+    for (const Choice& choice : AboutChoices())
+        if (choice.value == help.aboutKind) return choice.label;
     return {};
 }
 

@@ -598,7 +598,7 @@ void TestPinnedAndSuite() {
         Entry("UltraFiler", {"System"}, "/opt/other/UltraFiler"),
         Entry("Texter", {"Office", "TextEditor"}),
         Entry("SmartHome Center", {"Utility"}),
-        Entry("UltraFeedback Admin", {"Utility"}),
+        Entry("UltraStoreAdmin", {"Utility"}),
         Entry("UltraCanvas Demo", {"Development"}, "C:\\Programs\\UltraCanvasDemo.exe"),
         Entry("Thunderbird", {"Network", "Email"}),
     };
@@ -612,7 +612,7 @@ void TestPinnedAndSuite() {
     Check(UltraOSSuiteIndex(apps[8]) >= 0 && UltraOSSuite()[static_cast<size_t>(UltraOSSuiteIndex(apps[8]))] == "UltraTexter",
           "Texter is UltraTexter");
     Check(UltraOSSuiteIndex(apps[9]) >= 0, "SmartHome Center is, by its name with a space");
-    Check(UltraOSSuiteIndex(apps[10]) < 0, "UltraFeedback Admin is not UltraFeedback");
+    Check(UltraOSSuiteIndex(apps[10]) < 0, "UltraStoreAdmin is not UltraStore");
     Check(UltraOSSuiteIndex(apps[11]) == 20, "the UltraCanvas demo is, by its program, last");
     Check(UltraOSSuiteIndex(apps[0]) < 0, "Firefox is not one of the suite");
     Check(UltraOSSuiteIndex(apps[2]) == 0, "UltraFiler is, first");
@@ -649,7 +649,7 @@ void TestPinnedAndSuite() {
     // Recent beside the suite: the suite's applications are in the group
     // right below, so Recent leaves them out and shows who came before.
     options.recent = {"/usr/bin/UltraFiler", "/usr/bin/Thunderbird", "/usr/bin/Texter", "/usr/bin/Firefox",
-                      "/usr/bin/UltraFeedback Admin"};
+                      "/usr/bin/UltraStoreAdmin"};
     options.recentShown = 2;
     groups = GroupApplications(apps, options);
     Check(groups.size() >= 2 && groups[1].category == AppCategory::Recent &&

@@ -5,5 +5,5 @@ libraries; the public board with its votes, the thread between a person and
 the team, and the team's side of it (Docs/UltraFeedback/README.md).
 
 Part of the portal, under <root>/feedback/: the JSON service the
-UltraFeedback and UltraFeedback Admin applications speak is api/feedback.py.
+UltraFeedback and UltraAdminSupport applications speak is api/feedback.py.
 """

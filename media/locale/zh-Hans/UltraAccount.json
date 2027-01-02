@@ -7,6 +7,7 @@
   "Continue in your browser": "请在浏览器中继续",
   "Create an account": "创建账户",
   "Created the account, but this window did not go on? Choose Sign in with the browser.": "已创建账户，但此窗口没有继续？请选择“通过浏览器登录”。",
+  "Get help": "获取帮助",
   "No account service is set": "未设置账户服务",
   "No account yet?": "还没有账户？",
   "No application has left a recovery key with this account.": "没有应用在此账户中保存恢复密钥。",
@@ -40,9 +41,11 @@
   "The sign-in was declined in the browser": "登录在浏览器中被拒绝",
   "The sign-in was not finished in the browser in time": "未能及时在浏览器中完成登录",
   "This machine": "此设备",
+  "UltraFeedback could not be started.": "无法启动 UltraFeedback。",
   "verified": "已验证",
   "Waiting for the sign-in in your browser…": "正在等待您在浏览器中登录…",
   "You are signed out of your UltraAccount: sign in again": "您已退出 UltraAccount 登录：请重新登录",
+  "You cannot sign in?": "无法登录？",
   "You sign in on the account's own page, in your browser. The password is typed there, never into an application.": "您在浏览器中的账户页面上登录。密码只在那里输入，绝不会输入到应用中。",
   "Your UltraAccount": "您的 UltraAccount"
 }

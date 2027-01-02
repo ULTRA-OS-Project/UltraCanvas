@@ -119,8 +119,8 @@ class AccountsPageTests(StorageCase):
         return [row.email.split("@")[0] for row in accounts.overview(**asked)]
 
     def staff(self, role: str) -> None:
-        self.operator.operator_role = role
-        self.operator.save(update_fields=["operator_role"])
+        self.operator.operator_roles = [role]
+        self.operator.save(update_fields=["operator_roles"])
 
     def test_who_keeps_the_most_is_first(self):
         self.keeps(self.carl, 2 * GB)
@@ -165,7 +165,10 @@ class AccountsPageTests(StorageCase):
                 AccountStorage.objects.all().delete()
                 self.staff(role)
                 page = self.client.get(self.page)
-                self.assertEqual(("Set it" in page.content.decode(), "Stop new files</button>" in page.content.decode()), (may_amount, may_stop))
+                if role == "reviewer":   # opens no person's page at all
+                    self.assertEqual((page.status_code, self.client.post(self.page, stop).status_code), (403, 403))
+                    continue
+                self.assertEqual(("Set it</button>" in page.content.decode(), "Stop new files</button>" in page.content.decode()), (may_amount, may_stop))
                 self.post(self.page, amount)
                 self.assertEqual(services.base_gigabytes(self.carl) == 9, may_amount)
                 self.post(self.page, stop)
@@ -225,7 +228,8 @@ class StoppedTests(FilesCase):
         self.assertEqual((mail.outbox[-1].to, mail.outbox[-1].subject), (["carl@example.org"], "UltraStore: your cloud storage takes no new files"))
         self.assertIn("The reason: Sells copies of films <again> & again", mail.outbox[-1].body)
         self.assertIn("/storage/", mail.outbox[-1].body)
-        self.assertIn("write to support@ultraos.eu.", mail.outbox[-1].body)
+        self.assertIn("by mail to support@ultraos.eu.", mail.outbox[-1].body)
+        self.assertRegex(mail.outbox[-1].body, r"answer us here:\n\nhttp\S+/help/[\w-]+/\n")
         self.assertEqual(mail.outbox[-1].reply_to, ["support@ultraos.eu"])
         self.sign_in("carl@example.org")
         page = self.client.get("/storage/")

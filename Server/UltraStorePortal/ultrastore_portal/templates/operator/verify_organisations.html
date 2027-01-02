@@ -1,0 +1,14 @@
+{% extends "operator/base.html" %}
+{% block title %}Confirmed organisations - Operator{% endblock %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'operator:verify' %}">UltraVerify</a></p>
+<div class="page-head"><h1>Confirmed organisations</h1></div>
+<form class="d-flex gap-2 mb-3 form-narrow" method="get" role="search"><input class="form-control" type="search" name="q" value="{{ q }}" aria-label="Name" placeholder="Name"><button class="btn btn-outline-secondary">Search</button></form>
+<div class="card"><div class="card-body"><div class="table-responsive"><table class="table align-middle">
+  <thead><tr><th>Name</th><th>Kind</th><th>Country</th><th>Checked until</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><td><a href="{% url 'operator:verify_organisation' row.organisation.public_id %}"><b>{{ row.organisation.name }}</b></a></td><td>{{ row.organisation.kind_of.name }}</td><td>{{ row.organisation.country_name }}</td>
+    <td>{% if row.confirmed %}{{ row.confirmed.valid_until|date:"j F Y" }}{% else %}<span class="text-secondary">over</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="text-secondary">None.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if page.has_other_pages %}<nav class="d-flex gap-2" aria-label="Pages">{% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?q={{ q|urlencode }}&page={{ page.previous_page_number }}">Before</a>{% endif %}{% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?q={{ q|urlencode }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+</div></div>
+{% endblock %}

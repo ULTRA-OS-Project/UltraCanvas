@@ -347,7 +347,7 @@ class ServiceTests(BooksCase):
 
     def ask(self, method: str, path: str, status: int = 200, role: str = "admin", **body) -> dict:
         user = User.objects.filter(email=role + "@team.example").first() or User.objects.create_user(role + "@team.example", PASSWORD, email_verified=True,
-                                                                                                    is_staff=True, operator_role=role)
+                                                                                                    is_staff=True, operator_roles=[role])
         token, _ = operators.sign_in(None, user.email, PASSWORD)
         call = getattr(self.client, method.lower())
         answer = call(self.ROOT + path, headers={"Authorization": "Bearer " + token}, **({"data": body, "content_type": "application/json"} if method != "GET" else {}))

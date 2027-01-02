@@ -95,6 +95,7 @@ void AffiliateWindow::BuildOverview() {
     }
     if (profile.state == "paused")
         pane.AddChild(Ui::MakeWrapped("uaPausedText", Tr("Your links win nothing until you go on. What you have earned stays yours."), Ui::SizeBody()));
+    if (!profile.identityBy.empty()) AddIdentity(pane);      // somebody from before UltraVerify, who was not met yet
 
     // ----- the money, a line for each currency it was earned in -----
     auto money = Ui::MakeSection("uaMoney", Tr("Your money"));

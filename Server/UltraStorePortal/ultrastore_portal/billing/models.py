@@ -33,6 +33,9 @@ class Order(models.Model):
     STATES = [(OPEN, "Open"), (PENDING, "Pending"), (PAID, "Paid"), (CANCELLED, "Cancelled"), (FAILED, "Failed"),
               (CHARGEBACK, "Chargeback"), (REFUNDED, "Refunded")]
 
+    BY_BUYER, BY_PROVIDER, BY_REFUND, BY_REPLACED = "buyer", "provider", "refund", "replaced"
+    CANCELLED_BY = [(BY_BUYER, "The buyer"), (BY_PROVIDER, "The payment provider, or the buyer there"), (BY_REFUND, "The money went back"), (BY_REPLACED, "Another plan in its place")]
+
     public_id = models.CharField(max_length=32, unique=True, default=_order_id, editable=False)
     secret = models.CharField(max_length=64, default=_order_secret, editable=False)
     app = models.ForeignKey(App, on_delete=models.PROTECT, related_name="orders")
@@ -68,6 +71,10 @@ class Order(models.Model):
     valid_until = models.DateField(null=True, blank=True)
     rec_payment_id = models.CharField(max_length=255, blank=True)
     subscription_status = models.CharField(max_length=16, blank=True)
+    # When it stopped being renewed, and why; empty on what was cancelled
+    # before these two were kept. The period that is paid runs on.
+    cancelled_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    cancelled_by = models.CharField(max_length=10, blank=True, choices=CANCELLED_BY)
     recurring_end_due = models.BooleanField(default=False, db_index=True,
                                             help_text="The licence is taken back and the provider has not ended the recurring payment yet: asked for every day.")
     # What the purchase includes, as the listing had it when the order was paid.
@@ -137,10 +144,15 @@ class Payment(models.Model):
     payout = models.ForeignKey("Payout", null=True, blank=True, on_delete=models.PROTECT, related_name="payments")
     receipt_no = models.PositiveBigIntegerField(null=True, blank=True, unique=True)
     note = models.CharField(max_length=300, blank=True)
+    # What whoever asked for this refund called it: asked for again under the
+    # same name - the answer was lost, a button was pressed twice - it is not
+    # made again (services.refund).
+    once = models.CharField(max_length=40, null=True, blank=True, default=None)
     at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["order", "once"], name="payment_once")]   # a payment without a name has None: as many as there are
 
     def __str__(self) -> str:
         return f"{self.kind} {self.amount} {self.currency}"
@@ -279,3 +291,32 @@ class Payout(models.Model):
 
     def __str__(self) -> str:
         return f"{self.publisher} {self.amount} {self.currency} until {self.until}"
+
+
+class RefundRequest(models.Model):
+    """A refund above what the operator who wants it gives back alone
+    (refunds.py): it waits for somebody who manages the money, and is made
+    with this amount or not at all."""
+
+    ASKED, MADE, DECLINED, WITHDRAWN = "asked", "made", "declined", "withdrawn"
+    STATES = [(ASKED, "Asked for"), (MADE, "Made"), (DECLINED, "Declined"), (WITHDRAWN, "Withdrawn")]
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="refund_requests")
+    amount = models.DecimalField(max_digits=9, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    revoke = models.BooleanField(null=True, blank=True, help_text="The licence: taken back, left, or - not said - as the rules of a refund have it.")
+    note = models.CharField(max_length=300)
+    conversation = models.PositiveBigIntegerField(null=True, blank=True, help_text="The conversation it came from, by its number.")
+    state = models.CharField(max_length=10, choices=STATES, default=ASKED)
+    asked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    asked_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    answer = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["order"], condition=models.Q(decided_at__isnull=True), name="one_open_refund_request")]
+
+    def __str__(self) -> str:
+        return f"{self.amount} {self.currency} of {self.order.public_id}: {self.state}"

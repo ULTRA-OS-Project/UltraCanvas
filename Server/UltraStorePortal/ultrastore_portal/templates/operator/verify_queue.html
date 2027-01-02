@@ -1,0 +1,31 @@
+{% extends "operator/base.html" %}
+{% block title %}UltraVerify - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>UltraVerify</h1><a class="btn btn-outline-secondary btn-sm ms-auto" href="{% url 'operator:verify_organisations' %}">Confirmed organisations</a></div>
+{% for text in missing %}<div class="alert alert-warning">{{ text }}</div>{% endfor %}
+{% if why_not %}<div class="alert alert-secondary" data-why-not>You read this and decide nothing here. {{ why_not }}</div>{% endif %}
+<div class="panels">
+<div class="card"><div class="card-body">
+  <h2>Waiting for an operator</h2>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Case</th><th>Kind</th><th>To do</th><th>Waits since</th></tr></thead>
+    <tbody>{% for row in cases %}{% include "operator/_verify_row.html" %}{% empty %}<tr><td colspan="4" class="text-secondary">Nothing waits.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div></div>
+<div class="card"><div class="card-body">
+  <h2>Waiting for the applicant</h2>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Case</th><th>Kind</th><th>They have to</th><th>Waits since</th></tr></thead>
+    <tbody>{% for row in others %}{% include "operator/_verify_row.html" %}{% empty %}<tr><td colspan="4" class="text-secondary">None.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div></div>
+<div class="card"><div class="card-body">
+  <h2>Decided last</h2>
+  <div class="table-responsive"><table class="table align-middle"><tbody>
+    {% for case in decided %}<tr><td><a href="{% url 'operator:verify_case' case.public_id %}">{% if case.organisation %}{{ case.organisation.name }}{% else %}A person's identity{% endif %}</a></td>
+      <td>{% include "verify/_case_state.html" with operator_view=True %}</td><td class="text-secondary">{{ case.since|date:"j M Y, H:i" }}</td></tr>
+    {% empty %}<tr><td class="text-secondary">Nothing yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div></div>
+</div>
+{% endblock %}
