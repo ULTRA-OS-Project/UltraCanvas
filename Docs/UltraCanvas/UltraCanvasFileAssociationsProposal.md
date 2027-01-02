@@ -77,7 +77,9 @@ One framework service that, on every supported desktop OS, provides:
 
 Non-goals (possible later phases, see §8): changing the system default
 association, MIME-type *registration* of UltraCanvas apps, and the ULTRA OS
-backend (stub until its application registry exists).
+backend (stub until its application registry exists). Since then the packages
+register our applications: the Windows installers as described in
+[UltraCanvasFileAssociations](UltraCanvasFileAssociations.md#file-types-the-windows-setup-registers).
 
 ## 3. Architecture
 

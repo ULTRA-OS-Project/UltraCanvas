@@ -342,7 +342,7 @@ class Manifest(unittest.TestCase):
 
     def test_ignorable_namespaces_without_a_toast_activator(self):
         texter = layout.App("Texter", "UltraTexter", "Texter.png", "An editor",
-                            [layout.TEXT_TYPES])
+                            layout.PACKAGE_TYPES["Texter"])
         self.check_ignorable_prefixes_are_declared([texter], ["uap", "uap3", "rescap"])
 
     def test_ignorable_namespaces_with_a_toast_activator(self):

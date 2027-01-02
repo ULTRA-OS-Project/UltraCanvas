@@ -21,6 +21,9 @@
 ;   - Apps & features: an entry of its own - the application's own version,
 ;     its icon, its size and its uninstaller - apart from the suite's.
 ;   - "<App>" works in Run boxes (App Paths).
+;   - The file types the application opens: it is offered in "Open with", and
+;     takes the double-click of those nothing else opens - UltraTexter that
+;     of Markdown (UltraCanvasFileTypes.nsh).
 ;   - Finish page: "Start <Name>", ticked.
 ;   - Installed over an earlier version in the same folder: that version's
 ;     uninstaller runs first, so a file the new version no longer has does
@@ -43,7 +46,8 @@
 ;     else in the folder - and the notification identities of the programs
 ;     in this folder (their AppUserModelIDs and activators, listed under
 ;     HKCU\Software\UltraCanvas\Notifications), not those of the suite or of
-;     another installation of the same application.
+;     another installation of the same application. The file types go as
+;     well, to the suite's copy of the application where there is one.
 ;
 ; Defines (all given by the build script):
 ;   UC_APP          the executable's name without .exe: UltraMail
@@ -55,6 +59,9 @@
 ;   UC_DIST         the application's folder
 ;   UC_OUTFILE      the installer to write
 ;   UC_REMOVE       the generated list of what to remove (Delete / RMDir lines)
+;   UC_FILE_TYPES   optional: the generated list of file types
+;                   (scripts/windows_file_types.py); an application that opens
+;                   no files has none
 ;   UC_LICENSE      the licence text shown before installing
 ;   UC_ICON         optional: the installer's icon (.ico)
 ; Author: UltraCanvas Framework / ULTRA OS
@@ -136,6 +143,15 @@ Function .onInit
   Call CheckMachine
 FunctionEnd
 
+; ===== FILE TYPES =====
+; Before the section that reads the generated list: the macros it uses are
+; defined here. The suite's setup is the other installer that may have a copy
+; of the application.
+!ifdef UC_FILE_TYPES
+  !define UC_FILE_TYPES_OTHER "Software\UltraCanvas\Setup"
+  !include "${__FILEDIR__}\UltraCanvasFileTypes.nsh"
+!endif
+
 ; ===== INSTALL =====
 Section "${UC_PRODUCT}"
   ; Named before anything is closed, so Cancel leaves everything running.
@@ -172,6 +188,12 @@ Section "${UC_PRODUCT}"
   ; "<App>" in a Run box.
   WriteRegStr HKCU "${APP_PATHS_KEY}" "" "$INSTDIR\${UC_APP}.exe"
   WriteRegStr HKCU "${APP_PATHS_KEY}" "Path" "$INSTDIR"
+
+  !ifdef UC_FILE_TYPES
+    Call RegisterFileTypesStart
+    !include "${UC_FILE_TYPES}"
+    Call RegisterFileTypesEnd
+  !endif
 SectionEnd
 
 ; The folder chosen on the directory page. Installing into a folder that
@@ -248,6 +270,11 @@ Section "Uninstall"
   Call un.ProgramsClosed
 
   Delete "$SMPROGRAMS\${UC_PRODUCT}.lnk"
+
+  !ifdef UC_FILE_TYPES
+    Call un.RemoveFileTypes
+    Call un.FileTypesChanged
+  !endif
 
   ; What the installer put there, file by file; a folder only goes when it
   ; is empty, so nothing the user keeps in it is lost.

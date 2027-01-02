@@ -641,7 +641,11 @@ the current account without administrator rights, into
 entry, and the suite gets an *Apps & features* entry. A page asks which of
 its three layouts UltraDesktop starts with (`/LAYOUT=bars`, `dock` or `panel`
 for a silent run, `/S`), and the finish page offers UltraDesktop as the
-Windows desktop. The installer of one processor refuses the other
+Windows desktop. The file types the applications open are registered, so a
+double-click on a Markdown file opens UltraTexter; a type another program
+opens stays with it, and ours is offered in *Open with* (see
+[File types on Windows](UltraCanvas/UltraCanvasFileAssociations.md#file-types-the-windows-setup-registers)).
+Building the installer needs Python 3, which makes the list of them. The installer of one processor refuses the other
 (`Windows/Installer/UltraCanvasCheckMachine.nsh`, exit code 216): both start
 on every Windows, and the arm64 one used to put programs on Intel and AMD
 computers that Windows then refused with *This app can't run on your PC*.
@@ -680,8 +684,8 @@ folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
 `scripts/build-windows-installer.sh --app <App>`), beside the store archive.
 `<version>` is the application's own, from its changelog. It installs for the
 current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
-entry and an *Apps & features* entry of its own, refuses the wrong processor
-as the suite's does, is named and iconed after the
+entry and an *Apps & features* entry of its own, registers the file types the
+application opens, refuses the wrong processor as the suite's does, is named and iconed after the
 app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,

@@ -307,9 +307,10 @@ Two more points:
   Explorer's *Open with* list, the way `package-macos.sh` declares their
   document types on macOS. The package never makes them the default; only
   the user does. A package names file types by extension, not by MIME type,
-  so `FILE_TYPES` in the script spells them out. Windows refuses some
-  extensions in a package (`.bat`, `.cmd`, `.js`, `.ps1` and others that run
-  code), so they are left out.
+  so `PACKAGE_TYPES` in `scripts/windows_file_types.py` spells them out,
+  beside what the installer registers. Windows refuses some extensions in a
+  package (`.bat`, `.cmd`, `.js`, `.ps1` and others that run code), so they
+  are left out.
 - **`Assets/`**: the Start menu, taskbar and Store logos, rendered from
   `media/appicon/` (the same PNGs CMake embeds in each `.exe`). They come in
   each display scale (`scale-100` to `scale-400`) and at each exact taskbar
@@ -334,7 +335,8 @@ GUI program, gets its Start menu entry in the package as it does in the
 installer. The Application Id is the `.exe` name with everything but letters
 and digits removed, so `UOS-Settings` becomes `UOSSettings`, and the script
 refuses two programs that end up with the same Id. Opening file types from
-Explorer is the one thing to add by hand, in `FILE_TYPES`.
+Explorer is the one thing to add by hand, in `PACKAGE_TYPES`
+(`scripts/windows_file_types.py`).
 
 ### Checking a manifest without Windows
 

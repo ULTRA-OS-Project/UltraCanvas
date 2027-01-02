@@ -152,6 +152,35 @@ if (UltraCanvas::FileAssociations::RunsCodeWhenOpened("invoice.pdf.exe")) {
 }
 ```
 
+### File types the Windows setup registers
+
+This service asks which program opens a file; on Windows our own programs are
+among the answers because the installers register them, the suite's and one
+application's (`Windows/Installer/UltraCanvasFileTypes.nsh`), for the account
+alone:
+
+- **What opens what** comes from the desktop entries' `MimeType=`, and which
+  application is first for a type from ULTRA OS's own list
+  (`ultraos-mimeapps.list`). `scripts/windows_file_types.py` turns both into
+  Windows' extensions. A new MIME type needs a row in its `EXTENSIONS`; its
+  test names the one that is missing.
+- **Every type** puts the application in *Open with* and in *Settings > Apps >
+  Default apps*.
+- **The double-click** goes to ours only where nothing opens the type: not
+  where the user chose a program, a program is the default, another one
+  offers itself, or Windows opens the kind of file itself.
+- **Markdown** (`.md`, `.markdown`, `.mkd`) goes to UltraTexter also where
+  another program only offers itself, where Windows would otherwise ask. A
+  choice the user made and another program's default still stand.
+
+The uninstaller removes its own registrations and nothing else. With the suite
+and an application's own setup both installed, the one installed last opens
+the files, and uninstalling it hands them to the other. To change a type's
+program: *Open with > Choose another app* in Explorer, or *Default apps*.
+
+The MSIX package declares its file types in its manifest instead and never
+becomes a default ([UltraCanvasWindowsMSIX](UltraCanvasWindowsMSIX.md)).
+
 ## Prewarm / caching model
 
 Lookups are cached per extension and served under a mutex, so

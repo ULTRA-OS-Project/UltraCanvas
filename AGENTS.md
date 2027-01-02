@@ -1005,7 +1005,9 @@ its desktop entry (`Apps/<App>/<App>.desktop`: `Name=`, `Comment=`, `Icon=`)
 or, without one, a GUI-subsystem `.exe`. So a new app needs nothing added for
 the MSIX. The Linux package's `add-to-menu.sh` and UltraStore's menu entries
 come from the same desktop entry: `package-linux.sh` refuses an app without one
-(a command line goes in its `NO_MENU_ENTRY`). Inside the package, the app's folder is read-only, it starts in
+(a command line goes in its `NO_MENU_ENTRY`). Its `MimeType=` is also what the
+Windows installers register the app for (`scripts/windows_file_types.py`: a
+type without a row in `EXTENSIONS` fails the script tests). Inside the package, the app's folder is read-only, it starts in
 System32 rather than its own folder, and its registry writes stay inside the
 package. Read *What changes inside a package* in
 `Docs/UltraCanvas/UltraCanvasWindowsMSIX.md` before an app writes next to its

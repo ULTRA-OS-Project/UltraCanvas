@@ -49,19 +49,12 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # its path (check_notification_activators.py) has no scripts/ on its path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pe_imports  # noqa: E402
+from windows_file_types import PACKAGE_TYPES, FileTypes  # noqa: E402
 
 # The Publisher suffix that lets Windows 11 install a package that is not
 # signed (Add-AppxPackage -AllowUnsigned, from an elevated PowerShell). For
 # testing only; Microsoft documents it as "Create an unsigned MSIX package".
 UNSIGNED_PUBLISHER_OID = "OID.2.25.311729368913984317654407730594956997722=1"
-
-
-@dataclass
-class FileTypes:
-    """A group of file types an application opens (Explorer's "Open with")."""
-    name: str                 # lower case [-_.a-z0-9]; unique in the package
-    display_name: str
-    extensions: List[str]
 
 
 @dataclass
@@ -80,35 +73,6 @@ class App:
         # (ST_AsciiWindowsId); "UOS-Settings" would not be one.
         return re.sub(r"[^A-Za-z0-9]", "", self.exe)
 
-
-# Windows refuses a package that claims one of its reserved file types
-# (.bat, .cmd, .js, .ps1, .reg, .vbs, ... - the ones that run code when
-# opened), so those are not here even where Texter edits them.
-TEXT_TYPES = FileTypes("ultracanvas.text", "Text and source code", [
-    ".txt", ".text", ".log", ".md", ".markdown", ".ini", ".cfg", ".conf",
-    ".json", ".xml", ".yaml", ".yml", ".toml", ".csv",
-    ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".hxx", ".m", ".mm",
-    ".py", ".ts", ".java", ".cs", ".rs", ".go", ".sh",
-    ".cmake", ".css", ".html", ".htm",
-])
-
-MEDIA_TYPES = FileTypes("ultracanvas.media", "Images, video, audio and documents", [
-    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".webp",
-    ".heic", ".heif", ".avif", ".ico", ".tga", ".psd", ".svg",
-    ".mp4", ".mov", ".mkv", ".webm", ".avi",
-    ".mp3", ".wav", ".flac", ".ogg", ".opus", ".m4a",
-    ".pdf", ".epub", ".ucd",
-    ".pptx", ".ppsx", ".odp", ".ppt", ".pps",
-])
-
-# Explorer's "Open with", by program. A package declares file types by
-# extension, where a desktop entry's MimeType= names MIME types, so these are
-# written out here; Texter and UltraViewer are the two package-macos.sh
-# declares document types for. An extension may be claimed once.
-FILE_TYPES = {
-    "Texter": [TEXT_TYPES],
-    "UltraViewer": [MEDIA_TYPES],
-}
 
 # The applications that take the clicks on their own toasts
 # (UltraCanvas::RegisterNotificationActivator), by program, with the
@@ -255,7 +219,7 @@ def find_apps(dist: str, repo_root: str) -> List[App]:
         candidates += [exe + ".png", cmake_icons.get(exe.lower(), ""), "UltraCanvas.png"]
         icon = next(os.path.join(appicon_dir, c) for c in candidates
                     if c and os.path.isfile(os.path.join(appicon_dir, c)))
-        apps.append(App(exe, name, icon, description, FILE_TYPES.get(exe, []),
+        apps.append(App(exe, name, icon, description, PACKAGE_TYPES.get(exe, []),
                         NOTIFICATION_ACTIVATORS.get(exe, "")))
     return apps
 

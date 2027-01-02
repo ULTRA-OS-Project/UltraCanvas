@@ -29,3 +29,15 @@ document types for UltraFiler (folders, and any file dropped on its icon), Ultra
 
 ## Tests/DesktopEntryTest.cpp
 a file code inside an argument, and how many files an entry takes
+
+## Windows/Installer/UltraCanvasFileTypes.nsh
+## scripts/windows_file_types.py
+new: the file types the Windows installers register, and the list of them from the desktop entries
+
+## Windows/Installer/UltraCanvasSetup.nsi
+## Windows/Installer/UltraCanvasAppSetup.nsi
+## scripts/build-windows-installer.sh
+register the file types the installed applications open, and remove them again
+
+## scripts/make_msix_layout.py
+the file type tables moved to windows_file_types.py, shared with the installers
