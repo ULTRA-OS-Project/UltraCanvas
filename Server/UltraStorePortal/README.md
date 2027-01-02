@@ -128,6 +128,12 @@ conversation, from UltraFeedback or from a page in the browser (*Feedback*,
 [UltraAdminSupport](../../Docs/UltraAdminSupport/README.md) helps them
 (*Helping people*).
 
+0.39.0 puts everything else the team decides into that application (*The desk*):
+publishers, releases, products and apps, affiliates and ads, payouts and tax,
+UltraVerify's checks, and the audit log. And support@, abuse@, dsa@, privacy@ and
+security@ are read by the portal, each mail as a conversation (*Feedback*, *The
+mailboxes*).
+
 ## Decisions
 
 | Question | Decision |
@@ -204,6 +210,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
 | `GET /v1/storage/admin/economics`, `…/hosters`, `…/plans` … | what the cloud storage earns and costs, the hosters' prices and the offers, for the team's application UltraCloud Admin with an operator's session (*Cloud storage*, *What it earns and costs*) |
 | `POST /v1/support/…` | the team helps a person: their account, orders, refunds, reports, for the team's application UltraAdminSupport with an operator's session (*Helping people*) |
+| `/v1/desk/…` | what the team decides beside people's questions, for the same application: publishers, releases, products, apps, affiliates, ads, payouts, tax, UltraVerify's checks, and the audit log (*The desk*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -2868,6 +2875,49 @@ one; 0.37.0). The rules are the portal's, not the application's.
 - **Not there, on purpose**: a password, another address, the names or the
   contents of somebody's files. An operator's account is helped by an admin.
 
+### The desk
+
+What the team decides beside people's questions, for UltraAdminSupport (`desk/`,
+`api/desk.py`, 0.39.0). The portal's pages under `/operator/` do the same; both
+call the same functions, so the rules, the mails and the audit log are one.
+
+**The portal describes a page, the application draws it.** A kind of thing - a
+publisher, a payout - is a class in `desk/` that says who reads it, which lists and
+filters there are, what one of them holds and what may be done with it now. A new kind
+needs no new application.
+
+| | |
+|---|---|
+| `GET /v1/desk/kinds` | `{kinds: [{kind, area, name, lists}]}`: what this operator's roles open. A part that is switched off is left out |
+| `GET /v1/desk/{kind}?state=&q=&offset=&limit=` | a list: `{kind, area, name, filters, filter, searches, rows: [{id, title, line, badges}], total, blocks, acts}` |
+| `GET /v1/desk/{kind}/{id}` | one of them: `{kind, id, area, title, about, badges, version, page, blocks, acts}`. `page` is the same in the browser |
+| `POST /v1/desk/{kind}` and `…/{id}` | `{do, fields, version?, code?}` → `{said, shown, letter}`. `shown` are blocks for this one time, a sealed name that was opened; `letter` is one to print, whose code is never shown again |
+| `GET /v1/desk/{kind}/{id}/files/{name}` | a file: a release's build, a quarter's CSV |
+| `POST` of the same address | a file whose opening is written to the audit log: a paper sent to UltraVerify |
+
+| `area` | Kinds |
+|---|---|
+| `store` | `publisher`, `release`, `product`, `app` |
+| `programmes` | `affiliate`, `affiliate_report`, `ad`, `campaign`, `placement`, `ad_policy`, `ad_setting` |
+| `money` | `payout`, `affiliate_payout` (read by `programmes` too), `tax` |
+| `verify` | `verify`, `organisation` |
+| `audit` | `audit` |
+
+- **A block** is one of `facts`, `text`, `notes`, `table`, `pictures`, `files`,
+  `history`. A cell in it is `{text}`, `{label}`, `{at}`, `{amount, currency}`,
+  `{link}` or `{parts}`, and may carry `{open: {kind, id}}`: numbers, days and money are
+  written by the application, in its language.
+- **`{label}` is the portal's own word** (`Label("…")` in `desk/`), which the
+  application has in its languages. After a new one: `manage.py desk_texts` writes
+  them into `Apps/UltraAdminSupport/ui/DeskTexts.cpp`, and they are translated there.
+- **An act** is `{do, name, intro, tone, code, fields}`. It is offered only when the
+  roles allow it and the thing is in the state for it, and both are asked for again when
+  it is done: 409 `not_offered`. A product's and an ad's `version` names what was
+  looked at: where its owner changed it since, nothing is done. With `code` it takes the
+  operator's second factor once more: the payout through Skrill.
+- **UltraVerify's pages name nobody** until somebody opens the name, and each opening is
+  in the audit log. The person's own conversations are not linked to them either.
+
 
 ### What waits for the operator
 
@@ -2894,7 +2944,7 @@ says what they may decide, so an application warns a person of their own, and
 itself. An entry's `id` stays the same
 while it waits and is another when it is sent again: an application that
 remembers the ids it told of tells of each once. `url` is the portal's page
-where it is decided - nothing is decided over the JSON service. `notices`
+where it is decided in the browser; `target` is where the desk decides it. `notices`
 are what no entry stands for: advertising switched on with no policy in
 force, a mailbox that could not be read for an hour (*The mailboxes*), and UltraVerify switched on without its key, a sender for its letters
 or two verifiers. **UltraAdminSupport** (`Apps/UltraAdminSupport`) and
@@ -3137,7 +3187,7 @@ ultrastore_portal/
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
                    held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), hosters.py (who keeps the files for the store, their prices, what was kept each day), economics.py (what it earns and costs over a range), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
-                   services.py (the board's rules), conversations.py (Help: a question to the team), constants.py (kinds, statuses, the seed
+                   services.py (the board's rules), conversations.py (Help: a question to the team), mailboxes.py (support@ and the others read), constants.py (kinds, statuses, the seed
                    lists), mail.py, management/commands/feedback.py (maintain),
                    products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
@@ -3150,11 +3200,13 @@ ultrastore_portal/
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   texts.py         a text message, of UltraVerify's and of the affiliate programme's
   waiting.py       what waits for the operator, for the pages and the team's application
+  desk/            what the team decides, for its application: sheets.py (lists, pages, blocks, acts), store.py, programmes.py,
+                   money.py, checks.py (UltraVerify's), audit.py, texts.py (every word the application has in its languages)
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
                    both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), support.py (helping people), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (UltraVerify: the keys, a confirmed organisation, and the UltraVerify application), storage_admin.py (what it earns and costs, for UltraCloud Admin)
+                   operators.py (the team's applications signing in, and what waits), support.py (helping people), desk.py (what the team decides), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (UltraVerify: the keys, a confirmed organisation, and the UltraVerify application), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -3203,8 +3255,8 @@ In the order the store needs it:
    subscription on the account for the paid services beside cloud storage.
 8. **The operator's work, what is left**
    ([the design](../../Docs/Research/UltraAdminDesignProposal.md)):
-   what still opens in the browser from UltraAdminSupport, UltraAdminAnalytics
-   for the figures and the plans, and the questions people ask in ChatCube.
+   UltraAdminAnalytics for the figures and the plans, and the questions people
+   ask in ChatCube.
 9. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
    the pages hold to), the console has no page to invite anyone.

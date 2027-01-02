@@ -1,11 +1,12 @@
 # Datenschutzerklärung — UltraFeedback und Hilfe durch das Team
 
-**Version 0.1 (Entwurf zur rechtlichen Prüfung) · 1. Januar 2027**
+**Version 0.2 (Entwurf zur rechtlichen Prüfung) · 2. Januar 2027**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten verarbeitet werden,
 wenn Sie dem Projekt ULTRA OS etwas mitteilen oder es um Hilfe bitten: mit der
-Anwendung **UltraFeedback**, auf deren Pinnwand und auf der **Hilfeseite** im
-Browser. Sie sagt auch, was die Mitglieder unseres Teams, die Menschen helfen,
+Anwendung **UltraFeedback**, auf deren Pinnwand, auf der **Hilfeseite** im Browser
+und per **E-Mail** an eine der Adressen unseres Teams (support@, abuse@, dsa@,
+privacy@ und security@ultraos.eu [Liste bestätigen]). Sie sagt auch, was die Mitglieder unseres Teams, die Menschen helfen,
 dabei von Ihrem ULTRA-OS-Konto sehen, und welche Rechte Sie nach der
 Datenschutz-Grundverordnung (DSGVO) haben.
 
@@ -13,7 +14,7 @@ Sie wird unter www.ultraos.eu veröffentlicht. Sie gilt nicht für Ihr
 ULTRA-OS-Konto selbst, für UltraStore und für die Website; diese haben jeweils
 eine eigene Erklärung.
 
-> **Prüfstatus.** Dieser Text wurde aus dem Quellcode des Portals 0.37.0 und der
+> **Prüfstatus.** Dieser Text wurde aus dem Quellcode des Portals 0.39.0 und der
 > Anwendungen UltraFeedback und UltraAdminSupport dieses Tages erstellt. Die
 > Angaben in eckigen Klammern (`[…]`) sind auszufüllen, und der gesamte Text ist
 > vor der Veröffentlichung anwaltlich zu prüfen. Die offenen Fragen sind L1 und
@@ -36,8 +37,8 @@ vorgeschrieben“ - in der rechtlichen Prüfung bestätigen]
 
 - **Fehlerberichte, Wünsche und Vorschläge sind öffentlich**, unter dem Namen,
   den Sie Ihrem Konto gegeben haben. Ihre E-Mail-Adresse wird dort nie gezeigt.
-- **Fragen an das Team (*Hilfe*), Anfragen und Berichte, die Sie als privat
-  kennzeichnen**, lesen nur Sie und unser Team.
+- **Fragen an das Team (*Hilfe*), E-Mails an das Team, Anfragen und Berichte, die Sie
+  als privat kennzeichnen**, lesen nur Sie und unser Team.
 - Zwei Jahre nachdem eine Frage gelöst wurde oder nach dem letzten Wort darin
   löschen wir ihren Text, ihre Dateien und Ihre Adresse.
 - Ein Mitglied unseres Teams öffnet die Seite Ihres Kontos **nur aus Ihrer
@@ -62,6 +63,7 @@ Die Kopie einer Datei wird nur geschrieben, wenn Sie *Speichern* wählen.
 |---|---|---|
 | Ein Bericht, ein Wunsch, ein Vorschlag, eine Anfrage | Was Sie geschrieben haben, die angehängten Dateien, die Sprache der Anwendung, der Name Ihres Kontos, Ihre Stimmen und was Sie verfolgen. Ein Fehlerbericht enthält auch, was das Formular über Ihr System sagt; Sie können es vor dem Senden ändern oder entfernen | [Bis es gelöscht wird - eine Frist ist festzulegen]. Wird Ihr Konto gelöscht, bleibt es ohne Ihren Namen stehen, und Ihre Kontaktangabe wird entfernt |
 | Eine Frage an das Team (*Hilfe*) | Was Sie geschrieben haben und unsere Antworten, Ihre Dateien, worum es geht - etwa ein Kauf -, Ihr Konto oder die E-Mail-Adresse, die Sie nachgewiesen haben, und wann geschrieben, geantwortet und gelöst wurde | **Zwei Jahre**, nachdem sie gelöst wurde, oder nach dem letzten Wort darin, wenn sie es nie wurde, oder bis Ihr Konto gelöscht wird - dann auch, was Sie von seiner Adresse aus ohne Anmeldung geschrieben haben. Dass es eine Frage gab, wann und zu welcher Art von Sache, bleibt für die Zählung stehen, ohne Sie |
+| Eine E-Mail an das Team | Ihre Adresse und der Name, den Sie dazu angegeben haben, der Betreff, der Text und die Dateien; unsere Antworten. Daraus wird eine Frage an das Team wie oben. E-Mails, die unser Mailserver für Werbung hält, und automatische Antworten bleiben ungelesen im Postfach | Wie eine Frage an das Team. **Die E-Mail selbst bleibt im Postfach** für [Frist, beim Mail-Anbieter eingestellt; sie muss zu den zwei Jahren passen] |
 | Was Sie tippen, bevor Sie eine Frage senden | Der Dienst sucht eine Antwort von uns, die passen könnte. Er erhält die Worte, ohne Ihr Konto | Nicht gespeichert |
 | Der Link, der Ihre Adresse nachweist | Eine E-Mail mit einem Link, der einen Tag gilt | Gespeichert wird nichts, bis Sie schreiben |
 | Zählungen gegen Missbrauch | Ein Fingerabdruck (Hash) Ihrer Adresse und Ihres Netzes, nicht die vollständige Adresse Ihres Anschlusses | Zwei Tage |
@@ -82,6 +84,9 @@ Die Kopie einer Datei wird nur geschrieben, wenn Sie *Speichern* wählen.
   in zwei Schritten an ist, was Sie gekauft haben, wie viel Cloud-Speicher Sie
   nutzen - **nicht die Namen Ihrer Dateien und nicht, was darin steht** -, und
   Ihre Gespräche. Alle im Team melden sich in zwei Schritten an.
+- **Eine E-Mail an uns** lesen dieselben Personen, die Fragen beantworten, gleich an
+  welche unserer Adressen sie ging. An einem Konto wird aufgrund einer E-Mail nichts
+  getan: Jeder kann jeden Absender in eine E-Mail schreiben.
 - Bitten wir **jemanden außerhalb des Teams**, bei einem Bericht oder einer
   Anfrage zu helfen, senden wir ihn per E-Mail, mit Ihrer Adresse, damit man
   Ihnen antworten kann. [Empfänger nennen.]
@@ -94,13 +99,14 @@ Unternehmen verarbeiten Daten in unserem Auftrag (Art. 28 DSGVO):
 | Leistung | Auftragsverarbeiter | Ort |
 |---|---|---|
 | Hosting | [Name, Anschrift] | [Deutschland / EU] |
-| Versand von E-Mails | [Name, Anschrift] | [EU] |
+| Versand von E-Mails und die Postfächer des Teams | [Name, Anschrift] | [EU] |
 
 ## 4. Wozu wir sie verarbeiten, und auf welcher Grundlage
 
 | Zweck | Rechtsgrundlage |
 |---|---|
 | Ihre Frage zu Ihrem Konto oder einem Kauf beantworten und Ihnen dabei helfen | Art. 6 Abs. 1 lit. b DSGVO |
+| Eine E-Mail von jemandem beantworten, der kein Konto bei uns hat | Art. 6 Abs. 1 lit. f DSGVO: antworten, wenn uns jemand schreibt. Für die Meldung eines rechtswidrigen Inhalts: Art. 6 Abs. 1 lit. c mit Artikel 16 der Verordnung (EU) 2022/2065 [bestätigen] |
 | Berichte, Wünsche und Vorschläge bearbeiten und auf der Pinnwand zeigen, für die Sie sie geschrieben haben | Art. 6 Abs. 1 lit. f DSGVO: unser Interesse an besserer Software [bestätigen, oder Art. 6 Abs. 1 lit. b] |
 | Gelöste Fragen zwei Jahre aufbewahren | Art. 6 Abs. 1 lit. f DSGVO: wissen, was besprochen wurde, wenn Sie sich wieder melden, und Ansprüche abwehren [Frist bestätigen] |
 | Das Protokoll, zwei Personen für einen zweiten Faktor, die Zählungen gegen Missbrauch | Art. 6 Abs. 1 lit. f DSGVO mit Art. 32: der Schutz Ihres Kontos |

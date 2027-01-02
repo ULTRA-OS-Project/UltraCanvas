@@ -1,0 +1,1 @@
+- **A PDF attached to an item opens in the window**, page by page, like a picture or a text. Before, it could only be saved.

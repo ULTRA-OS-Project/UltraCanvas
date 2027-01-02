@@ -2,10 +2,11 @@
 
 ## Overview
 
-UltraAdminSupport is where the team of the ULTRA OS project helps people: what
-waits for a decision, the questions people asked, and - beside a question - the
-account, the purchase or the report it is about, with what can be done. It
-ships as `Apps/UltraAdminSupport`, a window built from UltraCanvas elements. It
+UltraAdminSupport is where the team of the ULTRA OS project helps people and
+decides: what waits for a decision, the questions people asked, and - beside a
+question - the account, the purchase or the report it is about, with what can be
+done; and the store's publishers, releases and products, ads and affiliates,
+payouts and tax, UltraVerify's checks and the audit log. It ships as `Apps/UltraAdminSupport`, a window built from UltraCanvas elements. It
 is an internal tool: it is never in a public package, and the build leaves it
 out unless it is asked for (the `admin` group of `.github/ci-apps.json`; in
 CMake `BUILD_ULTRAADMINSUPPORT`).
@@ -14,14 +15,15 @@ CMake `BUILD_ULTRAADMINSUPPORT`).
   [`Docs/UltraAdminSupport/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
 - Service: the UltraStore portal
   ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
-  *Helping people*, *Feedback*, *What waits for the operator*), from its version
-  0.37.0 on. `--store URL` or `ULTRAADMINSUPPORT_STORE` names another than
-  `https://store.ultraos.eu`.
+  *Helping people*, *The desk*, *Feedback*, *What waits for the operator*), from its
+  version 0.37.0 on; the desk and the mails need 0.39.0. `--store URL` or
+  `ULTRAADMINSUPPORT_STORE` names another than `https://store.ultraos.eu`.
 - Files: `settings.json` in the application's data folder (`UltraAdminSupport`
   under the platform's application data root), written for the user alone: the
   portal's address, the session and the email last signed in with. Nothing of a
-  person who was helped is kept on the machine. Password and session go to an
-  `https://` address or to the machine itself, and nowhere else.
+  person who was helped is kept on the machine, but for a file you save yourself.
+  Password and session go to an `https://` address or to the machine itself, and
+  nowhere else.
 - The design it follows: [`UltraAdminDesignProposal.md`](../Research/UltraAdminDesignProposal.md).
 
 ## Signing in
@@ -42,6 +44,11 @@ side bar, and the portal refuses it as well:
 | Reports | admin, support, moderator, reviewer; auditor reads |
 | People | admin, support; auditor reads |
 | Orders | admin, support, finance; auditor reads |
+| Store | admin and reviewer decide; support and moderator suspend an app and put it back; programmes and auditor read |
+| Ads and affiliates | admin, programmes; finance and auditor read |
+| Money | admin, finance; auditor reads, and programmes the affiliates' payouts |
+| Verification | verifier, and nobody else |
+| Audit log | admin, finance, auditor |
 | Standard replies, Apps and libraries, Numbers | admin, support, moderator, reviewer, programmes; auditor reads |
 
 Who is an operator, and in which roles, is said on the portal's *Staff* page.
@@ -52,16 +59,20 @@ At the left the parts, in the middle what is in one, at the right what is open.
 
 - **Waiting** - everything that waits for somebody, the longest waiting first,
   by kind: questions to answer, lost second factors to confirm, refunds to
-  decide, reports - and what is decided on the portal's pages: releases,
-  products, publishers, ads, affiliates, UltraVerify's checks. Those open in the
-  browser. The list follows the portal once a minute, and what is new in it is a
-  notification on the desktop.
+  decide, reports, publishers, releases, products, ads, affiliates and
+  UltraVerify's checks. Each opens where it is decided, here in the window. The list
+  follows the portal once a minute, and what is new in it is a notification on the
+  desktop.
 - **The conversations** by kind, with a filter for their state. *New* is what nobody
   has looked at, of every kind, the oldest first, with its count beside the entry;
   saving another status takes one out of it and opens the next. *Everything* has the
   solved and the declined ones too, with filters for kind, app or library and status
   (*Open* is all that is not closed), an order, and a search for **words**: in the
   title, the text, the answers and the team's notes, of private conversations too.
+  A second filter shows **the mails** alone, all or those to one mailbox, when the
+  portal reads any.
+- **Store, Ads and affiliates, Money, Verification, Audit log**: see *The desk* below.
+  A part with several lists unfolds when it is pressed.
 - **The search** at the top finds *exactly* an email address, an order, a
   receipt, a licence, a payment provider's transaction, a report or a
   conversation. It is no list of people, and it finds nothing that is only alike.
@@ -80,6 +91,12 @@ done:
 | Signed in: the account is known | the question came from the account | everything the roles allow |
 | An address that was proved | somebody reads that address | take off a lost second factor, sign out everywhere, refund an order paid for under that address |
 | Without an address | nobody is known, or the account is gone | nothing |
+
+**A mail** to support@, abuse@, dsa@, privacy@ or security@ is a conversation like
+any other. It says which address it came to, and the answer goes out as a mail from
+that address. Anybody can write any sender into a mail, so it proves nothing and
+nothing is done to an account from it; the answer's last lines say where somebody
+proves who they are.
 
 Under it stands what the question is about, as it is now: the order with its
 payments, the storage, the account, the app or the decision.
@@ -163,6 +180,37 @@ and *Dismiss...* take a line that the reporter reads. From here an app is suspen
 or reinstated, a review removed or restored, and - over the list - a shared file
 stopped by its link.
 
+### The desk
+
+What the team decides beside people's questions. Each part has lists, with filters
+and a search where there is much; an entry opens at the right with everything there
+is to know, and above it the buttons for what your roles may do with it *as it is
+now*. What a button asks for is filled in in a dialog, which says before what will
+happen - who is told by mail, or that no money moves. Where a colleague decided
+meanwhile, or a merchant changed the product or the ad you look at, nothing is done and
+you are told. A name drawn as a
+link opens the page it stands for, and *Back* returns.
+
+| Part | Lists | What is done there |
+|---|---|---|
+| Store | Publishers, App releases, Shop products, Apps | approve, ask for changes, refuse, suspend and reinstate; publish the catalog; look at new products first or not; the editor's picks. A release shows its checks, pictures and files, and its build can be saved to try it |
+| Ads and affiliates | Affiliates, Merchants' reports, Ads to confirm, Campaigns, Places for ads, Advertising policy, Ad settings | activate an affiliate, change a share, block, ban and lift, settle a ban, make a payout; confirm, change or refuse an ad; stop a campaign, credit a click, grant a voucher; open places for ads; write the policy's next version; change a price or a limit |
+| Money | Publisher payouts, Affiliate payouts, Tax | make the payouts that are due, mark one as paid after the transfer, pay an affiliate through Skrill (asks for your second factor); a VAT rate, a quarter's figures, and the same as a CSV file |
+| Verification | Checks, Organisations | look an entry up in the register and write it down, print the letter, set a call, say what the document or the call showed, ask the applicant, confirm or refuse; take a confirmation back |
+| Audit log | | everything that was done, by whom and when; by part, and searched |
+
+The portal's pages in the browser do the same, by the same rules: what one of them
+decided is decided for the other.
+
+**Verification** shows a checked person's name and day of birth, what was noted about
+a call and the papers somebody sent only after they are opened, and **every opening is
+written to the audit log**. What was opened is gone with the next page. A paper opens in
+the window and can be saved; delete the copy when you have read it.
+
+**The letter** has a code in it that is never shown again. It is drawn as it is
+printed, on A4, and *Print...* sends it to a printer. Closing it unprinted asks once
+more: another letter takes another code. Nothing of it is written to the disk.
+
 ### Standard replies
 
 The texts that fill an answer in with one click, each with the status that goes with
@@ -204,12 +252,18 @@ with the most open items.
 
 - `Apps/UltraAdminShared` holds what the team's applications share and links no
   application: `UltraAdminCore` (`core/AdminPortal.h`, the client of
-  `/v1/operators/…` and `/v1/support/…`) and the parts of the window
+  `/v1/operators/…`, `/v1/support/…` and `/v1/desk/…`) and the parts of the window
   (`ui/AdminSignIn`, `ui/Conversation`, `ui/Triage`, `ui/ActionDialog`).
   Its texts are the catalogue `UltraAdminShared`, which an application adds with
   `AddSet`.
 - The conversations, the standard replies, the products and the numbers are
   `UltraFeedback::AdminClient`'s (`Apps/UltraFeedback/core`).
+- **The desk is described by the portal**: lists, pages, buttons and the fields of a
+  dialog come as JSON (`ui/SupportDesk.cpp`, `ui/DeskPage.cpp`), so that a new page or
+  act there needs no new application. Its words come as names, in English, and the
+  application has them in its languages: `ui/DeskTexts.cpp` is written by
+  `manage.py desk_texts` in `Server/UltraStorePortal` and not by hand. A word it does
+  not know yet is shown in English. What people wrote is never translated.
 - A script signs in to the feedback service without an account: with its staff token
   (`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, when the portal has one set), as "The
   ULTRA OS team". The application does not take it.
@@ -219,9 +273,9 @@ with the most open items.
 
 ## Not in this version
 
-What is decided about releases, ads, affiliates, payouts and UltraVerify's checks
-still opens in the browser, and so does the audit log. The figures of the store, of
-ULTRA OS Cloud and the plans become an application of their own, UltraAdminAnalytics;
+*Operator pages...* leads to the browser for what is no decision about somebody: who is
+an operator and in which roles, the news, the cloud storage's offers and figures. The
+figures of the store, of ULTRA OS Cloud and the plans become an application of their own, UltraAdminAnalytics;
 until then UltraCloud Admin has the cloud's. ULTRA OS News Admin, UltraStoreAdmin and
 UltraAI ServerAdmin stay as they are. Questions people ask in ChatCube are not here
 yet.

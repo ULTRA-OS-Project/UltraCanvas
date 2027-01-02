@@ -1,13 +1,12 @@
 # UltraAdminSupport and UltraAdminAnalytics — one place to act, one place to look (Investigation and Proposal)
 
 **Date:** 2027-01-01
-**Status:** Phase 1 is built (2027-01-01, portal 0.37.0 and
-[UltraAdminSupport](../UltraAdminSupport/README.md)), and of phase 2 the part
-that retires UltraFeedback Admin; the rest of phase 2 and phases 3 and 4 are
+**Status:** Phases 1 and 2 are built (2027-01-01 and 2027-01-02, portal 0.37.0 and
+0.39.0, and [UltraAdminSupport](../UltraAdminSupport/README.md)); phases 3 and 4 are
 proposed. The owner accepted every recommended answer of §11. How it works and
 is set up: the portal's
 [README, *The operator's staff*](../../Server/UltraStorePortal/README.md).
-Where it differs from this text: §14.
+Where it differs from this text: §14 and §15.
 **Scope:** two applications for the team. **UltraAdminSupport** holds every
 action that helps, answers or protects somebody using ULTRA OS.
 **UltraAdminAnalytics** shows how cloud storage, the plans and the store are
@@ -450,7 +449,7 @@ request.
 | Phase | Contents | What it is good for |
 |---|---|---|
 | **1. Roles and conversations** | The areas and roles of §6 in the portal, web pages included; second factor for every operator; the Staff page. UltraAdminSupport with *Waiting*, *Conversations*, *People*, *Orders* and *Reports*. *Help* in UltraFeedback; the help page | One place for support; everybody sees their part. Other kinds of waiting work are listed and open in the browser |
-| **2. Everything else that is decided** | *Store*, *Programmes*, *Money*, *Verification* and *Audit log* in the app; the mailboxes. UltraFeedback Admin is retired (**done**; the rest is open) | The browser is no longer needed |
+| **2. Everything else that is decided** | *Store*, *Programmes*, *Money*, *Verification* and *Audit log* in the app; the mailboxes. UltraFeedback Admin is retired. **Built** (§15) | The browser is no longer needed |
 | **3. UltraAdminAnalytics** | The pages of §8.2; the days somebody cancelled or downloaded are counted from here on. UltraCloud Admin is retired | Plans can be judged by more than today's state |
 | **4. ChatCube** | Reports and blocking in the app; the official contact, the bridge, the code | The second door, and no command line for reports |
 
@@ -536,7 +535,8 @@ request.
   were available, so the order of the phases rests on what is missing, not on
   what is frequent.
 - **The mailboxes.** Whether support@ultraos.eu is read, by whom and with which
-  program is not in the repository.
+  program is not in the repository. Nor is who keeps them: the portal reads them over
+  IMAP with a password (§15), which a service that takes nothing but OAuth refuses.
 - **The ChatCube bridge.** `chatcube-peer` was read, not run for this. Its use
   for many conversations at once, over weeks, is untried.
 - **The law.** §9 holds questions, not answers.
@@ -586,3 +586,34 @@ else:
 **Still to be seen:** how many questions come, and whether 50 euros, 72 hours and 30
 days are right. The refund limit, the days to set the second factor up and how long a
 question is kept are settings; the 72 hours and the 30 days stand in the code.
+
+---
+
+## 15. Phase 2 as built
+
+- **The portal describes the pages, the application draws them.** What a publisher's
+  page holds and what may be done there stands once, in the portal (`desk/`), beside the
+  rules it follows. A page more there needs no new application. Its words come as names
+  the application has in its languages.
+- **The browser's pages stay.** Both call the same functions, so nothing can be decided
+  by one of them that the other would refuse. In the browser alone remain who is an
+  operator, the news, the cloud storage's offers and the figures.
+- **A checked person's name, papers and notes are opened one by one**, each opening in
+  the audit log, and they are not on the pages before. The letter with the code is
+  printed from the window and never written to the disk.
+- **Money moves in one place only**: an affiliate's payout through Skrill, and it asks
+  for the second factor again. Every other payout is made at the bank and marked as paid.
+- **A mail allows nothing on an account**, as §7.3 says, and a forged one cannot get into
+  somebody else's conversation: an answer is found by the mail it answers *and* the
+  sender's address.
+- **Nothing is answered by itself**, no receipt either: it would go to whatever address
+  somebody wrote into a mail. Whether a notice to dsa@ or abuse@ has to get one at once
+  (Article 16 of the Digital Services Act) is a question for the lawyer, with L3.
+- **What looks automatic stays unread in the mailbox**: absence notes, what the mail
+  server calls spam, and in support@ newsletters. In the other mailboxes a notice may
+  well come from a system, so there it is taken.
+- **Nothing is deleted in a mailbox.** How long mails stay there is set where it lives,
+  and has to fit the two years of L1.
+
+**Still to be seen:** whether five minutes, five conversations a day from one address
+and 500 mails a day from one mailbox are right; the last two stand in the code.
