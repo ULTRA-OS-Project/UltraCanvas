@@ -63,6 +63,10 @@ namespace UltraCanvas {
         double intrinsicWidth = 0.0;
         double intrinsicHeight = 0.0;
         size_t memoryBytes = 0;
+        // librsvg draws its text through Pango and cairo, as the framework
+        // does: rendered under the TextEngineLock. Most drawings, and nearly
+        // every icon, have no text and keep no other thread waiting.
+        bool mayDrawText = true;
         std::mutex renderMutex;
     };
 

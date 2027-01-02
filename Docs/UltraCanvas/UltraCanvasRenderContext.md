@@ -438,6 +438,14 @@ theirs this way. `TextLayoutsCreated()` counts the layouts
 `CreateTextLayout` made on a context, which is how a test tells "ten draws,
 one layout" from "a layout per draw".
 
+**On several threads**, each thread draws into a context of its own, and text
+is laid out, drawn and freed by one thread at a time: cairo's fonts are shared
+by the whole process and are not safe otherwise. The context and the layout
+take that lock themselves (`TextEngineLock`), for one measuring or drawing at a
+time, so nothing has to be done for it. The UI thread is the next to get it
+whenever it waits; workers that draw much text share what is left and do not
+get faster by being more.
+
 ## Tests
 
 `Tests/RenderContextTest.cpp` (CTest `RenderContextTest`) exercises every

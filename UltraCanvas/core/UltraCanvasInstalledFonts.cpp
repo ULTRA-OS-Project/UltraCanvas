@@ -7,6 +7,7 @@
 
 #include "UltraCanvasInstalledFonts.h"
 #include "UltraCanvasApplication.h"   // GetFontSetGeneration
+#include "../libspecific/Cairo/TextEngineLock.h"
 
 #include <pango/pangocairo.h>
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
@@ -94,6 +95,8 @@ void AppendUtf8(std::string& out, char32_t c) {
 // the engine adds, left out unless `withGenericNames`.
 std::vector<InstalledFontFamily> ListEngineFamilies(bool withGenericNames) {
     std::vector<InstalledFontFamily> out;
+    TextEngineLock textEngine;
+    textEngine.KeepThreadFontMap();
     PangoFontMap* fontMap = pango_cairo_font_map_get_default();
     if (!fontMap) return out;
     PangoFontFamily** families = nullptr;
