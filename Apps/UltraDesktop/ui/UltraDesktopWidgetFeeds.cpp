@@ -18,6 +18,7 @@
 #include "UltraNet/UltraNetCookieJar.h"   // SiteOf
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetSiteIcon.h"
+#include "UltraNet/UltraNetResultText.h"
 #endif
 
 #include <algorithm>
@@ -1464,11 +1465,11 @@ std::string FetchBody(const std::string& url, std::string& error, const Headers&
     UltraNetResponse response;
     const UltraNetResult result = UltraNet_HttpRequest(request, response);
     if (!response.IsComplete()) {
-        error = response.transferError;
+        error = UltraNet_FailureText(response);
         return {};
     }
     if (!result && result.code != UltraNetResultCode::HttpError) {
-        error = result.message.empty() ? Tr("No answer from the server") : result.message;
+        error = result.message.empty() ? Tr("No answer from the server") : UltraNet_FailureText(result);
         return {};
     }
     // Only a request that carries a key can have a wrong one.
@@ -1651,7 +1652,7 @@ bool FetchTiles(const std::vector<std::string>& urls, std::vector<std::string>& 
                     answers->files[i] = response.GetBodyAsString();
                 } else {
                     answers->missing = true;
-                    if (!response.IsComplete()) answers->error = response.transferError;
+                    if (!response.IsComplete()) answers->error = UltraNet_FailureText(response);
                     else if (response.statusCode != 404 && !response.IsSuccess())
                         answers->error = TrF("The server answered {0}", response.statusCode);
                 }

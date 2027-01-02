@@ -8,6 +8,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <UltraNet/UltraNetCore.h>
 #include <UltraNet/UltraNetHttp.h>
+#include <UltraNet/UltraNetResultText.h>
 
 #include <cctype>
 #include <filesystem>
@@ -75,10 +76,10 @@ AssetFetcher UltraNetAssetFetcher() {
         UltraNetResponse response;
         const UltraNetResult r = UltraNet_HttpGet(url, response, options);
         if (!r && r.code != UltraNetResultCode::HttpError) {
-            error = r.message.empty() ? Tr("no answer") : r.message;
+            error = UltraNet_FailureText(r);
             return false;
         }
-        if (!response.IsComplete()) { error = response.transferError; return false; }
+        if (!response.IsComplete()) { error = UltraNet_FailureText(response); return false; }
         if (!response.IsSuccess()) { error = "HTTP " + std::to_string(response.statusCode); return false; }
         bodyOut = response.GetBodyAsString();
         return true;

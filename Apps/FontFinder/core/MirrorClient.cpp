@@ -9,6 +9,7 @@
 
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <atomic>
 #include <chrono>
@@ -110,11 +111,11 @@ Fetcher HttpFetcher() {
         out.status = response.statusCode;
         out.etag = response.headers.Get("ETag");
         if (!r && r.code != UltraNetResultCode::HttpError) {
-            out.error = r.message.empty() ? std::string("no answer") : r.message;
+            out.error = UltraNet_FailureText(r);
             return out;
         }
         if (!response.IsComplete()) {
-            out.error = response.transferError;
+            out.error = UltraNet_FailureText(response);
             return out;
         }
         if (request.outputFile.empty()) out.body = response.GetBodyAsString();

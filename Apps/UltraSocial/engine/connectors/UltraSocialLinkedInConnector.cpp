@@ -4,10 +4,13 @@
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetOAuth2.h>
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::TrF;
 
 namespace UltraSocial {
 
@@ -73,9 +76,8 @@ UltraNetResult LinkedInConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.clientId.empty() || input.secret.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "LinkedIn sign-in needs your app's client id and client secret "
-            "(register an app with the 'Share on LinkedIn' and 'Sign In with "
-            "LinkedIn' products, redirect http://127.0.0.1:17997/callback)");
+            TrF("{0} needs the client ID and the client secret of your own app.",
+                "LinkedIn"));
     }
     if (!input.onOpenUrl) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
@@ -98,7 +100,7 @@ UltraNetResult LinkedInConnector::Authenticate(const AuthInput& input,
     UltraNetOAuth2Token token;
     auto flow = UltraNet_OAuth2AuthorizeInteractive(oauth, input.onOpenUrl,
                                                     token);
-    if (!flow) return flow;
+    if (!flow) return SignInFailed(flow);
 
     // OpenID userinfo supplies the member id ("sub") the post author URN needs.
     JSONValue user;
@@ -108,8 +110,7 @@ UltraNetResult LinkedInConnector::Authenticate(const AuthInput& input,
     if (!userinfo) return userinfo;
     const std::string sub = user["sub"].GetString();
     if (sub.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "userinfo returned no member id");
+        return UnexpectedAnswer(SocialNetwork::LinkedIn, "userinfo returned no member id");
     }
     const std::string name = user["name"].GetString(sub);
 
@@ -149,8 +150,7 @@ UltraNetResult LinkedInConnector::PublishPost(const Account& account,
     const std::string refresh  = credentials["refresh_token"].GetString();
     const std::string sub      = credentials["sub"].GetString();
     if (accessToken.empty() || sub.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored session");
+        return NoStoredSignIn();
     }
     const std::string personUrn = "urn:li:person:" + sub;
 
@@ -171,8 +171,7 @@ UltraNetResult LinkedInConnector::PublishPost(const Account& account,
         if (!refreshResult) return refreshResult;
         accessToken = refreshed["access_token"].GetString();
         if (accessToken.empty()) {
-            return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                         "token refresh returned no token");
+            return UnexpectedAnswer(SocialNetwork::LinkedIn, "token refresh returned no token");
         }
         credentials.Set("access_token", accessToken);
         if (!refreshed["refresh_token"].GetString().empty()) {

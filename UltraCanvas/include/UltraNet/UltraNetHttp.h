@@ -178,6 +178,10 @@ struct UltraNetResponse {
     // async caller checks this before trusting body. An HTTP error status
     // (404, 500) is a finished transfer and leaves this empty.
     std::string transferError;
+    // The code of that failure; Ok while transferError is empty. An async
+    // caller gets no UltraNetResult, and the code is what a text in the
+    // person's language is made of (UltraNet_FailureText, UltraNetResultText.h).
+    UltraNetResultCode transferCode = UltraNetResultCode::Ok;
     // The body went over maxReceiveSize (transferError says so as well).
     bool exceededReceiveLimit = false;
 

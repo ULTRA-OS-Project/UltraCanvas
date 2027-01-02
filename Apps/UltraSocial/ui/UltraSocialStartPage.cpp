@@ -7,6 +7,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
 
@@ -50,7 +51,7 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
                                       kSettingsSide, kSettingsSide);
     Theme::SetButtonIcon(settings, "settings.svg", kButtonIcon);
     settings->SetIconSpacing(0);
-    settings->SetTooltip("Settings - servers and app registrations used to sign in");
+    settings->SetTooltip(Tr("Settings - servers and app registrations used to sign in"));
     settings->onClick = [this]() { if (onOpenSettings) onOpenSettings(); };
     topBar->AddChild(settings);
     page_->AddChild(topBar);
@@ -83,7 +84,7 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
                                  Theme::TextPrimary, FontWeight::Bold);
     title->SetAlignment(TextAlignment::Center);
     titles->AddChild(title);
-    auto tagline = Theme::MakeText("startTagline", "Write once - post to all your networks.",
+    auto tagline = Theme::MakeText("startTagline", Tr("Write once - post to all your networks."),
                                    Theme::kSizeHeading, Theme::TextSecondary);
     tagline->SetAlignment(TextAlignment::Center);
     titles->AddChild(tagline);
@@ -91,7 +92,7 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
 
     // The single call to action: a primary button with a person-plus glyph.
     auto add = CreateButton("startAddAccount", 0, 0, kButtonWidth, kButtonHeight,
-                            "Add social account");
+                            Tr("Add social account"));
     Theme::FitToLabel(add, kButtonWidth);
     Theme::StylePrimary(add);
     add->SetFontSize(kButtonFont);
@@ -117,8 +118,8 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
     }
     networks->AddChild(row);
     auto caption = Theme::MakeText("startNetworksCaption",
-                                   "Mastodon, Bluesky, Telegram, Reddit, X, LinkedIn, "
-                                   "Facebook Pages and Discord",
+                                   Tr("Mastodon, Bluesky, Telegram, Reddit, X, LinkedIn, "
+                                      "Facebook Pages and Discord"),
                                    Theme::kSizeSecondary, Theme::TextMuted);
     caption->SetAlignment(TextAlignment::Center);
     networks->AddChild(caption);

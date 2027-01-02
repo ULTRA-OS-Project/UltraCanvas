@@ -4,6 +4,7 @@
 
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 #include <set>
@@ -12,6 +13,7 @@
 namespace fs = std::filesystem;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::TrF;
 using UltraCanvas::UltraCanvasFileLoader;
 
 namespace UltraSocial {
@@ -40,7 +42,7 @@ bool PreparePicture(const std::string& path, const std::string& dataDir,
     std::error_code ec;
     fs::create_directories(dir, ec);
     if (ec) {
-        error = "Cannot create " + PathToUtf8(dir) + ": " + ec.message();
+        error = TrF("The folder {0} cannot be created: {1}", PathToUtf8(dir), ec.message());
         return false;
     }
     const fs::path name = PathFromUtf8(picture.name);
