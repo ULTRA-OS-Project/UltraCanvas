@@ -20,6 +20,8 @@
 #include "UltraCanvasCompoundFile.h"
 #include "Fuzz/FuzzParts.h"
 
+#include <tinyxml2.h>
+
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -4639,7 +4641,8 @@ int main(int argc, char** argv) {
 
     // What a .docx says once and many parts of the document have a copy of.
     {
-        auto read = [&](const std::string& body, const std::vector<std::pair<std::string, std::string>>& parts) {
+        auto read = [&](const std::string& body, const std::vector<std::pair<std::string, std::string>>& parts,
+                        bool opens = true) {
             const std::string ns = " xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
                                    " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
             UCZipPackageWriter zip;
@@ -4652,7 +4655,8 @@ int main(int argc, char** argv) {
             CHECK(zip.Finalize());
             UCRichDocument document;
             std::string err;
-            CHECK_MSG(UCWordDocumentIO::LoadDocx(TmpPath("repeated.docx"), document, err), err);
+            CHECK_MSG(UCWordDocumentIO::LoadDocx(TmpPath("repeated.docx"), document, err) == opens, err);
+            CHECK(opens || !err.empty());
             return document;
         };
         auto repeated = [](const std::string& text, int count) {
@@ -4677,13 +4681,19 @@ int main(int argc, char** argv) {
                       + std::to_string(linked.blocks[0].runs[0].linkTarget.size()));
         }
 
-        // Tables in tables: a few are read whole, and as deep as XML goes
-        // (160) the outer ones, for the stack is a thread's.
-        for (const int depth : {5, 160}) {
+        // Tables in tables: 30 are read whole, and of 160 the outer 40, for
+        // the stack is a thread's. tinyxml2 reads 500 elements deep, before
+        // version 10 (Ubuntu 22.04) 100: there the 160 are no XML it reads,
+        // and the document is refused with a message.
+        for (const int depth : {5, 30, 160}) {
+            const int elements = 3 * depth + 5;      // and document, body, p, r and t
+            const bool opens = elements < TINYXML2_MAX_ELEMENT_DEPTH;
+            CHECK(opens || depth == 160);
             const UCRichDocument nested = read(repeated("<w:tbl><w:tr><w:tc>", depth) + "<w:p>" + run + "</w:p>"
-                                               + repeated("</w:tc></w:tr></w:tbl>", depth), {});
+                                               + repeated("</w:tc></w:tr></w:tbl>", depth), {}, opens);
+            if (!opens) continue;
             CHECK(nested.blocks.size() == 1 && nested.blocks[0].type == RichBlockType::Table);
-            CHECK_MSG(static_cast<int>(nested.frames.size()) == (depth == 5 ? 4 : 39),
+            CHECK_MSG(static_cast<int>(nested.frames.size()) == std::min(depth, 40) - 1,
                       "docx: " + std::to_string(depth) + " tables in one another are " + std::to_string(nested.frames.size() + 1));
         }
 

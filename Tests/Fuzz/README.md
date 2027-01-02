@@ -388,7 +388,8 @@ for more of the same, and each is a seed here or a case of
   level's text in each item, the open comments in each run. All are limited
   (`kMaxSharedText`, `kMaxFurnitureBytes`).
 - **DOCX: tables in tables and text boxes in text boxes**, as deep as XML is
-  read (500 elements), took up to 700 KB of stack, and a thread may have
-  512 KB (`tables-in-tables.parts`). Forty levels are read.
+  read (500 elements; 100 with a tinyxml2 before version 10), took up to
+  700 KB of stack, and a thread may have 512 KB (`tables-in-tables.parts`).
+  Forty levels are read.
 - **DOCX: a text of nothing but spaces** took time by its square: three
   million of them more than fifteen seconds, 0.2 now.
