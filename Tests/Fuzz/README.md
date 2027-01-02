@@ -422,14 +422,15 @@ a seed here or a case of `Tests/WordFormatsTest.cpp`:
 - **Lists: the item after number 2147483647** was one more than an `int` has
   (`list-past-the-last-number.parts`).
 - **ODT: text boxes, notes and sections inside one another**, as deep as XML
-  is read, overflowed a stack of 1 MB (`boxes-in-boxes.parts`). Eighty levels
-  are read, of text boxes and notes sixteen (a paragraph counts for three),
-  and of spans deeper than that the words.
+  is read, overflowed a stack of 1 MB (`boxes-in-boxes.parts`). Forty
+  sections are read, twenty tables, thirteen notes or sixteen text boxes, and
+  of spans deeper than eighty the words.
 - **ODT: what the file says once and many parts have a copy of**: link
   targets, style names, fonts, colours, tab stops, the text of one tracked
   deletion, the comments that are open, a formula or a chart in any number of
-  frames (the .docx reader, too, drew one chart for every drawing of it: 200 KB
-  of XML took over 5 GB). All are limited, and an object is read once.
+  frames (the .docx reader, too, kept a chart's shapes for every drawing of it:
+  4000 drawings, 1 MB of XML, took over 5 GB). All are limited, and an object
+  is read once.
 - **Time by the square of the size**: a list of 60,000 items, 60,000 tracked
   changes, comments and changes full of blanks, a page style looked for at
   every page, a formula of 300,000 letters (the last in .docx as well).

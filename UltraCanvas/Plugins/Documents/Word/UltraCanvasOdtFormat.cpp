@@ -373,10 +373,10 @@ private:
     size_t objectXmlLeft_ = kMaxObjectXml;
     // Containers in containers: sections, lists, tables, boxes, notes, spans.
     // tinyxml2 reads 500 elements deep, and a thread may have 512 KB of stack.
-    // A paragraph takes more of it than the others: text boxes and notes are
-    // read some 16 deep.
+    // Some take more of it than the others and count for more: sections are
+    // read 40 deep, tables 20, text boxes and notes 13 or more.
     static constexpr int kMaxNesting = 80;
-    static constexpr int kParagraphLevels = 3;
+    static constexpr int kParagraphLevels = 3, kTableLevels = 3, kContainerLevels = 2;
     int nesting_ = 0;
 
     // Whether `bytes` more may be copied; takes them when they may.
@@ -2736,6 +2736,7 @@ private:
     }
 
     void ParseTable(tinyxml2::XMLElement* table) {
+        const NestingLevel nestingLevel(nesting_, kTableLevels);
         RichDocBlock block;
         block.type = RichBlockType::Table;
 
@@ -2887,7 +2888,7 @@ private:
     void ParseBlockContainer(tinyxml2::XMLElement* container, int listLevel,
                              const std::string& listStyleName) {
         if (nesting_ >= kMaxNesting) return;
-        const NestingLevel nestingLevel(nesting_);
+        const NestingLevel nestingLevel(nesting_, kContainerLevels);
         for (auto* elem = container->FirstChildElement(); elem;
              elem = elem->NextSiblingElement()) {
             std::string tag = elem->Name() ? elem->Name() : "";

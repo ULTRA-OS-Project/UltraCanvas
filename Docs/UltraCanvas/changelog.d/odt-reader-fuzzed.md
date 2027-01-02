@@ -16,7 +16,7 @@
     (long lists and very long formulas in .docx as well).
   - Documents read as before. The limits are far past what Writer and Word
     write: ten list levels, 64 tab stops to a paragraph, 65535 spaces from one
-    element, 16 text boxes or notes inside one another.
+    element, 20 tables or 13 notes inside one another.
 - **Fixed:** in an .odt, a page number or another field inside hidden text
   turned the text before it into that field.
 - **For code:** `RichListNumbering::Apply` states an item's number at least

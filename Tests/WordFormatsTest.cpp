@@ -4832,7 +4832,7 @@ int main(int argc, char** argv) {
         for (const RichTextRun& run : commented.blocks.at(0).runs) most = std::max(most, run.commentIds.size());
         CHECK_MSG(most == 256, "odt: a run is in " + std::to_string(most) + " comments");
 
-        // Containers inside one another: 15 are read whole, and of hundreds
+        // Containers inside one another: 12 are read whole, and of hundreds
         // the outer ones, for the stack is a thread's. (Before version 10
         // tinyxml2 reads 100 elements deep: a document deeper than that is
         // refused with a message.)
@@ -4846,7 +4846,7 @@ int main(int argc, char** argv) {
         };
         for (const auto& kind : kinds) {
             const bool spans = kind.elements == 0;
-            for (const int elements : {45, 450}) {
+            for (const int elements : {36, 450}) {
                 const int depth = spans ? elements : elements / kind.elements;
                 const bool opens = elements + 10 < TINYXML2_MAX_ELEMENT_DEPTH;
                 CHECK(opens || elements == 450);
@@ -4857,6 +4857,11 @@ int main(int argc, char** argv) {
                 auto search = [&](const std::vector<RichDocBlock>& blocks) {
                     for (const RichDocBlock& block : blocks) {
                         if (UCRichDocument::ConcatenateRunText(block.runs).find("innermost") != std::string::npos) found = true;
+                        for (const RichTableRow& row : block.tableRows) {       // (a table in a table is a frame)
+                            for (const RichTableCell& cell : row.cells) {
+                                if (UCRichDocument::ConcatenateRunText(cell.runs).find("innermost") != std::string::npos) found = true;
+                            }
+                        }
                     }
                 };
                 for (const RichTextFrame& frame : nested.frames) search(frame.blocks);
