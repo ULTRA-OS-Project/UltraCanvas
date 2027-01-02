@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.8.23*
+- **A lost connection is explained in the system's language** when publishing
+  to a server or a cloud fails, no longer in the network library's English.
+
 #### 2027-01-01 *0.8.22*
 - **The corners are the framework's, and the person's choice.** Buttons, fields,
   lists and menus have the corners of every other application, 4, 8 and 3 px,

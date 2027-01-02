@@ -1,3 +1,21 @@
+#### 2027-01-02 *0.9.838*
+- **Why a network call failed is said in the person's language in more cases**:
+  a refused access, a file on this computer that cannot be read or written, a
+  bare HTTP status, an answer that is too large, a protocol that is not
+  installed, a new or changed SSH key (`UltraNet_ResultText`).
+- **`UltraNet_FailureText(result)`** is that reason as one string that is never
+  empty, **`UltraNet_FailureText(response)`** the same for an async request, and
+  **`UltraNet_SignInText(result)`** is the one for a sign-in in the browser.
+  `UltraNetResponse::transferCode` is new: the code that goes with
+  `transferError`, which had only English words.
+- The proxy test and a document that is fetched from a web address use them.
+- **The open and save dialogs of the audio and video players and recorders, and
+  those `UltraCanvasFileLoader` gives a title, are in the person's language** -
+  the title and the file types.
+- **A file type names its pattern once.** A description that already held it came
+  out twice ("MP4 video (*.mp4) (*.mp4)"): `FileFilter::ToDisplayString()` adds
+  the pattern only to a description that has none.
+
 #### 2027-01-02 *0.9.837*
 - **Windows: a crash report says which thread crashed and what the others were doing.** A crash in code that is right is often another thread's doing - it closed or freed what this one was reading - and the report showed the crashed thread alone. It now names it (the interface's, or a background one, with its name) and says where every other thread was: at work, waiting, or crashed in the same moment.
   - The whole report is also written as text, `<app>-<date>-<time>-<pid>.txt` beside the crash dump, with up to 48 callers of every thread. The message box keeps to what fits on a screen.

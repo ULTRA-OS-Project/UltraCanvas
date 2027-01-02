@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.10.121*
+- **A sign-in in the browser that fails says why in the system's language**
+  (called off, declined, no answer in time, no connection).
+
 #### 2027-01-01 *0.10.120*
 - **The corners are the framework's, and the person's choice.** Buttons, fields,
   lists and menus have the corners of every other application, 4, 8 and 3 px,

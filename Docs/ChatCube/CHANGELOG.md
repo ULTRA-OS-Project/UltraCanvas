@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.1.107*
+- **A lost connection is explained in the system's language** when the cloud
+  storage cannot be reached, no longer in the network library's English.
+
 #### 2027-01-01 *0.1.106*
 - **The rows of an opened list grow with the text.** The lists of the profile
   and of the main window had 28 px whatever the text size; they take the row
