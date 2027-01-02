@@ -146,6 +146,36 @@ int main() {
         Check(at == 1.0 && h.first == 0 && std::labs(h.last - (static_cast<long>(0.1 * kRate) - 1)) <= 1,
               "what comes too late is left out, the rest keeps its place");
     }
+    // ---- a source switched off and on again while the recording runs ----
+    {
+        // The break is shorter than a pause of the source (kPauseSeconds):
+        // opened anew, it is still heard where it belongs
+        SoundMixer mixer(2);
+        Play(mixer, 0, 0.5f, 0.0, 100);
+        Play(mixer, 1, 0.25f, 0.0, 200);
+        mixer.Restart(0);
+        Play(mixer, 0, 0.5f, 1.2, 80);
+        const auto out = TakeAll(mixer, 2.0);
+        const auto at = [&out](double seconds) { return out[static_cast<size_t>(seconds * kRate) * SoundMixer::kChannels]; };
+        Check(Near(at(0.99), 0.75f) && Near(at(1.01), 0.25f) && Near(at(1.19), 0.25f) && Near(at(1.21), 0.75f),
+              "switched off and on again: silent for just that long, the other source untouched");
+        mixer.Restart(7);
+        mixer.Restart(-1);
+        Check(mixer.LastHeard(0) > 1.9, "Restart: a source there is not is nothing, and what was heard stays known");
+    }
+    // ---- a source switched on for the first time in the middle ----
+    {
+        SoundMixer mixer(2);
+        std::vector<float> out;
+        double at = -1.0;
+        Check(mixer.Take(5.0, out, at) && Look(out).first < 0, "nothing switched on: a silent track");
+        mixer.Restart(1);
+        Play(mixer, 1, 0.5f, 4.95, 100);     // its first chunks were heard before it was switched on
+        mixer.Take(6.0, out, at);
+        const Heard h = Look(out);
+        Check(at == 5.0 && h.first == 0 && h.holes == 0 && std::labs(h.last - (static_cast<long>(0.95 * kRate) - 1)) <= 1,
+              "and then the sound from there on");
+    }
     // ---- when a source was heard last ----
     {
         SoundMixer mixer(2);

@@ -944,6 +944,9 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
         recordingBar_->onPause = [this]() { if (recorder_) recorder_->Pause(); TickRecording(); };
         recordingBar_->onResume = [this]() { if (recorder_) recorder_->Resume(); TickRecording(); };
         recordingBar_->onStop = [this]() { app_.PostToUIThread([this]() { StopRecording(); }); };
+        recordingBar_->onSound = [this](UltraSnipRecordingBar::Sound sound, bool on) { SwitchSound(sound, on); };
+        recordingBar_->OfferSound(recorder_->CanSwitchSound() && UltraSnipSound::CanRecordComputer(),
+                                  recorder_->CanSwitchSound());
         if (!recordingBar_->Open(area, screenBounds_, screenScale_)) {
             // Without the bar there is no way to stop: do not record blind
             recorder_->Stop();
@@ -953,6 +956,7 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
             Fail(Tr("The recording bar could not be opened."));
             return;
         }
+        recordingBar_->SetSound(recorder_->ComputerSoundOn(), recorder_->MicrophoneOn());
         recordingTimer_ = app_.StartTimer(kRecordingTickMs, true, [this](TimerId) { TickRecording(); });
         TickRecording();
     });
@@ -961,6 +965,22 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
 void UltraSnipWindow::TickRecording() {
     if (!recorder_ || !recordingBar_) return;
     recordingBar_->SetElapsed(recorder_->ElapsedSeconds(), recorder_->IsPaused());
+}
+
+// A sound button of the recording bar: this recording, and from now on every
+// one - it is the same choice as in Settings > Videos > Recording
+void UltraSnipWindow::SwitchSound(UltraSnipRecordingBar::Sound sound, bool on) {
+    if (!recorder_ || !recordingBar_) return;
+    const bool microphone = sound == UltraSnipRecordingBar::Sound::Microphone;
+    std::string error;
+    const bool done = microphone ? recorder_->SwitchMicrophone(on, &error) : recorder_->SwitchComputerSound(on, &error);
+    recordingBar_->SetSound(recorder_->ComputerSoundOn(), recorder_->MicrophoneOn());
+    if (!done) {
+        recordingBar_->ShowSoundProblem(sound, error);
+        return;
+    }
+    (microphone ? settings_.recordMicrophone : settings_.recordComputerSound) = on;
+    settings_.Save();
 }
 
 void UltraSnipWindow::OnRecordingFailed(const std::string& reason) {
