@@ -41,6 +41,7 @@
 #include "UltraCanvasScreenPicture.h"   // a screen as a monitor, a laptop, a tablet
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasShortcutInput.h"
+#include "UltraCanvasSpinner.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
@@ -136,6 +137,7 @@ namespace {
     constexpr int kAppColumnWidth    = 170;
     constexpr int kScopeColumnWidth  = 220;
     constexpr int kRowHeight         = 34;
+    constexpr int kTableHeaderHeight = 28;
     constexpr int kScopeSwitchHeight = 24;
     // Room at the right of every row for the rows' vertical scrollbar, which
     // is drawn over them; the header keeps the same so the columns line up.
@@ -318,6 +320,10 @@ namespace {
         return svg + ScreenPicture::Caption(Rect2Di(left, top, right - left, bottom - top), std::to_string(number), name);
     }
 
+    // The values of the file dialogs' two ways to a size.
+    constexpr const char* kSizeCustom = "custom";
+    constexpr const char* kSizePercent = "percent";
+
     // Segment order of every Global | Individual switch.
     constexpr int kSegmentGlobal = 0;
     constexpr int kSegmentIndividual = 1;
@@ -381,7 +387,7 @@ namespace {
         header->layout.SetFlexRow().SetFlexGap(12)
                       .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         header->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        header->size.height = CSSLayout::Dimension::Px(28);
+        header->size.height = CSSLayout::Dimension::Px(kTableHeaderHeight);
         header->SetPadding(0, kScrollbarRoom, 0, 10);
         header->SetBackgroundColor(HeaderBackground());
         header->SetBorderBottom(1, RuleColor());
@@ -2458,32 +2464,67 @@ void UOSSettingsWindow::RefreshPowerPage() {
 // ===== FILES > FILE DIALOGS =====
 
 void UOSSettingsWindow::BuildLastFolderPage() {
-    auto page = std::make_shared<UltraCanvasContainer>("uos-page-last-folder");
-    page->layout.SetFlexColumn().SetFlexGap(0)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
-    page->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
-                    .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    auto page = MakeScrollPage("uos-page-last-folder", Tr("File dialogs"),
+            Tr("How large an application's file dialog opens, and in which folder when "
+            "the application does not ask for one itself - \"Attach file\" in "
+            "UltraMail, for one."));
 
-    auto title = MakeLabel("uos-lf-title", Tr("File dialogs"), TitleFontSize());
-    title->SetFontWeight(FontWeight::Bold);
-    page->AddChild(title);
-    auto caption = MakeText("uos-lf-caption",
-            Tr("Where the file dialog of an application opens when the application "
-            "does not ask for a folder itself - \"Attach file\" in UltraMail, for "
-            "one."));
-    caption->SetMargin(6, 0, 0, 0);
-    page->AddChild(caption);
+    auto columns = AddColumns(*page, "uos-lf-columns");
+    // ----- how large -----
+    {
+        auto card = AddColumnGroup(*columns, "uos-fd-size-group", Tr("Window size"));
+        dialogSizing_ = std::make_shared<PictureChoice>("uos-fd-size");
+        dialogSizing_->SetOptions({{kSizeCustom, Tr("Customised"), [] { return Pictures::DialogSize(false); }, ""},
+                                   {kSizePercent, Tr("Percentage of the screen"), [] { return Pictures::DialogSize(true); }, ""}});
+        dialogSizing_->onChosen = [this](const std::string& value) {
+            ChangeDialogSize([&value](FileDialogSettings& s) {
+                s.sizing = value == kSizePercent ? FileDialogSizing::PercentOfScreen : FileDialogSizing::Custom;
+            });
+        };
+        card->AddChild(dialogSizing_);
 
-    // ----- the choice -----
-    auto card = AddGroup(*page, "uos-lf-mode-group", Tr("Last used folder"));
-    lastFolderMode_ = std::make_shared<PictureChoice>("uos-lf-mode", kThirdTile);
+        using Settings = FileDialogSettings;
+        const auto number = [this](const std::string& id, int least, int most, int step, const char* suffix,
+                                   std::function<void(Settings&, int)> set) {
+            auto field = CreateIntSpinner(id, 0, 0, kNumberWidth, 28, least, most, least, step);
+            field->SetSuffix(suffix);
+            field->SetFontSize(TextFontSize());
+            field->SetWheelNeedsFocus(true);   // the page scrolls
+            field->onValueChanged = [this, set = std::move(set)](double value) {
+                if (refreshing_) return;
+                ChangeDialogSize([&](Settings& s) { set(s, static_cast<int>(std::lround(value))); });
+            };
+            return field;
+        };
+        // One side chosen makes a size of both.
+        const auto complete = [](Settings& s) {
+            if (s.width <= 0) s.width = Settings::kDefaultWidth;
+            if (s.height <= 0) s.height = Settings::kDefaultHeight;
+        };
+        dialogWidth_ = number("uos-fd-width", Settings::kMinWidth, Settings::kMaxSide, 10, " px",
+                              [complete](Settings& s, int value) { s.width = value; complete(s); });
+        dialogHeight_ = number("uos-fd-height", Settings::kMinHeight, Settings::kMaxSide, 10, " px",
+                               [complete](Settings& s, int value) { s.height = value; complete(s); });
+        dialogPercent_ = number("uos-fd-percent", Settings::kMinPercent, Settings::kMaxPercent, 5, " %",
+                                [](Settings& s, int value) { s.percent = value; });
+        dialogCustomPart_ = MakePart("uos-fd-custom");
+        AddRow(*dialogCustomPart_, "uos-fd-width-row", Tr("Width"), dialogWidth_, kNumberWidth);
+        AddRow(*dialogCustomPart_, "uos-fd-height-row", Tr("Height"), dialogHeight_, kNumberWidth);
+        dialogPercentPart_ = MakePart("uos-fd-share");
+        AddRow(*dialogPercentPart_, "uos-fd-percent-row", Tr("Size"), dialogPercent_, kNumberWidth);
+        card->AddChild(dialogCustomPart_);
+        card->AddChild(dialogPercentPart_);
+    }
+
+    // ----- in which folder -----
+    auto card = AddColumnGroup(*columns, "uos-lf-mode-group", Tr("Last used folder"));
+    lastFolderMode_ = std::make_shared<PictureChoice>("uos-lf-mode");
     lastFolderMode_->SetOptions({{"global", Tr("One common folder"), [] { return Pictures::LastFolder(false); }, ""},
                                  {"individual", Tr("Their own folders"), [] { return Pictures::LastFolder(true); }, ""}});
     lastFolderMode_->onChosen = [this](const std::string& value) { SetMode(value == "individual"); };
     card->AddChild(lastFolderMode_);
 
-    // ----- the table: header + scrolling rows -----
+    // ----- the table: every application's row, the page scrolls -----
     tableNote_ = MakeText("uos-lf-table-note", "", kTextWidth, TextFontSize(), NoteTextColor());
     tableNote_->SetMargin(14, 0, 6, 0);
     page->AddChild(tableNote_);
@@ -2494,9 +2535,14 @@ void UOSSettingsWindow::BuildLastFolderPage() {
                             {"scope", Tr("Last used folder"), kScopeColumnWidth}},
                            tableRows_);
     page->AddChild(table);
+    table->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    appTable_ = table;
 
     // ----- notes -----
     auto notes = MakeNotes("uos-lf-note", {
+            Tr("Customised: the size set here; a file dialog dragged to another size "
+               "keeps that one. Percentage of the screen: every file dialog opens at "
+               "that share of the width and height of the screen it is on."),
             Tr("One common folder: whichever application last used a file dialog, "
                "the next one opens there."),
             Tr("Their own folders: each application set to Individual keeps its own "
@@ -2510,8 +2556,7 @@ void UOSSettingsWindow::BuildLastFolderPage() {
     // any of them has opened one.
     for (const std::string& app : KnownFileDialogApplications()) AddAppRow(app);
 
-    pages[kPageLastFolder] = page;
-    pageArea->AddChild(page);
+    AddPage(kPageLastFolder, page);
 }
 
 void UOSSettingsWindow::AddAppRow(const std::string& appName) {
@@ -2539,6 +2584,10 @@ void UOSSettingsWindow::AddAppRow(const std::string& appName) {
 
     rows_[appName] = entry;
     tableRows_->AddChild(row);
+    // As high as its rows, in the one border round them.
+    appTable_->size.height = CSSLayout::Dimension::Px(
+            static_cast<float>(kTableHeaderHeight + kRowHeight * static_cast<int>(rows_.size()) + 2));
+    appTable_->InvalidateLayout();
 }
 
 void UOSSettingsWindow::RefreshLastFolderPage() {
@@ -2548,6 +2597,15 @@ void UOSSettingsWindow::RefreshLastFolderPage() {
     for (const auto& [name, app] : settings.apps) AddAppRow(name);
 
     refreshing_ = true;
+    const bool percent = settings.sizing == FileDialogSizing::PercentOfScreen;
+    dialogSizing_->SetValue(percent ? kSizePercent : kSizeCustom);
+    dialogCustomPart_->SetVisible(!percent);
+    dialogPercentPart_->SetVisible(percent);
+    const bool chosen = settings.HasCustomSize();
+    dialogWidth_->SetValue(chosen ? settings.width : FileDialogSettings::kDefaultWidth);
+    dialogHeight_->SetValue(chosen ? settings.height : FileDialogSettings::kDefaultHeight);
+    dialogPercent_->SetValue(settings.percent);
+
     const bool individual = settings.lastFolderMode == LastFolderScope::Individual;
     lastFolderMode_->SetValue(individual ? "individual" : "global");
     if (tableNote_) {
@@ -2578,6 +2636,11 @@ void UOSSettingsWindow::RefreshLastFolderPage() {
     }
     refreshing_ = false;
     if (window) window->RequestRedraw();
+}
+
+void UOSSettingsWindow::ChangeDialogSize(const std::function<void(FileDialogSettings&)>& change) {
+    FileDialogSettings::Update(change);
+    RefreshLastFolderPage();
 }
 
 void UOSSettingsWindow::SetMode(bool individual) {

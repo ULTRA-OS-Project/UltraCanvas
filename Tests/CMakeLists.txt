@@ -7886,14 +7886,14 @@ message(STATUS "")
 
 # ===== FILER VOLUME SPACE TEST =====
 # The Computer page's drive cards: the used share the pie chart is cut by
-# (Apps/UltraFiler/UltraFilerVolumeSpace.h).
+# (UltraCanvas/include/UltraCanvasVolumeSpace.h).
 # Header-only, so the test needs no library - it runs on any build.
 message(STATUS "  Building FilerVolumeSpaceTest...")
 add_executable(FilerVolumeSpaceTest
     ${CMAKE_CURRENT_SOURCE_DIR}/FilerVolumeSpaceTest.cpp
 )
 target_include_directories(FilerVolumeSpaceTest PRIVATE
-    ${ULTRACANVAS_ROOT}/Apps/UltraFiler
+    ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(FilerVolumeSpaceTest PRIVATE cxx_std_20)
 set_target_properties(FilerVolumeSpaceTest PROPERTIES

@@ -107,15 +107,15 @@
 #include "UltraCanvasNetworkPlaces.h"   // the network's computers and shares, WSL
 #include "UltraCanvasRemovableDrives.h" // the drives' "Safely remove"
 #include "UltraCanvasFolderWatcher.h"   // UltraCanvasFolderWatchHold: watches kept off a drive being removed
-#include "Plugins/Charts/UltraCanvasPieChart.h"  // the drive cards' used / free pie
-#include "UltraCanvasImageElement.h"              // ... and the symbol for a drive with no size
+#include "UltraCanvasDriveCard.h"                 // the Computer page's drives
+#include "UltraCanvasImageElement.h"
 #include "UltraFilerFavorites.h"
 #include "UltraFilerFolderIcons.h"
 #include "UltraFilerFolderViews.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
 #include "UltraFilerPathReading.h"
-#include "UltraFilerSystemRecents.h"
+#include "UltraCanvasFilerHistory.h"
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteThumbnails.h"
 #include "UltraFilerRamDisks.h"
@@ -126,7 +126,7 @@
 #include "UltraFilerFindTextDialog.h"
 #include "UltraFilerConnectionLogWindow.h"
 #include "UltraFilerFolderExport.h"
-#include "UltraFilerVolumeSpace.h"
+#include "UltraCanvasVolumeSpace.h"
 
 #include <atomic>
 #include <chrono>
@@ -812,7 +812,7 @@ private:
                            // looked at: everything is read
     };
     // Reads what the History view shows on a worker thread: the system's own
-    // recent files (UltraFilerSystemRecents.h), which of the recorded ones
+    // recent files (UltraCanvasFilerHistory.h), which of the recorded ones
     // are still there, and each entry's size, date and type. None of it is
     // asked on the UI thread - a few hundred files, on Windows each a
     // shortcut to open first and any of them on a drive that is gone, held
@@ -1564,12 +1564,10 @@ private:
     std::shared_ptr<UltraCanvasTabbedContainer> favoritesTabs; // Files / Folders / Apps
     std::shared_ptr<UltraCanvasFilerWidget>     favoritesFilers[HistoryTabCount];
     // The Computer page (see BuildComputerPage): its root in the folder pane,
-    // the folder tiles, the row of drive cards and what each card is made of.
+    // the folder tiles, the rows of drive cards and what each card stands for.
     struct ComputerDriveCard {
-        std::string path;                                    // mount point
-        std::shared_ptr<UltraCanvasPieChartElement> pie;     // used / free
-        std::shared_ptr<UltraCanvasLabel> usageLabel;        // "62% used"
-        std::shared_ptr<UltraCanvasLabel> spaceLabel;        // "232.9 GB free of 476.2 GB"
+        std::string path;                            // mount point
+        std::shared_ptr<UltraCanvasDriveCard> card;
         // A RAM disc with no size of its own (the Windows fallback, a folder
         // on the system drive): no volume is read for it - that would be the
         // system drive's - and the card says so instead.
@@ -1577,9 +1575,6 @@ private:
         // An FTP server or a cloud account: UltraCloud says nothing of how
         // full one is, so the card shows its symbol from the start.
         bool neverSized = false;
-        // The picture in the ring's place when no size is known: a memory
-        // chip for a RAM disc, the server, the cloud, the phone.
-        std::shared_ptr<UltraCanvasImageElement> symbol;
     };
     std::shared_ptr<UltraCanvasContainer>       computerPane;
     std::shared_ptr<UltraCanvasFilerWidget>     computerFolders;  // Home + cloud folders

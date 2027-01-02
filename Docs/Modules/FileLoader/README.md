@@ -761,7 +761,7 @@ std::thread([]() {
 ```
 
 UltraFiler's History view is filled this way: its own record of what was
-opened through it, merged with this list (`Apps/UltraFiler/UltraFilerSystemRecents.h`).
+opened through it, merged with this list (`UltraCanvas/include/UltraCanvasFilerHistory.h`).
 
 ### Extensible Plugin Architecture
 Add support for proprietary or specialized graphics formats without modifying

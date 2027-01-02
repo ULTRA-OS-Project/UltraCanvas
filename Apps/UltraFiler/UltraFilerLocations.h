@@ -20,7 +20,7 @@
 // (UltraCanvasCrashDumpFolder.h, UltraCanvasSettingsFolder.h, the disk
 // cache's root), so the menu opens the folder the framework writes to, not a
 // copy of its rule. Header-only and free of widgets, like
-// UltraFilerVolumeSpace.h: the test links nothing. The entries' names are
+// UltraCanvasVolumeSpace.h: the test links nothing. The entries' names are
 // translated through the function handed in (FilerLocationEnvironment::translate),
 // so the localisation is not linked either. All strings are UTF-8.
 //

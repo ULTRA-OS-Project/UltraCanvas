@@ -50,7 +50,7 @@
 // Storage folders as folder tiles (a file display listing exactly those), then
 // one card per mounted volume with a pie chart of used against free space,
 // the drive's name as the button that opens it, and the free / total sizes.
-// The sizes are read on a worker thread (UltraFilerVolumeSpace.h), and the
+// The sizes are read on a worker thread (UltraCanvasVolumeSpace.h), and the
 // cards follow mounts and unmounts like the tree's drive rows.
 // The folder tree follows what the user does to folders as well as what the
 // machine does to volumes: every change reported through the filer widgets'
@@ -318,23 +318,6 @@ namespace {
     // caption band under it and the display's padding); more folders than
     // fit across scroll inside it.
     constexpr int kComputerFoldersHeight = 180;
-    // A drive card: the pie chart's square, and the width and height of the
-    // card the name button and the size lines are centred in under it.
-    constexpr int kComputerPieSize    = 128;
-    // Wide enough for "56.9 GB free of 252.0 GB" in every language.
-    constexpr int kComputerCardWidth  = 216;
-    constexpr int kComputerCardHeight = kComputerPieSize + 100;
-
-    // The colour of the used slice: green while there is room, amber when it
-    // is getting tight, red when the volume is nearly full - so the chart
-    // answers "should I care?" before its number is read. The free slice is
-    // the theme's line colour (FilerLook::freeSlice); these three read on
-    // a light and a dark ground alike.
-    Color VolumeUsedColor(double usedPercent) {
-        if (usedPercent >= 90.0) return Color(198, 60, 60, 255);
-        if (usedPercent >= 75.0) return Color(214, 152, 46, 255);
-        return Color(70, 150, 96, 255);
-    }
 
     // The buttons and rows the filer styles by hand, remembered so that
     // ApplyLook can style them again from the theme when it changes (the
@@ -450,44 +433,17 @@ namespace {
 
     // The home folder shows only the user's *main* folders in the tree, the way
     // the Explorer and Finder sidebars do: Desktop, Documents, Downloads,
-    // Music, Pictures and Videos, resolved through the platform
-    // (GetWellKnownUserFolders), so a redirected or localized folder -
+    // Music, Pictures and Videos (IsFilerHomeMainFolder), resolved through the
+    // platform (GetWellKnownUserFolders), so a redirected or localized folder -
     // "Bilder", a Documents folder moved into OneDrive - is the one listed.
     // The rest of the profile ("3D Objects", "Saved Games", "Links", the
     // working folders a user drops in their home, and the sync-client folders
     // that now have their own Cloud Storage section) stays out of the tree;
-    // the folder display still lists every one of them. Add a kind here to
-    // give it a row of its own.
-    constexpr UserFolderKind kHomeTreeFolders[] = {
-        UserFolderKind::Desktop,
-        UserFolderKind::Documents,
-        UserFolderKind::Downloads,
-        UserFolderKind::Music,
-        UserFolderKind::Pictures,
-        UserFolderKind::Videos,
-    };
-
-    bool IsHomeTreeFolder(UserFolderKind kind) {
-        for (UserFolderKind k : kHomeTreeFolders)
-            if (k == kind) return true;
-        return false;
-    }
-
-    // The icon each of the well-known home folders (GetWellKnownUserFolders)
-    // is shown with, in the folder tree and in the file display alike -
-    // Explorer / Finder sidebar style. A file in `media/icons`; the user can
-    // override any of them through Extras > Set folder icon.
-    const char* UserFolderIconFile(UserFolderKind kind) {
-        switch (kind) {
-            case UserFolderKind::Desktop:   return "user-desktop.svg";
-            case UserFolderKind::Documents: return "folder-documents.svg";
-            case UserFolderKind::Downloads: return "folder-download.svg";
-            case UserFolderKind::Music:     return "folder-music.svg";
-            case UserFolderKind::Pictures:  return "folder-images.svg";
-            case UserFolderKind::Videos:    return "folder-videos.svg";
-            default:                        return "folder-brown.svg";
-        }
-    }
+    // the folder display still lists every one of them. Which folders those
+    // are and the icon each is shown with (UserFolderIconFile) is
+    // UltraCanvasFilerHome.h's, which the framework's file dialog shows the
+    // home folder by too; the user can override any icon through Extras > Set
+    // folder icon.
 
     // Identity key that makes two spellings of the same folder compare equal
     // (used to keep a curated home folder from listing twice): normalised,
@@ -528,14 +484,14 @@ namespace {
     // One row of the folder tree, as EnsureTreeChildren is about to add it.
     struct TreeChild { std::string path, label, icon; };
 
-    // The rows the home folder shows: its main user folders (kHomeTreeFolders),
+    // The rows the home folder shows: its main user folders (IsFilerHomeMainFolder),
     // and nothing else. A well-known folder that resolves to the home folder
     // itself is skipped, so the home folder is never listed inside itself.
     std::vector<TreeChild> HomeTreeChildren() {
         std::vector<TreeChild> children;
         const std::string homeKey = FolderIdentityKey(UserHomeDir());
         for (const UserFolderInfo& f : GetWellKnownUserFolders()) {
-            if (!IsHomeTreeFolder(f.kind)) continue;
+            if (!IsFilerHomeMainFolder(f.kind)) continue;
             if (FolderIdentityKey(f.path) == homeKey) continue;
             children.push_back({f.path, f.label, UserFolderIconFile(f.kind)});
         }
@@ -646,7 +602,7 @@ namespace {
     // The rows `path` gets in the folder tree, sorted the way the tree shows
     // them. Settings > Display > Home folder decides what the Home entry
     // shows. Curated ("Show only predefined folders", the Windows default):
-    // the main user folders (kHomeTreeFolders) and nothing else, so a profile
+    // the main user folders (IsFilerHomeMainFolder) and nothing else, so a profile
     // does not spill "3D Objects", "Saved Games" and every working folder into
     // the tree. The paths come from the platform (SHGetKnownFolderPath /
     // xdg-user-dirs), so a redirected or localized folder - "Bilder", a
@@ -1226,7 +1182,7 @@ namespace {
     }
 
     // The same question for an entry of the system's own recent-files list
-    // (UltraFilerSystemRecents.h): a path with no FilerEntry behind it, asked
+    // (UltraCanvasFilerHistory.h): a path with no FilerEntry behind it, asked
     // on a worker thread. Answered by the name - a bundle that is an
     // application, one of the extensions above - and on the Unixes by the
     // execute bit of a file with no extension. Not on Windows, where every
@@ -1989,13 +1945,10 @@ void UltraFilerWindow::ApplyLook() {
     ApplyTreeColors();   // the default drive rows have a light and a dark tint
     ApplyFavoriteHighlightEverywhere();   // ... and the default favorite colour
     if (computerPane) computerPane->SetBackgroundColor(look.panel);
-    // The Computer page's drive cards take their colours when they are
-    // built: the ring's border and free slice, the percentage in its hole,
-    // the symbol's ink, the lines under it. A dark / light switch while the
-    // window is open left them in the old look - after dark to light the
-    // percentage was white on the white hole. Built again from the sizes
-    // already read (volumeSpaces), so nothing is measured again.
-    if (!computerDriveCards.empty()) RebuildComputerDriveCards(knownVolumes);
+    // The Computer page's drive cards take their colours from the theme by
+    // themselves; the type size is the window's.
+    for (ComputerDriveCard& drive : computerDriveCards)
+        if (drive.card) drive.card->SetFontSize(UiFontSize());
     ApplyTabStripStyle();   // the strips' colours are the theme's
     if (splitViewShown) StyleSplitHeaders();
     if (window) window->RequestRedraw();
@@ -9545,50 +9498,6 @@ std::vector<std::string> UltraFilerWindow::ComputerPageFolderPaths() const {
 }
 
 
-namespace {
-// The ring on a drive's card in the Computer page. The pie chart answers a
-// press only on a slice (onSliceClick), and the drive's card wants every
-// press on it: a click on the "used" part of the ring was reported to do
-// nothing on Windows while the "free" part opened the drive. Any left press
-// on the chart is the drive's now; hovering still shows the slices' sizes.
-class DriveRingChart : public UltraCanvasPieChartElement {
-public:
-    using UltraCanvasPieChartElement::UltraCanvasPieChartElement;
-    std::function<void()> onPress;
-    bool OnEvent(const UCEvent& event) override {
-        if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Left &&
-            IsVisible() && !IsDisabled() && onPress) {
-            onPress();
-            return true;
-        }
-        // A right press is the card's: it goes up to DriveCardBox, which
-        // opens the drive's context menu, instead of to the chart.
-        if ((event.type == UCEventType::MouseDown || event.type == UCEventType::MouseUp) &&
-            event.button == UCMouseButton::Right)
-            return false;
-        return UltraCanvasPieChartElement::OnEvent(event);
-    }
-};
-
-// A drive's card on the Computer page: a right press anywhere on it - the
-// ring, the symbol, the name's button, the lines under it - reaches it (none
-// of those keeps a right press it has no menu for) and opens the drive's
-// context menu.
-class DriveCardBox : public UltraCanvasContainer {
-public:
-    using UltraCanvasContainer::UltraCanvasContainer;
-    std::function<void(const UCEvent&)> onContextMenu;
-    bool OnEvent(const UCEvent& event) override {
-        if (event.type == UCEventType::MouseDown && event.button == UCMouseButton::Right &&
-            IsVisible() && !IsDisabled() && onContextMenu) {
-            onContextMenu(event);
-            return true;
-        }
-        return UltraCanvasContainer::OnEvent(event);
-    }
-};
-} // namespace
-
 void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume>& volumes) {
     if (!computerDriveRow) return;
     computerDriveRow->ClearChildren();
@@ -9704,105 +9613,28 @@ void UltraFilerWindow::RebuildComputerDriveCards(const std::vector<MountedVolume
         const std::string path = source.path;
         const std::string label = source.label;
 
-        // MakeLayoutBox's container, as the card's own class.
-        auto card = std::make_shared<DriveCardBox>(id, -1, -1, kComputerCardWidth,
-                                                   kComputerCardHeight);
-        {
-            ContainerStyle st;
-            st.autoShowScrollbars           = false;
-            st.forceShowVerticalScrollbar   = false;
-            st.forceShowHorizontalScrollbar = false;
-            card->SetContainerStyle(st);
-        }
+        auto card = std::make_shared<UltraCanvasDriveCard>(id);
+        card->SetFontSize(UiFontSize());
+        card->SetFollowTheme(true);
+        // The drive's name is the button that opens it, like the ring above.
+        card->SetDrive(path, label);
+        card->SetDriveIcon(source.icon);
+        // Where it is mounted: "/" under "File System", the /media path under
+        // a stick's volume name, the root under a drive letter - and for a
+        // phone, what it is and who made it.
+        card->SetFootnote(source.under);
+        // In the ring's place when no size is known (ApplyVolumeSpaceToCard):
+        // what the drive is. The RAM chip and the network / cloud symbols are
+        // line drawings that fill their box, so they are drawn at half size.
+        card->SetSymbol(source.symbol, source.symbol == "ram-chip.svg" || source.symbol == "ftp.svg" ||
+                                       source.symbol == "cloud.svg");
+        card->onOpen = [this, path]() { NavigateTo(path); };
         const ComputerCardKind kind = source.kind;
         card->onContextMenu = [this, kind, path](const UCEvent& event) {
             ShowComputerCardMenu(kind, path, event);
         };
-        card->layout.SetFlexColumn().SetFlexGap(2)
-                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        card->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-
-        // The pie: used against free, as a ring with the percentage in its
-        // hole. No slice labels - the lines under it say the numbers - and
-        // the pie draws neither grid, axes nor a plot box of its own.
-        auto pie = std::make_shared<DriveRingChart>(
-                id + "-pie", 0, 0, kComputerPieSize, kComputerPieSize);
-        pie->SetDonutMode(true);
-        pie->SetInnerRadius(0.52f);
-        pie->SetLabelPosition(LabelPosition::NoLabels);
-        pie->SetBorderColor(Look().panel);
-        pie->SetBorderWidth(2.0f);
-        pie->SetCenterFont("Arial", 15.0f, FontWeight::Bold);
-        pie->SetCenterTextColor(Look().ink);
-        pie->SetTooltipsEnabled(true);
-        pie->SetValueFormatter([](double v) {
-            return VolumeBytesText(static_cast<uint64_t>(v < 0.0 ? 0.0 : v));
-        });
-        pie->SetEnableSelection(false);
-        pie->SetEnableZoom(false);
-        pie->SetEnablePan(false);
-        pie->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        // A click anywhere on the chart opens the drive, like the button
-        // under it - the ring, its hole and the corners around it alike.
-        pie->onPress = [this, path]() { NavigateTo(path); };
-        card->AddChild(pie);
-
-        // In the ring's place when no size is known (ApplyVolumeSpaceToCard
-        // swaps the two): what the drive is, drawn in the theme's muted ink
-        // so the black line icons read on a dark page too. Hidden is
-        // display: none, so the card keeps one picture's height.
-        // The RAM chip and the network / cloud symbols are line drawings that
-        // fill their box: at the ring's size they outweighed the rings
-        // beside them, so they are drawn at half of it, centred in the
-        // ring's place (the margins keep the card's lines level with its
-        // neighbours').
-        const bool smallSymbol = source.symbol == "ram-chip.svg" || source.symbol == "ftp.svg" ||
-                                 source.symbol == "cloud.svg";
-        const int symbolSize = smallSymbol ? kComputerPieSize / 2 : kComputerPieSize;
-        auto symbol = CreateImageFromFile(id + "-symbol", 0, 0, symbolSize, symbolSize,
-                                          IconPath(source.symbol));
-        if (smallSymbol) {
-            const float m = static_cast<float>(kComputerPieSize - symbolSize) / 2.0f;
-            symbol->SetMargin(m, 0.0f);
-        }
-        symbol->SetFitMode(ImageFitMode::Contain);
-        symbol->SetMaskColor(Look().inkMuted);
-        symbol->SetClickable(true);
-        symbol->onClick = [this, path]() { NavigateTo(path); };
-        symbol->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        symbol->SetVisible(false);
-        card->AddChild(symbol);
-
-        // The drive's name is the button that opens it.
-        card->AddChild(MakeToolButton(id + "-open", label, source.icon, 0,
-                                      [this, path]() { NavigateTo(path); }));
-
-        auto usage = CreateLabel(id + "-usage", 0, 0, kComputerCardWidth, 18, "");
-        usage->SetFontSize(UiFontSize());
-        usage->SetAlignment(TextAlignment::Center);
-        usage->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        card->AddChild(usage);
-
-        auto space = CreateLabel(id + "-space", 0, 0, kComputerCardWidth, 18, "");
-        space->SetFontSize(UiFontSize());
-        space->SetAlignment(TextAlignment::Center);
-        space->SetTextColor(Look().inkMuted);
-        space->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        card->AddChild(space);
-
-        // Where it is mounted: "/" under "File System", the /media path under
-        // a stick's volume name, the root under a drive letter - and for a
-        // phone, what it is and who made it.
-        auto mount = CreateLabel(id + "-mount", 0, 0, kComputerCardWidth, 18, source.under);
-        mount->SetFontSize(UiFontSize());
-        mount->SetAlignment(TextAlignment::Center);
-        mount->SetTextColor(Look().inkFaint);
-        mount->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        card->AddChild(mount);
-
         rowFor(source)->AddChild(card);
-        computerDriveCards.push_back({path, pie, usage, space, source.noOwnSize,
-                                      source.neverSized, symbol});
+        computerDriveCards.push_back({path, card, source.noOwnSize, source.neverSized});
 
         // What is already known about the volume goes up at once; the fresh
         // reading replaces it when the worker answers. A volume never seen
@@ -10342,52 +10174,19 @@ void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {
     // Whether the worker has answered for this path: until it has, a drive
     // shows a neutral ring rather than a symbol it may not keep.
     const bool answered = volumeSpaces.count(space.path) != 0;
-    for (ComputerDriveCard& card : computerDriveCards) {
-        if (card.path != space.path || !card.pie) continue;
+    for (ComputerDriveCard& entry : computerDriveCards) {
+        if (entry.path != space.path || !entry.card) continue;
         // A size to show: the ring. None to show - a RAM disc that is a
         // folder on the system drive, an FTP server or cloud account, or a
         // drive or phone that was asked and gave none - the symbol of what
         // the drive is, in the ring's place: a grey ring reading "n/a" says
         // nothing a picture of the drive does not say better.
-        const bool sized = !card.noOwnSize && space.known && space.totalBytes > 0;
-        const bool showSymbol = !sized && card.symbol &&
-                                (card.noOwnSize || card.neverSized || answered);
-        card.pie->SetVisible(!showSymbol);
-        if (card.symbol) card.symbol->SetVisible(showSymbol);
-
-        std::vector<ChartDataPoint> slices;
-        if (sized) {
-            const double used = static_cast<double>(VolumeUsedBytes(space));
-            const double free = static_cast<double>(space.freeBytes);
-            const double percent = VolumeUsedPercent(space);
-            // A slice of nothing is left out: the pie would still draw its
-            // border as a hairline across the ring.
-            if (used > 0.0)
-                slices.emplace_back(1, used, 0, TrC("drive space", "Used"), used, VolumeUsedColor(percent));
-            if (free > 0.0)
-                slices.emplace_back(2, free, 0, TrC("drive space", "Free"), free, Look().freeSlice);
-            char kpi[16];
-            std::snprintf(kpi, sizeof kpi, "%.0f%%", percent);
-            card.pie->SetCenterKPI(kpi, TrC("drive space", "used"));
-        } else {
-            // Nothing known yet: a neutral full ring until the worker answers.
-            slices.emplace_back(1, 1.0, 0, Tr("Size not available"), 1.0, Look().freeSlice);
-            card.pie->SetCenterKPI(Tr("n/a"), "");
-        }
-        auto data = std::make_shared<ChartDataVector>();
-        data->LoadFromArray(slices);
-        card.pie->SetDataSource(data);
-
-        std::string usage, spaceText;
-        if (card.noOwnSize) {
+        if (entry.noOwnSize) {
             // A folder on the system drive: whatever its volume says is the
             // system drive's, so the card says why there is no size.
-            usage = Tr("Folder on the system drive");
-            spaceText = Tr("No size of its own");
-        } else if (sized) {
-            usage = TrF("{0}% used", std::lround(VolumeUsedPercent(space)));
-            spaceText = TrF("{0} free of {1}", VolumeBytesText(space.freeBytes),
-                            VolumeBytesText(space.totalBytes));
+            entry.card->ShowNoSize(Tr("Folder on the system drive"), Tr("No size of its own"));
+        } else if (space.known && space.totalBytes > 0) {
+            entry.card->SetSpace(space);
         } else if (!space.error.empty()) {
             // A phone that was asked and gave none says why where the user
             // can do something about it: one that shows no storage is locked,
@@ -10395,19 +10194,17 @@ void UltraFilerWindow::ApplyVolumeSpaceToCard(const VolumeSpace& space) {
             // other reason (the device's own words, English) goes to the
             // debug output; the card keeps to what it can translate.
             if (space.error.find("no storage") != std::string::npos) {
-                spaceText = Tr("Unlock the phone and allow file transfer");
+                entry.card->ShowNoSize("", Tr("Unlock the phone and allow file transfer"));
             } else {
-                spaceText = Tr("Size could not be read");
+                entry.card->ShowNoSize("", Tr("Size could not be read"));
                 debugOutput << "UltraFiler: no size for " << space.path << ": " << space.error
                             << std::endl;
             }
+        } else if (entry.neverSized || answered) {
+            entry.card->ShowNoSize();
         } else {
-            spaceText = Tr("Size not available");
+            entry.card->ShowPending();
         }
-        if (card.usageLabel) card.usageLabel->SetText(usage);
-        if (card.spaceLabel) card.spaceLabel->SetText(spaceText);
-        card.pie->RequestRedraw();
-        if (card.symbol) card.symbol->RequestRedraw();
     }
     if (computerPane) computerPane->InvalidateLayout();
 }

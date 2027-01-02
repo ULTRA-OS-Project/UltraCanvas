@@ -1041,14 +1041,18 @@ option(ULTRACANVAS_CHART_RUNTIME_MODULES "Build charts as loadable modules (T3)"
 
 With `ULTRACANVAS_ENABLE_CHARTS=OFF` the core library contains no chart code at
 all — which is not possible today. Code outside `Plugins/Charts/` is built on
-four of its files: every diagram derives from `UltraCanvasChartElementBase`
+six of its files: every diagram derives from `UltraCanvasChartElementBase`
 (the Matrix and Packet diagrams draw `UltraCanvasChartLegend` too), the
-progress dialog shows an `UltraCanvasCircularProgressChart`, and those use
-`UltraCanvasColormap`. So `OFF` drops every other chart source and keeps those
-four (`UltraCanvas/CMakeLists.txt`); until 2026-10 it dropped them too, and the
-library compiled but anything using a diagram or the progress dialog failed
-to link. The `Image codecs` workflow builds this configuration and links a
-diagram and the progress dialog against it.
+progress dialog shows an `UltraCanvasCircularProgressChart`, those use
+`UltraCanvasColormap`, and the drive card on the file dialog's Computer page
+draws its ring with `UltraCanvasPieChart` from the data classes in
+`UltraCanvasChartDataStructures`. Those six are
+mandatory (`UC_MANDATORY_CHART_SOURCES` in `UltraCanvas/CMakeLists.txt`): `OFF`
+drops every other chart source and keeps them, and a system dialog that starts
+to use another chart adds it to that list; until 2026-10 it dropped them
+too, and the library compiled but anything using a diagram or the progress
+dialog failed to link. The `Image codecs` workflow builds this configuration
+and links a diagram and the dialogs against it.
 
 ### 12.9 Effect on the delivery phases
 

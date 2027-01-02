@@ -21,7 +21,7 @@
 // wide environment API that GetEnvUtf8 reads.
 // The History view also lists what was used in other programs - the system's
 // own recent-files list (UltraCanvasFileLoader::ListSystemRecentFiles), sorted
-// into the three lists by UltraFilerSystemRecents.h. Checked here: the merge
+// into the three lists by UltraCanvasFilerHistory.h. Checked here: the merge
 // (one list, newest first, one row per file, inside the limit), that Clear
 // History hides the system's older entries and still does after a restart,
 // the sorting against real files, and the Linux reader against a
@@ -55,7 +55,7 @@
 #include "UltraFilerPathReading.h"
 #include "UltraFilerHistory.h"
 #include "UltraFilerOpenRules.h"
-#include "UltraFilerSystemRecents.h"
+#include "UltraCanvasFilerHistory.h"
 
 #if defined(_WIN32) || defined(_WIN64)
 // Declared rather than taken from <windows.h>, for the reason

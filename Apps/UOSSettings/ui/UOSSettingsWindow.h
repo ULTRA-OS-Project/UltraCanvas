@@ -48,9 +48,11 @@
 //   Files > File manager
 //       What the desktop's folder buttons and its RAM disc button open.
 //   Files > File dialogs
-//       One folder for every application (Global) or one per application
-//       (Individual); under Individual a table lists the applications, each
-//       with its own Global/Individual switch and the folder it opens in.
+//       How large they open: Customised (width and height) or a percentage
+//       of the screen. And where: one folder for every application (Global)
+//       or one per application (Individual); under Individual a table lists
+//       the applications, each with its own Global/Individual switch and the
+//       folder it opens in.
 //       Written to FileDialog.conf (UltraCanvasFileDialogSettings.h).
 //   Power
 //       The battery warnings' two levels; when the screen is dimmed and the
@@ -95,6 +97,8 @@
 #include <vector>
 
 namespace UltraCanvas {
+    struct FileDialogSettings;
+    class UltraCanvasSpinner;
     class UltraCanvasContainer;
     class UltraCanvasTreeView;
     class UltraCanvasSegmentedControl;
@@ -212,6 +216,8 @@ private:
     // Re-reads FileDialog.conf and fills the choice and the table from it.
     void RefreshLastFolderPage();
     void SetMode(bool individual);
+    // The size file dialogs open at: writes one change of it, and shows it.
+    void ChangeDialogSize(const std::function<void(UltraCanvas::FileDialogSettings&)>& change);
     void SetAppScope(const std::string& appName, bool individual);
     void BuildLanguagePage();
     // Re-reads the folders into the editor's pickers and the translator's name.
@@ -364,8 +370,15 @@ private:
     };
     void AddAppRow(const std::string& appName);
 
+    std::shared_ptr<PictureChoice> dialogSizing_;     // customised / percentage of the screen
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> dialogCustomPart_;    // one of the two
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> dialogPercentPart_;   // is shown
+    std::shared_ptr<UltraCanvas::UltraCanvasSpinner> dialogWidth_;
+    std::shared_ptr<UltraCanvas::UltraCanvasSpinner> dialogHeight_;
+    std::shared_ptr<UltraCanvas::UltraCanvasSpinner> dialogPercent_;
     std::shared_ptr<PictureChoice> lastFolderMode_;   // one common folder / their own
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> tableRows_;   // scrolls
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> appTable_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> tableRows_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> tableNote_;
     std::map<std::string, AppRow> rows_;
 

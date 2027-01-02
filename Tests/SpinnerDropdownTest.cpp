@@ -12,6 +12,8 @@
 //     goes back to the value before; onEditingFinished ends either
 //   - without SetUpdateWhileTyping a value applies on Return, as before
 //   - a list spinner still opens anywhere on its field
+//   - the wheel over a spinner steps it; with SetWheelNeedsFocus only once it
+//     has the focus
 //
 // Every event goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
@@ -70,6 +72,17 @@ struct Driver {
         app.DispatchEvent(e);
     }
     void Click(int x, int y) { Mouse(UCEventType::MouseDown, x, y); Mouse(UCEventType::MouseUp, x, y); }
+    void Wheel(int x, int y, int delta) {
+        Mouse(UCEventType::MouseMove, x, y);
+        UCEvent e;
+        e.type = UCEventType::MouseWheel;
+        e.wheelDelta = delta;
+        e.targetWindow = window;
+        e.nativeWindowHandle = window->GetNativeHandle();
+        e.pointerWindow = Point2Di(x, y);
+        e.pointer = e.pointerWindow;
+        app.DispatchEvent(e);
+    }
     void Key(UCKeys key, const std::string& text = "", bool alt = false) {
         UCEvent e;
         e.type = UCEventType::KeyDown;
@@ -220,6 +233,21 @@ int main() {
     TEST("a number with the dropdown on: a click opens the list", count->IsDropdownOpen());
     d.Mouse(UCEventType::MouseDoubleClick, 180, 432);
     TEST("a double click types into it", !count->IsDropdownOpen() && count->IsEditing());
+
+
+    // ----- the wheel -----
+    auto plain = CreateIntSpinner("plain", 200, 20, 80, 24, 0, 100, 50);
+    window->AddChild(plain);
+    window->UpdateAndRender();
+    window->ClearFocus();
+    d.Wheel(220, 32, 1);
+    TEST("the wheel over a spinner steps it", plain->GetValue() == 51);
+    plain->SetWheelNeedsFocus(true);
+    d.Wheel(220, 32, 1);
+    TEST("with SetWheelNeedsFocus not without the focus", plain->GetValue() == 51);
+    plain->SetFocus();
+    d.Wheel(220, 32, 1);
+    TEST("but with it", plain->GetValue() == 52);
 
     std::cerr << testCount - failCount << " of " << testCount << " passed" << std::endl;
     return failCount;

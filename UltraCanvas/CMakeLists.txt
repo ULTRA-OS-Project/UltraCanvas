@@ -919,6 +919,10 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileSaveSettingsDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasExportPreview.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileDragIcon.cpp
+        # The file dialog's Computer page - the folders and drives of this
+        # machine - and the drive's card on it and on UltraFiler's.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDriveCard.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasComputerPage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProgressDialog.cpp
         # Go to Line (a text editor's line / line:column question).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasGoToLineDialog.cpp
@@ -1496,6 +1500,25 @@ set(UC_CHART_ParallelCoordinate_PLUGIN
 set(UC_CHART_ParallelCoordinate_HEADER  "Plugins/Charts/UltraCanvasParallelCoordinateChart.h")
 set(UC_CHART_ParallelCoordinate_REGISTER "RegisterParallelCoordinateChartElement")
 
+# --- mandatory charts: in every core, ULTRACANVAS_ENABLE_CHARTS or not
+# The system dialogs and the diagrams are built on these, so no build leaves
+# them out and none of them may become a selectable chart or a runtime module:
+# the library would still build, and every program using a dialog would fail to
+# link. A dialog that starts to use another chart adds it here; the Image
+# codecs workflow links the dialogs against a core without the other charts.
+set(UC_MANDATORY_CHART_SOURCES
+    # the progress dialog's ring (UltraCanvasProgressDialog, which
+    # UltraCanvasFileLoader shows among others)
+    ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasCircularProgressChart.cpp
+    # a drive's used and free space on the file dialog's Computer page
+    # (UltraCanvasDriveCard), filled from a ChartDataVector
+    ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasPieChart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartDataStructures.cpp
+    # what those two and every diagram derive from or draw with
+    ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartElementBase.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartLegend.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasColormap.cpp)
+
 set(UC_CHART_SELECTED_KEYS "")
 set(UC_CHART_MODULE_KEYS "")
 if(ULTRACANVAS_ENABLE_CHARTS)
@@ -1543,20 +1566,9 @@ if(ULTRACANVAS_ENABLE_CHARTS)
     endforeach()
     message(STATUS "Charts: compiled in [${UC_CHART_SELECTED_KEYS}], modules [${UC_CHART_MODULE_KEYS}]")
 else()
-    # Chart-free core: drop every chart, engine included - but not the part
-    # of Plugins/Charts that code outside it is built on. Every diagram
-    # derives from UltraCanvasChartElementBase (the Matrix and Packet
-    # diagrams draw UltraCanvasChartLegend too), the progress dialog
-    # (UltraCanvasFileLoader's, among others) shows a
-    # UltraCanvasCircularProgressChart, and those use UltraCanvasColormap.
-    # Dropped with the rest, the library still built and anything using a
-    # diagram or the progress dialog failed to link.
+    # Chart-free core: drop every chart, engine included. The mandatory ones
+    # (UC_MANDATORY_CHART_SOURCES above) come back in below.
     list(FILTER ULTRACANVAS_CORE_SOURCES EXCLUDE REGEX "Plugins/Charts/")
-    list(APPEND ULTRACANVAS_CORE_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartElementBase.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasChartLegend.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasCircularProgressChart.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Charts/UltraCanvasColormap.cpp)
     # The bridge that draws a word-processing document's chart with the engine
     # (core/UltraCanvasRichDocumentChart.cpp) calls the engine's charts, so no
     # program could link this core with it. Its chart-free form makes no
@@ -1565,8 +1577,15 @@ else()
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichDocumentChart.cpp)
     list(APPEND ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasRichDocumentChartNone.cpp)
-    message(STATUS "Charts: DISABLED - core keeps only the chart base the diagrams and the progress dialog use")
+    message(STATUS "Charts: DISABLED - core keeps only the charts the system dialogs and the diagrams need")
 endif()
+
+# Whatever the selection above left out, the mandatory charts are in the core.
+foreach(src IN LISTS UC_MANDATORY_CHART_SOURCES)
+    if(NOT src IN_LIST ULTRACANVAS_CORE_SOURCES)
+        list(APPEND ULTRACANVAS_CORE_SOURCES ${src})
+    endif()
+endforeach()
 
 # Generated registration TU: always present (possibly an empty body) so apps
 # can call UltraCanvas_RegisterSelectedCharts() unconditionally.

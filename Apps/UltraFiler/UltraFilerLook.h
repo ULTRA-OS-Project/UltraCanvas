@@ -41,7 +41,6 @@ struct FilerLook {
     Color onAccent;      // text on the scan button
     Color danger;        // an error in the status line, the Stop button, the alarm badge
     Color dangerHover;
-    Color freeSlice;     // the free part of a volume's pie: the line colour
 
     // A colour moved toward white (by > 0) or black (by < 0).
     static Color Shade(const Color& c, int by) {
@@ -76,7 +75,6 @@ struct FilerLook {
         l.onAccent = r.onAccent;
         l.danger = r.danger;
         l.dangerHover = Shade(r.danger, theme.dark ? 24 : -24);
-        l.freeSlice = r.line;
         return l;
     }
 };

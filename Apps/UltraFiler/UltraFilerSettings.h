@@ -13,6 +13,7 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasPathUtf8.h"     // PathFromUtf8 / PathToUtf8 / GetEnvUtf8
 #include "UltraCanvasSettingsFolder.h"
+#include "UltraCanvasFilerHome.h"    // what the home folder shows unless told otherwise
 #include "UltraCanvasFilerWidget.h"   // FilerPreviewType, FilerExtensionBadge,
                                      // FilerFileIconStyle
 #include "UltraCanvasTabDesign.h"    // TabDesign and its words
@@ -140,11 +141,8 @@ public:
     // dozen system folders ("3D Objects", "Saved Games", the sync clients),
     // so the curated view ships as the default there; a Linux or macOS home
     // folder is the user's own, so those default to showing everything.
-#if defined(_WIN32) || defined(_WIN64)
-    bool homeShowPredefinedOnly = true;
-#else
-    bool homeShowPredefinedOnly = false;
-#endif
+    // (The file dialog reads the setting too: UltraCanvasFilerHome.h.)
+    bool homeShowPredefinedOnly = kFilerHomeMainFoldersOnlyDefault;
 
     // Display > Path bar: whether the path bar above the file display calls a
     // drive by its volume's name as well as its letter - "My Passport Ultra

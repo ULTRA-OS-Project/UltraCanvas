@@ -735,7 +735,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasSpinner::HandleWheel(const UCEvent& event) {
-        if (!IsHovered() && !IsFocused()) return false;
+        if (!IsFocused() && (wheelNeedsFocus || !IsHovered())) return false;
         if (event.wheelDelta == 0) return false;
         if (editing) CommitEditing();
         StepBy(event.wheelDelta > 0 ? 1.0 : -1.0);

@@ -15,12 +15,15 @@
 namespace UltraCanvas {
 
     namespace {
-        constexpr int kMinWidth = 520;
-        constexpr int kMinHeight = 380;
-        constexpr int kMaxSide = 8000;
+        // The default size until 2027. Every close wrote the size the dialog
+        // had, so a file from then that says this was never told one by its
+        // user; such a file has no "size.mode".
+        constexpr int kFormerDefaultWidth = 900;
+        constexpr int kFormerDefaultHeight = 560;
         constexpr int kMinColumn = 44;     // the Filer widget's own minimum
         constexpr int kMaxColumn = 2000;
         constexpr int kViewCount = 6;
+        constexpr int kSortFieldCount = 5;
 
         const char* ScopeName(LastFolderScope scope) {
             return scope == LastFolderScope::Global ? "global" : "individual";
@@ -30,6 +33,10 @@ namespace UltraCanvas {
             if (text == "global") { out = LastFolderScope::Global; return true; }
             if (text == "individual") { out = LastFolderScope::Individual; return true; }
             return false;
+        }
+
+        const char* SizingName(FileDialogSizing sizing) {
+            return sizing == FileDialogSizing::PercentOfScreen ? "percent" : "custom";
         }
 
         // An application name inside a key: "app.<name>.folder". A name
@@ -83,6 +90,16 @@ namespace UltraCanvas {
         }
     }
 
+    Size2Di FileDialogSettings::SizeOn(const Size2Di& screen, const Size2Di& fallback) const {
+        const bool screenKnown = screen.width > 0 && screen.height > 0;
+        Size2Di size = HasCustomSize() ? Size2Di(width, height) : fallback;
+        if (!screenKnown) return size;
+        if (sizing == FileDialogSizing::PercentOfScreen)
+            size = Size2Di(screen.width * percent / 100, screen.height * percent / 100);
+        return Size2Di(std::max(kMinWidth, std::min(size.width, screen.width)),
+                       std::max(kMinHeight, std::min(size.height, screen.height)));
+    }
+
     std::filesystem::path FileDialogSettings::FilePath() {
         const std::filesystem::path folder = UltraCanvasSettingsFolder();
         if (folder.empty()) return {};
@@ -111,6 +128,7 @@ namespace UltraCanvas {
             }
             return s;
         }
+        bool saysHowToSize = false;
         std::string line;
         while (std::getline(in, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -138,6 +156,11 @@ namespace UltraCanvas {
                 ParseScope(value, s.lastFolderMode);
                 continue;
             }
+            if (key == "size.mode") {
+                saysHowToSize = true;
+                if (value == "percent") s.sizing = FileDialogSizing::PercentOfScreen;
+                continue;
+            }
             // "folder" is the global folder (also what the first version of
             // this file wrote, before there were per-application folders).
             if (key == "folder") {
@@ -148,6 +171,9 @@ namespace UltraCanvas {
             int n = 0;
             if (!ParseInt(value, n)) continue;
             if (key == "view" && n >= 0 && n < kViewCount) s.view = n;
+            else if (key == "sort.field" && n >= 0 && n < kSortFieldCount) s.sortField = n;
+            else if (key == "sort.ascending") s.sortAscending = n != 0;
+            else if (key == "size.percent" && n >= kMinPercent && n <= kMaxPercent) s.percent = n;
             else if (key == "width" && n >= kMinWidth && n <= kMaxSide) s.width = n;
             else if (key == "height" && n >= kMinHeight && n <= kMaxSide) s.height = n;
             else if (n >= kMinColumn && n <= kMaxColumn) {
@@ -156,6 +182,8 @@ namespace UltraCanvas {
                 else if (key == "column.modified") s.modifiedColumn = n;
             }
         }
+        if (!saysHowToSize && s.width == kFormerDefaultWidth && s.height == kFormerDefaultHeight)
+            s.width = s.height = 0;
         return s;
     }
 
@@ -173,6 +201,10 @@ namespace UltraCanvas {
             std::ofstream out(temp, std::ios::trunc);
             if (!out) return false;
             out << "view=" << view << "\n"
+                << "sort.field=" << sortField << "\n"
+                << "sort.ascending=" << (sortAscending ? 1 : 0) << "\n"
+                << "size.mode=" << SizingName(sizing) << "\n"
+                << "size.percent=" << percent << "\n"
                 << "width=" << width << "\n"
                 << "height=" << height << "\n"
                 << "column.size=" << sizeColumn << "\n"

@@ -16357,7 +16357,10 @@ namespace UltraCanvas {
             // The sort direction is a triangle drawn after the title: the
             // bundled UI font has no "▲" or "▼", and where no fallback font
             // has them either they showed as hex boxes.
-            const bool sorted = c.sortable && c.field == sortField;
+            // None on a list kept in the order it was handed over: the field
+            // and the way are not what it is ordered by.
+            const bool sorted = c.sortable && c.field == sortField &&
+                                !(fileListMode && preserveFileListOrder);
             const int markWidth = sorted ? 13 : 0;   // a 5 px gap and the 8 px triangle
             std::string title = EllipsizeText(ctx, c.title, c.width - 12 - markWidth);
             ctx->SetTextPaint(style.headerTextColor);

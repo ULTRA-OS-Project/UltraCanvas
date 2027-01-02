@@ -1,15 +1,22 @@
-// Apps/UltraFiler/UltraFilerVolumeSpace.h
-// How full a mounted volume is - what the Computer page's drive cards show.
+// include/UltraCanvasVolumeSpace.h
+// How full a mounted volume is - what a drive card (UltraCanvasDriveCard)
+// shows on UltraFiler's Computer page and on the file dialog's.
 // QueryVolumeSpace asks the filesystem (std::filesystem::space) for one
 // mount point; the rest turns the answer into the numbers a card carries:
-// the used bytes and the used share for the pie chart. The words on the card
-// are the window's, in the user's language.
+// the used bytes and the used share for the ring. The words are the card's,
+// in the user's language.
 //
-// Kept apart from the window, without a framework dependency, so the sums
-// can be tested on their own — and so the query can run on
-// a worker thread: a network share that stopped answering makes
-// std::filesystem::space wait out a timeout, which must never happen on the
-// UI thread.
+// Header-only and without another part of the framework, so the sums can be
+// tested on their own - and so the query can run on a worker thread: a
+// network share that stopped answering makes std::filesystem::space wait out
+// a timeout, which must never happen on the UI thread.
+//
+// doc-check: example
+//   const UltraCanvas::VolumeSpace space = UltraCanvas::QueryVolumeSpace("/");
+//   if (space.known) {
+//       const double full = UltraCanvas::VolumeUsedPercent(space);   // 0..100
+//   }
+//
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -17,7 +24,7 @@
 #include <filesystem>
 #include <string>
 #include <system_error>
-#include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"
+#include "UltraCanvasPathUtf8.h"
 
 namespace UltraCanvas {
 

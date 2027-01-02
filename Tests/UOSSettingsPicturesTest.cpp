@@ -68,6 +68,7 @@ void TestPictures() {
                                    Pictures::WallpaperFit(Pictures::Fit::Stretch)});
     CheckChoice("emoji", {Pictures::Emoji(Pictures::EmojiAs::Colour), Pictures::Emoji(Pictures::EmojiAs::Monochrome),
                           Pictures::Emoji(Pictures::EmojiAs::System)});
+    CheckChoice("size of a file dialog", {Pictures::DialogSize(false), Pictures::DialogSize(true)});
     CheckChoice("last folder", {Pictures::LastFolder(false), Pictures::LastFolder(true)});
     CheckChoice("battery levels", {Pictures::BatteryLevels(25, 5), Pictures::BatteryLevels(25, 0),
                                    Pictures::BatteryLevels(0, 5), Pictures::BatteryLevels(0, 0),
