@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasPresentationPptx.h
 
+- **1.7.1** (2027-01-02) PptxShape::adjustValues: a preset's a:avLst
 - **1.7.0** (2026-11-25) group shapes kept (PptxShape::groupPath, PptxSlide::groupNames): p:grpSp read and written with its chOff / chExt, a turned group's children turned with it; ODP's draw:g; PptxGroupIds, PptxNewGroupId; PptxPictureNaturalSize (an .odp's crop)
 - **1.6.0** masters, layouts and transitions read and written (.pptx here, .odp in UltraCanvasPresentationOdp.h); PptxLayout::type is p:sldLayout/@type
 - **1.6.0** PptxParagraphsToRichDocument / PptxParagraphsFromRichDocument: a shape's text for the rich in-place editor and back
