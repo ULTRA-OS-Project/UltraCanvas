@@ -91,6 +91,8 @@ private:
     std::string lastListing_;
     bool showDesktops_ = false;
     std::string iconsDir_;          // media/icons/desktop/: the state icons     // more than one virtual desktop: their column shows
+    // Expires with the window: the answer of a question can come after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     UltraDesktopPanelWork work_;    // last: gone first, so no answer meets a half-gone window
 };
 

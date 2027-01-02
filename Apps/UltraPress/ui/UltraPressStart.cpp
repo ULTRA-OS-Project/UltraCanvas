@@ -159,7 +159,8 @@ void StartWindow::OpenExisting() {
     FileDialogOptions opts;
     opts.SetTitle(Tr("Open a site folder")).SetRegisterAsRecent(false).SetParentWindow(window_.get());
     if (!suggestion_.empty()) opts.SetInitialDirectory(suggestion_);
-    UltraCanvasFileLoader::SelectFolderDialog(opts, [this](DialogResult result, const std::string& dir) {
+    UltraCanvasFileLoader::SelectFolderDialog(opts, [this, alive = std::weak_ptr<bool>(alive_)](DialogResult result, const std::string& dir) {
+        if (alive.expired()) return;
         if (result != DialogResult::OK || dir.empty()) return;
         if (!CanOpen(dir)) {
             // Said here, with the way on: the form below makes a site there.
@@ -176,7 +177,8 @@ void StartWindow::CreateNew() {
     FileDialogOptions opts;
     opts.SetTitle(Tr("The folder for the new site")).SetRegisterAsRecent(false).SetParentWindow(window_.get());
     if (!suggestion_.empty()) opts.SetInitialDirectory(suggestion_);
-    UltraCanvasFileLoader::SelectFolderDialog(opts, [this](DialogResult result, const std::string& dir) {
+    UltraCanvasFileLoader::SelectFolderDialog(opts, [this, alive = std::weak_ptr<bool>(alive_)](DialogResult result, const std::string& dir) {
+        if (alive.expired()) return;
         if (result != DialogResult::OK || dir.empty()) return;
         if (CanOpen(dir)) {
             Say(TrF("\"{0}\" already holds a site; open it instead.", dir), true);

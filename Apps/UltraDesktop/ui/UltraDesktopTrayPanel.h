@@ -53,7 +53,6 @@ protected:
     void Unbuild() override;
 
 private:
-    void Later(std::function<void()> task);
 
     TrayPanelHooks hooks_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> list_;

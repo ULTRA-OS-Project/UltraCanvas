@@ -64,6 +64,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasStartPage> page_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> name_;
+    // Expires with this: a dialog's answer can come after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
 } // namespace UltraPress

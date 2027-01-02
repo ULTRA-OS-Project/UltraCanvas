@@ -219,6 +219,8 @@ namespace UltraCanvas {
         // Tools > Translation: the text, the translator and the downloads, which
         // go on while another page is open (UltraCanvasTranslationExamples.cpp)
         std::shared_ptr<DemoTranslation> translation;
+        // Expires with the demo: a timer or a posted rebuild can come after it
+        std::shared_ptr<bool> lifeToken = std::make_shared<bool>(true);
 
     public:
         UltraCanvasDemoApplication();

@@ -128,11 +128,22 @@ HtmlSiteWindow::HtmlSiteWindow(HtmlSite theSite) : site(std::move(theSite)) {
     };
 }
 
-HtmlSiteWindow::~HtmlSiteWindow() = default;
+HtmlSiteWindow::~HtmlSiteWindow() {
+    if (std::shared_ptr<UltraCanvasWindow> window = windowRef.lock()) {
+        window->onWindowClosing = nullptr;
+        window->UnInstallWindowEventFilter("UltraPressWebsiteKeys");
+    }
+}
 
 void HtmlSiteWindow::Later(std::function<void()> task) {
-    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
-    else task();
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) {
+        task();
+        return;
+    }
+    app->PostToUIThread([alive = std::weak_ptr<bool>(alive), task = std::move(task)]() {
+        if (!alive.expired()) task();
+    });
 }
 
 void HtmlSiteWindow::SetStatus(const std::string& text) {
@@ -254,7 +265,8 @@ void HtmlSiteWindow::Build(const std::shared_ptr<UltraCanvasWindow>& window) {
             TrN("{n} page has changes that are not saved. Save it before closing?",
                 "{n} pages have changes that are not saved. Save them before closing?", static_cast<long long>(changed)),
             Tr("Changes not saved"), DialogType::Question, DialogButtons::YesNoCancel,
-            [this, raw](DialogResult answer) {
+            [this, alive = std::weak_ptr<bool>(alive), raw](DialogResult answer) {
+                if (alive.expired() || windowRef.expired()) return;
                 if (answer == DialogResult::Yes) {
                     if (Save()) raw->PerformClose();   // a page that would not save keeps the window open
                 } else if (answer == DialogResult::No) {
@@ -829,8 +841,8 @@ void HtmlSiteWindow::RebuildSide() {
                 UltraCanvasDialogManager::ShowConfirmation(
                     Tr("This page has changes that are not saved. Read it from its file again and drop them?"),
                     Tr("Read the file again"),
-                    [this](bool confirmed) {
-                        if (confirmed) Later([this]() { ReloadPage(); });
+                    [this, alive = std::weak_ptr<bool>(alive)](bool confirmed) {
+                        if (confirmed && !alive.expired()) Later([this]() { ReloadPage(); });
                     },
                     window.get());
             });

@@ -513,8 +513,8 @@ viewer each crashed that way.
 `scripts/check_callback_lifetime.py` enforces this and runs in CI. It reads
 text, not types: a site whose object really cannot go first says why, in the
 comment above it: `// callback-lifetime-ok: <why the object is still there>`.
-`scripts/callback_lifetime_baseline.txt` holds the sites that were there when
-the check was written; do not add to it to silence a finding.
+`scripts/callback_lifetime_baseline.txt` holds the sites still to be changed;
+do not add to it to silence a finding.
 
 ## Building and testing
 

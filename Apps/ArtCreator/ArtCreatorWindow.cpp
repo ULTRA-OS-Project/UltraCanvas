@@ -200,6 +200,14 @@ ArtCreatorWindow::ArtCreatorWindow() : selection(std::make_shared<VectorSelectio
 ArtCreatorWindow::~ArtCreatorWindow() {
     if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
     CloseSettings();   // its controls act on this window
+    // The window may stay a moment longer than this: nothing it still reports
+    // comes here.
+    if (window) {
+        window->onWindowClosing = nullptr;
+        window->onWindowClosed = nullptr;
+        window->onWindowFocus = nullptr;
+        window->UnInstallWindowEventFilter("ac-shortcuts");
+    }
 }
 
 std::string ArtCreatorWindow::IconPath(const std::string& file) const {
@@ -1752,7 +1760,9 @@ void ArtCreatorWindow::ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dial
 }
 
 void ArtCreatorWindow::ConfirmDiscard(const std::string& question, const std::function<void()>& proceed) {
-    UltraCanvasDialogManager::ShowConfirmation(question, "ArtCreator", [proceed](bool yes) { if (yes) proceed(); }, window.get());
+    UltraCanvasDialogManager::ShowConfirmation(question, "ArtCreator", [proceed, alive = std::weak_ptr<bool>(lifeToken)](bool yes) {
+        if (yes && !alive.expired()) proceed();
+    }, window.get());
 }
 
 void ArtCreatorWindow::OnDocumentChanged() {
@@ -1882,7 +1892,8 @@ void ArtCreatorWindow::CmdOpen() {
         .AddFilter(Tr("Drawings"), exts)
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::OpenFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty()) return;
         OpenFile(path);   // in a tab of its own: nothing open is replaced
     });
@@ -1915,7 +1926,8 @@ void ArtCreatorWindow::CmdSaveAs() {
     UltraCanvasFileLoader::AddVectorDocumentSaveTypes(opts, *document, false);
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         // The dialog hands back the name with the chosen type's extension.
         if (r != DialogResult::OK || path.empty()) return;
         SaveToPath(path);
@@ -1938,8 +1950,9 @@ void ArtCreatorWindow::CmdExport() {
     opts.SetPicturePixels(UltraCanvasFileLoader::DrawingPixels(document));   // the Settings' preview
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
-                                                       const FileSaveImageSize& size) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](
+                                                 DialogResult r, const std::string& path, const FileSaveImageSize& size) {
+        if (alive.expired()) return;
         // The dialog hands back the name with the chosen type's extension,
         // and with Cancel the one whose settings were given up.
         if (r != DialogResult::OK) {
@@ -2303,7 +2316,8 @@ void ArtCreatorWindow::ChoosePicture(std::function<void(const ArtPicture&)> done
         .AddFilter(Tr("Pictures"), exts)
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::OpenFileDialog(opts, [this, done](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::OpenFileDialog(opts, [this, done, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty()) return;
         ArtPicture picture;
         if (LoadPictureFile(path, picture) && done) done(picture);
@@ -2322,7 +2336,8 @@ void ArtCreatorWindow::CmdImport() {
         .AddFilter(Tr("Drawings"), drawings)
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::OpenFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty() || !document) return;
         // Into this drawing, in the middle of the page - unlike Open, which
         // gives a drawing a tab of its own.
@@ -2431,7 +2446,8 @@ void ArtCreatorWindow::CmdSavePicture() {
         .AddFilter(TrF("{0} picture", ext), std::vector<std::string>{ ext })
         .SetDefaultFileName("picture." + ext)
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, bytes](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, bytes, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty()) return;
         std::string error;
         if (!UltraCanvasFileLoader::SaveFile(path, bytes, error)) {
@@ -5012,7 +5028,8 @@ void ArtCreatorWindow::CmdPageRename(int index) {
     if (!doc) return;
     DrawingTab* tab = drawings[activeDrawing].get();
     UltraCanvasDialogManager::ShowInputDialog(TrF("Name of page {0}:", index + 1), Tr("Rename Page"), PageName(*doc),
-                                             InputType::Text, [this, doc, page, tab](DialogResult r, const std::string& name) {
+                                             InputType::Text, [this, doc, page, tab, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& name) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK) return;
         // The drawing and its pages may have changed while the question was open.
         if (activeDrawing < 0 || drawings[activeDrawing].get() != tab || IndexOfPage(page) < 0) return;

@@ -47,6 +47,7 @@ UltraDesktopClipboardPanel::~UltraDesktopClipboardPanel() {
     if (window_) {
         window_->onWindowClosed = nullptr;
         window_->onWindowBlur = nullptr;
+        window_->UnInstallWindowEventFilter("clipboard-panel-keys");
         if (open_) window_->Close();
     }
 }
@@ -141,7 +142,8 @@ void UltraDesktopClipboardPanel::Close() {
 void UltraDesktopClipboardPanel::CloseSoon() {
     if (closing_ || !IsOpen()) return;
     closing_ = true;
-    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this](TimerId) {
+    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this, alive = std::weak_ptr<bool>(alive_)](TimerId) {
+        if (alive.expired()) return;
         closing_ = false;
         Close();
     });

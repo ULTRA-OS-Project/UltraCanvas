@@ -339,9 +339,8 @@ void UltraCanvasTextEditor::OnEditSpellingSuggestions() {
     // the one opened here with it.
     auto* app = UltraCanvasApplication::GetInstance();
     if (!app) return;
-    app->PostToUIThread([this]() {
-        const std::vector<UltraCanvasTextEditor*>& editors = LiveEditors();
-        if (std::find(editors.begin(), editors.end(), this) == editors.end()) return;   // closed meanwhile
+    app->PostToUIThread([this, here = weak_from_this()]() {
+        if (here.expired()) return;   // closed meanwhile
         DocumentTab* doc = GetActiveDocument();
         if (!doc) return;
         if (doc->IsRichDocument()) {
@@ -857,7 +856,8 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildStyleMenuItems(int kindVal
         items.push_back(MenuItemData::Action(Tr("New Style from Paragraph..."), [this]() {
             UltraCanvasDialogManager::ShowInputDialog(
                 Tr("Name of the new paragraph style:"), Tr("New Style"), "", InputType::Text,
-                [this](DialogResult result, const std::string& name) {
+                [this, here = weak_from_this()](DialogResult result, const std::string& name) {
+                    if (here.expired()) return;
                     if (result != DialogResult::OK || name.empty()) return;
                     if (UltraCanvasRichTextEdit* edit = GetActiveRichEdit()) edit->NewStyleFromCaret(name);
                 },
@@ -963,7 +963,8 @@ std::vector<MenuItemData> UltraCanvasTextEditor::BuildReferenceMenuItems() {
     items.push_back(MenuItemData::Action(Tr("Add Bookmark..."), [this]() {
         UltraCanvasDialogManager::ShowInputDialog(
             Tr("Name for a bookmark on this paragraph:"), Tr("Add Bookmark"), "", InputType::Text,
-            [this](DialogResult result, const std::string& name) {
+            [this, here = weak_from_this()](DialogResult result, const std::string& name) {
+                if (here.expired()) return;
                 if (result != DialogResult::OK) return;
                 if (UltraCanvasRichTextEdit* edit = GetActiveRichEdit()) edit->AddBookmark(name);
             },

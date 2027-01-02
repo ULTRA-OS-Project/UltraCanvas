@@ -210,7 +210,8 @@ void ScanAccountDialog::ScanImageFile() {
     opts.registerAsRecent = false;
 
     UltraCanvasFileLoader::OpenFileDialog(
-        opts, [this](DialogResult result, const std::string& path) {
+        opts, [this, here = weak_from_this()](DialogResult result, const std::string& path) {
+            if (here.expired()) return;
             if (accepted_) return;
             if (result != DialogResult::OK || path.empty()) return;
 

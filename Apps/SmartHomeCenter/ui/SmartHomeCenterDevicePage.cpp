@@ -412,7 +412,8 @@ void DevicePage::Remove() {
     const std::string id = deviceId, deviceName = v->info.Name;
     UltraCanvasDialogManager::ShowConfirmation(
         TrF("Remove {0} from the home? It stops being controlled here until it is added again.", deviceName),
-        Tr("Remove device"), [this, id, deviceName](bool confirmed) {
+        Tr("Remove device"), [this, id, deviceName, alive = std::weak_ptr<bool>(lifeToken)](bool confirmed) {
+            if (alive.expired()) return;
             if (!confirmed) return;
             if (SmartHomeAPI::Instance().RemoveDevice(id)) host.Note(TrF("Removed {0}", deviceName));
             host.GoBack();

@@ -423,14 +423,12 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         Theme::StyleSecondary(editBtn);
         Theme::SetButtonIcon(editBtn, "signature");
         std::function<void(const Signature&)> onSaveSignature = account.onSaveSignature;
-        UltraCanvasLabel* summaryLabel = summary.get();   // a sibling in this dialog
+        std::weak_ptr<UltraCanvasLabel> summaryLabel = summary;   // a sibling in this dialog
         editBtn->onClick = [dlg, email, current, summaryLabel, onSaveSignature]() {
-            // The editor is modal over this page, so the page (and the
-            // label) outlive it.
             SignatureDialog::Show(dlg, email, *current,
                 [current, summaryLabel, onSaveSignature](const Signature& edited) {
                     *current = edited;
-                    summaryLabel->SetText(DescribeSignature(edited));
+                    if (auto label = summaryLabel.lock()) label->SetText(DescribeSignature(edited));
                     if (onSaveSignature) onSaveSignature(edited);
                 });
         };
@@ -446,7 +444,7 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         summary->SetTooltip(account.securitySummary);
         row->AddChild(summary);
         summary->layoutItem.SetFlexGrow(1);
-        UltraCanvasLabel* summaryLabel = summary.get();   // a sibling in this dialog
+        std::weak_ptr<UltraCanvasLabel> summaryLabel = summary;   // a sibling in this dialog
         auto editBtn = CreateButton("srvSecEdit", 0, 0, 130, Theme::kControlHeight,
                                     Tr("Mail security\xE2\x80\xA6"));
         Theme::FitToLabel(editBtn, 130);
@@ -454,11 +452,11 @@ void ServerSettingsDialog::Show(UltraCanvasWindowBase* parent, const std::string
         Theme::SetButtonIcon(editBtn, "lock");
         auto onEdit = account.onEditSecurity;
         editBtn->onClick = [dlg, onEdit, summaryLabel]() {
-            // The security dialog is modal over this page, so the page (and
-            // the label) outlive it.
             onEdit(dlg, [summaryLabel](const std::string& now) {
-                summaryLabel->SetText(now);
-                summaryLabel->SetTooltip(now);
+                auto label = summaryLabel.lock();
+                if (!label) return;
+                label->SetText(now);
+                label->SetTooltip(now);
             });
         };
         row->AddChild(editBtn);

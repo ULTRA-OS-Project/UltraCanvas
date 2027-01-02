@@ -356,6 +356,7 @@ void UltraDesktopWindowPreviews::Close() {
     ++generation_;
     HideThumbnails();
     if (window_) {
+        window_->UnInstallWindowEventFilter("window-previews");
         window_->onFrameRendered = nullptr;
         window_->onWindowClosed = nullptr;
         window_->Close();
@@ -438,8 +439,8 @@ void UltraDesktopWindowPreviews::Finish(uint64_t windowId, bool closeIt) {
     // Not from inside the strip's own event: the window goes first, then
     // the choice is carried out.
     const uint64_t generation = generation_;
-    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this, generation, windowId, closeIt](TimerId) {
-        if (generation != generation_) return;
+    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this, alive = std::weak_ptr<bool>(alive_), generation, windowId, closeIt](TimerId) {
+        if (alive.expired() || generation != generation_) return;
         Close();
         if (closeIt) {
             if (onCloseWindow) onCloseWindow(windowId);

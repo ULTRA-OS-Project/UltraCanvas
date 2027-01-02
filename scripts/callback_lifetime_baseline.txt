@@ -1,135 +1,24 @@
-# Callbacks that hold an object they could outlive, in the tree when
-# scripts/check_callback_lifetime.py was written, recorded so CI can block
-# *new* ones. Each line is <path>::<kind>::<class>::<function>::<call>, with
-# ` xN` where the function makes that call N times.
+# Callbacks that hold an object they could outlive and are still to be changed,
+# recorded so CI can block *new* ones. Each line is
+# <path>::<kind>::<class>::<function>::<call>, with ` xN` where the function
+# makes that call N times.
 #
-# Being here is not a verdict. Most of these objects cannot go first - a
-# program's window that stays until it quits, a dialog that blocks the window
-# behind it - but that depends on code in another place, and nothing says so at
-# the site. Touching one? Let the callback ask, or write the reason beside it:
+# Let the callback ask whether the object is still there, or the destructor
+# take it off, and remove the line here. One whose object really cannot go
+# first says why beside it instead:
 #     // callback-lifetime-ok: <why the object is still there>
-# and remove the line here.
 #
 # Do not add to this file to silence a new finding. Regenerate with:
 #     python3 scripts/check_callback_lifetime.py --update-baseline
-Apps/ArtCreator/ArtCreatorScript.cpp::answer::ArtCreatorWindow::CmdRunScriptFile::ChooseScript
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::ChoosePicture::OpenFileDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::CmdExport::SaveFileDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::CmdImport::OpenFileDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::CmdOpen::OpenFileDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::CmdPageRename::ShowInputDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::CmdSaveAs::SaveFileDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::CmdSavePicture::SaveFileDialog
-Apps/ArtCreator/ArtCreatorWindow.cpp::answer::ArtCreatorWindow::ConfirmDiscard::ShowConfirmation
 Apps/ArtCreator/ArtCreatorWindow.cpp::timer::ArtCreatorWindow::OnPageDrop::StartTimer
-Apps/ArtCreator/ArtCreatorWindow.cpp::window::ArtCreatorWindow::InstallShortcuts::InstallEventFilter
-Apps/ChatCube/ui/ChatCubeAlerts.cpp::task::MessageAlerts::Connect::PostToUIThread
-Apps/ChatCube/ui/ChatCubeMessageWindow.cpp::answer::ChatCubeMessageWindow::Build::SaveMessageAsMarkdown
-Apps/ChatCube/ui/ChatCubeTermsPage.cpp::window::ChatCubeTermsPage::AddRule::eventCallback x2
 Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowAudio::eventCallback
 Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowInMediaViewer::eventCallback
 Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowInMediaViewer::onWindowClosed
 Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowVideo::eventCallback
-Apps/DemoApp/UltraCanvasDemo.cpp::task::UltraCanvasDemoApplication::Initialize::PostToUIThread
-Apps/DemoApp/UltraCanvasDemo.cpp::timer::UltraCanvasDemoApplication::Run::StartTimer
-Apps/DemoApp/UltraCanvasDemo.cpp::window::DemoHeaderContainer::CreateDocumentationWindow::SetEventCallback
-Apps/DemoApp/UltraCanvasDemo.cpp::window::DemoHeaderContainer::CreateSourceWindow::SetEventCallback
-Apps/DemoApp/UltraCanvasDemoInfoWindow.cpp::timer::UltraCanvasDemoApplication::ShowInfoWindow::StartTimer
 Apps/DemoApp/UltraCanvasWYSIWYGExamples.cpp::answer::UltraCanvasDemoApplication::CreateWYSIWYGExamples::OpenFileDialog x2
 Apps/DemoApp/UltraCanvasWYSIWYGExamples.cpp::answer::UltraCanvasDemoApplication::CreateWYSIWYGExamples::SaveFileDialog
-Apps/SmartHomeCenter/ui/SmartHomeCenterDevicePage.cpp::answer::DevicePage::Remove::ShowConfirmation
-Apps/SmartHomeCenter/ui/SmartHomeCenterDevicePanels.cpp::answer::DevicePage::RemoveController::ShowConfirmation
-Apps/SmartHomeCenter/ui/SmartHomeCenterDevicePanels.cpp::answer::DevicePage::Replace::ShowConfirmation
-Apps/SmartHomeCenter/ui/SmartHomeCenterRoomsPage.cpp::answer::RoomsPage::AddRoom::ShowInputDialog
-Apps/SmartHomeCenter/ui/SmartHomeCenterRoomsPage.cpp::answer::RoomsPage::DeleteRoom::ShowConfirmation
-Apps/SmartHomeCenter/ui/SmartHomeCenterRoomsPage.cpp::answer::RoomsPage::RenameRoom::ShowInputDialog
-Apps/SmartHomeCenter/ui/SmartHomeCenterRoomsPage.cpp::window::RoomsPage::RebuildRoomList::SetEventCallback
-Apps/SmartHomeCenter/ui/SmartHomeCenterScenesPage.cpp::answer::ScenesPage::RebuildCards::ShowConfirmation
-Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp::answer::SettingsPage::ExportBackup::SaveFileDialog
-Apps/SmartHomeCenter/ui/SmartHomeCenterSettingsPage.cpp::answer::SettingsPage::ImportKnxGroupAddresses::OpenFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::ApplyFormatCommand::OpenFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::ApplyFormatCommand::ShowInputDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::ConfirmCloseWithUnsavedChanges::SaveFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::ConfirmCloseWithUnsavedChanges::ShowDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::ConfirmSaveChanges::SaveFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::ConfirmSaveChanges::ShowMessage
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::OfferSaveAsAfterFailure::SaveFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::OfferSaveAsAfterFailure::ShowMessage
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::OnFileExportPdf::SaveFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::OnFileOpen::OpenMultipleFilesDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::OnFileSaveAs::SaveFileDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::OnInfoAbout::onResult
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::SaveOrOfferSaveAs::OfferSaveAsAfterFailure
-Apps/Texter/UltraCanvasTextEditor.cpp::answer::UltraCanvasTextEditor::SetupMenuBar::OpenMultipleFilesDialog
-Apps/Texter/UltraCanvasTextEditor.cpp::task::UltraCanvasTextEditor::AfterRepaint::PostToUIThread
-Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp::answer::UltraCanvasTextEditor::BuildReferenceMenuItems::ShowInputDialog
-Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp::answer::UltraCanvasTextEditor::BuildStyleMenuItems::ShowInputDialog
-Apps/Texter/UltraCanvasTextEditorSpellCheck.cpp::task::UltraCanvasTextEditor::OnEditSpellingSuggestions::PostToUIThread
-Apps/Texter/UltraCanvasTextEditorTranslate.cpp::answer::UltraCanvasTextEditor::OnEditTranslateSelection::ShowInputDialog
-Apps/Texter/UltraCanvasTextEditorTranslate.cpp::task::UltraCanvasTextEditor::TranslateSelection::PostToUIThread
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::answer::AuthenticatorWindow::OpenBackupDialog::SaveFileDialog
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::answer::AuthenticatorWindow::OpenRecoverVaultDialog::onResult
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::answer::AuthenticatorWindow::OpenRestoreDialog::OpenFileDialog
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::answer::AuthenticatorWindow::RemoveAccount::ShowConfirmation
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::answer::AuthenticatorWindow::ShowLockScreen::onResult
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::answer::AuthenticatorWindow::ShowTracked::onResult
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::window::AuthenticatorWindow::Create::InstallEventFilter
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::window::AuthenticatorWindow::Create::onWindowClosing
-Apps/UltraAuthenticator/AuthenticatorWindow.cpp::window::AuthenticatorWindow::Create::onWindowMinimize
-Apps/UltraAuthenticator/ScanAccountDialog.cpp::answer::ScanAccountDialog::ScanImageFile::OpenFileDialog
-Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp::window::UltraDesktopAppStarter::Open::InstallEventFilter x3
-Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp::window::UltraDesktopAppStarter::Open::onWindowClosed
-Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp::window::UltraDesktopAppStarter::Open::onWindowResize
-Apps/UltraDesktop/ui/UltraDesktopBluetoothPanel.cpp::task::UltraDesktopBluetoothPanel::Later::PostToUIThread
-Apps/UltraDesktop/ui/UltraDesktopCategoryBoard.cpp::answer::UltraDesktopCategoryBoard::DeleteCardFile::ShowConfirmation
-Apps/UltraDesktop/ui/UltraDesktopCategoryBoard.cpp::answer::UltraDesktopCategoryBoard::DeleteNote::ShowConfirmation
-Apps/UltraDesktop/ui/UltraDesktopClipboardPanel.cpp::timer::UltraDesktopClipboardPanel::CloseSoon::StartTimer
-Apps/UltraDesktop/ui/UltraDesktopClipboardPanel.cpp::window::UltraDesktopClipboardPanel::Open::InstallEventFilter
-Apps/UltraDesktop/ui/UltraDesktopDesktopIcons.cpp::answer::UltraDesktopDesktopIcons::DeleteSelected::ShowConfirmation
-Apps/UltraDesktop/ui/UltraDesktopDevicePanel.cpp::task::UltraDesktopDevicePanel::Apply::PostToUIThread
-Apps/UltraDesktop/ui/UltraDesktopDevicePanel.cpp::task::UltraDesktopDevicePanel::Build::PostToUIThread
-Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp::timer::UltraDesktopPopupPanel::CloseSoon::StartTimer
-Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp::window::UltraDesktopPopupPanel::Open::InstallEventFilter
-Apps/UltraDesktop/ui/UltraDesktopTasksWindow.cpp::answer::UltraDesktopTasksWindow::KillTask::Confirm
-Apps/UltraDesktop/ui/UltraDesktopTasksWindow.cpp::window::UltraDesktopTasksWindow::Open::onWindowClosed
-Apps/UltraDesktop/ui/UltraDesktopTrayPanel.cpp::task::UltraDesktopTrayPanel::Later::PostToUIThread
-Apps/UltraDesktop/ui/UltraDesktopWeatherPanel.cpp::task::UltraDesktopWeatherPanel::Later::PostToUIThread
 Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp::task::UltraDesktopWidgetBoard::Later::PostToUIThread
-Apps/UltraDesktop/ui/UltraDesktopWifiPanel.cpp::task::UltraDesktopWifiPanel::Later::PostToUIThread
-Apps/UltraDesktop/ui/UltraDesktopWindowPreviews.cpp::timer::UltraDesktopWindowPreviews::Finish::StartTimer
-Apps/UltraDesktop/ui/UltraDesktopWindowPreviews.cpp::window::UltraDesktopWindowPreviews::Show::InstallEventFilter
-Apps/UltraDesktop/ui/UltraDesktopWindowSwitcher.cpp::timer::UltraDesktopWindowSwitcher::Finish::StartTimer
-Apps/UltraDesktop/ui/UltraDesktopWindowSwitcher.cpp::window::UltraDesktopWindowSwitcher::Show::InstallEventFilter
-Apps/UltraMail/ui/UltraMailApp.cpp::answer::UltraMailApp::OpenComposer::Confirm
-Apps/UltraMail/ui/UltraMailServerSettingsDialog.cpp::answer::ServerSettingsDialog::Show::Show
-Apps/UltraOffice/UltraOfficeDocumentHost.cpp::answer::DocumentHost::EditChartData::ShowChartDataDialog
-Apps/UltraOffice/UltraOfficeDocumentHost.cpp::answer::DocumentHost::EditChartTitle::ShowInputDialog
-Apps/UltraOffice/UltraOfficeDocumentHost.cpp::answer::DocumentHost::InsertLink::ShowInputDialog
-Apps/UltraOffice/UltraOfficePresentationHost.cpp::answer::PresentationHost::EditChartData::ShowChartDataDialog
 Apps/UltraOffice/UltraOfficePresentationHost.cpp::timer::PresentationHost::Present::StartTimer
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::CmdExport::SaveFileDialog
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::CmdImport::OpenFileDialog
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::CmdOpen::OpenFileDialog
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::CmdSaveAs::SaveFileDialog
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::CmdSelectModify::ShowInputDialog
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::ConfirmDiscard::ShowConfirmation
-Apps/UltraPaint/UltraPaintWindow.cpp::answer::UltraPaintWindow::OfferLastCopiedImage::ShowConfirmation
-Apps/UltraPaint/UltraPaintWindow.cpp::window::UltraPaintWindow::BuildStartPage::InstallEventFilter
-Apps/UltraPaint/UltraPaintWindow.cpp::window::UltraPaintWindow::Initialize::onWindowClosing
-Apps/UltraPaint/UltraPaintWindow.cpp::window::UltraPaintWindow::Initialize::onWindowFocus
-Apps/UltraPaint/UltraPaintWindow.cpp::window::UltraPaintWindow::InstallShortcuts::InstallEventFilter
-Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp::answer::HtmlSiteWindow::Build::ShowMessage
-Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp::answer::HtmlSiteWindow::RebuildSide::ShowConfirmation
-Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp::task::HtmlSiteWindow::Later::PostToUIThread
-Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp::window::HtmlSiteWindow::Build::InstallEventFilter
-Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp::window::HtmlSiteWindow::Build::onWindowClosing
-Apps/UltraPress/ui/UltraPressStart.cpp::answer::StartWindow::CreateNew::SelectFolderDialog
-Apps/UltraPress/ui/UltraPressStart.cpp::answer::StartWindow::OpenExisting::SelectFolderDialog
-Apps/UltraPress/ui/UltraPressWindow.cpp::answer::EditorWindow::BeginTextEdit::ShowInputDialog
-Apps/UltraPress/ui/UltraPressWindow.cpp::task::EditorWindow::Later::PostToUIThread
-Apps/UltraSnip/ui/UltraSnipScreenChooser.cpp::window::UltraSnipScreenChooser::Open::InstallEventFilter
-Apps/UltraVideo/UltraVideoDialogs.cpp::answer::-::ShowExportDialog::SaveFileDialog
-Apps/UltraVideo/UltraVideoStory.cpp::answer::-::ShowStoryWizard::OpenMultipleFilesDialog x2
 UltraCanvas/core/UltraCanvasAudioPlayerElement.cpp::answer::UltraCanvasAudioPlayerElement::ShowOpenDialog::OpenFileDialog
 UltraCanvas/core/UltraCanvasAudioRecorderElement.cpp::answer::UltraCanvasAudioRecorderElement::ShowSaveDialog::SaveFileDialog
 UltraCanvas/core/UltraCanvasColorPicker.cpp::window::UltraCanvasColorPicker::StartScreenPick::InstallEventFilter
@@ -148,14 +37,8 @@ UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::Sho
 UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowImageSaveDialog::ShowConfirmation
 UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowOpenDialog::OpenMultipleFilesDialog
 UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowVideoSaveDialog::SaveFileDialog
-UltraCanvas/core/UltraCanvasScreenAreaPicker.cpp::window::UltraCanvasScreenAreaPicker::Open::InstallEventFilter x3
-UltraCanvas/core/UltraCanvasScriptWindow.cpp::answer::UltraCanvasScriptWindow::Open::ChooseScript
 UltraCanvas/core/UltraCanvasScriptWindow.cpp::answer::UltraCanvasScriptWindow::Save::SaveFileDialog
 UltraCanvas/core/UltraCanvasScriptWindow.cpp::answer::UltraCanvasScriptWindow::TakeRecorded::ShowConfirmation
-UltraCanvas/core/UltraCanvasScriptWindow.cpp::answer::UltraCanvasScriptWindow::UnlessUnsaved::ShowConfirmation
-UltraCanvas/core/UltraCanvasScriptWindow.cpp::window::UltraCanvasScriptWindow::ShowReference::onWindowClosed
 UltraCanvas/core/UltraCanvasSettingsPageKit.cpp::window::UltraCanvasSettingsWindow::Create::onWindowClosed
-UltraCanvas/core/UltraCanvasSplashScreen.cpp::timer::UltraCanvasSplashScreen::Show::StartTimer
-UltraCanvas/core/UltraCanvasSpreadsheetChart.cpp::answer::UltraCanvasSpreadsheet::ShowChartPropertiesDialog::ShowSpreadsheetChartGallery
 UltraCanvas/core/UltraCanvasVideoPlayerElement.cpp::answer::UltraCanvasVideoPlayerElement::ShowOpenDialog::OpenFileDialog
 UltraCanvas/core/UltraCanvasVideoRecorderElement.cpp::answer::UltraCanvasVideoRecorderElement::ShowSaveDialog::SaveFileDialog

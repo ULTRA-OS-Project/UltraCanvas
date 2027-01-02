@@ -50,7 +50,6 @@ private:
     void Fill();                 // the body again, from the hub
     void StartSearch();
     void ShowResults();
-    void Later(std::function<void()> task);
 
     const DesktopSettings& settings_;
     UltraDesktopWidgetHub& hub_;

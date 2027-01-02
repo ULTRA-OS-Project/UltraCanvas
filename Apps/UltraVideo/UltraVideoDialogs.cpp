@@ -155,8 +155,9 @@ void ShowExportDialog(UltraCanvasWindow* parent, const Document& doc,
         };
         if (static_cast<size_t>(current) < presets->size()) offer((*presets)[static_cast<size_t>(current)].extension);
         for (const Preset& pr : *presets) offer(pr.extension);
-        UltraCanvasFileLoader::SaveFileDialog(opts, [state, pathField, presets, presetBox](DialogResult result,
-                                                                                            const std::string& chosen) {
+        UltraCanvasFileLoader::SaveFileDialog(opts, [state, pathField, presets, presetBox, here = pathField->weak_from_this()](
+                                                        DialogResult result, const std::string& chosen) {
+            if (here.expired()) return;   // the export dialog closed meanwhile
             if (result != DialogResult::OK || chosen.empty()) return;
             state->outputPath = chosen;
             pathField->SetText(chosen);

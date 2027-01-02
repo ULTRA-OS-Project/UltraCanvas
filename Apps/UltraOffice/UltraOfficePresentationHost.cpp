@@ -1106,14 +1106,17 @@ private:
             return;
         const int slideIndex = Editor().GetCurrentSlide();
         ShowChartDataDialog(window_, slide->shapes[static_cast<size_t>(shape)].chart,
-            [this, shape, slideIndex](const RichChart& chart) {
+            [this, alive = std::weak_ptr<bool>(alive_), shape, slideIndex](const RichChart& chart) {
+                if (alive.expired()) return;   // the tab was closed meanwhile
                 if (slideIndex < 0 || slideIndex >= Editor().GetSlideCount()) return;
                 if (Editor().GetCurrentSlide() != slideIndex) Editor().SetCurrentSlide(slideIndex);
                 Editor().SetShapeChart(shape, chart);
                 Editor().Select({shape});
                 edit_->SetFocus(true);
             },
-            [this]() { edit_->SetFocus(true); });
+            [this, alive = std::weak_ptr<bool>(alive_)]() {
+                if (!alive.expired()) edit_->SetFocus(true);
+            });
     }
 
     // ===== THE CONTEXT MENU =====

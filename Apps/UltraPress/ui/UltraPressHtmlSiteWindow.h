@@ -166,6 +166,8 @@ private:
     int editing = -1;                                         // the line being edited, or -1
     std::string editingWas;                                   // its text as the field got it
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> editArea;
+    // Expires with this: an answer, or what Later posted, can come after it.
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 };
 
 } // namespace UltraPress

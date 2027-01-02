@@ -1554,7 +1554,8 @@ void ArtCreatorWindow::EndRecordingOf(const DrawingTab* tab) {
 // Script > Run Script: a script from a file, run without the editor. What it
 // wrote, and what went wrong, is shown when it is done.
 void ArtCreatorWindow::CmdRunScriptFile() {
-    UltraCanvasScriptWindow::ChooseScript(window.get(), std::string(), [this](const std::string& path, const std::string& script) {
+    UltraCanvasScriptWindow::ChooseScript(window.get(), std::string(), [this, alive = std::weak_ptr<bool>(lifeToken)](const std::string& path, const std::string& script) {
+        if (alive.expired()) return;
         const std::string name = path.substr(path.find_last_of("/\\") + 1);
         struct Written { std::string lines; size_t count = 0; };
         const auto written = std::make_shared<Written>();

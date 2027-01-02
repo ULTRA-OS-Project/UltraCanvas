@@ -2114,6 +2114,32 @@ else()
     message(STATUS "  ElementPressTakenTest skipped (UltraCanvas or charts not present)")
 endif()
 
+# ===== OWNER GOES BEFORE THE ANSWER TEST =====
+# What left a callback behind - a window's filter, a timer, a posted task - is
+# destroyed before it runs: the screen area picker, the splash screen, a panel
+# of the desktop; and a filter that takes itself off while it runs. Opens
+# windows, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building OwnerGoesBeforeAnswerTest...")
+    add_executable(OwnerGoesBeforeAnswerTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/OwnerGoesBeforeAnswerTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp
+    )
+    target_include_directories(OwnerGoesBeforeAnswerTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(OwnerGoesBeforeAnswerTest PRIVATE cxx_std_20)
+    target_link_libraries(OwnerGoesBeforeAnswerTest PRIVATE UltraCanvas)
+    set_target_properties(OwnerGoesBeforeAnswerTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME OwnerGoesBeforeAnswerTest COMMAND OwnerGoesBeforeAnswerTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: OwnerGoesBeforeAnswerTest")
+else()
+    message(STATUS "  OwnerGoesBeforeAnswerTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== TOUCH SCROLL TEST =====
 # A finger's drag scrolls a scroll view (the application's HandleTouchScroll):
 # a tap still clicks, a drag scrolls and clicks nothing, a mouse never

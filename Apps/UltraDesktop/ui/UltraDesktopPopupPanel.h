@@ -66,6 +66,9 @@ protected:
     // and a failure must not pass unseen). `after` runs once the dialog is
     // answered and the panel, if open, has the focus again.
     void Warn(const std::string& text, std::function<void()> after = {});
+    // `task` once the event in hand is over, for what rebuilds the rows or
+    // closes the panel. Left out when the panel is gone by then.
+    void Later(std::function<void()> task);
     // The desktop window (SetParentWindow), for a dialog shown once the
     // panel itself has closed.
     UltraCanvas::UltraCanvasWindowBase* ParentWindow() const { return parent_; }
@@ -82,7 +85,8 @@ private:
     bool open_ = false;
     bool closing_ = false;
     bool held_ = false;
-    // False once the panel is gone: a dialog's answer can come after it.
+    // False once the panel is gone: a dialog's answer, a timer or what Later
+    // posted can come after it.
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 

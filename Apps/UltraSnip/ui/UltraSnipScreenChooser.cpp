@@ -246,6 +246,7 @@ void UltraSnipScreenChooser::Cancel() {
 void UltraSnipScreenChooser::Close() {
     if (!window_) return;
     window_->onWindowClosed = nullptr;
+    window_->UnInstallWindowEventFilter("ultrasnip-screens-keys");
     window_->Close();
     window_.reset();
     panels_.clear();

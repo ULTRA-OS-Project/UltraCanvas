@@ -156,6 +156,8 @@ private:
     std::shared_ptr<Hosts> hosts;          // opened on the first Publish or Host...
     std::thread publishWorker;
     std::atomic<bool> publishing{false};
+    // Expires with this: an answer, or what Later posted, can come after it.
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 };
 
 } // namespace UltraPress

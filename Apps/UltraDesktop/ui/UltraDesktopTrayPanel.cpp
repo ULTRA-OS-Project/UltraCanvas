@@ -32,10 +32,6 @@ constexpr int kRowIcon = 20;
 UltraDesktopTrayPanel::UltraDesktopTrayPanel(TrayPanelHooks hooks)
     : UltraDesktopPopupPanel(Tr("Other programs' tray icons"), kPanelWidth, kPanelHeight), hooks_(std::move(hooks)) {}
 
-void UltraDesktopTrayPanel::Later(std::function<void()> task) {
-    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
-}
-
 void UltraDesktopTrayPanel::Build(UltraCanvasWindow& window) {
     window.layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     window.SetPadding(12, 14, 12, 14);

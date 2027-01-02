@@ -317,6 +317,15 @@ namespace {
 UltraPaintWindow::UltraPaintWindow() = default;
 UltraPaintWindow::~UltraPaintWindow() {
     if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+    // The window may stay a moment longer than this: nothing it still reports
+    // comes here.
+    if (window) {
+        window->onWindowClosing = nullptr;
+        window->onWindowClosed = nullptr;
+        window->onWindowFocus = nullptr;
+        window->UnInstallWindowEventFilter("up-shortcuts");
+        window->UnInstallWindowEventFilter("up-start-drop");
+    }
 }
 
 std::string UltraPaintWindow::IconPath(const std::string& file) const {
@@ -2568,7 +2577,9 @@ bool UltraPaintWindow::SaveToPath(const std::string& path, const FileSaveImageSi
 }
 
 void UltraPaintWindow::ConfirmDiscard(const std::string& question, const std::function<void()>& proceed) {
-    UltraCanvasDialogManager::ShowConfirmation(question, "UltraPaint", [proceed](bool yes) { if (yes) proceed(); }, window.get());
+    UltraCanvasDialogManager::ShowConfirmation(question, "UltraPaint", [proceed, alive = std::weak_ptr<bool>(lifeToken)](bool yes) {
+        if (yes && !alive.expired()) proceed();
+    }, window.get());
 }
 
 void UltraPaintWindow::UpdateTitle() {
@@ -3508,7 +3519,8 @@ void UltraPaintWindow::CmdOpen() {
                                         { MediaFormatCategory::LayeredImage });
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::OpenFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty()) return;
         // In a tab of its own (or in place of a blank canvas nobody has
         // touched): nothing open is touched.
@@ -3523,7 +3535,8 @@ void UltraPaintWindow::CmdImport() {
         .AddFilter(Tr("Images, drawings and layered images"), OpenableExtensions())
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::OpenFileDialog(opts, [this](DialogResult r, const std::string& path) {
+    UltraCanvasFileLoader::OpenFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& path) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty()) return;
         // The same question a dropped file asks: merge it into this image, or
         // give it a tab of its own.
@@ -3592,8 +3605,9 @@ void UltraPaintWindow::CmdSaveAs(const std::function<void()>& afterSaved) {
         .SetImageSize(document->GetWidth(), document->GetHeight())
         .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this, afterSaved](DialogResult r, const std::string& path,
-                                                                   const FileSaveImageSize& size) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, afterSaved, alive = std::weak_ptr<bool>(lifeToken)](
+                                                 DialogResult r, const std::string& path, const FileSaveImageSize& size) {
+        if (alive.expired()) return;
         // The dialog hands back the name with the chosen type's extension.
         if (r != DialogResult::OK || path.empty()) return;
         // The type was picked here, so its layers go without a word; a
@@ -3621,8 +3635,9 @@ void UltraPaintWindow::CmdExport() {
         .SetImageSize(document->GetWidth(), document->GetHeight())
         .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
-                                                       const FileSaveImageSize& size) {
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, alive = std::weak_ptr<bool>(lifeToken)](
+                                                 DialogResult r, const std::string& path, const FileSaveImageSize& size) {
+        if (alive.expired()) return;
         if (r != DialogResult::OK || path.empty() || !document) return;
         // A copy, written with the format's save settings, as the dialog left
         // them, at the size chosen in them: the image stays with its own
@@ -3898,7 +3913,8 @@ void UltraPaintWindow::OfferLastCopiedImage(const std::function<void(std::shared
     }
     const std::string question = TrF("There is no picture on the clipboard. Paste the image copied {0} ({1} x {2} pixels)?",
                                      when, img->GetWidth(), img->GetHeight());
-    UltraCanvasDialogManager::ShowConfirmation(question, "UltraPaint", [use, img](bool yes) {
+    UltraCanvasDialogManager::ShowConfirmation(question, "UltraPaint", [use, img, alive = std::weak_ptr<bool>(lifeToken)](bool yes) {
+        if (alive.expired()) return;
         if (yes) use(img);
     }, window.get());
 }
@@ -4124,7 +4140,8 @@ void UltraPaintWindow::CmdSelectModify(int kind) {
     const std::string prompt = kind == 0 ? Tr("Feather radius (pixels):")
                              : kind == 1 ? Tr("Grow by (pixels):") : Tr("Shrink by (pixels):");
     UltraCanvasDialogManager::ShowInputDialog(prompt, title, "4", InputType::Number,
-        [this, kind](DialogResult r, const std::string& text) {
+        [this, kind, alive = std::weak_ptr<bool>(lifeToken)](DialogResult r, const std::string& text) {
+            if (alive.expired()) return;
             if (r != DialogResult::OK) return;
             const int n = std::clamp(std::atoi(text.c_str()), 0, 500);
             if (n <= 0) return;

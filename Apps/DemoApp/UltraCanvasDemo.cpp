@@ -294,7 +294,8 @@ namespace UltraCanvas {
         textArea->SetReadOnly(true);
         textArea->SetFontSize(10);
 
-        sourceWindow->SetEventCallback([this](const UCEvent& event) {
+        sourceWindow->SetEventCallback([this, here = weak_from_this()](const UCEvent& event) {
+            if (here.expired()) return false;
             if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Escape) {
                 sourceWindow->Close();
                 sourceWindow.reset();
@@ -346,7 +347,8 @@ namespace UltraCanvas {
         };
 
 
-        docWindow->SetEventCallback([this](const UCEvent& event) {
+        docWindow->SetEventCallback([this, here = weak_from_this()](const UCEvent& event) {
+            if (here.expired()) return false;
             if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Escape) {
                 if (auto tw = event.targetWindow.lock()) static_cast<UltraCanvasWindow*>(tw.get())->Close();
                 docWindow.reset();
@@ -475,7 +477,8 @@ namespace UltraCanvas {
             auto* app = UltraCanvasApplication::GetInstance();
             if (!app) return;
             pageRebuildPending = true;
-            app->PostToUIThread([this]() {
+            app->PostToUIThread([this, alive = std::weak_ptr<bool>(lifeToken)]() {
+                if (alive.expired()) return;
                 pageRebuildPending = false;
                 // A copy: clearing the area empties currentSelectedId.
                 if (!currentSelectedId.empty()) DisplayDemoItem(std::string(currentSelectedId));
@@ -2921,7 +2924,11 @@ namespace UltraCanvas {
         // The emulator test (scripts/android-emulator-smoke.sh) taps the tree
         // filter and types into it: say where it is, once it has been laid out.
         if (treeFilterInput) {
-            app->StartTimer(250, true, [this, app](TimerId id) {
+            app->StartTimer(250, true, [this, app, alive = std::weak_ptr<bool>(lifeToken)](TimerId id) {
+                if (alive.expired()) {
+                    app->StopTimer(id);
+                    return;
+                }
                 const Rect2Df bounds = treeFilterInput->GetBoundsInWindow();
                 if (bounds.width <= 0 || bounds.height <= 0) return;
                 debugOutput << "Demo: tree filter at "

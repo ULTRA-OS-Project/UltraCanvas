@@ -722,7 +722,10 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
         marquee_.reset();
         if (wasOpen && onCancelled) onCancelled();
     };
-    window_->InstallEventFilter("screen-area-keys", [this](const UCEvent& event) {
+    // The filters stay with the window, which can outlast the picker a moment
+    const std::weak_ptr<int> alive = alive_;
+    window_->InstallEventFilter("screen-area-keys", [this, alive](const UCEvent& event) {
+        if (alive.expired()) return false;
         if (event.type != UCEventType::KeyDown || !marquee_) return false;
         if (event.virtualKey == UCKeys::Escape) {
             Finish(false, Rect2Di());
@@ -738,14 +741,16 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
         return false;
     }, {UCEventType::KeyDown});
     // Ahead of the marquee, which then has the release as well
-    window_->InstallEventFilter("screen-area-release", [this](const UCEvent&) {
+    window_->InstallEventFilter("screen-area-release", [this, alive](const UCEvent&) {
+        if (alive.expired()) return false;
         if (open_ && onReleased) onReleased();
         return false;
     }, {UCEventType::MouseUp});
     // The overlay opens under the pointer, which has not moved: the window
     // is told where it is when it appears (its enter event), and the
     // marquee lights the window under it from that
-    window_->InstallEventFilter("screen-area-enter", [this](const UCEvent& event) {
+    window_->InstallEventFilter("screen-area-enter", [this, alive](const UCEvent& event) {
+        if (alive.expired()) return false;
         if (event.type == UCEventType::MouseEnter && marquee_) marquee_->SetPointer(event.pointerWindow);
         return false;
     }, {UCEventType::MouseEnter});

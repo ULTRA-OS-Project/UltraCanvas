@@ -63,7 +63,9 @@ question is still open takes the widgets with it:
 What is not reported, because the object cannot go first: an object main()
 itself creates (the loop has ended before it is destroyed, and the loop closes
 every window before it ends), a static one, the value members of either, and a
-window class's callback on its own window.
+window class's callback on its own window. Nor an `eventCallback` of something
+the same function gives to AddChild(): that is an element, not a window, and
+its callbacks go with it like its onClick.
 
 The check reads text, not types, one class at a time. It cannot see that a page
 is never destroyed while its window lives, or that somebody else closes the
@@ -161,6 +163,20 @@ TIMER_KEPT_RE = re.compile(r"(?:=|\breturn|\bpush_back\s*\(|\binsert\s*\(|\bempl
 
 WINDOW_BASES = {"UltraCanvasWindowBase", "UltraCanvasWindow", "UltraCanvasModalDialog"}
 ELEMENT_BASES = {"UltraCanvasUIElement", "UltraCanvasContainer"}
+
+
+def is_child(src: "Source", fn: "Scope", pos: int) -> bool:
+    """Whether what the callback at `pos` is given to - `row` in
+    `row->SetEventCallback(...)` - is put into a container by this function."""
+    m = re.search(r"([A-Za-z_]\w*(?:(?:\.|->)[A-Za-z_]\w*)*)\s*$", src.code[fn.start:pos])
+    if not m:
+        return False
+    names = {m.group(1)}
+    body = src.code[fn.start:fn.end]
+    alias = re.search(r"\b" + re.escape(m.group(1)) + r"\s*=\s*([\w.>-]+?)\.get\(\)", body)
+    if alias:
+        names.add(alias.group(1))
+    return any(re.search(r"\bAddChild\s*\(\s*" + re.escape(n) + r"\s*[,)]", body) for n in names)
 
 
 def blank(src: str) -> str:
@@ -802,6 +818,8 @@ class Checker:
         area, cls = src.area, fn.cls
         if own and self.classes.is_a(area, cls, WINDOW_BASES):
             return
+        if call in ("eventCallback", "SetEventCallback") and is_child(src, fn, pos):
+            return
         off = TAKES_FILTER_OFF_RE if call.startswith("Install") else LETS_WINDOW_GO_RE
         if call.startswith("Install") and self.classes.is_a(area, cls, ELEMENT_BASES) \
                 and not self.classes.is_a(area, cls, WINDOW_BASES):
@@ -851,17 +869,15 @@ def check(sources: list[Source], roots: list[Path] | None = None) -> list[Findin
 
 # --- the baseline ----------------------------------------------------------
 BASELINE_HEADER = """\
-# Callbacks that hold an object they could outlive, in the tree when
-# scripts/check_callback_lifetime.py was written, recorded so CI can block
-# *new* ones. Each line is <path>::<kind>::<class>::<function>::<call>, with
-# ` xN` where the function makes that call N times.
+# Callbacks that hold an object they could outlive and are still to be changed,
+# recorded so CI can block *new* ones. Each line is
+# <path>::<kind>::<class>::<function>::<call>, with ` xN` where the function
+# makes that call N times.
 #
-# Being here is not a verdict. Most of these objects cannot go first - a
-# program's window that stays until it quits, a dialog that blocks the window
-# behind it - but that depends on code in another place, and nothing says so at
-# the site. Touching one? Let the callback ask, or write the reason beside it:
+# Let the callback ask whether the object is still there, or the destructor
+# take it off, and remove the line here. One whose object really cannot go
+# first says why beside it instead:
 #     // callback-lifetime-ok: <why the object is still there>
-# and remove the line here.
 #
 # Do not add to this file to silence a new finding. Regenerate with:
 #     python3 scripts/check_callback_lifetime.py --update-baseline
@@ -1030,6 +1046,16 @@ void Careless::Watch() {
 void Viewer::Show() {
     window->onWindowClosed = [this] { Hide(); };
     window->eventCallback = [this](const UCEvent& e) { return Key(e); };
+}
+void Leaky::AddRows() {
+    auto row = CreateContainer("row");
+    row->SetEventCallback([this](const UCEvent& e) { return Key(e); });
+    list->AddChild(row);
+    UltraCanvasContainer* card = c.card.get();
+    card->eventCallback = [this](const UCEvent& e) { return Key(e); };
+    list->AddChild(c.card);
+    list->AddChild(other);
+    extra->eventCallback = [this](const UCEvent& e) { return Key(e); };  // expect
 }
 void Leaky::Show() {
     window->onWindowClosed = [this] { window.reset(); };  // expect

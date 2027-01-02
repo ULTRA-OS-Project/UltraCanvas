@@ -106,6 +106,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton> moveButton;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> openButton;
     std::string listSignature;   // the rooms and counts the list was built for
+    // Expires with the page: the answer of a question can come after it.
+    std::shared_ptr<bool> lifeToken = std::make_shared<bool>(true);
 };
 
 // ===== ONE DEVICE =====
@@ -235,6 +237,8 @@ private:
     std::vector<std::function<void()>> finished;               // guarded by workMutex
     bool stopping = false;                                     // guarded by workMutex
     int pending = 0;                          // jobs asked for and not yet back (UI thread)
+    // Expires with the page: the answer of a question can come after it.
+    std::shared_ptr<bool> lifeToken = std::make_shared<bool>(true);
 };
 
 // ===== SCENES =====
@@ -278,6 +282,8 @@ private:
     UltraCanvas::SmartHome::SmartHomeScene editing;
     bool editingNew = false;
     std::string cardsSignature;
+    // Expires with the page: the answer of a question can come after it.
+    std::shared_ptr<bool> lifeToken = std::make_shared<bool>(true);
 };
 
 // ===== SETTINGS =====
@@ -335,6 +341,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> phonesStatus;
     std::string phonesError;   // why the listener did not start, until it does
     bool syncing = false;      // setting the switches, not the person
+    // Expires with the page: the answer of a question can come after it.
+    std::shared_ptr<bool> lifeToken = std::make_shared<bool>(true);
 };
 
 // ===== FIRST RUN =====

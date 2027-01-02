@@ -451,7 +451,8 @@ void DevicePage::RemoveController(const SmartHomeDeviceController& controller) {
     UltraCanvasDialogManager::ShowConfirmation(
         TrF("Take {0} away from {1}? That app stops controlling it until the device is shared with it again.",
             deviceName, appName),
-        Tr("Remove app"), [this, id, index, deviceName, appName](bool confirmed) {
+        Tr("Remove app"), [this, id, index, deviceName, appName, alive = std::weak_ptr<bool>(lifeToken)](bool confirmed) {
+            if (alive.expired()) return;
             if (!confirmed) return;
             sharedStatus->SetText(Tr("Talking to the device…"));
             Run([this, id, index, deviceName, appName]() -> std::function<void()> {
@@ -736,7 +737,8 @@ void DevicePage::Replace() {
     UltraCanvasDialogManager::ShowConfirmation(
         TrF("Replace {0} with a new device? Have the new one ready: when asked, press its pairing button.",
             deviceName),
-        Tr("Replace device"), [this, id, deviceName](bool confirmed) {
+        Tr("Replace device"), [this, id, deviceName, alive = std::weak_ptr<bool>(lifeToken)](bool confirmed) {
+            if (alive.expired()) return;
             if (!confirmed) return;
             Run([this, id, deviceName]() -> std::function<void()> {
                 const bool waiting = SmartHomeAPI::Instance().ReplaceFailedDevice(id);

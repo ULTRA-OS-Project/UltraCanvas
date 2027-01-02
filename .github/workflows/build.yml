@@ -3235,7 +3235,7 @@ jobs:
             WindowPlacementTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
-            SpreadsheetEntryWindowTest
+            OwnerGoesBeforeAnswerTest SpreadsheetEntryWindowTest
             WheelTravelDispatchTest
           )
           regex="^($(IFS='|'; echo "${tests[*]}"))\$"

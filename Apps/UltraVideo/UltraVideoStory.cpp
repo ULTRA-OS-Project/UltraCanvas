@@ -148,11 +148,13 @@ void ShowStoryWizard(UltraCanvasWindow* parent, std::vector<std::string> files,
     addRow->layoutItem.SetFlexShrink(0);
     auto add = MakeTextButton("uv.story.add", "Add photos and clips\xE2\x80\xA6", 190);
     Wizard* wiz = w.get();
-    add->SetOnClick([wiz]() {
+    const std::weak_ptr<Wizard> here = w;   // for the answers of file dialogs: the wizard may have closed
+    add->SetOnClick([wiz, here]() {
         FileDialogOptions opts;
         opts.SetTitle("Photos and clips for the story").SetParentWindow(wiz->parent);
         AddImportTypes(opts, "Photos and video", true, true, false);
-        UltraCanvasFileLoader::OpenMultipleFilesDialog(opts, [wiz](DialogResult result, const std::vector<std::string>& chosen) {
+        UltraCanvasFileLoader::OpenMultipleFilesDialog(opts, [wiz, here](DialogResult result, const std::vector<std::string>& chosen) {
+            if (here.expired()) return;
             if (result != DialogResult::OK) return;
             for (const std::string& f : chosen) {
                 if (Document::KindOfPath(f) == MediaKind::Audio) continue;
@@ -216,11 +218,12 @@ void ShowStoryWizard(UltraCanvasWindow* parent, std::vector<std::string> files,
     songRow->layout.SetFlexRow().SetFlexGap(12);
     songRow->layoutItem.SetFlexShrink(0);
     auto choose = MakeTextButton("uv.story.choose", "Choose a song\xE2\x80\xA6", 150);
-    choose->SetOnClick([wiz]() {
+    choose->SetOnClick([wiz, here]() {
         FileDialogOptions opts;
         opts.SetTitle("A song for the story").SetParentWindow(wiz->parent);
         AddImportTypes(opts, "Music", false, false, true);
-        UltraCanvasFileLoader::OpenMultipleFilesDialog(opts, [wiz](DialogResult result, const std::vector<std::string>& chosen) {
+        UltraCanvasFileLoader::OpenMultipleFilesDialog(opts, [wiz, here](DialogResult result, const std::vector<std::string>& chosen) {
+            if (here.expired()) return;
             if (result != DialogResult::OK || chosen.empty()) return;
             wiz->choice.songs = chosen;
             wiz->RefreshSongs();

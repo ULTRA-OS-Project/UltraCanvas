@@ -546,10 +546,16 @@ namespace UltraCanvas {
     bool UltraCanvasWindowBase::HandleEventFilters(const UCEvent &event) {
         auto found = eventFilters.find(event.type);
         if (found != eventFilters.end()) {
-            for(auto const &filterFunc : found->second) {
-                if (filterFunc.func(event)) {
+            // A filter may take itself off while it runs (what installed it
+            // goes with the key that closes it): called as a copy, and the
+            // list read again after each.
+            const auto &filters = found->second;
+            for(size_t i = 0; i < filters.size();) {
+                const FilterFunction filter = filters[i];
+                if (filter.func(event)) {
                     return true;
                 }
+                if (i < filters.size() && filters[i].id == filter.id) ++i;
             }
         }
         return false;
