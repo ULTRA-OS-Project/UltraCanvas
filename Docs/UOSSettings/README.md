@@ -286,20 +286,22 @@ application - shows them. An open Apps window follows a change too.
 
 ### Files > File dialogs
 
-Where the framework's file dialog (`UltraCanvasFileDialog`) opens when the
-application does not name a folder itself - UltraMail's *Attach file*, for
-one.
+How large the framework's file dialog (`UltraCanvasFileDialog`) opens, and in
+which folder when the application does not name one itself - UltraMail's
+*Attach file*, for one.
 
 | Control | What it does |
 |---|---|
+| **Window size: Customised** | The dialog opens at the **Width** and **Height** set here, 900 × 600 until then. Dragging a file dialog to another size changes them. |
+| **Window size: Percentage of the screen** | The dialog opens at this share (**Size**, 30 to 95 %, 60 to begin with) of the width and height of the screen it opens on. Width and height are kept for when it is set back. |
 | **Last used folder: One common folder** | Every application shares one last used folder: whichever used a file dialog last, the next opens there. |
 | **Last used folder: Their own folders** | Each application decides, in the table below. |
 | Table: **Application** | The applications that use the framework's file dialog (`KnownFileDialogApplications()`), plus any other that has opened one. |
 | Table: **Opens in** | The folder that application's next file dialog opens in. |
 | Table: **Global \| Individual** | Global: the application shares the common folder. Individual: it keeps its own, starting from the common one until it has used a folder of its own. Only active under *Their own folders*. |
 
-The table has a header and scrolls vertically when there are more
-applications than fit.
+The page scrolls when it is longer than the window; the table shows every
+application.
 
 ### Power
 
@@ -394,6 +396,10 @@ the file dialog and UOS-Settings use `UltraCanvas::FileDialogSettings`
 one program never throws away what another wrote meanwhile.
 
 ```
+size.mode=percent                 # custom | percent
+size.percent=60                   # of the screen's width and height
+width=900                         # the customised size; 0 = not chosen yet
+height=600
 lastfolder.mode=individual        # global | individual
 folder=/home/me/Documents         # the common folder
 app.UltraMail.scope=individual    # global | individual

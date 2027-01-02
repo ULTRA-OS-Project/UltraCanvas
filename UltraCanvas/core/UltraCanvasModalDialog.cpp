@@ -1745,20 +1745,10 @@ namespace UltraCanvas {
 
         // The folder tree's share of it: what is left shows the Details
         // columns whole, and two drives of the Computer page side by side.
-        constexpr float kFolderTreeWidth = 220.0f;
-        // The window's size until the user gives it another.
-        constexpr int kFileDialogDefaultWidth = 800;
-        constexpr int kFileDialogDefaultHeight = 600;
-        // What it was until 2027: every close wrote the size it had, so a
-        // settings file that says this was never told a size by its user.
-        constexpr int kFormerDefaultWidth = 900;
-        constexpr int kFormerDefaultHeight = 560;
+        constexpr float kFolderTreeWidth = 260.0f;
 
         // Bounds for what is written back (FileDialogSettings ignores values
         // outside them when it reads the file).
-        constexpr int kFileDialogMinWidth = 520;
-        constexpr int kFileDialogMinHeight = 380;
-        constexpr int kFileDialogMaxSide = 8000;
         constexpr int kFileDialogMinColumn = 44;     // the widget's own minimum
         // The Save dialog's file icon, and the block it sits in with its
         // "Drag to Folder" caption, left of the name and type rows.
@@ -1830,6 +1820,40 @@ namespace UltraCanvas {
         std::vector<FilerEntry> folders;
     };
 
+    namespace {
+        // The monitor `window` is on, in the units of a window's size. Its
+        // bounds come in those of a window's position - physical pixels on
+        // X11 and Windows, points on macOS - which the window's own size in
+        // both tells apart.
+        Size2Di LogicalScreenSize(const UltraCanvasWindowBase& window) {
+            int x = 0, y = 0, width = 0, height = 0;
+            window.GetScreenBounds(x, y, width, height);
+            int nativeWidth = 0, nativeHeight = 0, ownWidth = 0, ownHeight = 0;
+            window.GetNativeWindowSize(nativeWidth, nativeHeight);
+            window.GetWindowSize(ownWidth, ownHeight);
+            if (nativeWidth <= 0 || ownWidth <= 0) return Size2Di(width, height);
+            const double scale = static_cast<double>(ownWidth) / nativeWidth;
+            return Size2Di(static_cast<int>(std::lround(width * scale)),
+                           static_cast<int>(std::lround(height * scale)));
+        }
+    }
+
+    void UltraCanvasFileDialog::ShowModal(UltraCanvasWindowBase* parent) {
+        // The monitor is the one of the window the dialog opens over, as the
+        // base class places it.
+        const UltraCanvasWindowBase* over = parent ? parent : FindActiveWindow(this);
+        const FileDialogSettings settings = FileDialogSettings::Load();
+        const Size2Di size = settings.SizeOn(LogicalScreenSize(over ? *over : *this),
+                                             Size2Di(openedWidth, openedHeight));
+        sizeFollowsScreen = settings.sizing == FileDialogSizing::PercentOfScreen;
+        if (size.width != openedWidth || size.height != openedHeight) {
+            SetWindowSize(size.width, size.height);
+            openedWidth = size.width;
+            openedHeight = size.height;
+        }
+        UltraCanvasModalDialog::ShowModal(parent);
+    }
+
     void UltraCanvasFileDialog::CreateFileDialog(const FileDialogConfig &config) {
         fileConfig = config;
         // A file dialog without filters lists every file; a folder picker
@@ -1856,9 +1880,9 @@ namespace UltraCanvas {
         sizeColumnWidth = remembered.sizeColumn;
         typeColumnWidth = remembered.typeColumn;
         modifiedColumnWidth = remembered.modifiedColumn;
-        const bool formerDefault = remembered.width == kFormerDefaultWidth &&
-                                   remembered.height == kFormerDefaultHeight;
-        if (remembered.width > 0 && remembered.height > 0 && !formerDefault) {
+        // The screen it opens on is known once it is shown (ShowModal), and
+        // with it the size where the settings say a share of that.
+        if (remembered.HasCustomSize()) {
             fileConfig.width = remembered.width;
             fileConfig.height = remembered.height;
         }
@@ -2714,16 +2738,17 @@ namespace UltraCanvas {
                 folder = currentDirectory;
         }
         const int width = std::clamp(static_cast<int>(std::lround(GetWidth())),
-                                     kFileDialogMinWidth, kFileDialogMaxSide);
+                                     FileDialogSettings::kMinWidth, FileDialogSettings::kMaxSide);
         const int height = std::clamp(static_cast<int>(std::lround(GetHeight())),
-                                      kFileDialogMinHeight, kFileDialogMaxSide);
+                                      FileDialogSettings::kMinHeight, FileDialogSettings::kMaxSide);
         // A size is remembered once the user gave it one: the size the dialog
         // opened at says nothing, and remembering it would hold every later
         // dialog to what the default was that day. Maximized, the size is the
         // screen's: the next dialog opens at the size it had before, not
-        // filling the screen with no way back.
+        // filling the screen with no way back. Nor is one remembered where the
+        // settings say a share of the screen: that is what the next one gets.
         const bool resized = std::abs(width - openedWidth) > 1 || std::abs(height - openedHeight) > 1;
-        const bool keepSize = IsMaximized() || !resized;
+        const bool keepSize = IsMaximized() || !resized || sizeFollowsScreen;
         const int sortField = filerView ? static_cast<int>(filerView->GetSortField()) : 0;
         const bool sortAscending = !filerView || filerView->IsSortAscending();
         const int view = viewIndex;
@@ -4187,8 +4212,8 @@ namespace UltraCanvas {
 
     FileDialogConfig::FileDialogConfig() : DialogConfig() {
         buttons = DialogButtons::OKCancel;
-        width = kFileDialogDefaultWidth;
-        height = kFileDialogDefaultHeight;
+        width = FileDialogSettings::kDefaultWidth;
+        height = FileDialogSettings::kDefaultHeight;
         // A browser wants room: the frame can be dragged larger, and the
         // title bar has minimize and maximize buttons. Minimized, it is
         // restored from the taskbar (Windows) or the Dock (macOS); the
@@ -4196,8 +4221,8 @@ namespace UltraCanvas {
         resizable = true;
         minimizable = true;
         maximizable = true;
-        minWidth = kFileDialogMinWidth;
-        minHeight = kFileDialogMinHeight;
+        minWidth = FileDialogSettings::kMinWidth;
+        minHeight = FileDialogSettings::kMinHeight;
         // No filters: the caller names the files it wants, and a file dialog
         // left without any lists everything (CreateFileDialog adds "All
         // Files"). A sample list here showed types the caller never asked for.

@@ -164,6 +164,7 @@ namespace UltraCanvas {
         // SetUpdateWhileTyping: each key applies the value typed so far; Escape
         // goes back to the value the edit began with.
         bool   updateWhileTyping = false;
+        bool   wheelNeedsFocus = false;
         double valueBeforeEditing = 0.0;
 
         // A run of steps: from the first step that changes the value until
@@ -298,6 +299,13 @@ namespace UltraCanvas {
         void SetUpdateWhileTyping(bool enabled) { updateWhileTyping = enabled; }
         bool GetUpdateWhileTyping() const { return updateWhileTyping; }
         bool IsEditing() const { return editing; }
+
+        // On, the wheel steps the value only while the control has the
+        // keyboard focus; over an unfocused one it goes on to what scrolls
+        // around it. For a field on a page that scrolls, where turning the
+        // wheel past it would change the value unseen. Off by default.
+        void SetWheelNeedsFocus(bool enabled) { wheelNeedsFocus = enabled; }
+        bool GetWheelNeedsFocus() const { return wheelNeedsFocus; }
 
         // Formatted text currently shown in the field (excludes any live edit buffer).
         std::string GetDisplayText() const;

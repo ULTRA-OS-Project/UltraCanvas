@@ -38,7 +38,8 @@ theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
 
-The window opens at 800 × 600 until the user gives it another size. It can be
+The window opens at 900 × 600 until the user gives it another size, or at a
+percentage of the screen - the [user's choice](#its-size). It can be
 resized by its frame, and minimized and maximized from its
 title bar (minimized, it is restored from the taskbar or the Dock; the window
 it belongs to stays disabled until it closes); it never gets smaller than
@@ -146,7 +147,7 @@ A config starts without filters: the dialog then lists every file under an
 | `saveSettingsButton` | Save: the Settings button at the end of the type row, for the chosen type's [save settings](#save-settings) (default `true`; `FileDialogOptions::SetSaveSettingsButton`). Off for a caller whose writer does not read them |
 | `imageWidth`, `imageHeight` | Save: the size of the picture being saved (`FileDialogOptions::SetImageSize`). A bitmap type's Settings then offer [another size](#the-pictures-size) for this save; `GetSaveImageSize()` is the size chosen |
 | `imageIsDrawing` | Save: that picture is a drawing (`FileDialogOptions::SetDrawingSize`) - no pixel size of its own, `imageWidth` x `imageHeight` the size it is drawn at, and it is [drawn sharp at any](#a-drawing) |
-| `width`, `height` | 800 × 600 by default; a size the user gave it wins |
+| `width`, `height` | 900 × 600 by default; the size the user gave it, or the percentage of the screen chosen in ULTRA OS settings, [wins](#its-size) |
 
 The result arrives through `onFileSelected(path)` (single modes),
 `onFilesSelected(paths)` (`OpenMultiple`), or `GetSelectedFilePath()` /
@@ -664,9 +665,8 @@ Favorites view are not shown, and with nothing pinned the section is not there.
 
 ## What it remembers
 
-The view, the order of the listing, the window size once the user has changed it
-(not a maximized one: the next dialog opens at the size it had before), the
-Details column widths and the last used folder are kept between showings in `FileDialog.conf` in the UltraCanvas settings
+The view, the order of the listing, [the window size](#its-size) once the user
+has changed it, the Details column widths and the last used folder are kept between showings in `FileDialog.conf` in the UltraCanvas settings
 folder (`UltraCanvasFileDialogSettings.h`); the [save settings](#save-settings)
 are in `SaveSettings.conf` beside it. That folder is
 `%APPDATA%\UltraCanvas` on Windows, `~/Library/Application Support/UltraCanvas`
@@ -678,6 +678,28 @@ OS settings switches between them. A caller that names an
 close changed something in it; a file that cannot be written or read is
 reported once per run on `debugOutput`, and the dialog carries on with the
 defaults.
+
+### Its size
+
+ULTRA OS settings has the choice on *Files > File dialogs*, under *Window size*:
+
+| Choice | The dialog opens at |
+|---|---|
+| **Customised** (the default) | The width and height set there, 900 × 600 until then. A dialog dragged to another size keeps it: the next one, in any application, opens at that (not at a maximized one: the next opens at the size it had before) |
+| **Percentage of the screen** | That share, 30 to 95 %, of the width and height of the monitor its window is on. A dialog dragged to another size is for that time only, and the customised size is kept for when the choice is set back |
+
+Either way it is no larger than the monitor, where the buttons would be off its
+edge, and no smaller than 520 × 380. In the file these are `size.mode`
+(`custom` or `percent`), `size.percent`, `width` and `height`;
+`FileDialogSettings::SizeOn(screen)` is the size for a monitor:
+
+```cpp
+FileDialogSettings::Update([](FileDialogSettings& s) {
+    s.sizing = FileDialogSizing::PercentOfScreen;
+    s.percent = 60;
+});
+Size2Di size = FileDialogSettings::Load().SizeOn(Size2Di(1920, 1080));   // 1152 x 648
+```
 
 ## Native or framework
 

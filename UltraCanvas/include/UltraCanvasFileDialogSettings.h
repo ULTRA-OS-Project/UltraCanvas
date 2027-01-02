@@ -3,7 +3,7 @@
 // by every application: the view, the order of the listing, the window size,
 // the Details column widths and the last used folder - and whether that folder is one for all
 // applications (Global) or kept per application (Individual). ULTRA OS
-// settings (UOS-Settings) edits the last two.
+// settings (UOS-Settings) edits the window size and the folder choices.
 //
 // The file is FileDialog.conf in the UltraCanvas settings folder:
 //   Windows  %APPDATA%\UltraCanvas
@@ -15,6 +15,8 @@
 //
 // Author: UltraCanvas Framework
 #pragma once
+
+#include "UltraCanvasCommonTypes.h"
 
 #include <filesystem>
 #include <functional>
@@ -28,6 +30,12 @@ namespace UltraCanvas {
     enum class LastFolderScope {
         Global,       // the one folder every application shares
         Individual    // the application's own
+    };
+
+    // What the size a file dialog opens at is worked out from.
+    enum class FileDialogSizing {
+        Custom,              // width x height, the size the user chose or dragged
+        PercentOfScreen      // a share of the monitor it opens on
     };
 
     struct FileDialogAppSettings {
@@ -53,10 +61,31 @@ namespace UltraCanvas {
         // Type, Date modified, Date created), and which way.
         int sortField = 0;
         bool sortAscending = true;
-        // Window size; 0 = not remembered: the dialog opens at its default
-        // until the user gives it another.
+
+        // ----- window size -----
+        static constexpr int kDefaultWidth = 900;
+        static constexpr int kDefaultHeight = 600;
+        static constexpr int kMinWidth = 520;
+        static constexpr int kMinHeight = 380;
+        static constexpr int kMaxSide = 8000;
+        static constexpr int kMinPercent = 30;
+        static constexpr int kMaxPercent = 95;     // room for the title bar
+        static constexpr int kDefaultPercent = 60;
+        FileDialogSizing sizing = FileDialogSizing::Custom;
+        int percent = kDefaultPercent;   // of the screen's width and height
+        // Custom; 0 = not chosen: the dialog opens at its default until the
+        // user gives it another.
         int width = 0;
         int height = 0;
+        bool HasCustomSize() const { return width > 0 && height > 0; }
+        // The size to open at on a screen of `screen` logical pixels:
+        // the percentage of it, else the custom size, else `fallback` - never
+        // larger than the screen, whose edge would cut the buttons off, and
+        // never smaller than the dialog can be. `screen` 0 x 0 (not known):
+        // the custom size or `fallback`.
+        Size2Di SizeOn(const Size2Di& screen, const Size2Di& fallback = {kDefaultWidth, kDefaultHeight}) const;
+
+        // ----- the Details view -----
         int sizeColumn = 80;       // Details column widths; Name takes the rest
         int typeColumn = 105;
         int modifiedColumn = 145;

@@ -867,6 +867,8 @@ namespace UltraCanvas {
         // it closes is the user's, and is remembered.
         int openedWidth = 0;
         int openedHeight = 0;
+        // ... which was a share of the screen (FileDialogSizing::PercentOfScreen).
+        bool sizeFollowsScreen = false;
         std::shared_ptr<UltraCanvasTextInput> fileNameInput;
         // Save: the big icon of the type being saved, left of the name and
         // type rows with "Drag to Folder" under it, which is dragged onto a
@@ -918,6 +920,10 @@ namespace UltraCanvas {
 
         // Create dialog and window with config
         void CreateFileDialog(const FileDialogConfig& config);
+        // Opens it at the size ULTRA OS settings has for file dialogs: the
+        // user's own, or a percentage of the screen `parent` is on
+        // (FileDialogSettings::SizeOn).
+        void ShowModal(UltraCanvasWindowBase* parent = nullptr) override;
 
         // File-specific methods
         std::vector<std::string> GetSelectedFiles() const;

@@ -590,6 +590,35 @@ std::string Earth() {
 
 // ===== FILES > FILE DIALOGS =====
 
+std::string DialogSize(bool percentOfScreen) {
+    Art art;
+    const std::string accent = AccentHex();
+    const double w = percentOfScreen ? kWidth * 0.66 : 70, h = percentOfScreen ? kHeight * 0.66 : 44;
+    const double x = percentOfScreen ? (kWidth - w) / 2 : 14, y = percentOfScreen ? (kHeight - h) / 2 : 10;
+    // The dialog: its folders, its files, its button.
+    art.Window(x, y, w, h, accent);
+    art.Box(x + 4, y + 10, w * 0.24, h - 14, kPaperLine, 1.5, 0.55);
+    for (int i = 0; i < 3; ++i) art.Box(x + w * 0.24 + 8, y + 11 + 7 * i, w * (i == 1 ? 0.46 : 0.58), 3, kPaperLine, 1.5);
+    art.Box(x + w - 18, y + h - 9, 14, 5, accent, 1.5);
+    if (percentOfScreen) {
+        // A percent sign, drawn: a letter would need a font.
+        const double cx = kWidth / 2.0, cy = kHeight / 2.0;
+        art.Disc(cx, cy, 15, kTaskbar).Line("M" + N(cx + 5.5) + " " + N(cy - 7) + "l-11 14", "#ffffff", 2.4);
+        art.Frame(cx - 8.5, cy - 8, 6, 6, "#ffffff", 2, 3).Frame(cx + 2.5, cy + 2, 6, 6, "#ffffff", 2, 3);
+    } else {
+        // Its width and its height, and the pointer at the corner they are
+        // dragged by.
+        const double right = x + w + 9, foot = y + h + 9;
+        art.Line("M" + N(x + 5) + " " + N(foot) + "h" + N(w - 10) + "M" + N(right) + " " + N(y + 5) + "v" + N(h - 10), "#ffffff", 1.8);
+        ArrowHead(art, x, foot, -1, 0, 6, "#ffffff");
+        ArrowHead(art, x + w, foot, 1, 0, 6, "#ffffff");
+        ArrowHead(art, right, y, 0, -1, 6, "#ffffff");
+        ArrowHead(art, right, y + h, 0, 1, 6, "#ffffff");
+        Pointer(art, x + w - 1, y + h - 1);
+    }
+    return Drawing(art, kWidth, kHeight, true);
+}
+
 std::string LastFolder(bool ownFolders) {
     Art art;
     const std::string line = MutedHex();

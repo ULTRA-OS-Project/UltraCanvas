@@ -12,9 +12,15 @@
   own pictures, and a line that says how many items are left out.
 - **The file dialog has a Sort button**: name, size, type, date modified or date
   created, ascending or descending. The order is remembered for the next dialog.
-- **The file dialog opens at 800 × 600** (was 900 × 560), and its folder tree is
-  220 pixels wide (was 260). A size the user gave it is kept; the former
-  default, which every close had written to the settings, is not taken for one.
+- **The file dialog opens at 900 × 600** (was 900 × 560). A size the user gave
+  it is kept; the former default, which every close had written to the settings,
+  is not taken for one.
+- **The file dialog can open at a percentage of the screen**, chosen in ULTRA OS
+  settings on *Files > File dialogs* ([doc](UltraCanvasFileDialog.md#its-size)):
+  that share of the monitor its window is on. It is never larger than the
+  monitor any more, whose edge could cut its buttons off.
+- `UltraCanvasSpinner::SetWheelNeedsFocus`: a number field on a page that
+  scrolls does not change as the wheel passes over it.
 - New elements `UltraCanvasComputerPage` and `UltraCanvasDriveCard`
   ([doc](UltraCanvasComputerPage.md)), and the headers UltraFiler and the dialog
   share: `UltraCanvasFilerHistory.h`, `UltraCanvasFilerHome.h`,

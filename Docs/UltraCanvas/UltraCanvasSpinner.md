@@ -28,11 +28,11 @@ A value can be changed four ways:
 
 - Clicking the **increment / decrement arrow buttons**
 - The keyboard **arrow keys** (`Up`/`Down`, `Left`/`Right`), plus `PageUp`/`PageDown` and `Home`/`End`
-- The **mouse wheel** while hovering the control
+- The **mouse wheel** while hovering the control (`SetWheelNeedsFocus(true)`: only once it has the focus, for a field on a page that scrolls)
 - **Typing** a value directly into the editable field (numeric modes)
 
 **File Location**: `include/UltraCanvasSpinner.h`
-**Version**: 1.10.0 - an editable combo box: `SpinnerLayout::DropdownRight`, `SetDropdownValues`, `SetUpdateWhileTyping`
+**Version**: 1.11.0 - `SetWheelNeedsFocus`
 **Author**: UltraCanvas Framework
 
 ## Features
@@ -169,6 +169,9 @@ void CloseValueDropdown();
 // Typing
 void SetUpdateWhileTyping(bool);        // onValueChanged with every key, not only on Return
 bool IsEditing() const;                 // a value is being typed
+
+// Wheel
+void SetWheelNeedsFocus(bool);          // no step while only hovered: the wheel scrolls the page instead
 
 // Layout / style
 void SetLayout(SpinnerLayout);          // UpDownRight, SidesHorizontal, FieldOnly, DropdownRight

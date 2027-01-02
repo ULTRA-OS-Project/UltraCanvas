@@ -57,8 +57,10 @@
 // and the heart list what UltraFiler recorded and has pinned
 // (UltraCanvasFilerHistory.h, UltraCanvasFilerPins.h); the home folder is
 // listed the way UltraFiler is set to (UltraCanvasFilerHome.h). The order is
-// remembered, and the window's size once the user has given it one: 800 x 600
-// until then, also where a settings file still holds the former default.
+// remembered, and the window's size once the user has given it one: 900 x 600
+// until then, also where a settings file still holds the former default. Set
+// to a percentage of the screen, it opens at that share of the monitor of the
+// window it belongs to, and no other size is remembered.
 //
 // The naming rule and the settings store are checked on their own and always
 // run; the dialog itself is read back from the composited pixels, so that
@@ -490,6 +492,46 @@ int main() {
         std::string thai;   // 100 Thai letters: 300 bytes, 100 UTF-16 units
         for (int i = 0; i < 100; ++i) thai += "ก";
         TEST("Windows counts characters, POSIX bytes", !refused(thai, win) && refused(thai, posix));
+    }
+
+    std::cerr << "\n--- Size settings ---" << std::endl;
+    {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        const fs::path store = fs::temp_directory_path(ec) / "FileDialogTest-size";
+        fs::remove_all(store, ec);
+        fs::create_directories(store, ec);
+        RedirectSettingsFolder(store);
+        const auto is = [](const Size2Di& size, int width, int height) {
+            return size.width == width && size.height == height;
+        };
+        const Size2Di screen(1920, 1080);
+
+        FileDialogSettings settings = FileDialogSettings::Load();
+        TEST("With no settings the size is the default",
+             settings.sizing == FileDialogSizing::Custom && is(settings.SizeOn(screen), 900, 600));
+        TEST("... or the one the application asked for", is(settings.SizeOn(screen, Size2Di(700, 480)), 700, 480));
+        settings.width = 1100;
+        settings.height = 700;
+        TEST("Customised, it is the user's size", is(settings.SizeOn(screen), 1100, 700));
+        TEST("... on a smaller screen no larger than that", is(settings.SizeOn(Size2Di(1024, 640)), 1024, 640));
+        TEST("... and as it is where the screen is not known", is(settings.SizeOn(Size2Di()), 1100, 700));
+        settings.sizing = FileDialogSizing::PercentOfScreen;
+        settings.percent = 50;
+        TEST("A percentage is of the screen's width and height", is(settings.SizeOn(screen), 960, 540));
+        TEST("... never smaller than the dialog can be", is(settings.SizeOn(Size2Di(800, 600)), 520, 380));
+        TEST("The size settings are written and read back", settings.Save() && FileDialogSettings::Load() == settings);
+
+        const auto read = [](const char* text) {
+            std::ofstream(FileDialogSettings::FilePath(), std::ios::trunc) << text;
+            return FileDialogSettings::Load();
+        };
+        TEST("The former default size, which every close wrote, is no size the user chose",
+             !read("view=0\nwidth=900\nheight=560\n").HasCustomSize());
+        TEST("... but it is one that was set since", read("size.mode=custom\nwidth=900\nheight=560\n").HasCustomSize());
+        TEST("A percentage out of range is not taken",
+             read("size.mode=percent\nsize.percent=400\n").percent == FileDialogSettings::kDefaultPercent);
+        fs::remove_all(store, ec);
     }
 
     std::cerr << "\n--- Save settings ---" << std::endl;
@@ -997,9 +1039,9 @@ int main() {
 
     std::cerr << "\n--- Window size ---" << std::endl;
     {
-        TEST("A file dialog is 800 x 600",
-             std::lround(FileDialogConfig().width) == 800 && std::lround(FileDialogConfig().height) == 600);
-        TEST("... and opens at that size", std::lround(dialog->GetWidth()) == 800 &&
+        TEST("A file dialog is 900 x 600",
+             std::lround(FileDialogConfig().width) == 900 && std::lround(FileDialogConfig().height) == 600);
+        TEST("... and opens at that size", std::lround(dialog->GetWidth()) == 900 &&
                                            std::lround(dialog->GetHeight()) == 600);
         openDialog(listingFolder)->CloseDialog(DialogResult::Cancel);
         FileDialogSettings kept = FileDialogSettings::Load();
@@ -1013,8 +1055,6 @@ int main() {
             shown->CloseDialog(DialogResult::Cancel);
             return size;
         };
-        TEST("The former default size, left in the settings, is no size the user chose",
-             sizeAfter(900, 560) == std::make_pair(800, 600));
         TEST("A size the user chose is opened at again", sizeAfter(960, 640) == std::make_pair(960, 640));
         kept = FileDialogSettings::Load();
         TEST("... and stays remembered", kept.width == 960 && kept.height == 640);
@@ -1025,6 +1065,36 @@ int main() {
         resized->CloseDialog(DialogResult::Cancel);
         kept = FileDialogSettings::Load();
         TEST("A dialog given another size remembers it", kept.width == 880 && kept.height == 620);
+
+        // A percentage of the screen, which wins over that size but keeps it.
+        FileDialogSettings::Update([](FileDialogSettings& s) {
+            s.sizing = FileDialogSizing::PercentOfScreen;
+            s.percent = 50;
+        });
+        int screenX = 0, screenY = 0, screenWidth = 0, screenHeight = 0;
+        dialog->GetScreenBounds(screenX, screenY, screenWidth, screenHeight);
+        const Size2Di half = FileDialogSettings::Load().SizeOn(
+                Size2Di(dialog->PhysicalToLogical(screenWidth), dialog->PhysicalToLogical(screenHeight)));
+        auto share = openDialog(listingFolder);
+        TEST("Set to 50 % of the screen, a dialog opens at half its width and height",
+             std::abs(std::lround(share->GetWidth()) - half.width) <= 1 &&
+             std::abs(std::lround(share->GetHeight()) - half.height) <= 1 && half.width != 880);
+        int dialogX = 0, dialogY = 0, dialogWidth = 0, dialogHeight = 0;
+        share->GetWindowPosition(dialogX, dialogY);
+        share->GetNativeWindowSize(dialogWidth, dialogHeight);
+        TEST("... and lies wholly on it", dialogX >= screenX && dialogY >= screenY &&
+                                          dialogX + dialogWidth <= screenX + screenWidth &&
+                                          dialogY + dialogHeight <= screenY + screenHeight);
+        share->SetSize(700, 500);
+        share->CloseDialog(DialogResult::Cancel);
+        kept = FileDialogSettings::Load();
+        TEST("... and given another size, it does not remember that",
+             kept.width == 880 && kept.height == 620 && kept.percent == 50);
+        FileDialogSettings::Update([](FileDialogSettings& s) { s.sizing = FileDialogSizing::Custom; });
+        auto custom = openDialog(listingFolder);
+        TEST("Set back, the size chosen before is there again",
+             std::lround(custom->GetWidth()) == 880 && std::lround(custom->GetHeight()) == 620);
+        custom->CloseDialog(DialogResult::Cancel);
         FileDialogSettings::Update([](FileDialogSettings& s) { s.width = 0; s.height = 0; });
     }
 
@@ -1093,6 +1163,8 @@ int main() {
                 return false;
             }));
             shoot(shown, "computer-page");
+            // The sizes can be there before the page was laid out.
+            for (int frame = 0; frame < 2; ++frame) shown->UpdateAndRender();
             std::string wide;
             const Rect2Df frame = page->GetBoundsInWindow();
             for (const auto& card : page->GetDriveCards()) {

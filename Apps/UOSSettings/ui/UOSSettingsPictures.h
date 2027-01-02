@@ -70,6 +70,8 @@ std::string Earth();
 std::string NoPicture();
 
 // ----- Files > File dialogs -----
+// A file dialog on a screen: dragged to its size, or a share of the screen.
+std::string DialogSize(bool percentOfScreen);
 std::string LastFolder(bool ownFolders);
 
 // ----- Power -----
