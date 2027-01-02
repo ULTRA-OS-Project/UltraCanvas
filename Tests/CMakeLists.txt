@@ -2562,6 +2562,29 @@ else()
     message(STATUS "  ColorPickerDragTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== COLOUR PICKER SCREEN PICK TEST =====
+# The pick button: the pointer is the eyedropper from the click on, over every
+# element, and the element's own after the pick, Escape or the picker's
+# removal; the colour picked is the one the picker holds, to the last step
+# (RGB -> HSV -> RGB). Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ColorPickerScreenPickTest...")
+    add_executable(ColorPickerScreenPickTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ColorPickerScreenPickTest.cpp
+    )
+    target_include_directories(ColorPickerScreenPickTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ColorPickerScreenPickTest PRIVATE cxx_std_20)
+    target_link_libraries(ColorPickerScreenPickTest PRIVATE UltraCanvas)
+    set_target_properties(ColorPickerScreenPickTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ColorPickerScreenPickTest COMMAND ColorPickerScreenPickTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ColorPickerScreenPickTest")
+else()
+    message(STATUS "  ColorPickerScreenPickTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== COLOUR PICKER TRANSPARENT TILE TEST =====
 # The tile in the bottom-left corner between the swatches: left click makes
 # the foreground transparent, right click the background (alpha 0, colour

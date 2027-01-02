@@ -462,6 +462,7 @@ namespace UltraCanvas {
         void CancelScreenPick() { EndScreenPick(); }
 
         // ===== UIElement OVERRIDES =====
+        void SetWindow(UltraCanvasWindowBase* win) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
@@ -722,7 +723,7 @@ namespace UltraCanvas {
 
         // ----- Built-in eyedropper -----
         std::string ScreenPickFilterId() const;
-        void EndScreenPick(bool restoreCursor = true);
+        void EndScreenPick();
         void HandleScreenPickClick(const UCEvent& event);
         // Sample the pixel under the pointer into the live preview swatch.
         void UpdateScreenPickPreview(const UCEvent& event);

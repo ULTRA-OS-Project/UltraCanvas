@@ -1980,16 +1980,33 @@ namespace UltraCanvas {
         CancelBusyPointerTimers();
         if (!busyPointerVisible) return;
         busyPointerVisible = false;
-        // Back to whatever the pointer is over. The hovered element is the
-        // application's, so a pointer that has not moved since the launch gets
-        // its own cursor back without waiting for the next move.
-        UCMouseCursor restored = GetMouseCursor();
+        SelectHoveredMouseCursor();
+    }
+
+    // Back to whatever the pointer is over. The hovered element is the
+    // application's, so a pointer that has not moved since gets its own cursor
+    // back without waiting for the next move.
+    void UltraCanvasWindowBase::SelectHoveredMouseCursor() {
         auto* app = UltraCanvasApplication::GetInstance();
-        if (app) {
-            UltraCanvasUIElement* hovered = app->GetHoveredElement();
-            if (hovered && hovered->GetWindow() == this) restored = hovered->GetMouseCursor();
-        }
-        SelectMouseCursor(restored);
+        if (!app) return;
+        UltraCanvasUIElement* hovered = app->GetHoveredElement();
+        SelectMouseCursor(MouseCursorOver(hovered && hovered->GetWindow() == this ? hovered : nullptr));
+    }
+
+    UCMouseCursor UltraCanvasWindowBase::MouseCursorOver(const UltraCanvasUIElement* element) const {
+        if (heldMouseCursor) return *heldMouseCursor;
+        return element ? element->GetMouseCursor() : GetMouseCursor();
+    }
+
+    void UltraCanvasWindowBase::HoldMouseCursor(UCMouseCursor shape) {
+        heldMouseCursor = shape;
+        if (!busyPointerVisible) SelectMouseCursor(shape);
+    }
+
+    void UltraCanvasWindowBase::ReleaseMouseCursor() {
+        if (!heldMouseCursor) return;
+        heldMouseCursor.reset();
+        if (!busyPointerVisible) SelectHoveredMouseCursor();
     }
 
     UltraCanvasWindowBase* UltraCanvasWindowBase::GetParentWindow() {

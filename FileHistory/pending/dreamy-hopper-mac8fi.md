@@ -14,3 +14,15 @@ the screen pick shows UCMouseCursor::Eyedropper instead of loading the picture i
 
 ## Apps/UltraPaint/UltraPaintTools.cpp
 the eyedropper tool's pointer is UCMouseCursor::Eyedropper
+
+## UltraCanvas/include/UltraCanvasCommonTypes.h
+HSV() rounds each channel instead of cutting it off: RGB -> HSV -> RGB is exact
+
+## UltraCanvas/include/UltraCanvasWindow.h
+## UltraCanvas/core/UltraCanvasWindow.cpp
+## UltraCanvas/core/UltraCanvasApplication.cpp
+HoldMouseCursor / ReleaseMouseCursor: one pointer over the whole window; the hover code asks MouseCursorOver
+
+## UltraCanvas/core/UltraCanvasColorPicker.cpp
+## UltraCanvas/include/UltraCanvasColorPicker.h
+the screen pick holds the eyedropper over the window (HoldMouseCursor) instead of setting it again on every move; SetWindow ends a pick

@@ -15,6 +15,7 @@
 #include <string>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <unordered_set>
 #include <cmath>
@@ -273,6 +274,8 @@ namespace UltraCanvas {
         void HandleWindowHidden();
 
         UCMouseCursor currentMouseCursor = UCMouseCursor::Default;
+        std::optional<UCMouseCursor> heldMouseCursor;   // HoldMouseCursor()
+        void SelectHoveredMouseCursor();
 
         // ===== BUSY POINTER STATE =====
         UCMouseCursor busyPointerShape = UCMouseCursor::AppStarting;
@@ -377,6 +380,18 @@ namespace UltraCanvas {
         UCMouseCursor GetCurrentMouseCursor() { return currentMouseCursor; };
         bool SelectMouseCursor(UCMouseCursor ptr);
         bool SelectMouseCursor(UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY);
+
+        // ===== HELD POINTER =====
+        // One pointer over the whole window, whatever element it is over, for
+        // a mode in which a click means the same everywhere (the colour
+        // picker's screen pick). ReleaseMouseCursor() gives the element under
+        // the pointer its own cursor back at once. The busy pointer, while it
+        // is up, shows over a held one.
+        void HoldMouseCursor(UCMouseCursor shape);
+        void ReleaseMouseCursor();
+        bool IsMouseCursorHeld() const { return heldMouseCursor.has_value(); }
+        // The cursor due over `element`; null is the window itself.
+        UCMouseCursor MouseCursorOver(const UltraCanvasUIElement* element) const;
 
         // ===== BUSY POINTER =====
         // Pointer feedback for work that was started here but finishes

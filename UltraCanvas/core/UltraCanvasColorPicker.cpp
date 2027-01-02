@@ -59,7 +59,10 @@ namespace UltraCanvas {
     UltraCanvasColorPicker::~UltraCanvasColorPicker() {
         // The screen-pick event filter captures `this`, so it must not outlive
         // the widget.
-        screenPickActive = false;
+        if (screenPickActive) {
+            if (auto* win = GetWindow()) win->ReleaseMouseCursor();
+            screenPickActive = false;
+        }
         if (screenPickFilterInstalled) {
             if (auto* win = GetWindow()) {
                 win->UnInstallWindowEventFilter(ScreenPickFilterId());
@@ -2041,14 +2044,14 @@ namespace UltraCanvas {
         screenPickForeground = foreground;
         screenPickPreviewValid = false;
 
-        win->SelectMouseCursor(UCMouseCursor::Eyedropper);
+        win->HoldMouseCursor(UCMouseCursor::Eyedropper);
 
         // Window-level filter: the sampling click can land on any widget in the
         // window, so intercept events before normal dispatch. MouseMove is
-        // filtered too so the hover logic cannot swap the eyedropper cursor for
-        // the hovered element's cursor. Installed once and left in place (the
-        // screenPickActive guard makes it a no-op while disarmed); removing it
-        // from inside its own invocation would destroy the running lambda.
+        // filtered too, for the live preview. Installed once and left in place
+        // (the screenPickActive guard makes it a no-op while disarmed);
+        // removing it from inside its own invocation would destroy the
+        // running lambda.
         if (!screenPickFilterInstalled) {
             screenPickFilterInstalled = true;
             win->InstallEventFilter(ScreenPickFilterId(),
@@ -2056,7 +2059,6 @@ namespace UltraCanvas {
                     if (!screenPickActive) return false;
                     switch (e.type) {
                         case UCEventType::MouseMove:
-                            if (auto* w = GetWindow()) w->SelectMouseCursor(UCMouseCursor::Eyedropper);
                             // Live-preview the pixel under the pointer in the
                             // foreground swatch so the user sees the colour
                             // before clicking to commit it.
@@ -2107,16 +2109,21 @@ namespace UltraCanvas {
         EndScreenPick();
     }
 
-    void UltraCanvasColorPicker::EndScreenPick(bool restoreCursor) {
+    void UltraCanvasColorPicker::EndScreenPick() {
         if (!screenPickActive) return;
         screenPickActive = false;
         screenPickPreviewValid = false;
         // The event filter stays installed (guarded by screenPickActive); it is
         // only removed in the destructor.
-        if (restoreCursor) {
-            if (auto* win = GetWindow()) win->SelectMouseCursor(UCMouseCursor::Default);
-        }
+        if (auto* win = GetWindow()) win->ReleaseMouseCursor();
         RequestRedraw();
+    }
+
+    void UltraCanvasColorPicker::SetWindow(UltraCanvasWindowBase* win) {
+        // Taken out of its window, the picker waits for no click there: the
+        // eyedropper it holds over that window goes with it.
+        if (win != GetWindow()) EndScreenPick();
+        UltraCanvasContainer::SetWindow(win);
     }
 
     // ===================================================================

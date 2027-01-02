@@ -468,10 +468,11 @@ inline Color HSV(float h, float s, float v, uint8_t a = 255) {
         r = c; g = 0; b = x;
     }
     
+    // Rounded, not cut off: a colour turned into HSV and back is itself again.
     return Color(
-        static_cast<uint8_t>((r + m) * 255),
-        static_cast<uint8_t>((g + m) * 255),
-        static_cast<uint8_t>((b + m) * 255),
+        static_cast<uint8_t>(std::lround((r + m) * 255.0f)),
+        static_cast<uint8_t>(std::lround((g + m) * 255.0f)),
+        static_cast<uint8_t>(std::lround((b + m) * 255.0f)),
         a
     );
 }
