@@ -1362,8 +1362,8 @@ ComposeView* UltraMailApp::OpenComposer(const Draft& draft, int64_t replacesOutb
             ? TrF("Delete {0} from the contact \"{1}\"?", address, name)
             : TrF("Delete \"{0}\" <{1}> from the address book?", name, address);
         UltraCanvasAlert::Confirm(question, Tr("Delete address"),
-            [this, raw, book, contact, lower, others, done](bool yes) mutable {
-                if (!yes) return;
+            [this, raw, here = raw->weak_from_this(), book, contact, lower, others, done](bool yes) mutable {
+                if (!yes || here.expired()) return;   // the composer closed meanwhile
                 UltraDbResult r;
                 if (others) {
                     auto& emails = contact.emails;

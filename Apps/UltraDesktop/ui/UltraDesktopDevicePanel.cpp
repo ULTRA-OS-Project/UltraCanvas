@@ -128,12 +128,10 @@ void UltraDesktopDevicePanel::Build(UltraCanvasWindow& window) {
             if (!action.tooltip.empty()) button->SetTooltip(action.tooltip);
             const std::function<void()> run = action.run;
             button->onClick = [this, run]() {
-                if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-                    app->PostToUIThread([this, run]() {
-                        if (run) run();
-                        Close();
-                    });
-                }
+                Later([this, run]() {
+                    if (run) run();
+                    Close();
+                });
             };
             footer->AddChild(button);
         }
@@ -264,9 +262,7 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
             const DevicePanelEntry copy = entry;
             button->onClick = [this, copy]() {
                 // After this click's handler: the run rebuilds the rows.
-                if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-                    app->PostToUIThread([this, copy]() { RunEntryAction(copy); });
-                }
+                Later([this, copy]() { RunEntryAction(copy); });
             };
             buttonHost->AddChild(button);
         }

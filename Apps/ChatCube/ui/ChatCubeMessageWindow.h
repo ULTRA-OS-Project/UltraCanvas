@@ -75,6 +75,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> words_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>    status_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>   save_;
+    // Expires with this: the Save dialog's answer can come after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
 } // namespace ChatCube

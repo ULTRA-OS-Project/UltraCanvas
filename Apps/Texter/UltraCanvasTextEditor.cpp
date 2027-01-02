@@ -580,7 +580,8 @@ namespace {
 
                                             UltraCanvasFileLoader::OpenMultipleFilesDialog(
                                                 opts,
-                                                [this](DialogResult result, const std::vector<std::string>& filePaths) {
+                                                [this, here = weak_from_this()](DialogResult result, const std::vector<std::string>& filePaths) {
+                                                    if (here.expired()) return;
                                                     if (result == DialogResult::OK) {
                                                         for (const auto& filePath : filePaths) {
                                                             if (!filePath.empty()) {
@@ -3437,7 +3438,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     UltraCanvasDialogManager::ShowInputDialog(
                         Tr("Link address:"), Tr("Insert Hyperlink"), "https://",
                         InputType::URL,
-                        [this](DialogResult result, const std::string& target) {
+                        [this, here = weak_from_this()](DialogResult result, const std::string& target) {
+                            if (here.expired()) return;
                             if (result != DialogResult::OK || target.empty()) return;
                             if (auto* edit = GetActiveRichEdit()) edit->SetLink(target);
                         },
@@ -3457,7 +3459,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     opts.AddFilter(Tr("All Files"), "*");
                     UltraCanvasFileLoader::OpenFileDialog(
                         opts,
-                        [this](DialogResult result, const std::string& path) {
+                        [this, here = weak_from_this()](DialogResult result, const std::string& path) {
+                            if (here.expired()) return;
                             auto* edit = GetActiveRichEdit();
                             if (result != DialogResult::OK || path.empty() || !edit) return;
                             // The bytes are copied into the document's media
@@ -3604,7 +3607,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
         UltraCanvasFileLoader::OpenMultipleFilesDialog(
                 opts,
-                [this](DialogResult result, const std::vector<std::string>& filePaths) {
+                [this, here = weak_from_this()](DialogResult result, const std::vector<std::string>& filePaths) {
+                    if (here.expired()) return;
                     if (result == DialogResult::OK) {
                         for (const auto& filePath : filePaths) {
                             if (!filePath.empty()) {
@@ -3719,7 +3723,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
         UltraCanvasFileLoader::SaveFileDialog(
                 opts,
-                [this, doc](DialogResult result, const std::string& filePath) {
+                [this, doc, here = weak_from_this()](DialogResult result, const std::string& filePath) {
+                    if (here.expired()) return;
                     if (result == DialogResult::OK && !filePath.empty()) {
                         if (!SaveDocumentAs(activeDocumentIndex, filePath)) {
                             OfferSaveAsAfterFailure(documents[activeDocumentIndex], filePath,
@@ -3764,7 +3769,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         const int documentId = doc->documentId;
         UltraCanvasFileLoader::SaveFileDialog(
                 opts,
-                [this, documentId](DialogResult result, const std::string& filePath) {
+                [this, documentId, here = weak_from_this()](DialogResult result, const std::string& filePath) {
+                    if (here.expired()) return;
                     if (result != DialogResult::OK || filePath.empty()) return;
                     const int index = FindDocumentIndexById(documentId);
                     if (index < 0 || !documents[static_cast<size_t>(index)]->richEdit) return;
@@ -4235,13 +4241,14 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
         // OK button
         auto okButton = std::make_shared<UltraCanvasButton>("AboutOK",  80, 28);
         okButton->SetText(Tr("OK"));
-        okButton->onClick = [this]() {
-            aboutDialog->CloseDialog(DialogResult::OK);
+        okButton->onClick = [dialog = aboutDialog.get()]() {
+            dialog->CloseDialog(DialogResult::OK);
         };
         aboutDialog->AddChild(okButton);
         okButton->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
 
-        aboutDialog->onResult = [this](DialogResult) {
+        aboutDialog->onResult = [this, here = weak_from_this()](DialogResult) {
+            if (here.expired()) return;
             aboutDialog.reset();
         };
 
@@ -4997,7 +5004,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 Tr("Save Changes?"),
                 DialogType::Question,
                 DialogButtons::YesNoCancel,
-                [this, docIndex, onComplete](DialogResult result) {
+                [this, docIndex, onComplete, here = weak_from_this()](DialogResult result) {
+                    if (here.expired()) return;
                     if (result == DialogResult::Yes) {
                         auto doc = documents[docIndex];
                         if (doc->filePath.empty()) {
@@ -5009,7 +5017,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
                             UltraCanvasFileLoader::SaveFileDialog(
                                     opts,
-                                    [this, docIndex, onComplete](DialogResult saveResult, const std::string& filePath) {
+                                    [this, docIndex, onComplete, here](DialogResult saveResult, const std::string& filePath) {
+                                        if (here.expired()) return;
                                         if (saveResult == DialogResult::OK && !filePath.empty()) {
                                             bool saved = SaveDocumentAs(docIndex, filePath);
                                             if (onComplete) {
@@ -5073,7 +5082,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                 Tr("Save Failed"),
                 DialogType::Error,
                 DialogButtons::OK,
-                [this, doc, failedPath, onDone](DialogResult) {
+                [this, doc, failedPath, onDone, here = weak_from_this()](DialogResult) {
+                    if (here.expired()) return;
                     FileDialogOptions opts;
                     opts.title = Tr("Save File");
                     opts.filters = DialogFileFilters(true);
@@ -5083,7 +5093,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
                     UltraCanvasFileLoader::SaveFileDialog(
                             opts,
-                            [this, doc, onDone](DialogResult saveResult, const std::string& filePath) {
+                            [this, doc, onDone, here](DialogResult saveResult, const std::string& filePath) {
+                                if (here.expired()) return;
                                 if (saveResult != DialogResult::OK || filePath.empty()) {
                                     if (onDone) onDone(false);
                                     return;
@@ -5154,7 +5165,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
         UltraCanvasDialogManager::ShowDialog(
                 dialog,
-                [this, modifiedDocs, onComplete](DialogResult result) {
+                [this, modifiedDocs, onComplete, here = weak_from_this()](DialogResult result) {
+                    if (here.expired()) return;
                     if (result == DialogResult::Yes) {
                         // Documents with a file path first, then the new ones.
                         // A file that cannot be written is not passed over in
@@ -5211,7 +5223,8 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
 
                                 UltraCanvasFileLoader::SaveFileDialog(
                                         opts,
-                                        [this, idx, savedFlag, saveNext](DialogResult saveResult, const std::string& filePath) {
+                                        [this, idx, savedFlag, saveNext, here = weak_from_this()](DialogResult saveResult, const std::string& filePath) {
+                                            if (here.expired()) return;
                                             if (saveResult == DialogResult::OK && !filePath.empty()) {
                                                 if (!SaveDocumentAs(idx, filePath)) {
                                                     *savedFlag = false;
@@ -5249,8 +5262,10 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             return;
         }
         RequestRedraw();
-        app->PostToUIThread([app, task = std::move(task)]() mutable {
-            app->PostToUIThread(std::move(task));
+        app->PostToUIThread([app, here = weak_from_this(), task = std::move(task)]() mutable {
+            app->PostToUIThread([here, task = std::move(task)]() {
+                if (!here.expired()) task();   // the window may have closed by now
+            });
         });
     }
 

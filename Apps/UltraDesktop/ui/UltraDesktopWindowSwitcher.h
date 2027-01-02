@@ -98,6 +98,8 @@ private:
     // Work that finishes after the overview closed (or was replaced) is
     // dropped: each Show starts a new generation.
     uint64_t generation_ = 0;
+    // Expires with the overview: a timer it started can run out after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     std::unique_ptr<UltraDesktopPanelWork> work_;
 };
 

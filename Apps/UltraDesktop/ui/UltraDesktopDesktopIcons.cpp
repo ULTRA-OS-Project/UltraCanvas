@@ -397,7 +397,8 @@ void UltraDesktopDesktopIcons::DeleteSelected() {
                                        : TrF("Move these {0} items to the {1}?", what, TrashDisplayName()))
                   : (files.size() == 1 ? TrF("Delete \"{0}\" for good? It cannot be brought back.", what)
                                        : TrF("Delete these {0} items for good? They cannot be brought back.", what));
-    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Desktop"), [this, files, trash](bool yes) {
+    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Desktop"), [this, files, trash, here = weak_from_this()](bool yes) {
+        if (here.expired()) return;
         if (!yes) return;
         std::string failures;
         for (const std::string& file : files) {

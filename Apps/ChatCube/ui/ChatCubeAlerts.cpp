@@ -76,7 +76,7 @@ bool MessageAlerts::Connect() {
     UltraMsgSubscribeOptions subscribe;
     subscribe.onWorkerThread = true;
     UltraMsg_Subscribe(handle, UltraMsgTopics::SystemNotificationAction,
-                       [this](const UltraMsgMessage& m) {
+                       [this, alive = std::weak_ptr<bool>(alive_)](const UltraMsgMessage& m) {
                            const JSONValue* id = m.body.Find("notificationId");
                            if (!id || !id->IsString()) return;
                            const JSONValue* actionId = m.body.Find("actionId");
@@ -93,7 +93,9 @@ bool MessageAlerts::Connect() {
                            }
                            if (key.empty()) return;
                            if (auto* app = UltraCanvasApplicationBase::GetCurrent())
-                               app->PostToUIThread([this, key, chat, action]() { Clicked(key, chat, action); });
+                               app->PostToUIThread([this, alive, key, chat, action]() {
+                                   if (!alive.expired()) Clicked(key, chat, action);
+                               });
                        },
                        subscribe);
     return true;

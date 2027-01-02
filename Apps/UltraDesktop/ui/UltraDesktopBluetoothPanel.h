@@ -63,7 +63,6 @@ private:
     void Act(const std::string& busyText, std::function<std::string()> action, const std::string& device = {},
              const std::string& deviceText = {});
     void SetMessage(const std::string& text, bool error);
-    void Later(std::function<void()> task);
     void RestartTimer(unsigned intervalMs);
 
     // The pairing prompt. HandlePairing runs on a backend thread; the rest

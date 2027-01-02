@@ -196,6 +196,17 @@ int main() {
         TEST("no settings button without Hooks::openSettings",
              starter.Window()->FindChildById("appsSettings") == nullptr);
     }
+    {
+        // Its elements and its key filter call the starter: the window does
+        // not stay behind it.
+        auto starter = std::make_unique<UltraDesktopAppStarter>(HooksFor(1, 0));
+        starter->Open();
+        const std::shared_ptr<UltraCanvasWindow> window = starter->Window();
+        if (!window) SKIP_ALL("window could not be created");
+        TEST("the Apps window is up", window->IsCreated());
+        starter.reset();
+        TEST("and closed with what it belongs to", !window->IsCreated());
+    }
 
     // ----- a few applications: the cards, and a window that fits them -----
     {

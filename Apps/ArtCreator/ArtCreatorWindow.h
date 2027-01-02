@@ -724,6 +724,9 @@ private:
 
     double pointerX = 0, pointerY = 0;
     bool pointerInside = false;
+    // Expires with the window, so a timer it started does nothing once the
+    // window has closed.
+    std::shared_ptr<bool> lifeToken = std::make_shared<bool>(true);
 };
 
 } // namespace UltraCanvas

@@ -126,6 +126,8 @@ private:
     UltraCanvas::TimerId undoTimer_ = 0;
     bool open_ = false;
     bool closing_ = false;
+    // Expires with the panel: a timer it started can run out after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
 } // namespace UltraDesktop

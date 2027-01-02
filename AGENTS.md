@@ -491,6 +491,31 @@ came from or how the lambda is stored: a parameter the function was handed
 enforces this and runs in CI; a genuine exception opts out with
 `// callback-cycle-exempt: <why>`.
 
+That raw back-reference is right on a widget and wrong anywhere that lives on
+after it: **a callback handed to a dialog, a timer, the UI thread's queue or a
+window must ask whether its object is still there, or be taken off when the
+object goes.** A tab closed or a page changed with a question still open has
+the answer run on freed memory; the Filer, the colour picker and the media
+viewer each crashed that way.
+
+- **The answer of a dialog, a posted task, a one-shot timer** asks:
+  `[this, here = weak_from_this()](...) { if (here.expired()) return; ... }` -
+  with a widget instead of `this`, `here = label->weak_from_this()`; in a class
+  that is no element, a `std::shared_ptr<std::atomic<bool>>` the destructor
+  sets to false.
+- **A callback left with a window** (`onWindowClosed`, `eventCallback`,
+  `SetEventCallback`, `InstallWindowEventFilter`) goes with the object: the
+  destructor closes the window or takes the callback off. An element does it in
+  `SetWindow()` - an element leaving its window is told so there, and its
+  destructor no longer has a window to ask.
+- **A periodic timer, a listener** is stopped or removed in the destructor.
+
+`scripts/check_callback_lifetime.py` enforces this and runs in CI. It reads
+text, not types: a site whose object really cannot go first says why, in the
+comment above it: `// callback-lifetime-ok: <why the object is still there>`.
+`scripts/callback_lifetime_baseline.txt` holds the sites still to be changed;
+do not add to it to silence a finding.
+
 ## Building and testing
 
 ```bash
@@ -1240,6 +1265,10 @@ and never introduce a new literal copy of one:
    Wiring a callback on that element? It must not capture a `shared_ptr` to
    the element or to a container above it — capture it raw. Run
    `python3 scripts/check_callback_cycles.py`; CI runs that too.
+   Handing a callback to a dialog, a timer, `PostToUIThread` or a window? It
+   can run after its object is gone: it asks first
+   (`here = weak_from_this()`), or the destructor takes it off. Run
+   `python3 scripts/check_callback_lifetime.py`; CI runs that too.
    Building a label, a checkbox, a radio button or a switch? One string
    alone is its identifier, as on every element; its text goes second,
    `("InfoTitle", Tr("About"))` or `("", Tr("..."))`. Adding an element? Its

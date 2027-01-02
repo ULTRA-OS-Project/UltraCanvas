@@ -30,6 +30,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -79,6 +80,8 @@ private:
     bool busFailed_ = false;        // no bus in this session: not asked again
     std::mutex mutex_;              // shown_, read on the bus thread
     std::map<std::string, Shown> shown_;
+    // Expires with this: a click the bus thread has posted can come after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
 };
 
 } // namespace ChatCube

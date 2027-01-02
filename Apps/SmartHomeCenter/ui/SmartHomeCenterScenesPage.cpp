@@ -412,7 +412,8 @@ void ScenesPage::RebuildCards() {
         remove->SetTooltip(Tr("Delete the scene"));
         remove->SetOnClick([this, id, name]() {
             UltraCanvasDialogManager::ShowConfirmation(TrF("Delete the scene \"{0}\"?", name), Tr("Delete scene"),
-                [this, id, name](bool confirmed) {
+                [this, id, name, alive = std::weak_ptr<bool>(lifeToken)](bool confirmed) {
+                    if (alive.expired()) return;
                     if (!confirmed) return;
                     if (SmartHomeAPI::Instance().DeleteScene(id)) host.Note(TrF("Deleted the scene \"{0}\"", name));
                     if (editor->IsVisible() && editing.SceneId == id) CloseEditor();

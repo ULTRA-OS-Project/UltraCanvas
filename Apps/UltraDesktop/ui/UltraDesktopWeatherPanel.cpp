@@ -55,10 +55,6 @@ UltraDesktopWeatherPanel::~UltraDesktopWeatherPanel() {
     if (listener_) hub_.RemoveListener(listener_);
 }
 
-void UltraDesktopWeatherPanel::Later(std::function<void()> task) {
-    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
-}
-
 void UltraDesktopWeatherPanel::Build(UltraCanvasWindow& window) {
     const PanelPalette& colors = PanelColors();
     window.layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);

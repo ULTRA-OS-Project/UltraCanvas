@@ -21,6 +21,10 @@ namespace UltraCanvas {
     }
 
     UltraCanvasSplashScreen::~UltraCanvasSplashScreen() {
+        if (timeoutTimerId != InvalidTimerId) {
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(timeoutTimerId);
+            timeoutTimerId = InvalidTimerId;
+        }
         Close();
     }
 

@@ -192,6 +192,8 @@ private:
     int64_t                            clipboardClearAt_ = 0;
     int                                modalDepth_ = 0;
     int                                ticksSinceRestore_ = 0;   // see Tick()
+    // Expires with this: the answer of a dialog can come after it.
+    std::shared_ptr<bool>              alive_ = std::make_shared<bool>(true);
 
     static constexpr long kWindowWidth  = 720;
     static constexpr long kWindowHeight = 640;

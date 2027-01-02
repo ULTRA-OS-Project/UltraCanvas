@@ -1,0 +1,44 @@
+# Callbacks that hold an object they could outlive and are still to be changed,
+# recorded so CI can block *new* ones. Each line is
+# <path>::<kind>::<class>::<function>::<call>, with ` xN` where the function
+# makes that call N times.
+#
+# Let the callback ask whether the object is still there, or the destructor
+# take it off, and remove the line here. One whose object really cannot go
+# first says why beside it instead:
+#     // callback-lifetime-ok: <why the object is still there>
+#
+# Do not add to this file to silence a new finding. Regenerate with:
+#     python3 scripts/check_callback_lifetime.py --update-baseline
+Apps/ArtCreator/ArtCreatorWindow.cpp::timer::ArtCreatorWindow::OnPageDrop::StartTimer
+Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowAudio::eventCallback
+Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowInMediaViewer::eventCallback
+Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowInMediaViewer::onWindowClosed
+Apps/DemoApp/UltraCanvasAlbumExamples.cpp::window::AlbumPhotoViewer::ShowVideo::eventCallback
+Apps/DemoApp/UltraCanvasWYSIWYGExamples.cpp::answer::UltraCanvasDemoApplication::CreateWYSIWYGExamples::OpenFileDialog x2
+Apps/DemoApp/UltraCanvasWYSIWYGExamples.cpp::answer::UltraCanvasDemoApplication::CreateWYSIWYGExamples::SaveFileDialog
+Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp::task::UltraDesktopWidgetBoard::Later::PostToUIThread
+Apps/UltraOffice/UltraOfficePresentationHost.cpp::timer::PresentationHost::Present::StartTimer
+UltraCanvas/core/UltraCanvasAudioPlayerElement.cpp::answer::UltraCanvasAudioPlayerElement::ShowOpenDialog::OpenFileDialog
+UltraCanvas/core/UltraCanvasAudioRecorderElement.cpp::answer::UltraCanvasAudioRecorderElement::ShowSaveDialog::SaveFileDialog
+UltraCanvas/core/UltraCanvasColorPicker.cpp::window::UltraCanvasColorPicker::StartScreenPick::InstallEventFilter
+UltraCanvas/core/UltraCanvasDocumentNavigator.cpp::answer::UltraCanvasDocumentNavigator::ActivateEntry::ShowCommentsDialog
+UltraCanvas/core/UltraCanvasFilerWidget.cpp::window::UltraCanvasFilerWidget::InstallCompressKeyFilter::InstallEventFilter
+UltraCanvas/core/UltraCanvasImageViewer.cpp::window::UltraCanvasImageViewer::Show::eventCallback
+UltraCanvas/core/UltraCanvasLocalisationEditor.cpp::answer::UltraCanvasLocalisationEditor::MakeParts::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::OpenAttachment::Confirm x2
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::RepairVideo::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::SaveAttachment::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::SaveConverted::ShowConfirmation
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowAudioSaveDialog::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowConvertedSaveDialog::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowDrawingSaveDialog::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowImageSaveDialog::SaveFileDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowImageSaveDialog::ShowConfirmation
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowOpenDialog::OpenMultipleFilesDialog
+UltraCanvas/core/UltraCanvasMediaViewer.cpp::answer::UltraCanvasMediaViewer::ShowVideoSaveDialog::SaveFileDialog
+UltraCanvas/core/UltraCanvasScriptWindow.cpp::answer::UltraCanvasScriptWindow::Save::SaveFileDialog
+UltraCanvas/core/UltraCanvasScriptWindow.cpp::answer::UltraCanvasScriptWindow::TakeRecorded::ShowConfirmation
+UltraCanvas/core/UltraCanvasSettingsPageKit.cpp::window::UltraCanvasSettingsWindow::Create::onWindowClosed
+UltraCanvas/core/UltraCanvasVideoPlayerElement.cpp::answer::UltraCanvasVideoPlayerElement::ShowOpenDialog::OpenFileDialog
+UltraCanvas/core/UltraCanvasVideoRecorderElement.cpp::answer::UltraCanvasVideoRecorderElement::ShowSaveDialog::SaveFileDialog

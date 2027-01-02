@@ -27,6 +27,7 @@ UltraDesktopPopupPanel::~UltraDesktopPopupPanel() {
     if (window_) {
         window_->onWindowClosed = nullptr;
         window_->onWindowBlur = nullptr;
+        window_->UnInstallWindowEventFilter("popup-panel-keys");
         if (open_) window_->Close();
     }
 }
@@ -104,7 +105,8 @@ void UltraDesktopPopupPanel::Close() {
 void UltraDesktopPopupPanel::CloseSoon() {
     if (closing_ || !IsOpen()) return;
     closing_ = true;
-    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this](TimerId) {
+    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this, alive = alive_](TimerId) {
+        if (!*alive) return;
         closing_ = false;
         Close();
     });
@@ -134,6 +136,11 @@ void UltraDesktopPopupPanel::Warn(const std::string& text, std::function<void()>
             });
         },
         IsOpen() ? window_.get() : parent_);
+}
+
+void UltraDesktopPopupPanel::Later(std::function<void()> task) {
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([alive = alive_, task = std::move(task)]() { if (*alive) task(); });
 }
 
 bool UltraDesktopPopupPanel::OnKey(const UCEvent& event) {

@@ -157,18 +157,25 @@ AuthenticatorWindow::~AuthenticatorWindow() {
     // report on by now: the window may be gone.
     statusLabel_.reset();
     ClearClipboardIfOurs();
+    if (window_) {
+        window_->onWindowClosing = nullptr;
+        window_->onWindowMinimize = nullptr;
+        window_->UnInstallWindowEventFilter("auth-activity");
+    }
 }
 
 template <class Dialog>
 void AuthenticatorWindow::ShowTracked(const std::shared_ptr<Dialog>& dialog) {
     ++modalDepth_;
     auto previous = dialog->onResult;
-    dialog->onResult = [this, previous](DialogResult result) {
-        if (modalDepth_ > 0) --modalDepth_;
-        // Time spent in the dialog was not idleness, even though none of its
-        // input reached this window's filter.
-        NoteActivity();
-        if (previous) previous(result);
+    dialog->onResult = [this, alive = std::weak_ptr<bool>(alive_), previous](DialogResult result) {
+        if (!alive.expired()) {
+            if (modalDepth_ > 0) --modalDepth_;
+            // Time spent in the dialog was not idleness, even though none of
+            // its input reached this window's filter.
+            NoteActivity();
+        }
+        if (previous) previous(result);   // the dialog's own
     };
     dialog->ShowModal(window_.get());
 }
@@ -508,7 +515,8 @@ void AuthenticatorWindow::ShowLockScreen() {
         app_.RequestExit();
     };
     dialog->onForgot = [this]() { OpenRecoverVaultDialog(); };
-    dialog->onResult = [this](DialogResult result) {
+    dialog->onResult = [this, alive = std::weak_ptr<bool>(alive_)](DialogResult result) {
+        if (alive.expired()) return;
         lockDialog_.reset();
         if (result != DialogResult::OK) return;   // quit; the app is exiting
         locked_ = false;
@@ -940,7 +948,8 @@ void AuthenticatorWindow::RemoveAccount(const std::string& key) {
             "You will not be able to sign in with this account's codes again "
             "unless you still have its setup key or recovery codes.", key),
         Tr("Remove account"),
-        [this, key](bool confirmed) {
+        [this, key, alive = std::weak_ptr<bool>(alive_)](bool confirmed) {
+            if (alive.expired()) return;
             if (modalDepth_ > 0) --modalDepth_;
             NoteActivity();
             if (!confirmed) return;
@@ -1038,8 +1047,9 @@ void AuthenticatorWindow::OpenBackupDialog() {
         // The picker is a dialog too, as far as the auto-lock is concerned.
         ++modalDepth_;
         UltraCanvasFileLoader::SaveFileDialog(
-            opts, [this, masterCopy, passCopy](DialogResult result,
-                                               const std::string& path) {
+            opts, [this, masterCopy, passCopy, alive = std::weak_ptr<bool>(alive_)](
+                      DialogResult result, const std::string& path) {
+                if (alive.expired()) return;   // the two copies wipe themselves
                 if (modalDepth_ > 0) --modalDepth_;
                 NoteActivity();
                 if (result != DialogResult::OK || path.empty()) {
@@ -1081,8 +1091,9 @@ void AuthenticatorWindow::OpenRestoreDialog() {
 
         ++modalDepth_;
         UltraCanvasFileLoader::OpenFileDialog(
-            opts, [this, passCopy](DialogResult result,
-                                   const std::string& path) {
+            opts, [this, passCopy, alive = std::weak_ptr<bool>(alive_)](
+                      DialogResult result, const std::string& path) {
+                if (alive.expired()) return;   // the copy wipes itself
                 if (modalDepth_ > 0) --modalDepth_;
                 NoteActivity();
                 if (result != DialogResult::OK || path.empty()) {
@@ -1188,7 +1199,9 @@ void AuthenticatorWindow::OpenRecoverVaultDialog() {
         if (auto screen = lock.lock()) screen->CompleteUnlock();
         SetStatus(Tr("Recovered, with the new master password. Turn Recovery on again."));
     };
-    dialog->onResult = [this](DialogResult) { recoverDialog_.reset(); };
+    dialog->onResult = [this, alive = std::weak_ptr<bool>(alive_)](DialogResult) {
+        if (!alive.expired()) recoverDialog_.reset();
+    };
     dialog->CreateRecoverVaultDialog();
     recoverDialog_ = dialog;
     if (lockDialog_) dialog->ShowModal(lockDialog_.get());

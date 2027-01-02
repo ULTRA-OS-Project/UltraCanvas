@@ -403,10 +403,6 @@ void UltraDesktopBluetoothPanel::RestartTimer(unsigned intervalMs) {
     });
 }
 
-void UltraDesktopBluetoothPanel::Later(std::function<void()> task) {
-    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
-}
-
 void UltraDesktopBluetoothPanel::SetMessage(const std::string& text, bool error) {
     if (!message_) return;
     SetPanelMessage(*message_, text, error);

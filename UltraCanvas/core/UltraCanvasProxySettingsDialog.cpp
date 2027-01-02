@@ -485,8 +485,9 @@ namespace UltraCanvas {
         // The line is a child of the page the button is on: reached raw.
         UltraCanvasLabel* line = now.get();
         row->AddChild(MakeButton(id + "-change", Tr("Change"), 120, [line, parent]() {
-            ShowProxySettingsDialog(parent, [line](const ProxySettings& saved) {
-                line->SetText(DescribeProxySettings(saved));
+            ShowProxySettingsDialog(parent, [line, here = line->weak_from_this()](const ProxySettings& saved) {
+                // Saved either way; the page may have gone while the dialog was open.
+                if (!here.expired()) line->SetText(DescribeProxySettings(saved));
             });
         }));
         parts.body->AddChild(row);

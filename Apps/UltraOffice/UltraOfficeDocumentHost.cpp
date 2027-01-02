@@ -1168,7 +1168,8 @@ private:
             return;
         }
         UltraCanvasDialogManager::ShowInputDialog(Tr("The address the link opens"), Tr("Link"), "https://", InputType::Text,
-            [this, edit](DialogResult result, const std::string& target) {
+            [this, alive = std::weak_ptr<bool>(alive_), edit](DialogResult result, const std::string& target) {
+                if (alive.expired()) return;   // the tab was closed meanwhile
                 if (result != DialogResult::OK || target.empty()) return;
                 edit->SetLink(target);
                 Sync();
@@ -1199,13 +1200,16 @@ private:
         if (!now || edit->IsReadOnly()) return;
         const int frame = edit->GetSelectedChartFrame();
         ShowChartDataDialog(window_, *now,
-            [this, edit, frame](const RichChart& chart) {
+            [this, alive = std::weak_ptr<bool>(alive_), edit, frame](const RichChart& chart) {
+                if (alive.expired()) return;
                 if (edit->GetSelectedChartFrame() != frame && !edit->SelectChart(frame)) return;
                 edit->SetSelectedChart(chart);
                 Sync();
                 edit->SetFocus(true);
             },
-            [edit]() { edit->SetFocus(true); });
+            [alive = std::weak_ptr<bool>(alive_), edit]() {
+                if (!alive.expired()) edit->SetFocus(true);
+            });
     }
 
     void EditChartTitle() {
@@ -1213,7 +1217,8 @@ private:
         const RichChart* now = edit->GetSelectedChart();
         if (!now) return;
         UltraCanvasDialogManager::ShowInputDialog(Tr("The title over the chart (empty for none)"), Tr("Chart title"), now->title,
-            InputType::Text, [this, edit](DialogResult result, const std::string& title) {
+            InputType::Text, [this, alive = std::weak_ptr<bool>(alive_), edit](DialogResult result, const std::string& title) {
+                if (alive.expired()) return;
                 const RichChart* chosen = edit->GetSelectedChart();
                 if (result != DialogResult::OK || !chosen) return;
                 RichChart chart = *chosen;

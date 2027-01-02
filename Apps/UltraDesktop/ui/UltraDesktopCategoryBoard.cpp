@@ -826,7 +826,8 @@ void UltraDesktopCategoryBoard::DeleteCardFile(int cardId) {
     const bool trash = TrashAvailable();
     const std::string question = trash ? TrF("Move \"{0}\" to the {1}?", DisplayName(file), TrashDisplayName())
                                        : TrF("Delete \"{0}\" for good? It cannot be brought back.", DisplayName(file));
-    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Sticker board"), [this, cardId, file, trash](bool yes) {
+    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Sticker board"), [this, cardId, file, trash, here = weak_from_this()](bool yes) {
+        if (here.expired()) return;
         if (!yes) return;
         std::string error;
         bool gone = false;
@@ -852,7 +853,8 @@ void UltraDesktopCategoryBoard::DeleteNote(int cardId) {
     if (!card) return;
     const std::string question = card->title.empty() ? Tr("Delete this note?")
                                                      : TrF("Delete the note \"{0}\"?", card->title);
-    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Sticker board"), [this, cardId](bool yes) {
+    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Sticker board"), [this, cardId, here = weak_from_this()](bool yes) {
+        if (here.expired()) return;
         if (yes) RemoveCard(cardId);
     }, GetWindow());
 }

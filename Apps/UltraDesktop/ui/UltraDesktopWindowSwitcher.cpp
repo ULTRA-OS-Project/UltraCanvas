@@ -271,6 +271,7 @@ void UltraDesktopWindowSwitcher::Close() {
     ++generation_;
     HideThumbnails();
     if (window_) {
+        window_->UnInstallWindowEventFilter("window-switcher");
         window_->onFrameRendered = nullptr;
         window_->onWindowClosed = nullptr;
         window_->onWindowBlur = nullptr;
@@ -386,8 +387,8 @@ void UltraDesktopWindowSwitcher::Finish(bool choose) {
     // Not from inside the overview's own event: the window goes first, then
     // the choice is carried out.
     const uint64_t generation = generation_;
-    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this, generation, windowId](TimerId) {
-        if (generation != generation_) return;
+    UltraCanvasApplication::GetInstance()->StartTimer(1, false, [this, alive = std::weak_ptr<bool>(alive_), generation, windowId](TimerId) {
+        if (alive.expired() || generation != generation_) return;
         Close();
         if (windowId != 0 && onChoose) onChoose(windowId);
     });

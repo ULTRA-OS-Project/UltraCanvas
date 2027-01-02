@@ -356,7 +356,8 @@ void SettingsPage::ExportBackup() {
     options.defaultExtension = "db";
     options.saveSettingsButton = false;   // SQLite writes it, not a FileLoader writer
     options.parentWindow = host.DialogParent();
-    UltraCanvasFileLoader::SaveFileDialog(options, [this](DialogResult result, const std::string& path) {
+    UltraCanvasFileLoader::SaveFileDialog(options, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult result, const std::string& path) {
+        if (alive.expired()) return;
         if (result != DialogResult::OK || path.empty()) return;
         // The dialog asked before replacing; the export refuses a file that
         // exists, so the old one goes first.
@@ -393,7 +394,8 @@ void SettingsPage::ImportKnxGroupAddresses() {
         .SetParentWindow(host.DialogParent())
         .AddFilter(Tr("ETS group addresses and projects"), std::vector<std::string>{"csv", "xml", "knxproj"})
         .AddFilter(Tr("All files"), "*");
-    UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result, const std::string& path) {
+    UltraCanvasFileLoader::OpenFileDialog(options, [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult result, const std::string& path) {
+        if (alive.expired()) return;
         if (result != DialogResult::OK || path.empty()) return;
         auto& api = SmartHomeAPI::Instance();
         std::string why;

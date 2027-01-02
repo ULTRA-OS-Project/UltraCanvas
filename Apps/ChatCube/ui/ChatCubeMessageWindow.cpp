@@ -200,8 +200,8 @@ void ChatCubeMessageWindow::Build(UltraCanvasWindowBase* host) {
     bottom->AddChild(copy);
     save_ = MakeButton("cc-message-save", Tr("Save as Markdown\xE2\x80\xA6"), 170);
     save_->SetOnClick([this]() {
-        SaveMessageAsMarkdown(window_.get(), message_.text, [this](const std::string& status) {
-            if (!status_) return;
+        SaveMessageAsMarkdown(window_.get(), message_.text, [this, alive = std::weak_ptr<bool>(alive_)](const std::string& status) {
+            if (alive.expired() || !status_) return;
             status_->SetText(status);
             if (window_) window_->RequestRedraw();
         });

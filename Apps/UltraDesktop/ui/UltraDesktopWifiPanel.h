@@ -68,9 +68,6 @@ private:
     // Bring the password field, the `index`th row's, into the list's view.
     void ShowPasswordRow(int index);
     void SetMessage(const std::string& text, bool error);
-    // After the click that asked for it has finished: a row's own button
-    // must not be destroyed while its handler runs.
-    void Later(std::function<void()> task);
 
     std::function<void()> onChanged_;
     std::function<void()> openMonitor_;

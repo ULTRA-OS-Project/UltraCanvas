@@ -219,9 +219,12 @@ namespace UltraCanvas {
             text.assign(loaded.bytes.begin(), loaded.bytes.end());
             return true;
         };
-        auto writeText = [selectionPtr, fileName](const std::string& path, const std::string& text) {
+        auto writeText = [selectionPtr, fileName, here = selectionPtr->weak_from_this()](
+                const std::string& path, const std::string& text) {
             std::string error;
-            if (UltraCanvasFileLoader::SaveFile(path, std::vector<uint8_t>(text.begin(), text.end()), error)) {
+            const bool saved = UltraCanvasFileLoader::SaveFile(path, std::vector<uint8_t>(text.begin(), text.end()), error);
+            if (here.expired()) return;   // another page chosen with the dialog open
+            if (saved) {
                 selectionPtr->SetText(TrF("Saved {0}.", fileName(path)));
             } else {
                 selectionPtr->SetText(TrF("Could not write {0}: {1}", fileName(path), error));
@@ -237,7 +240,9 @@ namespace UltraCanvas {
                 .AddFilter(Tr("Ternary chart (*.json)"), "json")
                 .AddFilter(Tr("All files"), "*");
             UltraCanvasFileLoader::OpenFileDialog(opts,
-                    [chart, selectionPtr, readText, fileName](DialogResult result, const std::string& path) {
+                    [chart, selectionPtr, readText, fileName,
+                     here = selectionPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                if (here.expired()) return;   // another page chosen with the dialog open
                 if (result != DialogResult::OK || path.empty()) return;
                 std::string text, error;
                 if (!readText(path, text)) return;
@@ -276,7 +281,9 @@ namespace UltraCanvas {
                 .AddFilter(Tr("Comma-separated values (*.csv)"), "csv")
                 .AddFilter(Tr("All files"), "*");
             UltraCanvasFileLoader::OpenFileDialog(opts,
-                    [chart, selectionPtr, readText, fileName](DialogResult result, const std::string& path) {
+                    [chart, selectionPtr, readText, fileName,
+                     here = selectionPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                if (here.expired()) return;
                 if (result != DialogResult::OK || path.empty()) return;
                 std::string text, error;
                 if (!readText(path, text)) return;

@@ -378,7 +378,11 @@ namespace UltraCanvas {
         // phone starts the demo upright and turns it a moment later).
         if (auto* app = UltraCanvasApplication::GetInstance()) {
             auto said = std::make_shared<Rect2Di>(0, 0, 0, 0);
-            app->StartTimer(250, true, [this, app, said](TimerId id) {
+            app->StartTimer(250, true, [this, app, said, alive = std::weak_ptr<bool>(lifeToken)](TimerId id) {
+                if (alive.expired()) {
+                    app->StopTimer(id);
+                    return;
+                }
                 UltraCanvasUIElement* ok = infoWindow ? infoWindow->FindChildById("OkButton") : nullptr;
                 if (!ok) {
                     app->StopTimer(id);   // the window is closed

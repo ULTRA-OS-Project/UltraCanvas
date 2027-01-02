@@ -318,23 +318,27 @@ void UltraCanvasScriptWindow::ChooseScript(UltraCanvasWindowBase* parent, const 
         .AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
         .SetInitialDirectory(folder)
         .SetParentWindow(parent);
-    UltraCanvasFileLoader::OpenFileDialog(opts, [parent, onChosen](DialogResult r, const std::string& path) {
+    const auto asking = parent ? parent->weak_from_this() : std::weak_ptr<UltraCanvasUIElement>();
+    UltraCanvasFileLoader::OpenFileDialog(opts, [parent, asking, onChosen](DialogResult r, const std::string& path) {
         if (r != DialogResult::OK || path.empty()) return;
         std::string script, error;
         if (ReadScript(path, script, error)) onChosen(path, script);
-        else SayNotOpened(parent, path, error);
+        else SayNotOpened(asking.expired() ? nullptr : parent, path, error);
     });
 }
 
 void UltraCanvasScriptWindow::UnlessUnsaved(const std::function<void()>& act) {
     if (code->GetText().empty() || code->GetText() == savedText) { act(); return; }
     UltraCanvasDialogManager::ShowConfirmation(Tr("The script has unsaved changes. Discard them?"), Tr("Open Script"),
-                                               [act](bool yes) { if (yes) act(); }, this);
+                                               [act, still = std::weak_ptr<bool>(here)](bool yes) {
+        if (yes && !still.expired()) act();
+    }, this);
 }
 
 void UltraCanvasScriptWindow::Open() {
     UnlessUnsaved([this]() {
-        ChooseScript(this, options.folder, [this](const std::string& path, const std::string& script) {
+        ChooseScript(this, options.folder, [this, still = std::weak_ptr<bool>(here)](const std::string& path, const std::string& script) {
+            if (still.expired()) return;
             SetScript(script);
             SetFile(path);
         });
@@ -381,7 +385,9 @@ void UltraCanvasScriptWindow::ShowReference() {
     if (referenceWindow) { referenceWindow->RaiseAndFocus(); return; }
     if (!options.reference) return;
     referenceWindow = std::make_shared<ReferenceWindow>(options.reference(syntax));
-    referenceWindow->onWindowClosed = [this]() { referenceWindow.reset(); };
+    referenceWindow->onWindowClosed = [this, still = std::weak_ptr<bool>(here)]() {
+        if (!still.expired()) referenceWindow.reset();
+    };
     referenceWindow->Create();
     referenceWindow->SetTransientParent(this);
     referenceWindow->CenterOnParent(this);

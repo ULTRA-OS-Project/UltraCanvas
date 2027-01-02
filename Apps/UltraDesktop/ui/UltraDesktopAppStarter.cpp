@@ -260,6 +260,15 @@ UltraDesktopAppStarter::UltraDesktopAppStarter(Hooks hooks) : hooks_(std::move(h
 
 UltraDesktopAppStarter::~UltraDesktopAppStarter() {
     if (themeHandler_ != 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
+    // The window does not outlive what its elements call.
+    if (window_) {
+        window_->onWindowClosed = nullptr;
+        window_->onWindowResize = nullptr;
+        window_->UnInstallWindowEventFilter("appsDrag");
+        window_->UnInstallWindowEventFilter("appsDropIn");
+        window_->UnInstallWindowEventFilter("appsKeys");
+        if (open_) window_->Close();
+    }
 }
 
 void UltraDesktopAppStarter::Preload() {

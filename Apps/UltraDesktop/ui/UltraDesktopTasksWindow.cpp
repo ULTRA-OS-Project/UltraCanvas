@@ -117,6 +117,11 @@ UltraDesktopTasksWindow::~UltraDesktopTasksWindow() {
     if (timer_ != 0) {
         if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(timer_);
     }
+    // The window does not outlive what its elements call.
+    if (window_) {
+        window_->onWindowClosed = nullptr;
+        if (open_) window_->Close();
+    }
 }
 
 void UltraDesktopTasksWindow::Open(UltraCanvasWindowBase* over) {
@@ -459,8 +464,8 @@ void UltraDesktopTasksWindow::KillTask(uint64_t id, const std::string& title) {
         TrF("End \"{0}\" at once?\n\nThe program is not asked to close: anything unsaved in it is lost. "
             "Use Close to let it save first.", title),
         Tr("Kill task"),
-        [this, id](bool confirmed) {
-            if (!confirmed) return;
+        [this, alive = std::weak_ptr<bool>(alive_), id](bool confirmed) {
+            if (!confirmed || alive.expired()) return;
             std::string error;
             if (!UltraCanvasDesktopShell::KillWindowProcess(id, &error)) {
                 UltraCanvasAlert::Error(TrF("The program was not ended: {0}", error), Tr("Kill task"), nullptr, window_.get());

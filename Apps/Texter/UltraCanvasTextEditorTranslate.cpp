@@ -52,7 +52,8 @@ void UltraCanvasTextEditor::OnEditTranslateSelection() {
     UltraCanvasDialogManager::ShowInputDialog(
         Tr("Translate into (a language code such as en, de, fr or pt-BR):"),
         Tr("Translate Selection"), lastTranslateLanguage, InputType::Text,
-        [this, selected](DialogResult result, const std::string& language) {
+        [this, selected, here = weak_from_this()](DialogResult result, const std::string& language) {
+            if (here.expired()) return;
             if (result != DialogResult::OK || language.empty()) return;
             lastTranslateLanguage = language;
             TranslateSelection(selected, language);
@@ -66,9 +67,9 @@ void UltraCanvasTextEditor::TranslateSelection(const std::string& text, const st
     if (statusLabel) statusLabel->SetText(TrF("Translating into {0}...", language));
 
     // The provider call runs off the UI thread; the result comes back
-    // through the event loop. `this` outlives the thread: the editor is the
-    // application's window and lives until the application ends.
-    std::thread worker([this, text, language]() {
+    // through the event loop, to an editor that may have closed meanwhile:
+    // the thread itself does not touch it.
+    std::thread worker([this, here = weak_from_this(), text, language]() {
         UltraAI::TranslatorConfig cfg;          // empty providerId: local first
         UltraAI::Error createError;
         std::unique_ptr<UltraAI::ITranslator> translator = UltraAI::CreateTranslator(cfg, &createError);
@@ -86,12 +87,15 @@ void UltraCanvasTextEditor::TranslateSelection(const std::string& text, const st
             req.preserveFormatting = true;
             resp = translator->Translate(req);
         }
-        auto deliver = [this, text, language, resp]() {
+        auto deliver = [this, here, text, language, resp]() {
+            if (here.expired()) return;
             translating = false;
             if (UltraAI::UltraAILocalModelDialog::NeedsInstall(resp.error)) {
                 if (statusLabel) statusLabel->SetText(Tr("Translation needs a model on this computer."));
                 UltraAI::UltraAILocalModelDialog::Show(GetWindow(), Tr("Translation"), "textllm", "",
-                    [this, text, language](const std::string&) { TranslateSelection(text, language); });
+                    [this, here, text, language](const std::string&) {
+                        if (!here.expired()) TranslateSelection(text, language);
+                    });
                 return;
             }
             if (!resp.error.IsOk() || resp.results.empty()) {
@@ -115,7 +119,6 @@ void UltraCanvasTextEditor::TranslateSelection(const std::string& text, const st
         };
         auto* app = UltraCanvasApplicationBase::GetCurrent();
         if (app) app->PostToUIThread(std::move(deliver));
-        else deliver();
     });
     worker.detach();
 }

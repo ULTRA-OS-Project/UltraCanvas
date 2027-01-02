@@ -184,8 +184,14 @@ Page* EditorWindow::CurrentPageMutable() {
 }
 
 void EditorWindow::Later(std::function<void()> task) {
-    if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(task));
-    else task();
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) {
+        task();
+        return;
+    }
+    app->PostToUIThread([alive = std::weak_ptr<bool>(alive), task = std::move(task)]() {
+        if (!alive.expired()) task();
+    });
 }
 
 void EditorWindow::SetStatus(const std::string& text) {
@@ -659,7 +665,8 @@ void EditorWindow::BeginTextEdit(int binding) {
             std::shared_ptr<UltraCanvasWindow> window = windowRef.lock();
             UltraCanvasDialogManager::ShowInputDialog(
                 Tr("The link's address (https://..., or a page's path such as /about/)"), Tr("Link"), "https://", InputType::Text,
-                [this, rich](DialogResult result, const std::string& target) {
+                [this, alive = std::weak_ptr<bool>(alive), rich](DialogResult result, const std::string& target) {
+                    if (alive.expired()) return;
                     if (result != DialogResult::OK || target.empty() || !editRich || editRich.get() != rich) return;
                     rich->SetLink(target);
                     SyncRichToolbar();

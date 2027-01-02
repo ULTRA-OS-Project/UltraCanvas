@@ -493,6 +493,7 @@ Claude Code never has to ask.
 cmake --build build --parallel                # it still builds
 python3 scripts/check_ui_reuse.py --strict    # no hand-painted controls
 python3 scripts/check_callback_cycles.py      # no shared_ptr cycles in callbacks
+python3 scripts/check_callback_lifetime.py    # no callback left behind by an object that is gone
 python3 scripts/check_path_string.py          # UTF-8 paths only
 python3 scripts/check_locale_numbers.py       # dot-decimal in file formats
 python3 scripts/check_platform_names.py       # no Win32 A/W, X11 or Objective-C name collisions

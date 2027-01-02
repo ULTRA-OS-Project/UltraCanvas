@@ -215,6 +215,16 @@ jobs:
         if: *ran
         run: python3 scripts/check_callback_cycles.py --strict
 
+      # The other way a callback goes wrong: it is left with a dialog, a timer,
+      # the UI thread's queue or a window, and runs after the object it points
+      # at is gone.
+      - name: Callbacks that outlive their object - self-test (check_callback_lifetime.py)
+        if: *ran
+        run: python3 scripts/check_callback_lifetime.py --self-test
+      - name: Callbacks that outlive their object (check_callback_lifetime.py)
+        if: *ran
+        run: python3 scripts/check_callback_lifetime.py --strict
+
       # --- was label-identifiers.yml ----------------------------------------
       - name: Label identifiers (check_label_identifiers.py)
         if: *ran

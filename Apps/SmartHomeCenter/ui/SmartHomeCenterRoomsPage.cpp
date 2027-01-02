@@ -259,7 +259,8 @@ std::string RoomsPage::Subtitle() const {
 void RoomsPage::AddRoom() {
     UltraCanvasDialogManager::ShowInputDialog(
         Tr("Name of the new room"), Tr("Add room"), "", InputType::Text,
-        [this](DialogResult result, const std::string& text) {
+        [this, alive = std::weak_ptr<bool>(lifeToken)](DialogResult result, const std::string& text) {
+            if (alive.expired()) return;
             if (result != DialogResult::OK || text.empty()) return;
             std::string id;
             if (!SmartHomeAPI::Instance().CreateRoom({"", text, "", "", 0}, &id)) {
@@ -281,7 +282,8 @@ void RoomsPage::RenameRoom() {
     const std::string old = room.Name;
     UltraCanvasDialogManager::ShowInputDialog(
         TrF("New name for \"{0}\"", old), Tr("Rename room"), old, InputType::Text,
-        [this, room, old](DialogResult result, const std::string& text) mutable {
+        [this, room, old, alive = std::weak_ptr<bool>(lifeToken)](DialogResult result, const std::string& text) mutable {
+            if (alive.expired()) return;
             if (result != DialogResult::OK || text.empty() || text == old) return;
             room.Name = text;
             if (!SmartHomeAPI::Instance().UpdateRoom(room)) {
@@ -305,7 +307,8 @@ void RoomsPage::DeleteRoom() {
         : TrF("Delete the room \"{0}\"?", room.Name) + " " +
               TrN("Its {n} device stays, in no room.", "Its {n} devices stay, in no room.",
                   static_cast<long long>(members));
-    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Delete room"), [this, room](bool confirmed) {
+    UltraCanvasDialogManager::ShowConfirmation(question, Tr("Delete room"), [this, room, alive = std::weak_ptr<bool>(lifeToken)](bool confirmed) {
+        if (alive.expired()) return;
         if (!confirmed) return;
         if (SmartHomeAPI::Instance().DeleteRoom(room.RoomId)) host.Note(TrF("Deleted the room \"{0}\"", room.Name));
         selectedRoom.clear();

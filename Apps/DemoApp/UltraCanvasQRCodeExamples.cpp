@@ -535,7 +535,9 @@ namespace UltraCanvas {
                                        styleFromIndex, baseName]() {
                     UltraCanvasFileLoader::OpenFileDialog(ImageOpenFilters(Tr("Choose a logo")),
                         [qrPtr, statusPtr, thumbPtr, nameLblPtr, zoomPtr, marginPtr, stylePtr,
-                         styleFromIndex, baseName](DialogResult result, const std::string& path) {
+                         styleFromIndex, baseName,
+                         here = statusPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                        if (here.expired()) return;   // another page chosen with the dialog open
                         if (result != DialogResult::OK || path.empty()) return;
                         auto img = UCImage::Get(path);
                         if (!img || !img->IsValid()) {
@@ -577,7 +579,8 @@ namespace UltraCanvas {
                     UltraCanvasFileLoader::AddImageSaveTypes(opts);
                     opts.AddFilter(Tr("SVG image"), "svg");
                     UltraCanvasFileLoader::SaveFileDialog(opts,
-                        [qrPtr, statusPtr](DialogResult result, const std::string& path) {
+                        [qrPtr, statusPtr, here = statusPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                        if (here.expired()) return;
                         if (result != DialogResult::OK || path.empty()) return;
                         std::string ext = PathToUtf8(PathFromUtf8(path).extension());
                         std::transform(ext.begin(), ext.end(), ext.begin(),
@@ -661,7 +664,9 @@ namespace UltraCanvas {
 
             openBtn->SetOnClick([previewPtr, resultsPtr, statusPtr]() {
                 UltraCanvasFileLoader::OpenFileDialog(ImageOpenFilters(Tr("Open image to scan")),
-                    [previewPtr, resultsPtr, statusPtr](DialogResult result, const std::string& path) {
+                    [previewPtr, resultsPtr, statusPtr,
+                     here = statusPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                    if (here.expired()) return;   // another page chosen with the dialog open
                     if (result != DialogResult::OK || path.empty()) return;
 
                     previewPtr->LoadFromFile(path);

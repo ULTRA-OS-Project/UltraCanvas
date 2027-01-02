@@ -93,9 +93,21 @@ public:
 `scripts/check_callback_cycles.py` finds the wrong form; CI runs it on every
 pull request.
 
-When a callback can outlive the element it touches (work posted from a
-thread, a timer, a network reply), capture a `std::weak_ptr` and lock it, or
-cancel the work when the element goes away.
+When a callback can outlive the element it touches (the answer of a dialog,
+work posted from a thread, a timer, a network reply), capture a
+`std::weak_ptr` and ask it first, or cancel the work when the element goes
+away:
+
+```cpp
+UltraCanvasFileLoader::OpenFileDialog(options,
+    [this, here = weak_from_this()](DialogResult result, const std::string& path) {
+        if (here.expired()) return;      // closed with the dialog still open
+        if (result == DialogResult::OK) Load(path);
+    });
+```
+
+`scripts/check_callback_lifetime.py` finds the ones that do not ask; CI runs
+it on every pull request.
 
 ## Events
 

@@ -969,7 +969,9 @@ namespace UltraCanvas {
                 options.SetTitle(Tr("Save Document As")).SetDefaultFileName("multilingual.odt");
                 UltraCanvasFileLoader::AddTextDocumentSaveTypes(options);
                 UltraCanvasFileLoader::SaveFileDialog(options,
-                    [editor, statusLabel](DialogResult result, const std::string& path) {
+                    [editor, statusLabel,
+                     here = editor->weak_from_this()](DialogResult result, const std::string& path) {
+                        if (here.expired()) return;   // another page chosen with the dialog open
                         if (result != DialogResult::OK || path.empty()) return;
                         std::string error;
                         if (!UltraCanvasFileLoader::SaveTextDocument(*editor->GetDocument(), path, error)) {

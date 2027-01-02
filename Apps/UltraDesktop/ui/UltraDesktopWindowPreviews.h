@@ -109,6 +109,8 @@ private:
     // dropped: each Show starts a new generation.
     uint64_t generation_ = 0;
     bool picturesPlaced_ = false;
+    // Expires with the strip: a timer it started can run out after it.
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     std::unique_ptr<UltraDesktopPanelWork> work_;
 };
 

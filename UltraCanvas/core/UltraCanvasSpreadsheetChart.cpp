@@ -1828,7 +1828,8 @@ void UltraCanvasSpreadsheet::ShowChartPropertiesDialog(int index) {
         const SpreadsheetSheet* gallerySheet = sheet;
         UltraCanvasWindowBase* window = GetWindow();
         type->onClick = [answers, button, data, gallerySheet, window]() {
-            ShowSpreadsheetChartGallery(*gallerySheet, data, answers->choice, [answers, button](size_t chosen) {
+            ShowSpreadsheetChartGallery(*gallerySheet, data, answers->choice, [answers, button, here = button->weak_from_this()](size_t chosen) {
+                if (here.expired()) return;   // the properties closed meanwhile
                 answers->choice = static_cast<int>(chosen);
                 button->SetText(SpreadsheetChartTypeName(chosen));
             }, window);

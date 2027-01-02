@@ -364,10 +364,12 @@ namespace UltraCanvas {
             return true;
         };
         // `saved` is the whole sentence shown on success, "{0}" the file's name.
-        auto writeText = [selectionPtr, fileName](const std::string& path, const std::string& text,
-                                                  const std::string& saved) {
+        auto writeText = [selectionPtr, fileName, here = selectionPtr->weak_from_this()](
+                const std::string& path, const std::string& text, const std::string& saved) {
             std::string error;
-            if (UltraCanvasFileLoader::SaveFile(path, std::vector<uint8_t>(text.begin(), text.end()), error)) {
+            const bool written = UltraCanvasFileLoader::SaveFile(path, std::vector<uint8_t>(text.begin(), text.end()), error);
+            if (here.expired()) return;   // another page chosen with the dialog open
+            if (written) {
                 selectionPtr->SetText(LocalisationDetail::Substitute(saved, {fileName(path)}));
             } else {
                 selectionPtr->SetText(TrF("Could not write {0}: {1}", fileName(path), error));
@@ -382,7 +384,9 @@ namespace UltraCanvas {
                 .AddFilter(Tr("Performance matrix (*.json)"), "json")
                 .AddFilter(Tr("All files"), "*");
             UltraCanvasFileLoader::OpenFileDialog(opts,
-                    [matrixPtrs, tabsPtr, selectionPtr, readText, fileName](DialogResult result, const std::string& path) {
+                    [matrixPtrs, tabsPtr, selectionPtr, readText, fileName,
+                     here = selectionPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                if (here.expired()) return;   // another page chosen with the dialog open
                 if (result != DialogResult::OK || path.empty()) return;
                 std::string text, error;
                 if (!readText(path, text)) return;
@@ -426,7 +430,9 @@ namespace UltraCanvas {
                 .AddFilter(Tr("Comma-separated values (*.csv)"), "csv")
                 .AddFilter(Tr("All files"), "*");
             UltraCanvasFileLoader::OpenFileDialog(opts,
-                    [matrix, selectionPtr, readText, fileName](DialogResult result, const std::string& path) {
+                    [matrix, selectionPtr, readText, fileName,
+                     here = selectionPtr->weak_from_this()](DialogResult result, const std::string& path) {
+                if (here.expired()) return;
                 if (result != DialogResult::OK || path.empty()) return;
                 std::string text, error;
                 if (!readText(path, text)) return;
