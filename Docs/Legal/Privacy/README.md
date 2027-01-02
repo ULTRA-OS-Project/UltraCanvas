@@ -33,6 +33,8 @@ every statement in it is true of both.
 | `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.5, same |
 | `ChatCube.md` | ChatCube and its relay, English | draft 0.2, needs the bracketed items and legal review; the open questions are in [`../Terms/README.md`](../Terms/README.md) |
 | `ChatCube.de.md` | ChatCube and its relay, German | draft 0.2, same |
+| `UltraTexter.md` | UltraTexter, English - the editor, which needs no server; Translate Selection and printing are the two functions that can use the network | draft 0.1, needs the bracketed item (the address of its page on ultraos.eu) and legal review |
+| `UltraTexter.de.md` | UltraTexter, German | draft 0.1, same |
 | `UltraPress.md` | UltraPress, English - the program of 0.8, which contacts the web host the user configures and nothing else | draft 0.5, needs the bracketed items and legal review; the German version and the server-tier sections follow with the features |
 | `UltraVerify.md` | UltraVerify, English - a hosted service, the checks of organisations (the portal's `verify/`) | draft 0.1, needs the bracketed items and legal review before the service is switched on; the open questions are L1, L3, L4, L7 and L10 in [`UltraVerifyDesignProposal.md`](../../Research/UltraVerifyDesignProposal.md) |
 | `UltraVerify.de.md` | UltraVerify, German | draft 0.1, same |

@@ -7,6 +7,11 @@ file is `Texter` (`Texter.exe`, `Texter.app`); the window title shows
 
 This app versions itself: [`Docs/Texter/CHANGELOG.md`](../../Docs/Texter/CHANGELOG.md).
 
+What it stores and whom it contacts is declared in
+[`Docs/Legal/Privacy/UltraTexter.md`](../../Docs/Legal/Privacy/UltraTexter.md)
+(and `UltraTexter.de.md`); a change that adds a network connection, a stored
+file or a setting for either updates both in the same pull request.
+
 ## What it does
 
 - **Tabs and windows.** Many files in tabs, *New Window* / *Open in New

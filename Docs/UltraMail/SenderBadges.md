@@ -64,9 +64,9 @@ deleted — UltraMail labels, the reader decides.
 ## 2. The known-sender registry
 
 `Apps/UltraMail/engine/UltraMailSenderBrands.{h,cpp}` holds the lookups and
-`UltraMailSenderBrandTable.cpp` the curated table: about 400 services, with 600
-of their own domains. They are the services whose mail an inbox actually
-carries **and** the brands phishing mail most often dresses up as, because the
+`UltraMailSenderBrandTable.cpp` the curated table: about 400 services, with 700
+of their own domains (404 and 724 on 2 January 2027). They are the services
+whose mail an inbox actually carries **and** the brands phishing mail most often dresses up as, because the
 content scan (section 5) asks the same table "this mail says it is Coinbase -
 is it from Coinbase?". Each entry has an id, a display name, the site's own
 favicon URL, a brand colour and a category:
