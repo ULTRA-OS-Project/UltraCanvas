@@ -72,6 +72,9 @@ std::string HuggingFaceTreeUrl(const std::string& repo, const std::string& revis
                                const std::string& folder = {});
 // Whether a file is a vision projector: marked as one, or named "mmproj...".
 bool IsProjectorFile(const LocalModelFile& file);
+// Whether a file goes with the model rather than being it: a projector, or a
+// file with a role (a picture model's text encoder, its VAE).
+bool IsPartFile(const LocalModelFile& file);
 
 // ===== Catalogue sources =====
 
@@ -108,7 +111,7 @@ bool ParseCatalogueSourceDocument(const std::string& text, const CatalogueSource
                                   std::string& outError);
 // The engine arguments a third party's catalogue may set: --ctx-size N,
 // --pooling <word>, --embeddings, --jinja, --parallel N, --batch-size N,
-// --ubatch-size N, --reasoning-format <word>, --reasoning <word>
+// --ubatch-size N, --steps N, --cfg-scale N, --reasoning-format <word>, --reasoning <word>
 // (on / off / auto: a model's thinking step) and --reasoning-effort <word>
 // (low / medium / high ...: how long it thinks). Everything else is
 // dropped: an engine also takes arguments that name files to read and
@@ -191,12 +194,17 @@ inline constexpr const char* kWhisperInferencePath = "/v1/audio/transcriptions";
 // The whole command line for an engine start, without the executable:
 // llama-server's (the runtime key, the offload, --alias, --mmproj,
 // --embeddings) or whisper-server's (the model, the inference path,
-// --language auto, the threads); then the engine's and the model's own
-// arguments.
+// --language auto, the threads) or sd-server's (the runtime key, the model or
+// its parts, the threads, no note of prompt and paths inside a picture); then
+// the engine's and the model's own arguments.
 std::vector<std::string> BuildEngineArgs(const EngineInfo& engine, const LocalModelInfo& model,
                                          const std::string& accelerator, int port,
                                          const std::string& apiKeyFileUtf8,
                                          const HardwareProfile& hardware);
+// What a running engine answers with 200 once it is up: "/health", which
+// llama-server and whisper-server give to anybody; sd-server has no such
+// path and answers nothing without the key.
+std::string EngineHealthPath(const std::string& engineId);
 // Bundle folder name: "<version>-<platform>-<accelerator>".
 std::string BundleFolderName(const EngineBundleInfo& bundle);
 // "linux-x64" and the rest from the macros of this build.
@@ -240,7 +248,8 @@ std::string ModelFolderName(const std::string& modelId);
 bool ReadWholeFile(const std::filesystem::path& path, std::string& out);
 bool WriteFileAtomic(const std::filesystem::path& path, const std::string& content,
                      std::string& outError);
-// Bytes under a folder, recursively.
+// Bytes under a folder, recursively; a file linked into several folders (one
+// two models share) counts for its part in each.
 uint64_t FolderSizeBytes(const std::filesystem::path& folder);
 // Seconds since the epoch.
 int64_t NowUnix();

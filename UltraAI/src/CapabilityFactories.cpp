@@ -56,6 +56,9 @@
 #ifdef ULTRAAI_HAS_COMFYUI_ADAPTER
 #include "UltraAIComfyUI.h"
 #endif
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+#include "UltraAIStableDiffusionCpp.h"
+#endif
 #ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
 #include "UltraAIMoonshine.h"
 #endif
@@ -309,6 +312,24 @@ Registry<IImageGen, ImageGenConfig>& ImgReg() {
             if (!r.providers.count("mock")) {
                 r.providers["mock"] = [](const ImageGenConfig&, Error*) {
                     return CreateMockImageGen();
+                };
+            }
+#endif
+#ifdef ULTRAAI_HAS_LOCAL_ADAPTER
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+            if (!r.providers.count("local")) {
+                r.providers["local"] = [](const ImageGenConfig& cfg,
+                                          Error* err) {
+                    return CreateLocalImageGen(cfg, err);
+                };
+            }
+#endif
+#endif
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+            if (!r.providers.count("stable-diffusion-cpp")) {
+                r.providers["stable-diffusion-cpp"] = [](const ImageGenConfig& cfg,
+                                                         Error* err) {
+                    return CreateStableDiffusionCppImageGen(cfg, err);
                 };
             }
 #endif

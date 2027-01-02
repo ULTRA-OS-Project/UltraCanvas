@@ -84,6 +84,7 @@ bool ParseModel(const json& m, LocalModelInfo& out, std::string& outError) {
             file.sha256    = Str(f, "sha256");
             file.sizeBytes = U64(f, "size");
             file.projector = BoolOf(f, "projector");
+            file.role      = Str(f, "role");
             if (file.name.empty()) {
                 outError = "model \"" + out.id + "\" has a file without a \"name\"";
                 return false;
@@ -135,6 +136,7 @@ json ModelToJson(const LocalModelInfo& m) {
         if (!f.sha256.empty()) fj["sha256"] = f.sha256;
         if (f.sizeBytes) fj["size"] = f.sizeBytes;
         if (f.projector) fj["projector"] = true;
+        if (!f.role.empty()) fj["role"] = f.role;
         files.push_back(std::move(fj));
     }
     j["files"] = std::move(files);

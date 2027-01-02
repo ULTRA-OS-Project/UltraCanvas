@@ -18,12 +18,12 @@ using namespace UltraCanvas;
 namespace {
 
 constexpr long kWidth   = 540;
-constexpr long kHeight  = 352;
+constexpr long kHeight  = 372;
 constexpr long kMargin  = 20;
 // The modal keeps a margin of its own inside the window, and the bottom
-// ~80 px are its button bar: the content stays clear of both.
+// ~90 px are its button bar: the content stays clear of both.
 constexpr long kInner   = kWidth - 2 * kMargin - 24;
-constexpr long kButtonY = kHeight - 112;
+constexpr long kButtonY = kHeight - 132;
 constexpr float kFont   = 10.0f;
 
 // The one open dialog, kept alive until it closes; the modal keeps the
@@ -126,6 +126,7 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
                       serviceName_ + " needs " +
                           (capability_ == "embeddings"     ? "an embedding"
                            : capability_ == "speechtotext" ? "a speech-to-text"
+                           : capability_ == "imagegen"     ? "a picture"
                                                            : "a language") +
                           " model on this computer.", false);
     title->SetFontWeight(FontWeight::Bold);
@@ -134,8 +135,10 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
     y += 28;
 
     AddDialogElement(Text("lm-intro", kMargin, y, kInner, 34,
-        "Nothing is installed yet. UltraAI can download one now; it runs on this "
-        "computer and nothing you type leaves it.", true));
+        choices_.empty()
+            ? "Nothing is installed, and the catalogue has no model that runs on this computer."
+            : "Nothing is installed yet. UltraAI can download one now; it runs on this "
+              "computer and nothing you type leaves it.", true));
     y += 42;
 
     AddDialogElement(Text("lm-pick-lbl", kMargin, y + 4, 60, 20, "Model", false));
@@ -208,9 +211,10 @@ void UltraAILocalModelDialog::OnChoiceChanged() {
     if (!details_ || !picker_) return;
     const int index = picker_->GetSelectedIndex();
     if (index < 0 || index >= static_cast<int>(choices_.size())) {
-        details_->SetText(choices_.empty()
-            ? "Add a GGUF of your own, or a Hugging Face file, on UltraAI's Local models settings page."
-            : "");
+        // A picture model is several files: none that one could add by hand.
+        details_->SetText(!choices_.empty() ? ""
+            : capability_ == "imagegen"     ? "Pictures can be made with another service: a cloud service or a ComfyUI of your own."
+            : "Add a GGUF of your own, or a Hugging Face file, on UltraAI's Local models settings page.");
         return;
     }
     const LocalModelInfo& m = choices_[static_cast<size_t>(index)];
@@ -219,6 +223,7 @@ void UltraAILocalModelDialog::OnChoiceChanged() {
     if (LocalRuntime::Instance().ChooseBundle(m.engineId, bundle) && !bundle.installed) {
         engine = " Also downloads the " + m.engineId + " engine (" + Bytes(bundle.sizeBytes) + ").";
     }
+    if (m.sharedBytes) engine += " " + Bytes(m.sharedBytes) + " of the model is here already, from another one.";
     details_->SetText((m.license.empty() ? "" : "Licence: " + m.license + ". ") +
                       (m.description.empty() ? "" : m.description + " ") + engine);
     details_->RequestRedraw();
@@ -263,6 +268,7 @@ void UltraAILocalModelDialog::OnDownload() {
         s.policy = DownloadPolicy::Automatic;
         rt.SetSettings(s);
     }
+    OnChoiceChanged();   // the model's text again, after a failure's
     if (downloadButton_) { downloadButton_->SetDisabled(true); downloadButton_->SetText("Downloading..."); }
     if (notNowButton_) notNowButton_->SetText("Cancel");
     if (picker_) picker_->SetDisabled(true);
@@ -281,10 +287,12 @@ void UltraAILocalModelDialog::OnDownload() {
                 case InstallProgress::State::Failed:
                     activeJobId_.clear();
                     if (progressLabel_) {
-                        progressLabel_->SetText("Failed: " + p.error);
+                        progressLabel_->SetText("The download failed.");
                         progressLabel_->SetVisible(true);
                         progressLabel_->RequestRedraw();
                     }
+                    // Why, where there is room for an address and a reason.
+                    if (details_) { details_->SetText(p.error); details_->RequestRedraw(); }
                     if (progressBar_) progressBar_->SetVisible(false);
                     if (downloadButton_) { downloadButton_->SetDisabled(false); downloadButton_->SetText("Try again"); }
                     if (notNowButton_) notNowButton_->SetText("Not now");
