@@ -2,11 +2,11 @@
   "@language": "en",
   "@inherited": [
     "Cancel",
+    "Cancelling…",
     "Refresh",
     "Remove"
   ],
   "Account: {0}": "Account: {0}",
-  "Cancelling…": "Cancelling…",
   "Choose a recovery key first": "Choose a recovery key first",
   "Continue in your browser": "Continue in your browser",
   "Create an account": "Create an account",

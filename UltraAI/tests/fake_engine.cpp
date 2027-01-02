@@ -25,6 +25,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -32,6 +33,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if defined(_WIN32)
@@ -116,6 +118,22 @@ void Respond(SocketHandle s, int status, const std::string& body) {
         if (n <= 0) return;
         sent += static_cast<size_t>(n);
     }
+}
+
+// A file that does not arrive whole while a test waits for it: /endless comes
+// slowly and is a gigabyte long, /silent stops after its first bytes. Both end
+// when the other side hangs up.
+void SendFile(SocketHandle s, bool silent) {
+    const std::string head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                             "Content-Length: 1073741824\r\nConnection: close\r\n\r\n";
+    const std::string block(64 * 1024, 'x');
+    bool open = send(s, head.data(), static_cast<int>(head.size()), 0) > 0;
+    for (int i = 0; open && i < (silent ? 1 : 16384); ++i) {
+        open = send(s, block.data(), static_cast<int>(block.size()), 0) > 0;
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    char byte;
+    while (open && recv(s, &byte, 1, 0) > 0) {}
 }
 
 // A picture of one point, as the engine would send it.
@@ -254,6 +272,8 @@ int main(int argc, char** argv) {
         if (ReadRequest(client, req)) {
             if (!pictures && (req.path == "/health" || req.path == "/v1/health")) {
                 Respond(client, 200, R"({"status":"ok"})");
+            } else if (req.path == "/endless" || req.path == "/silent") {
+                SendFile(client, req.path == "/silent");
             } else if (!apiKey.empty() && req.Header("authorization") != "Bearer " + apiKey) {
                 Respond(client, 401, R"({"error":{"message":"Invalid API Key","type":"authentication_error","code":401}})");
             } else if (pictures && req.path.rfind("/sdcpp/v1/", 0) == 0) {

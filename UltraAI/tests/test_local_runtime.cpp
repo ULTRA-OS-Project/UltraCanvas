@@ -38,6 +38,7 @@
 #include "VirtualFS/VirtualFS.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -45,6 +46,7 @@
 #include <iostream>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -779,6 +781,49 @@ void TestInstall() {
     rt.SetSettings(s);
     LocalRuntime again(fx.Options(false));
     EXPECT_TRUE(again.GetSettings().policy == DownloadPolicy::Automatic);
+}
+
+// A download that is called off ends then, not when the file is whole: while
+// its bytes come, while the server says nothing, and when the program closes.
+// What has arrived stays, so the next try goes on from there.
+void TestCancelDownload() {
+#ifdef ULTRAAI_HAS_ULTRANET
+    Fixture fx("cancel");
+    LocalRuntime server(fx.Options(/*overrideEngine=*/true));
+    EngineEndpoint files;
+    EXPECT_TRUE(server.Ensure("tiny", files, true).IsOk());
+    for (const std::string round : {"endless", "silent", "closed"}) {
+        LocalRuntimeOptions options = fx.Options(true);
+        const fs::path folder = fx.root / PathFromUtf8("runtime-" + round);
+        options.rootFolder    = PathToUtf8(folder);
+        options.fetch         = nullptr;            // the real one, over UltraNet
+        options.catalogueJson = TestCatalogueJson(files.baseUrl + (round == "silent" ? "/silent" : "/endless"), std::string(64, '0'), 1ull << 30);
+        std::atomic<InstallProgress::State> state{InstallProgress::State::Queued};
+        auto rt = std::make_unique<LocalRuntime>(options);
+        auto arrived = [&folder] {
+            std::error_code ec;
+            for (const auto& entry : fs::recursive_directory_iterator(folder, ec)) {
+                if (entry.path().extension() == ".part") return fs::file_size(entry.path(), ec) > 0;
+            }
+            return false;
+        };
+        const std::string job = rt->InstallModel("tiny", [&state](const InstallProgress& p) { state = p.state; });
+        for (int i = 0; i < 1000 && !arrived(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        EXPECT_TRUE(arrived());
+        EXPECT_TRUE(state == InstallProgress::State::Downloading);
+        const auto asked = std::chrono::steady_clock::now();
+        if (round == "closed") {
+            rt.reset();
+        } else {
+            rt->Cancel(job);
+            rt->WaitForJobs();
+        }
+        EXPECT_TRUE(std::chrono::steady_clock::now() - asked < std::chrono::seconds(10));
+        EXPECT_TRUE(state == InstallProgress::State::Cancelled);
+        EXPECT_TRUE(arrived());
+    }
+    server.StopAll();
+#endif
 }
 
 void TestEnsureAndSupervision() {
@@ -2285,6 +2330,7 @@ int main(int argc, char** argv) {
     TestCatalogueSourcesRuntime();
     TestHuggingFace();
     TestEngineAccelerators();
+    TestCancelDownload();
     TestEnsureAndSupervision();
     TestLending();
     TestLocalProvider();

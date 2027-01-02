@@ -127,7 +127,6 @@
   "Cancelled before it started": "ยกเลิกก่อนเริ่ม",
   "Cancelled: it ends on {0}.": "ยกเลิกแล้ว: สิ้นสุดวันที่ {0}",
   "Cancelled; nothing was charged unless the payment service says so": "ยกเลิกแล้ว ไม่มีการเรียกเก็บเงิน เว้นแต่บริการชำระเงินจะแจ้งเป็นอย่างอื่น",
-  "Cancelling…": "กำลังยกเลิก…",
   "cannot place {0}": "ไม่สามารถวาง {0}",
   "cannot replace {0}: {1}": "ไม่สามารถแทนที่ {0}: {1}",
   "Catalog": "แคตตาล็อก",

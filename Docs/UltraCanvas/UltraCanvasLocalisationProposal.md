@@ -686,7 +686,8 @@ run in CI:
   listed under `"@inherited"` rather than repeated, so the editor and the
   check know them as inherited, and `"@bases"` kept as the developer
   wrote it. For `Standard.json` it adds what the framework's
-  sources use and removes nothing (§4). Generated, never edited by hand
+  sources use and removes nothing (§4); a text a program shows through `Tr`
+  but keeps in a data file is read from there (`DATA_TEXTS`). Generated, never edited by hand
   for an application; regenerated like `llms.txt`. A catalogue a merge
   left conflicted is rebuilt from the two sides and their merge base: a
   key one side removed stays removed (added 2026-12-14; taking every key

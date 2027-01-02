@@ -135,7 +135,6 @@
   "Cancelled before it started": "Отменено до начала",
   "Cancelled: it ends on {0}.": "Отменено: заканчивается {0}.",
   "Cancelled; nothing was charged unless the payment service says so": "Отменено; деньги не списаны, если только платёжный сервис не сообщит об обратном",
-  "Cancelling…": "Отмена…",
   "cannot place {0}": "не удалось разместить {0}",
   "cannot replace {0}: {1}": "не удалось заменить {0}: {1}",
   "Catalog": "Каталог",

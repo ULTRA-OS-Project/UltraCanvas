@@ -15,6 +15,7 @@ which .github/workflows/source-checks.yml does on every change to the
 extractor.
 """
 import importlib.util
+import json
 import sys
 import tempfile
 import unittest
@@ -145,6 +146,16 @@ class SitesIn(unittest.TestCase):
     def test_a_bullet_and_a_byte_escape_reach_the_key(self):
         source = 'a = Tr("\\u2022 Dark/Light themes");\nb = Tr("{0} \\xc3\\x97 {1} px");\n'
         self.assertEqual([s[1] for s in self.sites(source)], ["• Dark/Light themes", "{0} × {1} px"])
+
+
+class DataTexts(unittest.TestCase):
+    def test_what_the_model_catalogue_says_of_each_model_is_a_text(self):
+        texts = extract.data_texts()
+        self.assertTrue(texts)
+        self.assertEqual(list(texts), list(texts.values()))
+        shipped = json.loads((SCRIPT.parent.parent / extract.DATA_TEXTS[0][0]).read_text(encoding="utf-8"))
+        for model in shipped["models"]:
+            self.assertIn(model["description"], texts)
 
 
 class MergeEntries(unittest.TestCase):

@@ -5,12 +5,15 @@ Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. Every call of
 Tr("..."), TrC("ctx", "..."), TrN("one", "many", n), TrNC("ctx", "one", "many", n), TrF("...", ...) and TrBoth("...", ...)
 with a literal is a key:
 
-- the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,Plugins}),
-  and UltraCloud's (its shared dialogs and its failure messages), go
+- the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,PixelFX,Plugins}),
+  UltraCloud's (its shared dialogs and its failure messages) and
+  UltraAI/ui's (speech to text and text recognition, for several programs) go
   into media/locale/en/Standard.json, which is maintained as well as
   generated: a key the sources use is added, nothing is ever removed, so
   the curated vocabulary (the proposal's Appendix A) stays for the
-  applications;
+  applications. So do the texts of a data file that a shared window shows
+  through Tr(variable) (DATA_TEXTS: what UltraAI's model catalogue says of
+  each model);
 - an application's (Apps/<App>/) go into media/locale/en/<Name>.json,
   <Name> being the name it gives Initialize(); the file is rewritten from
   the sources, keeping its metadata ("@bases", "@source-language", ...),
@@ -66,10 +69,13 @@ LOCALE = ROOT / "media" / "locale"
 # call failed: UltraFiler, UltraPress): their texts are the standard set's.
 # UltraCanvas/dialogs is the framework's too (the curves, image export, CSV,
 # metadata and 3D model dialogs), and was left out until 2026-12: its texts
-# were never catalogued, so nothing there was translated.
+# were never catalogued, so nothing there was translated. The same for
+# UltraCanvas/PixelFX (an image's metadata as text) until 2027-01, and for
+# UltraAI/ui (speech to text, text recognition), which Texter, UltraClipboard
+# and UltraAIApp share.
 FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/dialogs", "UltraCanvas/libspecific",
-                  "UltraCanvas/OS",
-                  "UltraCanvas/Plugins", "UltraCloud"]
+                  "UltraCanvas/OS", "UltraCanvas/PixelFX",
+                  "UltraCanvas/Plugins", "UltraCloud", "UltraAI/ui"]
 SKIP_APPS = {"CSSLayoutTests"}
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
 SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrNC|TrN|TrF|TrBoth)\s*\(")
@@ -207,6 +213,22 @@ def sites_in(path: Path):
             found.append(("plural", args[0], args[1]))
         elif name == "TrNC" and len(args) >= 3:
             found.append(("context-plural", args[0] + "|" + args[1], (args[1], args[2])))
+    return found
+
+
+# Texts that are data: (file, the list in it, the field of an entry), shown
+# through Tr(variable), which no site names. The "Get a local model" window
+# (UltraAI/ui) says what each model is good at in the catalogue's words; a
+# model only a catalogue source names reads English there.
+DATA_TEXTS = [("Server/UltraAIModelServer/ultraai_models/seed/catalogue.json", "models", "description")]
+
+
+def data_texts():
+    found = {}
+    for name, entries, field in DATA_TEXTS:
+        for entry in json.loads((ROOT / name).read_text(encoding="utf-8"))[entries]:
+            if entry.get(field):
+                found.setdefault(entry[field], entry[field])
     return found
 
 
@@ -382,7 +404,7 @@ def unused_standard_texts(standard: dict, sources, vocabulary: str):
     """The standard set's keys no Tr() site in the sources uses, in three
     groups: (left over, [(key, a file with the text as a plain literal)],
     the vocabulary's)."""
-    used, literals = set(), {}
+    used, literals = set(data_texts()), {}
     literal = re.compile(LIT)
     for path in sources:
         for _, key, _ in sites_in(path):
@@ -456,6 +478,7 @@ def main():
     entries = {k: v for k, v in standard.items() if not k.startswith("@") and isinstance(v, str)}
     plurals = {k: v for k, v in standard.items() if not k.startswith("@") and isinstance(v, dict)}
     found_entries, found_plurals = collect([ROOT / d for d in FRAMEWORK_DIRS])
+    found_entries.update(data_texts())
     for key, value in found_entries.items():
         if key not in entries and key not in plurals:
             entries[key] = value

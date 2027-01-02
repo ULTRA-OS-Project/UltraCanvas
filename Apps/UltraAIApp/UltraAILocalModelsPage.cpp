@@ -620,7 +620,7 @@ void UltraAILocalModelsPage::ApplyFilter() {
         // Where it is from, its licence and what it is, on the name.
         std::string about = SourceLabel(m, sources);
         if (!m.license.empty()) about += " - " + TrF("Licence: {0}", m.license);
-        std::string description = m.description;
+        std::string description = m.description.empty() ? "" : Tr(m.description);
         if (description.size() > 420) {
             size_t cutAt = 420;
             while (cutAt > 0 && (static_cast<unsigned char>(description[cutAt]) & 0xC0) == 0x80) --cutAt;

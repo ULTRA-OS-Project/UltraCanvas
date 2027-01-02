@@ -22,7 +22,7 @@
 // For example, after a translation:
 //   UltraAI::TranslateResponse resp = translator->Translate(req);
 //   if (UltraAI::UltraAILocalModelDialog::NeedsInstall(resp.error)) {
-//       UltraAI::UltraAILocalModelDialog::Show(window, "Translation", "textllm", "",
+//       UltraAI::UltraAILocalModelDialog::Show(window, Tr("Translation"), "textllm", "",
 //           [](const std::string& modelId) { /* run the translation again */ });
 //   }
 // Author: UltraAI Module
@@ -48,8 +48,8 @@ namespace UltraAI {
 class UltraAILocalModelDialog : public UltraCanvas::UltraCanvasModalDialog {
 public:
     // Open the dialog for `capability` ("textllm", "embeddings",
-    // "speechtotext"); the
-    // service name is what the user sees ("Chat"). `preferredModelId` is
+    // "speechtotext", "imagegen"); the service name is what the user sees,
+    // translated (Tr("Chat")). `preferredModelId` is
     // preselected when it is offered (the endpoint's model); empty takes
     // the runtime's recommendation. `onReady(modelId)` runs on the UI
     // thread once the model is installed; nothing runs on "Not now".
@@ -75,6 +75,8 @@ private:
     void OnDownload();
     void OnNotNow();
     void OnChoiceChanged();
+    void ReserveDetails();
+    void SetButtonTexts(const std::string& download, const std::string& notNow);
     void ShowProgress(const InstallProgress& p);
 
     std::string serviceName_;

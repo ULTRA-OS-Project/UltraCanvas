@@ -6,9 +6,11 @@
 #include "UltraAILocalModelDialog.h"
 
 #include "UltraCanvasApplication.h"
-#include <cstdio>
+#include "UltraCanvasContainer.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace UltraAI {
@@ -17,50 +19,78 @@ using namespace UltraCanvas;
 
 namespace {
 
-constexpr long kWidth   = 540;
-constexpr long kHeight  = 398;
-constexpr long kMargin  = 20;
-// The modal keeps a margin of its own inside the window, and the bottom
-// ~90 px are its button bar: the content stays clear of both.
-constexpr long kInner   = kWidth - 2 * kMargin - 24;
-constexpr long kButtonY = kHeight - 132;
-constexpr float kFont   = 10.0f;
+// The width the texts read well at; the dialog widens itself for a language
+// whose buttons need more, and is as tall as its content.
+constexpr int   kWidth      = 600;
+constexpr int   kHeight     = 360;
+constexpr float kFont       = 10.0f;
+constexpr float kSmallFont  = 9.0f;
+// The least room for a model's text, which a failed download's reason takes.
+constexpr float kDetailsHeight = 70.0f;
 
 // The one open dialog, kept alive until it closes; the modal keeps the
 // window, this keeps the object the callbacks point at.
 std::shared_ptr<UltraAILocalModelDialog> g_open;
 
 std::string Bytes(uint64_t bytes) {
-    if (!bytes) return "size unknown";
-    char buffer[32];
-    if (bytes >= 1024ull * 1024 * 1024) {
-        std::snprintf(buffer, sizeof(buffer), "%.1f GB", static_cast<double>(bytes) / (1024.0 * 1024 * 1024));   // locale-ok: shown to the user
-    } else if (bytes >= 1024ull * 1024) {
-        std::snprintf(buffer, sizeof(buffer), "%.0f MB", static_cast<double>(bytes) / (1024.0 * 1024));   // locale-ok: shown to the user
-    } else {
-        std::snprintf(buffer, sizeof(buffer), "%.0f KB", static_cast<double>(bytes) / 1024.0);   // locale-ok: shown to the user
-    }
-    return buffer;
+    return bytes ? UltraLocalisation::FormatFileSize(bytes) : Tr("size unknown");
 }
 
-std::string FitWords(ModelFit fit) {
-    switch (fit) {
-        case ModelFit::Recommended: return "runs on your GPU";
-        case ModelFit::RunsOnCpu:   return "runs on the CPU";
-        case ModelFit::TooLarge:    return "too large for this computer";
-        case ModelFit::Unknown:     return "";
-    }
-    return {};
+// What the picker says of one model: its name, its size, how it runs here.
+std::string PickerText(const LocalModelInfo& m, bool recommended) {
+    const std::string size = Bytes(m.sizeBytes);
+    std::string text = m.fit == ModelFit::Recommended ? TrF("{0} - {1}, runs on your GPU", m.displayName, size)
+                     : m.fit == ModelFit::RunsOnCpu   ? TrF("{0} - {1}, runs on the CPU", m.displayName, size)
+                                                      : m.displayName + " - " + size;
+    return recommended ? TrF("{0} (recommended)", text) : text;
 }
 
-std::shared_ptr<UltraCanvasLabel> Text(const std::string& id, long x, long y, long w, long h,
-                                       const std::string& text, bool wrap) {
-    auto l = std::make_shared<UltraCanvasLabel>(id, x, y, w, h);
+// The heading: the service, and the kind of model it needs.
+std::string HeadingText(const std::string& service, const std::string& capability) {
+    if (capability == "embeddings")   return TrF("{0}: an embedding model is needed on this computer.", service);
+    if (capability == "speechtotext") return TrF("{0}: a speech-to-text model is needed on this computer.", service);
+    if (capability == "imagegen")     return TrF("{0}: a picture model is needed on this computer.", service);
+    return TrF("{0}: a language model is needed on this computer.", service);
+}
+
+// What is under the picker for one model, a line each: what it is good at,
+// what else is downloaded with it, what is here already, its licence.
+std::string DetailsText(const LocalModelInfo& m) {
+    std::string text;
+    auto line = [&text](const std::string& more) {
+        if (!text.empty()) text += "\n";
+        text += more;
+    };
+    // The catalogue's own words, in English; those of the catalogue UltraAI
+    // ships with are translated (scripts/extract_ui_strings.py reads it).
+    if (!m.description.empty()) line(Tr(m.description));
+    EngineBundleInfo bundle;
+    if (LocalRuntime::Instance().ChooseBundle(m.engineId, bundle) && !bundle.installed)
+        line(TrF("Also downloads the {0} engine ({1}).", m.engineId, Bytes(bundle.sizeBytes)));
+    if (m.sharedBytes) line(TrF("{0} of the model is here already, from another one.", Bytes(m.sharedBytes)));
+    if (!m.license.empty()) line(TrF("Licence: {0}", m.license));
+    return text;
+}
+
+// A text as wide as the window, wrapped, as tall as it needs.
+std::shared_ptr<UltraCanvasLabel> Text(const std::string& id, const std::string& text, float fontSize = kFont,
+                                       LabelVariant variant = LabelVariant::Body) {
+    auto l = std::make_shared<UltraCanvasLabel>(id);
+    l->SetThemeVariant(variant);
     l->SetText(text);
-    l->SetFontSize(kFont);
-    l->SetTextColor(Color(40, 40, 44, 255));
-    if (wrap) l->SetWrap(TextWrap::WrapWord);
+    l->SetFontSize(fontSize);
+    l->SetWrap(TextWrap::WrapWord);
+    l->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
+    l->layoutItem.SetFlexShrink(0);
     return l;
+}
+
+std::shared_ptr<UltraCanvasContainer> Row(const std::string& id, int height) {
+    auto row = std::make_shared<UltraCanvasContainer>(id);
+    row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->size.height = CSSLayout::Dimension::Px(static_cast<float>(height));
+    row->layoutItem.SetFlexShrink(0);
+    return row;
 }
 
 void OnUiThread(std::function<void()> fn) {
@@ -98,16 +128,16 @@ UltraAILocalModelDialog::~UltraAILocalModelDialog() {
 
 void UltraAILocalModelDialog::CreateLocalModelDialog() {
     DialogConfig cfg;
-    cfg.title     = "Get a local model";
-    cfg.width     = static_cast<int>(kWidth);
-    cfg.height    = static_cast<int>(kHeight);
+    cfg.title     = Tr("Get a local model");
+    cfg.width     = kWidth;
+    cfg.height    = kHeight;
     cfg.message   = "";
-    cfg.buttons   = DialogButtons::NoButtons;   // the buttons below are the dialog's own
+    cfg.buttons   = DialogButtons::NoButtons;   // two of its own, added below
     cfg.position  = DialogPosition::CenterParent;
     cfg.resizable = false;
     cfg.showIcon  = false;
-    autoSizeHeight = false;
     CreateDialog(cfg);
+    SetMessageVisible(false);
 
     LocalRuntime& rt = LocalRuntime::Instance();
     for (const LocalModelInfo& m : rt.ListModels(capability_)) {
@@ -121,66 +151,62 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
         return (a.id == recommended.id) > (b.id == recommended.id);
     });
 
-    long y = kMargin;
-    auto title = Text("lm-title", kMargin, y, kInner, 22,
-                      serviceName_ + " needs " +
-                          (capability_ == "embeddings"     ? "an embedding"
-                           : capability_ == "speechtotext" ? "a speech-to-text"
-                           : capability_ == "imagegen"     ? "a picture"
-                                                           : "a language") +
-                          " model on this computer.", false);
+    auto body = std::make_shared<UltraCanvasContainer>("lm-body");
+    body->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layoutItem.SetFlexShrink(0);
+
+    auto title = Text("lm-title", HeadingText(serviceName_, capability_), 12.0f);
     title->SetFontWeight(FontWeight::Bold);
-    title->SetFontSize(12.0f);
-    AddDialogElement(title);
-    y += 28;
+    body->AddChild(title);
 
-    AddDialogElement(Text("lm-intro", kMargin, y, kInner, 34,
+    body->AddChild(Text("lm-intro",
         choices_.empty()
-            ? "Nothing is installed, and the catalogue has no model that runs on this computer."
-            : "Nothing is installed yet. UltraAI can download one now; it runs on this "
-              "computer and nothing you type leaves it.", true));
-    y += 42;
+            ? Tr("Nothing is installed, and the catalogue has no model that runs on this computer.")
+            : Tr("Nothing is installed yet. UltraAI can download one now; it runs on this "
+                 "computer and nothing you type leaves it.")));
 
-    AddDialogElement(Text("lm-pick-lbl", kMargin, y + 4, 60, 20, "Model", false));
-    picker_ = std::make_shared<UltraCanvasDropdown>("lm-picker", kMargin + 64, y, kInner - 64, 28);
+    auto pickRow = Row("lm-pick-row", 28);
+    auto pickLabel = Text("lm-pick-lbl", TrC("AI model", "Model"));
+    pickLabel->SetWrap(TextWrap::WrapNone);
+    pickRow->AddChild(pickLabel);
+    picker_ = std::make_shared<UltraCanvasDropdown>("lm-picker", 0, 0, 0, 28);
+    picker_->size.height = CSSLayout::Dimension::Px(28);
+    picker_->SetFontSize(kFont);
+    picker_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     int selected = 0;
     for (size_t i = 0; i < choices_.size(); ++i) {
         const LocalModelInfo& m = choices_[i];
-        std::string label = m.displayName + "  -  " + Bytes(m.sizeBytes);
-        const std::string fit = FitWords(m.fit);
-        if (!fit.empty()) label += ", " + fit;
-        if (m.id == recommended.id) label += "  (recommended)";
-        picker_->AddItem(label, m.id);
+        picker_->AddItem(PickerText(m, m.id == recommended.id), m.id);
         if (m.id == preferredModelId_) selected = static_cast<int>(i);
     }
-    if (choices_.empty()) picker_->AddItem("No model of the catalogue fits this computer", "");
+    if (choices_.empty()) picker_->AddItem(Tr("No model of the catalogue fits this computer"), "");
     picker_->SetSelectedIndex(selected, false);
     picker_->onSelectionChanged = [this](int, const DropdownItem&) { OnChoiceChanged(); };
-    AddDialogElement(picker_);
-    y += 36;
+    pickRow->AddChild(picker_);
+    body->AddChild(pickRow);
 
-    // Five lines: the longest description of the catalogue takes three and a
-    // half, and the engine's and a shared file's sizes come after it.
-    details_ = Text("lm-details", kMargin, y, kInner, 70, "", true);
-    details_->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
-    details_->SetTextColor(Color(96, 96, 104, 255));
-    details_->SetFontSize(9.0f);
-    AddDialogElement(details_);
-    y += 76;
+    details_ = Text("lm-details", "", kSmallFont, LabelVariant::Muted);
+    body->AddChild(details_);
 
-    automaticBox_ = std::make_shared<UltraCanvasCheckbox>("lm-automatic", kMargin, y, kInner, 22,
-        "Download future models without asking");
+    automaticBox_ = std::make_shared<UltraCanvasCheckbox>("lm-automatic", 0, 0, 0, 22,
+        Tr("Download future models without asking"));
+    automaticBox_->size.height = CSSLayout::Dimension::Px(22);
+    automaticBox_->layoutItem.SetFlexShrink(0);
     automaticBox_->SetFontSize(kFont);
     automaticBox_->SetChecked(false);
-    AddDialogElement(automaticBox_);
-    y += 30;
+    body->AddChild(automaticBox_);
 
-    progressLabel_ = Text("lm-progress-lbl", kMargin, y, kInner - 160, 20, "", false);
-    progressLabel_->SetFontSize(9.0f);
-    progressLabel_->SetTextColor(Color(96, 96, 104, 255));
+    // The row keeps its place while there is nothing to show in it.
+    auto progressRow = Row("lm-progress-row", 20);
+    progressLabel_ = Text("lm-progress-lbl", "", kSmallFont, LabelVariant::Muted);
+    progressLabel_->SetWrap(TextWrap::WrapNone);
+    progressLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     progressLabel_->SetVisible(false);
-    AddDialogElement(progressLabel_);
-    progressBar_ = CreateGaugeDiagramElement("lm-progress", kMargin + kInner - 150, y + 6, 150, 8);
+    progressRow->AddChild(progressLabel_);
+    progressBar_ = CreateGaugeDiagramElement("lm-progress", 0, 0, 150, 8);
+    progressBar_->size.width  = CSSLayout::Dimension::Px(150);
+    progressBar_->size.height = CSSLayout::Dimension::Px(8);
+    progressBar_->layoutItem.SetFlexShrink(0);
     progressBar_->SetMode(GaugeMode::LinearBar);
     progressBar_->SetOrientation(GaugeOrientation::Horizontal);
     progressBar_->SetMinValue(0.0);
@@ -190,24 +216,35 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
     progressBar_->SetUnit("");
     progressBar_->SetGaugeColor(Color(37, 99, 235, 255));
     progressBar_->SetVisible(false);
-    AddDialogElement(progressBar_);
-    y += 30;
+    progressRow->AddChild(progressBar_);
+    body->AddChild(progressRow);
+    AddDialogElement(body);
 
-    // Buttons, right-aligned: [Not now] [Download and continue].
-    const long buttonY = kButtonY;
-    downloadButton_ = std::make_shared<UltraCanvasButton>("lm-download", kMargin + kInner - 190, buttonY, 190, 30);
-    downloadButton_->SetText("Download and continue");
-    downloadButton_->SetFontSize(kFont);
+    // The dialog's own buttons, in its button bar: as wide as their words,
+    // Return for the download and Escape for "Not now". What they do replaces
+    // the dialog's handler, which closes the window after any answer.
+    AddCustomButton(Tr("Not now"), DialogResult::Cancel, DialogButtonRole::Cancel);
+    notNowButton_ = dialogButtons.back().button;
+    notNowButton_->onClick = [this]() { OnNotNow(); };
+    AddCustomButton(Tr("Download and continue"), DialogResult::OK, DialogButtonRole::Default);
+    downloadButton_ = dialogButtons.back().button;
     downloadButton_->onClick = [this]() { OnDownload(); };
     if (choices_.empty()) downloadButton_->SetDisabled(true);
-    AddDialogElement(downloadButton_);
-    notNowButton_ = std::make_shared<UltraCanvasButton>("lm-notnow", kMargin + kInner - 190 - 100, buttonY, 90, 30);
-    notNowButton_->SetText("Not now");
-    notNowButton_->SetFontSize(kFont);
-    notNowButton_->onClick = [this]() { OnNotNow(); };
-    AddDialogElement(notNowButton_);
 
+    ReserveDetails();
     OnChoiceChanged();
+}
+
+// As much room as the longest text of any model offered takes, so that the
+// window keeps its height when another one is picked.
+void UltraAILocalModelDialog::ReserveDetails() {
+    const float width = static_cast<float>(kWidth) - 2.0f * style.padding;
+    float height = kDetailsHeight;
+    for (const LocalModelInfo& m : choices_) {
+        details_->SetText(DetailsText(m));
+        height = std::max(height, details_->MeasureOwnContent(width, CSSLayout::LayoutContext{}).height);
+    }
+    details_->size.height = CSSLayout::Dimension::Px(std::ceil(height));
 }
 
 void UltraAILocalModelDialog::OnChoiceChanged() {
@@ -216,36 +253,39 @@ void UltraAILocalModelDialog::OnChoiceChanged() {
     if (index < 0 || index >= static_cast<int>(choices_.size())) {
         // A picture model is several files: none that one could add by hand.
         details_->SetText(!choices_.empty() ? ""
-            : capability_ == "imagegen"     ? "Pictures can be made with another service: a cloud service or a ComfyUI of your own."
-            : "Add a GGUF of your own, or a Hugging Face file, on UltraAI's Local models settings page.");
+            : capability_ == "imagegen"
+                ? Tr("Pictures can be made with another service: a cloud service or a ComfyUI of your own.")
+                : Tr("Add a GGUF of your own, or a Hugging Face file, on UltraAI's Local models settings page."));
         return;
     }
-    const LocalModelInfo& m = choices_[static_cast<size_t>(index)];
-    EngineBundleInfo bundle;
-    std::string engine;
-    if (LocalRuntime::Instance().ChooseBundle(m.engineId, bundle) && !bundle.installed) {
-        engine = " Also downloads the " + m.engineId + " engine (" + Bytes(bundle.sizeBytes) + ").";
-    }
-    if (m.sharedBytes) engine += " " + Bytes(m.sharedBytes) + " of the model is here already, from another one.";
-    details_->SetText((m.license.empty() ? "" : "Licence: " + m.license + ". ") +
-                      m.description + engine);
+    details_->SetText(DetailsText(choices_[static_cast<size_t>(index)]));
     details_->RequestRedraw();
+}
+
+void UltraAILocalModelDialog::SetButtonTexts(const std::string& download, const std::string& notNow) {
+    if (downloadButton_) downloadButton_->SetText(download);
+    if (notNowButton_) notNowButton_->SetText(notNow);
+    AssignButtonMnemonics();   // the letters of the new words
 }
 
 void UltraAILocalModelDialog::ShowProgress(const InstallProgress& p) {
     std::string text = p.what;
     switch (p.state) {
-        case InstallProgress::State::Queued:      text += ": waiting"; break;
+        case InstallProgress::State::Queued: text = TrF("{0}: queued", p.what); break;
         case InstallProgress::State::Downloading:
-            text += ": downloading";
             if (p.bytesTotal) {
                 const int percent = static_cast<int>(p.bytesDone * 100 / p.bytesTotal);
-                text += " " + std::to_string(percent) + "%";
+                text = TrF("{0}: downloading {1}% of {2}", p.what, percent, Bytes(p.bytesTotal));
                 if (progressBar_) progressBar_->SetValue(percent);
+            } else {
+                text = TrF("{0}: downloading {1}", p.what, Bytes(p.bytesDone));
             }
             break;
-        case InstallProgress::State::Verifying: text += ": verifying"; if (progressBar_) progressBar_->SetValue(100); break;
-        case InstallProgress::State::Unpacking: text += ": unpacking"; break;
+        case InstallProgress::State::Verifying:
+            text = TrF("{0}: verifying", p.what);
+            if (progressBar_) progressBar_->SetValue(100);
+            break;
+        case InstallProgress::State::Unpacking: text = TrF("{0}: unpacking", p.what); break;
         default: break;
     }
     if (progressLabel_) {
@@ -272,8 +312,8 @@ void UltraAILocalModelDialog::OnDownload() {
         rt.SetSettings(s);
     }
     OnChoiceChanged();   // the model's text again, after a failure's
-    if (downloadButton_) { downloadButton_->SetDisabled(true); downloadButton_->SetText("Downloading..."); }
-    if (notNowButton_) notNowButton_->SetText("Cancel");
+    if (downloadButton_) downloadButton_->SetDisabled(true);
+    SetButtonTexts(Tr("Downloading"), Tr("Cancel"));
     if (picker_) picker_->SetDisabled(true);
 
     activeJobId_ = rt.InstallModel(modelId, [this, alive = uiAlive_, modelId](const InstallProgress& p) {
@@ -290,15 +330,15 @@ void UltraAILocalModelDialog::OnDownload() {
                 case InstallProgress::State::Failed:
                     activeJobId_.clear();
                     if (progressLabel_) {
-                        progressLabel_->SetText("The download failed.");
+                        progressLabel_->SetText(Tr("The download failed."));
                         progressLabel_->SetVisible(true);
                         progressLabel_->RequestRedraw();
                     }
                     // Why, where there is room for an address and a reason.
                     if (details_) { details_->SetText(p.error); details_->RequestRedraw(); }
                     if (progressBar_) progressBar_->SetVisible(false);
-                    if (downloadButton_) { downloadButton_->SetDisabled(false); downloadButton_->SetText("Try again"); }
-                    if (notNowButton_) notNowButton_->SetText("Not now");
+                    if (downloadButton_) downloadButton_->SetDisabled(false);
+                    SetButtonTexts(Tr("Try again"), Tr("Not now"));
                     if (picker_) picker_->SetDisabled(false);
                     break;
                 case InstallProgress::State::Cancelled:
@@ -316,7 +356,7 @@ void UltraAILocalModelDialog::OnDownload() {
 void UltraAILocalModelDialog::OnNotNow() {
     if (!activeJobId_.empty()) {
         LocalRuntime::Instance().Cancel(activeJobId_);   // the Cancelled event closes the dialog
-        if (progressLabel_) progressLabel_->SetText("Cancelling...");
+        if (progressLabel_) progressLabel_->SetText(Tr("Cancelling…"));
         return;
     }
     PerformClose();

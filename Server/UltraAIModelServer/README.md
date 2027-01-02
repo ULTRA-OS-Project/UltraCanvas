@@ -128,7 +128,10 @@ From the environment (`deploy/ultraai-model-server.env.example`):
 
 The seed is `ultraai_models/seed/`, the same documents
 `UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp` carries - a test compares
-them - so a new server publishes what a client without one already has.
+them - so a new server publishes what a client without one already has. A
+model's `description` there is also a text clients translate: after changing
+one, run `python3 scripts/extract_ui_strings.py` and add its translations
+(`scripts/locale_gaps.py`).
 
 ## Running
 

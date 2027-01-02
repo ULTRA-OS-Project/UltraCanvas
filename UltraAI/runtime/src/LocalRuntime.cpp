@@ -11,6 +11,7 @@
 #include "UltraAITransport.h"
 #ifdef ULTRAAI_HAS_ULTRANET
 #include "UltraAIUltraNetTransport.h"
+#include <UltraNet/UltraNetCore.h>   // UltraNet_SetThreadAbortCheck
 #include <UltraNet/UltraNetHttp.h>
 #endif
 #include "UltraCanvasPathUtf8.h"
@@ -188,16 +189,22 @@ Error UltraNetFetch(const std::string& url, const std::string& destPathUtf8, boo
     request.options.outputFilePath     = destPathUtf8;
     request.options.resumeOutputFile   = resume;
     request.options.httpsOnlyRedirects = true;
-    std::atomic<bool> cancelled{false};
+    // The transfer runs on this thread. What it is asked as the bytes go by,
+    // and about once a second while the server is silent, ends it at once: the
+    // progress callback alone is only told, and the file would come down whole.
+    uint64_t arrived = 0, whole = 0;
+    bool cancelled = false;
     request.onDownloadProgress = [&](int64_t now, int64_t total) {
-        if (onProgress && !onProgress(static_cast<uint64_t>(std::max<int64_t>(now, 0)),
-                                      static_cast<uint64_t>(std::max<int64_t>(total, 0)))) {
-            cancelled = true;
-        }
+        arrived = static_cast<uint64_t>(std::max<int64_t>(now, 0));
+        whole   = static_cast<uint64_t>(std::max<int64_t>(total, 0));
     };
-    request.onHeaders = [&](const UltraNetResponse&) { return !cancelled.load(); };
+    const std::function<bool()> before = UltraNet_SetThreadAbortCheck([&] {
+        if (!cancelled && onProgress && !onProgress(arrived, whole)) cancelled = true;
+        return cancelled;
+    });
     UltraNetResponse response;
     const UltraNetResult r = UltraNet_HttpRequest(request, response);
+    UltraNet_SetThreadAbortCheck(before);
     if (cancelled) return MakeError(ErrorCode::Cancelled, "download cancelled");
     if (!r.success) {
         return MakeError(ErrorCode::NetworkError,
@@ -843,6 +850,7 @@ Error LocalRuntime::Impl::DownloadVerified(const std::string& url, const fs::pat
                        [&](uint64_t now, uint64_t total) {
                            if (job) {
                                if (job->cancel) return false;
+                               if (now == 0) return true;      // nothing has arrived yet
                                const uint64_t fileTotal = total ? total : expectedSize;
                                job->progress.bytesDone  = doneBefore + now;
                                job->progress.bytesTotal = totalAll ? totalAll : fileTotal;

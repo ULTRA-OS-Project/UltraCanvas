@@ -131,7 +131,6 @@
   "Cancelled before it started": "Vor dem Start abgebrochen",
   "Cancelled: it ends on {0}.": "Gekündigt: endet am {0}.",
   "Cancelled; nothing was charged unless the payment service says so": "Abgebrochen; es wurde nichts berechnet, sofern der Zahlungsdienst nichts anderes meldet",
-  "Cancelling…": "Wird abgebrochen …",
   "cannot place {0}": "{0} kann nicht abgelegt werden",
   "cannot replace {0}: {1}": "{0} kann nicht ersetzt werden: {1}",
   "Catalog": "Katalog",
