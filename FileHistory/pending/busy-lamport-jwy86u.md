@@ -34,3 +34,12 @@ PixelFX::Page: FindSkew, Straighten, FindBounds and CropToBounds for scanned pag
 
 ## UltraCanvas/PixelFX/PixelFX.cpp
 Resample::FindAngle measures the angle (it returned 0) and Deskew straightens by it
+
+## UltraCanvas/Plugins/Documents/OCR/src/OCRPagePreparation.h
+## UltraCanvas/Plugins/Documents/OCR/src/OCRPagePreparation.cpp
+New: straightens a page, takes a shadow off it and removes specks before it is read, each only where it is found
+
+## UltraCanvas/Plugins/Documents/OCR/src/TesseractOCREngine.h
+## UltraCanvas/Plugins/Documents/OCR/src/TesseractOCREngine.cpp
+## UltraCanvas/Plugins/Documents/OCR/include/UltraCanvasOCRPlugin.h
+OCRConfig::preprocess does what it says (nothing read it), and OCRLine::baselineAngleDeg is filled

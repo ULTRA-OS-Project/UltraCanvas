@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "TesseractOCREngine.h"
+#include "OCRPagePreparation.h"
 #include "UltraCanvasPathUtf8.h"
 
 #if defined(ULTRACANVAS_OCR_SUPPORT) && defined(ULTRACANVAS_OCR_TESSERACT_SUPPORT)
@@ -293,6 +294,31 @@ OCRResult TesseractOCREngine::ExtractResult() {
     return result;
 }
 
+OCRResult TesseractOCREngine::ReadPage() {
+    // A single line or word was cut out by somebody who knew where it is.
+    const bool page = config.segmentation == OCRPageSegmentation::Auto ||
+                      config.segmentation == OCRPageSegmentation::SingleBlock ||
+                      config.segmentation == OCRPageSegmentation::SparseText;
+    if (!config.preprocess || !page) return ExtractResult();
+
+    // The picture as Tesseract took it: whatever it came from, transparency
+    // on white.
+    const PreparedPage prepared(api->GetInputImage());
+    if (!prepared.Picture()) return ExtractResult();
+    api->SetImage(prepared.Picture());
+    OCRResult result = ExtractResult();
+
+    // Found in the picture that was prepared, wanted in the one that came in.
+    for (OCRWord& word : result.words) word.box = prepared.ToOriginal(word.box);
+    for (OCRLine& line : result.lines) {
+        line.box = prepared.ToOriginal(line.box);
+        line.baselineAngleDeg = prepared.TurnedBy();
+    }
+    for (Rect2Di& box : result.paragraphs) box = prepared.ToOriginal(box);
+    for (Rect2Di& box : result.blocks) box = prepared.ToOriginal(box);
+    return result;
+}
+
 OCRResult TesseractOCREngine::RecognizeFile(const std::string& path) {
     std::lock_guard<std::mutex> lock(mtx);
     if (!ready) {
@@ -319,7 +345,7 @@ OCRResult TesseractOCREngine::RecognizeFile(const std::string& path) {
         OCRResult r; r.error = "Failed to read image: " + path; return r;
     }
     api->SetImage(pix);
-    OCRResult result = ExtractResult();
+    OCRResult result = ReadPage();
     api->Clear();
     pixDestroy(&pix);
     result.elapsedMs = std::chrono::duration<double, std::milli>(
@@ -343,7 +369,7 @@ OCRResult TesseractOCREngine::RecognizeBuffer(const void* data, size_t bytes,
         OCRResult r; r.error = "Failed to decode image buffer"; return r;
     }
     api->SetImage(pix);
-    OCRResult result = ExtractResult();
+    OCRResult result = ReadPage();
     api->Clear();
     pixDestroy(&pix);
     result.elapsedMs = std::chrono::duration<double, std::milli>(
@@ -363,7 +389,7 @@ OCRResult TesseractOCREngine::RecognizeRaw(const uint8_t* pixels, int width, int
 
     const auto t0 = std::chrono::steady_clock::now();
     api->SetImage(pixels, width, height, bytesPerPixel, bytesPerLine);
-    OCRResult result = ExtractResult();
+    OCRResult result = ReadPage();
     api->Clear();
     result.elapsedMs = std::chrono::duration<double, std::milli>(
                            std::chrono::steady_clock::now() - t0).count();

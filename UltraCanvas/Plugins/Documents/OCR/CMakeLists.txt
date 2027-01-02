@@ -26,6 +26,7 @@ endif()
 set(OCR_PLUGIN_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/UltraCanvasOCRPlugin.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/TesseractOCREngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/OCRPagePreparation.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/OCRLanguageCatalog.cpp
 )
 

@@ -58,7 +58,11 @@ struct OCRConfig {
     OCREngineKind            engine        = OCREngineKind::Auto;
     OCRPageSegmentation      segmentation  = OCRPageSegmentation::Auto;
     std::vector<std::string> languages     = {"eng"}; // tessdata codes
-    bool                     preprocess    = true;    // deskew/binarize/denoise
+    // Before a page is read: straighten it when it lies askew (up to 15
+    // degrees), take a shadow off it, remove specks - each only where it is
+    // found, so a clean page is read as it came. Results are always in the
+    // picture passed in. Not done for a single line or word.
+    bool                     preprocess    = true;
     int                      dpiHint       = 0;       // 0 = auto / image metadata
     float                    minConfidence = 0.0f;    // drop words below this (0..1)
     std::string              dataPath;                // tessdata dir; empty = auto
@@ -79,6 +83,8 @@ struct OCRLine {
     std::string      text;
     Rect2Di          box;
     std::vector<int> wordIndices;
+    // Degrees the line is turned clockwise in the picture, when the page was
+    // straightened to read it; its box is the upright one around it.
     float            baselineAngleDeg = 0.0f;
 };
 

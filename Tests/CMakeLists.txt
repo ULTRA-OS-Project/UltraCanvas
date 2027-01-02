@@ -12008,6 +12008,27 @@ else()
     message(STATUS "  FileLoaderTypeListsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== OCR PAGE PREPARATION TEST =====
+# OCRConfig::preprocess: media/images/OCR-demo.png turned, shaded and sprinkled
+# with specks, read with it and without. Skips - exit code 77 - where no
+# English data is installed.
+if(TARGET UltraCanvasOCRPlugin AND TARGET UltraCanvas)
+    message(STATUS "  Building OCRPreprocessTest...")
+    add_executable(OCRPreprocessTest ${CMAKE_CURRENT_SOURCE_DIR}/OCRPreprocessTest.cpp)
+    target_include_directories(OCRPreprocessTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(OCRPreprocessTest PRIVATE cxx_std_20)
+    target_link_libraries(OCRPreprocessTest PRIVATE UltraCanvasOCRPlugin UltraCanvas)
+    target_compile_definitions(OCRPreprocessTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
+    set_target_properties(OCRPreprocessTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME OCRPreprocessTest COMMAND OCRPreprocessTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(OCRPreprocessTest PROPERTIES SKIP_RETURN_CODE 77)
+    message(STATUS "    Test registered: OCRPreprocessTest")
+endif()
+
 # ===== FILE LOADER: EXTRACT TEXT =====
 # UltraCanvasFileLoader::ExtractText: text files, a DOCX, an XLSX, a PDF, a
 # picture and a recording through the two recognition hooks - and Tesseract

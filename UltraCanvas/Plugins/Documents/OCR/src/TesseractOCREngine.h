@@ -32,6 +32,9 @@ public:
 
 private:
     OCRResult ExtractResult();
+    // ExtractResult of the image set, prepared first when config.preprocess
+    // asks for it (OCRPagePreparation.h); every box is in the image set.
+    OCRResult ReadPage();
     // Resolves a directory that directly contains "<firstLang>.traineddata".
     // Probes the explicit override, TESSDATA_PREFIX, and the executable /
     // resources relative bundle locations. Returns an empty string when none
