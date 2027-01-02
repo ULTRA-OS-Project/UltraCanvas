@@ -2123,6 +2123,7 @@ if(TARGET UltraCanvas)
     message(STATUS "  Building OwnerGoesBeforeAnswerTest...")
     add_executable(OwnerGoesBeforeAnswerTest
         ${CMAKE_CURRENT_SOURCE_DIR}/OwnerGoesBeforeAnswerTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp
     )
     target_include_directories(OwnerGoesBeforeAnswerTest PRIVATE

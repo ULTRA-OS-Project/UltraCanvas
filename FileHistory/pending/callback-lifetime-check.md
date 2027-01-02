@@ -100,7 +100,7 @@ HandleEventFilters: a filter may take itself off while it runs
 the window's filters ask whether the picker is still there
 
 ## UltraCanvas/core/UltraCanvasSplashScreen.cpp
-the destructor stops the timeout
+the destructor stops the timeout itself (the closing window did)
 
 ## UltraCanvas/core/UltraCanvasScriptWindow.cpp
 the answers of Open and of the unsaved-changes question ask whether the window is still there
@@ -113,3 +113,6 @@ new: owners destroyed before their timer, posted task or window filter runs
 
 ## UltraCanvas/include/UltraCanvasWindow.h
 the event filters are shared, so that one taken off while it runs lives to its end
+
+## Tests/UltraDesktopAppStarterTest.cpp
+the Apps window closes with its starter
