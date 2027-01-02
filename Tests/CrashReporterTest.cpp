@@ -16,7 +16,11 @@
 //
 // "threads" crashes a worker while others work and wait, "together" four
 // workers in the same moment: the report has to say which thread crashed and
-// what the others were doing.
+// what the others were doing. How many others there are is not the test's to
+// say: Windows starts idle workers of its own in a program, and a library may
+// have a thread at work (GLib reads the registry in one). So the totals are
+// held against the threads listed below them, and the test's own threads have
+// to be among them.
 //
 // Windows only: the reporter exists nowhere else. Under Wine, which neither
 // ends a program for a corrupted heap nor hands it a stack overflow, and writes
@@ -230,7 +234,46 @@ Ending RunCrash(const std::wstring& root, const std::string& how) {
     return ending;
 }
 
-void TestCrash(const std::wstring& root, const std::string& how, const std::vector<std::string>& says) {
+// The other threads a report has to know of, at least: the test's own.
+struct OtherThreads {
+    int crashed = 0;
+    int atWork = 0;
+    int waiting = 0;
+    int either = 0;   // at work or waiting, as it happens
+};
+
+// The number that stands before `what` in `line`; 0 without one.
+int NumberBefore(const std::string& line, const std::string& what) {
+    const size_t end = line.find(what);
+    if (end == std::string::npos) return 0;
+    size_t start = end;
+    while (start > 0 && line[start - 1] >= '0' && line[start - 1] <= '9') --start;
+    return std::atoi(line.substr(start, end - start).c_str());
+}
+
+// The report's totals fit the threads it lists, and the test's own threads are
+// among them. One of several that crash at once may come a moment late and is
+// then still at work, so those two are counted together.
+void CheckOtherThreads(const std::string& report, const OtherThreads& own) {
+    size_t at = report.find("\nOther threads: ");
+    std::string totals;
+    if (at != std::string::npos) totals = report.substr(at + 1, report.find('\n', at + 1) - at - 1);
+    Check(!totals.empty() || report.find("\nNo other thread was running.") != std::string::npos,
+          "it says how many other threads there were");
+    const int crashed = NumberBefore(totals, " crashed too");
+    const int atWork = NumberBefore(totals, " at work");
+    const int waiting = NumberBefore(totals, " waiting");
+    Check(crashed == static_cast<int>(CountOf(report, ") crashed in the same moment:")) &&
+              atWork == static_cast<int>(CountOf(report, ") meanwhile:")) &&
+              waiting == static_cast<int>(CountOf(report, ") meanwhile, waiting:")),
+          "and lists that many (" + totals + ")");
+    Check((crashed > 0) == (own.crashed > 0) && crashed + atWork >= own.crashed + own.atWork && waiting >= own.waiting &&
+              crashed + atWork + waiting >= own.crashed + own.atWork + own.waiting + own.either,
+          "the program's own threads among them");
+}
+
+void TestCrash(const std::wstring& root, const std::string& how, const std::vector<std::string>& says,
+               const OtherThreads& others = {}) {
     std::printf("%s\n", how.c_str());
     const Ending ending = RunCrash(root, how);
     int before = g_failures;
@@ -246,6 +289,7 @@ void TestCrash(const std::wstring& root, const std::string& how, const std::vect
         Check(ending.log.find(text) != std::string::npos, "it says \"" + text + "\"");
         Check(ending.text.find(text) != std::string::npos, "and so does the text beside the dump");
     }
+    CheckOtherThreads(ending.text, others);
     Check(ending.log.find("Memory: ") != std::string::npos, "it says how much memory was in use");
     Check(ending.log.find("Crash dump: ") != std::string::npos, "it names the dump");
     if (g_failures != before)
@@ -270,20 +314,20 @@ int main(int argc, char** argv) {
 
     const std::string onInterface = "Crashed on the interface's thread (";
     const std::string onWorker = "Crashed on a background thread (";
-    TestCrash(root, "fault", {"ACCESS_VIOLATION", onInterface, "No other thread was running."});
+    TestCrash(root, "fault", {"ACCESS_VIOLATION", onInterface});
     TestCrash(root, "abort", {"the program ended itself (abort)", onInterface});
     TestCrash(root, "noexcept", {"nothing could catch: the picture could not be read"});
     TestCrash(root, "worker", {"nothing could catch: thrown on a worker", onWorker});
     TestCrash(root, "running-thread", {"a std::thread is destroyed"});
     TestCrash(root, "installed-twice", {"nothing could catch: the picture could not be read"});
-    TestCrash(root, "threads", {onWorker, "Other threads: 1 at work, 2 waiting.", "The interface's thread (",
-                                ") meanwhile, waiting:", "\"busy worker\") meanwhile:"});
-    TestCrash(root, "together", {onWorker, "Other threads: 3 crashed too, 0 at work, 1 waiting.",
-                                 ") crashed in the same moment:"});
+    TestCrash(root, "threads",
+              {onWorker, "The interface's thread (", ") meanwhile, waiting:", "\"busy worker\") meanwhile:"},
+              {.atWork = 1, .waiting = 2});
+    TestCrash(root, "together", {onWorker, ") crashed in the same moment:"}, {.crashed = 3, .waiting = 1});
     if (UnderWine()) {
         std::printf("heap, stack, busy\n  left out: Wine has none of these ends\n");
     } else {
-        TestCrash(root, "busy", {"ACCESS_VIOLATION", "Other threads: "});
+        TestCrash(root, "busy", {"ACCESS_VIOLATION"}, {.either = 4});   // or in line for the heap
         TestCrash(root, "heap", {"HEAP_CORRUPTION"});
         TestCrash(root, "stack", {"STACK_OVERFLOW", onInterface});
     }
