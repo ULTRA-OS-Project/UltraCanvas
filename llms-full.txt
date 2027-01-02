@@ -76157,6 +76157,9 @@ and the slots it covers hold nothing — so **a cell's index within its row is
 not its column**. `BuildTableGrid()` (in `UltraCanvasRichDocument.h`) resolves
 which cell occupies each slot, and is what both the layout and these operations
 use; positions keep addressing cells as `{row, index-within-row}`.
+A damaged file may claim a grid no computer has room for (a few rows, each
+millions of columns wide): it gets one of fewer columns, and `OriginOf()` is
+false for a cell past them.
 
 #### A table's properties
 
