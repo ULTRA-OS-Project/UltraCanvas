@@ -21,7 +21,7 @@ static class Ask {
 Copy-Item "$work\Ours.exe" "$work\Ours2.exe"; Copy-Item "$work\Ours.exe" "$work\Other.exe"
 & $csc /nologo "/out:$work\ask.exe" "$work\ask.cs"
 function Add-Class($hive, $name, $exe, [switch]$ignored) {
-  reg add "$hive\Software\Classes\$name\shell\open\command" /ve /d "\`"$work\$exe\`" \`"%1\`"" /f | Out-Null
+  New-Item -Path "${hive}:\Software\Classes\$name\shell\open\command" -Force | Set-ItemProperty -Name '(default)' -Value "`"$work\$exe`" `"%1`""
   if ($ignored) { reg add "$hive\Software\Classes\$name" /v AllowSilentDefaultTakeOver /t REG_NONE /f | Out-Null }
 }
 function Set-Default($hive, $type, $name) { reg add "$hive\Software\Classes\$type" /ve /d $name /f | Out-Null }
@@ -49,7 +49,7 @@ Set-Default HKLM .zpe P.Other; Add-Offer HKCU .zpe P.OursIgnored; Show 'e defaul
 Set-Default HKLM .zpf P.Other; Add-Offer HKLM .zpf P.Other; Add-Offer HKCU .zpf P.Ours; Show 'f default other and offered (HKLM), ours offered' .zpf
 Set-Default HKLM .zpg P.Other; Add-Offer HKLM .zpg P.Other; Add-Offer HKCU .zpg P.OursIgnored; Show 'g default other and offered (HKLM), ours offered, to be ignored' .zpg
 Set-Default HKLM .zph P.Other
-reg add 'HKCU\Software\Classes\Applications\Ours.exe\shell\open\command' /ve /d "\`"$work\Ours.exe\`" \`"%1\`"" /f | Out-Null
+New-Item -Path 'HKCU:\Software\Classes\Applications\Ours.exe\shell\open\command' -Force | Set-ItemProperty -Name '(default)' -Value "`"$work\Ours.exe`" `"%1`""
 reg add 'HKCU\Software\Classes\Applications\Ours.exe\SupportedTypes' /v .zph /t REG_SZ /f | Out-Null; Show 'h default other (HKLM), ours by SupportedTypes' .zph
 Set-Default HKLM .zpi P.Other
 reg add 'HKCU\Software\Probe\Capabilities\FileAssociations' /v .zpi /d P.Ours /f | Out-Null; reg add 'HKCU\Software\Probe\Capabilities' /v ApplicationName /d Probe /f | Out-Null
