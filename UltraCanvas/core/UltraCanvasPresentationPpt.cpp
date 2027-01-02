@@ -1431,8 +1431,14 @@ private:
                                                                      double w, double h) {
         std::vector<DrawingMLAdjustValue> out;
         if (p.adjustStated == 0 || w <= 0 || h <= 0) return out;
-        const bool first = (p.adjustStated & 1) != 0, second = (p.adjustStated & 2) != 0;
-        const double v1 = p.adjustValues[0], v2 = p.adjustValues[1];
+        const bool first = (p.adjustStated & 1) != 0, second = (p.adjustStated & 2) != 0,
+                   third = (p.adjustStated & 4) != 0;
+        // A value the shape leaves out is [MS-ODRAW]'s default for its type,
+        // where a DrawingML value is worked out from two of them.
+        auto value = [&](int i, double fallback) {
+            return (p.adjustStated & (1u << i)) != 0 ? static_cast<double>(p.adjustValues[i]) : fallback;
+        };
+        const double v1 = p.adjustValues[0], v2 = p.adjustValues[1], v3 = p.adjustValues[2];
         const double ss = std::min(w, h), acrossW = w / ss, acrossH = h / ss;
         auto share = [](double v) { return v / 21600.0 * 100000.0; };
         auto add = [&](bool stated, const char* name, double value) {
@@ -1481,6 +1487,56 @@ private:
                 add(first, "adj1", share(v1 - 10800));
                 add(second, "adj2", share(v2 - 10800));
                 break;
+            // Stars: the inner corners' distance in from the outer ones (a
+            // radius of 10800 - v); DrawingML's radius is adj / 50000 of the
+            // outer. The four-point star's corners are at 7600 on each axis
+            // (10748 from the centre), not 10800.
+            case 187:                                         // seal4
+                add(first, "adj", share(10800 - v1) * 7600.0 * std::sqrt(2.0) / 10800.0);
+                break;
+            case 18: case 58: case 59: case 92: case 60:      // seal, seal8, seal16, seal24, seal32
+                add(first, "adj", share(10800 - v1));
+                break;
+            // Ribbons: the middle band's edge at x (its width 21600 - 2v),
+            // and where it starts (ribbon: its top, the ends hanging
+            // 21600 - v below; ribbon2: its bottom).
+            case 53:                                          // ribbon
+                add(second, "adj1", share(v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                break;
+            case 54:                                          // ribbon2
+                add(second, "adj1", share(21600 - v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                break;
+            // Curved ribbons: also the curve's depth (ellipseRibbon: the
+            // ends' bottom, 21600 - v; ellipseRibbon2: their top, v).
+            case 107:                                         // ellipseRibbon
+                add(second, "adj1", share(v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                add(third, "adj3", share(21600 - v3));
+                break;
+            case 108:                                         // ellipseRibbon2
+                add(second, "adj1", share(21600 - v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                add(third, "adj3", share(v3));
+                break;
+            // Curved arrows: v1 the head's near side (its width 21600 - v1,
+            // its tip half way to the far side), v2 the body's far edge (its
+            // thickness 2 v2 - 21600 - v1), v3 where the head starts along
+            // the arrow (from the start for left and up, the head's length
+            // 21600 - v3 for right and down). DrawingML measures all three
+            // in the shorter side; the body and head across the arrow.
+            case 102: case 103: case 104: case 105: {         // curvedRight-, Left-, Up-, DownArrow
+                const double across = type == 102 || type == 103 ? acrossH : acrossW;
+                const double along = type == 102 || type == 103 ? acrossW : acrossH;
+                const double head = value(0, 12960), body = value(1, 19440);
+                if (first || second) {
+                    add(true, "adj1", share(2 * body - 21600 - head) * across);
+                    add(true, "adj2", share(21600 - head) * across);
+                }
+                add(third, "adj3", share(type == 102 || type == 105 ? 21600 - v3 : v3) * along);
+                break;
+            }
             default: break;
         }
         return out;
