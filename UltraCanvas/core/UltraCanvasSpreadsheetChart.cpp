@@ -648,13 +648,14 @@ SpreadsheetChartAnchor SpreadsheetChartAnchorForBox(const SpreadsheetSheet& shee
 }
 
 bool DrawSpreadsheetChart(IRenderContext* ctx, const SpreadsheetChart& chart, const Rect2Dd& target,
-                          std::shared_ptr<UltraCanvasUIElement>* cache) {
+                          std::shared_ptr<UltraCanvasUIElement>* cache, const Color& page, const Color& ink) {
     if (!ctx || target.width < 4 || target.height < 4) return false;
     ctx->PushState();
-    // The chart area: white, with a thin border, as a spreadsheet draws one.
-    ctx->SetFillPaint(Colors::White);
+    // The chart area: the page's colour, with a thin border, as a spreadsheet
+    // draws one.
+    ctx->SetFillPaint(page);
     ctx->FillRectangle(target);
-    ctx->SetStrokePaint(kChartBorder);
+    ctx->SetStrokePaint(ink.a > 0 ? page.Blend(ink, 0.35f) : kChartBorder);
     ctx->SetStrokeWidth(1.0f);
     ctx->DrawRectangle(Rect2Dd(target.x + 0.5, target.y + 0.5, target.width - 1.0, target.height - 1.0));
     const double inset = 4.0;
@@ -663,10 +664,15 @@ bool DrawSpreadsheetChart(IRenderContext* ctx, const SpreadsheetChart& chart, co
     if (inner.width >= 8 && inner.height >= 8) {
         ctx->ClipRect(target);   // (an axis's end label may stand a little past the plot)
         const Size2Di natural(static_cast<int>(std::lround(inner.width)), static_cast<int>(std::lround(inner.height)));
-        drawn = DrawRichChart(ctx, chart.chart, inner, natural, cache);
+        drawn = DrawRichChart(ctx, chart.chart, inner, natural, cache, ink);
     }
     ctx->PopState();
     return drawn;
+}
+
+Color SpreadsheetChartInk(const SpreadsheetStyle& style) {
+    return UltraCanvasTheme::Luminance(style.pageColor) < UltraCanvasTheme::Luminance(style.textColor) ? style.textColor
+                                                                                                        : Color(0, 0, 0, 0);
 }
 
 void RenameSpreadsheetChartSheet(std::vector<SpreadsheetChart>& charts, const std::string& oldName,
@@ -1619,6 +1625,8 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
     ctx->ClipRect(area);
     std::set<uint64_t> drawn;
     const auto& charts = sheet->GetCharts();
+    // A sheet that writes light on dark has its charts do the same.
+    const Color ink = SpreadsheetChartInk(style_);
     for (const SpreadsheetChart& chart : charts) {
         const Rect2Di box = ChartScreenRect(chart);
         if (box.width < 4 || box.height < 4) continue;
@@ -1627,7 +1635,8 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
             continue;
         }
         drawn.insert(chart.revision);
-        DrawSpreadsheetChart(ctx, chart, Rect2Dd(box.x, box.y, box.width, box.height), &chartCache_[chart.revision]);
+        DrawSpreadsheetChart(ctx, chart, Rect2Dd(box.x, box.y, box.width, box.height), &chartCache_[chart.revision],
+                             style_.pageColor, ink);
     }
     // The selected chart's frame and its eight handles, as the slide editor draws them.
     const int selected = GetSelectedChart();

@@ -174,7 +174,9 @@ void SetColorMode(WordCloudColorMode mode);
 // SingleColor       one color for every word
 // FromImage         average image color under each word (Python ImageColorGenerator)
 void SetColorPalette(const std::vector<Color>& palette);
+const std::vector<Color>& GetColorPalette() const;
 void SetWordColor(const Color& color);
+void SetTitleColor(const Color& color);         // the heading (SetTitle); near black by default
 void SetColorGradient(const Color& low, const Color& high);
 void SetColorImage(const std::string& path);   // FromImage source; falls back to
                                                // mask image, then center image

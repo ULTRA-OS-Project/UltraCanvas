@@ -177,6 +177,8 @@ namespace UltraCanvas {
         // rows' highlights rounded. Called after SetStyle. OpenedFrame is
         // what the panel takes beside its rows, across or down.
         void SetOpenedLook(float borderWidth, const Color& borderColor);
+        // and the shadow under it, a menu's too (none for a list in the page)
+        PopupShadow GetPopupShadow() const override;
         static float OpenedFrame(float borderWidth) { return 2.0f * (borderWidth + kOpenedPadding); }
         static constexpr float kOpenedPadding = 4.0f;
         const ListViewStyle& GetStyle() const;
@@ -410,6 +412,7 @@ namespace UltraCanvas {
 
         // View state
         ListViewStyle viewStyle;
+        bool openedLook = false;      // SetOpenedLook: a control opens it over the page
         bool acceptsFocus = true;
         bool selectsOnContextMenu = true;
         Color focusRingColor = Colors::Transparent;   // automatic

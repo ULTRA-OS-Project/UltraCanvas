@@ -303,6 +303,8 @@ namespace UltraCanvas {
 
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
+        // Opened by a date field: a menu's shadow, around its own corners
+        PopupShadow GetPopupShadow() const override { return PopupShadow::Opened(style.cornerRadius); }
         bool OnEvent(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
 

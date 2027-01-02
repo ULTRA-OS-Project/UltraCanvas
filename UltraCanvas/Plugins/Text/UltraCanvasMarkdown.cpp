@@ -508,7 +508,50 @@ namespace UltraCanvas {
         }
     }
 
+    MarkdownStyle MarkdownStyle::FromTheme(const UltraCanvasTheme& theme, const MarkdownStyle& base) {
+        MarkdownStyle s = base;
+        const ThemeRoles& r = theme.roles;
+        // The page is the lighter of the well and the panel, as a
+        // spreadsheet's and a text document's is, and what is set off from it
+        // stands on the other.
+        const bool wellLighter = UltraCanvasTheme::Luminance(r.well) > UltraCanvasTheme::Luminance(r.panel);
+        const Color page = theme.Role("markdown.page", wellLighter ? r.well : r.panel);
+        const Color beside = wellLighter ? r.panel : r.well;
+        // A coloured text moved toward the ink until it reads on both
+        const double least = theme.highContrast ? 7.0 : 4.5;
+        auto readable = [&](Color color) {
+            auto reads = [&](const Color& c) {
+                return UltraCanvasTheme::Contrast(c, page) >= least && UltraCanvasTheme::Contrast(c, beside) >= least;
+            };
+            for (int step = 0; step < 12 && !reads(color); ++step) color = color.Blend(r.ink, 0.15f);
+            return color;
+        };
+        s.textColor = r.ink;
+        s.backgroundColor = page;
+        s.headerColors.fill(r.ink);
+        s.codeTextColor = readable(theme.ForThisLook(MarkdownStyle().codeTextColor));
+        s.codeBackgroundColor = beside;
+        s.codeBlockBackgroundColor = beside;
+        s.codeBlockBorderColor = theme.highContrast ? r.lineStrong : r.line;
+        s.linkColor = readable(r.accent);
+        s.linkHoverColor = readable(r.accentHover);
+        s.linkVisitedColor = readable(theme.ForThisLook(MarkdownStyle().linkVisitedColor));
+        s.bulletColor = r.inkMuted;
+        s.quoteBarColor = r.lineStrong;
+        s.quoteBackgroundColor = beside;
+        s.tableBorderColor = r.lineStrong;
+        s.tableHeaderBackground = r.ground;
+        s.horizontalRuleColor = r.lineStrong;
+        s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
+        return s;
+    }
+
+    void UltraCanvasMarkdownDisplay::ApplyTheme(const UltraCanvasTheme& theme) {
+        SetStyle(MarkdownStyle::FromTheme(theme, style));
+    }
+
     void UltraCanvasMarkdownDisplay::SetStyle(const MarkdownStyle &newStyle) {
+        StyleSetByHand();
         style = newStyle;
         needsRelayout = true;
         RequestRedraw();

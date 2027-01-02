@@ -446,7 +446,7 @@ namespace UltraCanvas {
             // shape containing the label centre (shapes render smallest-on-top),
             // or the chart background when the label landed outside all shapes.
             Point2Dd labelCenter(r.x + r.width * 0.5, r.y + r.height * 0.5);
-            Color textColor = Colors::Black;
+            Color textColor = axisColor;
             for (size_t shapeIdx : ascending) {
                 const Rect2Df& b = shapeCache.shapeBounds[shapeIdx];
                 bool contains;
@@ -497,7 +497,7 @@ namespace UltraCanvas {
         // Map the old hand-drawn strip's look onto ChartLegendStyle.
         ChartLegendStyle legendStyle;
         legendStyle.fontSize = 10.0f;                     // old SetFontSize(10.0f)
-        legendStyle.textColor = Color(60, 60, 60, 255);   // old legend text color
+        legendStyle.textColor = axisColor.WithAlpha(195); // the old dark grey for black axes
         legendStyle.swatchWidth = 12.0f;                  // old swatchSize
         legendStyle.swatchHeight = 12.0f;
         legendStyle.swatchTextGap = 6.0f;                 // old spacing

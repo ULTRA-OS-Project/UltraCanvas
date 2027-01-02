@@ -180,7 +180,12 @@ namespace UltraCanvas {
         SetBorders(borderWidth, borderColor, ThemeRadius::Surface);
         SetPadding(kOpenedPadding);
         viewStyle.rowCornerRadius = ThemeRadius::Mark;
+        openedLook = true;
         RequestRedraw();
+    }
+
+    PopupShadow UltraCanvasListView::GetPopupShadow() const {
+        return openedLook ? PopupShadow::Opened() : PopupShadow();
     }
 
     void UltraCanvasListView::SetStyle(const ListViewStyle& style) {

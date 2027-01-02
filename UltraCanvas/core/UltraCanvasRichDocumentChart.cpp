@@ -487,7 +487,8 @@ std::shared_ptr<UltraCanvasChartEngineElement> CreateRichDocumentChart(const Ric
             pie->SetDonutMode(chart.kind == RichChart::Kind::Doughnut);
             pie->SetLabelPosition(EnginePieLabelPosition::Hidden);
             pie->SetHoverExplosion(0.0f);
-            pie->SetBorder(Color(255, 255, 255, 255), 1.0f);
+            // The slices are parted by the page: white, or a dark one's shade
+            pie->SetBorder(ink.a > 0 ? Color(0, 0, 0, 150) : Color(255, 255, 255, 255), 1.0f);
             element = pie;
             break;
         }
@@ -681,15 +682,133 @@ bool IsRichChartEngineKind(RichChart::Kind kind) {
 
 namespace {
 
+// ----- on a dark page -----------------------------------------------------------
+// The elements of the framework's older family each keep colours made for a
+// white page. On a dark one their ground is the page itself and their words,
+// lines and empty parts are drawn in its ink; the colours that stand for the
+// data stay. Every element takes what the family shares first (OnDarkPage),
+// then what is its own (InkOf).
+constexpr uint8_t kInkMuted = 190, kInkLine = 130, kInkGrid = 50, kInkTint = 24;
+
+void InkOf(UltraCanvasChartElementBase&, const Color&) {}
+
+void InkOf(UltraCanvasHeatmapChartElement& chart, const Color& ink) {
+    chart.SetTitleColor(ink);
+    chart.SetLabelColor(ink);
+    chart.SetFrameColor(ink.WithAlpha(kInkLine));
+}
+
+void InkOf(UltraCanvasContourSurface3DElement& chart, const Color& ink) {
+    chart.SetTitleColor(ink);
+    chart.SetAxisColors(ink.WithAlpha(kInkLine), ink);
+}
+
+void InkOf(UltraCanvasScatterPlot3DElement& chart, const Color& ink) {
+    chart.SetTitleColor(ink);
+    chart.SetAxisColors(ink.WithAlpha(kInkLine), ink);
+}
+
+void InkOf(UltraCanvasChordChart& chart, const Color& ink) { chart.SetLabelColor(ink); }
+
+void InkOf(UltraCanvasSunburstChart& chart, const Color& ink) {
+    chart.SetCenterTextColor(ink);
+    chart.SetBorderColor(Color(0, 0, 0, 150));
+}
+
+void InkOf(UltraCanvasCircularProgressChart& chart, const Color& ink) {
+    chart.SetTipLabelColor(ink);
+    chart.SetNameLabelColor(ink);
+    chart.SetLegendTextColor(ink);
+    chart.SetCenterTextColor(ink);
+    chart.SetCenterDisc(ink.WithAlpha(kInkTint), Colors::Transparent);
+}
+
+void InkOf(UltraCanvasCumulativeFlowChartElement& chart, const Color& ink) {
+    CumulativeFlowChartStyle style = chart.GetStyle();
+    style.background = style.plotBackground = Colors::Transparent;
+    style.axisColor = ink.WithAlpha(kInkLine);
+    style.gridColor = ink.WithAlpha(kInkGrid);
+    style.tickTextColor = style.legendTextColor = ink;
+    style.legendPanelColor = Colors::Transparent;
+    style.legendBorderColor = ink.WithAlpha(kInkGrid);
+    chart.SetStyle(style);
+}
+
+void InkOf(UltraCanvasFunnelChart& chart, const Color& ink) {
+    chart.SetStageLabelColor(ink);
+    chart.SetTitleColor(ink);
+    chart.SetLeaderLineColor(ink.WithAlpha(kInkLine));
+    chart.SetConnectorColors(ink.WithAlpha(kInkTint), ink.WithAlpha(kInkMuted));
+}
+
+void InkOf(UltraCanvasPyramidChart& chart, const Color& ink) {
+    chart.SetLevelLabelColor(ink);
+    chart.SetTitleColor(ink);
+    chart.SetCalloutColors(ink, ink.WithAlpha(kInkMuted));
+}
+
+void InkOf(UltraCanvasQuadrantChart& chart, const Color& ink) {
+    chart.SetTextColor(ink);
+    chart.SetPlotBorderColor(ink.WithAlpha(kInkLine));
+}
+
+void InkOf(UltraCanvasJitterPlotElement& chart, const Color& ink) {
+    chart.SetBoxPlotColors(ink.WithAlpha(kInkGrid), ink.WithAlpha(kInkMuted), 1.0f);
+}
+
+void InkOf(UltraCanvasTreeMapElement& chart, const Color&) { chart.SetBackgroundColor(Colors::Transparent); }
+
+void InkOf(UltraCanvasWordCloudElement& chart, const Color& ink) {
+    chart.SetTitleColor(ink);
+    chart.SetWordColor(ink);
+    // The words are the colours here: the dark ones raised until they read
+    std::vector<Color> words = chart.GetColorPalette();
+    for (Color& word : words)
+        for (int step = 0; step < 10 && UltraCanvasTheme::Contrast(word, Color(44, 44, 44)) < 3.5; ++step) word = word.Blend(ink, 0.1f);
+    chart.SetColorPalette(words);
+}
+
+void InkOf(UltraCanvasParliamentDiagram& chart, const Color&) { chart.SetDarkTheme(true); }
+
+void InkOf(UltraCanvasTimelineChart& chart, const Color&) {
+    chart.SetDarkTheme(true);
+    chart.SetBackgroundColor(Colors::Transparent);
+}
+
+void InkOf(UltraCanvasGanttChartElement& chart, const Color& ink) {
+    GanttChartStyle style = chart.GetStyle();
+    style.background = style.tableBackground = Colors::Transparent;
+    style.tableHeaderBackground = style.headerBackground = ink.WithAlpha(kInkTint);
+    style.tableHeaderText = style.tableText = style.tableSummaryText = style.headerText = style.outsideLabelColor = ink;
+    style.headerBorder = style.rowLineColor = style.columnLineColor = ink.WithAlpha(kInkGrid);
+    style.weekendShade = ink.WithAlpha(14);
+    chart.SetStyle(style);
+}
+
+void OnDarkPage(UltraCanvasChartElementBase& chart, const Color& ink) {
+    chart.SetBackgroundColor(Colors::Transparent);
+    chart.SetPlotAreaColor(Colors::Transparent);
+    chart.SetPlotBorderColor(ink.WithAlpha(kInkLine));
+    chart.SetAxisColor(ink);
+    chart.SetGridColor(ink.WithAlpha(kInkGrid));
+    chart.SetValueLabelColor(ink);
+    chart.SetEmptyMessageColor(ink.WithAlpha(kInkMuted));
+}
+
 // A chart element of the framework's older family, shown as a page shows
-// it: complete from the first frame, no tooltips, the chart's title.
-void AsOnPage(UltraCanvasChartElementBase& element, const RichChart& chart) {
+// it: complete from the first frame, no tooltips, the chart's title, and on a
+// dark page (`ink`) in its colours.
+template <typename Element>
+void AsOnPage(Element& element, const RichChart& chart, const Color& ink) {
     element.SetEntranceAnimation(false);
     element.SetEnableTooltips(false);
     if (!chart.title.empty()) element.SetChartTitle(chart.title);
+    if (ink.a == 0) return;
+    OnDarkPage(element, ink);
+    InkOf(element, ink);
 }
 
-std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& chart, int width, int height) {
+std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& chart, int width, int height, const Color& ink) {
     using Kind = RichChart::Kind;
     const auto numbers = NumberSeries(chart);
     const size_t points = PointCount(chart);
@@ -700,7 +819,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             auto flow = CreateCumulativeFlowChartElement(id, 0, 0, width, height);
             for (size_t g = 0; g < numbers.size(); ++g) flow->AddStage(numbers[g]->name, numbers[g]->values, SeriesColor(chart, g));
             flow->SetPeriodLabels(chart.categories);
-            AsOnPage(*flow, chart);
+            AsOnPage(*flow, chart, ink);
             return flow;
         }
         case Kind::NestedArea: {
@@ -715,7 +834,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
                 ++shapes;
             }
             if (shapes == 0) return nullptr;
-            AsOnPage(*nested, chart);
+            AsOnPage(*nested, chart, ink);
             return nested;
         }
         case Kind::CircularProgress: {
@@ -732,7 +851,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             // (Its title is the series' name, which the rings draw twice.)
             RichChart untitled = chart;
             untitled.title.clear();
-            AsOnPage(*rings, untitled);
+            AsOnPage(*rings, untitled, ink);
             return rings;
         }
         case Kind::Gauge: {
@@ -743,6 +862,10 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
                 most = value <= 100.0 ? 100.0 : NiceNumber(value * 1.2, false);
             }
             auto gauge = CreateGaugeDiagramElement(id, 0, 0, width, height);
+            // A gauge follows the application's theme by itself: here the
+            // page decides, which is white on paper whatever the theme is.
+            gauge->SetFollowTheme(false);
+            gauge->ApplyTheme(ink.a > 0 ? UltraCanvasTheme::Dark() : UltraCanvasTheme::Light());
             gauge->SetMode(GaugeMode::Semicircular);
             gauge->SetMinValue(0.0);
             gauge->SetMaxValue(most);
@@ -777,7 +900,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             for (size_t i = 0; i < points; ++i)
                 quadrant->AddDataPoint(PointName(chart, i), static_cast<float>(ValueAt(numbers[0], i)),
                                        static_cast<float>(ValueAt(numbers[1], i)), SeriesColor(chart, 0));
-            AsOnPage(*quadrant, chart);
+            AsOnPage(*quadrant, chart, ink);
             return quadrant;
         }
         case Kind::Hexbin: {
@@ -797,7 +920,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             auto hexbin = CreateHexbinChartElement(id, 0, 0, width, height);
             const int columns = std::clamp(static_cast<int>(std::sqrt(static_cast<double>(cloud.size())) * 1.5), 4, 24);
             hexbin->SetBinnedData(cloud, columns, std::max(3, columns * 3 / 4), xLow, xHigh, yLow, yHigh);
-            AsOnPage(*hexbin, chart);
+            AsOnPage(*hexbin, chart, ink);
             return hexbin;
         }
         case Kind::Scatter3D: {
@@ -808,7 +931,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             auto cloud = CreateScatterPlot3DElement(id, 0, 0, width, height);
             cloud->SetDataSource(data);
             cloud->SetAxisTitles(numbers[0]->name, numbers[1]->name, numbers[2]->name);
-            AsOnPage(*cloud, chart);
+            AsOnPage(*cloud, chart, ink);
             return cloud;
         }
         case Kind::BoxWhisker:
@@ -819,8 +942,9 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             for (const auto& group : groups) names.push_back(group.first);
             auto jitter = CreateJitterPlotWithCategories(id, 0, 0, width, height, names, chart.title);
             for (const auto& group : groups) jitter->AddCategoryData(group.first, group.second);
+            jitter->SetPointColor(SeriesColor(chart, 0));
             if (chart.kind == Kind::BoxWhisker) jitter->SetHybridMode(JitterHybridMode::JitterBoxPlot);
-            AsOnPage(*jitter, chart);
+            AsOnPage(*jitter, chart, ink);
             return jitter;
         }
         case Kind::Funnel: {
@@ -828,7 +952,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             auto funnel = CreateFunnelChart(id, 0, 0, width, height);
             for (size_t i = 0; i < FirstWithValues(numbers)->values.size(); ++i) funnel->AddStage(PointName(chart, i), ValueAt(FirstWithValues(numbers), i));
             funnel->SetAnimationEnabled(false);
-            AsOnPage(*funnel, chart);
+            AsOnPage(*funnel, chart, ink);
             return funnel;
         }
         case Kind::Pyramid: {
@@ -836,7 +960,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             auto pyramid = CreatePyramidChart(id, 0, 0, width, height);
             for (size_t i = 0; i < FirstWithValues(numbers)->values.size(); ++i) pyramid->AddLevel(PointName(chart, i), ValueAt(FirstWithValues(numbers), i));
             pyramid->SetAnimationEnabled(false);
-            AsOnPage(*pyramid, chart);
+            AsOnPage(*pyramid, chart, ink);
             return pyramid;
         }
         case Kind::Sankey: {
@@ -860,6 +984,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
                 ++links;
             }
             if (links == 0) return nullptr;
+            if (ink.a > 0) sankey->SetColors(Colors::Transparent, ink, ink.WithAlpha(kInkLine));
             sankey->PerformLayout();
             return sankey;
         }
@@ -878,7 +1003,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             }
             auto chord = CreateChordChart(id, 0, 0, width, height);
             chord->ImportFromMatrix(matrix, names, colours);
-            AsOnPage(*chord, chart);
+            AsOnPage(*chord, chart, ink);
             return chord;
         }
         case Kind::Treemap:
@@ -903,7 +1028,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             if (chart.kind == Kind::Sunburst) {
                 auto sunburst = CreateSunburstChart(id, 0, 0, width, height);
                 for (size_t i = 0; i < paths.size(); ++i) sunburst->AddNode(paths[i], values[i]);
-                AsOnPage(*sunburst, chart);
+                AsOnPage(*sunburst, chart, ink);
                 return sunburst;
             }
             std::vector<std::tuple<std::string, std::string, double, double>> rows;
@@ -917,7 +1042,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             treemap->SetDataFromHierarchy(rows);
             // Each branch in the office palette (a node is white until coloured).
             treemap->SetColorPalette(std::vector<Color>(std::begin(kOffice), std::end(kOffice)));
-            AsOnPage(*treemap, chart);
+            AsOnPage(*treemap, chart, ink);
             return treemap;
         }
         case Kind::Gantt: {
@@ -939,7 +1064,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             gantt->SetGanttDataSource(plan);
             gantt->SetShowTable(width >= 420);
             gantt->FitToRange();
-            AsOnPage(*gantt, chart);
+            AsOnPage(*gantt, chart, ink);
             return gantt;
         }
         case Kind::Timeline: {
@@ -956,7 +1081,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             if (events->Count() == 0) return nullptr;
             auto timeline = CreateTimelineChartElement(id, 0, 0, width, height);
             timeline->SetData(events);
-            AsOnPage(*timeline, chart);
+            AsOnPage(*timeline, chart, ink);
             return timeline;
         }
         case Kind::CalendarHeatmap: {
@@ -983,7 +1108,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
                 CalendarCivilFromDays(UnixDays(serial), y, m, d);
                 calendar->AddValue(y, m, d, ValueAt(numbers[1], i));
             }
-            AsOnPage(*calendar, chart);
+            AsOnPage(*calendar, chart, ink);
             return calendar;
         }
         case Kind::Contour: {
@@ -991,7 +1116,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             if (matrix.size() < 2 || matrix.front().size() < 2) return nullptr;
             auto contour = CreateContourChartElement(id, 0, 0, width, height);
             contour->SetData(matrix);
-            AsOnPage(*contour, chart);
+            AsOnPage(*contour, chart, ink);
             return contour;
         }
         case Kind::Surface: {
@@ -999,7 +1124,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
             if (matrix.size() < 2 || matrix.front().size() < 2) return nullptr;
             auto surface = CreateContourSurface3DElement(id, 0, 0, width, height);
             surface->SetData(matrix);
-            AsOnPage(*surface, chart);
+            AsOnPage(*surface, chart, ink);
             return surface;
         }
         case Kind::WordCloud: {
@@ -1009,7 +1134,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
                 const double weight = ValueAt(FirstWithValues(numbers), i);
                 if (weight > 0.0) cloud->AddWord(PointName(chart, i), weight);
             }
-            AsOnPage(*cloud, chart);
+            AsOnPage(*cloud, chart, ink);
             return cloud;
         }
         case Kind::Parliament: {
@@ -1023,7 +1148,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
                 seats += count;
             }
             if (seats == 0 || seats > 5000) return nullptr;
-            AsOnPage(*chamber, chart);
+            AsOnPage(*chamber, chart, ink);
             return chamber;
         }
         default:
@@ -1036,7 +1161,7 @@ std::shared_ptr<UltraCanvasUIElement> CreateOtherChartElement(const RichChart& c
 std::shared_ptr<UltraCanvasUIElement> CreateRichChartElement(const RichChart& chart, int width, int height, const Color& ink) {
     if (!chart.IsChart() || chart.series.empty() || width < 8 || height < 8) return nullptr;
     if (IsRichChartEngineKind(chart.kind)) return CreateRichDocumentChart(chart, width, height, ink);
-    auto element = CreateOtherChartElement(chart, width, height);
+    auto element = CreateOtherChartElement(chart, width, height, ink);
     if (element) element->SetBounds(Rect2Df(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)));
     return element;
 }

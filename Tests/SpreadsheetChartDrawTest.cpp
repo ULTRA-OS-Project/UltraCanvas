@@ -11,7 +11,10 @@
 //    (Tests/SpreadsheetChartSamples.h) fits its type and draws something in
 //    its box, through DrawSpreadsheetChart; a selection that does not fit a
 //    type says why. With ULTRACANVAS_SCREENSHOT_DIR set, each type is
-//    written there as a PNG.
+//    written there as a PNG, on a white page and on a dark one;
+//  - on a dark page every type stands on the page's colour, without a white
+//    area, and shows as much as on a white one; the grid's own charts take
+//    the theme's colours and change with it, a printed one stays on white.
 // The grid is drawn on an off-screen raster (RasterPageTarget): no window,
 // no display.
 //
@@ -95,6 +98,142 @@ void Key(UltraCanvasSpreadsheet& grid, UCKeys key) {
     e.type = UCEventType::KeyDown;
     e.virtualKey = key;
     grid.OnEvent(e);
+}
+
+// ===== ON A DARK PAGE =====
+
+struct Picture {
+    std::unique_ptr<IRenderContext> ctx;
+    cairo_surface_t* surface = nullptr;
+    int width, height;
+
+    Picture(int w, int h, const Color& ground) : width(w), height(h) {
+        ctx = CreateRenderContext(Size2Di(w, h), nullptr);
+        if (!ctx) return;
+        surface = cairo_get_target(static_cast<cairo_t*>(ctx->GetNativeContext()));
+        ctx->SetFillPaint(ground);
+        ctx->FillRectangle(Rect2Dd(0, 0, w, h));
+    }
+    Color At(int x, int y) const {
+        const unsigned char* data = cairo_image_surface_get_data(surface);
+        const uint32_t p = reinterpret_cast<const uint32_t*>(data + y * cairo_image_surface_get_stride(surface))[x];
+        return Color((p >> 16) & 255, (p >> 8) & 255, p & 255);
+    }
+    // The share of the chart's box (in percent) for which `is` holds.
+    template <typename F> double Share(F is) const {
+        cairo_surface_flush(surface);
+        int n = 0;
+        for (int y = 6; y < height - 6; ++y)
+            for (int x = 6; x < width - 6; ++x) n += is(At(x, y)) ? 1 : 0;
+        return 100.0 * n / ((width - 12) * (height - 12));
+    }
+};
+
+std::string Percent(double share) {
+    char text[16];
+    std::snprintf(text, sizeof text, "%.1f %%", share);
+    return text;
+}
+
+// Every type on the dark theme's sheet beside the same one on white paper.
+void TestDarkPage(const char* shots) {
+    std::printf("\n-- every chart type on a dark page --\n");
+    const SpreadsheetStyle dark = SpreadsheetStyle::FromTheme(UltraCanvasTheme::Dark());
+    const Color page = dark.pageColor, ink = SpreadsheetChartInk(dark);
+    Check(ink.a == 255 && SpreadsheetChartInk(SpreadsheetStyle::FromTheme(UltraCanvasTheme::Light())).a == 0,
+          "a dark sheet has an ink for its charts, a light one leaves them as they are");
+    auto stands = [](const Color& ground) {
+        return [ground](const Color& c) { return UltraCanvasTheme::Contrast(c, ground) >= 1.5; };
+    };
+    auto white = [](const Color& c) { return c.r > 225 && c.g > 225 && c.b > 225; };
+    const auto& types = SpreadsheetChartTypes();
+    const int width = 480, height = 300;
+    for (size_t t = 0; t < types.size(); ++t) {
+        const std::string name = types[t].id;
+        auto book = std::make_shared<UltraCanvasSpreadsheet>("types", 0, 0, 900, 600);
+        SpreadsheetSheet& cells = *book->GetActiveSheet();
+        const SpreadsheetChart made = MakeSpreadsheetChartOfType(cells, ChartSamples::WriteSampleCells(cells, types[t].kind, 0, 0), t);
+        Picture onWhite(width, height, Colors::White), onDark(width, height, page);
+        if (!onWhite.surface || !onDark.surface) { Check(false, name + ": an off-screen surface"); continue; }
+        const Rect2Dd box(0, 0, width, height);
+        Check(DrawSpreadsheetChart(onWhite.ctx.get(), made, box) && DrawSpreadsheetChart(onDark.ctx.get(), made, box, nullptr, page, ink),
+              name + ": drawn on both");
+        const double seenOnWhite = onWhite.Share(stands(Colors::White)), seenOnDark = onDark.Share(stands(page));
+        const double whites = onDark.Share(white);
+        Check(onDark.At(3, 3) == page && onDark.At(width - 4, height - 4) == page, name + ": stands on the page");
+        Check(whites < 7.0, name + ": nothing white left in it but words and lines, " + Percent(whites));
+        // (a hexbin chart's empty cells are its scale's darkest violet, which
+        // stands out on white and not here)
+        Check(seenOnDark > (name == "hexbin" ? 0.25 : 0.7) * seenOnWhite, name + ": and as much to see as on white, " + Percent(seenOnDark) + " and " + Percent(seenOnWhite));
+        if (shots) {
+            const std::string path = std::string(shots) + "/chart-" + name + "-dark.png";
+            cairo_surface_write_to_png(onDark.surface, path.c_str());   // path-string-ok: test output under an ASCII directory the caller chose
+        }
+    }
+}
+
+// A chart on the grid while the theme changes under it.
+void TestGridTheme() {
+    std::printf("\n-- a chart on the grid and the theme --\n");
+    const bool followed = UltraCanvasUIElement::FollowThemeByDefault();
+    UltraCanvasUIElement::SetFollowThemeByDefault(true);
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+    auto grid = std::make_shared<UltraCanvasSpreadsheet>("themed", 0, 0, 900, 600);
+    SpreadsheetSheet& cells = *grid->GetActiveSheet();
+    const CellRange block = ChartSamples::WriteSampleCells(cells, RichChart::Kind::Column, 0, 0);
+    grid->Select(block);
+    std::string problem;
+    const int index = grid->InsertChartOfTypeFromSelection(static_cast<size_t>(SpreadsheetChartTypeById("column")), &problem);
+    Check(index >= 0, "a column chart inserted" + problem);
+    if (index < 0) return;
+    grid->SelectChart(-1);
+    auto look = [&](const std::string& name, const UltraCanvasTheme& theme, bool follows) {
+        UltraCanvasTheme::SetCurrent(theme);
+        grid->OnThemeChanged(theme);
+        Picture shot(900, 600, theme.roles.ground);
+        grid->Render(shot.ctx.get(), Rect2Df(0, 0, 900, 600));
+        cairo_surface_flush(shot.surface);
+        const Rect2Di box = grid->GetChartBounds(index);
+        const Color page = grid->GetStyle().pageColor;
+        Check(shot.At(box.x + 3, box.y + 3) == page, name + ": the chart stands on the sheet's colour");
+        double strongest = 1.0;
+        // The words on the axis at the left, which carry no series' colour
+        for (int y = box.y + 20; y < box.y + box.height - 10; ++y)
+            for (int x = box.x + 6; x < box.x + 40; ++x) strongest = std::max(strongest, UltraCanvasTheme::Contrast(shot.At(x, y), page));
+        Check(strongest >= 4.5, name + ": its figures read on it, " + std::to_string(strongest).substr(0, 4) + " : 1");
+        Check(grid->GetFollowTheme() == follows, name + (follows ? ": the grid follows the theme" : ": the grid keeps its style"));
+    };
+    look("light", UltraCanvasTheme::Light(), true);
+    look("dark", UltraCanvasTheme::Dark(), true);
+    look("dark, high contrast", UltraCanvasTheme::DarkHighContrast(), true);
+    look("light again", UltraCanvasTheme::Light(), true);
+    look("dark again", UltraCanvasTheme::Dark(), true);
+    // On paper it is the document's, whatever the theme: a gauge took the
+    // dark look's colours on to the white page.
+    for (const char* type : {"column", "gauge"}) {
+        auto book = std::make_shared<UltraCanvasSpreadsheet>("paper", 0, 0, 900, 600);
+        SpreadsheetSheet& sheet = *book->GetActiveSheet();
+        const size_t t = static_cast<size_t>(SpreadsheetChartTypeById(type));
+        const SpreadsheetChart made = MakeSpreadsheetChartOfType(
+            sheet, ChartSamples::WriteSampleCells(sheet, SpreadsheetChartTypes()[t].kind, 0, 0), t);
+        Picture underDark(480, 300, Colors::White), underLight(480, 300, Colors::White);
+        DrawSpreadsheetChart(underDark.ctx.get(), made, Rect2Dd(0, 0, 480, 300));
+        UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+        DrawSpreadsheetChart(underLight.ctx.get(), made, Rect2Dd(0, 0, 480, 300));
+        UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Dark());
+        int other = 0;
+        cairo_surface_flush(underDark.surface);
+        cairo_surface_flush(underLight.surface);
+        for (int y = 0; y < 300; ++y) for (int x = 0; x < 480; ++x) other += underDark.At(x, y) == underLight.At(x, y) ? 0 : 1;
+        Check(other == 0, std::string(type) + " on paper: the same under a dark theme (" + std::to_string(other) + " pixels differ)");
+    }
+    // A sheet with a style of its own
+    SpreadsheetStyle own;
+    own.pageColor = Color(250, 244, 230);
+    grid->SetStyle(own);
+    look("a style set by hand, under a dark theme", UltraCanvasTheme::Dark(), false);
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+    UltraCanvasUIElement::SetFollowThemeByDefault(followed);
 }
 
 } // namespace
@@ -289,6 +428,9 @@ int main() {
             cairo_surface_write_to_png(surface, path.c_str());   // path-string-ok: test output under an ASCII directory the caller chose
         }
     }
+    TestDarkPage(shots);
+    TestGridTheme();
+
     // Every type over every other type's sample, as the gallery draws them
     // (what does not fit is skipped): nothing crashes, whatever the columns.
     {

@@ -9710,7 +9710,8 @@ endif()
 # ===== MARKDOWN DISPLAY TEST =====
 # UltraCanvasMarkdownDisplay drawn offscreen at its parent's corner and away
 # from it: the same picture in both places, its blocks one under the other,
-# wrapped again for another width, its scrollbar where it is pressed.
+# wrapped again for another width, its scrollbar where it is pressed; and its
+# colours from the theme, changing with it.
 if(TARGET UltraCanvas)
     message(STATUS "  Building MarkdownDisplayTest...")
     add_executable(MarkdownDisplayTest
@@ -9780,6 +9781,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ControlShapeTest")
 else()
     message(STATUS "  ControlShapeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== OPENED PANEL SHADOW TEST =====
+# A menu, a dropdown's list, suggestions, a font list, completions, a calendar
+# and the time panels opened in a window: one shadow under all of them, in a
+# light and a dark look, gone with the panel and with what a list lost.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building OpenedPanelShadowTest...")
+    add_executable(OpenedPanelShadowTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/OpenedPanelShadowTest.cpp
+    )
+    target_include_directories(OpenedPanelShadowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(OpenedPanelShadowTest PRIVATE cxx_std_20)
+    target_link_libraries(OpenedPanelShadowTest PRIVATE UltraCanvas)
+    set_target_properties(OpenedPanelShadowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME OpenedPanelShadowTest COMMAND OpenedPanelShadowTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: OpenedPanelShadowTest")
+else()
+    message(STATUS "  OpenedPanelShadowTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== SPREADSHEET THEME TEST =====

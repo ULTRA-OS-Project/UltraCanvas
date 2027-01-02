@@ -103,6 +103,9 @@ namespace UltraCanvas {
     void UltraCanvasMenu::ShowPopupAt(const Point2Di &pos, UltraCanvasWindowBase &win,
                                       const PopupElementSettings &popupSettings) {
         menuPopupSettings = popupSettings;
+        // A menu is in no window while it is closed, so a change of the theme
+        // passed it by: it takes the one there is now.
+        ApplyThemeIfFollowing();
 
         win.OpenPopup(pos, *this, menuPopupSettings);
 
@@ -1947,6 +1950,8 @@ namespace UltraCanvas {
         // light grey on a dark one - on a band darker than the panel.
         s.headerTextColor = Color(r.ink.r, r.ink.g, r.ink.b, 200);
         s.headerBackgroundColor = Color(0, 0, 0, theme.dark ? 70 : 22);
+        // The other look's shadow becomes this one's; one of its own stays.
+        if (s.shadowColor == PopupShadow::OpenedColor(!theme.dark)) s.shadowColor = PopupShadow::OpenedColor(theme.dark);
         // and the bar of a menu too long for the screen: the light look's
         // grey bar stood out down the side of a dark menu
         s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);

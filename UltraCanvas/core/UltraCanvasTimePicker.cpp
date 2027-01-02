@@ -19,6 +19,15 @@
 
 namespace UltraCanvas {
 
+namespace {
+    // The panel under the field: lifted off the page as a menu is.
+    class TimePickerPanel : public UltraCanvasContainer {
+    public:
+        using UltraCanvasContainer::UltraCanvasContainer;
+        PopupShadow GetPopupShadow() const override { return PopupShadow::Opened(); }
+    };
+}
+
 // ===================================================================
 // UCTime
 // ===================================================================
@@ -811,7 +820,7 @@ namespace UltraCanvas {
         float popupW = pad + contentW + pad;
         float popupH = pad + spinH + footerGap + footerH + pad;
 
-        popup = std::make_shared<UltraCanvasContainer>("TimePickerPopup", 0, 0, popupW, popupH);
+        popup = std::make_shared<TimePickerPanel>("TimePickerPopup", 0, 0, popupW, popupH);
         popup->SetBackgroundColor(style.popupBackgroundColor);
         popup->SetBorders(1.0f, style.popupBorderColor, ThemeRadius::Surface);
 
@@ -881,7 +890,7 @@ namespace UltraCanvas {
         float popupW = clockW;
         float popupH = clockH + footerGap + footerH + pad;
 
-        popup = std::make_shared<UltraCanvasContainer>("TimePickerPopup", 0, 0, popupW, popupH);
+        popup = std::make_shared<TimePickerPanel>("TimePickerPopup", 0, 0, popupW, popupH);
         popup->SetBackgroundColor(style.popupBackgroundColor);
         popup->SetBorders(1.0f, style.popupBorderColor, ThemeRadius::Surface);
 

@@ -107,6 +107,16 @@ namespace UltraCanvas {
         // light page whatever the application's theme is
         ScrollbarStyle scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light());
 
+        // The theme's colours over a base's own fonts, sizes and distances:
+        // the page a spreadsheet's and a text document's have (white in the
+        // light theme) with ink on it, code blocks and quotes on the surface
+        // beside it, quote bars and rules in the control border's colour,
+        // links in the accent - darkened or lightened until they read on the
+        // page. A view that follows the theme takes it by itself.
+        static MarkdownStyle FromTheme(const UltraCanvasTheme& theme, const MarkdownStyle& base);
+        static MarkdownStyle FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, MarkdownStyle()); }
+        static MarkdownStyle FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
+
         static MarkdownStyle Default() {
             return MarkdownStyle();
         }
@@ -267,6 +277,7 @@ namespace UltraCanvas {
                 : UltraCanvasUIElement(identifier, x, y, w, h) {
 
             style = MarkdownStyle::Default();
+            ApplyThemeIfFollowing();
         }
 
         virtual ~UltraCanvasMarkdownDisplay() = default;
@@ -279,7 +290,9 @@ namespace UltraCanvas {
         }
 
         // ===== STYLING =====
+        // A style set by hand stays: the view no longer follows the theme
         void SetStyle(const MarkdownStyle& newStyle);
+        void ApplyTheme(const UltraCanvasTheme& theme) override;
 
         const MarkdownStyle& GetStyle() const {
             return style;

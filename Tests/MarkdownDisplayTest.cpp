@@ -7,14 +7,20 @@
 // blank as soon as that place was not the parent's top left corner - and gave
 // every block the rectangle of the whole view, so that at 0,0 a heading, the
 // paragraphs and a list lay on top of each other.
+//
+// Then its colours: the theme's, changing with it, every text readable on
+// what it stands on in each look; a style set by hand stays. It was a white
+// page with dark text in every theme.
 // Author: UltraCanvas Framework
 
 #include "Plugins/Text/UltraCanvasMarkdown.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasTheme.h"
 
 #include <cairo/cairo.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -231,6 +237,86 @@ void TestScrolling() {
     Check(!element.OnEvent(press), "and has no bar left to press");
 }
 
+// ===== THE THEME =====
+
+struct Named { const char* name; UltraCanvasTheme theme; };
+std::vector<Named> Themes() {
+    return {{"light", UltraCanvasTheme::Light()}, {"dark", UltraCanvasTheme::Dark()},
+            {"light, high contrast", UltraCanvasTheme::LightHighContrast()},
+            {"dark, high contrast", UltraCanvasTheme::DarkHighContrast()}};
+}
+
+void TestStyleFromTheme() {
+    std::cout << "\nThe style from the theme\n";
+    for (const Named& n : Themes()) {
+        const MarkdownStyle s = MarkdownStyle::FromTheme(n.theme);
+        auto over = [&](const Color& ink, const Color& ground, double least, const std::string& what) {
+            const double c = UltraCanvasTheme::Contrast(ink, ground);
+            Check(c >= least, std::string(n.name) + ": " + what + " " + std::to_string(c).substr(0, 4) + " : 1");
+        };
+        const double coloured = n.theme.highContrast ? 7.0 : 4.5;
+        over(s.textColor, s.backgroundColor, 7.0, "text on the page");
+        over(s.textColor, s.quoteBackgroundColor, 7.0, "text in a quote");
+        double heading = 21.0;
+        for (const Color& c : s.headerColors) heading = std::min(heading, UltraCanvasTheme::Contrast(c, s.backgroundColor));
+        Check(heading >= 7.0, std::string(n.name) + ": every heading " + std::to_string(heading).substr(0, 4) + " : 1");
+        over(s.codeTextColor, s.codeBlockBackgroundColor, coloured, "code in its block");
+        over(s.linkColor, s.backgroundColor, coloured, "a link");
+        over(s.linkHoverColor, s.backgroundColor, coloured, "a link under the pointer");
+        over(s.linkVisitedColor, s.backgroundColor, coloured, "a visited link");
+        over(s.bulletColor, s.backgroundColor, 4.5, "a bullet");
+        over(s.quoteBarColor, s.quoteBackgroundColor, 3.0, "a quote's bar");
+        over(s.horizontalRuleColor, s.backgroundColor, 3.0, "a rule");
+    }
+    Check(MarkdownStyle::FromTheme(UltraCanvasTheme::Light()).backgroundColor == Colors::White, "the light page is white paper");
+    MarkdownStyle base = MarkdownStyle::DocumentStyle();
+    const MarkdownStyle themed = MarkdownStyle::FromTheme(UltraCanvasTheme::Dark(), base);
+    Check(themed.fontFamily == base.fontFamily && themed.fontSize == base.fontSize && themed.lineHeight == base.lineHeight,
+          "a base's own font and distances stay");
+    UltraCanvasTheme own = UltraCanvasTheme::Dark();
+    own.SetRole("markdown.page", Color(10, 20, 30));
+    Check(MarkdownStyle::FromTheme(own).backgroundColor == Color(10, 20, 30), "a theme can name the page itself");
+}
+
+void TestFollowing() {
+    std::cout << "\nA view that follows it\n";
+    const bool followed = UltraCanvasUIElement::FollowThemeByDefault();
+    UltraCanvasUIElement::SetFollowThemeByDefault(true);
+    const std::string text = "# Heading\n\nA paragraph\n\n```\ncode\n```\n\n> a quote\n\n- an item\n\n---\n";
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+    Page page = MakePage(40, 30, 400, 340, text);
+    auto at = [](const Color& c) { return static_cast<uint32_t>(c.r) << 16 | static_cast<uint32_t>(c.g) << 8 | c.b; };
+    for (const char* round : {"first", "again"}) {
+        for (const Named& n : Themes()) {
+            UltraCanvasTheme::SetCurrent(n.theme);
+            page.parent->OnThemeChanged(n.theme);
+            Canvas canvas(500, 400);
+            Draw(page, canvas);
+            const MarkdownStyle wanted = MarkdownStyle::FromTheme(n.theme);
+            bool ink = false, block = false;
+            for (int y = 31; y < 369; ++y)
+                for (int x = 41; x < 420; ++x) {
+                    ink = ink || canvas.At(x, y) == at(wanted.textColor);
+                    block = block || canvas.At(x, y) == at(wanted.codeBlockBorderColor);
+                }
+            Check(canvas.At(42, 360) == at(wanted.backgroundColor) && ink && block,
+                  std::string(n.name) + ", " + round + ": page, text and code block drawn in its colours");
+        }
+    }
+    // One with a style of its own, and one in an application that does not follow
+    page.view->SetStyle(MarkdownStyle::Default());
+    page.parent->OnThemeChanged(UltraCanvasTheme::Dark());
+    Canvas kept(500, 400);
+    Draw(page, kept);
+    Check(!page.view->GetFollowTheme() && kept.At(42, 360) == 0xFFFFFFu, "a style set by hand stays");
+    UltraCanvasUIElement::SetFollowThemeByDefault(false);
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Dark());
+    UltraCanvasMarkdownDisplay alone("alone", 0, 0, 100, 100);
+    Check(alone.GetStyle().backgroundColor == Colors::White, "and so does an application that has its own look");
+    UltraCanvasTheme::SetCurrent(UltraCanvasTheme::Light());
+    UltraCanvasUIElement::SetFollowThemeByDefault(followed);
+}
+
 } // namespace
 
 int main() {
@@ -244,6 +330,8 @@ int main() {
     TestBlocksUnderEachOther();
     TestWidthChange();
     TestScrolling();
+    TestStyleFromTheme();
+    TestFollowing();
     std::cout << (g_failures ? "\nFAILED: " : "\nAll passed: ") << g_failures << " failure(s)\n";
     return g_failures ? 1 : 0;
 }

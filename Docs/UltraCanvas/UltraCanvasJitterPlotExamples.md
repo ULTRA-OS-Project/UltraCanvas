@@ -134,7 +134,7 @@ struct JitterCategoryData {
     std::string categoryName;
     std::vector<double> values;
     std::string hueGroup;     // Secondary grouping variable
-    Color customColor;        // Optional per-data colour override
+    Color customColor = Colors::Transparent;   // Optional per-data colour override; transparent: none
 
     // NEW in 1.3.0 - optional per-point encodings, parallel to `values`.
     // Leave either empty to fall back to the uniform size / categorical colour.

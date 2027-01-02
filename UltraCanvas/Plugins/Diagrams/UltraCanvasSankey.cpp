@@ -290,6 +290,13 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasSankeyDiagram::SetColors(const Color& background, const Color& text, const Color& nodeOutline) {
+        style.backgroundColor = background;
+        style.textColor = text;
+        style.nodeStrokeColor = nodeOutline;
+        RequestRedraw();
+    }
+
     void UltraCanvasSankeyDiagram::SetNodeWidth(float width) {
         nodeWidth = std::max(1.0f, width);
         needsLayout = true;

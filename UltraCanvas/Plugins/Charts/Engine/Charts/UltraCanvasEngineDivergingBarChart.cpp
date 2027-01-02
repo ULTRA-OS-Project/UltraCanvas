@@ -242,6 +242,14 @@ bool UltraCanvasEngineDivergingBarChart::IsPopulationPair() const {
            categories[1].side == DivergingSide::Positive;
 }
 
+Color UltraCanvasEngineDivergingBarChart::AverageLineColor(size_t category) const {
+    // Stands off the bars and the page: darker than the bars on a light
+    // page, lighter where the chart's words are light.
+    const Color& words = GetTheme().axisLabelColor;
+    const Color bars = CategoryColor(category);
+    return words.r + words.g + words.b > 3 * 128 ? bars.Blend(words, 0.5f) : bars.Darken(0.4f);
+}
+
 void UltraCanvasEngineDivergingBarChart::RefreshLegend() {
     std::vector<ChartLegendEntry> entries;
     if (style == DivergingBarStyle::Tornado || style == DivergingBarStyle::OpposingBars) {
@@ -271,7 +279,7 @@ void UltraCanvasEngineDivergingBarChart::RefreshLegend() {
     }
     if (style == DivergingBarStyle::PopulationPyramid && showAverageLines && IsPopulationPair()) {
         for (size_t c = 0; c < categories.size(); ++c) {
-            entries.emplace_back("Average " + categories[c].name, CategoryColor(c).Darken(0.4f),
+            entries.emplace_back("Average " + categories[c].name, AverageLineColor(c),
                                  LegendSwatch::DashedLine);
         }
     }
@@ -493,7 +501,7 @@ void UltraCanvasEngineDivergingBarChart::RefreshLimiters() {
         line.kind = ChartLimiterKind::Average;
         line.axisIndex = 1;                                // the row axis
         line.value = position;
-        line.color = CategoryColor(negative ? 0 : 1).Darken(0.4f);
+        line.color = AverageLineColor(negative ? 0 : 1);
         line.width = 1.5f;
         line.dashed = true;
         line.captionColor = line.color;
