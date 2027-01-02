@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "0.37.0"
 description = "The UltraStore portal: the publishers' console, the operator's review, the store's web pages, buying, the catalog as a JSON service, the account every ULTRA OS service signs in with (OpenID Connect), the feedback board (UltraFeedback) and ULTRA OS News, in one Django application"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = [
     "Django>=5.2,<5.3",
     "cryptography>=42",

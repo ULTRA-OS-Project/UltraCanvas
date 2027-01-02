@@ -94,6 +94,10 @@ Quick pointers:
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
   otherwise skips)
+- A pull request that changes only server packages (`Server/`, but for the
+  ChatCube relay and the portal's `feedback/products.json`) builds no
+  application, and its Build is green in a minute: the servers' own workflows
+  are its check - see *Building and testing* in `AGENTS.md`
 - macOS is not in the standard build: a pull request builds it only with the
   `ci:macos` label (Apple silicon and Intel). Add it when the change touches
   macOS code or behaves differently there, or when the user asks - otherwise

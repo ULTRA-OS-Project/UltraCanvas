@@ -646,6 +646,17 @@ ones name rows a pull request always builds. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
+**A pull request that changes only server packages builds no application**:
+every row is left out, and the Android check with them, when all it changes
+is under `Server/`, in a server's own workflow, or a note that goes with it
+(`changelog.d/`, `FileHistory/`) - the servers are Python and their own
+workflows test them. Two things of `Server/` the build does read, and a
+change to them builds as ever: `Server/ChatCubeRelay/` (ChatCube's tests run
+the relay) and the UltraStore portal's `feedback/products.json` (compiled
+into UltraFeedback). `scripts/ci_server_only.py` decides and its tests find a
+new such file; any label the Build reads - `ci:linux-x86_64` is enough - has
+the pull request built all the same. "Build result" is green on such a pull
+request with nothing built: say so when you report it. `main` always builds.
 A label the Build does not read - `ci:wasm`, `ci:emulator`, `ci:ios`, or one that
 does not start with `ci:` - starts a Build run too (GitHub cannot filter by
 label), but that run skips every job, cancels nothing (a concurrency group
