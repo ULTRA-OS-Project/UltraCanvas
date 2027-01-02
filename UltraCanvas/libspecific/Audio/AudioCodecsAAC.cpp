@@ -24,6 +24,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 #include "../../include/UltraCanvasPathUtf8.h"
@@ -36,6 +37,7 @@
 #ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
 #include <gst/gst.h>
 #include <gst/app/gstappsink.h>
+#include "../Video/GStreamerPackages.h"
 #include "../Video/GStreamerStart.h"
 #endif
 
@@ -277,12 +279,23 @@ std::shared_ptr<UCAudio> DecodeAacFdk(const std::string& path, const Mp4AudioTra
 // ===== GSTREAMER (generic platform decode) =====
 #ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
 
+bool StartsWith(const std::string& path, const char* mark) {
+    std::string head(std::strlen(mark), '\0');
+    FILE* file = OpenFileUtf8(path, "rb");
+    if (!file) return false;
+    const size_t got = std::fread(head.data(), 1, head.size(), file);
+    std::fclose(file);
+    return got == head.size() && head == mark;
+}
+
 // Decode any file the installed GStreamer plugins understand into interleaved
 // float. Mirrors the synchronous, self-contained shape of the video backend's
 // thumbnail grab: build the pipeline, run it to EOS pulling samples, tear down.
 // No main loop or bus watch thread is needed because appsink's pull API blocks.
-std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
+// `missing` is set to the decoder this computer lacks for it, if that is why.
+std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path, MissingVideoDecoder& missing) {
     if (!StartGStreamer()) return nullptr;
+    FindNewDecoders();
 
     gchar* uri = gst_uri_is_valid(path.c_str())
                      ? g_strdup(path.c_str())
@@ -326,6 +339,18 @@ std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
 
     if (!dec || !sink) { cleanup(); return nullptr; }
 
+    // GStreamer 1.24 miscounts the parts of a WavPack block, and so does not
+    // know a file WavPack 5 wrote for one: the part that looks for its type is
+    // told, as it is made.
+    if (StartsWith(path, "wvpk")) {
+        g_signal_connect(dec, "element-added", G_CALLBACK(+[](GstBin*, GstElement* part, gpointer) {
+            if (!g_object_class_find_property(G_OBJECT_GET_CLASS(part), "sink-caps")) return;
+            GstCaps* caps = gst_caps_new_empty_simple("audio/x-wavpack");
+            g_object_set(part, "sink-caps", caps, nullptr);
+            gst_caps_unref(caps);
+        }), nullptr);
+    }
+
     if (StartReading(pipeline, dec, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
         cleanup();
         return nullptr;
@@ -341,16 +366,16 @@ std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
     // thread works on the file any more (StillReading). A wedged decoder still
     // ends after ten seconds: this runs on whatever thread asked to open the file.
     constexpr GstClockTime kStep = 20 * GST_MSECOND, kStalled = 10 * GST_SECOND;
+    constexpr auto kNews = static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_ELEMENT);
     GstClockTime waited = 0;
     int idle = 0;
     bool failed = false;
 
     for (;;) {
-        if (!failed && bus) {
-            if (GstMessage* msg = gst_bus_pop_filtered(bus, GST_MESSAGE_ERROR)) {
-                gst_message_unref(msg);
-                failed = true;            // what was decoded before it is kept
-            }
+        while (GstMessage* msg = bus ? gst_bus_pop_filtered(bus, kNews) : nullptr) {
+            if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ERROR) failed = true;     // what was decoded before it is kept
+            else if (missing.format.empty()) ReadMissingDecoder(msg, missing);
+            gst_message_unref(msg);
         }
         GstSample* sample = gst_app_sink_try_pull_sample(GST_APP_SINK(sink), failed ? 0 : kStep);
         if (!sample) {
@@ -413,33 +438,17 @@ const char* Mp4CodecName(Mp4AudioCodec codec) {
 // ===== THE SYSTEM DECODER OF LINUX =====
 #ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
 
-std::shared_ptr<UCAudio> SystemDecode(const std::string& path) { return DecodeViaGStreamer(path); }
+std::shared_ptr<UCAudio> SystemDecode(const std::string& path) {
+    MissingVideoDecoder missing;
+    return DecodeViaGStreamer(path, missing);
+}
 
 // GStreamer is a frame its plugins fill: the AAC and Windows Media decoders
 // come with gst-libav, which many desktops do not have.
 bool SystemDecodes(PlatformAudio kind) {
     if (!StartGStreamer()) return false;
-    const auto has = [](GstElementFactoryListType type, const char* capsText) {
-        GstCaps* caps = gst_caps_from_string(capsText);
-        GList* all = gst_element_factory_list_get_elements(type, GST_RANK_MARGINAL);
-        GList* fitting = gst_element_factory_list_filter(all, caps, GST_PAD_SINK, FALSE);
-        const bool found = fitting != nullptr;
-        gst_plugin_feature_list_free(fitting);
-        gst_plugin_feature_list_free(all);
-        gst_caps_unref(caps);
-        return found;
-    };
-    switch (kind) {
-        case PlatformAudio::AAC:
-            return has(GST_ELEMENT_FACTORY_TYPE_DEMUXER, "audio/x-m4a") &&
-                   has(GST_ELEMENT_FACTORY_TYPE_DECODER, "audio/mpeg, mpegversion=(int)4");
-        case PlatformAudio::WindowsMedia:
-            return has(GST_ELEMENT_FACTORY_TYPE_DEMUXER, "video/x-ms-asf") &&
-                   has(GST_ELEMENT_FACTORY_TYPE_DECODER, "audio/x-wma, wmaversion=(int)2");
-        case PlatformAudio::Matroska:
-            return has(GST_ELEMENT_FACTORY_TYPE_DEMUXER, "audio/x-matroska");
-    }
-    return false;
+    const std::vector<GStreamerNeed> needs = NeedsOf(kind);
+    return std::all_of(needs.begin(), needs.end(), IsHere);
 }
 
 const char* SystemDecoderName() { return "GStreamer"; }
@@ -459,23 +468,15 @@ bool PlatformDecodes(PlatformAudio kind) {
 #ifdef ULTRACANVAS_HAS_SYSTEM_AUDIO_DECODER
     // Asked once: what is installed does not change under a running program
     // as far as these systems tell one.
-    switch (kind) {
-        case PlatformAudio::AAC: {
-            static const bool aac = SystemDecodes(PlatformAudio::AAC);
-            return aac;
-        }
-        case PlatformAudio::WindowsMedia: {
-            static const bool windowsMedia = SystemDecodes(PlatformAudio::WindowsMedia);
-            return windowsMedia;
-        }
-        case PlatformAudio::Matroska: {
-            static const bool matroska = SystemDecodes(PlatformAudio::Matroska);
-            return matroska;
-        }
-    }
-#endif
+    static std::once_flag asked[kPlatformAudioKinds];
+    static bool decodes[kPlatformAudioKinds] = {};
+    const int at = static_cast<int>(kind);
+    std::call_once(asked[at], [&] { decodes[at] = SystemDecodes(kind); });
+    return decodes[at];
+#else
     (void)kind;
     return false;
+#endif
 }
 
 const char* AacLibraryName() {
@@ -530,7 +531,21 @@ std::shared_ptr<UCAudio> TryDecodePlatform(const std::string& path) {
 #endif
 }
 
-std::string DescribeDecodeFailure(const std::string& path) {
+std::string DescribeDecodeFailure(const std::string& path, std::string& package) {
+#ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
+    // GStreamer says exactly what it lacks - except for AAC in a build that has
+    // a library for it, where the lack is not why the file did not open.
+    if (*AacLibraryName() == '\0' || !(LooksLikeRawAac(path) || LooksLikeIsoBmff(path))) {
+        MissingVideoDecoder missing;
+        DecodeViaGStreamer(path, missing);
+        if (!missing.format.empty()) {
+            missing.sound = true;       // of the file itself it is not said
+            package = missing.broughtBy;
+            return DescribeMissingVideoDecoders({ missing });
+        }
+    }
+#endif
+    (void)package;
     // What brings the decoder on this system, where it is not there
 #if defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
     const std::string installHint = " Installing the GStreamer plugin package gst-libav enables it.";

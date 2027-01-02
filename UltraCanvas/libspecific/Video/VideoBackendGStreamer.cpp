@@ -173,86 +173,18 @@ UCVideoFramePtr SampleToFrame(GstSample* sample) {
     return frame;
 }
 
-// ---- Missing decoders ----------------------------------------------------
-
-// The four letters a file gives for a format GStreamer has no name for, or
-// empty: the AVI reader passes them as a number, the MP4 reader in the type.
-std::string UnknownFormatCode(const std::string& type, const GstStructure* stream) {
-    static const std::string kInType = "/x-gst-fourcc-";
-    const size_t at = type.find(kInType);
-    if (at != std::string::npos) return type.substr(at + kInType.size());
-    gint number = 0;
-    if (!gst_structure_get_int(stream, "fourcc", &number)) return {};
-    std::string code;
-    for (int i = 0; i < 4; ++i) {
-        const char c = static_cast<char>((static_cast<guint>(number) >> (8 * i)) & 0xFF);
-        if (c > ' ' && c < 127) code += c;
-    }
-    return code;
-}
-
-// "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it.
-std::string FormatName(const GstCaps* caps) {
-    // Two it describes as something else: "MPEG-4 AAC", "APE tag".
-    const std::string type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
-    if (type == "audio/x-m4a") return "MP4";
-    if (type == "application/x-ape") return "Monkey's Audio";
-    GstCaps* plain = gst_caps_copy(caps);
-    gst_structure_remove_fields(gst_caps_get_structure(plain, 0), "profile", "level", "variant", nullptr);
-    gchar* name = gst_pb_utils_get_codec_description(plain);
-    std::string out = name ? name : type;
-    g_free(name);
-    gst_caps_unref(plain);
-    return out;
-}
-
-// What GStreamer's "missing-plugin" message is about, when that is the decoder
-// of a picture or a sound, or what takes the file itself apart - GStreamer calls
-// both a decoder. Not of subtitles, which nothing here shows; some are
-// "application/...", as some file types are, and only those are in the list of
-// packages.
-bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
-    if (!gst_is_missing_plugin_message(msg)) return false;
-    const GstStructure* said = gst_message_get_structure(msg);
-    const gchar* kind = said ? gst_structure_get_string(said, "type") : nullptr;
-    GstCaps* caps = nullptr;
-    if (!kind || std::strcmp(kind, "decoder") != 0 ||
-        !gst_structure_get(said, "detail", GST_TYPE_CAPS, &caps, nullptr) || !caps)
-        return false;
-
-    std::string type;
-    if (gst_caps_get_size(caps) > 0) type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
-    out.sound = type.rfind("audio/", 0) == 0;
-    const bool picture = type.rfind("video/", 0) == 0 || type.rfind("image/", 0) == 0 ||
-                         (type.rfind("application/", 0) == 0 && GStreamerReads(caps));
-    if (out.sound || picture) {
-        out.format = UnknownFormatCode(type, gst_caps_get_structure(caps, 0));
-        if (out.format.empty()) {
-            out.broughtBy = GStreamerPackageFor(caps);
-            out.format = FormatName(caps);
-        }
-    }
-    gst_caps_unref(caps);
-    return out.sound || picture;
-}
-
 // ---- What this computer plays ---------------------------------------------
 // The kinds CheckFormats asks for: the file type first, then the usual picture
 // and sound inside it.
-struct Need {
-    Need(const char* caps, const char* plugin = nullptr) : caps(caps), plugin(plugin) {}
-    const char* caps;
-    const char* plugin;     // the one that has to be there, whatever else says it reads this
-};
-
 struct MediaKind {
     bool sound;
     std::string name;
     std::string files;
-    std::vector<Need> needs;
+    std::vector<GStreamerNeed> needs;
 };
 
 std::vector<MediaKind> MediaKinds() {
+    using AudioCodecs::PlatformAudio;
     return {
         { false, "MP4 (H.264)", ".mp4, .m4v, .mov",
           { "video/quicktime", "video/x-h264", "audio/mpeg, mpegversion=(int)4" } },
@@ -290,7 +222,7 @@ std::vector<MediaKind> MediaKinds() {
 
         // A file of bare MP3 or FLAC frames needs the plug-in that finds them
         { true, "MP3", ".mp3", { { "audio/mpeg, mpegversion=(int)1, layer=(int)3", "audioparsers" } } },
-        { true, "AAC", ".m4a, .aac, .m4b", { "audio/x-m4a", "audio/mpeg, mpegversion=(int)4" } },
+        { true, "AAC", ".m4a, .aac, .m4b", NeedsOf(PlatformAudio::AAC) },
         { true, "WAV", ".wav", { "audio/x-wav" } },
         { true, "FLAC", ".flac", { { "audio/x-flac", "audioparsers" } } },
         { true, "Ogg Vorbis", ".ogg, .oga", { "application/ogg", "audio/x-vorbis" } },
@@ -300,18 +232,18 @@ std::vector<MediaKind> MediaKinds() {
             "audio/x-wma, wmaversion=(int)4" } },
         { true, "Apple Lossless (ALAC)", ".m4a", { "audio/x-m4a", "audio/x-alac" } },
         { true, "AIFF", ".aiff, .aif", { "audio/x-aiff" } },
-        { true, "Matroska", ".mka", { "audio/x-matroska" } },
-        { true, "Dolby Digital", ".ac3", { "audio/x-ac3" } },
-        { true, "DTS", ".dts", { "audio/x-dts" } },
-        { true, "AMR", ".amr", { { "audio/x-amr-nb-sh", "audioparsers" }, "audio/AMR" } },
-        { true, "Speex", ".spx", { "application/ogg", "audio/x-speex" } },
-        { true, "WavPack", ".wv", { "audio/x-wavpack" } },
-        { true, "Monkey's Audio", ".ape", { "application/x-ape" } },
-        { true, "Musepack", ".mpc", { "audio/x-musepack" } },
-        { true, "True Audio", ".tta", { "audio/x-ttafile", "audio/x-tta" } },
-        { true, "RealAudio", ".ra", { "application/x-pn-realaudio", "audio/x-pn-realaudio, raversion=(int)8" } },
-        { true, "Sun Audio", ".au, .snd", { "audio/x-au", "audio/x-mulaw" } },
-        { true, Tr("Tracker music"), ".mod, .xm, .s3m, .it", { "audio/x-mod" } },
+        { true, "Matroska", ".mka", NeedsOf(PlatformAudio::Matroska) },
+        { true, "Dolby Digital", ".ac3", NeedsOf(PlatformAudio::DolbyDigital) },
+        { true, "DTS", ".dts", NeedsOf(PlatformAudio::DTS) },
+        { true, "AMR", ".amr", NeedsOf(PlatformAudio::AMR) },
+        { true, "Speex", ".spx", NeedsOf(PlatformAudio::Speex) },
+        { true, "WavPack", ".wv", NeedsOf(PlatformAudio::WavPack) },
+        { true, "Monkey's Audio", ".ape", NeedsOf(PlatformAudio::MonkeysAudio) },
+        { true, "Musepack", ".mpc", NeedsOf(PlatformAudio::Musepack) },
+        { true, "True Audio", ".tta", NeedsOf(PlatformAudio::TrueAudio) },
+        { true, "RealAudio", ".ra", NeedsOf(PlatformAudio::RealAudio) },
+        { true, "Sun Audio", ".au, .snd", NeedsOf(PlatformAudio::SunAudio) },
+        { true, Tr("Tracker music"), ".mod, .xm, .s3m, .it", NeedsOf(PlatformAudio::TrackerMusic) },
     };
 }
 
@@ -413,6 +345,7 @@ public:
     ~GstDecodeSession() override { Teardown(); }
 
     bool Build() {
+        FindNewDecoders();
         pipeline = gst_element_factory_make("playbin", "ucvideo-playbin");
         if (!pipeline) return false;
 
@@ -1110,9 +1043,7 @@ private:
 class GstBackend : public IVideoBackend {
 public:
     bool Initialize() override {
-        if (!Runtime().Start()) return false;
-        gst_pb_utils_init();        // the names of the codecs, in the user's language
-        return true;
+        return Runtime().Start();
     }
     void Shutdown() override { Runtime().Stop(); }
     std::string GetName() const override { return "gstreamer"; }
@@ -1161,37 +1092,23 @@ public:
     std::vector<MediaFormatSupport> CheckFormats() override {
         if (!Runtime().Start()) return {};
         gst_update_registry();
-        GList* readers = gst_element_factory_list_get_elements(
-            GST_ELEMENT_FACTORY_TYPE_DECODER | GST_ELEMENT_FACTORY_TYPE_DEMUXER, GST_RANK_MARGINAL);
         std::vector<MediaFormatSupport> out;
         for (const MediaKind& kind : MediaKinds()) {
             MediaFormatSupport& row = out.emplace_back();
             row.sound = kind.sound;
             row.name = kind.name;
             row.files = kind.files;
-            for (const Need& need : kind.needs) {
+            for (const GStreamerNeed& need : kind.needs) {
+                if (IsHere(need)) continue;
                 GstCaps* caps = gst_caps_from_string(need.caps);
-                bool here;
-                if (need.plugin) {
-                    GstPlugin* plugin = gst_registry_find_plugin(gst_registry_get(), need.plugin);
-                    here = plugin != nullptr;
-                    if (plugin) gst_object_unref(plugin);
-                } else {
-                    GList* fitting = gst_element_factory_list_filter(readers, caps, GST_PAD_SINK, FALSE);
-                    here = fitting != nullptr;
-                    gst_plugin_feature_list_free(fitting);
-                }
-                if (!here) {
-                    MissingVideoDecoder lack{ std::strncmp(need.caps, "audio/", 6) == 0, FormatName(caps), GStreamerPackageFor(caps) };
-                    const bool said = std::any_of(row.missing.begin(), row.missing.end(), [&lack](const MissingVideoDecoder& m) {
-                        return m.format == lack.format && m.broughtBy == lack.broughtBy;
-                    });
-                    if (!said) row.missing.push_back(std::move(lack));
-                }
+                MissingVideoDecoder lack{ std::strncmp(need.caps, "audio/", 6) == 0, FormatName(caps), GStreamerPackageFor(caps) };
                 gst_caps_unref(caps);
+                const bool said = std::any_of(row.missing.begin(), row.missing.end(), [&lack](const MissingVideoDecoder& m) {
+                    return m.format == lack.format && m.broughtBy == lack.broughtBy;
+                });
+                if (!said) row.missing.push_back(std::move(lack));
             }
         }
-        gst_plugin_feature_list_free(readers);
         return out;
     }
 

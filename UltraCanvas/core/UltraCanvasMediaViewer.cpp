@@ -3704,6 +3704,14 @@ void UltraCanvasMediaViewer::ShowOpenDialog() {
             default:                  groups[Documents].push_back(e); break;
         }
     }
+    // Names that other files have too (.dts, .mod) say nothing without the file
+    // itself, so the list above leaves them out. Here they would hide the sound.
+    for (const auto& [kind, group] : { std::pair{ MediaCodecKind::Video, Video }, std::pair{ MediaCodecKind::Audio, Audio } }) {
+        for (const auto& codec : GetRegisteredMediaCodecs(kind)) {
+            if (codec.probeFile && codec.canDecode && !IsSupportedMedia("file." + codec.extension))
+                groups[group].push_back(codec.extension);
+        }
+    }
 
     FileDialogOptions opts;
     opts.SetTitle(Tr("Open media")).SetFilterToggles(true);

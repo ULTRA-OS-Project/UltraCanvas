@@ -14,6 +14,7 @@
 #include "UltraCanvasUtils.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -480,6 +481,41 @@ std::shared_ptr<UCAudio> DecodeOpus(const std::string& path) {
 
 // True when the file starts with the Ogg capture pattern ("OggS") — the
 // container both Vorbis and Opus files live in.
+// `count` bytes from `at` on, fewer where the file ends.
+std::string BytesOf(const std::string& path, long at, size_t count) {
+    std::string bytes(count, '\0');
+    FILE* file = OpenFileUtf8(path, "rb");
+    if (!file) return {};
+    bytes.resize(std::fseek(file, at, SEEK_SET) == 0 ? std::fread(bytes.data(), 1, count, file) : 0);
+    std::fclose(file);
+    return bytes;
+}
+
+// A .dts is as often the source of a device tree, which is text. DTS frames
+// start with one of these, by word size and byte order; the sound of a DTS CD
+// is in a WAV file, and DTS-HD has a header.
+bool LooksLikeDts(const std::string& path) {
+    using namespace std::string_literals;
+    const std::string head = BytesOf(path, 0, 8);
+    for (const std::string& start : { "\x7F\xFE\x80\x01"s, "\xFE\x7F\x01\x80"s, "\x1F\xFF\xE8\x00"s, "\xFF\x1F\x00\xE8"s,
+                                      "\x64\x58\x20\x25"s, "RIFF"s, "DTSHDHDR"s }) {
+        if (head.compare(0, start.size(), start) == 0) return true;
+    }
+    return false;
+}
+
+// A .mod is a module of Go, Fortran or the kernel as well, or a camcorder's
+// film. A tracker's has the number of its channels here, in one of these ways.
+bool LooksLikeTrackerModule(const std::string& path) {
+    const std::string tag = BytesOf(path, 1080, 4);
+    if (tag.size() < 4) return false;
+    const auto digit = [&tag](size_t at) { return tag[at] >= '0' && tag[at] <= '9'; };
+    for (const char* known : { "M.K.", "M!K!", "OKTA", "16CN", "32CN" })
+        if (tag == known) return true;
+    return (digit(3) && (tag.compare(0, 3, "FLT") == 0 || tag.compare(0, 3, "EXO") == 0)) ||
+           (digit(0) && tag.compare(1, 3, "CHN") == 0) || (digit(0) && digit(1) && tag.compare(2, 2, "CH") == 0);
+}
+
 bool LooksLikeOgg(const std::string& path) {
     FILE* fp = OpenFileUtf8(path, "rb");
     if (!fp) return false;
@@ -530,6 +566,45 @@ bool Encode(const std::string& path, const UCAudio& audio, AudioFormat format) {
     }
 }
 
+const std::vector<PlatformFormat>& PlatformFormats() {
+    static const std::vector<PlatformFormat> formats = {
+        { PlatformAudio::AAC,              "m4a",  { "m4b" }, "MPEG-4 audio (AAC)" },
+        { PlatformAudio::AAC,              "aac",  {},        "Raw AAC bitstream (ADTS)" },
+        { PlatformAudio::WindowsMedia,     "wma",  {},        "Windows Media Audio" },
+        { PlatformAudio::Matroska,         "mka",  {},        "Matroska audio" },
+        { PlatformAudio::DolbyDigital,     "ac3",  {},        "Dolby Digital audio" },
+        { PlatformAudio::DolbyDigitalPlus, "eac3", { "ec3" }, "Dolby Digital Plus audio" },
+        { PlatformAudio::DTS,              "dts",  {},        "DTS audio", LooksLikeDts },
+        { PlatformAudio::AMR,              "amr",  {},        "AMR speech" },
+        { PlatformAudio::AMRWideband,      "awb",  {},        "AMR wideband speech" },
+        { PlatformAudio::Speex,            "spx",  {},        "Speex speech" },
+        { PlatformAudio::WavPack,          "wv",   {},        "WavPack audio" },
+        { PlatformAudio::MonkeysAudio,     "ape",  {},        "Monkey's Audio" },
+        { PlatformAudio::Musepack,         "mpc",  {},        "Musepack audio" },
+        { PlatformAudio::TrueAudio,        "tta",  {},        "True Audio" },
+        { PlatformAudio::RealAudio,        "ra",   {},        "RealAudio" },
+        { PlatformAudio::SunAudio,         "au",   { "snd" }, "Sun audio" },
+        { PlatformAudio::TrackerMusic,     "mod",  {},        "ProTracker module", LooksLikeTrackerModule },
+        { PlatformAudio::TrackerMusic,     "xm",   {},        "FastTracker 2 module" },
+        { PlatformAudio::TrackerMusic,     "s3m",  {},        "Scream Tracker 3 module" },
+        { PlatformAudio::TrackerMusic,     "it",   {},        "Impulse Tracker module" },
+    };
+    return formats;
+}
+
+bool IsForPlatformFirst(const std::string& path) {
+    const size_t dot = path.find_last_of('.');
+    if (dot == std::string::npos) return false;
+    std::string ext = path.substr(dot + 1);
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (const PlatformFormat& format : PlatformFormats()) {
+        if (format.kind != PlatformAudio::AAC &&
+            (ext == format.extension || std::find(format.aliases.begin(), format.aliases.end(), ext) != format.aliases.end()))
+            return true;
+    }
+    return false;
+}
+
 std::shared_ptr<UCAudio> TryDecode(const std::string& path) {
     if (LooksLikeOgg(path)) {
 #ifdef ULTRACANVAS_HAS_VORBIS
@@ -538,7 +613,7 @@ std::shared_ptr<UCAudio> TryDecode(const std::string& path) {
 #ifdef ULTRACANVAS_HAS_OPUSFILE
         if (auto audio = DecodeOpus(path)) return audio;
 #endif
-        return nullptr;
+        return TryDecodePlatform(path);     // FLAC in an Ogg file, Speex
     }
     // AAC (M4A / raw .aac) through the dedicated decoder libraries, which are
     // cheaper than spinning up a media pipeline. See AudioCodecsAAC.cpp.

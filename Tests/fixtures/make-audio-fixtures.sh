@@ -4,7 +4,7 @@
 # 440 Hz tone on the left and 880 Hz on the right, at half volume, in every
 # format UltraCanvas opens through a library or the system's own decoder. Made
 # here from nothing, so no one's recording is in the repository. Needs FFmpeg
-# with libvorbis and libopus.
+# with libvorbis, libopus and libspeex, and mpcenc (musepack-tools).
 # Usage: Tests/fixtures/make-audio-fixtures.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -26,4 +26,17 @@ tone 0.5 22050 audio-tone.aiff     -c:a pcm_s16be
 tone 0.5 22050 audio-tone.aifc     -c:a pcm_f32be -f aiff
 tone 1   44100 audio-tone.ogg      -c:a libvorbis -q:a 2
 tone 1   48000 audio-tone.opus     -c:a libopus -b:a 48k
-ls -l audio-tone*
+# The rarer ones, which GStreamer reads where its decoders are installed
+tone 0.5 48000 audio-tone.ac3      -c:a ac3 -b:a 96k
+tone 0.5 48000 audio-tone.eac3     -c:a eac3 -b:a 96k
+tone 0.5 48000 audio-tone.dts      -c:a dca -b:a 320k -strict -2
+tone 0.5 32000 audio-tone.spx      -af 'pan=mono|c0=c0' -c:a libspeex -b:a 28k
+tone 0.5 22050 audio-tone.wv       -c:a wavpack
+tone 0.5 22050 audio-tone.tta      -c:a tta
+tone 0.5 22050 audio-tone.au       -c:a pcm_mulaw
+tone 0.5 44100 audio-tone.ra       -c:a ac3 -b:a 96k -f rm
+tone 0.5 44100 audio-tone.mpc.wav  -c:a pcm_s16le
+mpcenc --silent --overwrite --quality 5 audio-tone.mpc.wav audio-tone.mpc
+rm audio-tone.mpc.wav
+./make-audio-by-hand.py
+ls -l audio-*

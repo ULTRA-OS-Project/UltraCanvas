@@ -91,10 +91,11 @@ public:
 
     // A one-sentence, user-facing explanation of why DecodeFile could not read
     // `path` - which codec the container turned out to hold, and what would
-    // unlock it. Empty means "nothing specific to say", so callers keep their
+    // unlock it; `package` is what a person can install for that, where it is
+    // known. Empty means "nothing specific to say", so callers keep their
     // own generic wording. Opt-in: the default satisfies backends that have no
     // container knowledge.
-    virtual std::string DescribeDecodeFailure(const std::string& /*path*/) { return {}; }
+    virtual std::string DescribeDecodeFailure(const std::string& /*path*/, std::string& /*package*/) { return {}; }
 };
 
 // ===== ACCESSOR =====

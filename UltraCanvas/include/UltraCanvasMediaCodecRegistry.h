@@ -146,8 +146,8 @@ std::vector<MediaCodecRegistration> GetRegisteredMediaCodecs(MediaCodecKind kind
 // The same entries for a list of names - a settings page with a switch per
 // file type. The system is not asked, which on Linux would start GStreamer
 // (seconds, the first time on a computer): extension, aliases and description
-// are right, while canDecode, provider and notes of .m4a, .aac, .wma and .mka
-// may still say "not here".
+// are right, while canDecode, provider and notes of a type the system decodes
+// (.m4a, .wma, .ape ...) may still say "not here".
 std::vector<MediaCodecRegistration> GetKnownMediaCodecs(MediaCodecKind kind);
 
 // The registration claiming this file, honouring probeFile, or null. The

@@ -225,8 +225,8 @@ bool SystemDecodes(PlatformAudio kind) {
         case PlatformAudio::AAC:          return HasDecoder("audio/mp4a-latm");
         case PlatformAudio::WindowsMedia: return false;     // no Android has to; a few phones do
         case PlatformAudio::Matroska:     return true;      // the extractor's own, since Android 3
+        default:                          return false;
     }
-    return false;
 }
 
 const char* SystemDecoderName() { return "MediaCodec"; }

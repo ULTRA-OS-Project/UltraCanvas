@@ -6,7 +6,8 @@
 // one, while Windows and macOS had a decoder and did not use it.
 //
 // The files are Tests/fixtures/audio-tone* (make-audio-fixtures.sh): 440 Hz on
-// the left, 880 Hz on the right, at half volume.
+// the left, 880 Hz on the right, at half volume; audio-silence* hold nothing,
+// for want of an encoder.
 //
 // UC_AUDIO_EXPECT names what this computer must open and save, whatever the
 // list says, so a CI row notices a decoder that went missing:
@@ -42,6 +43,11 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+#if defined(__linux__) && !defined(__ANDROID__)
+constexpr bool kGStreamer = true;       // the system's decoder, asked about every format
+#else
+constexpr bool kGStreamer = false;
+#endif
 
 int failures = 0;
 
@@ -54,11 +60,18 @@ void Check(bool ok, const std::string& what, const std::string& detail = std::st
 struct Fixture {
     const char* file;
     const char* name;        // as UC_AUDIO_EXPECT and the list have it
-    int rate;
+    int rate;               // 0: the decoder's choice
     double seconds;
     // Apple Lossless shares .m4a with AAC, and a system may read one and not
-    // the other; it is only held to UC_AUDIO_EXPECT
+    // the other, as with the several formats of a .ra; such a file is only
+    // held to UC_AUDIO_EXPECT
     bool ownExtension = true;
+    // Only GStreamer is asked about the rarer ones: another system may read
+    // one that is not on the list
+    bool rare = false;
+    int channels = 2;       // 1: the left tone alone
+    bool silent = false;
+    bool mixed = false;     // the player sets the volume and how far apart the sides are
 };
 
 const Fixture kFixtures[] = {
@@ -71,6 +84,18 @@ const Fixture kFixtures[] = {
     { "audio-tone.aifc",     "aifc", 22050, 0.5 },
     { "audio-tone.ogg",      "ogg",  44100, 1.0 },
     { "audio-tone.opus",     "opus", 48000, 1.0 },
+    { "audio-tone.ac3",      "ac3",  48000, 0.5, true, true },
+    { "audio-tone.eac3",     "eac3", 48000, 0.5, true, true },
+    { "audio-tone.dts",      "dts",  48000, 0.5, true, true },
+    { "audio-tone.spx",      "spx",  32000, 0.5, true, true, 1 },
+    { "audio-tone.wv",       "wv",   22050, 0.5, true, true },
+    { "audio-tone.tta",      "tta",  22050, 0.5, true, true },
+    { "audio-tone.mpc",      "mpc",  44100, 0.5, true, true },
+    { "audio-tone.au",       "au",   22050, 0.5, true, true },
+    { "audio-tone.ra",       "ra",   44100, 0.5, false, true },
+    { "audio-tone.mod",      "mod",  0,     0.7, true, true, 2, false, true },
+    { "audio-silence.ape",   "ape",  22050, 0.5, true, true, 2, true },
+    { "audio-silence.amr",   "amr",  8000,  0.5, true, true, 1, true },
 };
 
 float SampleAt(const UCAudio& audio, size_t index) {
@@ -119,9 +144,9 @@ std::string WhatIsWrong(const std::shared_ptr<UCAudio>& audio, const Fixture& fi
     if (!audio || !audio->IsValid()) return "nothing decoded";
     const AudioBufferInfo& info = audio->GetInfo();
     char text[200];
-    if (info.channels != 2 || info.sampleRate != fixture.rate) {
-        std::snprintf(text, sizeof text, "%d channels at %d Hz, want 2 at %d", info.channels, info.sampleRate,
-                      fixture.rate);
+    if (info.channels != fixture.channels || (fixture.rate && info.sampleRate != fixture.rate)) {
+        std::snprintf(text, sizeof text, "%d channels at %d Hz, want %d at %d", info.channels, info.sampleRate,
+                      fixture.channels, fixture.rate);
         return text;
     }
     // Lossy codecs pad the start and the end
@@ -129,8 +154,11 @@ std::string WhatIsWrong(const std::shared_ptr<UCAudio>& audio, const Fixture& fi
         std::snprintf(text, sizeof text, "%.3f s, want %.1f s", info.durationSeconds, fixture.seconds);
         return text;
     }
-    const double left = Loudness(*audio, 0, 440.0), right = Loudness(*audio, 1, 880.0);
-    const double leftWrong = Loudness(*audio, 0, 880.0), rightWrong = Loudness(*audio, 1, 440.0);
+    if (fixture.silent) return {};
+    const double left = Loudness(*audio, 0, 440.0), leftWrong = Loudness(*audio, 0, 880.0);
+    const bool mono = fixture.channels == 1;
+    const double right = mono ? 0.5 : Loudness(*audio, 1, 880.0), rightWrong = mono ? 0.0 : Loudness(*audio, 1, 440.0);
+    if (fixture.mixed && left > 0.2 && right > 0.2 && leftWrong < left / 2 && rightWrong < right / 2) return {};
     if (std::fabs(left - 0.5) > 0.1 || std::fabs(right - 0.5) > 0.1 || leftWrong > 0.05 || rightWrong > 0.05) {
         std::snprintf(text, sizeof text, "440 Hz left %.3f, 880 Hz right %.3f (want 0.5), crossed %.3f %.3f", left,
                       right, leftWrong, rightWrong);
@@ -200,13 +228,15 @@ void TestFixtures(const fs::path& folder) {
 
     for (const Fixture& fixture : kFixtures) {
         const std::string path = PathToUtf8(folder / fixture.file);
-        const bool listed = fixture.ownExtension && IsListed(fixture.name);
+        // .dts and .mod are names of other files too, and not in a list of names
+        const auto codec = FindMediaCodecForFile(MediaCodecKind::Audio, path);
+        const bool listed = fixture.ownExtension && (codec && codec->probeFile ? codec->canDecode : IsListed(fixture.name));
         const bool must = Contains(mustLoad, fixture.name);
         const std::string wrong = WhatIsWrong(UCAudio::LoadFromFile(path), fixture);
         if (must && fixture.ownExtension) Check(listed, std::string(fixture.name) + " is on the list");
         if (listed || must) {
             Check(wrong.empty(), std::string(fixture.name) + " decodes", wrong);
-        } else if (fixture.ownExtension) {
+        } else if (fixture.ownExtension && !(fixture.rare && codec && codec->provider.empty() && !kGStreamer)) {
             Check(!wrong.empty(), std::string(fixture.name) + " is not on the list and does not decode",
                   wrong.empty() ? "it does" : std::string());
         } else {
@@ -218,7 +248,26 @@ void TestFixtures(const fs::path& folder) {
         UltraCanvasAudioPlayer player;
         Check(!player.LoadFromFile(path) && !player.GetLastError().empty(),
               std::string(fixture.name) + " says why it does not open", player.GetLastError());
+        Check(player.GetLastError().find(player.GetMissingPackage()) != std::string::npos,
+              std::string(fixture.name) + " names the package to install", player.GetMissingPackage());
     }
+}
+
+// The names two of them share with text: a device tree's source, Go's go.mod
+void TestOtherFilesOfThatName() {
+    std::error_code ec;
+    const fs::path here = fs::temp_directory_path(ec) / "uc-audio-decode-names";
+    fs::create_directories(here, ec);
+    const std::string text = "/dts-v1/;\n\n/ {\n\tmodel = \"a board\";\n};\n" + std::string(2000, '\n');
+    for (const char* name : { "board.dts", "go.mod" }) {
+        const std::string path = PathToUtf8(here / name);
+        if (FILE* file = OpenFileUtf8(path, "wb")) {
+            std::fwrite(text.data(), 1, text.size(), file);
+            std::fclose(file);
+        }
+        Check(!IsMediaFileOfKind(MediaCodecKind::Audio, path), std::string("text called ") + name + " is not a sound");
+    }
+    fs::remove_all(here, ec);
 }
 
 void TestSaving() {
@@ -280,7 +329,8 @@ void TestDamaged(const fs::path& folder) {
                         const auto audio = UCAudio::LoadFromFile(PathToUtf8(copy));
                         const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
                         slowestOf[number] = std::max(slowestOf[number], took.count());
-                        if (audio && audio->GetInfo().durationSeconds > fixture.seconds + 0.2) all = false;
+                        // A tracker module cut before the mark that ends it plays its whole pattern
+                        if (audio && audio->GetInfo().durationSeconds > 2 * fixture.seconds + 0.2) all = false;
                     }
                 }
             }
@@ -320,6 +370,7 @@ int main() {
         return 0;
     }
     TestFixtures(folder);
+    TestOtherFilesOfThatName();
     TestSaving();
     TestFileNames(folder);
     TestDamaged(folder);

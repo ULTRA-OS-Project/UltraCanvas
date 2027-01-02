@@ -42,6 +42,7 @@ struct UltraCanvasAudioPlayer::Impl {
     std::atomic<bool> sinkInUnderrun{false};
 
     std::string lastError;
+    std::string missingPackage;
 
     UltraCanvasAudioPlayer* owner = nullptr;
 
@@ -211,6 +212,7 @@ UltraCanvasAudioPlayer::~UltraCanvasAudioPlayer() {
 // ===== SOURCE =====
 bool UltraCanvasAudioPlayer::LoadFromFile(const std::string& filePath) {
     impl->SetState(AudioPlaybackState::Loading);
+    impl->missingPackage.clear();
     auto a = UCAudio::LoadFromFile(filePath);
     if (!a || !a->IsValid()) {
         // Prefer a clear file-access reason (missing / locked / no permission);
@@ -218,7 +220,7 @@ bool UltraCanvasAudioPlayer::LoadFromFile(const std::string& filePath) {
         // that would decode it; only then fall back to the generic wording.
         std::string reason = DescribeFileReadError(filePath);
         if (reason.empty()) {
-            if (auto* backend = GetAudioBackend()) reason = backend->DescribeDecodeFailure(filePath);
+            if (auto* backend = GetAudioBackend()) reason = backend->DescribeDecodeFailure(filePath, impl->missingPackage);
         }
         if (reason.empty()) {
             // The registry recognises plenty of formats this build cannot
@@ -240,6 +242,7 @@ bool UltraCanvasAudioPlayer::LoadFromFile(const std::string& filePath) {
 
 bool UltraCanvasAudioPlayer::LoadFromAudio(std::shared_ptr<UCAudio> audio) {
     Unload();
+    impl->missingPackage.clear();
     impl->audio = std::move(audio);
     if (!impl->audio || !impl->audio->IsValid()) {
         impl->EmitError("invalid audio buffer");
@@ -360,6 +363,7 @@ double UltraCanvasAudioPlayer::GetDuration() const {
     return impl->audio ? impl->audio->GetDuration() : 0.0;
 }
 const std::string& UltraCanvasAudioPlayer::GetLastError() const { return impl->lastError; }
+const std::string& UltraCanvasAudioPlayer::GetMissingPackage() const { return impl->missingPackage; }
 
 // ===== PROPERTIES =====
 void UltraCanvasAudioPlayer::SetVolume(float v) {

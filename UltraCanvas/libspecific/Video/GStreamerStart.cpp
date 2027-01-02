@@ -23,6 +23,8 @@
 
 #include "GStreamerStart.h"
 
+#include <gst/pbutils/pbutils.h>
+
 #include <dlfcn.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -188,11 +190,45 @@ void HoldSource(GstElement*, GstElement* source, gpointer user) {
         [](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_OK; }, nullptr, nullptr);
 }
 
+// How often a part asked for what lies behind the end of its file.
+struct PastEnd {
+    gint64 size = 0;
+    int asked = 0;
+};
+// One that means to stop does after a few.
+constexpr int kPastEndLimit = 50;
+
+// libav's readers of Musepack, Monkey's Audio and others do not take the end for
+// an answer and ask for good: a .mpc with a tag behind the music, which most
+// have, never came to its end. An error they do take, and end as they should.
+GstPadProbeReturn EndAtEnd(GstPad* sink, GstPadProbeInfo* info, gpointer user) {
+    auto* file = static_cast<PastEnd*>(user);
+    if (file->size == 0 && !gst_pad_peer_query_duration(sink, GST_FORMAT_BYTES, &file->size)) file->size = -1;
+    if (file->size <= 0 || info->offset == GST_BUFFER_OFFSET_NONE ||
+        info->offset < static_cast<guint64>(file->size) || ++file->asked <= kPastEndLimit)
+        return GST_PAD_PROBE_PASS;
+    GST_PAD_PROBE_INFO_FLOW_RETURN(info) = GST_FLOW_ERROR;
+    return GST_PAD_PROBE_HANDLED;
+}
+
+// "deep-element-added" of a pipeline. A part that only cuts a tag off is left
+// out: it stands between the file and the one that takes the music apart.
+void WatchForEnd(GstBin*, GstBin*, GstElement* part, gpointer) {
+    const gchar* kind = gst_element_get_metadata(part, GST_ELEMENT_METADATA_KLASS);
+    if (!kind || !std::strstr(kind, "Demuxer") || std::strstr(kind, "Metadata")) return;
+    GstPad* pad = gst_element_get_static_pad(part, "sink");
+    if (!pad) return;
+    gst_pad_add_probe(pad, static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_PULL), EndAtEnd,
+                      new PastEnd, [](gpointer file) { delete static_cast<PastEnd*>(file); });
+    gst_object_unref(pad);
+}
+
 } // namespace
 
 bool UsesSystemPlugins() { return systemPlugins; }
 
 GstStateChangeReturn StartReading(GstElement* pipeline, GstElement* decoder, GstState state) {
+    g_signal_connect(pipeline, "deep-element-added", G_CALLBACK(WatchForEnd), nullptr);
     HeldPad held;
     const gulong handler = g_signal_connect(decoder, "source-setup", G_CALLBACK(HoldSource), &held);
     const GstStateChangeReturn result = gst_element_set_state(pipeline, state);
@@ -259,11 +295,13 @@ bool WaitUntilStarted(GstElement* pipeline, GstClockTime longest) {
 }
 
 bool StartGStreamer() {
-    // An application that uses GStreamer itself may have started it.
-    if (gst_is_initialized()) return true;
     static std::once_flag once;
     static bool started = false;
-    std::call_once(once, [] { started = Start(); });
+    std::call_once(once, [] {
+        // An application that uses GStreamer itself may have started it.
+        started = gst_is_initialized() || Start();
+        if (started) gst_pb_utils_init();       // the names of the formats, in the user's language
+    });
     return started;
 }
 
