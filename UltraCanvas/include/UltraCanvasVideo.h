@@ -67,9 +67,9 @@ struct VideoStreamInfo {
 };
 
 // ===== MISSING DECODER =====
-// A track of a video in a format nothing on this computer decodes. Whether
-// there is a decoder is the system's: GStreamer's plug-ins on Linux, the
-// codec extensions of Windows.
+// A track of a video in a format nothing on this computer decodes - or the file
+// itself, when its type cannot be read. Whether there is a decoder is the
+// system's: GStreamer's plug-ins on Linux, the codec extensions of Windows.
 struct MissingVideoDecoder {
     bool        sound = false;    // the sound's; false = the picture's
     std::string format;           // "H.264", "MPEG-4 AAC"

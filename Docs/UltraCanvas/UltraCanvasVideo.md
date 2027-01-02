@@ -110,6 +110,14 @@ for (const MissingVideoDecoder& one : player->GetMissingDecoders()) {
 const std::string why = DescribeMissingVideoDecoders(player->GetMissingDecoders());
 ```
 
+On Linux the file type may be what is missing, and it has a package of its own:
+MP4, Matroska and AVI are read by GStreamer's plugins-good, `.wmv` by
+plugins-ugly, `.ts` and `.mpg` by plugins-bad (AV1 too), most formats inside
+them by libav. `broughtBy` names the one that helps, from the list in
+`libspecific/Video/GStreamerPackages.cpp`. It is empty where none is known to:
+the format is in no set, the set is installed already, or the program is a
+package that brought its own GStreamer and cannot load the system's codecs.
+
 Linux reports both tracks; Windows the picture's, where the clip has a sound
 (without one it does not open). macOS, iOS and Android name no format: a clip
 they cannot play ends in `onError` with the system's own reason.

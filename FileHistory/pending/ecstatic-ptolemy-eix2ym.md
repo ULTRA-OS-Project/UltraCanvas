@@ -52,3 +52,17 @@ A video AVFoundation cannot play is reported through onError
 
 ## Tests/VideoCodecPluginTest.cpp
 A video without its decoder: the words, the element's surface and bar, and GStreamer with an AVI nobody decodes
+
+## UltraCanvas/libspecific/Video/GStreamerPackages.h
+## UltraCanvas/libspecific/Video/GStreamerPackages.cpp
+Which GStreamer package reads a file type or a stream; none where installing one would not help
+
+## UltraCanvas/libspecific/Video/GStreamerStart.h
+## UltraCanvas/libspecific/Video/GStreamerStart.cpp
+UsesSystemPlugins: false where GStreamer runs on the codecs beside the core library alone
+
+## UltraCanvas/libspecific/Video/VideoBackendGStreamer.cpp
+Names the package for a file type that cannot be read (AVI, WMV, .ts), not libav for all
+
+## Tests/VideoCodecPluginTest.cpp
+The package for a transport stream and a Windows Media file

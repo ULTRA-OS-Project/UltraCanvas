@@ -551,6 +551,8 @@ void TestGStreamerNamesTheMissingDecoder() {
         Check(missing.size() == 1 && !missing[0].sound && !missing[0].format.empty(),
               what + "one decoder is missing (" + (missing.empty() ? "none" : missing[0].format) + ")");
         const bool readsAvi = !missing.empty() && Has(missing[0].format, "VCR");
+        Check(missing.empty() || (readsAvi ? missing[0].broughtBy.empty() : Has(missing[0].broughtBy, "plugins-good")),
+              what + "named is only what helps (" + (missing.empty() ? "" : missing[0].broughtBy) + ")");
         if (withSound && readsAvi) {
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
             Check(!failed, what + "and nothing failed, the sound plays");
@@ -561,6 +563,42 @@ void TestGStreamerNamesTheMissingDecoder() {
         }
         player.Unload();
         std::remove(path.c_str());
+    }
+}
+
+// Where the file itself cannot be taken apart it is another package than the
+// decoders': the player named gstreamer1.0-libav for all, which reads neither
+// of these. A GStreamer that has the right one has nothing to say here.
+void TestPackageForTheFileType() {
+    IVideoBackend* backend = GetVideoBackend();
+    if (!backend || backend->GetName() != "gstreamer") return;
+    std::printf("The package that reads the file type\n");
+    std::string stream;                                     // 64 empty packets of a transport stream
+    for (int i = 0; i < 64; ++i)
+        stream += std::string("\x47\x1F\xFF", 3) + char(0x10 | (i & 15)) + std::string(184, '\xFF');
+    const std::string windowsMedia = std::string("\x30\x26\xB2\x75\x8E\x66\xCF\x11\xA6\xD9\x00\xAA\x00\x62\xCE\x6C", 16) +
+                                     std::string(4096, '\0');
+    const struct { const char* file; const std::string& data; const char* set; } files[] = {
+        { "uc-filetype.ts", stream, "plugins-bad" },
+        { "uc-filetype.wmv", windowsMedia, "plugins-ugly" },
+    };
+    for (const auto& file : files) {
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / file.file;
+        std::ofstream(path, std::ios::binary) << file.data;
+        UltraCanvasVideoPlayer player;
+        std::atomic<bool> failed{false};
+        player.onError = [&failed](const std::string&) { failed = true; };
+        if (player.LoadFromFile(PathToUtf8(path))) {
+            for (int i = 0; i < 1000 && !failed; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            const auto missing = player.GetMissingDecoders();
+            Check(failed, std::string(file.file) + ": it does not play");
+            if (missing.empty()) std::printf("  skip %s: what reads it is here\n", file.file);
+            else Check(missing.size() == 1 && !missing[0].sound && Has(missing[0].broughtBy, file.set),
+                       std::string(file.file) + ": " + player.GetLastError());
+        }
+        player.Unload();
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
     }
 }
 
@@ -685,6 +723,7 @@ int main() {
     TestUnregisterDropsDecodingButNotRecognition();
     TestMissingDecoderIsSaid();
     TestGStreamerNamesTheMissingDecoder();
+    TestPackageForTheFileType();
     TestDamagedVideosEndAtOnce();
     TestBackendStopsRightAfterStart();
 

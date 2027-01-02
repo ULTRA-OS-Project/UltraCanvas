@@ -13,6 +13,7 @@
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
+#include "GStreamerPackages.h"
 #include "GStreamerStart.h"
 
 #include <gst/gst.h>
@@ -30,7 +31,6 @@
 #include <mutex>
 #include <thread>
 #include <cstring>
-#include <unistd.h>
 
 namespace UltraCanvas {
 
@@ -174,28 +174,6 @@ UCVideoFramePtr SampleToFrame(GstSample* sample) {
 
 // ---- Missing decoders ----------------------------------------------------
 
-// The package that usually brings the decoder for streams of this type, or
-// empty when it is here already and so does not. Debian and the systems made
-// from it have names of their own for GStreamer's plug-in sets; elsewhere the
-// set's own name is the best there is to say.
-std::string PackageFor(const std::string& type) {
-    const char* set = "libav";
-    const char* plugin = "libav";       // the one in the set that would decode it
-    if (type == "video/x-vp8" || type == "video/x-vp9") {
-        set = "plugins-good";
-        plugin = "vpx";
-    } else if (type == "video/x-av1") {
-        set = "plugins-bad";
-        plugin = "aom";
-    }
-    if (GstPlugin* here = gst_registry_find_plugin(gst_registry_get(), plugin)) {
-        gst_object_unref(here);
-        return {};
-    }
-    static const bool debian = ::access("/etc/debian_version", F_OK) == 0;
-    return std::string(debian ? "gstreamer1.0-" : "gst-") + set;
-}
-
 // The four letters a file gives for a format GStreamer has no name for, or
 // empty: the AVI reader passes them as a number, the MP4 reader in the type.
 std::string UnknownFormatCode(const std::string& type, const GstStructure* stream) {
@@ -213,7 +191,10 @@ std::string UnknownFormatCode(const std::string& type, const GstStructure* strea
 }
 
 // What GStreamer's "missing-plugin" message is about, when that is the decoder
-// of a picture or a sound (not of subtitles, which nothing here shows).
+// of a picture or a sound, or what takes the file itself apart - GStreamer calls
+// both a decoder. Not of subtitles, which nothing here shows; some are
+// "application/...", as some file types are, and only those are in the list of
+// packages.
 bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
     if (!gst_is_missing_plugin_message(msg)) return false;
     const GstStructure* said = gst_message_get_structure(msg);
@@ -226,17 +207,18 @@ bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
     std::string type;
     if (gst_caps_get_size(caps) > 0) type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
     out.sound = type.rfind("audio/", 0) == 0;
-    const bool picture = type.rfind("video/", 0) == 0 || type.rfind("image/", 0) == 0;
+    const bool picture = type.rfind("video/", 0) == 0 || type.rfind("image/", 0) == 0 ||
+                         (type.rfind("application/", 0) == 0 && GStreamerReads(caps));
     if (out.sound || picture) {
         out.format = UnknownFormatCode(type, gst_caps_get_structure(caps, 0));
         if (out.format.empty()) {
+            out.broughtBy = GStreamerPackageFor(caps);
             // "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it
             caps = gst_caps_make_writable(caps);
             gst_structure_remove_fields(gst_caps_get_structure(caps, 0), "profile", "level", "variant", nullptr);
             gchar* name = gst_pb_utils_get_codec_description(caps);
             out.format = name ? name : type;
             g_free(name);
-            out.broughtBy = PackageFor(type);
         }
     }
     gst_caps_unref(caps);

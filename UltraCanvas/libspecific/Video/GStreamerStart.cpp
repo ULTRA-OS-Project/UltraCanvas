@@ -27,6 +27,7 @@
 #include <sys/utsname.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -43,6 +44,8 @@ namespace UltraCanvas {
 namespace {
 
 using Variables = std::vector<std::pair<std::string, std::string>>;
+
+std::atomic<bool> systemPlugins{true};      // OwnPlugins says otherwise
 
 // The path with its links followed; empty when there is no such file.
 std::string RealPath(const std::string& path) {
@@ -101,12 +104,14 @@ Variables OwnPlugins() {
     Variables out;
     if (!Chosen("GST_PLUGIN_SYSTEM_PATH")) {
         std::string path = own;
+        systemPlugins = false;
         // The system's plug-ins after these (hardware decoders, more codecs),
         // where its GStreamer is of the running version: those load.
         for (const std::string& folder : systemFolders) {
             if (MinorVersionOf(RealPath(folder + "/libgstreamer-1.0.so.0")) != static_cast<int>(minor)) continue;
             if (::access((folder + "/gstreamer-1.0").c_str(), R_OK) != 0) continue;
             path += ":" + folder + "/gstreamer-1.0";
+            systemPlugins = true;
             break;
         }
         out.emplace_back("GST_PLUGIN_SYSTEM_PATH_1_0", path);
@@ -184,6 +189,8 @@ void HoldSource(GstElement*, GstElement* source, gpointer user) {
 }
 
 } // namespace
+
+bool UsesSystemPlugins() { return systemPlugins; }
 
 GstStateChangeReturn StartReading(GstElement* pipeline, GstElement* decoder, GstState state) {
     HeldPad held;
