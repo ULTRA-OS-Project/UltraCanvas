@@ -257,6 +257,8 @@ public:
     }
     double GetDuration() const override { return durationSeconds; }
     const VideoStreamInfo& GetStreamInfo() const override { return streamInfo; }
+    // Settled by Build(), before anyone else has the session
+    std::vector<MissingVideoDecoder> GetMissingDecoders() const override { return missing; }
 
     // Volume / mute go through the per-stream volume (MR_STREAM_VOLUME_SERVICE),
     // NOT the policy volume (MR_POLICY_VOLUME_SERVICE / IMFSimpleAudioVolume).
@@ -428,8 +430,10 @@ private:
         MFCreateMediaType(&rgb);
         rgb->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
         rgb->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
-        if (FAILED(videoReader->SetCurrentMediaType(
-                (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, rgb.Get()))) {
+        const HRESULT decodes = videoReader->SetCurrentMediaType(
+                (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, rgb.Get());
+        if (FAILED(decodes)) {
+            if (decodes == MF_E_TOPO_CODEC_NOT_FOUND) NoteMissingVideoDecoder();
             videoReader.Reset();
             return;
         }
@@ -441,6 +445,40 @@ private:
             if (w && h) { videoW = (int)w; videoH = (int)h; }
         }
         haveVideoReader = true;
+    }
+
+    // The picture's format, and the extension that decodes it: Windows leaves
+    // H.265, VP9, AV1 and MPEG-2 to one from its Store.
+    void NoteMissingVideoDecoder() {
+        ComPtr<IMFMediaType> native;
+        GUID format = GUID_NULL;
+        if (FAILED(videoReader->GetNativeMediaType((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &native)) ||
+            !native || FAILED(native->GetGUID(MF_MT_SUBTYPE, &format)))
+            return;
+        MissingVideoDecoder one;
+        std::string extension;
+        if (format == MFVideoFormat_MPEG2) {
+            one.format = "MPEG-2";
+            extension = "MPEG-2 Video Extension";
+        } else {
+            // Any other is named by the four letters its GUID begins with
+            for (int i = 0; i < 4; ++i) {
+                const char c = static_cast<char>((format.Data1 >> (8 * i)) & 0xFF);
+                if (c > ' ' && c < 127) one.format += c;
+            }
+            if (one.format == "HEVC" || one.format == "HEVS" || one.format == "hvc1" || one.format == "hev1") {
+                one.format = "H.265";
+                extension = "HEVC Video Extensions";
+            } else if (one.format == "VP90" || one.format == "vp09") {
+                one.format = "VP9";
+                extension = "VP9 Video Extensions";
+            } else if (one.format == "AV01" || one.format == "av01") {
+                one.format = "AV1";
+                extension = "AV1 Video Extension";
+            }
+        }
+        if (!extension.empty()) one.broughtBy = extension + " (Microsoft Store)";
+        missing.push_back(std::move(one));
     }
 
     // Video pump: pulls RGB32 frames and releases each at its presentation time so
@@ -582,6 +620,7 @@ private:
     ComPtr<IMFSourceReader> videoReader;
     std::thread videoWorker;
     bool haveVideoReader = false;
+    std::vector<MissingVideoDecoder> missing;
     std::atomic<bool> running{false};
     std::atomic<bool> playing{false};
     std::atomic<bool> seekPending{false};

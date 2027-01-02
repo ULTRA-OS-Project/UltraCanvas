@@ -38,9 +38,10 @@
 // where not), a window's RaiseAndFocus (xdg-activation) makes it the
 // active one, a SessionLock window locks the session (ext-session-lock)
 // and unlocks it when closed, a child of a toplevel is an xdg_popup put
-// where asked and a child of a layer-shell desktop a panel beside it, a
-// file drag starts (or says why not) and a GL surface gets a context from
-// EGL on the compositor's connection. Without a Wayland display the section is skipped
+// where asked, also a second time after it was hidden, and a child of a
+// layer-shell desktop a panel beside it, a file drag starts (or says why
+// not) and a GL surface gets a context from EGL on the compositor's
+// connection. Without a Wayland display the section is skipped
 // (ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 fails it instead); the window list's
 // checks are skipped under a compositor without the manager (weston).
 //
@@ -793,7 +794,10 @@ int WaylandLockChild(const std::string& title) {
 
 // --wayland-popup <title>: a toplevel, and a borderless child of it asked
 // for at 40,30 inside it; a second and a half later "popup=<x>,<y> <w>x<h>"
-// as the compositor placed and sized it, then both close.
+// as the compositor placed and sized it. Then the child is hidden and shown
+// again, as the tooltip's window is for every tooltip after the first: a
+// second later "again=1" when the compositor configured it anew (and did not
+// end the program over the surface used twice), and both close.
 int WaylandPopupChild(const std::string& title) {
     UltraCanvasApplication app;
     if (!app.Initialize("DesktopShellTest")) return 2;
@@ -821,8 +825,17 @@ int WaylandPopupChild(const std::string& title) {
         popup->GetWindowPosition(x, y);
         std::printf("popup=%d,%d %dx%d\n", x - px, y - py, popup->GetConfig().width, popup->GetConfig().height);
         std::fflush(stdout);
-        popup->Close();
-        parent->Close();
+        popup->Hide();
+        popup->SetWindowPosition(px + 60, py + 50);
+        popup->Show();
+        app.StartTimer(1000, false, [&](TimerId) {
+            int x = 0, y = 0;
+            popup->GetWindowPosition(x, y);
+            std::printf("again=%d\n", x - px == 60 && y - py == 50 ? 1 : 0);
+            std::fflush(stdout);
+            popup->Close();
+            parent->Close();
+        });
     });
     SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
     app.Run();
@@ -3304,10 +3317,12 @@ int main(int argc, char** argv) {
             {
                 const pid_t child = SpawnSelf({"--wayland-popup", "DesktopShellTest Popup"}, scratch / "popup.out");
                 const std::string verdict = FirstLine(scratch / "popup.out", 15000, "popup=");
+                const std::string again = FirstLine(scratch / "popup.out", 5000, "again=");
                 const int exit = WaitChild(child, 10000);
                 if (exit < 0) EndChild(child);
                 Check(verdict == "popup=40,30 100x80" && exit == 0,
                       "a child of a toplevel is an xdg_popup placed and sized as asked (" + verdict + ")");
+                Check(again == "again=1", "hidden, it can be shown again, as the tooltip's window is (" + again + ")");
             }
 
             // ----- a panel placed by its layer-shell desktop -----

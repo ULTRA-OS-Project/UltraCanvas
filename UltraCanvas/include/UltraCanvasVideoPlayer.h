@@ -9,6 +9,7 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -77,6 +78,12 @@ public:
     bool   IsPlaying() const { return GetState() == VideoPlaybackState::Playing; }
     const VideoStreamInfo& GetStreamInfo() const;
     const std::string& GetLastError() const;
+    // The tracks of the loaded video this computer has no decoder for; known
+    // only once the file has been opened, a moment after LoadFrom*. Where the
+    // other track still plays there is no error: a picture without its sound,
+    // or a sound and no picture. DescribeMissingVideoDecoders says it in words,
+    // and where nothing is left to play GetLastError and onError do.
+    std::vector<MissingVideoDecoder> GetMissingDecoders() const;
 
     // ===== FRAME ACCESS (UI thread) =====
     // Returns the most recently decoded frame, or null if none yet. Thread-safe.

@@ -1,0 +1,12 @@
+# The camera's switch in UltraDesktop's bar works without the administrator's
+# password.
+#
+# Off means that the kernel lets go of the camera: a 0 in `authorized`, a file
+# of the USB device that only root may write. Here it is given to the group
+# `video`, whose members may use the cameras anyway. The installer puts the
+# first user into it; for everyone else the desktop still asks for the password.
+#
+# A camera is a USB device with a video-control interface (class 0e, subclass
+# 01), which is what the desktop looks for as well. Every other USB device
+# stays as it is.
+ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:0e01??:*", RUN+="/usr/bin/chgrp video $sys$devpath/authorized", RUN+="/usr/bin/chmod g+w $sys$devpath/authorized"

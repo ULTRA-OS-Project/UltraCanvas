@@ -115,6 +115,10 @@ public:
     // A decoded frame of the *current* source has been uploaded to the surface
     // (LoadFrom* resets this). While false the surface shows the placeholder.
     bool HasVideoFrame() const { return haveFrame; }
+    // What the surface says while there is no picture: that nothing is loaded,
+    // that it is on its way, or why none will come - the decoder this computer
+    // lacks and what adds it, or the system's reason. Empty with a picture.
+    std::string GetStageMessage() const;
 
     // ===== EVENTS =====
     std::function<void()> onPlay;
@@ -149,6 +153,8 @@ private:
     bool haveFrame = false;
     int  frameW = 0, frameH = 0;
     int  lastShownSecond = -1;         // OnFrameTick early-out: last second drawn
+    size_t shownMissing = 0;           // ... and how many missing decoders were known
+    std::string failure;               // why the source cannot be played (UI thread)
 
     // Frame/redraw timer (main thread)
     TimerId frameTimerId = InvalidTimerId;
@@ -186,6 +192,9 @@ private:
     void OnFrameTick();
     void UploadCurrentFrame();
     void DrawVideoSurface(IRenderContext* ctx);
+    void DrawSoundNote(IRenderContext* ctx);    // over the picture: its sound cannot be decoded
+    // Loaded, and not failed before the first picture: the controls do something
+    bool IsPlayable() const { return player->IsLoaded() && (haveFrame || failure.empty()); }
     void DrawControlBar(IRenderContext* ctx);
     bool ControlsVisible() const;
     void RequestFullScreen(bool on);

@@ -839,6 +839,10 @@ namespace UltraCanvas {
         if (popup) {
             // A popup is dismissed for good; the next Show makes a new one.
             DestroyPopupRole();
+            // Its surface stays, and may get a new role only without a buffer:
+            // one left on it is a protocol error that ends the program.
+            wl_surface_attach(surface, nullptr, 0, 0);
+            wl_surface_commit(surface);
         } else {
             // A surface with no buffer is unmapped; the next Show commits anew
             // and the compositor configures it again.
