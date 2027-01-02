@@ -12,6 +12,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasExportPreview.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasDropdown.h"
@@ -890,9 +891,7 @@ namespace UltraCanvas {
         }
         ctx->SetImageSmoothing(smoothBefore);
         if (IsFocused()) {
-            ctx->SetStrokePaint(i.focus);
-            ctx->SetStrokeWidth(2.0);
-            ctx->DrawRectangle(Rect2Dd(zoomBounds.x + 1, zoomBounds.y + 1, zoomBounds.width - 2, zoomBounds.height - 2));
+            DrawFocusLine(ctx, Rect2Dd(zoomBounds.x, zoomBounds.y, zoomBounds.width, zoomBounds.height), i.focus, 0.0f);
         }
     }
 

@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "{0} में इसकी प्रति भी हटा दी जाती है।",
   "Its drafts kept on this computer are deleted as well.": "इस कंप्यूटर पर रखे इसके ड्राफ़्ट भी हटा दिए जाते हैं।",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "इसकी सूची में केवल वे संदेश दिखते हैं जिन्हें फ़िल्टर आने देता है। फ़िल्टर रखें, या सभी संदेश फिर से दिखाएँ?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "आउटबॉक्स में प्रतीक्षा कर रहे इसके संदेश भी हटा दिए जाते हैं और भेजे नहीं जाएँगे।",
   "its terms (\"{0}\")": "उसकी शर्तों (“{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "जंक और संदिग्ध मेल में चित्र कभी अपने आप लोड नहीं होते; उसके ऊपर “चित्र दिखाएँ” उस एक संदेश के लिए फिर भी कर सकता है।",
   "Keep filter": "फ़िल्टर रखें",

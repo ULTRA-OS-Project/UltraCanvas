@@ -1,3 +1,8 @@
+#### 2027-01-02 *0.1.61*
+- **A lost connection is explained in the system's language** - while the
+  catalogue, a picture or a download is fetched and while paying, no longer in
+  the network library's English.
+
 #### 2027-01-01 *0.1.60*
 - **Making an account, the confirmation link again and a new password have
   limits that hold, and a price for asking often (UltraShield).** The three

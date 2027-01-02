@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasDatePicker.cpp
 
+- **1.7.2** (2027-01-01) the corners and the focus line are the theme's (ControlFrame), shown while its field is typed in too
 - **1.7.1** Super+Space, Ctrl+Space and Alt+Space choose no day
 - **1.7.0** the bar beside the scrolling strip of months is UltraCanvasScrollbarPainter's
 - **1.6.1** a right-to-left hint keeps the field's margin from the button

@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "published": "2026-12-31",
+  "published": "2027-01-01",
   "topics": [
     {
       "id": "chat",
@@ -50,6 +50,13 @@
       "description": "Turning recordings and the sound of videos into text.",
       "capability": "speechtotext",
       "models": [{"id": "whisper-small", "default": true}, {"id": "whisper-base"}, {"id": "whisper-large-v3-turbo-q5"}]
+    },
+    {
+      "id": "images",
+      "name": "Making pictures",
+      "description": "Pictures from a description, and changes to pictures you have.",
+      "capability": "imagegen",
+      "models": [{"id": "flux2-klein-4b-q4", "default": true}]
     }
   ]
 }

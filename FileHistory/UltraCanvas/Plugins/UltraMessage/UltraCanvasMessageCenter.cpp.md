@@ -1,5 +1,6 @@
 # UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 
+- **0.4.5** (2027-01-01) the corners are the theme's
 - **0.4.4** the theme's scrollbars, as everywhere
 - **0.4.3** the search ignores capitals in every script; an accent may be left out
 - **0.4.2** the messengers: names are in the order of the interface's language, accents with their letter

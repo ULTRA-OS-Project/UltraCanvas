@@ -3217,7 +3217,7 @@ jobs:
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
             PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
-            SliderKeyboardTest
+            ControlShapeTest SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest

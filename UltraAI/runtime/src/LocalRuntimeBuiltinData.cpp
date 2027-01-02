@@ -25,6 +25,15 @@
 // making them on 2026-12-11): a newer one has to do without, or with a build
 // of our own, as whisper-server's are.
 //
+// sd-server is built by this repository (.github/workflows/sd-server.yml); its
+// bundles are the entries the published release carries. While there are none,
+// no picture model is offered.
+//
+// Nine weights of FLUX.2 klein's file are BF16. Every Mac with Apple silicon
+// computes with them; on a Metal device that does not (the virtual one of
+// GitHub's runners) sd-server aborts, and its --tensor-type-rules is no way
+// out: the loader never converts six of the nine, whatever a rule says.
+//
 // Try a new entry on the pinned engine before it goes in: a GGUF newer than
 // the engine may not load on it, as Qwen4's did not on b11669.
 // Author: UltraAI Module
@@ -37,7 +46,7 @@ namespace local_detail {
 const char* BuiltinGalleryJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-12-31",
+  "published": "2027-01-01",
   "engines": [
     {
       "id": "llama-server",
@@ -78,6 +87,16 @@ const char* BuiltinGalleryJson() {
         {"platform": "win-arm64",     "accel": "cpu",    "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/whisper-server-v1.9.0-r1/whisper-server-v1.9.0-r1-win-arm64-cpu.zip", "sha256": "a449f73c91990bafd93d0de97a656a0ce4ef9109a9bd0a1346f4a2542f8226d0", "size": 1137529},
         {"platform": "win-arm64",     "accel": "vulkan", "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/whisper-server-v1.9.0-r1/whisper-server-v1.9.0-r1-win-arm64-vulkan.zip", "sha256": "8ad9b32011440f7b62e6ec2e3881bffa9e1dc861f7891369143820fb2fe6c7cc", "size": 22215283}
       ]
+    },
+    {
+      "id": "sd-server",
+      "version": "master-1352-400a530",
+      "license": "MIT",
+      "executable": "sd-server",
+      "serves": ["imagegen"],
+      "defaultArgs": ["--weight-residency-ttl", "120"],
+      "bundles": [
+      ]
     }
   ]
 })json";
@@ -90,7 +109,7 @@ const char* BuiltinGalleryJson() {
 const char* BuiltinCatalogueJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-12-31",
+  "published": "2027-01-01",
   "models": [
     {
       "id": "qwen3-4b-q4",
@@ -99,7 +118,7 @@ const char* BuiltinCatalogueJson() {
       "capability": "textllm",
       "engine": "llama-server",
       "license": "Apache-2.0",
-      "files": [{"name": "Qwen3-4B-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", "size": 2497000000}],
+      "files": [{"name": "Qwen3-4B-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5", "size": 2497280256}],
       "requires": {"memoryBytes": 4000000000, "gpuMemoryBytes": 3500000000},
       "features": {"contextWindow": 32768, "tools": true},
       "engineArgs": ["--ctx-size", "8192"],
@@ -381,6 +400,22 @@ const char* BuiltinCatalogueJson() {
       "files": [{"name": "ggml-large-v3-turbo-q5_0.bin", "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", "size": 573571072}],
       "requires": {"memoryBytes": 1600000000},
       "tags": ["speech", "multilingual"]
+    },
+    {
+      "id": "flux2-klein-4b-q4",
+      "displayName": "FLUX.2 klein 4B (Q4_K_M)",
+      "description": "Makes pictures from a description and changes pictures you give it. For a computer with 16 GB of memory; a graphics card makes it many times faster. It shares a file with Qwen3 4B, so with that installed 2.9 GB are downloaded.",
+      "capability": "imagegen",
+      "engine": "sd-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "flux-2-klein-4b-Q4_K_M.gguf", "url": "https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf", "sha256": "0b25d143c8469b342bc5af3bce92b783bf6b0636d285f7b2f75e38af63af9a15", "size": 2604311104},
+        {"name": "Qwen3-4B-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5", "size": 2497280256, "role": "textencoder"},
+        {"name": "full_encoder_small_decoder.safetensors", "url": "https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors", "sha256": "ea4273f02d1fafbf8e1d1c2cf6018ed8748652eb0bf34f2dd91171f16f15ab62", "size": 249519092, "role": "vae"}
+      ],
+      "requires": {"memoryBytes": 8000000000, "gpuMemoryBytes": 5500000000},
+      "engineArgs": ["--cfg-scale", "1.0", "--steps", "4"],
+      "tags": ["images", "editing", "recommended"]
     }
   ]
 })json";
@@ -391,7 +426,7 @@ const char* BuiltinCatalogueJson() {
 const char* BuiltinTopicsJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-12-31",
+  "published": "2027-01-01",
   "topics": [
     {
       "id": "chat",
@@ -441,6 +476,13 @@ const char* BuiltinTopicsJson() {
       "description": "Turning recordings and the sound of videos into text.",
       "capability": "speechtotext",
       "models": [{"id": "whisper-small", "default": true}, {"id": "whisper-base"}, {"id": "whisper-large-v3-turbo-q5"}]
+    },
+    {
+      "id": "images",
+      "name": "Making pictures",
+      "description": "Pictures from a description, and changes to pictures you have.",
+      "capability": "imagegen",
+      "models": [{"id": "flux2-klein-4b-q4", "default": true}]
     }
   ]
 })json";

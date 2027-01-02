@@ -166,6 +166,7 @@ void UltraAILocalModelsPage::BuildFilterRow(UltraCanvasContainer& body) {
     serviceDropdown_->AddItem(CapabilityLabel("textllm"), "textllm");
     serviceDropdown_->AddItem(CapabilityLabel("embeddings"), "embeddings");
     serviceDropdown_->AddItem(CapabilityLabel("speechtotext"), "speechtotext");
+    serviceDropdown_->AddItem(CapabilityLabel("imagegen"), "imagegen");
     serviceDropdown_->SetSelectedIndex(0, false);
     serviceDropdown_->onSelectionChanged = [this](int, const DropdownItem& item) {
         filterService_ = item.value;
@@ -628,8 +629,10 @@ void UltraAILocalModelsPage::ApplyFilter() {
         item.tooltip = description.empty() ? m.displayName : description;
         // The whole name too: the column is narrower than a gallery's names.
         item.SetCellTooltip(0, m.displayName + "\n" + about + (description.empty() ? "" : "\n" + description));
-        item.SetCellTooltip(2, m.sizeBytes ? Bytes(m.sizeBytes)
-                                           : Tr("Its catalogue names no size; it is asked of the host when the row is selected"));
+        item.SetCellTooltip(2, m.sharedBytes ? TrF("{0}, of which {1} are here already with another model",
+                                                   Bytes(m.sizeBytes), Bytes(m.sharedBytes))
+                               : m.sizeBytes ? Bytes(m.sizeBytes)
+                                             : Tr("Its catalogue names no size; it is asked of the host when the row is selected"));
         item.SetCellTooltip(3, FitTooltip(m.fit));
         if (m.installed) item.SetCellTooltip(4, m.installedPath);
         items.push_back(std::move(item));

@@ -137,7 +137,9 @@ struct Composer {
         int quiet = 0;
         Until([&]() { return (quiet = service.HasPendingWork() ? 0 : quiet + 1) > 40; });
     }
-    void Type(const std::string& text) const {
+    // `slowly`: as a person types - every letter's check is through before the
+    // next one, so the text is looked at with half a word at its end, too.
+    void Type(const std::string& text, bool slowly = false) const {
         for (char c : text) {
             UCEvent event;
             event.type = UCEventType::KeyDown;
@@ -149,6 +151,9 @@ struct Composer {
             event.type = UCEventType::KeyUp;
             event.text.clear();
             app.DispatchEvent(event);
+            if (!slowly) continue;
+            int quiet = 0;
+            Until([&]() { return (quiet = UltraCanvasSpellChecker::Instance().HasPendingWork() ? 0 : quiet + 1) > 5; });
         }
     }
     std::vector<std::string> Marked() const {
@@ -253,9 +258,9 @@ int main() {
     composer.Settle();
     TEST("a message in no language leaves it", service.GetLanguage() == "de");
     input->SetText("");
-    composer.Type("we meet today then ");
+    composer.Type("we meet today then ", true);
     composer.Until([&]() { return service.GetLanguage() == "en"; });
-    TEST("and the next, shorter one is looked at anew", service.GetLanguage() == "en");
+    TEST("and the next, shorter one is looked at anew, typed letter by letter", service.GetLanguage() == "en");
     input->SetText("");
     composer.Type("hallo es geht dann ");
     composer.Until([&]() { return service.GetLanguage() == "de"; });

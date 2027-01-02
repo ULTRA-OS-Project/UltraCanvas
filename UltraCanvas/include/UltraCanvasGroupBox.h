@@ -50,7 +50,7 @@ namespace UltraCanvas {
         Color backgroundColor = Colors::Transparent;     // fill behind the content
         Color borderColor     = Color(180, 180, 180, 255);
         float borderWidth     = 1.0f;
-        float cornerRadius     = 4.0f;
+        float cornerRadius     = ThemeRadius::Control;       // or a number of pixels
 
         // ----- Title -----
         FontStyle titleFont;                              // family/size/weight/slant of the caption

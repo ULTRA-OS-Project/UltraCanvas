@@ -1714,7 +1714,16 @@ private:
                     const double hR = static_cast<double>(ParseEmu(Attr(step, "hR")));
                     constexpr double kRad = 3.14159265358979323846 / 180.0 / 60000.0;
                     double start = static_cast<double>(ParseEmu(Attr(step, "stAng"))) * kRad;
-                    const double sweep = static_cast<double>(ParseEmu(Attr(step, "swAng"))) * kRad;
+                    // Up to two turns the angle is drawn as it stands; of a
+                    // longer one, one whole turn and what is left over, which
+                    // covers the same ellipse and ends at the same place. The
+                    // file's number has no limit, and each quarter turn is a
+                    // curve: a few digits could ask for more than an int counts.
+                    constexpr long long kTurn = 360LL * 60000;
+                    long long swing = ParseEmu(Attr(step, "swAng"));
+                    if (swing > 2 * kTurn) swing = kTurn + swing % kTurn;
+                    else if (swing < -2 * kTurn) swing = -kTurn + swing % kTurn;
+                    const double sweep = static_cast<double>(swing) * kRad;
                     const double cx = curX - wR * std::cos(start), cy = curY - hR * std::sin(start);
                     const int pieces = std::max(1, static_cast<int>(std::ceil(std::abs(sweep) / (3.14159265358979323846 / 2.0))));
                     const double piece = sweep / pieces;

@@ -86,7 +86,7 @@ The look every UltraCanvas application takes, over what the computer says:
 | **Light text** | *Firm* (light text on a dark ground drawn a little stronger, the default) or *Plain* |
 | **Scrollbars** | *Slim* (6 px), *Normal* (8 px, the default), *Wide* (12 px: for a touch screen, or a hand that is not steady) |
 | **Show scrollbars** | *Always* (the default), *While pointing at the view* (and for a second after it scrolled), *System*: as the computer does - hidden on a Mac with a trackpad, on Windows 11 unless *Always show scrollbars* is on, and where GNOME's overlay scrolling is |
-| **Corners** | *Square*, *Soft* (the default) or *Round*; for now they shape the scrollbars' ends |
+| **Corners** | *Square*, *Soft* (the default) or *Round*: buttons, fields, lists, menus, dialogs, and the ends of the scrollbars |
 
 *System* follows the computer - Windows' and macOS' light or dark mode and
 accent, the desktop's theme and fonts on Linux; a choice here comes before

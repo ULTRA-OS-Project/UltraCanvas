@@ -19,3 +19,11 @@ new: the message field's spelling, corrected as it is typed, in the language fou
 ## UltraCanvas/core/UltraCanvasSpellChecker.cpp
 ## Tests/SpellCheckerTest.cpp
 with detection on, auto-correct leaves a word another installed dictionary knows while the text is too short to tell its language
+
+## UltraCanvas/include/UltraCanvasSpellChecker.h
+## UltraCanvas/core/UltraCanvasSpellChecker.cpp
+## Tests/SpellCheckerTest.cpp
+a language search that found nothing in a text ending in half a word is repeated once the word is whole
+
+## Tests/ChatCubeSpellingTest.cpp
+the message whose language is looked for anew is typed letter by letter

@@ -77,7 +77,6 @@ std::shared_ptr<UltraCanvasButton> SideButton(const std::string& id, const std::
     button->SetColors(active ? side.active : Colors::Transparent, side.hover);
     button->SetTextColors(active ? side.inkStrong : side.ink, side.inkStrong);
     button->SetBorder(0, Colors::Transparent);
-    button->SetCornerRadius(6);
     button->SetTextAlign(TextAlignment::Left);
     button->SetPadding(0, 8);
     button->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));
@@ -754,7 +753,6 @@ void HtmlSiteWindow::RebuildSide() {
                                                  : Tr("Save"));
     save->SetFont(kFont, 14, FontWeight::Bold);
     save->SetBorder(0, Colors::Transparent);
-    save->SetCornerRadius(6);
     save->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(32));
     FollowTheme(save, ButtonVariant::Primary);
     save->SetDisabled(modified.empty());

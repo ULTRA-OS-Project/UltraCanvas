@@ -77,7 +77,6 @@ void UltraCanvasFlowChartPalette::CreateShapeButton(FlowChartShape shape, const 
     button->SetText(label);
     button->SetColors(Color(255, 255, 255, 255), Color(240, 245, 250, 255));
     button->SetBorder(1.0f, Color(200, 200, 200, 255));
-    button->SetCornerRadius(4.0f);
     button->SetTextAlign(TextAlignment::Left);
     
     // The handler is stored on the button, so it names the button raw: a

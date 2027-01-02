@@ -132,7 +132,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `cardBorder` | `Color cardBorder = Color(229, 231, 235, 255)` |  |
 | `titleText` | `Color titleText = Color(17, 24, 39, 255)` |  |
 | `mutedText` | `Color mutedText = Color(107, 114, 128, 255)` |  |
-| `popupRadius` | `float popupRadius = 8.0f` |  |
+| `popupRadius` | `float popupRadius = ThemeRadius::Surface` |  |
 | `fontSize` | `float fontSize = 11.0f` |  |
 | `editorPickerStyle` | `ColorPickerStyle editorPickerStyle = ColorPickerStyle::Light()` | The entry editor's picker; the host's own picker style fits best. |
 | `editorPickerScale` | `float editorPickerScale = 0.78f` |  |

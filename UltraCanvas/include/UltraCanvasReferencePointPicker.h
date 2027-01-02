@@ -49,7 +49,7 @@ namespace UltraCanvas {
         Color focusColor        = Color(0, 120, 215);
         Color disabledColor     = Color(200, 200, 204);
         float frameWidth        = 1.0f;
-        float cornerRadius      = 2.0f;
+        float cornerRadius      = ThemeRadius::Mark;   // or a number of pixels
         float pointSize         = 5.0f;    // side of a point's square
         float selectedPointSize = 7.0f;
 

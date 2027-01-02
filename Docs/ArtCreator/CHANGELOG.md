@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.8.49*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.8.48*
 - **A text can be centred from top to bottom.** The height of its frame was a
   guess, 1.2 times the size, and a word put in the middle of a card stood too

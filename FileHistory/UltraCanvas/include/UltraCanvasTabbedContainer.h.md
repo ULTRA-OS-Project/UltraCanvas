@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasTabbedContainer.h
 
+- **2.16.1** (2027-01-01) cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 - **2.16.0** (2026-12-27) SetActiveTabIndicatorEdge: the Modern style's line at the page (as before) or at the strip's outer edge; SetActiveTabMarkerColor: the open tab's own modified dot; SetActiveTabIconPlateColor: a plate behind the open tab's icon
 - **2.15.0** SetAccessibleValueText: assistive technology and scripts show a tab by its title
 - **2.14.0** SetOverflowListOrder: the overflow list and its search popup in tab order, most recently used first, or alphabetical (OverflowListOrder)

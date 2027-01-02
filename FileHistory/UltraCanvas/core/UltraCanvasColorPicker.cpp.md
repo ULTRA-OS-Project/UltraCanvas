@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasColorPicker.cpp
 
+- **1.12.1** (2027-01-01) the corners and the focus line are the theme's (ControlFrame)
 - **1.12.0** (2026-12-29) while the alpha channel is hidden (SetShowAlpha(false)): no transparent tile, and the hex code is #RRGGBB, shown and typed
 - **1.11.0** the design names, the Channels line and the tooltips in the person's language (Tr)
 - **1.10.0** SetSurfacePreview: a palette swatch hovered floods the surface

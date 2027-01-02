@@ -102,6 +102,9 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"   // GetExecutableDir
 #include "DisplayRequired.h"
+#if defined(__linux__) && !defined(__ANDROID__)
+#include "UltraCanvasLinuxDeviceProbes.h"   // the cameras' switch (OS/Linux, internal)
+#endif
 
 #if defined(_WIN32)
 // Shell_NotifyIconGetRect and NOTIFYICONDATAW's newest fields are declared
@@ -2238,6 +2241,89 @@ int main(int argc, char** argv) {
         Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
+    // ===== THE MOUSE POINTER OVER A CAPTURE =====
+    {
+        DesktopScreenImage shot;            // 4 x 3, mid-grey, its corner at (10, 20) on the screen
+        shot.x = 10;
+        shot.y = 20;
+        shot.width = 4;
+        shot.height = 3;
+        shot.stride = 4 * 4 + 8;            // padded rows
+        shot.pixels.assign(static_cast<size_t>(shot.stride) * 3, 0x80);
+        auto at = [&shot](int x, int y) { return shot.pixels[static_cast<size_t>(y) * shot.stride + x * 4]; };
+        // 2 x 2: opaque white, nothing, half black (premultiplied), opaque blue
+        const uint32_t pointer[] = {0xFFFFFFFFu, 0x00000000u, 0x12345678u, 0x80000000u, 0xFF0000FFu, 0x12345678u};
+        DesktopShellBackend::DrawPointerImage(shot, 11, 21, 2, 2, pointer, 3);
+        Check(at(1, 1) == 0xFF && at(2, 1) == 0x80, "the pointer: an opaque pixel covers, a transparent one does not");
+        Check(at(1, 2) >= 0x3E && at(1, 2) <= 0x41, "a half transparent one is blended");
+        Check(at(2, 2) == 0xFF && shot.pixels[2 * shot.stride + 2 * 4 + 1] == 0x00, "blue is blue");
+        bool untouched = at(0, 0) == 0x80 && at(3, 2) == 0x80 && at(0, 1) == 0x80 && at(3, 1) == 0x80;
+        for (int y = 0; y < 3; ++y)
+            for (int b = 16; b < shot.stride; ++b)
+                untouched = untouched && shot.pixels[static_cast<size_t>(y) * shot.stride + b] == 0x80;
+        Check(untouched, "and nothing else is touched, a row's padding neither");
+        const std::vector<uint8_t> before = shot.pixels;
+        DesktopShellBackend::DrawPointerImage(shot, 14, 21, 2, 2, pointer, 3);
+        DesktopShellBackend::DrawPointerImage(shot, -500, 21, 2, 2, pointer, 3);
+        DesktopShellBackend::DrawPointerImage(shot, 11, 23, 2, 2, pointer, 3);
+        Check(shot.pixels == before, "a pointer outside the capture draws nothing");
+        DesktopShellBackend::DrawPointerImage(shot, 9, 19, 2, 2, pointer, 3);
+        Check(shot.pixels[0] == 0xFF && shot.pixels[1] == 0x00 && at(1, 0) == 0x80, "one over the corner is cut there");
+    }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+    // ===== THE CAMERAS' SWITCH =====
+    // sysfs as the kernel shows two USB cameras and a mouse, in a folder of
+    // this test's own.
+    {
+        namespace Probes = DesktopShellBackend::LinuxProbes;
+        Probes::CameraPaths paths;
+        const fs::path usb = scratch / "usb";
+        paths.usbDevices = PathToUtf8(usb);
+        paths.videoDevices = PathToUtf8(scratch / "video4linux");
+        paths.nodes = PathToUtf8(scratch / "nodes");
+        const DesktopCameras none = Probes::ReadCameras(paths);
+        std::string why;
+        Check(none.count == 0 && !none.off && !none.switchable && !none.error.empty(), "no camera: " + none.error);
+        Check(!Probes::SwitchCameras(true, why, paths) && !why.empty(), "and none to switch");
+
+        const std::string device = {18, 1, 0, 2, '\xEF', 2, 1, 64, 0x6D, 4, 0x25, 8, 0, 1, 1, 2, 3, 1};
+        const std::string configuration = {9, 2, 40, 0, 2, 1, 0, '\x80', '\xFA'};
+        const std::string video = {9, 4, 0, 0, 1, 14, 1, 0, 0};         // video control
+        const std::string keys = {9, 4, 0, 0, 1, 3, 1, 1, 0};           // a keyboard's
+        auto plug = [&usb](const char* port, const std::string& descriptors, const char* name) {
+            fs::create_directories(usb / port);
+            WriteFile(usb / port / "descriptors", descriptors);
+            WriteFile(usb / port / "authorized", "1\n");
+            WriteFile(usb / port / "product", std::string(name) + "\n");
+        };
+        auto authorized = [&usb](const char* port) {
+            std::ifstream in(usb / port / "authorized");
+            return in.get();
+        };
+        plug("1-2", device + configuration + video, "HD Webcam");
+        plug("1-4.1", device + configuration + keys + video, "Another Webcam");
+        plug("1-3", device + configuration + keys, "A Keyboard");
+        plug("1-2:1.0", device + configuration + video, "an interface, not a device");
+        DesktopCameras cameras = Probes::ReadCameras(paths);
+        Check(cameras.count == 2 && !cameras.off && cameras.switchable && !cameras.asksForPassword &&
+                  cameras.device == "HD Webcam",
+              "two cameras among four entries, switched on, no password where the file may be written");
+        Check(Probes::SwitchCameras(true, why, paths), "the cameras are switched off");
+        cameras = Probes::ReadCameras(paths);
+        Check(cameras.off && cameras.count == 2 && authorized("1-2") == '0' && authorized("1-4.1") == '0',
+              "and read back as off, still counted");
+        Check(authorized("1-3") == '1' && authorized("1-2:1.0") == '1', "the keyboard is not touched");
+        WriteFile(usb / "1-2" / "authorized", "1\n");
+        Check(!Probes::ReadCameras(paths).off, "one of them on again: they are not off");
+        Check(Probes::SwitchCameras(false, why, paths) && authorized("1-2") == '1' && authorized("1-4.1") == '1',
+              "and both are switched on again");
+        Check(!Probes::DescriptorsAreCamera("") && !Probes::DescriptorsAreCamera(std::string("\x00\x04", 2)) &&
+                  !Probes::DescriptorsAreCamera(video.substr(0, 6)),
+              "descriptors that are empty, broken or cut short are no camera");
+    }
+#endif
+
     // ===== THE SCREENSHOT NAME =====
     {
         const std::string path = UltraCanvasDesktopShell::DefaultScreenshotPath();
@@ -2501,6 +2587,32 @@ int main(int argc, char** argv) {
             Check(UltraCanvasDesktopShell::CaptureScreenImage(shot, &captureError) && shot.width == rootWidth &&
                       shot.height == rootHeight,
                   "the screen is captured at the root window's size " + captureError);
+
+            // ===== THE MOUSE POINTER IN AN AREA =====
+            if (UltraCanvasDesktopShell::CanCapturePointer()) {
+                XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0, 200, 150);
+                XSync(display, False);
+                DesktopScreenImage without, with, elsewhere, elsewhereWithout;
+                const bool taken =
+                    UltraCanvasDesktopShell::CaptureScreenArea(150, 100, 100, 100, without, &captureError) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(150, 100, 100, 100, with, &captureError, true) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhere, &captureError, true) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhereWithout, &captureError);
+                // Where the two differ, in the area's own pixels
+                int changed = 0;
+                bool closeToIt = true;
+                for (int y = 0; taken && y < 100; ++y) {
+                    for (int x = 0; x < 100; ++x) {
+                        const size_t p = static_cast<size_t>(y) * with.stride + x * 4;
+                        if (std::equal(with.pixels.begin() + p, with.pixels.begin() + p + 3, without.pixels.begin() + p)) continue;
+                        ++changed;
+                        closeToIt = closeToIt && std::abs(x - 50) <= 40 && std::abs(y - 50) <= 40;
+                    }
+                }
+                Check(taken && changed > 4 && closeToIt, "the mouse pointer is in an area captured with it, where it stands (" +
+                                                        std::to_string(changed) + " pixels) " + captureError);
+                Check(taken && elsewhere.pixels == elsewhereWithout.pixels, "and not in one it is not over");
+            }
 
             // ===== TWO MONITORS (RandR 1.5 virtual monitors) =====
             // A left one and a right, primary, one that takes the screen's

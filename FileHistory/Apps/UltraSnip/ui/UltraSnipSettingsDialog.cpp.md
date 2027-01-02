@@ -1,5 +1,6 @@
 # Apps/UltraSnip/ui/UltraSnipSettingsDialog.cpp
 
+- **0.8.2** (2027-01-01) the corners are the theme's
 - **0.8.1** the checkboxes and choices wrap a long text onto more lines and grow with it: "Starts a snip while UltraSnip runs, instead of the system's screenshot tool" was cut off at the page's width (a translation, longer still); a page longer than the window scrolls instead of cutting its notes off at the foot
 - **0.8.0** After a snip: a red line under the Print Screen key's box when another program holds the key (the desktop's or the window manager's own screenshot shortcut), what to do about it, and Try again
 - **0.7.0** Display > Mouse pointer magnification glass: shown or not, 2x to 6x, its size; the tree wide enough for that page's name

@@ -149,8 +149,10 @@ namespace UltraCanvas {
         float handleSize = 16.0f;
         float borderWidth = 1.0f;
         // Rounds the track, its fill and the Progress / Field bar (capped at
-        // half the thickness, so 3 on a 6 px track gives round ends); 0 is square.
-        float cornerRadius = 3.0f;
+        // half the thickness, so 3 on a 6 px track gives round ends); 0 is
+        // square. ThemeRadius::Control: a track is round by nature, a Field
+        // slider has the corners of the fields beside it.
+        float cornerRadius = ThemeRadius::Control;
         SliderHandleShape handleShape = SliderHandleShape::Circle;
         // A soft shadow under the handle
         bool handleShadow = false;

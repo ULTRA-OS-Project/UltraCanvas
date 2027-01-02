@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.1.4*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.1.3*
 - **Any picture, drawing or 3D model for a post.** *Add a picture...* offered PNG, JPEG and WebP only. It now offers everything FileLoader makes a picture of; what the portal does not take is sent as a PNG or JPEG made of it.
 

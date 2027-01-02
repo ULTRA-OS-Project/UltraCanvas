@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasMenu.h
 
+- **1.25.1** (2027-01-01) a panel's corners, a highlight's and the height of a row are the theme's while the style states none (MenuStyle::RowHeight)
 - **1.25.0** (2026-12-30) the scrollbar in the theme's shape
 - **1.24.2** a click on a row with a submenu and an action of its own runs the action
 - **1.24.1** the scroll bar of a menu too long for the screen answers with a submenu open beside it

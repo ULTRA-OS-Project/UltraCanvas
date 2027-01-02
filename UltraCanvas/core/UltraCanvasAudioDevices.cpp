@@ -41,6 +41,11 @@ void UltraCanvasAudioDevices::RequestMicrophonePermission(std::function<void(boo
     }
 }
 
+bool UltraCanvasAudioDevices::CanCaptureSystemOutput() {
+    auto* backend = GetAudioBackend();
+    return backend && backend->CanCaptureSystemOutput();
+}
+
 std::string UltraCanvasAudioDevices::GetBackendName() {
     auto* backend = GetAudioBackend();
     return backend ? backend->GetName() : "none";

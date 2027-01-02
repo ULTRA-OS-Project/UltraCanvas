@@ -56,7 +56,7 @@ public:
         std::string text;    // a one-line excerpt of what was sent
         std::string url;     // permalink; empty when the network gives none
         std::string error;   // why it failed (when !succeeded)
-        std::string when;    // "14:02" today, "07.10." before
+        std::string when;    // the time today, the date before, as the person writes them
     };
     void SetHistory(const std::vector<HistoryItem>& items);
 
@@ -66,7 +66,7 @@ public:
         int64_t id = 0;
         SocialNetwork network = SocialNetwork::Mastodon;
         std::string handle;
-        std::string when;    // "07.10. 14:00"
+        std::string when;    // the date and the time
         int attempts = 0;    // failed tries so far (shown as "retry n")
         std::string lastError;   // why the last try failed
     };

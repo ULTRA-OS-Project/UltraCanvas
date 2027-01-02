@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasButton.h
 
+- **2.18.2** (2027-01-01) the corners are the theme's while the style states none (ThemeRadius::Control)
 - **2.18.1** (2026-12-29) PrimaryStyle / DangerStyle / SuccessStyle under a dark theme: a disabled button is the panel with faint ink, not a near-white block louder than the active one
 - **2.18.0** SetFocusOnClick: a button the Tab key still reaches, but that a click leaves the keyboard where it was (a file manager's toolbar, whose list keeps Ctrl+V)
 - **2.17.0** SetToggleOnRelease: a toggle that changes when the press ends over it, not when it begins (a taskbar button, which a drag must not switch)

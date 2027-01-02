@@ -5,12 +5,16 @@
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 
 using UltraCanvas::JSONValue;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraSocial {
 
@@ -66,12 +70,12 @@ UltraNetResult DiscordConnector::Authenticate(const AuthInput& input,
     const std::string url = NormalizeWebhookUrl(input.secret);
     if (url.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "Discord needs a channel webhook URL");
+            Tr("Discord needs the webhook URL of a channel."));
     }
     if (!LooksLikeWebhookUrl(url)) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "That is not a Discord webhook URL - copy it from the channel's "
-            "Settings > Integrations > Webhooks (it contains /api/webhooks/)");
+            TrF("That is not the URL of a Discord webhook: such a URL contains {0}.",
+                "/api/webhooks/"));
     }
 
     // GET on a webhook URL with its token returns the webhook itself - no
@@ -86,8 +90,7 @@ UltraNetResult DiscordConnector::Authenticate(const AuthInput& input,
     const std::string channelId = webhook["channel_id"].GetString();
     const std::string guildId   = webhook["guild_id"].GetString();
     if (webhookId.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::HttpError,
-                                     "Discord returned no webhook for that URL");
+        return UnexpectedAnswer(SocialNetwork::Discord, "no webhook for that URL");
     }
 
     outAccount.network     = SocialNetwork::Discord;
@@ -117,8 +120,7 @@ UltraNetResult DiscordConnector::PublishPost(const Account& account,
     JSONValue credentials = UltraCanvas::JSON::Parse(credentialJson);
     const std::string url = credentials["webhook_url"].GetString();
     if (url.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored webhook URL");
+        return NoStoredSignIn();
     }
     // wait=true makes Discord answer with the message it created (its id),
     // instead of an empty 204.

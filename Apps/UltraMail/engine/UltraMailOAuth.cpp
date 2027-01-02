@@ -5,6 +5,8 @@
 #include "UltraMailTrace.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <UltraNet/UltraNetResultText.h>
+
 #include <cctype>
 #include <cstdlib>
 #include <ctime>
@@ -224,7 +226,7 @@ std::string OAuthSignInFailureText(const std::string& providerId, const UltraNet
     }
     // The provider's own refusal, or a sign-in straight to the provider with
     // a client of its own: the framework's reason, in sentence case.
-    return AsSentence(result.message.empty() ? Tr("the sign-in did not complete") : result.message);
+    return AsSentence(result.message.empty() ? Tr("the sign-in did not complete") : UltraNet_SignInText(result));
 }
 
 bool OAuthUsesPastedCode(const std::string& redirectUri) {

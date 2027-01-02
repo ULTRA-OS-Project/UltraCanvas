@@ -312,7 +312,6 @@ void UltraCanvasNotificationToast::ApplyContent() {
         auto button = std::make_shared<UltraCanvasButton>(
             GetIdentifier() + "-action-" + std::to_string(actionButtons_.size()), width, 24.0f, label);
         button->SetFontSize(10.0f);
-        button->SetCornerRadius(4.0f);
         button->SetColors(s.buttonColor, s.buttonHoverColor);
         button->SetTextColors(s.textPrimary);
         button->SetBorder(1.0f, s.buttonBorderColor);

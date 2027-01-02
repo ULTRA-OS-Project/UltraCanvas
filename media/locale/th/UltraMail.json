@@ -447,6 +447,7 @@
   "Its copy in {0} is deleted too.": "สำเนาใน {0} จะถูกลบด้วย",
   "Its drafts kept on this computer are deleted as well.": "ฉบับร่างของบัญชีนี้ที่เก็บไว้ในคอมพิวเตอร์เครื่องนี้จะถูกลบด้วย",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "รายการของบัญชีนี้แสดงเฉพาะข้อความที่ผ่านตัวกรอง จะคงตัวกรองไว้ หรือแสดงข้อความทั้งหมดอีกครั้ง",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "ข้อความของบัญชีนี้ที่รออยู่ในกล่องจดหมายออกจะถูกลบด้วยและจะไม่ถูกส่ง",
   "its terms (\"{0}\")": "เงื่อนไขของเงินกู้ (“{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "จดหมายขยะและเมลน่าสงสัยจะไม่โหลดรูปภาพเอง “แสดงรูปภาพ” เหนือข้อความยังใช้ได้สำหรับข้อความนั้น",
   "Keep filter": "คงตัวกรองไว้",

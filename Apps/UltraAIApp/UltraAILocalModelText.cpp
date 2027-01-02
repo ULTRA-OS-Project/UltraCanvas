@@ -43,6 +43,7 @@ std::string CapabilityLabel(const std::string& capability) {
     if (capability == "textllm")      return Tr("Chat");
     if (capability == "embeddings")   return Tr("Embeddings");
     if (capability == "speechtotext") return Tr("Speech to text");
+    if (capability == "imagegen")     return Tr("Images");
     return capability;
 }
 

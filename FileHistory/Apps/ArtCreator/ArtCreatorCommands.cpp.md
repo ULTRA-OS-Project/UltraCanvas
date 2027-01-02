@@ -1,5 +1,6 @@
 # Apps/ArtCreator/ArtCreatorCommands.cpp
 
+- **1.9.1** (2027-01-01) the corners are the theme's
 - **1.9.0** (2026-12-29) the registered extensions add their commands and menu entries (ArtCreatorExtension.h); ArtCreator has none
 - **1.8.1** the display quality slider is reached by Tab; dragging it leaves the keys with the canvas
 - **1.8.0** Edit > Settings

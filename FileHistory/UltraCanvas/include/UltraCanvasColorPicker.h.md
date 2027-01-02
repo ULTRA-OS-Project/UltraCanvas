@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasColorPicker.h
 
+- **1.15.1** (2027-01-01) cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 - **1.15.0** (2026-12-29) while the alpha channel is hidden (SetShowAlpha(false)) the picker offers no transparent colour: no transparent tile, and the hex code is #RRGGBB
 - **1.14.0** SetSaveSpace: on the colour circle (Ring) design the swatch / hex block under the circle rises into the circle's free bottom corners, a margin clear of the ring; the hex field takes the block's bottom line (the HSV/HSL/RGB dropdown above it)
 - **1.13.0** a transparent tile in the free bottom-left corner of the swatch pair: left/Select click makes the foreground transparent, right/Adjust click the background (alpha 0, colour kept); the swatch pair with its two corners forms a square; the eyedropper button is as tall as the text fields

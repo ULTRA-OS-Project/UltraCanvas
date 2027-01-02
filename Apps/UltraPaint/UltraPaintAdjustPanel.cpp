@@ -103,7 +103,7 @@ namespace {
         auto sw = CreateSegmentedControl(id, 0, 0, 0, kSwitchH);
         SegmentedControlStyle st = sw->GetStyle();
         st.fontSize = 11.0f;
-        st.cornerRadius = 5.0f;
+        st.cornerRadius = ThemeRadius::Control;
         st.paddingVertical = 2;
         st.paddingHorizontal = 6;
         sw->SetStyle(st);
@@ -277,7 +277,7 @@ void UltraPaintAdjustPanel::BuildQuickRow(const std::vector<std::string>& toggle
         button->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0.0f));
         UltraCanvasThemeFollow::Style(button, "chip", [](UltraCanvasButton& b, const UltraCanvasTheme& theme) {
             ButtonStyle look = ButtonStyle::FromTheme(theme, b.GetStyle());
-            look.cornerRadius = 6.0f;
+            look.cornerRadius = ThemeRadius::Control;
             look.pressedColor = theme.roles.accent.WithAlpha(theme.dark ? 110 : 70);   // on: the accent, as a wash
             b.SetStyle(look);
             b.SetUseIconAsMask(true);                 // the menu's line icons, in the look's ink

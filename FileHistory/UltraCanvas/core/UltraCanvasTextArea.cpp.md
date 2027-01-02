@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasTextArea.cpp
 
+- **3.25.2** (2027-01-01) the completion list has an opened list's corners and rows
 - **3.25.1** (2026-12-31) a key with Super held types nothing (Super+Space typed a space), in the hex view too
 - **3.25.0** the scrollbars are UltraCanvasScrollbarPainter's, in the text views and in hex mode; the arrow pointer over them
 - **3.24.0** OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes

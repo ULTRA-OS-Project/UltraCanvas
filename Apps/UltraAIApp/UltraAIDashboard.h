@@ -33,6 +33,8 @@ public:
     void OpenLocalModelDialog();
     // The Agents dialog (the Agents tile, or --agents at start).
     void OpenAgentDialog();
+    // The Image Generation window (its tile, or --images at start).
+    void OpenImageGenDialog();
 
 private:
     void CreateButtons();
@@ -42,7 +44,6 @@ private:
     void OpenEmbeddingsDialog();
     void OpenSpeechToTextDialog();
     void OpenTextToSpeechDialog();
-    void OpenImageGenDialog();
     void OpenVisionDialog();
     void OpenTranslatorDialog();
     void OpenVideoGenDialog();

@@ -55,7 +55,7 @@ namespace UltraCanvas {
         int paddingBottom = 7;
         int maxWidth = 450;
         int borderWidth = 1;
-        float cornerRadius = 6.0f;
+        float cornerRadius = ThemeRadius::Surface;   // or a number of pixels
         int columnGap = 14;             // gap between adjacent table columns
         int rowSpacing = 2;             // vertical gap between content blocks
 

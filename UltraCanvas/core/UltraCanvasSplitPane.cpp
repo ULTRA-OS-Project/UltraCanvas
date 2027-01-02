@@ -206,7 +206,7 @@ namespace UltraCanvas {
         if (!imageOnly) {
             double radius = 0.0;
             if (hs.shape == SplitterHandleShape::RoundedSquare) {
-                radius = std::max(0.0f, hs.cornerRadius);
+                radius = ThemeCorners(hs.cornerRadius);
             } else if (hs.shape == SplitterHandleShape::Round) {
                 radius = std::min(r.width, r.height) / 2.0;   // circle when square, capsule when not
             }
@@ -280,7 +280,7 @@ namespace UltraCanvas {
                 Rect2Df hr = iconHitRects[i];
                 ctx->SetFillPaint(bg);
                 ctx->FillRoundedRectangle(Rect2Dd(hr.x, hr.y, hr.width, hr.height),
-                                          std::max(0.0f, is.hoverCornerRadius));
+                                          ThemeCorners(is.hoverCornerRadius));
             }
 
             Color tint = (icon.iconColor.a != 0) ? icon.iconColor : is.iconColor;

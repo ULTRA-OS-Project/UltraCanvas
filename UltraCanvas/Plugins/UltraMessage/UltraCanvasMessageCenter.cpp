@@ -565,7 +565,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasMessageCenter::MakeIconButton(cons
     button->SetIconPosition(ButtonIconPosition::Center);
     button->SetIconSize(17, 17);
     button->SetUseIconAsMask(true);
-    button->SetCornerRadius(6.0f);
     button->SetTooltip(name);
     FixedInRow(button);
     return button;
@@ -673,7 +672,7 @@ void UltraCanvasMessageCenter::ApplyStyle() {
         st.placeholderColor = style_.textSecondary;
         detailBody_->SetStyle(st);
         detailBody_->SetBackgroundColor(style_.background);
-        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, 6.0f);
+        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, ThemeRadius::Control);
     }
     if (status_) {
         status_->SetFontSize(style_.fontSize - 1);

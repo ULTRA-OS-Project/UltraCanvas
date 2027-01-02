@@ -8,6 +8,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasAudioDevices.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -329,7 +330,7 @@ void UltraCanvasAudioRecorderElement::ShowSaveDialog() {
     }
 
     FileDialogOptions opts;
-    opts.SetTitle("Save Recording")
+    opts.SetTitle(Tr("Save Recording"))
         .SetDefaultFileName("recording.wav")
         .SetParentWindow(GetWindow());
 
@@ -341,10 +342,10 @@ void UltraCanvasAudioRecorderElement::ShowSaveDialog() {
         if (!f.canSave) continue;
         std::vector<std::string> exts{ f.extension };
         exts.insert(exts.end(), f.aliases.begin(), f.aliases.end());
-        opts.AddFilter(f.description + " (*." + f.extension + ")", exts);
+        opts.AddFilter(f.description, exts);
     }
-    if (opts.filters.empty()) opts.AddFilter("Wave audio (*.wav)", "wav");
-    opts.AddFilter("All files (*.*)", "*");
+    if (opts.filters.empty()) opts.AddFilter(TrF("{0} Audio", "WAV"), "wav");
+    opts.AddFilter(Tr("All files"), "*");
 
     auto self = this;
     UltraCanvasFileLoader::SaveFileDialog(opts,
@@ -413,7 +414,8 @@ void UltraCanvasAudioRecorderElement::Render(IRenderContext* ctx, const Rect2Df&
     // Background panel (rounded, with border) drawn before the children.
     ctx->DrawFilledRectangle(Rect2Dd(b.x, b.y, b.width, b.height),
                              style.backgroundColor, 1.0f,
-                             style.borderColor, style.cornerRadius);
+                             style.borderColor,
+                             ThemeCorners(static_cast<float>(style.cornerRadius)));
 
     UltraCanvasContainer::Render(ctx, dirtyRect);
 }

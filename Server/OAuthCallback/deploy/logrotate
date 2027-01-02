@@ -6,16 +6,22 @@
 # that the connection log is deleted after 14 days; this rule is what keeps
 # that promise, whatever the distribution's default for nginx is. The
 # providers' redirects never reach the log at all (deploy/nginx.conf).
-/var/log/nginx/oauth-callback.access.log /var/log/nginx/oauth-callback.error.log {
+#
+# The logs have a directory of their own: the distribution's rule covers every
+# /var/log/nginx/*.log, and of two rules for one file logrotate skips the
+# second and fails. 13 old files and today's are 14 days. Empty logs are
+# rotated too (ifempty): an error log stays empty for weeks, and its old files
+# would stay as long.
+/var/log/oauth-callback/*.log {
     daily
-    rotate 14
-    maxage 14
+    rotate 13
     missingok
-    notifempty
+    ifempty
     compress
     delaycompress
+    create 0640 www-data adm
     sharedscripts
     postrotate
-        [ -f /var/run/nginx.pid ] && kill -USR1 "$(cat /var/run/nginx.pid)"
+        [ ! -f /var/run/nginx.pid ] || kill -USR1 "$(cat /var/run/nginx.pid)"
     endscript
 }

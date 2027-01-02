@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasDropdown.h
 
+- **1.11.2** (2027-01-01) 2026-12-31 - the button's corners are drawn, the theme's (ThemeRadius); one focus line instead of a second, square frame; the open list is a panel like a menu's, its rows the theme's height (DropdownStyle::RowHeight)
 - **1.11.1** (2026-12-30) 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space open nothing and tick nothing
 - **1.11.0** 2026-12-23 - SetAccessibleValueText: assistive technology and scripts choose an item
 - **1.10.0** 2026-12-22 - a text the button has no room for ends in "…" instead of being cut through a letter: a button given less than its items need (a narrow toolbar)

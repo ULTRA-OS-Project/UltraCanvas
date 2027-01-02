@@ -89,6 +89,7 @@ public:
                 UltraNetResponse r;
                 r.statusMessage = "curl_easy_init() failed";
                 r.transferError = r.statusMessage;
+                r.transferCode  = UltraNetResultCode::InsufficientMemory;
                 cb(r);
             }
             return UltraNetInvalidHandle;
@@ -105,6 +106,7 @@ public:
                     UltraNetResponse r;
                     r.statusMessage = bodyOpened.message;
                     r.transferError = r.statusMessage;
+                    r.transferCode  = bodyOpened.code;
                     a->onComplete(r);
                 }
                 return UltraNetInvalidHandle;
@@ -121,6 +123,7 @@ public:
                 UltraNetResponse r;
                 r.statusMessage = opened.message;
                 r.transferError = r.statusMessage;
+                r.transferCode  = opened.code;
                 a->onComplete(r);
             }
             return UltraNetInvalidHandle;
@@ -368,6 +371,7 @@ private:
         r.statusCode    = 0;
         r.statusMessage = "Cancelled";
         r.transferError = r.statusMessage;
+        r.transferCode  = UltraNetResultCode::Cancelled;
         if (a.onComplete) a.onComplete(r);
     }
 
@@ -399,6 +403,7 @@ UltraNetHandle UltraNet_HttpRequestAsync(
             UltraNetResponse r;
             r.statusMessage = "URL is empty";
             r.transferError = r.statusMessage;
+            r.transferCode  = UltraNetResultCode::InvalidUrl;
             onComplete(r);
         }
         return UltraNetInvalidHandle;

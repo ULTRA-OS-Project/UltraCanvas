@@ -175,7 +175,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `backgroundColor` | `Color backgroundColor = Colors::Transparent` | fill behind the content |
 | `borderColor` | `Color borderColor = Color(180, 180, 180, 255)` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `titleFont` | `FontStyle titleFont` | family/size/weight/slant of the caption |
 | `titleColor` | `Color titleColor = Color(60, 60, 60, 255)` |  |
 | `titleIndent` | `float titleIndent = 8.0f` | horizontal inset of the caption from the frame edge (Left/Right) |

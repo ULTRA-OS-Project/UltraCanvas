@@ -3631,7 +3631,8 @@ endif()
 # Text measured and drawn on five threads at once, in offscreen contexts of
 # their own - the UI thread and the Filer's thumbnail workers - must not
 # crash (UltraFiler's access violation in cairo's glyph lookup, when every
-# context shared one cache of Pango layouts). Headless.
+# context shared one cache of Pango layouts; ChatCube's inside FreeType, when
+# cairo closed a font file another thread was reading). Headless.
 if(TARGET UltraCanvas)
     message(STATUS "  Building TextRenderThreadsTest...")
     add_executable(TextRenderThreadsTest ${CMAKE_CURRENT_SOURCE_DIR}/TextRenderThreadsTest.cpp)
@@ -9343,6 +9344,31 @@ endif()
 
 message(STATUS "")
 
+# ===== ULTRASNIP SOUND TEST =====
+# How a recording's sound is laid along its clock (Apps/UltraSnip/ui/
+# UltraSnipSound.cpp, SoundMixer): late chunks, pauses, drifting sound cards.
+# No sound device.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraSnipSoundTest...")
+    add_executable(UltraSnipSoundTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraSnipSoundTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui/UltraSnipSound.cpp
+    )
+    target_include_directories(UltraSnipSoundTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui)
+    target_compile_features(UltraSnipSoundTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraSnipSoundTest PRIVATE UltraCanvas)
+    set_target_properties(UltraSnipSoundTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraSnipSoundTest COMMAND UltraSnipSoundTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraSnipSoundTest")
+endif()
+
+message(STATUS "")
+
 # ===== MAP AND GEOLOCATION TEST =====
 # UltraCanvasMapView's Web Mercator and map pixels, and UltraCanvasGeolocation's
 # backend where a location service answers (skipped where none does). No display.
@@ -9731,6 +9757,29 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ScrollbarShapeTest")
 else()
     message(STATUS "  ScrollbarShapeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== CONTROL SHAPE TEST =====
+# The controls of a form in a window, light and dark, under each choice of
+# corners: their corners and the line around the one with the keyboard measured
+# in the picture against a frame drawn by itself; the one row height of the
+# lists they open. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ControlShapeTest...")
+    add_executable(ControlShapeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ControlShapeTest.cpp
+    )
+    target_include_directories(ControlShapeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ControlShapeTest PRIVATE cxx_std_20)
+    target_link_libraries(ControlShapeTest PRIVATE UltraCanvas)
+    set_target_properties(ControlShapeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ControlShapeTest COMMAND ControlShapeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ControlShapeTest")
+else()
+    message(STATUS "  ControlShapeTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== SPREADSHEET THEME TEST =====

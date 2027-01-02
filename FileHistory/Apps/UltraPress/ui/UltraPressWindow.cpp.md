@@ -1,5 +1,6 @@
 # Apps/UltraPress/ui/UltraPressWindow.cpp
 
+- **0.12.1** (2027-01-01) the corners are the theme's
 - **0.12.0** (2026-12-12) a post's author in the property pane; a saved page keeps the date of its change
 - **0.11.0** every text a person reads goes through Tr (UltraLocalisation): captions, buttons, tooltips, the status line and a new block's sample text; console lines stay English
 - **0.10.0** the side column's look button opens the Theme choice: System, Light or Dark (the framework's dialog), where it only flipped light and dark

@@ -178,7 +178,7 @@
   "Screens": "Màn hình",
   "Screens and layout": "Màn hình và bố cục",
   "Scrollbars": "Thanh cuộn",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Thanh cuộn chỉ hiện khi trỏ sẽ xuất hiện khi con trỏ ở trên khung xem và trong lúc khung xem cuộn; “Hệ thống” làm theo máy tính này. Hiện tại các góc tạo hình cho hai đầu thanh cuộn; các nút và trường giữ nguyên góc của chúng.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Thanh cuộn chỉ hiện khi trỏ sẽ xuất hiện khi con trỏ ở trên khung xem và trong lúc khung xem cuộn; “Hệ thống” làm theo máy tính này. Các góc áp dụng cho nút, trường, danh sách và menu, cũng như cho hai đầu thanh cuộn.",
   "Search first, then choose the place here": "Hãy tìm trước, rồi chọn địa điểm ở đây",
   "Searching...": "Đang tìm...",
   "Second battery warning": "Cảnh báo pin lần hai",

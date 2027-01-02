@@ -60,6 +60,7 @@ void PrintUsage(const char* prog) {
               << "  --get-local-model  open the \"Get a local model\" dialog at start, as\n"
               << "                 Chat does when its model is not installed\n"
               << "  --agents       open the Agents dialog at start\n"
+              << "  --images       open the Image Generation window at start\n"
               << "  --pool-background  no window: share this computer with the Ultra AI Pool it\n"
               << "                 joined; the settings turn it on (Share this computer)\n";
 }
@@ -72,6 +73,7 @@ int main(int argc, char* argv[]) {
     bool openSettings = false;
     bool openGetModel = false;
     bool openAgents = false;
+    bool openImages = false;
     UltraAIApp::UltraAISettingsWindow::Page settingsPage =
         UltraAIApp::UltraAISettingsWindow::Page::Default;
     for (int i = 1; i < argc; ++i) {
@@ -85,6 +87,7 @@ int main(int argc, char* argv[]) {
         if (a == kPoolBackgroundOption) return RunPoolBackground();
         if (a == "--get-local-model") openGetModel = true;
         if (a == "--agents") openAgents = true;
+        if (a == "--images") openImages = true;
         if (a == "--settings") {
             openSettings = true;
             const std::string page = i + 1 < argc ? argv[i + 1] : "";
@@ -163,6 +166,7 @@ int main(int argc, char* argv[]) {
         if (openSettings) dashboard.OpenSettingsDialog(settingsPage);
         if (openGetModel) dashboard.OpenLocalModelDialog();
         if (openAgents) dashboard.OpenAgentDialog();
+        if (openImages) dashboard.OpenImageGenDialog();
         instance.ListenRaise();   // a later start brings the dashboard forward
 
         app.Run();

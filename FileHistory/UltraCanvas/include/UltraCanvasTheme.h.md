@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasTheme.h
 
+- **1.9.1** (2027-01-01) ThemeShape: the corners of a control, a surface and a mark, the focus line; ThemeRadius for a style that takes them, RowHeight for the rows of an opened list
 - **1.9.0** (2026-12-30) ThemeShape: the scrollbar every element draws (ThemeScrollbar) and the choice of corners; FromHost fills it, TakeHostShape for an Own provider
 - **1.8.0** AdaptDocumentColorToPage (from UltraCanvasRichTextEdit.h): the spreadsheet reads it too
 - **1.7.0** IsStockBlue / Accented: a style's stock blue read as the accent

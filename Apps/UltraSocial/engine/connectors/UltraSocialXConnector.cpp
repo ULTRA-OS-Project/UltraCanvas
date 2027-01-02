@@ -5,6 +5,7 @@
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetOAuth2.h>
 
@@ -14,6 +15,8 @@ using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::TrF;
 
 namespace UltraSocial {
 
@@ -70,8 +73,7 @@ UltraNetResult TryPublish(const std::string& apiBase,
         std::string mediaId = uploaded["data"]["id"].GetString(
                                   uploaded["media_id_string"].GetString());
         if (mediaId.empty()) {
-            return UltraNetResult::Error(UltraNetResultCode::HttpError,
-                                         "media upload returned no id");
+            return UnexpectedAnswer(SocialNetwork::X, "media upload returned no id");
         }
         mediaIds.Append(mediaId);
     }
@@ -97,8 +99,7 @@ UltraNetResult XConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.clientId.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "X sign-in needs your app's OAuth2 client id (register an app "
-            "with redirect http://127.0.0.1:17996/callback)");
+            TrF("{0} needs the client ID of your own app.", "X"));
     }
     if (!input.onOpenUrl) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
@@ -117,7 +118,7 @@ UltraNetResult XConnector::Authenticate(const AuthInput& input,
     UltraNetOAuth2Token token;
     auto flow = UltraNet_OAuth2AuthorizeInteractive(oauth, input.onOpenUrl,
                                                     token);
-    if (!flow) return flow;
+    if (!flow) return SignInFailed(flow);
 
     JSONValue me;
     auto whoami = JsonRequest(UltraNetHttpMethod::Get,
@@ -126,8 +127,7 @@ UltraNetResult XConnector::Authenticate(const AuthInput& input,
     if (!whoami) return whoami;
     const std::string username = me["data"]["username"].GetString();
     if (username.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "/2/users/me returned no username");
+        return UnexpectedAnswer(SocialNetwork::X, "/2/users/me returned no username");
     }
 
     outAccount.network     = SocialNetwork::X;
@@ -162,8 +162,7 @@ UltraNetResult XConnector::PublishPost(const Account& account,
     std::string accessToken    = credentials["access_token"].GetString();
     std::string refreshToken   = credentials["refresh_token"].GetString();
     if (accessToken.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored session");
+        return NoStoredSignIn();
     }
 
     JSONValue created;

@@ -62,6 +62,11 @@ struct UltraCanvasAudioRecorder::Impl {
         sc.channels = config.channels;
         sc.sampleType = config.sampleType;
         sc.deviceId = config.deviceId;
+        sc.systemOutput = config.source == AudioCaptureSource::SystemOutput;
+        if (sc.systemOutput && !backend->CanCaptureSystemOutput()) {
+            EmitError("the computer's own sound cannot be captured here");
+            return false;
+        }
         stream = backend->OpenInputStream(sc);
         if (!stream) { EmitError("failed to open input stream"); return false; }
 
@@ -211,7 +216,10 @@ UltraCanvasAudioRecorder::~UltraCanvasAudioRecorder() {
 bool UltraCanvasAudioRecorder::Open() {
     impl->SetState(AudioRecordingState::Preparing);
 
-    auto perm = UltraCanvasAudioDevices::GetMicrophonePermission();
+    // The microphone's permission is not asked for what the computer plays
+    const auto perm = impl->config.source == AudioCaptureSource::SystemOutput
+                          ? MicrophonePermission::Granted
+                          : UltraCanvasAudioDevices::GetMicrophonePermission();
     if (perm == MicrophonePermission::Denied || perm == MicrophonePermission::Restricted) {
         impl->EmitError("microphone permission denied");
         if (onPermissionChanged) onPermissionChanged(perm);

@@ -4,6 +4,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGalleryPicker.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTheme.h"
@@ -257,10 +258,10 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
         const bool isHovered = static_cast<int>(i) == hovered && !disabled;
         const Rect2Dd frame(box.x + 0.5, box.y + 0.5, box.width - 1.0, box.height - 1.0);
         ctx->SetFillPaint(isPicked ? (disabled ? roles.pressed : roles.accentSoft) : isHovered ? roles.hover : roles.panel);
-        ctx->FillRoundedRectangle(frame, 6.0);
+        ctx->FillRoundedRectangle(frame, ThemeCorners(ThemeRadius::Control));
         ctx->SetStrokePaint(isPicked ? (disabled ? roles.lineStrong : roles.accent) : roles.line);
         ctx->SetStrokeWidth(isPicked ? 2.0f : 1.0f);
-        ctx->DrawRoundedRectangle(frame, 6.0);
+        ctx->DrawRoundedRectangle(frame, ThemeCorners(ThemeRadius::Control));
         // The picture on its ground: white, as a chart on a page, unless set.
         const Rect2Dd picture(box.x + 6, box.y + 6, box.width - 12, pictureHeight);
         ctx->SetFillPaint(pictureBackground);
@@ -313,9 +314,10 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
     // The keyboard focus: a ring round the picked tile.
     if (IsFocused() && selected >= 0 && selected < static_cast<int>(placed.size())) {
         const Rect2Di& box = placed[static_cast<size_t>(selected)].box;
-        ctx->SetStrokePaint(roles.focus);
-        ctx->SetStrokeWidth(1.0f);
-        ctx->DrawRoundedRectangle(Rect2Dd(box.x - 2.5, box.y - 2.5, box.width + 5.0, box.height + 5.0), 8.0);
+        const double gap = 1.0 + FocusLineWidth();
+        const float corner = ThemeCorners(ThemeRadius::Control);
+        DrawFocusLine(ctx, Rect2Dd(box.x - gap, box.y - gap, box.width + 2.0 * gap, box.height + 2.0 * gap),
+                      roles.focus, corner > 0.0f ? corner + static_cast<float>(gap) : 0.0f);
     }
     ctx->PopState();
 }

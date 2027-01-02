@@ -165,7 +165,7 @@ std::shared_ptr<UltraCanvasContainer> TextPreview(const std::string& text) {
     const ThemeRoles& r = UltraCanvasTheme::Current().roles;
     auto box = MakeBox("CardPicker.Note", kPickerWidth, height);
     box->SetBackgroundColor(r.well);
-    box->SetBorders(1, r.line, 6);
+    box->SetBorders(1, r.line, ThemeRadius::Control);
     box->SetPadding(kGap);
     box->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     auto title = MakeText("CardPicker.NoteTitle", 20, note.title);

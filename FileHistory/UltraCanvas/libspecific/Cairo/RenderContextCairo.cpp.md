@@ -1,5 +1,6 @@
 # UltraCanvas/libspecific/Cairo/RenderContextCairo.cpp
 
+- **1.0.24** (2027-01-02) Text is laid out and drawn under TextEngineLock; FillText and StrokeText leave the context's font as it was
 - **1.0.23** (2026-12-31) GetOrCreateDocumentTextLayout: a document's layout out of the layout cache
 - **1.0.22** a rounded border in one dash pattern all round goes round its corners; they were left open between the four dashed sides (every drop zone)
 - **1.0.21** DrawPartOfPixmap measures the pixmap unrounded and draws the part of a source rectangle on it: at a fractional device scale the whole picture read one pixel past GetWidth() and nothing was drawn (the profile picture cropper stayed black)

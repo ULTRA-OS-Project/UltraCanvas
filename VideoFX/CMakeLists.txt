@@ -10,7 +10,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(VideoFX
-    VERSION 0.18.0
+    VERSION 0.20.0
     DESCRIPTION "VideoFX - video editing and conversion engine"
     LANGUAGES CXX
 )

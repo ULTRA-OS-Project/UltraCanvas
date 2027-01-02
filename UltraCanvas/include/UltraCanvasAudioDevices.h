@@ -49,6 +49,12 @@ public:
     static MicrophonePermission GetMicrophonePermission();
     static void RequestMicrophonePermission(std::function<void(bool granted)> callback);
 
+    // Whether a recorder can take what the computer plays
+    // (AudioCaptureSource::SystemOutput): WASAPI on Windows, PulseAudio and
+    // PipeWire's PulseAudio service on Linux. False on macOS, and without a
+    // sound server.
+    static bool CanCaptureSystemOutput();
+
     // Backend reflection
     static std::string GetBackendName();    // "miniaudio", "pulse", "wasapi", "coreaudio", ...
     static bool IsAvailable();              // false if compiled without audio support

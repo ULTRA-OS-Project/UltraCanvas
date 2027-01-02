@@ -520,7 +520,16 @@ private:
     static std::string Geometry(const PptxShape& shape, const char* fallback) {
         if (shape.customPath.empty()) {
             const std::string prst = shape.geometry.empty() ? fallback : shape.geometry;
-            return "<a:prstGeom prst=\"" + Escape(prst) + "\"><a:avLst/></a:prstGeom>";
+            // Its adjust values, as whole numbers (the preset's units are
+            // small already: 1/100000 of a side, 1/60000 of a degree).
+            std::string adjust;
+            if (!shape.geometry.empty())
+                for (const DrawingMLAdjustValue& value : shape.adjustValues)
+                    if (!value.name.empty() && std::isfinite(value.value))
+                        adjust += "<a:gd name=\"" + Escape(value.name) + "\" fmla=\"val " +
+                                  Num(static_cast<int64_t>(std::llround(value.value))) + "\"/>";
+            return "<a:prstGeom prst=\"" + Escape(prst) + "\">" + (adjust.empty() ? "<a:avLst/>" : "<a:avLst>" + adjust + "</a:avLst>") +
+                   "</a:prstGeom>";
         }
         // The path in the box's own EMU, as PowerPoint writes a freeform.
         const int64_t w = std::max<int64_t>(1, shape.width), h = std::max<int64_t>(1, shape.height);

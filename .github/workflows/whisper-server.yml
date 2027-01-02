@@ -5,7 +5,7 @@
 # macOS (Metal on Apple silicon, CPU on Intel), Windows on ARM (CPU and
 # Vulkan), and Vulkan builds for Linux and Windows x64 - and publishes them as
 # one release of this repository with SHA256SUMS and the gallery's bundle
-# entries (whisper-server.gallery.json, from scripts/whisper_gallery_entries.py),
+# entries (whisper-server.gallery.json, from scripts/engine_gallery_entries.py),
 # which go into UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp as they are.
 # Docs/Modules/UltraAI/LocalRuntime.md ("Engines built here") has the steps.
 #
@@ -40,7 +40,7 @@ on:
         type: boolean
         default: true
   pull_request:
-    paths: ['.github/workflows/whisper-server.yml', 'scripts/whisper_gallery_entries.py']
+    paths: ['.github/workflows/whisper-server.yml', 'scripts/engine_gallery_entries.py']
 
 permissions:
   contents: read
@@ -325,7 +325,7 @@ jobs:
           sha256sum -- * > ../SHA256SUMS
           cd ..
           cat SHA256SUMS
-          python3 -I scripts/whisper_gallery_entries.py \
+          python3 -I scripts/engine_gallery_entries.py \
             --dir artifacts \
             --url-base "${{ github.server_url }}/${{ github.repository }}/releases/download/$TAG" \
             --min-macos "$MACOS_MIN" > whisper-server.gallery.json

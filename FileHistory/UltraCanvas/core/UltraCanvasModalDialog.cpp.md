@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasModalDialog.cpp
 
+- **3.14.2** (2027-01-01) the corners are the theme's
 - **3.14.1** (2026-12-27) the file dialog's folders: names are in the order of the interface's language, accents with their letter
 - **3.14.0** the file dialog's path has UltraCanvas' right-click menu: Open folder, Copy path
 - **3.13.0** the file dialog hands the picture's pixels (FileDialogConfig::picturePixels) to the save settings it opens, for their preview

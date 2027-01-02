@@ -5,6 +5,8 @@
 
 #include "UltraCanvasLinuxDeviceProbes.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -14,8 +16,13 @@
 #include <sstream>
 
 #include <dirent.h>
+#include <fcntl.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if __has_include(<linux/videodev2.h>)
+#include <linux/videodev2.h>
+#endif
 
 namespace UltraCanvas {
 namespace DesktopShellBackend {
@@ -164,6 +171,167 @@ namespace LinuxProbes {
     }
 
 
+    // ===== THE CAMERAS' SWITCH =====
+
+    bool DescriptorsAreCamera(const std::string& descriptors) {
+        // USB descriptors one after the other: the length, the type, then the
+        // type's own bytes. An interface (type 4) of class 0x0E, subclass 1
+        // is a camera's (or a capture stick's) video control.
+        for (size_t at = 0; at + 2 <= descriptors.size();) {
+            const size_t length = static_cast<unsigned char>(descriptors[at]);
+            if (length < 2 || at + length > descriptors.size()) return false;
+            if (static_cast<unsigned char>(descriptors[at + 1]) == 0x04 && length >= 9 &&
+                static_cast<unsigned char>(descriptors[at + 5]) == 0x0E &&
+                static_cast<unsigned char>(descriptors[at + 6]) == 0x01) {
+                return true;
+            }
+            at += length;
+        }
+        return false;
+    }
+
+    namespace {
+        struct UsbCamera {
+            std::string authorizedFile;
+            std::string name;
+            bool off = false;
+        };
+
+        std::string ReadBinaryFile(const std::string& path) {
+            std::ifstream in(PathFromUtf8(path), std::ios::binary);
+            if (!in) return "";
+            std::stringstream buffer;
+            buffer << in.rdbuf();
+            return buffer.str();
+        }
+
+        std::vector<UsbCamera> ListUsbCameras(const CameraPaths& paths) {
+            std::vector<UsbCamera> cameras;
+            for (const std::string& device : ListDirectory(paths.usbDevices)) {
+                // "1-4.2" is a device; "usb1" a controller, "1-4:1.0" an interface
+                if (device.empty() || !std::isdigit(static_cast<unsigned char>(device[0])) ||
+                    device.find(':') != std::string::npos) {
+                    continue;
+                }
+                const std::string dir = paths.usbDevices + "/" + device;
+                const std::string authorized = ReadTextFile(dir + "/authorized");
+                if (authorized.empty() || !DescriptorsAreCamera(ReadBinaryFile(dir + "/descriptors"))) continue;
+                UsbCamera camera;
+                camera.authorizedFile = dir + "/authorized";
+                camera.name = ReadTextFile(dir + "/product");
+                camera.off = authorized == "0";
+                cameras.push_back(std::move(camera));
+            }
+            return cameras;
+        }
+
+        // The name of a camera that is on no USB port, "" when there is none.
+        // A node is asked what it is only when it hangs on no USB device: a
+        // video decoder and a program's virtual camera (v4l2loopback) are
+        // nodes like a camera's.
+        std::string OtherCamera(const CameraPaths& paths) {
+#if defined(VIDIOC_QUERYCAP)
+            for (const std::string& node : ListDirectory(paths.videoDevices)) {
+                if (node.rfind("video", 0) != 0) continue;
+                char device[4096];
+                const std::string link = paths.videoDevices + "/" + node;
+                if (!::realpath(link.c_str(), device)) continue;
+                const std::string place = device;
+                if (place.find("/usb") != std::string::npos || place.find("/virtual/") != std::string::npos) continue;
+                const int fd = ::open((paths.nodes + "/" + node).c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
+                if (fd < 0) continue;
+                v4l2_capability capability = {};
+                const bool asked = ::ioctl(fd, VIDIOC_QUERYCAP, &capability) == 0;
+                ::close(fd);
+                if (!asked) continue;
+                const uint32_t can = (capability.capabilities & V4L2_CAP_DEVICE_CAPS) ? capability.device_caps
+                                                                                     : capability.capabilities;
+                if (!(can & (V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_VIDEO_CAPTURE_MPLANE)) ||
+                    (can & (V4L2_CAP_VIDEO_M2M | V4L2_CAP_VIDEO_M2M_MPLANE))) {
+                    continue;
+                }
+                const std::string card = reinterpret_cast<const char*>(capability.card);
+                return card.empty() ? node : card;
+            }
+#else
+            (void)paths;
+#endif
+            return "";
+        }
+
+        bool WriteSwitch(const std::string& file, const char* value) {
+            const int fd = ::open(file.c_str(), O_WRONLY | O_CLOEXEC);
+            if (fd < 0) return false;
+            const bool written = ::write(fd, value, 1) == 1;
+            ::close(fd);
+            return written;
+        }
+    }
+
+    DesktopCameras ReadCameras(const CameraPaths& paths) {
+        DesktopCameras out;
+        const std::vector<UsbCamera> cameras = ListUsbCameras(paths);
+        const std::string other = OtherCamera(paths);
+        out.count = static_cast<int>(cameras.size()) + (other.empty() ? 0 : 1);
+        if (out.count == 0) {
+            out.error = Tr("No camera is connected.");
+            return out;
+        }
+        out.device = cameras.empty() ? other : cameras.front().name;
+        if (!other.empty()) {
+            out.error = TrF("The camera \"{0}\" isn't connected by USB, so it can't be switched off here.", other);
+            return out;
+        }
+        out.off = std::all_of(cameras.begin(), cameras.end(), [](const UsbCamera& c) { return c.off; });
+        const bool writable = std::all_of(cameras.begin(), cameras.end(), [](const UsbCamera& c) {
+            return ::access(c.authorizedFile.c_str(), W_OK) == 0;
+        });
+        if (!writable && !CanLaunchElevated()) {
+            out.error = Tr("Switching the camera needs an administrator's rights, and pkexec (polkit), which asks "
+                           "for the password, isn't installed.");
+            return out;
+        }
+        out.switchable = true;
+        out.asksForPassword = !writable;
+        return out;
+    }
+
+    bool SwitchCameras(bool off, std::string& error, const CameraPaths& paths) {
+        const DesktopCameras state = ReadCameras(paths);
+        if (!state.switchable) {
+            error = state.error;
+            return false;
+        }
+        const char* const value = off ? "0" : "1";
+        std::vector<std::string> argv = {"pkexec", "tee", "--"};
+        const size_t own = argv.size();
+        for (const UsbCamera& camera : ListUsbCameras(paths)) {
+            if (camera.off != off && !WriteSwitch(camera.authorizedFile, value)) argv.push_back(camera.authorizedFile);
+        }
+        if (argv.size() > own) {
+            // `tee` writes its input to each file: one password for them all
+            const ProcessOutput run = RunProcessCaptured(argv, {static_cast<unsigned char>(*value)});
+            if (!run.started || run.exitCode != 0) {
+                // 126: the person closed the prompt; 127: not allowed
+                error = run.started && run.exitCode == 126
+                            ? Tr("No password was given, so the camera stays as it was.")
+                            : Tr("The system refused to switch the camera.");
+                return false;
+            }
+        }
+        for (const UsbCamera& camera : ListUsbCameras(paths)) {
+            if (camera.off != off) {
+                error = Tr("The system refused to switch the camera.");
+                return false;
+            }
+        }
+        return true;
+    }
+
 } // namespace LinuxProbes
+
+DesktopCameras ReadCameras() { return LinuxProbes::ReadCameras(); }
+bool SetCamerasOff(bool off, std::string& error) { return LinuxProbes::SwitchCameras(off, error); }
+
 } // namespace DesktopShellBackend
 } // namespace UltraCanvas

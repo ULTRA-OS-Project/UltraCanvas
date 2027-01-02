@@ -119,7 +119,7 @@ Whose rules a file name is held to: the system this runs on, or one named outrig
 | `buttonWidth` | `float buttonWidth = 84.0f` | Buttons |
 | `buttonHeight` | `float buttonHeight = 32.0f` |  |
 | `buttonAreaHeight` | `float buttonAreaHeight = 56.0f` |  |
-| `buttonCornerRadius` | `float buttonCornerRadius = 7.0f` |  |
+| `buttonCornerRadius` | `float buttonCornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `headingTextColor` | `Color headingTextColor = Color(27, 31, 36)` | Colors |
 | `messageTextColor` | `Color messageTextColor = Colors::Black` |  |
 | `detailsTextColor` | `Color detailsTextColor = Colors::DarkGray` |  |
