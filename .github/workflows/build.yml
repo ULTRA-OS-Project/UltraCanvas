@@ -3207,10 +3207,11 @@ jobs:
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerScreenPickTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
+            FilerLeavesWindowTest
             DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest EditMenuTest ElementPressTakenTest
             EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerDeleteDialogTest FilerFollowsUploadsTest FilerLeavesWindowTest FilerRescanKeepsThumbnailsTest
+            FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerVideoEndTest
