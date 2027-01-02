@@ -1,5 +1,6 @@
 # UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp
 
+- **0.8.2** (2027-01-02) sd-server's ten builds are in the gallery (release sd-server-master-1352-400a530-r1), so FLUX.2 klein 4B is offered on every platform; the Linux ARM Vulkan build is optional (glibc 2.38)
 - **0.8.1** (2027-01-02) sd-server and FLUX.2 klein 4B: making pictures
 - **0.8.0** (2026-12-31) Muse Glimmer 1.5 30B
 - **0.7.0** llama-server b13171, which reads Qwen4; Qwen4 35B A3B

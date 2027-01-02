@@ -119071,8 +119071,9 @@ processor (no Vulkan there), the Metal one on a virtual Mac's device: none has
 run on a real graphics unit. Publishing is the same: Actions → *sd-server* →
 *Run workflow*, and the entries of `sd-server.gallery.json` go to the
 `sd-server` engine in `LocalRuntimeBuiltinData.cpp` and to the model server's
-seed. **Until they are there the gallery has no build of it, so no picture
-model is offered** (except with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
+seed; the ones there now are of `sd-server-master-1352-400a530-r1`. A model
+whose engine has no build for the computer's platform is not offered (except
+with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
 
 ## The gallery index
 
@@ -120653,7 +120654,7 @@ cmake -S UltraAI -B build \
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
 | Hosted Qwen adapter (`ITextLLM` + `IEmbeddings` over the OpenAI-compatible surface; `IImageGen`: qwen-image generation and editing; `ITextToSpeech`: one-shot and SSE-streamed; `ISpeechToText`: recordings) | Complete (v0.1 — tested against scripted answers, not yet against the live service; no live transcription, no voice cloning) |
 | colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless; installing colibri — a portable Python where none is found, colibri's release, its setup for a picked model) | Complete (v0.2 — chat only; colibri serves one model at a time) |
-| Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, `IImageGen` on an `sd-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings, speech to text and pictures; the picture model is offered once `sd-server`'s builds are in the gallery) |
+| Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, `IImageGen` on an `sd-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings, speech to text and pictures) |
 | stable-diffusion.cpp adapter (`IImageGen` on `sd-server`: making, editing by description, inpainting, reference pictures; job progress with rough previews, cancel; every picture marked as AI-made) | Complete (v0.1 — no outpainting, upscaling or ControlNet) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
 | WebSocket on the transport seam (`ITransport::WebSocketStream`, UltraNet-backed, scriptable, recordable) | Complete |
@@ -135831,19 +135832,6 @@ change is kept in the settings folder and shows at the next start.
 | `main.cpp` | The command line and the single instance |
 
 ==============================================================================
-FILE: Docs/UltraSnip/changelog.d/recording-sound-and-pointer.md
-==============================================================================
-
-- **Recordings have sound.** What the loudspeaker plays is recorded with the
-  picture (Windows and Linux), and the microphone too once *Settings > Videos >
-  Recording > Microphone* is ticked. Both are mixed into one track, and a pause
-  is left out of it. A recording that is to have the microphone does not start
-  while none is connected or it is switched off, and says so.
-- **The mouse pointer is in the recording**, in the shape it has: Windows, macOS,
-  X11 and ULTRA OS's Wayland session. *Settings > Videos > Recording > Mouse
-  pointer* switches it off. GNOME and KDE on Wayland do not offer it.
-
-==============================================================================
 FILE: Docs/FontFinder/README.md
 ==============================================================================
 
@@ -140028,20 +140016,6 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/microphone-and-camera-switch.md
-==============================================================================
-
-- **The microphone and the camera can be switched off from the bar.** The
-  microphone's and the webcam's panel begin with a *Switch off* button for all of
-  them at once, for every program; the icon is struck through until they are
-  switched on again. Linux and Windows. On Linux the camera's switch asks for the
-  administrator's password, reaches cameras connected by USB and takes the
-  camera's built-in microphone with it; on Windows a program that is already
-  filming may keep its picture.
-- The microphone's and the webcam's panels follow what happens while they are
-  open.
-
-==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -142280,14 +142254,6 @@ folder.
 | The list's filters | `Apps/UltraMail/engine/UltraMailMessageFilter.{h,cpp}` (`MessageFilter`, `FilterMatches`, `Describe`); `Apps/UltraMail/ui/UltraMailMailView.cpp` (`SetFilter`, `ShowInbox`, `onFilterChanged`, the *Show emails ▸* menu) |
 | The account bar's counters and filter card | `Apps/UltraMail/ui/UltraMailAccountBar.{h,cpp}` (`onFilterAccount`, `ShowFilter`, `onShowAll`); wired in `UltraMailApp.cpp` (`SwitchToAccount`) |
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
-
-==============================================================================
-FILE: Docs/UltraMail/changelog.d/account-removal.md
-==============================================================================
-
-- **Removing an account deletes everything kept for it on this computer.** Its S/MIME certificate and private key stayed in the vault, and the messages waiting in its outbox stayed in the queue, where UltraMail kept trying to send them. Both now go with the account, and a message of it that is queued behind one being sent does not go out any more. *Remove account* says so beforehand when messages are waiting.
-  - What a mail check that was still running writes back after the removal, and the password of an account removed while the vault was locked, is deleted at the next start. Until now it stayed for good.
-  - What an account removed with an earlier version left behind - messages in the outbox, its S/MIME certificate and key, a password - is found and deleted once, at the first start after the update. Those messages are not sent.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md

@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "Els colors de la finestra de ChatCube:",
   "The connection ended - sign in again.": "La connexió s'ha acabat - torneu a iniciar la sessió.",
   "The connection was lost - reconnecting…": "S'ha perdut la connexió - s'està reconnectant…",
-  "The Copy icon in the bar over a message": "La icona Copia de la barra sobre un missatge",
+  "The Copy icon in the bar over a message always copies that message at once.": "La icona Copia de la barra sobre un missatge copia sempre aquell missatge a l'instant.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "La carpeta de dades conté el magatzem de claus del vostre ChatCube ID, els contactes i l'historial de les converses, les sessions de Matrix, Telegram i Mastodon, i a cache/ les imatges i els fitxers dels missatges.",
   "The description is too long - at most {0} characters.": "La descripció és massa llarga: com a màxim {0} caràcters.",
   "The devices your ChatCube ID is used on:": "Els dispositius on es fa servir el vostre ChatCube ID:",

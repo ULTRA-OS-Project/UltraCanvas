@@ -18,7 +18,7 @@ using namespace UltraCanvas;
 namespace {
 
 constexpr long kWidth   = 540;
-constexpr long kHeight  = 372;
+constexpr long kHeight  = 398;
 constexpr long kMargin  = 20;
 // The modal keeps a margin of its own inside the window, and the bottom
 // ~90 px are its button bar: the content stays clear of both.
@@ -159,11 +159,14 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
     AddDialogElement(picker_);
     y += 36;
 
-    details_ = Text("lm-details", kMargin, y, kInner, 44, "", true);
+    // Five lines: the longest description of the catalogue takes three and a
+    // half, and the engine's and a shared file's sizes come after it.
+    details_ = Text("lm-details", kMargin, y, kInner, 70, "", true);
+    details_->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     details_->SetTextColor(Color(96, 96, 104, 255));
     details_->SetFontSize(9.0f);
     AddDialogElement(details_);
-    y += 50;
+    y += 76;
 
     automaticBox_ = std::make_shared<UltraCanvasCheckbox>("lm-automatic", kMargin, y, kInner, 22,
         "Download future models without asking");
@@ -225,7 +228,7 @@ void UltraAILocalModelDialog::OnChoiceChanged() {
     }
     if (m.sharedBytes) engine += " " + Bytes(m.sharedBytes) + " of the model is here already, from another one.";
     details_->SetText((m.license.empty() ? "" : "Licence: " + m.license + ". ") +
-                      (m.description.empty() ? "" : m.description + " ") + engine);
+                      m.description + engine);
     details_->RequestRedraw();
 }
 

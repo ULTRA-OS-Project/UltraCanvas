@@ -124,7 +124,6 @@ void Settings::Load() {
         file.GetString("handling.transfer-images", PictureTransferKey(defaults.pictureTransfer)));
     videoPreviews = VideoPreviewsFromKey(
         file.GetString("handling.video-previews", VideoPreviewsKey(defaults.videoPreviews)));
-    copyChoosesFromBar = file.GetBool("handling.copy-messages.bar", defaults.copyChoosesFromBar);
     copyChoosesFromMenu = file.GetBool("handling.copy-messages.menu", defaults.copyChoosesFromMenu);
     translateMessages = file.GetBool("handling.translate.offered", defaults.translateMessages);
     translateInto = file.GetString("handling.translate.into", defaults.translateInto);
@@ -174,7 +173,6 @@ bool Settings::Save() const {
     file.Set("alerts.taskbar", alertTaskbar);
     file.Set("handling.transfer-images", PictureTransferKey(pictureTransfer));
     file.Set("handling.video-previews", VideoPreviewsKey(videoPreviews));
-    file.Set("handling.copy-messages.bar", copyChoosesFromBar);
     file.Set("handling.copy-messages.menu", copyChoosesFromMenu);
     file.Set("handling.translate.offered", translateMessages);
     file.Set("handling.translate.into", translateInto);

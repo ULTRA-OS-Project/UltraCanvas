@@ -17,6 +17,10 @@
 #include "UltraCanvasZipPackage.h"
 #include "UltraCanvasWordFormatInternal.h"
 #include "UltraCanvasDrawingML.h"
+#include "UltraCanvasCompoundFile.h"
+#include "Fuzz/FuzzParts.h"
+
+#include <tinyxml2.h>
 
 #include <algorithm>
 #include <cassert>
@@ -4556,6 +4560,196 @@ int main(int argc, char** argv) {
         check("5400005400000", 5, "5400000");         // 250000 turns and 90 degrees: once round, and 90
         check("-5400005400000", 5, "-5400000");       // and the other way round
         check("9000000000000000000", 7, "14400000");  // more quarter turns than an int counts, and 240 degrees
+    }
+
+    // ===== Damaged files: a few bytes that ask for more than there is =====
+    // The inputs are seeds of the fuzz targets (Tests/Fuzz/corpus/docx and
+    // doc, README.md there says what each one did), which run them under the
+    // sanitizers; here it is what the document still says that counts.
+#ifdef WORDTEST_FIXTURE_DIR
+    {
+        auto seed = [&](const std::string& name) {
+            const bool isDocx = name.find(".parts") != std::string::npos;
+            std::ifstream in(PathFromUtf8(std::string(WORDTEST_FIXTURE_DIR) + "/../Fuzz/corpus/" + (isDocx ? "docx/" : "doc/") + name),
+                             std::ios::binary);
+            const std::string input((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK_MSG(!input.empty(), "cannot read the seed " + name);
+            const std::string path = TmpPath("damaged" + std::string(isDocx ? ".docx" : ".doc"));
+            if (isDocx) {
+                UCZipPackageWriter zip;
+                CHECK(zip.Open(path));
+                for (const auto& part : UltraCanvasFuzz::SplitFuzzParts(input, "word/document.xml")) {
+                    zip.AddEntry(part.name, std::string(part.content));
+                }
+                CHECK(zip.Finalize());
+            } else {
+                UCCompoundFileWriter container;
+                for (const auto& part : UltraCanvasFuzz::SplitFuzzParts(input, "WordDocument")) {
+                    CHECK(container.AddStream(part.name, std::vector<uint8_t>(part.content.begin(), part.content.end())));
+                }
+                const std::vector<uint8_t> bytes = container.Build();
+                WriteFile(path, bytes.data(), bytes.size());
+            }
+            UCRichDocument document;
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::Load(path, document, err), name + ": " + err);
+            return document;
+        };
+
+        // A list level is one of Word's nine: the exporters indent by it.
+        UCRichDocument list = seed("list-level-out-of-range.parts");
+        CHECK(list.blocks.size() == 3);
+        if (list.blocks.size() == 3) {
+            CHECK(list.blocks[0].listLevel == 8 && list.blocks[1].listLevel == 0 && list.blocks[2].listLevel == 1);
+        }
+        CHECK(list.ToMarkdown().find("one in") != std::string::npos);
+
+        // Spans of 2147483647 columns, two in a row.
+        UCRichDocument table = seed("column-span-of-millions.parts");
+        CHECK(table.blocks.size() == 1 && table.blocks[0].type == RichBlockType::Table);
+        if (table.blocks.size() == 1) {
+            const RichTableGrid grid = BuildTableGrid(table.blocks[0]);
+            CHECK(grid.rowCount == 2 && grid.columnCount == 2 * kRichTableMaxColumnSpan);
+            int row = -1, column = -1;
+            CHECK(grid.OriginOf(1, 1, row, column) && row == 1 && column == kRichTableMaxColumnSpan);
+        }
+
+        // Each of these .doc files begins with the same two paragraphs.
+        for (const char* name : {"characters-past-the-file.streams", "runs-past-the-page.streams",
+                                 "styles-based-on-each-other.streams", "groups-in-groups.streams",
+                                 "corners-far-apart.streams"}) {
+            const std::string text = seed(name).ToPlainText();
+            CHECK_MSG(text.find("Hello") != std::string::npos && text.find("World") != std::string::npos,
+                      std::string(name) + " reads \"" + text.substr(0, 60) + "\"");
+        }
+        // 12000 fields inside one another, none of them ended: what they show is text.
+        CHECK(seed("fields-in-fields.streams").ToPlainText().find("Hello " + std::string(12000, 'x')) != std::string::npos);
+        // A group of groups: as many shapes as the file could draw, not 8^14.
+        const UCRichDocument groups = seed("groups-in-groups.streams");
+        CHECK(groups.frames.size() == 1 && !groups.frames[0].shapes.empty());
+        // 1500 notes, and the text of every other one is the whole story: the
+        // first have it.
+        const UCRichDocument notes = seed("notes-share-a-story.streams");
+        CHECK(notes.notes.size() == 1500);
+        size_t noteText = 0;
+        for (const RichNote& note : notes.notes) {
+            for (const RichDocBlock& block : note.blocks) noteText += UCRichDocument::ConcatenateRunText(block.runs).size();
+        }
+        CHECK_MSG(noteText >= 15000 && noteText <= 16 * (15000 + 2000), "the notes hold " + std::to_string(noteText) + " characters");
+    }
+#endif
+
+    // What a .docx says once and many parts of the document have a copy of.
+    {
+        auto read = [&](const std::string& body, const std::vector<std::pair<std::string, std::string>>& parts,
+                        bool opens = true) {
+            const std::string ns = " xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+                                   " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+            UCZipPackageWriter zip;
+            CHECK(zip.Open(TmpPath("repeated.docx")));
+            zip.AddEntry("word/document.xml", "<w:document" + ns + "><w:body>" + body + "</w:body></w:document>");
+            for (const auto& [name, content] : parts) {
+                const size_t root = content.find("<w:hdr>");
+                zip.AddEntry(name, root == std::string::npos ? content : "<w:hdr" + ns + content.substr(root + 6));
+            }
+            CHECK(zip.Finalize());
+            UCRichDocument document;
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::LoadDocx(TmpPath("repeated.docx"), document, err) == opens, err);
+            CHECK(opens || !err.empty());
+            return document;
+        };
+        auto repeated = [](const std::string& text, int count) {
+            std::string out;
+            for (int i = 0; i < count; ++i) out += text;
+            return out;
+        };
+        const std::string rels = "word/_rels/document.xml.rels";
+        const std::string run = "<w:r><w:t>x</w:t></w:r>";
+
+        // A link's target is in every run of the link: a usual one, one that
+        // is long, and one of a length no program follows.
+        for (const size_t length : {size_t{40}, size_t{8000}, size_t{100000}}) {
+            const std::string target = "https://example.org/" + std::string(length, 'a');
+            const UCRichDocument linked = read("<w:p><w:hyperlink r:id=\"l\">" + run + "</w:hyperlink></w:p>",
+                {{rels, "<Relationships><Relationship Id=\"l\" Type=\"/hyperlink\" TargetMode=\"External\" Target=\"" + target + "\"/></Relationships>"}});
+            CHECK(linked.blocks.size() == 1 && linked.blocks[0].runs.size() == 1);
+            if (linked.blocks.size() != 1 || linked.blocks[0].runs.size() != 1) continue;
+            CHECK(linked.blocks[0].runs[0].text == "x");
+            CHECK_MSG(linked.blocks[0].runs[0].linkTarget == (length < 10000 ? target : std::string()),
+                      "docx: a link of " + std::to_string(length) + " characters has a target of "
+                      + std::to_string(linked.blocks[0].runs[0].linkTarget.size()));
+        }
+
+        // Tables in tables: 30 are read whole, and of 160 the outer 40, for
+        // the stack is a thread's. tinyxml2 reads 500 elements deep, before
+        // version 10 (Ubuntu 22.04) 100: there the 160 are no XML it reads,
+        // and the document is refused with a message.
+        for (const int depth : {5, 30, 160}) {
+            const int elements = 3 * depth + 5;      // and document, body, p, r and t
+            const bool opens = elements < TINYXML2_MAX_ELEMENT_DEPTH;
+            CHECK(opens || depth == 160);
+            const UCRichDocument nested = read(repeated("<w:tbl><w:tr><w:tc>", depth) + "<w:p>" + run + "</w:p>"
+                                               + repeated("</w:tc></w:tr></w:tbl>", depth), {}, opens);
+            if (!opens) continue;
+            CHECK(nested.blocks.size() == 1 && nested.blocks[0].type == RichBlockType::Table);
+            CHECK_MSG(static_cast<int>(nested.frames.size()) == std::min(depth, 40) - 1,
+                      "docx: " + std::to_string(depth) + " tables in one another are " + std::to_string(nested.frames.size() + 1));
+        }
+
+        // A text of nothing but spaces, each kept (it took time by their square).
+        const UCRichDocument spaces = read("<w:p><w:r><w:t xml:space=\"preserve\">" + std::string(1000000, ' ') + "</w:t></w:r></w:p>", {});
+        CHECK(spaces.blocks.size() == 1 && UCRichDocument::ConcatenateRunText(spaces.blocks[0].runs) == std::string(1000000, ' '));
+
+        // Every section has a copy of the header it inherits: of a usual one
+        // each does, of one of thousands of paragraphs as many as there is room for.
+        for (const int paragraphs : {2, 3000}) {
+            const int sections = paragraphs == 2 ? 300 : 1000;
+            const UCRichDocument sectioned = read(
+                "<w:p><w:pPr><w:sectPr><w:headerReference w:type=\"default\" r:id=\"h\"/></w:sectPr></w:pPr>" + run + "</w:p>"
+                "<w:p><w:pPr><w:sectPr><w:headerReference w:type=\"default\" r:id=\"h\"/></w:sectPr></w:pPr>" + run + "</w:p>"
+                + repeated("<w:p><w:pPr><w:sectPr/></w:pPr>" + run + "</w:p>", sections - 2),
+                {{rels, "<Relationships><Relationship Id=\"h\" Type=\"/header\" Target=\"header1.xml\"/></Relationships>"},
+                 {"word/header1.xml", "<w:hdr>" + repeated("<w:p>" + run + "</w:p>", paragraphs) + "</w:hdr>"}});
+            CHECK(static_cast<int>(sectioned.blocks.size()) == sections);
+            size_t size = 0, own = 0;
+            for (const RichDocBlock& block : sectioned.blocks) {
+                if (!block.sectionStart || block.section.furniture < 0) continue;
+                const RichSectionFurniture& furniture = sectioned.sectionFurniture[static_cast<size_t>(block.section.furniture)];
+                CHECK(static_cast<int>(furniture.pages.header.size()) == paragraphs);
+                size += WordFormatInternal::ApproximateSize(furniture.pages);
+                ++own;
+            }
+            CHECK_MSG(size <= WordFormatInternal::kMaxFurnitureBytes, "docx: the sections' headers take " + std::to_string(size) + " bytes");
+            CHECK_MSG(paragraphs == 2 ? own == static_cast<size_t>(sections) - 1 : own > 10,
+                      "docx: " + std::to_string(own) + " sections of " + std::to_string(sections) + " have their header");
+        }
+    }
+
+    // A table of few cells that claims a vast grid: 30000 rows of one cell
+    // under a row of 30000 (900 million places). The grid has fewer columns;
+    // what is in it is right, and what is past it is said not to be there.
+    {
+        RichDocBlock table;
+        table.type = RichBlockType::Table;
+        table.tableRows.resize(30000);
+        for (RichTableRow& row : table.tableRows) row.cells.resize(1);
+        table.tableRows[0].cells.resize(30000);
+        const RichTableGrid grid = BuildTableGrid(table);
+        CHECK(grid.rowCount == 30000);
+        CHECK_MSG(grid.columnCount >= 63 && grid.slots.size() <= (size_t{1} << 22),
+                  "the grid is " + std::to_string(grid.columnCount) + " columns wide");
+        int row = -1, column = -1;
+        CHECK(grid.OriginOf(29999, 0, row, column) && row == 29999 && column == 0);
+        CHECK(grid.OriginOf(0, 62, row, column) && row == 0 && column == 62);
+        CHECK(!grid.OriginOf(0, 29999, row, column));
+        // A full Word table has its whole grid: 32767 rows of 63 columns.
+        table.tableRows.assign(32767, RichTableRow{});
+        for (RichTableRow& full : table.tableRows) {
+            full.cells.resize(1);
+            full.cells[0].columnSpan = 63;
+        }
+        CHECK(BuildTableGrid(table).columnCount == 63);
     }
 
     if (failures == 0) {

@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "ChatCube विंडो के रंग:",
   "The connection ended - sign in again.": "कनेक्शन समाप्त हो गया - फिर से साइन इन करें।",
   "The connection was lost - reconnecting…": "कनेक्शन टूट गया - फिर से कनेक्ट हो रहा है…",
-  "The Copy icon in the bar over a message": "संदेश के ऊपर वाले बार में \"कॉपी करें\" आइकन",
+  "The Copy icon in the bar over a message always copies that message at once.": "संदेश के ऊपर वाले बार में \"कॉपी करें\" आइकन उस संदेश को हमेशा तुरंत कॉपी करता है।",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "डेटा फ़ोल्डर में आपकी ChatCube ID की कुंजी तिजोरी, आपके संपर्क और वार्तालापों का इतिहास, Matrix, Telegram और Mastodon सत्र, और cache/ में संदेशों के चित्र और फ़ाइलें रहती हैं।",
   "The description is too long - at most {0} characters.": "विवरण बहुत लंबा है - अधिकतम {0} वर्ण।",
   "The devices your ChatCube ID is used on:": "वे डिवाइस जिन पर आपकी ChatCube ID उपयोग होती है:",
