@@ -548,8 +548,8 @@ namespace UltraCanvas {
 
     Rect2Di UltraCanvasEmbeddedWindowManager::PointerBounds() const {
         // The shapes are drawn within 24 x 24 of their hot spot, centred
-        // shapes reaching 12 the other way.
-        return Rect2Di(pointer.x - 14, pointer.y - 14, 40, 40);
+        // shapes reaching 12 the other way and the eyedropper 21 upwards.
+        return Rect2Di(pointer.x - 14, pointer.y - 22, 40, 48);
     }
 
     void UltraCanvasEmbeddedWindowManager::SetPointerPosition(Point2Di position) {
@@ -905,6 +905,22 @@ namespace UltraCanvas {
                 cairo_stroke_preserve(cr);
                 cairo_set_source_rgb(cr, 0.08, 0.08, 0.08);
                 cairo_set_line_width(cr, 1.5);
+                cairo_stroke(cr);
+                break;
+            case UCMouseCursor::Eyedropper:
+                // A dropper up to the right, its tip on the hot spot.
+                cairo_move_to(cr, 0, 0);
+                cairo_line_to(cr, 1.5, -5);
+                cairo_line_to(cr, 11, -14.5);
+                cairo_line_to(cr, 14.5, -11);
+                cairo_line_to(cr, 5, -1.5);
+                cairo_close_path(cr);
+                finish(1.3);
+                cairo_arc(cr, 15.5, -15.5, 4, 0, 2 * kPi);
+                cairo_set_source_rgb(cr, 0.91, 0.24, 0.24);
+                cairo_fill_preserve(cr);
+                cairo_set_source_rgb(cr, 0.08, 0.08, 0.08);
+                cairo_set_line_width(cr, 1.3);
                 cairo_stroke(cr);
                 break;
             case UCMouseCursor::Wait:

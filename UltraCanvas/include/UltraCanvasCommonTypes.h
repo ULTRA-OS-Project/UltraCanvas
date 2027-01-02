@@ -504,6 +504,7 @@ enum class UCMouseCursor {
     SizeNESW = 13,     // Northeast-Southwest resize
     ContextMenu = 14,
     AppStarting = 15,  // Arrow + busy sign: a launch is under way, the UI stays usable
+    Eyedropper = 16,   // Eyedropper: a click picks the colour at its tip
     Custom1 = 101,        // Custom cursor
     Custom2 = 102,        // Custom cursor
     Custom3 = 103        // Custom cursor

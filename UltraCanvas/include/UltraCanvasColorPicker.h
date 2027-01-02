@@ -550,7 +550,6 @@ namespace UltraCanvas {
         // invocation would destroy the running lambda.
         bool screenPickActive = false;
         bool screenPickFilterInstalled = false;
-        UCMouseCursor screenPickCursor = UCMouseCursor::Cross;
 
         // Live preview while the eyedropper is armed: as the pointer moves, the
         // pixel under it is sampled and shown in the target swatch tile so the

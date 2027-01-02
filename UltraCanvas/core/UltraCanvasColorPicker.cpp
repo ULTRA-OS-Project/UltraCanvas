@@ -2041,17 +2041,7 @@ namespace UltraCanvas {
         screenPickForeground = foreground;
         screenPickPreviewValid = false;
 
-        // Switch the pointer to an eyedropper cursor; fall back to the
-        // crosshair when the cursor image cannot be loaded.
-        std::string cursorFile = NormalizePath(GetResourcesDir() +
-                                               "media/lib/cursor/color-picker.png");
-        // Hotspot at the dropper tip (bottom-left of the 24x24 image).
-        if (win->SelectMouseCursor(UCMouseCursor::Custom1, cursorFile.c_str(), 1, 22)) {
-            screenPickCursor = UCMouseCursor::Custom1;
-        } else {
-            screenPickCursor = UCMouseCursor::Cross;
-            win->SelectMouseCursor(screenPickCursor);
-        }
+        win->SelectMouseCursor(UCMouseCursor::Eyedropper);
 
         // Window-level filter: the sampling click can land on any widget in the
         // window, so intercept events before normal dispatch. MouseMove is
@@ -2066,7 +2056,7 @@ namespace UltraCanvas {
                     if (!screenPickActive) return false;
                     switch (e.type) {
                         case UCEventType::MouseMove:
-                            if (auto* w = GetWindow()) w->SelectMouseCursor(screenPickCursor);
+                            if (auto* w = GetWindow()) w->SelectMouseCursor(UCMouseCursor::Eyedropper);
                             // Live-preview the pixel under the pointer in the
                             // foreground swatch so the user sees the colour
                             // before clicking to commit it.

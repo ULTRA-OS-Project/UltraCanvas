@@ -473,8 +473,9 @@ released, wherever that is.
 ## Screen colour picker (eyedropper)
 
 Without a host callback the picker runs its **built-in mode**: clicking the
-eyedropper button changes the mouse pointer to an eyedropper cursor
-(`media/lib/cursor/color-picker.png`, crosshair fallback) and installs a
+eyedropper button changes the mouse pointer to the eyedropper
+(`UCMouseCursor::Eyedropper`; the crosshair where its picture,
+`media/lib/cursor/color-picker.png`, is missing) and installs a
 window-level event filter. The next click anywhere in the window samples the
 rendered pixel under the pointer via `UltraCanvasWindowBase::GetPixelColor()`:
 the **left (Select)** button writes it into the foreground colour, the

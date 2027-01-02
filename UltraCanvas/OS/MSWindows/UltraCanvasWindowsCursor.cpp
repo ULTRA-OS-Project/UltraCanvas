@@ -142,10 +142,11 @@ namespace UltraCanvas {
         // The first time a picture cursor is asked for: register its file.
         // The first file that can be drawn wins; when none can, the case
         // falls back to a system shape, cached like any other.
-        auto useImage = [&](std::initializer_list<const char*> files) {
+        auto useImage = [&](std::initializer_list<const char*> files,
+                            int hotspotX = 0, int hotspotY = 0) {
             for (const char* file : files) {
                 if (imageCursors.SetSource(cursor, NormalizePath(GetResourcesDir() + file),
-                                           0, 0, scale)) {
+                                           hotspotX, hotspotY, scale)) {
                     SetCursor(imageCursors.Get(cursor, scale));
                     return true;
                 }
@@ -191,6 +192,11 @@ namespace UltraCanvas {
                 // Windows has no magnifier of its own: draw ours, as Linux
                 // and macOS do. The crosshair is only the fallback.
                 if (useImage({"media/lib/cursor/looking-glass.png"})) return true;
+                cursorId = IDC_CROSS;
+                break;
+            case UCMouseCursor::Eyedropper:
+                if (useImage({kEyedropperCursorSvg, kEyedropperCursorPng},
+                             kEyedropperCursorHotspotX, kEyedropperCursorHotspotY)) return true;
                 cursorId = IDC_CROSS;
                 break;
             case UCMouseCursor::SizeAll:

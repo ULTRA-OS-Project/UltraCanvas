@@ -4,6 +4,7 @@
 
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasImageCursorCache.h"
 
 #import <Cocoa/Cocoa.h>
 #import <AppKit/AppKit.h>
@@ -163,6 +164,14 @@ namespace UltraCanvas {
                     // file is read once rather than on every switch to it.
                     cursor = LoadCursorFromImage(GetResourcesDir() + "media/lib/cursor/looking-glass.png", 0, 0);
                     if (cursor) cursors[cur] = cursor;
+                    break;
+
+                case UCMouseCursor::Eyedropper:
+                    // As the magnifier. The crosshair is only the fallback.
+                    cursor = LoadCursorFromImage(GetResourcesDir() + kEyedropperCursorPng,
+                                                 kEyedropperCursorHotspotX, kEyedropperCursorHotspotY);
+                    if (!cursor) cursor = [NSCursor crosshairCursor];
+                    cursors[cur] = cursor;
                     break;
 
                 case UCMouseCursor::SizeAll:

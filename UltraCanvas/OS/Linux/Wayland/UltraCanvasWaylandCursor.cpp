@@ -9,6 +9,7 @@
 #include "UltraCanvasWaylandApplication.h"
 #include "UltraCanvasWaylandWindow.h"
 #include "UltraCanvasDebug.h"
+#include "UltraCanvasImageCursorCache.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <wayland-cursor.h>
@@ -35,6 +36,7 @@ namespace UltraCanvas {
                 case UCMouseCursor::Help: return { "help", "question_arrow" };
                 case UCMouseCursor::NotAllowed: return { "not-allowed", "crossed_circle", "X_cursor" };
                 case UCMouseCursor::LookingGlass: return { "zoom-in", "crosshair" };
+                case UCMouseCursor::Eyedropper: return { "color-picker", "crosshair", "cross" };
                 case UCMouseCursor::SizeAll: return { "all-scroll", "fleur", "move" };
                 case UCMouseCursor::SizeNS: return { "ns-resize", "sb_v_double_arrow", "v_double_arrow" };
                 case UCMouseCursor::SizeWE: return { "ew-resize", "sb_h_double_arrow", "h_double_arrow" };
@@ -142,8 +144,16 @@ namespace UltraCanvas {
             return true;
         }
         const int scale = window ? window->GetOutputScale() : 1;
-        if (!pointerCursorFile.empty()) {
-            if (ImageCursor* image = LoadImageCursor(pointerCursorFile, pointerCursorHotspotX, pointerCursorHotspotY, scale)) {
+        std::string file = pointerCursorFile;
+        int hotspotX = pointerCursorHotspotX, hotspotY = pointerCursorHotspotY;
+        if (file.empty() && pointerCursor == UCMouseCursor::Eyedropper) {
+            // Our own picture, as on the other platforms: few themes have one.
+            file = NormalizePath(GetResourcesDir() + kEyedropperCursorPng);
+            hotspotX = kEyedropperCursorHotspotX;
+            hotspotY = kEyedropperCursorHotspotY;
+        }
+        if (!file.empty()) {
+            if (ImageCursor* image = LoadImageCursor(file, hotspotX, hotspotY, scale)) {
                 wl_surface_set_buffer_scale(cursorSurface, scale);
                 wl_surface_attach(cursorSurface, image->buffer, 0, 0);
                 wl_surface_damage_buffer(cursorSurface, 0, 0, image->width, image->height);
