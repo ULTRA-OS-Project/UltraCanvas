@@ -7,11 +7,13 @@
 #include "UltraSnipSettingsDialog.h"
 
 #include "UltraSnipRecorder.h"
+#include "UltraSnipSound.h"
 
 #include "UltraCanvasAppLookChoice.h"   // the shared Theme page
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasDesktopShell.h"   // CanCapturePointer
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasFileLoader.h"
@@ -82,6 +84,9 @@ struct DialogState : public UltraCanvasSettingsWindow {
     std::shared_ptr<UltraCanvasSlider> frameRateSlider;
     std::shared_ptr<UltraCanvasLabel> frameRateValue;
     std::shared_ptr<UltraCanvasLabel> videoFolderLine;
+    std::shared_ptr<UltraCanvasCheckbox> computerSoundBox;
+    std::shared_ptr<UltraCanvasCheckbox> microphoneBox;
+    std::shared_ptr<UltraCanvasCheckbox> pointerBox;
 
     // Behaviour > After a snip
     std::shared_ptr<UltraCanvasRadio> showWindowRadio;
@@ -651,6 +656,29 @@ std::shared_ptr<UltraCanvasContainer> BuildRecordingPage(DialogState* d) {
     parts.body->AddChild(MakeSliderRow("snip-set-rate-row", Tr("Frame rate:"), d->frameRateSlider, d->frameRateValue));
     UpdateFrameRateLabel(d);
 
+    // What goes into the recording. A choice this system cannot carry out is
+    // off and says so; the setting itself stays as it is.
+    AddBodyCaption(parts, "snip-set-video-content-caption", Tr("In the recording:"));
+    const bool canComputer = UltraSnipSound::CanRecordComputer();
+    const bool canMicrophone = UltraSnipSound::CanRecord();
+    const bool canPointer = UltraCanvasDesktopShell::CanCapturePointer();
+    auto content = [&](const std::string& id, std::string label, bool possible, bool UltraSnipSettings::* setting) {
+        if (!possible) label += "  -  " + Tr("not possible on this system");
+        auto box = MakeCheckbox(id, label, kTextWidth, possible && d->settings->*setting, [d, setting](bool on) {
+            if (d->syncing || !d->settings) return;
+            d->settings->*setting = on;
+            ApplyAndSave(d);
+        });
+        if (!possible) box->SetDisabled(true);
+        parts.body->AddChild(box);
+        return box;
+    };
+    d->computerSoundBox = content("snip-set-video-computer", Tr("Computer's sound: what the loudspeaker plays"),
+                                  canComputer, &UltraSnipSettings::recordComputerSound);
+    d->microphoneBox = content("snip-set-video-microphone", Tr("Microphone"), canMicrophone,
+                               &UltraSnipSettings::recordMicrophone);
+    d->pointerBox = content("snip-set-video-pointer", Tr("Mouse pointer"), canPointer, &UltraSnipSettings::recordPointer);
+
     AddBodyCaption(parts, "snip-set-video-folder-caption", Tr("Where the recordings go:"));
     d->videoFolderLine = AddFolderChooser(parts, "snip-set-video-folder", [d](const std::string& folder) {
         if (!d->settings) return;
@@ -660,13 +688,16 @@ std::shared_ptr<UltraCanvasContainer> BuildRecordingPage(DialogState* d) {
     });
     UpdateVideoFolderLine(d);
 
-    d->resets[kPageRecording] = PageReset{Tr("Restore defaults"), 170, [d]() {
+    d->resets[kPageRecording] = PageReset{Tr("Restore defaults"), 170, [d, canComputer, canMicrophone, canPointer]() {
         if (!d->settings) return;
         d->settings->ResetVideos();
         d->syncing = true;
         for (const auto& [ext, radio] : d->videoRadios)
             if (ext == d->settings->videoFormat) radio->SetChecked(true);
         if (d->frameRateSlider) d->frameRateSlider->SetValue(static_cast<float>(d->settings->frameRate));
+        if (d->computerSoundBox) d->computerSoundBox->SetChecked(canComputer && d->settings->recordComputerSound);
+        if (d->microphoneBox) d->microphoneBox->SetChecked(canMicrophone && d->settings->recordMicrophone);
+        if (d->pointerBox) d->pointerBox->SetChecked(canPointer && d->settings->recordPointer);
         d->syncing = false;
         UpdateFrameRateLabel(d);
         UpdateVideoFolderLine(d);
@@ -679,8 +710,9 @@ std::shared_ptr<UltraCanvasContainer> BuildRecordingPage(DialogState* d) {
                "walk-through, 30 for motion. The recording is written as it goes, so one cut short by a "
                "crash still plays up to its last seconds."));
     AddNote(parts, "snip-set-video-note2",
-            Tr("The file is named Screen recording <date> <time>. No sound is recorded yet, and the pointer is "
-               "not in the picture."));
+            Tr("The computer's sound and the microphone are mixed into one sound track. With Microphone on, a "
+               "recording does not start while no microphone is connected or it is switched off."));
+    AddNote(parts, "snip-set-video-note3", Tr("The file is named Screen recording <date> <time>."));
     return parts.page;
 }
 
@@ -830,7 +862,7 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage(DialogState* d) {
     AddNote(parts, "snip-set-start-note1",
             Tr("Pictures - the type a picture is written as (PNG, JPEG XL, AVIF, HEIC, WebP, JPEG or any other "
                "this build writes), whether it is saved and copied by itself, and where it goes."));
-    AddNote(parts, "snip-set-start-note2", Tr("Videos - the recording's container, its frame rate and its folder."));
+    AddNote(parts, "snip-set-start-note2", Tr("Videos - the recording's file type, its frame rate, its sound, the mouse pointer and its folder."));
     AddNote(parts, "snip-set-start-note3", Tr("Behaviour - whether the window appears after a snip taken from the desktop."));
     AddNote(parts, "snip-set-start-note4", Tr("Every change applies straight away and is saved; there is nothing to confirm."));
 

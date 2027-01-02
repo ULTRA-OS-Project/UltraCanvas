@@ -3,8 +3,8 @@
 // settings file (UltraCanvasAppSettings: <settings folder>/UltraSnip/
 // settings.json): the last shape, kind and delay; for pictures the file
 // type they are written as, where, and whether they are saved and copied by
-// themselves; for videos the file type, the folder and the frame rate; what
-// happens after a snip; the mouse pointer magnification glass of the
+// themselves; for videos the file type, the folder, the frame rate, the
+// sound and the mouse pointer; what happens after a snip; the mouse pointer magnification glass of the
 // selection; and the folder Save as used last. The settings
 // window (UltraSnipSettingsDialog) edits them, the main window reads them.
 // Author: UltraCanvas Framework / ULTRA OS
@@ -33,6 +33,9 @@ struct UltraSnipSettings {
     std::string videoFormat = "mp4";    // mp4, mkv or webm: the container, and with it the codec
     std::string videoFolder;            // "" = <Videos>/Screen Recordings
     int frameRate = 20;                 // 5..60
+    bool recordComputerSound = true;    // what the computer plays, where the system lets it be recorded
+    bool recordMicrophone = false;      // off until it is asked for: a voice is private
+    bool recordPointer = true;          // the mouse pointer in the picture, where the system can draw it
 
     // ---- after a snip ----
     bool showWindowAfterSnip = true;    // false: a snip started from the desktop ends without the window

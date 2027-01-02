@@ -633,12 +633,14 @@ one MPL file stays under it and its source is published here.
   (`UltraCanvas/OS/Linux/Wayland/`): `wlr-layer-shell-unstable-v1` places
   the desktop window and its bars' reserved edges,
   `wlr-foreign-toplevel-management-unstable-v1` lists and drives the other
-  clients' windows, `ext-workspace-v1` reads and switches the virtual
-  desktops. Only in a build with `ULTRACANVAS_WAYLAND=ON`.
+  clients' windows, `wlr-screencopy-unstable-v1` copies the screen with the
+  mouse pointer for a recording, `ext-workspace-v1` reads and switches the
+  virtual desktops. Only in a build with `ULTRACANVAS_WAYLAND=ON`.
 - **Upstream:** https://gitlab.freedesktop.org/wlroots/wlr-protocols (the
-  two wlr files), https://gitlab.freedesktop.org/wayland/wayland-protocols
+  three wlr files; the screencopy one from grim 1.4.0, which carries its
+  version 1), https://gitlab.freedesktop.org/wayland/wayland-protocols
   (ext-workspace, from its 1.39).
-- **What is included:** the three protocol XML files under
+- **What is included:** the four protocol XML files under
   `UltraCanvas/OS/Linux/Wayland/protocols/`; `wayland-scanner` generates
   the C bindings from them at build time. They are vendored because
   `wayland-protocols` does not carry the wlr ones and carries ext-workspace
@@ -649,7 +651,8 @@ one MPL file stays under it and its source is published here.
   not on the wire).
 - **License:** MIT-style (the X11 / HPND wording the Wayland protocols
   use) — Copyright © 2017 Drew DeVault (layer shell), Copyright © 2018 Ilia
-  Bozhinov (foreign toplevel management), Copyright © 2019 Christopher
+  Bozhinov (foreign toplevel management), Copyright © 2018 Simon Ser
+  (screencopy), Copyright © 2019 Christopher
   Billington, 2020 Ilia Bozhinov, 2022 Victoria Brekenfeld (ext-workspace).
   Each file carries its notice.
 

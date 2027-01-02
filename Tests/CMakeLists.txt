@@ -9315,6 +9315,31 @@ endif()
 
 message(STATUS "")
 
+# ===== ULTRASNIP SOUND TEST =====
+# How a recording's sound is laid along its clock (Apps/UltraSnip/ui/
+# UltraSnipSound.cpp, SoundMixer): late chunks, pauses, drifting sound cards.
+# No sound device.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraSnipSoundTest...")
+    add_executable(UltraSnipSoundTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraSnipSoundTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui/UltraSnipSound.cpp
+    )
+    target_include_directories(UltraSnipSoundTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui)
+    target_compile_features(UltraSnipSoundTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraSnipSoundTest PRIVATE UltraCanvas)
+    set_target_properties(UltraSnipSoundTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraSnipSoundTest COMMAND UltraSnipSoundTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraSnipSoundTest")
+endif()
+
+message(STATUS "")
+
 # ===== MAP AND GEOLOCATION TEST =====
 # UltraCanvasMapView's Web Mercator and map pixels, and UltraCanvasGeolocation's
 # backend where a location service answers (skipped where none does). No display.
