@@ -120,7 +120,7 @@ const char* BuiltinGalleryJson() {
 const char* BuiltinCatalogueJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2027-01-01",
+  "published": "2027-01-02",
   "models": [
     {
       "id": "qwen3-4b-q4",
@@ -415,7 +415,7 @@ const char* BuiltinCatalogueJson() {
     {
       "id": "flux2-klein-4b-q4",
       "displayName": "FLUX.2 klein 4B (Q4_K_M)",
-      "description": "Makes pictures from a description and changes pictures you give it. For a computer with 16 GB of memory; a graphics card makes it many times faster. It shares a file with Qwen3 4B, so with that installed 2.9 GB are downloaded.",
+      "description": "Makes pictures from a description and changes pictures you give it. For a computer with 16 GB of memory; a graphics card makes it many times faster. It shares a file with Qwen3 4B, so with that installed 2.7 GB are downloaded.",
       "capability": "imagegen",
       "engine": "sd-server",
       "license": "Apache-2.0",
