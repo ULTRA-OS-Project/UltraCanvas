@@ -1,5 +1,6 @@
 # UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp
 
+- **0.8.1** (2027-01-02) sd-server and FLUX.2 klein 4B: making pictures
 - **0.8.0** (2026-12-31) Muse Glimmer 1.5 30B
 - **0.7.0** llama-server b13171, which reads Qwen4; Qwen4 35B A3B
 - **0.6.0** Qwen3-VL 2B, 4B and 8B for pictures; Qwen3 14B, Qwen3.6 35B A3B, Qwen3.8 27B and Qwen3 Coder 30B (hashes pinned)
