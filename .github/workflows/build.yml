@@ -3216,7 +3216,7 @@ jobs:
             MediaViewerVideoEndTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
-            OpenedPanelShadowTest PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
+            PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
             ControlShapeTest SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
@@ -3225,6 +3225,7 @@ jobs:
             TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
             TextAreaMarkdownSelectionTest TextAreaMarkerTest TextAreaResizeWrapTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
+            OpenedPanelShadowTest
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
