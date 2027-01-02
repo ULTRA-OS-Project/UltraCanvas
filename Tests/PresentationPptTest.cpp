@@ -19,13 +19,17 @@
 //   * damaged files - every truncation of the built deck's stream, cut and
 //     bit-flipped fixtures - read without a crash or a hang;
 //   * Tests/fixtures/ppt-adjusted-shapes.ppt: shape types with their adjust
-//     values moved, read as DrawingML presets with DrawingML's values;
+//     values moved, read as DrawingML presets with DrawingML's values - the
+//     arrow, hexagon and callout as LibreOffice converts them, the stars,
+//     ribbons, curved arrows, waves and scrolls drawn with their features
+//     where [MS-ODRAW]'s formulas put them;
 //   * UltraCanvasFileLoader: the kind a .ppt is (also renamed), LoadPresentation,
 //     the outline; the slides drawn; the deck written as .pptx and read back.
 // UC_PPT_TEST_DUMP=<dir> writes the drawn slides there as .ppm.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCompoundFile.h"
+#include "UltraCanvasDrawingMLPresets.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPptxSlideRender.h"
@@ -815,11 +819,12 @@ void TestAdjustedShapes() {
     PptxPresentation deck;
     std::string error;
     const bool read = ReadPptPresentation(Fixture("ppt-adjusted-shapes.ppt"), deck, error, true);
-    Check(read && deck.slides.size() == 1, "read, one slide (" + error + ")");
-    if (!read || deck.slides.empty()) return;
+    Check(read && deck.slides.size() == 2, "read, two slides (" + error + ")");
+    if (!read || deck.slides.size() < 2) return;
     auto named = [&](const std::string& text) -> const PptxShape* {
-        for (const PptxShape& shape : deck.slides[0].shapes)
-            if (!shape.paragraphs.empty() && shape.paragraphs[0].Text() == text) return &shape;
+        for (const PptxSlide& slide : deck.slides)
+            for (const PptxShape& shape : slide.shapes)
+                if (!shape.paragraphs.empty() && shape.paragraphs[0].Text() == text) return &shape;
         return nullptr;
     };
     auto value = [](const PptxShape* shape, const char* name) {
@@ -841,6 +846,126 @@ void TestAdjustedShapes() {
               within(value(callout, "adj2"), 88889),
           "the callout's tip (adj1 -40741, adj2 88889) - " + std::to_string(value(callout, "adj1")) + ", " +
               std::to_string(value(callout, "adj2")));
+
+    // The second slide: stars, ribbons, curved arrows, waves and scrolls, 1.6" x 0.8". Each
+    // drawn from its preset with the values read, its features where
+    // [MS-ODRAW]'s formulas put them for the values LibreOffice wrote (in
+    // 21600ths of the box; make-ppt-fixtures.py).
+    auto outline = [&](const PptxShape* shape, DrawingMLPresetGeometry& geometry) {
+        return shape && EvaluateDrawingMLPreset(shape->geometry, static_cast<double>(shape->width),
+                                                static_cast<double>(shape->height), shape->adjustValues, geometry) &&
+               !geometry.paths.empty();
+    };
+    auto describe = [](const PptxShape* shape) {
+        std::string text = shape ? shape->geometry : "missing";
+        if (shape)
+            for (const DrawingMLAdjustValue& v : shape->adjustValues)
+                text += " " + v.name + "=" + std::to_string(static_cast<long long>(v.value));
+        return text;
+    };
+    auto nearTo = [](double a, double b) { return std::abs(a - b) <= 0.01; };
+    // A star's inner corners: the points nearest its centre, as a share of
+    // the way out to the outer ones (MS-ODRAW: 10800 - v of 10800).
+    const std::pair<const char*, std::pair<const char*, double>> stars[] = {
+        {"Star4", {"star4", 4000}}, {"Star8", {"star8", 5000}}, {"Star16", {"star16", 1500}},
+        {"Star24", {"star24", 4000}}, {"Star32", {"star32", 3000}}};
+    for (const auto& [label, expected] : stars) {
+        const PptxShape* star = named(label);
+        DrawingMLPresetGeometry geometry;
+        double inner = 2;
+        if (outline(star, geometry))
+            for (const RichShape::PathPoint& point : geometry.paths[0].points)
+                if (point.op != RichShape::PathPoint::Op::Close)
+                    inner = std::min(inner, std::hypot(point.x - 0.5, point.y - 0.5) * 2);
+        // The four-point star's inner corners: at 7600 on each axis, not 10800 * cos 45.
+        const double want = (10800 - expected.second) / 10800 *
+                            (std::string(label) == "Star4" ? 7600 * std::sqrt(2.0) / 10800 : 1.0);
+        Check(star && star->geometry == expected.first && std::abs(inner - want) <= 0.002,
+              std::string(label) + ": its inner corners " + std::to_string(inner) + " of the way out, MS-ODRAW's " +
+                  std::to_string(want) + " (" + describe(star) + ")");
+    }
+    // A ribbon's middle band: its text rectangle (MS-ODRAW's: from the
+    // band's edge v1 across, and from v2 down, or down to v2).
+    struct Band { const char* label; const char* preset; double left, top, bottom; };
+    const Band bands[] = {{"Ribbon", "ribbon", 4000, 5000, 21600}, {"Ribbon2", "ribbon2", 7000, 0, 16000},
+                          {"EllipseRibbon", "ellipseRibbon", 4000, 7000, -1},
+                          {"EllipseRibbon2", "ellipseRibbon2", 6000, -1, 14000}};
+    for (const Band& band : bands) {
+        const PptxShape* ribbon = named(band.label);
+        DrawingMLPresetGeometry geometry;
+        const bool drawn = outline(ribbon, geometry);
+        Check(ribbon && ribbon->geometry == band.preset && drawn && nearTo(geometry.textLeft, band.left / 21600) &&
+                  nearTo(geometry.textRight, 1 - band.left / 21600) &&
+                  (band.top < 0 || nearTo(geometry.textTop, band.top / 21600)) &&
+                  (band.bottom < 0 || nearTo(geometry.textBottom, band.bottom / 21600)),
+              std::string(band.label) + ": its middle band where MS-ODRAW puts it - " +
+                  std::to_string(geometry.textLeft) + " " + std::to_string(geometry.textTop) + " " +
+                  std::to_string(geometry.textRight) + " " + std::to_string(geometry.textBottom) + " (" +
+                  describe(ribbon) + ")");
+    }
+    // A curved arrow's head: its tip half way across the head (MS-ODRAW:
+    // at (21600 + v1) / 2), the head starting at v3 along the arrow.
+    struct Head { const char* label; const char* preset; bool horizontal, atEnd; double v1, v3; };
+    const Head heads[] = {{"CurvedRight", "curvedRightArrow", true, true, 13000, 12000},
+                          {"CurvedLeft", "curvedLeftArrow", true, false, 13000, 9000},
+                          {"CurvedUp", "curvedUpArrow", false, false, 13000, 9000},
+                          {"CurvedDown", "curvedDownArrow", false, true, 13000, 12000}};
+    for (const Head& head : heads) {
+        const PptxShape* arrow = named(head.label);
+        DrawingMLPresetGeometry geometry;
+        // The tip: the point furthest along the arrow's way.
+        double tipAlong = head.atEnd ? -1 : 2, tipAcross = 0;
+        std::vector<RichShape::PathPoint> points;
+        if (outline(arrow, geometry)) points = geometry.paths[0].points;
+        size_t tip = 0;
+        for (size_t i = 0; i < points.size(); ++i) {
+            if (points[i].op == RichShape::PathPoint::Op::Close) continue;
+            const double along = head.horizontal ? points[i].x : points[i].y;
+            if (head.atEnd ? along > tipAlong : along < tipAlong) {
+                tipAlong = along;
+                tipAcross = head.horizontal ? points[i].y : points[i].x;
+                tip = i;
+            }
+        }
+        // The points before and after the tip: the head's barbs.
+        const double barb = points.size() > tip + 1 ? (head.horizontal ? points[tip + 1].x : points[tip + 1].y) : -1;
+        Check(arrow && arrow->geometry == head.preset && nearTo(tipAcross, (21600 + head.v1) / 43200) &&
+                  nearTo(barb, head.v3 / 21600),
+              std::string(head.label) + ": its tip at " + std::to_string(tipAcross) + " across, its head from " +
+                  std::to_string(barb) + " along (MS-ODRAW: " + std::to_string((21600 + head.v1) / 43200) + ", " +
+                  std::to_string(head.v3 / 21600) + ") - " + describe(arrow));
+    }
+    // A wave's ends: v1 in from the edge, its text 2 v1 in, the top
+    // wave starting where the shift leaves it (MS-ODRAW: |2 (v2 - 10800)|
+    // in when v2 is below 10800, else at the edge).
+    struct Ends { const char* label; const char* preset; double v1, v2; };
+    const Ends waves[] = {{"Wave", "wave", 1800, 9800}, {"DoubleWave", "doubleWave", 1000, 12000}};
+    for (const Ends& wave : waves) {
+        const PptxShape* shape = named(wave.label);
+        DrawingMLPresetGeometry geometry;
+        const bool drawn = outline(shape, geometry);
+        const RichShape::PathPoint start = drawn ? geometry.paths[0].points[0] : RichShape::PathPoint{};
+        const double startX = wave.v2 < 10800 ? 2 * (10800 - wave.v2) / 21600 : 0;
+        Check(shape && shape->geometry == wave.preset && drawn && nearTo(start.x, startX) &&
+                  nearTo(start.y, wave.v1 / 21600) && nearTo(geometry.textTop, 2 * wave.v1 / 21600),
+              std::string(wave.label) + ": its top wave from (" + std::to_string(start.x) + ", " +
+                  std::to_string(start.y) + "), its text from " + std::to_string(geometry.textTop) +
+                  " down (MS-ODRAW: " + std::to_string(startX) + ", " + std::to_string(wave.v1 / 21600) + "; " +
+                  std::to_string(2 * wave.v1 / 21600) + ") - " + describe(shape));
+    }
+    // A scroll's body: its long edges where MS-ODRAW's are, v in across
+    // the shorter side (the height here; v = 4000), its text inside them.
+    for (const auto& [label, preset] : {std::pair<const char*, const char*>{"VerticalScroll", "verticalScroll"},
+                                        std::pair<const char*, const char*>{"HorizontalScroll", "horizontalScroll"}}) {
+        const PptxShape* scroll = named(label);
+        DrawingMLPresetGeometry geometry;
+        const bool drawn = outline(scroll, geometry);
+        Check(scroll && scroll->geometry == preset && drawn && nearTo(geometry.textTop, 4000.0 / 21600),
+              std::string(label) + ": its text from " + std::to_string(geometry.textTop) + " down, MS-ODRAW's " +
+                  std::to_string(4000.0 / 21600) + " - " + describe(scroll));
+    }
+    auto drawn = RenderPptxSlide(deck, 1, 1280);
+    if (drawn) Dump(*drawn, "ppt-adjusted-shapes-2");
 }
 
 int main() {
