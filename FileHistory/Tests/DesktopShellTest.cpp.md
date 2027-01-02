@@ -1,5 +1,6 @@
 # Tests/DesktopShellTest.cpp
 
+- **1.20.1** (2027-01-02) the mouse pointer drawn over a capture, and in an area captured from a real X11 display; the cameras' switch, on a made-up tree of USB devices
 - **1.20.0** (2026-12-29) a headset or a loudspeaker, by Bluetooth or not (DescribeAudioOutput)
 - **1.19.0** X11: the Super key's tap told from Super+Space and Super+click, also where a window manager holds the Super key; shortcuts by the keys' names
 - **1.18.0** Wayland: a window hidden and shown again keeps its application id and title

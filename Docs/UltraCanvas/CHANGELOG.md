@@ -1,3 +1,34 @@
+#### 2027-01-02 *0.9.839*
+- **Auto-correct no longer changes the first words of a text in another
+  language.** With the English dictionary in use, a German text that began with
+  *danke* or *bitte* got *dance* or *bite*: that a text is in another language
+  was known only after three unknown words. Where languages are detected
+  (`SpellLanguageDetectionOptions::enabled`), a word that another installed
+  dictionary knows now stays as typed while the text has no more than
+  `minimumWords` words.
+- **The language of a short text is found as it is typed.** A search for the
+  language that ran while a word was half written found none, and was not
+  repeated until the text had grown by half, so a short message could stay
+  marked as misspelled from end to end. It is now repeated once that word is
+  whole.
+- **The mouse pointer in a screen capture.** `UltraCanvasDesktopShell::CaptureScreenArea`
+  takes `withPointer`, and `CanCapturePointer()` says where that works: Windows,
+  macOS, X11 with XFixes, Wayland compositors with `wlr-screencopy` (labwc, Sway,
+  Hyprland). On those compositors the area is now copied from the compositor into
+  memory instead of cropped out of the portal's screenshot file.
+- **Recording what the computer plays.** `AudioCaptureConfig::source =
+  AudioCaptureSource::SystemOutput` records the default output instead of a
+  microphone, on Windows and on Linux with PulseAudio or PipeWire;
+  `UltraCanvasAudioDevices::CanCaptureSystemOutput()` says whether it can.
+- **All microphones, all cameras, switched off and on.** `ReadAudioInput` /
+  `SetAudioInputsMuted` and `ReadCameras` / `SetCamerasOff` in
+  `UltraCanvasDesktopShell`, on Linux and Windows. A camera's switch may ask for
+  the administrator's password on Linux, so call it off the UI thread.
+- **VideoFX: a recording with a sound track.** `VideoFXFrameRecorder::PushAudio`
+  takes interleaved float samples beside the frames; AAC in MP4 and Matroska,
+  Opus in WebM.
+- **`UltraVault::DeviceKeyVault::ListNames()` lists what an application's vault holds, by name.** An application could only ask for an account it still knows, so the secrets of one it had forgotten stayed in the vault for good. Another module's entries in the same file are not listed.
+
 #### 2027-01-02 *0.9.838*
 - **Why a network call failed is said in the person's language in more cases**:
   a refused access, a file on this computer that cannot be read or written, a

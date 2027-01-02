@@ -1,5 +1,7 @@
 # Apps/UltraMail/engine/UltraMailOutbox.h
 
+- **0.12.2** (2027-01-02) AddOwners: every account id something is filed under
+- **0.12.1** (2027-01-02) RemoveAccount; a message that is gone when its turn comes is not sent
 - **0.12.0** signed and encrypted mail (schema 5): made once at the send, and that is what goes to Drafts, out and to Sent - never the plain text
 - **0.11.0** Open takes the key outbox.db is encrypted with
 - **0.10.0** Flush with a plug-in per account (PluginResolver): a JMAP account sends through the JMAP plug-in, the rest through SMTP

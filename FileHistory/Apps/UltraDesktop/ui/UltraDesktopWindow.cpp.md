@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWindow.cpp
 
+- **0.31.2** (2027-01-02) the microphones and the cameras are switched off and on in their panels; the bar's symbol is struck through while they are off
 - **0.31.1** (2027-01-01) the corners are the theme's
 - **0.31.0** the wallpaper is any file FileLoader makes a picture of: every bitmap type, layered images, drawings and 3D models, drawn in the screen's size (ChooseWallpaper, LoadWallpaper, TickWallpaperPictures)
 - **0.30.0** the loudspeaker's symbol is a headset while the sound goes to one, and blue over Bluetooth; the output is read with every device poll

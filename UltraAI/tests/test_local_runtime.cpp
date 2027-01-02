@@ -301,7 +301,20 @@ void TestBuiltinData() {
 
     // FLUX.2 klein: the picture model and the two parts it works with, the
     // text one the very file of the chat model Qwen3 4B.
-    EXPECT_TRUE(gallery.Find("sd-server") != nullptr);
+    const EngineInfo* pictures = gallery.Find("sd-server");
+    EXPECT_TRUE(pictures != nullptr);
+    if (pictures) {
+        // A build for every platform, so that the model is offered on each.
+        for (const char* platform : {"linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "win-x64", "win-arm64"}) {
+            const bool always = std::any_of(pictures->bundles.begin(), pictures->bundles.end(), [&](const EngineBundleInfo& b) {
+                return b.platform == platform && !b.optional && (b.accelerator == "cpu" || b.accelerator == "metal");
+            });
+            EXPECT_TRUE(always);
+        }
+        for (const auto& b : pictures->bundles) {
+            EXPECT_TRUE(b.url.find("/sd-server-" + pictures->version + "-r") != std::string::npos);
+        }
+    }
     const LocalModelInfo* klein = catalogue.Find("flux2-klein-4b-q4");
     EXPECT_TRUE(klein != nullptr);
     if (klein) {

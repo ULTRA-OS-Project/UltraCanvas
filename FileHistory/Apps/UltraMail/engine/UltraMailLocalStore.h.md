@@ -1,5 +1,7 @@
 # Apps/UltraMail/engine/UltraMailLocalStore.h
 
+- **0.16.2** (2027-01-02) what accounts removed by a version before schema 15 left behind is looked for once after the update (HasUnknownRemovals, NoteUnknownRemovals, AddMailOwners)
+- **0.16.1** (2027-01-02) schema 15: the removed accounts, until nothing of them is left (ListRemovedAccounts, ForgetRemovedAccount)
 - **0.16.0** (2026-12-28) schema 14: which folders are downloaded unopened (SetAccountFolderDownload)
 - **0.15.2** MessageSecurity::SameVerdict, for a list that shows a verdict and has to see that it changed
 - **0.15.1** Open repairs an INBOX folder row without the inbox role (RepairInboxRole)

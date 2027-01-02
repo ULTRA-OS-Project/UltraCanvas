@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasDesktopShell.h
 
+- **1.30.1** (2027-01-02) CaptureScreenArea draws the mouse pointer where asked (CanCapturePointer); ReadAudioInput / SetAudioInputsMuted: all microphones off and on; ReadCameras / SetCamerasOff: the cameras off and on
 - **1.30.0** (2026-12-29) DesktopAudioOutput::headphones and bluetooth: what the sound is played through
 - **1.29.0** UltraCanvasGlobalShortcut::IsSessionManaged; the keys' names as KeyShortcut (UltraCanvasKeyShortcut.h) writes them, on every backend
 - **1.28.0** DesktopScreenInfo::widthMillimetres and heightMillimetres, DiagonalInches and Dpi: how large the monitor is; pixelWidth and pixelHeight, its resolution
