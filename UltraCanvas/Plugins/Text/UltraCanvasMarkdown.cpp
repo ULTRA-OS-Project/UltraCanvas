@@ -3,18 +3,23 @@
 // Author: UltraCanvas Framework
 #include "Plugins/Text/UltraCanvasMarkdown.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasMarkdownInlineFormat.h"
 #include <string>
+#include <string_view>
 #include <vector>
 #include <memory>
-#include <regex>
-#include <unordered_map>
 #include <functional>
 #include <sstream>
-#include <fstream>
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace UltraCanvas {
+    // Above and below a quote's text, inside its box
+    static constexpr int kQuoteMargin = 10;
+
     static int CalculateNestingDepth(const std::string& line) {
         int leadingSpaces = 0;
         for (char ch : line) {
@@ -60,218 +65,215 @@ namespace UltraCanvas {
         return element;
     }
 
+    namespace {
+
+        constexpr size_t npos = std::string_view::npos;
+
+        // Formats inside one another are read this deep; what is nested
+        // further stays as it is written.
+        constexpr int kDeepestNesting = 32;
+
+        const char* TagOf(MarkdownInlineFormat format) {
+            switch (format) {
+                case MarkdownInlineFormat::Bold:          return "b";
+                case MarkdownInlineFormat::Italic:        return "i";
+                case MarkdownInlineFormat::Strikethrough: return "s";
+                case MarkdownInlineFormat::Superscript:   return "sup";
+                case MarkdownInlineFormat::Subscript:     return "sub";
+            }
+            return "b";
+        }
+
+        // A code span at `at`: as many backticks close it as open it, so that
+        // "``a`b``" can hold one. The content is [textStart, textEnd).
+        struct CodeSpan { size_t textStart = 0, textEnd = 0, close = 0; };
+        bool ReadCodeSpan(std::string_view s, size_t at, CodeSpan& code) {
+            const size_t textStart = s.find_first_not_of('`', at);
+            if (textStart == npos) return false;
+            const size_t ticks = textStart - at;
+            for (size_t i = s.find('`', textStart); i != npos;) {
+                const size_t end = std::min(s.find_first_not_of('`', i), s.size());
+                if (end - i == ticks) {
+                    code = {textStart, i, end};
+                    // One space beside the backticks is there to hold them apart
+                    const std::string_view text = s.substr(textStart, i - textStart);
+                    if (ticks > 1 && text.size() > 2 && text.front() == ' ' && text.back() == ' ') {
+                        ++code.textStart;
+                        --code.textEnd;
+                    }
+                    return true;
+                }
+                i = s.find('`', end);
+            }
+            return false;
+        }
+
+        // "[text](address)" or "[text](address "title")" whose '[' is at `at`.
+        // Without a text or an address there is nothing to follow: no link.
+        struct LinkSpan { size_t textStart = 0, textEnd = 0, close = 0; std::string_view url; };
+        bool ReadLink(std::string_view s, size_t at, LinkSpan& link) {
+            // The bracket that closes the one at `open`, past those in between
+            auto closing = [&](size_t open, char opener, char closer) {
+                int depth = 0;
+                for (size_t i = open; i < s.size(); ++i) {
+                    if (s[i] == '\\') ++i;
+                    else if (s[i] == opener) ++depth;
+                    else if (s[i] == closer && --depth == 0) return i;
+                }
+                return npos;
+            };
+            const size_t textEnd = closing(at, '[', ']');
+            if (textEnd == npos || textEnd == at + 1 || textEnd + 1 >= s.size() || s[textEnd + 1] != '(') return false;
+            const size_t end = closing(textEnd + 1, '(', ')');
+            if (end == npos) return false;
+            std::string_view url = s.substr(textEnd + 2, end - textEnd - 2);
+            url.remove_prefix(std::min(url.find_first_not_of(" \t"), url.size()));
+            if (!url.empty() && url.front() == '<' && url.find('>') != npos) url = url.substr(1, url.find('>') - 1);
+            else url = url.substr(0, url.find_first_of(" \t"));
+            if (url.empty()) return false;
+            link = {at + 1, textEnd, end + 1, url};
+            return true;
+        }
+
+        // Writes a line's markup, and notes its links on the way.
+        class InlineWriter {
+        public:
+            std::string markup;
+            std::vector<MarkdownLink> links;
+
+            InlineWriter(const MarkdownStyle* inStyle, float size, MarkdownInlineConverter::LinkColor color)
+                    : style(inStyle), fontSize(size), linkColor(std::move(color)) {}
+
+            void Write(std::string_view s, bool inLink = false, int depth = 0) {
+                for (size_t i = 0; i < s.size();) {
+                    const char c = s[i];
+                    MarkdownInlineSpan span;
+                    CodeSpan code;
+                    LinkSpan link;
+                    if (c == '\\' && i + 1 < s.size() && g_ascii_ispunct(s[i + 1])) {
+                        Text(s.substr(i + 1, 1));
+                        i += 2;
+                    } else if (c == '`') {
+                        if (ReadCodeSpan(s, i, code)) {
+                            Code(s.substr(code.textStart, code.textEnd - code.textStart));
+                            i = code.close;
+                        } else {
+                            i = Run(s, i);
+                        }
+                    } else if (c == '*' || c == '_' || c == '~' || c == '^') {
+                        if (depth < kDeepestNesting && ReadMarkdownInlineSpan(s, i, span)) {
+                            const std::string tag = TagOf(span.format);
+                            markup += "<" + tag + ">";
+                            Write(s.substr(span.textStart, span.textEnd - span.textStart), inLink, depth + 1);
+                            markup += "</" + tag + ">";
+                            i = span.close;
+                        } else {
+                            i = Run(s, i);
+                        }
+                    } else if (c == '!' && i + 1 < s.size() && s[i + 1] == '[' && ReadLink(s, i + 1, link)) {
+                        // The view draws no pictures: one stays as it is written
+                        Text(s.substr(i, link.close - i));
+                        i = link.close;
+                    } else if (c == '[' && !inLink && depth < kDeepestNesting && ReadLink(s, i, link)) {
+                        Link(s.substr(link.textStart, link.textEnd - link.textStart), link.url, depth + 1);
+                        i = link.close;
+                    } else {
+                        Text(s.substr(i, 1));
+                        ++i;
+                    }
+                }
+            }
+
+        private:
+            const MarkdownStyle* style;       // null: no colours and no font of its own
+            float fontSize;
+            MarkdownInlineConverter::LinkColor linkColor;
+            int shown = 0;                    // bytes of text so far, markup not counted
+
+            void Text(std::string_view text) {
+                for (const char ch : text) {
+                    switch (ch) {
+                        case '&':  markup += "&amp;"; break;
+                        case '<':  markup += "&lt;"; break;
+                        case '>':  markup += "&gt;"; break;
+                        case '"':  markup += "&quot;"; break;
+                        case '\'': markup += "&apos;"; break;
+                        default:   markup += ch; break;
+                    }
+                }
+                shown += static_cast<int>(text.size());
+            }
+
+            // Markers that are none stay as they are typed, the whole run of them
+            size_t Run(std::string_view s, size_t from) {
+                const size_t end = std::min(s.find_first_not_of(s[from], from), s.size());
+                Text(s.substr(from, end - from));
+                return end;
+            }
+
+            static std::string ColorAttribute(const char* name, const char* alphaName, const Color& color) {
+                std::string attribute = std::string(" ") + name + "=\"" + color.ToHexString() + "\"";
+                if (color.a < 255) attribute += std::string(" ") + alphaName + "=\"" + std::to_string(std::max(1, color.a * 257)) + "\"";
+                return attribute;
+            }
+
+            void Code(std::string_view text) {
+                if (!style) {
+                    markup += "<tt>";
+                    Text(text);
+                    markup += "</tt>";
+                    return;
+                }
+                // As much smaller than a heading's letters as it is than a paragraph's
+                const double size = style->fontSize > 0 ? fontSize * style->codeFontSize / style->fontSize
+                                                        : style->codeFontSize;
+                markup += "<span font_family=\"";
+                for (const char ch : style->codeFont) {
+                    if (ch != '"' && ch != '<' && ch != '&') markup += ch;
+                }
+                markup += "\" size=\"" + std::to_string(std::max(1, static_cast<int>(size * 1024))) + "\"";
+                markup += ColorAttribute("foreground", "fgalpha", style->codeTextColor);
+                if (style->codeBackgroundColor.a > 0) {
+                    markup += ColorAttribute("background", "bgalpha", style->codeBackgroundColor);
+                }
+                markup += ">";
+                Text(text);
+                markup += "</span>";
+            }
+
+            void Link(std::string_view text, std::string_view url, int depth) {
+                const size_t index = links.size();
+                links.push_back({shown, shown, std::string(url)});
+                if (style) {
+                    markup += "<span";
+                    markup += ColorAttribute("foreground", "fgalpha",
+                                             linkColor ? linkColor(index, links[index].url) : style->linkColor);
+                    if (style->linkUnderline) markup += " underline=\"single\"";
+                    markup += ">";
+                } else {
+                    markup += "<u>";
+                }
+                Write(text, true, depth);
+                markup += style ? "</span>" : "</u>";
+                links[index].end = shown;
+            }
+        };
+
+    } // namespace
+
     std::string MarkdownInlineConverter::ConvertToPangoMarkup(const std::string &text) {
-        std::string result = text;
-
-        // Escape existing XML/HTML special characters first
-        result = EscapeXml(result);
-
-        result = ConvertBoldItalic(result);
-
-        // Convert **bold** or __bold__ to <b>bold</b>
-        result = ConvertBold(result);
-
-        // Convert *italic* or _italic_ to <i>italic</i>
-        result = ConvertItalic(result);
-
-        // Convert `code` to <tt>code</tt>
-        result = ConvertInlineCode(result);
-
-        // Convert ~~strikethrough~~ to <s>strikethrough</s>
-        result = ConvertStrikethrough(result);
-
-        return result;
+        InlineWriter writer(nullptr, 0.0f, {});
+        writer.Write(utf8_make_valid(text));
+        return std::move(writer.markup);
     }
 
-    std::string MarkdownInlineConverter::EscapeXml(const std::string &text) {
-        std::string result;
-        result.reserve(text.length() * 1.2);
-
-        for (char ch : text) {
-            switch (ch) {
-                case '&':  result += "&amp;"; break;
-                case '<':  result += "&lt;"; break;
-                case '>':  result += "&gt;"; break;
-                case '"':  result += "&quot;"; break;
-                case '\'': result += "&apos;"; break;
-                default:   result += ch; break;
-            }
-        }
-        return result;
-    }
-
-    std::string MarkdownInlineConverter::ConvertBoldItalic(const std::string &text) {
-        std::string result = text;
-
-        // Handle ***bold italic***
-        size_t pos = 0;
-        while ((pos = result.find("***", pos)) != std::string::npos) {
-            size_t end = result.find("***", pos + 3);
-            if (end != std::string::npos) {
-                std::string content = result.substr(pos + 3, end - pos - 3);
-                std::string replacement = "<b><i>" + content + "</i></b>";
-                result.replace(pos, end - pos + 3, replacement);
-                pos += replacement.length();
-            } else {
-                break;
-            }
-        }
-
-        // Handle ___bold italic___
-        pos = 0;
-        while ((pos = result.find("___", pos)) != std::string::npos) {
-            size_t end = result.find("___", pos + 3);
-            if (end != std::string::npos) {
-                std::string content = result.substr(pos + 3, end - pos - 3);
-                std::string replacement = "<b><i>" + content + "</i></b>";
-                result.replace(pos, end - pos + 3, replacement);
-                pos += replacement.length();
-            } else {
-                break;
-            }
-        }
-
-        return result;
-    }
-
-    std::string MarkdownInlineConverter::ConvertBold(const std::string &text) {
-        std::string result = text;
-
-        // Handle **bold**
-        size_t pos = 0;
-        while ((pos = result.find("**", pos)) != std::string::npos) {
-            size_t end = result.find("**", pos + 2);
-            if (end != std::string::npos) {
-                std::string content = result.substr(pos + 2, end - pos - 2);
-                std::string replacement = "<b>" + content + "</b>";
-                result.replace(pos, end - pos + 2, replacement);
-                pos += replacement.length();
-            } else {
-                break;
-            }
-        }
-
-        // Handle __bold__
-        pos = 0;
-        while ((pos = result.find("__", pos)) != std::string::npos) {
-            size_t end = result.find("__", pos + 2);
-            if (end != std::string::npos) {
-                std::string content = result.substr(pos + 2, end - pos - 2);
-                std::string replacement = "<b>" + content + "</b>";
-                result.replace(pos, end - pos + 2, replacement);
-                pos += replacement.length();
-            } else {
-                break;
-            }
-        }
-
-        return result;
-    }
-
-    std::string MarkdownInlineConverter::ConvertItalic(const std::string &text) {
-        std::string result = text;
-
-        // Handle *italic* (but not ** which is bold)
-        size_t pos = 0;
-        while ((pos = result.find("*", pos)) != std::string::npos) {
-            // Skip if it's part of **
-            if (pos > 0 && result[pos - 1] == '*') {
-                pos++;
-                continue;
-            }
-            if (pos + 1 < result.length() && result[pos + 1] == '*') {
-                pos += 2;
-                continue;
-            }
-
-            size_t end = pos + 1;
-            while (end < result.length()) {
-                if (result[end] == '*' && (end + 1 >= result.length() || result[end + 1] != '*')) {
-                    break;
-                }
-                end++;
-            }
-
-            if (end < result.length() && result[end] == '*') {
-                std::string content = result.substr(pos + 1, end - pos - 1);
-                std::string replacement = "<i>" + content + "</i>";
-                result.replace(pos, end - pos + 1, replacement);
-                pos += replacement.length();
-            } else {
-                pos++;
-            }
-        }
-
-        // Handle _italic_ (but not __ which is bold)
-        pos = 0;
-        while ((pos = result.find("_", pos)) != std::string::npos) {
-            // Skip if it's part of __
-            if (pos > 0 && result[pos - 1] == '_') {
-                pos++;
-                continue;
-            }
-            if (pos + 1 < result.length() && result[pos + 1] == '_') {
-                pos += 2;
-                continue;
-            }
-
-            size_t end = pos + 1;
-            while (end < result.length()) {
-                if (result[end] == '_' && (end + 1 >= result.length() || result[end + 1] != '_')) {
-                    break;
-                }
-                end++;
-            }
-
-            if (end < result.length() && result[end] == '_') {
-                std::string content = result.substr(pos + 1, end - pos - 1);
-                std::string replacement = "<i>" + content + "</i>";
-                result.replace(pos, end - pos + 1, replacement);
-                pos += replacement.length();
-            } else {
-                pos++;
-            }
-        }
-
-        return result;
-    }
-
-    std::string MarkdownInlineConverter::ConvertInlineCode(const std::string &text) {
-        std::string result = text;
-        size_t pos = 0;
-
-        while ((pos = result.find("`", pos)) != std::string::npos) {
-            size_t end = result.find("`", pos + 1);
-            if (end != std::string::npos) {
-                std::string content = result.substr(pos + 1, end - pos - 1);
-                std::string replacement = "<tt>" + content + "</tt>";
-                result.replace(pos, end - pos + 1, replacement);
-                pos += replacement.length();
-            } else {
-                break;
-            }
-        }
-
-        return result;
-    }
-
-    std::string MarkdownInlineConverter::ConvertStrikethrough(const std::string &text) {
-        std::string result = text;
-        size_t pos = 0;
-
-        while ((pos = result.find("~~", pos)) != std::string::npos) {
-            size_t end = result.find("~~", pos + 2);
-            if (end != std::string::npos) {
-                std::string content = result.substr(pos + 2, end - pos - 2);
-                std::string replacement = "<s>" + content + "</s>";
-                result.replace(pos, end - pos + 2, replacement);
-                pos += replacement.length();
-            } else {
-                break;
-            }
-        }
-
-        return result;
+    std::string MarkdownInlineConverter::ConvertToPangoMarkup(const std::string &text, const MarkdownStyle &style,
+                                                              float fontSize, std::vector<MarkdownLink> &links,
+                                                              const LinkColor &linkColor) {
+        InlineWriter writer(&style, fontSize, linkColor);
+        writer.Write(utf8_make_valid(text));
+        links = std::move(writer.links);
+        return std::move(writer.markup);
     }
 
     std::vector<std::shared_ptr<MarkdownElement>> MarkdownParser::Parse(const std::string &markdown) {
@@ -391,16 +393,13 @@ namespace UltraCanvas {
         if (hashCount > 6) hashCount = 6;
 
         std::string content = TrimWhitespace(line.substr(hashCount));
-        // Apply inline styling to header content
-        content = MarkdownInlineConverter::ConvertToPangoMarkup(content);
         return MarkdownElement::CreateHeader(static_cast<int>(hashCount), content);
     }
 
     std::shared_ptr<MarkdownElement> MarkdownParser::ParseQuote(const std::string &line) {
         auto element = std::make_shared<MarkdownElement>(MarkdownElementType::Quote);
         std::string content = TrimWhitespace(line.substr(1));
-        // Apply inline styling to quote content
-        element->text = MarkdownInlineConverter::ConvertToPangoMarkup(content);
+        element->text = content;
         return element;
     }
 
@@ -448,15 +447,13 @@ namespace UltraCanvas {
             element->orderNumber = std::stoi(numberStr);  // Store the actual item number
 
             std::string content = TrimWhitespace(trimmed.substr(dotPos + 1));
-            // Apply inline styling to list item content
-            element->text = MarkdownInlineConverter::ConvertToPangoMarkup(content);
+            element->text = content;
         } else {
             element->ordered = false;
             element->orderNumber = 0;  // Unordered lists don't use level for numbering
             // Skip the marker (-, *, +) and space
             std::string content = TrimWhitespace(trimmed.substr(2));
-            // Apply inline styling to list item content
-            element->text = MarkdownInlineConverter::ConvertToPangoMarkup(content);
+            element->text = content;
         }
 
         return element;
@@ -464,8 +461,7 @@ namespace UltraCanvas {
 
     std::shared_ptr<MarkdownElement> MarkdownParser::ParseParagraph(const std::string &line) {
         auto element = std::make_shared<MarkdownElement>(MarkdownElementType::Paragraph);
-        // Apply inline styling to paragraph content
-        element->text = MarkdownInlineConverter::ConvertToPangoMarkup(line);
+        element->text = line;
         return element;
     }
 
@@ -504,7 +500,9 @@ namespace UltraCanvas {
             markdownText = markdown;
             needsReparse = true;
             needsRelayout = true;
-            RequestRedraw();;
+            pressedLink = {};
+            SetHoveredLink({});
+            RequestRedraw();
         }
     }
 
@@ -637,27 +635,62 @@ namespace UltraCanvas {
         ctx->PopState();
     }
 
-    int UltraCanvasMarkdownDisplay::CalculateElementHeight(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element, int maxWidth) {
-        // Measured in the font RenderElement draws it in
-        ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
-        ctx->SetTextIsMarkup(true);
+    FontStyle UltraCanvasMarkdownDisplay::TextFont(const MarkdownElement& element) const {
+        FontStyle font;
+        font.fontFamily = style.fontFamily;
+        font.fontSize = style.fontSize;
+        if (element.type == MarkdownElementType::Header) {
+            font.fontSize = style.headerSizes[std::clamp(element.level - 1, 0, 5)];
+            font.fontWeight = FontWeight::Bold;
+        }
+        return font;
+    }
 
+    Rect2Di UltraCanvasMarkdownDisplay::TextBounds(const MarkdownElement& element) const {
+        Rect2Di box = element.bounds;
+        if (element.type == MarkdownElementType::Quote) {
+            box.x += style.quoteIndent;
+            box.width -= style.quoteIndent;
+            box.y += kQuoteMargin;
+            box.height -= kQuoteMargin * 2;
+        } else if (element.type == MarkdownElementType::ListItem) {
+            box.x += style.listIndent;
+            box.width -= style.listIndent;
+        }
+        return box;
+    }
+
+    ITextLayout* UltraCanvasMarkdownDisplay::TextLayout(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element) {
+        if (element->text.empty()) return nullptr;
+        TextLayoutKey key;
+        key.font = TextFont(*element);
+        key.text = MarkdownInlineConverter::ConvertToPangoMarkup(
+                element->text, style, static_cast<float>(key.font.fontSize), element->links,
+                [&](size_t index, const std::string& url) {
+                    if (hoveredLink.element == element && hoveredLink.index == index) return style.linkHoverColor;
+                    return IsLinkVisited(url) ? style.linkVisitedColor : style.linkColor;
+                });
+        key.markup = true;
+        key.wrap = TextWrap::WrapWordChar;
+        key.width = std::max(1, TextBounds(*element).width);
+        key.insertHyphens = false;       // an address broken over two lines is read as it is
+        return element->layout.Get(ctx, key);
+    }
+
+    // The height of a block whose left edge and width are set in its bounds
+    int UltraCanvasMarkdownDisplay::CalculateElementHeight(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element) {
+        auto textHeight = [&]() {
+            ITextLayout* layout = TextLayout(ctx, element);
+            return layout ? static_cast<int>(std::ceil(layout->GetLayoutHeight())) : 0;
+        };
         switch (element->type) {
-            case MarkdownElementType::Header: {
-                int level = std::clamp(element->level - 1, 0, 5);
-                ctx->SetFontSize(style.headerSizes[level]);
-                ctx->SetFontWeight(FontWeight::Bold);
-                Size2Di sz = ctx->GetTextLineDimensions(element->text);
-                return sz.height + 10.0f;
-            }
+            case MarkdownElementType::Header:
+                return textHeight() + 10;
 
-            case MarkdownElementType::Paragraph: {
-                ctx->SetFontSize(style.fontSize);
-                return CalculateWrappedTextHeight(ctx, element->text, maxWidth);
-            }
+            case MarkdownElementType::Paragraph:
+                return textHeight();
 
             case MarkdownElementType::CodeBlock: {
-                ctx->SetFontSize(style.codeFontSize);
                 int lineCount = 1;
                 for (char c : element->text) {
                     if (c == '\n') lineCount++;
@@ -666,18 +699,11 @@ namespace UltraCanvas {
                        style.codeBlockPadding * 2;
             }
 
-            case MarkdownElementType::Quote: {
-                ctx->SetFontSize(style.fontSize);
-                return CalculateWrappedTextHeight(ctx, element->text, maxWidth - style.quoteIndent) + 20;
-            }
+            case MarkdownElementType::Quote:
+                return textHeight() + kQuoteMargin * 2;
 
-            case MarkdownElementType::ListItem: {
-                ctx->SetFontSize(style.fontSize);
-                // Calculate indent based on nesting depth
-                int totalIndent = style.listIndent * (element->level + 1);
-                return CalculateWrappedTextHeight(ctx, element->text, maxWidth - totalIndent) +
-                       style.listItemSpacing;
-            }
+            case MarkdownElementType::ListItem:
+                return textHeight() + style.listItemSpacing;
 
             case MarkdownElementType::HorizontalRule:
                 return style.horizontalRuleHeight + 20;
@@ -715,9 +741,6 @@ namespace UltraCanvas {
 
             currentY += topSpacing;
 
-            // Calculate element dimensions
-            int elementHeight = CalculateElementHeight(ctx, element, maxWidth);
-
             // Calculate X position with nesting indent for list items
             int elementX = 10;
             if (element->type == MarkdownElementType::ListItem) {
@@ -725,56 +748,31 @@ namespace UltraCanvas {
                 elementX += style.listIndent * element->level;
             }
 
-            // Set element bounds
-            element->bounds = Rect2Di(
-                    elementX,
-                    currentY,
-                    maxWidth - (elementX - 10),  // Adjust width for indentation
-                    elementHeight
-            );
+            // The width first: it decides where the text wraps, and so the height
+            element->bounds = Rect2Di(elementX, currentY, maxWidth - (elementX - 10), 0);
+            element->bounds.height = CalculateElementHeight(ctx, element);
 
-            currentY += elementHeight;
+            currentY += element->bounds.height;
             previousElementType = element->type;
         }
 
         contentHeight = currentY + 10;
     }
 
-
-    int
-    UltraCanvasMarkdownDisplay::CalculateWrappedTextHeight(IRenderContext *ctx, const std::string &text, int maxWidth) {
-        if (text.empty()) return 0;
-
-        Size2Di sz = ctx->GetTextDimensions(text, {maxWidth, 0});
-        return sz.height;
-    }
-
     Rect2Di UltraCanvasMarkdownDisplay::GetAdjustedBounds(const Rect2Di &bounds) {
         return Rect2Di(bounds.x, bounds.y - verticalScrollOffset, bounds.width, bounds.height);
     }
 
-    Point2Di UltraCanvasMarkdownDisplay::GetAdjustedPosition(const Rect2Di &bounds) {
-        return Point2Di(bounds.x, bounds.y - verticalScrollOffset);
-    }
-
-    void UltraCanvasMarkdownDisplay::RenderElement(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
-        // Skip if element is scrolled out of view
+    void UltraCanvasMarkdownDisplay::RenderElement(IRenderContext *ctx, const std::shared_ptr<MarkdownElement>& element) {
+        // Skip if element is scrolled out of view; its text is laid out again
+        // when it comes back, so a long document keeps what it shows
         Rect2Di adjustedBounds = GetAdjustedBounds(element->bounds);
         if (adjustedBounds.y + adjustedBounds.height < 0 || adjustedBounds.y > GetHeight()) {
+            element->layout.Reset();
             return;
         }
-        ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
-        ctx->SetTextIsMarkup(true);
 
         switch (element->type) {
-            case MarkdownElementType::Header:
-                RenderHeader(ctx, element);
-                break;
-
-            case MarkdownElementType::Paragraph:
-                RenderParagraph(ctx, element);
-                break;
-
             case MarkdownElementType::CodeBlock:
                 RenderCodeBlock(ctx, element);
                 break;
@@ -791,42 +789,28 @@ namespace UltraCanvas {
                 RenderHorizontalRule(ctx, element);
                 break;
 
-            case MarkdownElementType::Link:
-                RenderLink(ctx, element);
-                break;
-
             default:
                 RenderText(ctx, element);
                 break;
         }
     }
 
-    void UltraCanvasMarkdownDisplay::RenderHeader(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
-        int level = std::clamp(element->level - 1, 0, 5);
-
-        ctx->SetFontSize(style.headerSizes[level]);
-        ctx->SetFontWeight(FontWeight::Bold);
-        ctx->SetTextPaint(style.headerColors[level]);
-
-        Point2Di position = GetAdjustedPosition(element->bounds);
-        ctx->DrawText(element->text, position);
+    // The block's text, formatted and wrapped, in the colour of its kind
+    void UltraCanvasMarkdownDisplay::RenderText(IRenderContext *ctx, const std::shared_ptr<MarkdownElement>& element) {
+        ITextLayout* layout = TextLayout(ctx, element);
+        if (!layout) return;
+        ctx->SetTextPaint(element->type == MarkdownElementType::Header
+                                  ? style.headerColors[std::clamp(element->level - 1, 0, 5)]
+                                  : style.textColor);
+        ctx->DrawTextLayout(*layout, GetAdjustedBounds(TextBounds(*element)).TopLeft());
     }
 
-    void UltraCanvasMarkdownDisplay::RenderParagraph(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
-        ctx->SetFontSize(style.fontSize);
-        ctx->SetFontWeight(FontWeight::Normal);
-        ctx->SetTextPaint(style.textColor);
-
-        DrawTextWrapped(ctx, element->text, GetAdjustedBounds(element->bounds), style.lineHeight);
-    }
-
-    void UltraCanvasMarkdownDisplay::RenderCodeBlock(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
+    void UltraCanvasMarkdownDisplay::RenderCodeBlock(IRenderContext *ctx, const std::shared_ptr<MarkdownElement>& element) {
         Rect2Di adjustedBounds = GetAdjustedBounds(element->bounds);
         // Draw background
         ctx->DrawFilledRectangle(adjustedBounds, style.codeBlockBackgroundColor, style.codeBlockBorderWidth, style.codeBlockBorderColor, 0);
 
-        // Draw code text (temporarily disable markup for code)
-        ctx->SetTextIsMarkup(false);
+        // Draw code text, as it is written
         ctx->SetFontFace(style.codeFont, FontWeight::Normal, FontSlant::Normal);
         ctx->SetFontSize(style.codeFontSize);
         ctx->SetTextPaint(style.codeTextColor);
@@ -847,7 +831,7 @@ namespace UltraCanvas {
         }
     }
 
-    void UltraCanvasMarkdownDisplay::RenderQuote(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
+    void UltraCanvasMarkdownDisplay::RenderQuote(IRenderContext *ctx, const std::shared_ptr<MarkdownElement>& element) {
         Rect2Di adjustedBounds = GetAdjustedBounds(element->bounds);
 
         // Draw background
@@ -859,23 +843,13 @@ namespace UltraCanvas {
         ctx->FillRectangle(Rect2Dd(adjustedBounds.x, adjustedBounds.y,
                            static_cast<int>(style.quoteBarWidth), adjustedBounds.height));
 
-        // Draw text
-        ctx->SetFontSize(style.fontSize);
-        ctx->SetTextPaint(style.textColor);
-
-        Rect2Di textBounds(
-                adjustedBounds.x + style.quoteIndent,
-                adjustedBounds.y + 10,
-                adjustedBounds.width - style.quoteIndent,
-                adjustedBounds.height - 20
-        );
-
-        DrawTextWrapped(ctx, element->text, textBounds, style.lineHeight);
+        RenderText(ctx, element);
     }
 
-    void UltraCanvasMarkdownDisplay::RenderListItem(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element) {
+    void UltraCanvasMarkdownDisplay::RenderListItem(IRenderContext* ctx, const std::shared_ptr<MarkdownElement>& element) {
         Rect2Di adjustedBounds = GetAdjustedBounds(element->bounds);
 
+        ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
         ctx->SetFontSize(style.fontSize);
         ctx->SetTextPaint(style.textColor);
 
@@ -892,19 +866,10 @@ namespace UltraCanvas {
             ctx->DrawText(style.bulletCharacter, bulletPos);
         }
 
-        // Draw text with proper indent
-        ctx->SetTextPaint(style.textColor);
-        Rect2Di textBounds(
-                adjustedBounds.x + style.listIndent,
-                adjustedBounds.y,
-                adjustedBounds.width - style.listIndent,
-                adjustedBounds.height
-        );
-
-        DrawTextWrapped(ctx, element->text, textBounds, style.lineHeight);
+        RenderText(ctx, element);
     }
 
-    void UltraCanvasMarkdownDisplay::RenderHorizontalRule(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
+    void UltraCanvasMarkdownDisplay::RenderHorizontalRule(IRenderContext *ctx, const std::shared_ptr<MarkdownElement>& element) {
         Rect2Di adjustedBounds = GetAdjustedBounds(element->bounds);
 
         ctx->SetStrokePaint(style.horizontalRuleColor);
@@ -913,43 +878,6 @@ namespace UltraCanvas {
                       { adjustedBounds.x + adjustedBounds.width, adjustedBounds.y + adjustedBounds.height / 2}
         );
         ctx->Stroke();
-    }
-
-    void UltraCanvasMarkdownDisplay::RenderLink(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
-        Point2Di position = GetAdjustedPosition(element->bounds);
-
-        bool isVisited = std::find(visitedLinks.begin(), visitedLinks.end(), element->url) != visitedLinks.end();
-        bool isHovered = (hoveredElement == element);
-
-        Color linkColor = isHovered ? style.linkHoverColor :
-                          (isVisited ? style.linkVisitedColor : style.linkColor);
-
-        ctx->SetFontSize(style.fontSize);
-        ctx->SetTextPaint(linkColor);
-        ctx->DrawText(element->text, position);
-
-        if (style.linkUnderline) {
-            Size2Di sz = ctx->GetTextLineDimensions(element->text);
-            ctx->SetStrokeWidth(1.0f);
-            ctx->DrawLine({position.x, position.y + sz.height},
-                          {position.x + sz.width, position.y + sz.height}, linkColor);
-        }
-    }
-
-    void UltraCanvasMarkdownDisplay::RenderText(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
-        Point2Di position = GetAdjustedPosition(element->bounds);
-
-        ctx->SetFontSize(style.fontSize);
-        ctx->SetTextPaint(style.textColor);
-        ctx->DrawText(element->text, position);
-    }
-
-    void
-    UltraCanvasMarkdownDisplay::DrawTextWrapped(IRenderContext *ctx, const std::string &text, const Rect2Di &bounds,
-                                                float lineHeight) {
-        if (text.empty()) return;
-
-        ctx->DrawTextInRect(text, bounds);
     }
 
     bool UltraCanvasMarkdownDisplay::HandleMouseDown(const UCEvent &event) {
@@ -970,11 +898,8 @@ namespace UltraCanvas {
 
         // Check for link clicks
         if (event.button == UCMouseButton::Left) {
-            auto element = FindElementAtPosition(event.pointer.x, event.pointer.y);
-            if (element && element->clickable) {
-                clickedElement = element;
-                return true;
-            }
+            pressedLink = FindLinkAtPosition(event.pointer.x, event.pointer.y);
+            if (pressedLink.element) return true;
         }
 
         return false;
@@ -987,15 +912,10 @@ namespace UltraCanvas {
         }
         const bool barChanged = scrollbar.PointAt(event.pointer);
 
-        // Update element hover for links
-        auto element = FindElementAtPosition(event.pointer.x, event.pointer.y);
-        if (element != hoveredElement) {
-            hoveredElement = element;
-            // Could trigger redraw for hover effects
-        }
+        const bool linkChanged = SetHoveredLink(FindLinkAtPosition(event.pointer.x, event.pointer.y));
 
-        // Return true if the scrollbar looks different now, to trigger redraw
-        return barChanged;
+        // Return true if something looks different now, to trigger redraw
+        return barChanged || linkChanged;
     }
 
     bool UltraCanvasMarkdownDisplay::HandleMouseUp(const UCEvent &event) {
@@ -1007,14 +927,15 @@ namespace UltraCanvas {
         }
 
         // Handle link clicks
-        if (clickedElement && clickedElement->clickable) {
-            if (clickedElement == FindElementAtPosition(event.pointer.x, event.pointer.y)) {
-                if (onLinkClicked) {
-                    onLinkClicked(clickedElement->url);
-                }
-                MarkLinkAsVisited(clickedElement->url);
+        if (pressedLink.element) {
+            const LinkPlace link = std::exchange(pressedLink, {});
+            if (link == FindLinkAtPosition(event.pointer.x, event.pointer.y)) {
+                // Noted first: the callback may set another text
+                const std::string url = link.element->links[link.index].url;
+                MarkLinkAsVisited(url);
+                RequestRedraw();
+                if (onLinkClicked) onLinkClicked(url);
             }
-            clickedElement = nullptr;
             wasHandled = true;
         }
 
@@ -1042,9 +963,11 @@ namespace UltraCanvas {
             case UCEventType::MouseUp:
                 return HandleMouseUp(event);
 
-            case UCEventType::MouseLeave:
-                if (scrollbar.PointerLeft()) RequestRedraw();
+            case UCEventType::MouseLeave: {
+                const bool linkLeft = SetHoveredLink({});
+                if (scrollbar.PointerLeft() || linkLeft) RequestRedraw();
                 break;
+            }
 
             case UCEventType::MouseMove:
                 if (HandleMouseMove(event)) {
@@ -1069,6 +992,28 @@ namespace UltraCanvas {
             }
         }
         return nullptr;
+    }
+
+    // The link whose words are at a point of the view. Only what is drawn can
+    // be pointed at, so its layout is there.
+    UltraCanvasMarkdownDisplay::LinkPlace UltraCanvasMarkdownDisplay::FindLinkAtPosition(int x, int y) {
+        const std::shared_ptr<MarkdownElement> element = FindElementAtPosition(x, y);
+        ITextLayout* layout = element ? element->layout.Current() : nullptr;
+        if (!layout || element->links.empty()) return {};
+        const Rect2Di text = GetAdjustedBounds(TextBounds(*element));
+        const UCLayoutHitResult hit = layout->XYToIndex(x - text.x, y - text.y);
+        if (!hit.inside) return {};
+        for (size_t i = 0; i < element->links.size(); ++i) {
+            if (hit.index >= element->links[i].start && hit.index < element->links[i].end) return {element, i};
+        }
+        return {};
+    }
+
+    bool UltraCanvasMarkdownDisplay::SetHoveredLink(LinkPlace link) {
+        if (link == hoveredLink) return false;
+        hoveredLink = std::move(link);
+        SetMouseCursor(hoveredLink.element ? UCMouseCursor::Hand : UCMouseCursor::Default);
+        return true;
     }
 
     bool UltraCanvasMarkdownDisplay::IsLinkVisited(const std::string &url) const {

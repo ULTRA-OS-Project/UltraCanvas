@@ -77,3 +77,10 @@ Every chart type on a dark page, a grid's chart while the theme changes, a gauge
 
 ## Tests/ScrollbarShapeTest.cpp
 The Markdown view's bar is the theme's like the others'
+
+## UltraCanvas/Plugins/Text/UltraCanvasMarkdown.cpp
+## UltraCanvas/include/Plugins/Text/UltraCanvasMarkdown.h
+Bold, italic, strikethrough, code and links are drawn as such and wrap, in every block; links can be pointed at and clicked
+
+## Tests/MarkdownDisplayTest.cpp
+Formats inside a line against the same words laid out by hand, and links under the pointer
